@@ -36,6 +36,51 @@ echo "════════════════════════�
 echo "  Familista — startup migration gate"
 echo "════════════════════════════════════════════════════════════"
 
+# ── 0 · one recorded failure, recovered the way Prisma documents ─────────────
+# On 27 November 20261122200000_design_studio_club_projects failed in production
+# on its first statement: DROP CONSTRAINT "DesignProject_context_active", which
+# that database does not have (42704). Nothing of the migration was applied, but
+# the ledger keeps the failed row, and every later `migrate deploy` stops on it
+# (P3009), whichever release runs. The statement is now DROP ... IF EXISTS.
+#
+# Prisma's production recovery for a migration that failed without applying
+# anything is `migrate resolve --rolled-back`, then deploy again. It is done here
+# only on proof, read from the database itself: the ledger row is that migration,
+# unfinished, not rolled back, no step applied, and its recorded error is 42704
+# on that constraint; and none of what the migration creates exists — the
+# constraint, row-level security on DesignProject and DesignRevision, their two
+# policies. Anything else changes nothing here, and the gate below decides.
+RECOVER="$(node <<'NODE'
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
+const NAME = '20261122200000_design_studio_club_projects';
+(async () => {
+  const rows = await prisma.$queryRaw`
+    select applied_steps_count as steps, coalesce(logs, '') as logs from _prisma_migrations
+     where migration_name = ${NAME} and finished_at is null and rolled_back_at is null`;
+  if (rows.length !== 1) return console.log('none');
+  const [{ steps, logs }] = rows;
+  const sameFailure = Number(steps) === 0 && /Database error code:\s*42704\b/.test(logs)
+    && /constraint \\?"DesignProject_context_active\\?" of relation \\?"DesignProject\\?" does not exist/.test(logs);
+  const [s] = await prisma.$queryRaw`
+    select
+      (select count(*) from pg_constraint where conrelid = '"DesignProject"'::regclass and conname = 'DesignProject_context_active')::int as con,
+      (select count(*) from pg_class where oid in ('"DesignProject"'::regclass, '"DesignRevision"'::regclass) and relrowsecurity)::int as rls,
+      (select count(*) from pg_policy where polname in ('DesignProject_club_isolation', 'DesignRevision_club_isolation'))::int as pol`;
+  const untouched = s.con === 0 && s.rls === 0 && s.pol === 0;
+  console.log(sameFailure && untouched ? 'recover' : `keep (same failure: ${sameFailure}; untouched: ${untouched})`);
+})().catch((e) => { console.log('keep (check failed: ' + (e && e.code || 'error') + ')'); }).finally(() => prisma.$disconnect());
+NODE
+)" || RECOVER="keep (check did not run)"
+case "$RECOVER" in
+  recover)
+    echo "↻ 20261122200000_design_studio_club_projects failed on 42704 before applying anything; marking it rolled back (Prisma's documented recovery)"
+    npx prisma migrate resolve --rolled-back 20261122200000_design_studio_club_projects $SCHEMA
+    ;;
+  none) ;;
+  *) echo "   20261122200000_design_studio_club_projects: failed row left as it is — $RECOVER" ;;
+esac
+
 # ── 1 · migrations ───────────────────────────────────────────────────────────
 # The existing, already-tested recovery script: `migrate deploy`, and if the
 # historical chain trips (the known VideoAsset.durationSec break), mark the
