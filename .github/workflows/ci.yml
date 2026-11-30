@@ -261,6 +261,18 @@ jobs:
           PRODUCT_DESIGN_DB_REQUIRED: '1'
         run: npx jest --runInBand --ci tests/product-design-persistence.integration.test.ts
 
+      # Production's shape and its remediation (restore drill, 30 November 2026): the schema pushed from the Prisma
+      # models and the Design Studio migrations recorded without running, built that way as a role that is not a
+      # superuser. Before: the drill's fifteen tables, and a session with no tenant context reading every club's rows.
+      # After the pending migrations: the catalogue equal to one built from the migrations (nothing missing, nothing
+      # different), the drill's check passing, clubs and creators isolated, writes across tenants refused, every row
+      # kept, no warning from the replay, and the replay changing nothing on a database built from the migrations.
+      - name: Production shape remediation (real PostgreSQL)
+        env:
+          PROD_SHAPE_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
+          PROD_SHAPE_DB_REQUIRED: '1'
+        run: npx jest --runInBand --ci tests/production-shape-remediation.integration.test.ts
+
       # Manufacturing, M4 (owner-brokered): requests for quotation, real quotation records, the club's approval and the
       # order to delivery, on a freshly migrated database owned by a role that is not a superuser. Only a verified
       # supplier's quotation reaches a club (the service and a trigger); a submitted specification, a published quotation

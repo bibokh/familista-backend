@@ -26,6 +26,11 @@ export const DESIGN_PARTS = Object.freeze({
 export type DesignPart = keyof typeof DESIGN_PARTS;
 export interface DesignParts { teamKit: boolean; brandKit: boolean; manufacturing: boolean; reviews: boolean }
 export const NO_PARTS: Readonly<DesignParts> = Object.freeze({ teamKit: false, brandKit: false, manufacturing: false, reviews: false });
+/**
+ * Parts that are off unless the Owner turns them on. Manufacturing starts a supplier conversation, so it fails closed:
+ * with no flag row it is off (the other parts follow the studio), and its catalogue default is off.
+ */
+export const CLOSED_BY_DEFAULT: readonly DesignPart[] = Object.freeze(['manufacturing']);
 
 /** Whether one part is included for the club, assuming the studio is (the caller checks the studio). */
 export async function designPartEnabled(clubId: string, part: DesignPart): Promise<boolean> {
@@ -34,7 +39,7 @@ export async function designPartEnabled(clubId: string, part: DesignPart): Promi
   if (limits?.featuresDisabled.includes(key)) return false;
   if (limits?.featuresEnabled.includes(key)) return true;
   const flag = await prisma.featureFlag.findUnique({ where: { key }, select: { defaultEnabled: true, enabledForPlans: true } });
-  if (!flag) return true;
+  if (!flag) return !CLOSED_BY_DEFAULT.includes(part);
   const club = await prisma.club.findUnique({ where: { id: clubId }, select: { plan: true } });
   if (!club) return false;
   return flag.enabledForPlans.includes(club.plan) || flag.defaultEnabled;

@@ -96,7 +96,8 @@ suite('Manufacturing (owner-brokered), on real PostgreSQL', () => {
       await tx.club.create({ data: { id: C1, name: 'Home FC', city: 'X' } });
       await tx.club.create({ data: { id: C2, name: 'Away FC', city: 'Y' } });
       await tx.featureFlag.create({ data: { key: 'club_design_studio', name: 'Club Design Studio', defaultEnabled: false, enabledForPlans: [] } });
-      for (const c of [C1, C2]) await tx.organizationLimits.create({ data: { clubId: c, featuresEnabled: ['club_design_studio'] } });
+      // manufacturing fails closed: the Owner releases it club by club, as here
+      for (const c of [C1, C2]) await tx.organizationLimits.create({ data: { clubId: c, featuresEnabled: ['club_design_studio', 'club_design_manufacturing'] } });
       for (const u of Object.values(USERS)) await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role } });
     });
     process.env.DATABASE_URL = url; process.env.DIRECT_URL = url; process.env.DB_RLS_CONTEXT = 'on';
@@ -140,6 +141,12 @@ suite('Manufacturing (owner-brokered), on real PostgreSQL', () => {
     expect((await as(null).get(`${CLUB}/requests`)).status).toBe(401);
     expect((await as('coach').get(`${CLUB}/requests`)).status).toBe(403);
     expect((await as('manager').get(`${CLUB}/requests`)).status).toBe(200);
+    // fail closed: the studio released but manufacturing not, with no flag row at all, refuses the club's requests
+    await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = ARRAY['club_design_studio'] WHERE "clubId" = $1`, C1);
+    const closed = await as('admin').get(`${CLUB}/requests`);
+    expect([closed.status, closed.body.code, closed.body.feature]).toEqual([403, 'DESIGN_FEATURE_NOT_ENABLED', 'club_design_manufacturing']);
+    await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = ARRAY['club_design_studio', 'club_design_manufacturing'] WHERE "clubId" = $1`, C1);
+    expect((await as('admin').get(`${CLUB}/requests`)).status).toBe(200);
     for (const who of ['admin', 'manager', 'coach', 'other'] as Who[]) {
       expect([who, (await as(who).get(`${OWNER}/requests`)).status]).toEqual([who, 403]);
       expect([who, (await as(who).post(`${OWNER}/suppliers`, { name: 'X', country: 'DE' })).status]).toEqual([who, 403]);

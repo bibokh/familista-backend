@@ -95,7 +95,7 @@ const BUILTIN_FLAGS: ReadonlyArray<Omit<UpsertFeatureFlagInput, 'description'> &
     key: 'club_design_manufacturing',
     name: 'Club Design Studio: manufacturing requests',
     description: 'Requests for quotation through Familista from a collection, and the order to delivery.',
-    defaultEnabled: true,
+    defaultEnabled: false,
     enabledForPlans: [],
     isInternal: false,
   },

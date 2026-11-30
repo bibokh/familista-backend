@@ -114,7 +114,10 @@ suite('Premium plans and billing (P5, P6), on real PostgreSQL', () => {
 
   it('without any plan a creator has the built-in features; the Owner configures plans, checked as configured', async () => {
     // sharing by address (collaboration) is not built in: it is opened by a plan the Owner chooses (pilot readiness)
-    expect((await A.api.get(`${CR}/plan`)).body.data.entitlements).toMatchObject({ source: 'built-in', plan: null, features: ['team_kit', 'brand_studio', 'reviews', 'manufacturing'] });
+    expect((await A.api.get(`${CR}/plan`)).body.data.entitlements).toMatchObject({ source: 'built-in', plan: null, features: ['team_kit', 'brand_studio', 'reviews'] });
+    // manufacturing fails closed for creators: no plan that includes it, no request
+    const noPlan = await A.api.get(`${CR}/requests`);
+    expect([noPlan.status, noPlan.body.code, noPlan.body.feature]).toEqual([403, 'PLAN_FEATURE_REQUIRED', 'manufacturing']);
     expect((await A.api.post(`${CR}/projects/00000000-0000-4000-8000-000000000000/shares`, { email: 'someone@example.com', role: 'VIEW' })).status).toBeGreaterThanOrEqual(403);
     const bad = async (body: Row) => (await user('owner').post(`${OWNER}/plans`, body)).body.reason;
     expect(await bad({ key: 'X Y', audience: 'CREATOR', name: 'n', features: [] })).toBe('bad-key');

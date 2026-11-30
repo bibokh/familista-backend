@@ -119,6 +119,8 @@ else
   # Postgres codes that mean "this object is already here", and nothing else:
   # duplicate object/type, column, table, schema, function.
   ALREADY_PRESENT="42710 42701 42P07 42P06 42723"
+  # the first row-level-security migration: from here on no migration is recorded without running
+  RECONCILE_BEFORE="20261004100000_rls_pilot"
   reconciled=0
   ok=0
 
@@ -166,6 +168,18 @@ NODE
         echo "   That is not an 'already exists' error, so the schema genuinely"
         echo "   does not match this migration. Nothing was resolved, nothing was"
         echo "   changed. Refusing to start."
+        exit 1
+      fi
+      # Only the bootstrap era may be reconciled. From row-level security on, a migration carries what only SQL can
+      # hold — policies, forced RLS, guard triggers, checks — and marking it applied would skip all of it: the Design
+      # Studio migrations were recorded this way after a schema push, and fifteen tables went without row-level
+      # security (restore drill, 30 November 2026). Such a migration must run; a schema pushed from the Prisma models
+      # is repaired by a migration that replays it (scripts/security/migration-replay.js), never by skipping it.
+      if [[ ! "$name" < "$RECONCILE_BEFORE" ]]; then
+        echo "❌ $name: '$msg' — an object it creates already exists, but it is not a"
+        echo "   bootstrap-era migration (on or after $RECONCILE_BEFORE), so it is NOT"
+        echo "   recorded without running. Was the schema pushed (prisma db push)? Nothing was"
+        echo "   resolved, nothing was changed. Refusing to start."
         exit 1
       fi
       echo "   ↻ $name — $msg"

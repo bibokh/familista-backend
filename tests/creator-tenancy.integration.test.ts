@@ -99,7 +99,9 @@ suite('Creator Studio tenancy (P2), on real PostgreSQL', () => {
       await tx.$executeRaw`SELECT set_config('familista.rls_mode', 'system', true)`;
       await tx.club.create({ data: { id: C1, name: 'Home FC', city: 'X' } });
       await tx.featureFlag.create({ data: { key: 'club_design_studio', name: 'Club Design Studio', defaultEnabled: false, enabledForPlans: [] } });
-      await tx.organizationLimits.create({ data: { clubId: C1, featuresEnabled: ['club_design_studio'] } });
+      await tx.organizationLimits.create({ data: { clubId: C1, featuresEnabled: ['club_design_studio', 'club_design_manufacturing'] } });
+      // manufacturing fails closed for creators: here the Owner's default creator plan includes it
+      await tx.commercialPlan.create({ data: { key: 'pilot-default', audience: 'CREATOR', name: 'Pilot', features: ['team_kit', 'brand_studio', 'reviews', 'manufacturing'], isDefault: true, createdById: USERS.owner.id } });
       for (const u of Object.values(USERS)) await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role } });
     });
     process.env.DATABASE_URL = url; process.env.DIRECT_URL = url; process.env.DB_RLS_CONTEXT = 'on';
@@ -154,7 +156,8 @@ suite('Creator Studio tenancy (P2), on real PostgreSQL', () => {
   it('opens an account only with the Owner’s invitation; keeps only hashes; confirms the age; refuses a weak password', async () => {
     // P8: and the creator plans on offer (none configured here) and the services configured now; nothing about anyone
     expect((await request(app).get(`${CR}/auth/terms`)).body.data).toEqual({ signup: 'invitation', minimumAge: 18, email: true,
-      offer: { plans: [], services: { email: true, payments: false, quotations: false } } });
+      // the one plan on offer is this suite's default creator plan (it opens manufacturing, which no longer comes built in)
+      offer: { plans: [expect.objectContaining({ key: 'pilot-default', features: ['team_kit', 'brand_studio', 'reviews', 'manufacturing'] })], services: { email: true, payments: false, quotations: false } } });
     expect((await signUp('FAM-NONE-NONE-NONE-NONE', 'a@example.com')).body).toMatchObject({ code: 'CREATOR_INVITE_REFUSED', reason: 'invalid' });
     const bound = await invite({ email: 'Alex@Example.com', note: 'first creator' });
     expect(bound.code).toMatch(/^FAM-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
