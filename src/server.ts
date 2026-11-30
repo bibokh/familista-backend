@@ -209,13 +209,23 @@ async function bootstrap() {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT',  () => shutdown('SIGINT'));
 
+  // Winston serialises an Error to {}, so the fields are written out (as bootstrap's failure does below) and mirrored
+  // to the console: an exit here restarts the instance, and the cause has to be in the Render log to be found.
+  const crashFields = (e: unknown) => {
+    const x = (e ?? {}) as { name?: string; message?: string; stack?: string; code?: string | number };
+    return { name: x.name, code: x.code, message: x.message ?? String(e), stack: x.stack };
+  };
   process.on('uncaughtException', (err) => {
-    logger.error('Uncaught exception', { err });
+    logger.error('Uncaught exception', crashFields(err));
+    // eslint-disable-next-line no-console
+    console.error('[uncaught-exception]', err);
     process.exit(1);
   });
 
   process.on('unhandledRejection', (reason) => {
-    logger.error('Unhandled rejection', { reason });
+    logger.error('Unhandled rejection', crashFields(reason));
+    // eslint-disable-next-line no-console
+    console.error('[unhandled-rejection]', reason);
     process.exit(1);
   });
 }
