@@ -2801,12 +2801,12 @@ function _loadDesignSystemRoom(done) {
     function one(ok) { if (!ok) failed = true; if (--pending === 0) finish(!failed); }
     var link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/design-system/design-system.css?v=20261016-design-system-s4';
+    link.href = '/design-system/design-system.css?v=20261201-design-system-product';
     link.onload = function () { one(true); };
     link.onerror = function () { one(false); };
     document.head.appendChild(link);
     var script = document.createElement('script');
-    script.src = '/design-system/design-system.js?v=20261016-design-system-s4';
+    script.src = '/design-system/design-system.js?v=20261201-design-system-product';
     script.onload = function () { one(true); };
     script.onerror = function () { one(false); };
     document.head.appendChild(script);
@@ -2972,7 +2972,9 @@ function _loadNeuralTwin(done) {
 
 // ── PLATFORM OWNER NAVIGATION ───────────────────────────────────────────────
 // The Platform Owner's permanent destinations outside every Club Workspace: the
-// Neural Digital Twin, System Updates and Familista Design Studio. One list, drawn
+// Neural Digital Twin and System Updates. The Product Design Studio is not one of
+// them: Design System Control administers it (its Product Design Studio section),
+// and #product-design still opens the Owner's studio room. One list, drawn
 // in Owner Control's top bar and in the head of each of those rooms (which take
 // the whole screen, top bar included) — so the reader always sees which one is open.
 // Nothing is drawn until /system/whoami has said the reader is the Platform
@@ -2984,8 +2986,6 @@ var OWNER_NAV = [
     icon: '<circle cx="10" cy="4.2" r="2.1"/><circle cx="4.2" cy="15.2" r="2.1"/><circle cx="15.8" cy="15.2" r="2.1"/><path d="M9 6.1 5.2 13.3M11 6.1l3.8 7.2M6.3 15.2h7.4"/>' },
   { page: 'system-updates', label: 'System Updates',
     icon: '<path d="M16.4 8.6A6.6 6.6 0 0 0 4.6 6.2"/><path d="M3.6 11.4a6.6 6.6 0 0 0 11.8 2.4"/><path d="M4.4 2.8v3.6H8"/><path d="M15.6 17.2v-3.6H12"/>' },
-  { page: 'product-design', label: 'Design Studio',
-    icon: '<path d="M7 2.6 3 4.9l1.6 3.9 2.3-.8v9.2h6.2V8l2.3.8L17 4.9l-4-2.3c-.4 1.3-1.6 2.1-3 2.1S7.4 3.9 7 2.6z"/>' },
 ];
 /** One destination's glyph, drawn in the current colour; decorative, so hidden from assistive technology. */
 function famOwnerNavIcon(page, cls) {

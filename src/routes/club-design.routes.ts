@@ -27,9 +27,8 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { UserRole } from '@prisma/client';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
-import { isFeatureEnabled } from '../services/admin-organization.service';
-import { CLUB_DESIGN_FEATURE, clubScope } from '../platform/product-design/service';
-import { designPartEnabled, DESIGN_PARTS, type DesignPart } from '../platform/product-design/entitlements';
+import { clubScope } from '../platform/product-design/service';
+import { clubStudioEnabled, designPartEnabled, DESIGN_PARTS, type DesignPart } from '../platform/product-design/entitlements';
 import {
   archiveDesign, createDesign, listDesignRevisions, listDesigns, openDesign, openDesignRevision, restoreDesignRevision,
   saveDesign, setDesignScope, unarchiveDesign,
@@ -59,7 +58,7 @@ router.use(authorize(UserRole.CLUB_ADMIN, UserRole.MANAGER));
 router.use(async (req: Request, res: Response, next: NextFunction) => {
   try {
     const clubId = req.user?.clubId;
-    if (!clubId || !(await isFeatureEnabled(clubId, CLUB_DESIGN_FEATURE))) {
+    if (!clubId || !(await clubStudioEnabled(clubId))) {
       res.status(403).json({ success: false, code: 'DESIGN_STUDIO_NOT_ENABLED', message: 'The Club Design Studio is not enabled for this club' });
       return;
     }

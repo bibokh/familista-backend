@@ -69,7 +69,7 @@ const BUILTIN_FLAGS: ReadonlyArray<Omit<UpsertFeatureFlagInput, 'description'> &
     key: 'club_design_studio',
     name: 'Club Design Studio',
     description: 'A club’s administrators and managers design the club’s kits and save them in the club’s own workspace.',
-    defaultEnabled: false,
+    defaultEnabled: true,
     enabledForPlans: [],
     isInternal: false,
   },

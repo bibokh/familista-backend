@@ -2,8 +2,8 @@
  * Familista Design Studio — the Platform Owner's rollout control (M8a): which clubs the Club Design Studio, and each of
  * its parts, is released to.
  *
- * The studio (`club_design_studio`) is off for every club and plan until the Owner releases it; its four parts follow it
- * (entitlements.ts). Until now the only way to release it was the dormant admin router, so no mounted route could. This
+ * The studio (`club_design_studio`) is open in every club by default, as a permanent Club Workspace destination; the
+ * Owner can close it for one club ("off") and its four parts follow it (entitlements.ts). Until now the only way to release it was the dormant admin router, so no mounted route could. This
  * control reaches exactly these five keys of a club's limits and nothing else: each is set "on" (a club override that
  * enables it), "off" (one that disables it) or "default" (no override: the club's plan and the flag decide). Changes
  * are single SQL statements on the arrays (atomic, never a read-modify-write), and audited with the club.
@@ -13,9 +13,8 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { NotFoundError } from '../../utils/errors';
-import { isFeatureEnabled } from '../../services/admin-organization.service';
 import { ownerAudit } from '../manufacturing/supplier.service';
-import { CLOSED_BY_DEFAULT, DESIGN_PARTS, designParts, type DesignPart } from './entitlements';
+import { CLOSED_BY_DEFAULT, DESIGN_PARTS, clubStudioEnabled, designParts, type DesignPart } from './entitlements';
 import { CLUB_DESIGN_FEATURE } from './service';
 import type { DesignActor } from './service';
 
@@ -36,7 +35,7 @@ function settingsOf(limits: { featuresEnabled: string[]; featuresDisabled: strin
 
 /** What each club has: its overrides for the five keys and what they amount to, with the same rules the routes enforce. */
 async function effectiveOf(clubId: string) {
-  const studio = await isFeatureEnabled(clubId, CLUB_DESIGN_FEATURE);
+  const studio = await clubStudioEnabled(clubId);
   return { studio, ...(await designParts(clubId)) };
 }
 
@@ -50,8 +49,8 @@ export async function listRollout() {
   return {
     keys: ORDER.map((k) => {
       const f = flags.find((x) => x.key === ROLLOUT_KEYS[k]);
-      // A part's flag not in the database is on where the studio is; the studio's is off (entitlements.ts).
-      return { key: k, feature: ROLLOUT_KEYS[k], plans: f ? f.enabledForPlans : [], defaultEnabled: f ? f.defaultEnabled : k !== 'studio' && !CLOSED_BY_DEFAULT.includes(k as DesignPart), inDatabase: !!f };
+      // A flag not in the database is on (the studio, and the parts within it), except manufacturing (entitlements.ts).
+      return { key: k, feature: ROLLOUT_KEYS[k], plans: f ? f.enabledForPlans : [], defaultEnabled: f ? f.defaultEnabled : !CLOSED_BY_DEFAULT.includes(k as DesignPart), inDatabase: !!f };
     }),
     clubs: rows, truncated: clubs.length === ROLLOUT_CLUB_LIMIT, limit: ROLLOUT_CLUB_LIMIT,
   };

@@ -2,8 +2,9 @@
  * Familista Design Studio — what a club's plan includes (M7a). Entitlements are configuration, enforced on the server;
  * no price is invented or shown here.
  *
- * `club_design_studio` is the studio itself, off for every club and plan until the Platform Owner releases it
- * (isFeatureEnabled: a club override, then the club's plan, then the flag's default; a flag not in the database is off).
+ * `club_design_studio` is the studio itself, in every Club Workspace by default (the Owner's decision of 30 November
+ * 2026: each club has its own isolated studio): a club override first (Club releases can switch it off for one club),
+ * then the club's plan, then the flag's default, and a flag not in the database is on. See clubStudioEnabled.
  * Inside it, three parts can each be restricted by plan or by a club override:
  *   club_design_team_kit       team rosters, collections and their order sheet (M3)
  *   club_design_brand_kit      the brand kit: colours and logos (M2c)
@@ -14,7 +15,6 @@
  * them, and a part is never on where the studio is off.
  */
 import { prisma } from '../../config/database';
-import { isFeatureEnabled } from '../../services/admin-organization.service';
 import { CLUB_DESIGN_FEATURE } from './service';
 
 export const DESIGN_PARTS = Object.freeze({
@@ -32,6 +32,24 @@ export const NO_PARTS: Readonly<DesignParts> = Object.freeze({ teamKit: false, b
  */
 export const CLOSED_BY_DEFAULT: readonly DesignPart[] = Object.freeze(['manufacturing']);
 
+/**
+ * Whether the club has its Design Studio. The same order as any feature (an Owner override for the club, then its
+ * plan, then the flag's default), except that a flag not in the database is ON: the studio is part of every Club
+ * Workspace. What it may do commercially stays with its parts (manufacturing is closed by default) and with services
+ * that are not configured (payments, suppliers). Not a security boundary: tenancy is the database's.
+ */
+export async function clubStudioEnabled(clubId: string): Promise<boolean> {
+  if (!clubId) return false;
+  const limits = await prisma.organizationLimits.findUnique({ where: { clubId }, select: { featuresEnabled: true, featuresDisabled: true } });
+  if (limits?.featuresDisabled.includes(CLUB_DESIGN_FEATURE)) return false;
+  if (limits?.featuresEnabled.includes(CLUB_DESIGN_FEATURE)) return true;
+  const club = await prisma.club.findUnique({ where: { id: clubId }, select: { plan: true } });
+  if (!club) return false;
+  const flag = await prisma.featureFlag.findUnique({ where: { key: CLUB_DESIGN_FEATURE }, select: { defaultEnabled: true, enabledForPlans: true } });
+  if (!flag) return true;
+  return flag.enabledForPlans.includes(club.plan) || flag.defaultEnabled;
+}
+
 /** Whether one part is included for the club, assuming the studio is (the caller checks the studio). */
 export async function designPartEnabled(clubId: string, part: DesignPart): Promise<boolean> {
   const key = DESIGN_PARTS[part];
@@ -47,7 +65,7 @@ export async function designPartEnabled(clubId: string, part: DesignPart): Promi
 
 /** Every part, for the session's capabilities: all off where the studio is off. */
 export async function designParts(clubId: string): Promise<DesignParts> {
-  if (!(await isFeatureEnabled(clubId, CLUB_DESIGN_FEATURE))) return { ...NO_PARTS };
+  if (!(await clubStudioEnabled(clubId))) return { ...NO_PARTS };
   const [teamKit, brandKit, manufacturing, reviews] = await Promise.all([
     designPartEnabled(clubId, 'teamKit'), designPartEnabled(clubId, 'brandKit'), designPartEnabled(clubId, 'manufacturing'), designPartEnabled(clubId, 'reviews'),
   ]);

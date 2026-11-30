@@ -449,7 +449,9 @@ describe('wiring: a separate product, for the platform owner only, asking the se
   });
 
   it('is not a section of Design System Control, is not linked from the page, and changed no production screen renderer', () => {
-    expect(read('public/design-system/design-system.js')).not.toMatch(/studio/i);
+    // Design System Control administers the Product Design Studio (the #product-design room and every club's studio) in a
+    // section of its own; this tool, the Owner's design-studio room, is still none of its sections.
+    expect(read('public/design-system/design-system.js')).not.toMatch(/design-studio|DesignStudio|st-root/);
     expect(fs.readdirSync(path.join(ROOT, 'public/design-system')).some((f) => /studio/.test(f))).toBe(false);
     expect(read('public/index.html')).not.toContain('/design-studio/');
     const home = APP.slice(APP.indexOf('function renderOwnerHomeHTML() {'), APP.indexOf('function renderOwnerHome() {'));

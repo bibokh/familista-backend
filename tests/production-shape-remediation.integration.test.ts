@@ -38,7 +38,8 @@ const PASSWORD = `pw_${randomBytes(12).toString('hex')}`;
 const DB = { prod: `fam_shape_prod_${tag}`, ref: `fam_shape_ref_${tag}`, full: `fam_shape_full_${tag}`, warn: `fam_shape_warn_${tag}` };
 const DS1B = '20261111100000_design_studio_persistence';
 const CLUB_PROJECTS = '20261122200000_design_studio_club_projects';
-const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME];
+// What a deploy applies to production's shape as it stood before PR #169: its two migrations, then every one after them.
+const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME, '20261201100000_club_design_studio_in_every_club'];
 // Tables production holds that no migration creates (pushed from the Prisma models long before this change): their
 // objects are extra, reported, and left in place; bringing them into the migrations is a separate, reviewed change.
 const UNMIGRATED = ['GPSTrackingSession', 'InjuryRecord', 'VideoAnnotation', 'VideoClip', 'VideoPlaylist', 'VideoPlaylistItem', 'VideoTranscodeJob', 'WorkloadRecord'];
@@ -147,7 +148,7 @@ suite('the production shape (schema pushed, migrations recorded without running)
     expect(before.none).toEqual(['kits:3', 'rosters:3']);
   });
 
-  it('the deploy applies the three pending migrations; the replay raises no warning', () => {
+  it('the deploy applies the pending migrations, in order; the replay raises no warning', () => {
     expect(before.applied).toEqual(PENDING);
     expect(before.replayLog[0]).not.toMatch(/WARNING/);
   });

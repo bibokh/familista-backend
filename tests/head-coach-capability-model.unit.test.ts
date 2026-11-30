@@ -348,7 +348,7 @@ describe('6-7 · and everyone else is where they were', () => {
   it('the president keeps the full club navigation', async () => {
     expect(await sidebarOf(PRESIDENT)).toEqual([
       'club-home', 'squad', 'training', 'academy', 'video-intelligence',
-      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'people-access',
+      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'club-design', 'people-access',
     ]);
   });
 

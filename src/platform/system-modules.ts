@@ -91,6 +91,8 @@ export const SYSTEM_MODULES: ReadonlyArray<SystemModule> = Object.freeze([
     backing: 'the notification dispatch worker' },
   { key: 'integrations',  label: 'Integrations',            group: 'PLATFORM',     readiness: 'NOT_INSTRUMENTED',
     backing: 'no integration registry exists yet' },
+  { key: 'product-design', label: 'Product Design Studio',  group: 'PLATFORM',     readiness: 'PARTIAL',
+    backing: 'DesignProject, DesignRevision, the template registry, ManufacturingRequest and CommercialPlan, administered from Design System Control; no materials library and no design agent exist yet' },
   { key: 'settings',      label: 'Platform Settings',       group: 'PLATFORM',     readiness: 'LIVE',
     backing: 'PlatformAdmin, feature flags, environment' },
 ]);
@@ -109,5 +111,5 @@ export const CLUB_MODULES: ReadonlyArray<string> = Object.freeze([
   'match-center', 'competitions', 'familista-league', 'medical-center', 'player-intelligence',
   'ai-coach', 'ai-tactical-brain', 'ai-scouting', 'video-intelligence', 'transfers',
   'coach-market', 'club-staff', 'club-people-access', 'club-analytics', 'reports',
-  'club-documents', 'club-history', 'club-notifications', 'club-settings',
+  'club-documents', 'club-history', 'club-notifications', 'club-settings', 'club-design',
 ]);

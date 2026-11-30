@@ -432,7 +432,7 @@ describe('5 · and nothing else moved', () => {
   it('the president keeps the full navigation she had', async () => {
     expect(await sidebarOf(PRESIDENT)).toEqual([
       'club-home', 'squad', 'training', 'academy', 'video-intelligence', 'transfers',
-      'coach-market', 'coaches', 'familista-league', 'match-center', 'people-access',
+      'coach-market', 'coaches', 'familista-league', 'match-center', 'club-design', 'people-access',
     ]);
   });
 

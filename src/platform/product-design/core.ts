@@ -96,6 +96,14 @@ export function templateInfo(key: string, version: number): { name: string; form
   };
 }
 
+/** Every released template, as the editor offers them: key, version, name, garment form and surface count. */
+export function templateCatalogue(): Array<{ key: string; version: number; name: string; form: 'top' | 'shorts' | 'socks'; surfaces: number }> {
+  return [...load().templates.values()].map((t) => ({
+    key: t.key, version: t.templateVersion, name: String(t.name ?? t.key),
+    form: t.form === 'shorts' || t.form === 'socks' ? t.form : 'top', surfaces: (t.surfaces ?? []).length,
+  }));
+}
+
 /** The core's limits (bytes, name length), for the routes' own envelope checks. */
 export function coreLimits(): { bytes: number; name: number } {
   return load().core.LIMITS;

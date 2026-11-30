@@ -78,7 +78,9 @@ describe('what it may call', () => {
   });
 
   it('every path it calls is a route the server has, with the verb the server has', async () => {
-    const served = [...ROUTES.matchAll(/router\.(get|post|put)\('([^']+)'/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`).sort();
+    // GET /overview is Design System Control's (public/design-system/product.js), not the studio room's.
+    expect(fs.readFileSync(path.join(ROOT, 'public/design-system/product.js'), 'utf8')).toContain("K.api('/system/product-design/overview')");
+    const served = [...ROUTES.matchAll(/router\.(get|post|put)\('([^']+)'/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`).filter((r) => r !== 'GET /overview').sort();
     const { P, calls } = load();
     const id = '11111111-1111-4111-8111-111111111111';
     await P.api.listProjects('active'); await P.api.createProject({}, 'EDITOR'); await P.api.openProject(id);

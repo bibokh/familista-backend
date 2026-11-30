@@ -330,9 +330,9 @@ describe('nothing in the graph is invented: every node and edge is recomputed fr
       expect(edgesTo('react').map((e: any) => e.from)).toEqual(built);
       expect(edgesTo('react').every((e: any) => e.evidence === 'MEASURED' && e.props.how === 'directory')).toBe(true);
       const listed = edgesTo('lazy').map((e: any) => e.from);
-      expect(listed).toEqual(['css:public/design-system/design-system.css', 'css:public/design-system/explorer.css', 'css:public/design-system/components.css', 'css:public/design-system/lab.css']);
+      expect(listed).toEqual(['css:public/design-system/design-system.css', 'css:public/design-system/explorer.css', 'css:public/design-system/components.css', 'css:public/design-system/lab.css', 'css:public/design-system/product.css']);
       expect(edgesTo('lazy').every((e: any) => e.evidence === 'RECORDED' && e.props.how === 'declared')).toBe(true);
-      expect(read('tools/tokens/lib/production.mjs')).toContain("files: ['public/design-system/design-system.css', 'public/design-system/explorer.css', 'public/design-system/components.css', 'public/design-system/lab.css']");
+      expect(read('tools/tokens/lib/production.mjs')).toContain("files: ['public/design-system/design-system.css', 'public/design-system/explorer.css', 'public/design-system/components.css', 'public/design-system/lab.css', 'public/design-system/product.css']");
     });
 
     it('draws a stylesheet two pages load once, with an edge to each', () => {
