@@ -14,6 +14,8 @@ merges, deploys or enables anything.
 | Online payment stays off | `PAYMENT_PROVIDER` | **unset**. No provider adapter exists, so no value can turn payment on; checkout answers `PAYMENTS_NOT_CONFIGURED` |
 | Minimum creator age | `CREATOR_MINIMUM_AGE` | the value counsel approves (default 18) |
 | Email | `EMAIL_PROVIDER` | known state; while unset, the Owner confirms creator addresses by hand (Creators tab) |
+| Schema changes | Only through migrations deployed by `deploy`; **never `prisma db push` against production** | A pushed schema creates tables without their row-level security, policies, checks or triggers; the start script now refuses a row-level-security-era migration whose objects already exist rather than recording it without running (the 30 November restore drill found fifteen tables unprotected this way) |
+| Restore drill | `Migrations recorded without running` and `Design Studio protections` lines | after the replay migration: the fifteen tables forced with policies (6/6), 8 of 8 protections present |
 
 Deploys run `prisma migrate deploy` on start. The branch adds eleven migrations, all additive or relaxing (new tables,
 nullable columns, new checks, triggers and policies; no `UPDATE`, `DELETE` or data rewrite). They were applied from

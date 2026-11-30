@@ -281,6 +281,7 @@ function psqlRows(docker, target, sql) {
 const META_SQL = `SELECT 'public_tables', count(*)::text FROM pg_tables WHERE schemaname = 'public'
 UNION ALL SELECT 'migration_head', coalesce(max(migration_name), '') FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
 UNION ALL SELECT 'failed_migrations', count(*)::text FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL
+UNION ALL SELECT 'recorded_without_running', coalesce(string_agg(migration_name, ',' ORDER BY migration_name), '') FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL AND applied_steps_count = 0
 UNION ALL SELECT 'table:' || c.relname,
   (CASE WHEN c.relrowsecurity THEN 'rls' ELSE 'plain' END) || ':' ||
   (CASE WHEN c.relforcerowsecurity THEN 'forced' ELSE 'unforced' END) || ':' ||
@@ -348,6 +349,21 @@ function describeDesignProtections(design) {
   ];
 }
 
+const MIGRATION_NAME = /^\d{14}_[a-z0-9_]+$/;
+// The first row-level-security migration: render-start.sh records nothing from here on without running it.
+const RECONCILE_BEFORE = '20261004100000_rls_pilot';
+
+/**
+ * Migrations the ledger records as applied that never ran (applied_steps_count 0: `prisma migrate resolve --applied`,
+ * which render-start.sh used on any migration whose first object already existed). Their SQL-only content may be
+ * missing; the row-level-security check and the Design Studio audit above say what actually is.
+ */
+function describeRecordedWithoutRunning(names) {
+  const late = names.filter((n) => !(n < RECONCILE_BEFORE));
+  return `Migrations recorded without running: ${names.length}`
+    + (late.length ? `; since row-level security (${late.length}): ${late.join(', ')}` : '; none since row-level security');
+}
+
 /** Schema head, table count, every table's row-level-security state, and the rows of the core and protected tables. */
 function inspectRestored(docker, target, rlsTables) {
   const meta = psqlRows(docker, target, META_SQL);
@@ -364,7 +380,8 @@ function inspectRestored(docker, target, rlsTables) {
     for (const t of counted) rows[t] = Number(counts.get(`rows:${t}`));
   }
   return { tables: Number(meta.get('public_tables')), head: meta.get('migration_head') || null, tableState: tables, rows,
-    failedMigrations: Number(meta.get('failed_migrations')) || 0, design: inspectDesignProtections(docker, target, tables) };
+    failedMigrations: Number(meta.get('failed_migrations')) || 0, design: inspectDesignProtections(docker, target, tables),
+    recordedWithoutRunning: (meta.get('recorded_without_running') || '').split(',').filter((n) => MIGRATION_NAME.test(n)) };
 }
 
 // ── the verdict ──────────────────────────────────────────────────────────────
@@ -432,6 +449,7 @@ function render(result) {
     lines.push(`Row-level security tables: ${rlsTables.length}; Player ${shown(db.rows.Player, exactCounts)}, Membership ${shown(db.rows.Membership, exactCounts)}; `
       + (exactCounts ? others.map((t) => `${t} ${shown(db.rows[t], true)}`).join(', ') : `the other ${others.length}: ${withRows} with rows, ${others.length - withRows} empty`));
     if (Number.isInteger(db.failedMigrations)) lines.push(`Migration ledger: ${db.failedMigrations} unfinished migration(s)`);
+    if (Array.isArray(db.recordedWithoutRunning)) lines.push(describeRecordedWithoutRunning(db.recordedWithoutRunning));
     if ('design' in db) lines.push(...describeDesignProtections(db.design));
   }
   if (tamper) lines.push(`Tamper check: ${tamper}`);
@@ -653,6 +671,7 @@ module.exports = {
   main, evaluate, render, postgresImageFrom, refuseProductionSettings, refuseSecretsInSelfTest, realSettings, isBackupKey,
   targetUrl, assertLoopbackTarget, proveIsolated, latestMigration, protectedTables, redactor, writeEnvFile,
   runnerArgs, lastJsonLine, inspectRestored, DrillError, designProtectionSql, describeDesignProtections, DESIGN_PROTECTIONS,
+  describeRecordedWithoutRunning, RECONCILE_BEFORE,
   PRODUCTION_SETTINGS, STORE_SETTINGS, KEY_SETTINGS, CORE_TABLES, MUST_HAVE_ROWS, PG_IMAGE, LABEL,
 };
 

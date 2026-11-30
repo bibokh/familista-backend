@@ -291,6 +291,16 @@ describe('the Design Studio protections audit', () => {
     expect(drillCi.describeDesignProtections(null)).toEqual(['Design Studio protections: no Design Studio tables in this backup']);
   });
 
+  it('names the migrations the ledger records as applied that never ran, those since row-level security apart', () => {
+    expect(drillCi.RECONCILE_BEFORE).toBe('20261004100000_rls_pilot');
+    expect(drillCi.describeRecordedWithoutRunning([])).toBe('Migrations recorded without running: 0; none since row-level security');
+    expect(drillCi.describeRecordedWithoutRunning(['00000000000000_baseline', '20261111100000_design_studio_persistence', '20261123100000_design_studio_brand_kit']))
+      .toBe('Migrations recorded without running: 3; since row-level security (2): 20261111100000_design_studio_persistence, 20261123100000_design_studio_brand_kit');
+    const out = drillCi.render({ mode: 'latest', pass: true, checks: [], expectedHead: 'h', rlsTables: [], exactCounts: false,
+      db: { tables: 1, head: 'h', tableState: new Map(), rows: {}, failedMigrations: 0, recordedWithoutRunning: ['20261123100000_design_studio_brand_kit'], design: null } }).lines;
+    expect(out).toContain('Migrations recorded without running: 1; since row-level security (1): 20261123100000_design_studio_brand_kit');
+  });
+
   it('reports in the drill output without changing the verdict, which stays about the backup', () => {
     const db = { tables: 3, head: 'h', tableState: new Map(), rows: {}, failedMigrations: 0, design: { state: all('missing'), breaking: noBreaks } };
     const out = drillCi.render({ mode: 'latest', pass: true, checks: [{ name: 'x', ok: true, detail: '' }], db, expectedHead: 'h', rlsTables: [], exactCounts: false }).lines;
