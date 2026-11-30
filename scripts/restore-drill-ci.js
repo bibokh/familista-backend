@@ -280,12 +280,73 @@ function psqlRows(docker, target, sql) {
 
 const META_SQL = `SELECT 'public_tables', count(*)::text FROM pg_tables WHERE schemaname = 'public'
 UNION ALL SELECT 'migration_head', coalesce(max(migration_name), '') FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+UNION ALL SELECT 'failed_migrations', count(*)::text FROM "_prisma_migrations" WHERE finished_at IS NULL AND rolled_back_at IS NULL
 UNION ALL SELECT 'table:' || c.relname,
   (CASE WHEN c.relrowsecurity THEN 'rls' ELSE 'plain' END) || ':' ||
   (CASE WHEN c.relforcerowsecurity THEN 'forced' ELSE 'unforced' END) || ':' ||
   (SELECT count(*) FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname)::text
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r';
 `;
+
+// DS-1b's rules that only SQL can hold (20261111100000_design_studio_persistence, and the two owner checks as
+// 20261125100000_creator_tenancy re-created them). Read from the restored catalogue: for each one whether it is
+// there, and for each check how many rows would break it — counts only, never a row's contents.
+const DESIGN_PROTECTIONS = Object.freeze([
+  { kind: 'check', table: 'DesignProject', name: 'DesignProject_context_active', expr: `"ownerKind" IN ('PLATFORM', 'CLUB', 'PERSONAL')` },
+  { kind: 'check', table: 'DesignProject', name: 'DesignProject_owner_shape',
+    expr: `("ownerKind" = 'PLATFORM' AND "clubId" IS NULL AND "ownerUserId" IS NULL AND "creatorId" IS NULL)`
+      + ` OR ("ownerKind" = 'CLUB' AND "clubId" IS NOT NULL AND "ownerUserId" IS NULL AND "creatorId" IS NULL)`
+      + ` OR ("ownerKind" = 'PERSONAL' AND "creatorId" IS NOT NULL AND "clubId" IS NULL AND "ownerUserId" IS NULL)` },
+  { kind: 'check', table: 'DesignProject', name: 'DesignProject_shape',
+    expr: `char_length("name") BETWEEN 1 AND 120 AND "templateKey" ~ '^[a-z0-9][a-z0-9.-]{0,79}$' AND "templateVersion" >= 1 AND "headRevision" >= 1` },
+  { kind: 'check', table: 'DesignRevision', name: 'DesignRevision_shape',
+    expr: `"number" >= 1 AND "sha256" ~ '^[0-9a-f]{64}$' AND "bytes" BETWEEN 1 AND 524288 AND "formatVersion" >= 1 AND jsonb_typeof("document") = 'object'` },
+  { kind: 'check', table: 'DesignRevision', name: 'DesignRevision_kind_shape',
+    expr: `("kind" = 'CREATE' AND "number" = 1 AND "restoredFrom" IS NULL) OR ("kind" = 'SAVE' AND "number" > 1 AND "restoredFrom" IS NULL)`
+      + ` OR ("kind" = 'RESTORE' AND "number" > 1 AND "restoredFrom" >= 1 AND "restoredFrom" < "number")` },
+  { kind: 'trigger', table: 'DesignProject', name: 'DesignProject_guard' },
+  { kind: 'trigger', table: 'DesignRevision', name: 'DesignRevision_immutable' },
+  { kind: 'trigger', table: 'DesignRevision', name: 'DesignRevision_no_truncate' },
+]);
+
+/** One read-only query: each protection's state (valid / not-valid / present) and each check's count of breaking rows. */
+function designProtectionSql() {
+  const rel = `('"DesignProject"'::regclass, '"DesignRevision"'::regclass)`;
+  return [
+    `SELECT 'protect:' || conname, CASE WHEN convalidated THEN 'valid' ELSE 'not-valid' END FROM pg_constraint WHERE conrelid IN ${rel} AND contype = 'c'`,
+    `SELECT 'protect:' || tgname, 'present' FROM pg_trigger WHERE tgrelid IN ${rel} AND NOT tgisinternal`,
+    ...DESIGN_PROTECTIONS.filter((p) => p.kind === 'check')
+      .map((p) => `SELECT 'breaks:${p.name}', count(*)::text FROM "${p.table}" WHERE (${p.expr}) IS FALSE`),
+  ].join('\nUNION ALL ') + ';\n';
+}
+
+/** The DS-1b audit of a restored database, or null where it has no Design Studio tables (an older backup). */
+function inspectDesignProtections(docker, target, tables) {
+  if (!tables.has('DesignProject') || !tables.has('DesignRevision')) return null;
+  const rows = psqlRows(docker, target, designProtectionSql());
+  const state = {};
+  const breaking = {};
+  for (const p of DESIGN_PROTECTIONS) {
+    state[p.name] = rows.get(`protect:${p.name}`) || 'missing';
+    if (p.kind === 'check') breaking[p.name] = Number(rows.get(`breaks:${p.name}`)) || 0;
+  }
+  return { state, breaking };
+}
+
+/** The audit as one sentence per question: what is missing, what is not validated, which rows would break a check. */
+function describeDesignProtections(design) {
+  if (!design) return ['Design Studio protections: no Design Studio tables in this backup'];
+  const names = DESIGN_PROTECTIONS.map((p) => p.name);
+  const missing = names.filter((n) => design.state[n] === 'missing');
+  const notValid = names.filter((n) => design.state[n] === 'not-valid');
+  const breaking = Object.entries(design.breaking).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`);
+  return [
+    `Design Studio protections (DS-1b): ${names.length - missing.length} of ${names.length} present`
+      + (missing.length ? ` — MISSING: ${missing.join(', ')}` : '')
+      + (notValid.length ? `; not validated: ${notValid.join(', ')}` : ''),
+    `Rows that would break a Design Studio check: ${breaking.length ? breaking.join(', ') : 'none'}`,
+  ];
+}
 
 /** Schema head, table count, every table's row-level-security state, and the rows of the core and protected tables. */
 function inspectRestored(docker, target, rlsTables) {
@@ -302,7 +363,8 @@ function inspectRestored(docker, target, rlsTables) {
     const counts = psqlRows(docker, target, `${counted.map((t) => `SELECT 'rows:${t}', count(*)::text FROM "${t}"`).join('\nUNION ALL ')};\n`);
     for (const t of counted) rows[t] = Number(counts.get(`rows:${t}`));
   }
-  return { tables: Number(meta.get('public_tables')), head: meta.get('migration_head') || null, tableState: tables, rows };
+  return { tables: Number(meta.get('public_tables')), head: meta.get('migration_head') || null, tableState: tables, rows,
+    failedMigrations: Number(meta.get('failed_migrations')) || 0, design: inspectDesignProtections(docker, target, tables) };
 }
 
 // ── the verdict ──────────────────────────────────────────────────────────────
@@ -369,6 +431,8 @@ function render(result) {
     const withRows = others.filter((t) => db.rows[t] > 0).length;
     lines.push(`Row-level security tables: ${rlsTables.length}; Player ${shown(db.rows.Player, exactCounts)}, Membership ${shown(db.rows.Membership, exactCounts)}; `
       + (exactCounts ? others.map((t) => `${t} ${shown(db.rows[t], true)}`).join(', ') : `the other ${others.length}: ${withRows} with rows, ${others.length - withRows} empty`));
+    if (Number.isInteger(db.failedMigrations)) lines.push(`Migration ledger: ${db.failedMigrations} unfinished migration(s)`);
+    if ('design' in db) lines.push(...describeDesignProtections(db.design));
   }
   if (tamper) lines.push(`Tamper check: ${tamper}`);
   lines.push('Production database: not contacted — no production setting was present; the only database written was the throwaway container');
@@ -588,7 +652,7 @@ async function main(argv = process.argv.slice(2), env = process.env, deps = {}) 
 module.exports = {
   main, evaluate, render, postgresImageFrom, refuseProductionSettings, refuseSecretsInSelfTest, realSettings, isBackupKey,
   targetUrl, assertLoopbackTarget, proveIsolated, latestMigration, protectedTables, redactor, writeEnvFile,
-  runnerArgs, lastJsonLine, inspectRestored, DrillError,
+  runnerArgs, lastJsonLine, inspectRestored, DrillError, designProtectionSql, describeDesignProtections, DESIGN_PROTECTIONS,
   PRODUCTION_SETTINGS, STORE_SETTINGS, KEY_SETTINGS, CORE_TABLES, MUST_HAVE_ROWS, PG_IMAGE, LABEL,
 };
 

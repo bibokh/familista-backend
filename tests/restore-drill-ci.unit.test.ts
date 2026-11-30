@@ -259,6 +259,47 @@ describe('the verdict', () => {
   });
 });
 
+// ── DS-1b's database protections, read from the restored catalogue ──────────
+describe('the Design Studio protections audit', () => {
+  const NAMES = drillCi.DESIGN_PROTECTIONS.map((p: Row) => p.name);
+  const all = (v: string) => Object.fromEntries(NAMES.map((n: string) => [n, v]));
+  const noBreaks = Object.fromEntries(drillCi.DESIGN_PROTECTIONS.filter((p: Row) => p.kind === 'check').map((p: Row) => [p.name, 0]));
+
+  it('names every DS-1b rule only SQL can hold: five checks and three triggers', () => {
+    expect(NAMES).toEqual(['DesignProject_context_active', 'DesignProject_owner_shape', 'DesignProject_shape', 'DesignRevision_shape',
+      'DesignRevision_kind_shape', 'DesignProject_guard', 'DesignRevision_immutable', 'DesignRevision_no_truncate']);
+  });
+
+  it('reads the catalogue and counts only: no row content leaves the throwaway database', () => {
+    const sql = drillCi.designProtectionSql();
+    for (const part of sql.split('UNION ALL')) {
+      expect(part).toMatch(/^\s*SELECT '(protect:' \|\| (conname|tgname)|breaks:[A-Za-z_]+')/);
+      if (part.includes('breaks:')) expect(part).toMatch(/count\(\*\)::text FROM "Design(Project|Revision)" WHERE \(.+\) IS FALSE/s);
+    }
+    // one statement, every part of it a SELECT ('CREATE' appears only as a revision kind inside a rule)
+    expect(sql.trim().split(';').filter((s: string) => s.trim())).toHaveLength(1);
+    expect(sql).not.toMatch(/(^|\n|UNION ALL)\s*(INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE|GRANT)\b/);
+  });
+
+  it('says PRESENT in full, or names what is missing, not validated, and how many rows would break a check', () => {
+    expect(drillCi.describeDesignProtections({ state: { ...all('valid'), DesignProject_guard: 'present', DesignRevision_immutable: 'present', DesignRevision_no_truncate: 'present' }, breaking: noBreaks }))
+      .toEqual(['Design Studio protections (DS-1b): 8 of 8 present', 'Rows that would break a Design Studio check: none']);
+    const prodLike = { ...all('missing'), DesignProject_context_active: 'valid', DesignProject_owner_shape: 'valid', DesignProject_guard: 'present', DesignProject_shape: 'not-valid' };
+    const [first, second] = drillCi.describeDesignProtections({ state: prodLike, breaking: { ...noBreaks, DesignProject_shape: 2 } });
+    expect(first).toBe('Design Studio protections (DS-1b): 4 of 8 present — MISSING: DesignRevision_shape, DesignRevision_kind_shape, DesignRevision_immutable, DesignRevision_no_truncate; not validated: DesignProject_shape');
+    expect(second).toBe('Rows that would break a Design Studio check: DesignProject_shape 2');
+    expect(drillCi.describeDesignProtections(null)).toEqual(['Design Studio protections: no Design Studio tables in this backup']);
+  });
+
+  it('reports in the drill output without changing the verdict, which stays about the backup', () => {
+    const db = { tables: 3, head: 'h', tableState: new Map(), rows: {}, failedMigrations: 0, design: { state: all('missing'), breaking: noBreaks } };
+    const out = drillCi.render({ mode: 'latest', pass: true, checks: [{ name: 'x', ok: true, detail: '' }], db, expectedHead: 'h', rlsTables: [], exactCounts: false }).lines;
+    expect(out[0]).toBe('RESTORE DRILL: PASS');
+    expect(out).toContain('Migration ledger: 0 unfinished migration(s)');
+    expect(out.join('\n')).toContain('0 of 8 present — MISSING: DesignProject_context_active');
+  });
+});
+
 // ── a whole run, against a stand-in docker ──────────────────────────────────
 
 interface Call { args: string[]; files: Record<string, string>; input?: string }
