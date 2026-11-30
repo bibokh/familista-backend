@@ -44,6 +44,28 @@ module.exports = async function p20(H) {
   const kit = (await call('clubAdmin', 'POST', '/api/v1/club-design/collections', { name: 'P20 home kit', season: '2026/27', rosterId: roster, items: [{ projectId: shirt, role: 'HOME' }, { projectId: shorts, role: 'HOME' }] })).body.data.collection.id;
   if (!shirt || !shorts || !roster || !kit) { fail('P20 the club’s kit could not be prepared', { shirt, shorts, roster, kit }); return; }
 
+  // ── 0. fails closed: the studio is released to Home FC, manufacturing is not, and no flag row exists ─────────────
+  const closed = await call('clubAdmin', 'GET', '/api/v1/club-design/requests');
+  check('P20 fails closed: with the studio released and manufacturing not, the club’s requests answer 403 DESIGN_FEATURE_NOT_ENABLED',
+    closed.status === 403 && closed.body.code === 'DESIGN_FEATURE_NOT_ENABLED' && closed.body.feature === 'club_design_manufacturing', closed);
+  const shut = await open({ width: 1672, height: 941 }, 'en-GB', { as: 'clubAdmin', hash: '/#club-design', wait: false });
+  try {
+    const sp = shut.page;
+    await sp.waitForFunction(() => { const m = window.__familistaProductDesignMetrics && window.__familistaProductDesignMetrics(); return !!m && !!m.team; }, null, { timeout: 60000 });
+    await sp.click('#pd-club-root [data-pd-act="team"]');
+    await sp.click(CLUBP + ' [data-pd-act="team-tab-collections"]');
+    await sp.waitForSelector(CLUBP + ' [data-pd-act="col-open"][data-pd-id="' + kit + '"]', { timeout: 15000 });
+    await sp.click(CLUBP + ' [data-pd-act="col-open"][data-pd-id="' + kit + '"]');
+    await sp.waitForFunction(() => window.__familistaProductDesignMetrics().team.collections.sheet === 'ready', null, { timeout: 20000 });
+    const offered = await sp.locator(CLUBP + ' [data-pd-act="col-ask"]').count();
+    check('P20 fails closed: the order sheet offers no quotation request until the Owner releases manufacturing', offered === 0, { offered });
+  } finally { await shut.ctx.close(); }
+  // the Owner's explicit decision, through Club releases
+  const released = await call('owner', 'PUT', '/api/v1/system/product-design/rollout/club-1', { manufacturing: 'on' });
+  check('P20 the Owner releases manufacturing to Home FC (Club releases), and only then the club may ask',
+    released.status === 200 && released.body.data.club.effective.manufacturing === true
+      && (await call('clubAdmin', 'GET', '/api/v1/club-design/requests')).status === 200, { status: released.status, effective: released.body.data && released.body.data.club.effective });
+
   const club = await open({ width: 1672, height: 941 }, 'en-GB', { as: 'clubAdmin', hash: '/#club-design', wait: false });
   const owner = await open({ width: 1672, height: 941 }, 'en-GB', { as: 'owner', hash: '/#product-design', wait: false });
   const cp = club.page, op = owner.page;
@@ -273,6 +295,8 @@ module.exports = async function p20(H) {
   } finally { await ar.ctx.close(); }
 
   // ── M7a: manufacturing restricted to another plan; the club is told why, and the server refuses ─────────────────
+  // the club's own release would override the plan, so it is withdrawn for this part and given back after it
+  await call('owner', 'PUT', '/api/v1/system/product-design/rollout/club-1', { manufacturing: 'default' });
   await db.featureFlag.create({ data: { key: 'club_design_manufacturing', name: 'Club Design Studio: manufacturing requests', defaultEnabled: false, enabledForPlans: ['PRO'] } });
   const gated = await open({ width: 1672, height: 941 }, 'en-GB', { as: 'clubAdmin', hash: '/#club-design', wait: false });
   try {
@@ -290,5 +314,6 @@ module.exports = async function p20(H) {
   } finally {
     await gated.ctx.close();
     await db.featureFlag.delete({ where: { key: 'club_design_manufacturing' } });
+    await call('owner', 'PUT', '/api/v1/system/product-design/rollout/club-1', { manufacturing: 'on' });
   }
 };
