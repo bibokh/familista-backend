@@ -2447,6 +2447,8 @@
     { page: 'neural-twin', icon: 'twin', label: L('Neural Digital Twin') },
     { page: 'agents-room', icon: 'agents', label: L('AI Agents Operations Room') },
     { page: 'clubs', icon: 'shield', label: L('Clubs') },
+    // The canonical Owner entry: Design System Control administers every club's studio; this room is where designs are made.
+    { page: 'design-system', icon: 'grid', label: L('Design System Control') },
     { page: 'product-design', icon: 'shirt', label: L('Design Studio'), current: true },
     // M4, owner-brokered: the manufacturing console, as a floating panel over the room.
     { act: 'mfg', tab: 'requests', icon: 'box', label: L('Orders') },
@@ -3894,6 +3896,7 @@
       S.metrics.mounts++;
       build();
       checkLink();
+      openRequested();
       host.removeAttribute('aria-busy');
       // P3: a new creator's address: whether its confirmation link could be sent, said once, on arrival.
       if (verification && verification.sent === false) say(verification.configured ? T('Your account is open. The confirmation email could not be sent: Account sends it again.') : T('Your account is open. This platform cannot send email yet, so your address is not confirmed.'));
@@ -3908,6 +3911,21 @@
       clear(host);
       host.appendChild(h('div', { class: 'pd-shell pd-shell--loading' }, [h('p', { class: 'pd-loading', role: 'alert', text: T('The product template could not be loaded. Check the connection and open the Design Studio again.') })]));
     });
+  }
+
+  /**
+   * Design System Control's deep links (Owner only): it names one of the room's own side actions — the manufacturing
+   * console on a tab, or plans and billing — once, and the room presses that button as the Owner would. A name the room
+   * has no button for (a club's or a creator's room) opens nothing.
+   */
+  function openRequested() {
+    var want = window.__famPdOpen;
+    window.__famPdOpen = null;
+    if (!want || typeof want !== 'object' || tenantWorkspace()) return;
+    var act = String(want.act || ''), tab = String(want.tab || '');
+    if (!/^(mfg|bl)$/.test(act) || !/^[a-z]{0,16}$/.test(tab)) return;
+    var b = S.host.querySelector('[data-pd-act="' + act + '"]' + (tab ? '[data-pd-tab="' + tab + '"]' : ''));
+    if (b) b.click();
   }
 
   // ── P3: the Creator Studio's way in ───────────────────────────────────────

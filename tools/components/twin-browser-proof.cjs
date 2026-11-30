@@ -52,7 +52,8 @@ const roomWord = (room, code, en) => JSON.parse(fs.readFileSync(path.join(ROOT, 
 /** The platform catalogue's word in a language (public/i18n/catalogue): what the top bar must show. */
 const platformWord = (tag, en) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/i18n/catalogue', tag + '.json'), 'utf8'))[en];
 /** The Platform Owner's destinations, in the order public/app.js (OWNER_NAV) draws them, in the English the shell writes. */
-const OWNER_DESTS = ['Neural Digital Twin', 'System Updates', 'Design Studio'];
+// The Product Design Studio left it: Design System Control is its entry, and #product-design still opens it.
+const OWNER_DESTS = ['Neural Digital Twin', 'System Updates'];
 /** Those destinations as the navigation names them, in a language's words (a catalogue), or in English without one. */
 const ownerIn = (words) => OWNER_DESTS.map((d) => (words ? words[d] : d)).join('|');
 const OUT = process.argv[2];
@@ -569,7 +570,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
   }
 
   // ══ T4. the Platform Owner navigation, and System Updates beside the twin ═══════════════════════════════════════════
-  // Three permanent destinations outside every Club Workspace, drawn from one list (public/app.js, OWNER_NAV) in Owner
+  // Two permanent destinations outside every Club Workspace, drawn from one list (public/app.js, OWNER_NAV) in Owner
   // Control's top bar (the phone header beneath 769px) and at the head of each room, each marking the open room.
   // System Updates shows only what the server read; this proves the room against the release record the build wrote.
   if (want('T4')) {
@@ -595,7 +596,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       await page.waitForTimeout(600);
       let n = await navState(page, '#owner-nav');
       const fits = await page.evaluate(() => { const h = document.querySelector('header.topbar'), nv = document.getElementById('owner-nav'), a = h.getBoundingClientRect(), b = nv.getBoundingClientRect(); return { inside: b.top >= a.top && b.bottom <= a.bottom && b.right <= a.right, headerOverflow: h.scrollWidth - h.clientWidth }; });
-      check('owner nav: Owner Control\'s top bar holds the three destinations, named, none current, inside the bar', n.shown && n.names.join('|') === ownerIn() && n.current.length === 0 && n.label === 'Platform owner' && fits.inside && fits.headerOverflow <= 0, { n, fits });
+      check('owner nav: Owner Control\'s top bar holds the two destinations, named, none current, inside the bar', n.shown && n.names.join('|') === ownerIn() && n.current.length === 0 && n.label === 'Platform owner' && fits.inside && fits.headerOverflow <= 0, { n, fits });
       // revealing it moves nothing: the page's name and the page beneath keep their place with the group hidden or shown
       const place = () => Promise.all([box(page, '.topbar-brand'), box(page, '#pages-container'), box(page, 'header.topbar')]);
       const shownAt = await place();

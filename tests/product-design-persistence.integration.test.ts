@@ -1011,6 +1011,71 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
       });
     });
 
+    describe('every club has its studio, and the Owner administers them all from Design System Control', () => {
+      const C3 = `club-pd3-${tag}`;
+      const effectiveOf = async (club: string) => ((await as('owner').get('/rollout')).body.data.clubs as Row[]).find((c) => c.id === club)?.effective;
+      const setFlag = (on: boolean) => sysExec(`UPDATE "FeatureFlag" SET "defaultEnabled" = $1 WHERE "key" = 'club_design_studio'`, on);
+      beforeAll(async () => { await sysExec(`INSERT INTO "Club" ("id","name","city","updatedAt") VALUES ($1,'Third FC','Z',now())`, C3); });
+      afterAll(async () => {
+        await sysExec(`DELETE FROM "PlatformAuditLog" WHERE "clubId" = $1`, C3);
+        await sysExec(`DELETE FROM "OrganizationLimits" WHERE "clubId" = $1`, C3);
+        await sysExec(`DELETE FROM "Club" WHERE "id" = $1`, C3);
+        await setFlag(false);
+      });
+
+      it('the migration opens the studio by default, and a new club with no override has it; manufacturing stays closed', async () => {
+        // As the test database was seeded: the studio off by default, so a new club has none of it.
+        expect(await effectiveOf(C3)).toEqual({ studio: false, teamKit: false, brandKit: false, manufacturing: false, reviews: false });
+        const sql = fs.readFileSync(path.join(ROOT, 'prisma/migrations/20261201100000_club_design_studio_in_every_club/migration.sql'), 'utf8');
+        expect(await sysExec(sql)).toBe(1);
+        expect(await sysExec(sql)).toBe(0); // idempotent: a second run changes nothing
+        expect(await effectiveOf(C3)).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        // No flag at all (a database that never had one) is the same answer: open, manufacturing closed.
+        const row = (await sys(`SELECT * FROM "FeatureFlag" WHERE "key" = 'club_design_studio'`))[0];
+        await sysExec(`DELETE FROM "FeatureFlag" WHERE "key" = 'club_design_studio'`);
+        expect(await effectiveOf(C3)).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        await sysExec(`INSERT INTO "FeatureFlag" ("id","key","name","defaultEnabled","enabledForPlans","updatedAt") VALUES ($1,$2,$3,true,'{}',now())`, row.id, row.key, row.name);
+      });
+
+      it('the Owner closes one club’s studio and opens it again; no other club moves', async () => {
+        const before = await effectiveOf(C1);
+        const off = await as('owner').put(`/rollout/${C3}`, { studio: 'off' });
+        expect([off.status, off.body.data.club.effective.studio]).toEqual([200, false]);
+        expect(await effectiveOf(C1)).toEqual(before);
+        const back = await as('owner').put(`/rollout/${C3}`, { studio: 'default' });
+        expect(back.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        // The club's own session sees the studio in its workspace when it is open: Home FC's administrator, by default now.
+        await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = array_remove("featuresEnabled", 'club_design_studio') WHERE "clubId" = $1`, C1);
+        expect((await as('clubAdmin').raw('/api/v1/me/context')).body.data.effectiveAccess.canDesignClubKits).toBe(true);
+        expect((await as('clubAdmin').club.get('/projects')).status).toBe(200);
+        expect((await as('coach').raw('/api/v1/me/context')).body.data.effectiveAccess.canDesignClubKits).toBe(false);
+        await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = array_append("featuresEnabled", 'club_design_studio') WHERE "clubId" = $1`, C1);
+      });
+
+      it('the overview counts real rows and states, names no club, and is the Owner’s alone', async () => {
+        const r = await as('owner').get('/overview');
+        expect(r.status).toBe(200);
+        const o = r.body.data;
+        const clubs = Number((await sys('SELECT count(*)::int AS n FROM "Club"'))[0].n);
+        const rollout = (await as('owner').get('/rollout')).body.data.clubs as Row[];
+        expect(o.workspaces.clubs).toBe(clubs);
+        expect(o.workspaces.clubsWithStudio).toBe(rollout.filter((c) => c.effective.studio).length);
+        const clubDesigns = Number((await sys(`SELECT count(*)::int AS n FROM "DesignProject" WHERE "ownerKind" = 'CLUB' AND "archivedAt" IS NULL`))[0].n);
+        expect(o.designs.club).toBe(clubDesigns);
+        expect(o.designs.revisions).toBe(Number((await sys('SELECT count(*)::int AS n FROM "DesignRevision"'))[0].n));
+        expect(Object.values(o.workspaces.designsByClub as Record<string, number>).reduce((a, b) => a + b, 0)).toBe(clubDesigns);
+        expect(o.catalogue.templates.map((t: Row) => t.key)).toEqual(expect.arrayContaining(['football-jersey.classic-v', 'shorts.classic', 'socks.football']));
+        expect(o.governance.tenantTables.length).toBeGreaterThanOrEqual(17);
+        expect(o.governance.tenantTables.filter((t: Row) => !t.protected)).toEqual([]);
+        expect(o.governance.guards.filter((g: Row) => !g.present)).toEqual([]);
+        expect(o.agents.design).toEqual([]);
+        expect(o.notImplemented).toEqual(['materials', 'design-agents', 'design-analytics']);
+        expect(JSON.stringify(o)).not.toMatch(/Home FC|Away FC|Third FC|@test\.invalid/);
+        for (const who of ['clubAdmin', 'manager', 'otherAdmin', 'coach'] as Who[]) expect((await as(who).get('/overview')).status).toBe(403);
+        expect((await as(null).get('/overview')).status).toBe(401);
+      });
+    });
+
     describe('reviews and approvals (M7b)', () => {
       let kitDesign = '';
       beforeAll(async () => {

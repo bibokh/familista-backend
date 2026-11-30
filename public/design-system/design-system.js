@@ -16,7 +16,9 @@
    There is no button here that changes a token, a stylesheet or a theme, and
    there must never be one: the design system changes by a reviewed change to
    tools/tokens/, approved in the pull request that carries it and released by
-   the CI-gated deploy.
+   the CI-gated deploy. The one section that changes anything is the Product
+   Design Studio's (public/design-system/product.*): it opens or closes a club's
+   studio through the audited Owner route, and touches no token.
 
    HONESTY
 
@@ -261,8 +263,8 @@
       + '</div></div>';
   }
 
-  var SECTIONS = [['overview', 'Overview'], ['tokens', 'Design Tokens'], ['explorer', 'Visual Explorer'], ['components', 'Components'], ['lab', 'Specimen Lab']];
-  var SECTION_TITLE = { overview: 'Overview', tokens: 'Design Tokens', explorer: 'Visual Explorer', components: 'Components', lab: 'Specimen Lab' };
+  var SECTIONS = [['overview', 'Overview'], ['tokens', 'Design Tokens'], ['explorer', 'Visual Explorer'], ['components', 'Components'], ['lab', 'Specimen Lab'], ['product', 'Product Design Studio']];
+  var SECTION_TITLE = { overview: 'Overview', tokens: 'Design Tokens', explorer: 'Visual Explorer', components: 'Components', lab: 'Specimen Lab', product: 'Product Design Studio' };
 
   function railHtml() {
     var total = DS.data && DS.data.overview ? DS.data.overview.tokens.total : null;
@@ -293,7 +295,10 @@
     return '<header class="ds-top"><div class="ds-top-l">'
       + '<div class="ds-top-eyebrow">' + esc(T('DESIGN SYSTEM CONTROL')) + '</div>'
       + '<h1 class="ds-top-title">' + esc(T(title)) + '</h1></div>'
-      + '<div class="ds-top-r">' + chip('info', T('Read-only'), T('Nothing in this room changes the design system.'), 'ds-chip--sm')
+      // The Product Design Studio section changes one thing, a club's studio release, through the audited Owner route.
+      + '<div class="ds-top-r">' + (DS.section === 'product'
+        ? chip('info', T('Changes are audited'), T('A club’s studio release is recorded in the platform audit log.'), 'ds-chip--sm')
+        : chip('info', T('Read-only'), T('Nothing in this room changes the design system.'), 'ds-chip--sm'))
       + languageSwitchHtml()
       + '<button class="ds-btn" type="button" data-ds-refresh' + (DS.refreshing ? ' disabled aria-busy="true"' : '') + '>'
       + esc(T(DS.refreshing ? 'Reading…' : 'Refresh')) + '</button></div></header>';
@@ -659,6 +664,13 @@
       host: 'lab-host', hostClass: 'lab-host', root: '.lab', api: 'FamilistaDesignLab', v: '20261016-lab-s4',
       css: '/design-system/lab.css', js: '/design-system/lab.js', pre: ['/design-system/lab-sanitize.js', '/design-system/lab-view.js'],
       failed: 'The Specimen Lab could not be loaded',
+    },
+    // Every club's Design Studio, administered centrally: public/design-system/product.js, which reads two Owner routes
+    // and changes a club's studio release through the audited one (src/routes/product-design.routes.ts).
+    product: {
+      host: 'ps-host', hostClass: 'ps-host', root: '.ps', api: 'FamilistaDesignProductAdmin', v: '20261201-product',
+      css: '/design-system/product.css', js: '/design-system/product.js',
+      failed: 'The Product Design Studio section could not be loaded',
     },
   };
   function loadAssets(key) {

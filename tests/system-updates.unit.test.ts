@@ -344,8 +344,9 @@ describe('5. the Platform Owner navigation: one list, owner-only, marking the op
   vm.runInContext(code + '\n;this.__nav = famOwnerNav; this.__list = OWNER_NAV;', sandbox);
   const nav = sandbox.__nav as (a: string | null, T?: (s: string) => string, p?: string) => string;
 
-  it('holds exactly the three destinations, in order, each an owner room the shell knows', () => {
-    expect((sandbox.__list as Array<{ page: string; label: string }>).map((i) => [i.page, i.label])).toEqual([['neural-twin', 'Neural Digital Twin'], ['system-updates', 'System Updates'], ['product-design', 'Design Studio']]);
+  // The Product Design Studio left this list: Design System Control is its entry, and #product-design still opens it.
+  it('holds exactly the two destinations, in order, each an owner room the shell knows', () => {
+    expect((sandbox.__list as Array<{ page: string; label: string }>).map((i) => [i.page, i.label])).toEqual([['neural-twin', 'Neural Digital Twin'], ['system-updates', 'System Updates']]);
     expect(APP).toMatch(/'neural-twin': 1,/);
     expect(APP).toMatch(/'system-updates': 1,/);
     expect(APP).toMatch(/'product-design': 1,/);

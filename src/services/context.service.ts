@@ -16,9 +16,8 @@ import { clubLifecycleOf, isOperableLifecycle, isSuspendedLifecycle } from '../p
 import { meetsMembershipRank, strongestMembershipRole } from '../middleware/tenant.middleware';
 import { forgetIdentity } from '../middleware/auth.middleware';
 import { publishUserContextSwitched } from '../fabric/producers/users.producer';
-import { isFeatureEnabled } from './admin-organization.service';
-import { CLUB_DESIGN_FEATURE, CLUB_DESIGN_ROLES } from '../platform/product-design/service';
-import { designParts, NO_PARTS } from '../platform/product-design/entitlements';
+import { CLUB_DESIGN_ROLES } from '../platform/product-design/service';
+import { clubStudioEnabled, designParts, NO_PARTS } from '../platform/product-design/entitlements';
 
 /**
  * How many clubs a platform owner's club picker offers.
@@ -268,7 +267,7 @@ export async function getContext(userId: string) {
   // here: when they disagree, it says no rather than promise a club the route would not serve.
   const requestClubId = user.currentClubId ?? user.clubId;
   const canDesignClubKits = !!currentClubId && currentClubId === requestClubId && CLUB_DESIGN_ROLES.includes(user.role)
-    && await isFeatureEnabled(currentClubId, CLUB_DESIGN_FEATURE);
+    && await clubStudioEnabled(currentClubId);
   // M7a: the parts of the studio the club's plan includes, mirroring each part's gate on the club routes.
   const clubDesignParts = canDesignClubKits ? await designParts(currentClubId!) : { ...NO_PARTS };
 

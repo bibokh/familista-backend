@@ -142,18 +142,26 @@ describe('wiring: an owner room of its own, its design routes guarded on the ser
     expect(read('public/index.html')).not.toContain('/product-design/');
   });
 
-  it('is the third destination of the Platform Owner navigation, and marks itself there', () => {
+  it('is no longer a button of the Owner top navigation: Design System Control is its entry, and its route still opens it', () => {
     const start = APP.indexOf('var OWNER_NAV = [');
     const code = APP.slice(start, APP.indexOf('/** Mark the page open now', start));
     const sandbox: Record<string, unknown> = { window: {}, _esc: (s: string) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') };
     vm.createContext(sandbox);
     vm.runInContext(code + '\n;this.__nav = famOwnerNav; this.__list = OWNER_NAV;', sandbox);
     const list = sandbox.__list as Array<{ page: string; label: string }>;
-    expect(list.map((i) => i.page)).toEqual(['neural-twin', 'system-updates', 'product-design']);
+    expect(list.map((i) => i.page)).toEqual(['neural-twin', 'system-updates']);
+    // The room still draws the shared navigation in its head; it marks no button, since it is not one of them.
     const html = (sandbox.__nav as (a: string, T?: unknown, p?: string) => string)('product-design', undefined, 'pd-ownernav');
-    expect(html).toMatch(/data-page="product-design" data-owner-nav="product-design" aria-current="page" title="Design Studio">/);
-    expect((html.match(/aria-current="page"/g) || []).length).toBe(1);
+    expect(html).not.toMatch(/aria-current/);
+    expect(html).not.toContain('data-page="product-design"');
     expect(JS).toContain("nav.innerHTML = window.famOwnerNav('product-design', T, 'pd-ownernav');");
+    // Bookmarks keep working: the route, its renderer and its title are unchanged.
+    expect(APP).toMatch(/'product-design':\s+renderProductDesignHTML,/);
+    expect(APP).toContain("'product-design':'Design Studio',");
+    // The way in: Design System Control's Product Design Studio section, and the room's own way back to it.
+    expect(read('public/design-system/design-system.js')).toContain("['product', 'Product Design Studio']");
+    expect(read('public/design-system/product.js')).toContain("window.navTo('product-design');");
+    expect(JS).toContain("{ page: 'design-system', icon: 'grid', label: L('Design System Control') },");
   });
 
   it('its server side is exactly the DS-1b files and M2’s club mount, each behind its guard, and the CSP is the one it was', () => {
@@ -177,18 +185,20 @@ describe('wiring: an owner room of its own, its design routes guarded on the ser
       // M3: the server's copy of the roster core reads public/product-design/pd-roster.js, as core.ts reads pd-core.js.
       'src/platform/product-design/roster-core.ts', 'src/routes/club-design.routes.ts',
       'src/routes/creator.routes.ts', 'src/routes/index.ts', 'src/routes/product-design.routes.ts', 'src/services/context.service.ts',
-    ]);
+      // The SYSTEM module registry names the studio, so the Neural Digital Twin and the architecture views show it.
+      'src/platform/system-modules.ts',
+    ].sort());
     // M2c: the club's brand kit: its image pipeline, its service and its handlers. M3: the team rosters' core, service and
     // handlers, and the audit entry both write. M7b: a design's review, its service and handlers.
     expect(fs.readdirSync(path.join(ROOT, 'src/platform/product-design')).sort()).toEqual(['brand-http.ts', 'brand-image.ts', 'brand-kit.service.ts',
-      'club-audit.ts', 'collection-http.ts', 'collection.service.ts', 'core.ts', 'entitlements.ts', 'http.ts', 'review-http.ts', 'review.service.ts', 'rollout-http.ts', 'rollout.service.ts', 'roster-core.ts', 'roster-http.ts',
+      'club-audit.ts', 'collection-http.ts', 'collection.service.ts', 'core.ts', 'entitlements.ts', 'http.ts', 'overview.service.ts', 'review-http.ts', 'review.service.ts', 'rollout-http.ts', 'rollout.service.ts', 'roster-core.ts', 'roster-http.ts',
       'roster.service.ts', 'scope-http.ts', 'service.ts']);
     // M2: a club's designs have their own mount, behind authenticate, the club roles that design kits, the club's
     // entitlement, and an ownership check of every project id, all before any handler.
     expect(read('src/routes/index.ts')).toContain("router.use('/club-design', clubDesignRoutes);");
     const club = read('src/routes/club-design.routes.ts');
     const order = ['router.use(authenticate);', 'router.use(authorize(UserRole.CLUB_ADMIN, UserRole.MANAGER));',
-      'isFeatureEnabled(clubId, CLUB_DESIGN_FEATURE)', 'setDesignScope(res, clubScope(clubId));', "router.get('/projects', listDesigns);"];
+      'clubStudioEnabled(clubId)', 'setDesignScope(res, clubScope(clubId));', "router.get('/projects', listDesigns);"];
     order.forEach((x) => expect(club).toContain(x));
     order.slice(1).forEach((x, i) => expect(club.indexOf(order[i])).toBeLessThan(club.indexOf(x)));
     const idRoutes = [...club.matchAll(/^router\.(get|post)\('([^']*:id[^']*)', (.*)\);$/gm)];
@@ -362,7 +372,7 @@ describe('the official languages', () => {
   NAV_LABELS.forEach((l) => literals.add(l));
 
   it('every label of the shared Owner navigation is worded by the room, so no language sees one in English by accident', () => {
-    expect(NAV_LABELS).toEqual(['Neural Digital Twin', 'System Updates', 'Design Studio']);
+    expect(NAV_LABELS).toEqual(['Neural Digital Twin', 'System Updates']);
     for (const code of OFFICIAL) for (const l of NAV_LABELS) expect([code, l, typeof (json(`public/product-design/i18n/${code}.json`) as Record<string, string>)[l]]).toEqual([code, l, 'string']);
   });
 

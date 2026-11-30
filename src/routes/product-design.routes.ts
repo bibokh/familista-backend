@@ -20,6 +20,7 @@
  *   GET  /projects/:id/revisions/:number           one revision, with its document
  *   POST /projects/:id/revisions/:number/restore   copy it into a new revision: { baseRevision }, or 409
  *   POST /projects/:id/archive | /unarchive        archive a project, or return it to the list
+ *   GET  /overview                                 Design System Control: every club's studio, catalogue, suppliers, governance
  *   GET  /rollout                                  M8a: which clubs the Club Design Studio and its parts are released to
  *   PUT  /rollout/:clubId                          set a club's release: { studio?, teamKit?, brandKit?, manufacturing?, reviews? }
  *   GET|PUT /privacy/retention, POST …/apply       P1: retention rules for the studio's personal data (none set by default)
@@ -35,7 +36,7 @@ import {
   archiveDesign, createDesign, listDesignRevisions, listDesigns, openDesign, openDesignRevision, restoreDesignRevision,
   saveDesign, setDesignScope, unarchiveDesign,
 } from '../platform/product-design/http';
-import { changeRollout, readRollout } from '../platform/product-design/rollout-http';
+import { changeRollout, readOverview, readRollout } from '../platform/product-design/rollout-http';
 import { ownerApplyRetention, ownerReadRetention, ownerSetRetention } from '../platform/privacy/privacy-http';
 import {
   ownerCreateCreatorInvite, ownerListCreatorInvites, ownerListCreators, ownerReinstateCreator, ownerRevokeCreatorInvite, ownerSuspendCreator, ownerVerifyCreatorEmail,
@@ -80,6 +81,8 @@ router.put('/plans/:planId', ownerUpdatePlan);
 router.get('/billing', ownerBilling);
 // P8: what commercial access still depends on: email, payments, suppliers, plans, creators, released clubs.
 router.get('/readiness', ownerReadinessView);
+// Design System Control: the whole studio at once, counts and states only (overview.service.ts).
+router.get('/overview', readOverview);
 router.post('/billing/grant', ownerGrantPlan);
 router.post('/billing/subscriptions/:subscriptionId/end', ownerEndSubscription);
 router.post('/billing/invoices/:invoiceId/void', ownerVoidInvoice);

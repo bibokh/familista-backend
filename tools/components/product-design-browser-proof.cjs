@@ -56,7 +56,8 @@ const REFERENCE = path.join(ROOT, 'docs/design-studio', REGIONS.reference);
 // Studio (M2), PROOF_ONLY=P19 only the Team panel (M3), PROOF_ONLY=P20 only manufacturing (M4), PROOF_ONLY=P21 only a design's
 // review (M7b), PROOF_ONLY=P22 only a collection's presentation sheet (M7b-2),
 // PROOF_ONLY=P23 only colourways (M7c), PROOF_ONLY=P24 only the Owner's club releases (M8a), PROOF_ONLY=P25 only the
-// privacy foundation (P1), PROOF_ONLY=P26 only the Creator Studio (P3), PROOF_ONLY=P27 only sharing (P4), PROOF_ONLY=P28 only plans, billing and the professional tools (P5, P6), PROOF_ONLY=P29 only the commercial experience (P8); unset, everything runs.
+// privacy foundation (P1), PROOF_ONLY=P26 only the Creator Studio (P3), PROOF_ONLY=P27 only sharing (P4), PROOF_ONLY=P28 only plans, billing and the professional tools (P5, P6), PROOF_ONLY=P29 only the commercial experience (P8), PROOF_ONLY=P30 only the studio in every club and its
+// administration from Design System Control; unset, everything runs.
 const want = (n) => !process.env.PROOF_ONLY || process.env.PROOF_ONLY.split(',').includes(n);
 const roomWord = (code, en) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/product-design/i18n', code + '.json'), 'utf8'))[en];
 
@@ -192,6 +193,7 @@ const budget = (name, values, ok, detail) => {
   async function proofPrivacy() { await require('./product-design-privacy-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofSharing() { await require('./product-design-sharing-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofPlans() { await require('./product-design-plans-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
+  async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   const boxOf = (pg, sel) => pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
@@ -441,13 +443,18 @@ const budget = (name, values, ok, detail) => {
       await c5.close();
     }
 
-    // ── P11 the Platform Owner navigation shows it in the other rooms ────────────────────────────────────────────────
+    // ── P11 the way in: Design System Control's Product Design Studio section, not a top-bar button ────────────────────
     {
       const { ctx: c6, page: p6 } = await open({ width: 1672, height: 941 }, 'en-GB', { hash: '/#system-updates', wait: false });
-      await p6.waitForSelector('#su-root .su-ownernav [data-owner-nav="product-design"]', { timeout: 30000 });
-      await p6.click('#su-root .su-ownernav [data-owner-nav="product-design"]');
+      await p6.waitForSelector('#su-root .su-ownernav [data-owner-nav]', { timeout: 30000 });
+      const inNav = await p6.locator('#su-root .su-ownernav [data-owner-nav="product-design"]').count();
+      await p6.evaluate(() => window.navTo('design-system'));
+      await p6.waitForSelector('[data-ds-nav="product"]', { timeout: 30000 });
+      await p6.click('[data-ds-nav="product"]');
+      await p6.waitForSelector('#ps-host .ps [data-ps-go="room"]', { timeout: 30000 });
+      await p6.click('#ps-host [data-ps-go="room"]');
       await p6.waitForFunction(() => window.__familistaProductDesignMetrics && window.__familistaProductDesignMetrics(), null, { timeout: 30000 });
-      check('P11 System Updates shows Design Studio in the Platform Owner navigation, and it opens the room', true);
+      check('P11 the room is no longer a button of the Owner navigation, and Design System Control’s Product Design Studio section opens it', inNav === 0, { inNav });
       await c6.close();
     }
 
@@ -735,6 +742,7 @@ const budget = (name, values, ok, detail) => {
     if (want('P27')) await proofSharing();
     if (want('P28')) await proofPlans();
     if (want('P29')) await proofCommercial();
+    if (want('P30')) await proofIntegration();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {

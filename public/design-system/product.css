@@ -1,0 +1,70 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FAMILISTA DESIGN SYSTEM CONTROL — PRODUCT DESIGN STUDIO
+
+   Loaded on demand with public/design-system/product.js the first time the
+   section opens. It sits on the room's own stylesheet (design-system.css): the
+   same panels, metrics, tabs, tables, chips, buttons and focus ring, and it
+   declares no custom property — every value is a canonical --fam-* token.
+
+   Nothing moves that the reader did not move: the section is a fixed-height flex
+   column whose tab panel scrolls inside itself with a stable gutter; switching a
+   tab repaints the panel alone, and changing a club's release redraws that one
+   row. Amber is the selected tab and nothing else; green and grey are a state.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ds-body--workspace { overflow: hidden; padding-block-end: var(--fam-space-4); }
+.ps-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ps-host > .ds-skel { flex: 1 1 auto; }
+.ps { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--fam-space-3); }
+.ps-tabs { flex: 0 0 auto; overflow-x: auto; scrollbar-width: none; }
+.ps-tabs .ds-tab { white-space: nowrap; }
+.ps-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
+  display: flex; flex-direction: column; gap: var(--fam-space-4); padding-block-end: var(--fam-space-2);
+}
+.ps-body:focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
+.ps-panel { min-width: 0; }
+.ps-metrics { margin: 0; }
+.ps-metric .ds-metric-value { font-variant-numeric: tabular-nums; }
+.ps-p { margin: 0 0 var(--fam-space-3); max-width: 72ch; color: var(--fam-text-secondary); font-size: var(--fam-font-size-base); line-height: 1.5; }
+.ps-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+.ps-go { min-width: 0; gap: var(--fam-space-2); }
+.ps-nb + .ps-actions, .ds-tablewrap + .ps-actions { margin-top: var(--fam-space-3); }
+
+/* The club table: one select per key, the state it amounts to beneath it. */
+.ps-table--clubs { min-width: 860px; }
+.ps-table--clubs th:first-child { width: 22%; }
+.ps-table--clubs th:nth-child(2) { width: 9%; }
+/* A club's name is data: written as the club wrote it, never in the header row's capitals. */
+.ds-table th.ps-club {
+  font-weight: var(--fam-font-weight-bold); text-align: start; text-transform: none; letter-spacing: normal;
+  font-size: var(--fam-font-size-base); color: var(--fam-text-primary); vertical-align: top;
+}
+.ps-cell { vertical-align: top; }
+.ps-sel { width: 100%; min-height: var(--fam-size-control-sm); padding-inline: var(--fam-space-2); font-size: var(--fam-font-size-md); }
+.ps-sel[disabled] { opacity: 0.6; cursor: progress; }
+.ps-eff { margin-top: var(--fam-space-1); }
+
+.ps-keys { list-style: none; margin: 0 0 var(--fam-space-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-4); }
+.ps-key { display: inline-flex; align-items: center; gap: var(--fam-space-2); font-size: var(--fam-font-size-md); }
+.ps-key-n { color: var(--fam-text-secondary); }
+
+/* A capability that does not exist yet, said in words: a dashed hairline, never an empty chart. */
+.ps-nb {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-2); padding: var(--fam-space-4);
+  border: var(--fam-border-width-hairline) dashed var(--fam-border-strong); border-radius: var(--fam-radius-lg);
+}
+.ps-nb-t { font-weight: var(--fam-font-weight-bold); color: var(--fam-text-primary); }
+.ps-nb-why { max-width: 72ch; color: var(--fam-text-secondary); font-size: var(--fam-font-size-md); line-height: 1.5; }
+
+@media (max-width: 1160px) {
+  .ps-metrics.ds-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* The escape hatch: a small or short window returns to ordinary page scrolling rather than crushing the panels. */
+@media (max-width: 980px), (max-height: 620px) {
+  .ps-host, .ps { flex: 0 0 auto; min-height: auto; }
+  .ps-body { flex: 0 0 auto; overflow: visible; }
+}
+@media (max-width: 560px) {
+  .ps-metrics.ds-grid--3 { grid-template-columns: minmax(0, 1fr); }
+}

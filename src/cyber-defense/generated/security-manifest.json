@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-26T19:32:47.151Z",
+  "generatedAt": "2026-11-30T20:44:46.869Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 63,
-    "handlers": 939,
+    "handlers": 940,
     "publicHandlers": 29,
     "publicRoutes": [
       {
@@ -386,7 +386,7 @@
       {
         "path": "/system/product-design",
         "module": "product-design.routes",
-        "handlers": 30,
+        "handlers": 31,
         "public": 0,
         "routerWideAuth": true
       },
@@ -940,13 +940,13 @@
       }
     },
     "authorization": {
-      "handlers": 939,
+      "handlers": 940,
       "byKind": {
         "public": 29,
         "member": 350,
         "scoped": 60,
         "roles": 287,
-        "platform-owner": 151,
+        "platform-owner": 152,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1134,7 +1134,7 @@
           "roles": 1
         },
         "product-design.routes": {
-          "platform-owner": 30
+          "platform-owner": 31
         },
         "provisioning.routes": {
           "roles": 7,
@@ -1615,6 +1615,7 @@
         "GET /system/product-design/billing": "platform-owner",
         "GET /system/product-design/creators": "platform-owner",
         "GET /system/product-design/creators/invites": "platform-owner",
+        "GET /system/product-design/overview": "platform-owner",
         "GET /system/product-design/plans": "platform-owner",
         "GET /system/product-design/privacy/retention": "platform-owner",
         "GET /system/product-design/projects": "platform-owner",
@@ -2550,7 +2551,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "939 handler(s) classified: 29 public, 350 member, 60 scoped, 287 roles, 151 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "940 handler(s) classified: 29 public, 350 member, 60 scoped, 287 roles, 152 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

@@ -56,6 +56,19 @@ export async function publicOffer() {
   });
 }
 
+/** How many clubs have their Design Studio now, by the rule the routes apply (entitlements.clubStudioEnabled). */
+async function clubsWithStudio(): Promise<number> {
+  const [flag, clubs] = await Promise.all([
+    prisma.featureFlag.findUnique({ where: { key: 'club_design_studio' }, select: { defaultEnabled: true, enabledForPlans: true } }),
+    prisma.club.findMany({ select: { plan: true, limits: { select: { featuresEnabled: true, featuresDisabled: true } } } }),
+  ]);
+  return clubs.filter((c) => {
+    if (c.limits?.featuresDisabled.includes('club_design_studio')) return false;
+    if (c.limits?.featuresEnabled.includes('club_design_studio')) return true;
+    return !flag || flag.defaultEnabled || flag.enabledForPlans.includes(c.plan);
+  }).length;
+}
+
 /** The Owner's readiness view: what commercial access depends on, each a count or a configuration. */
 export async function ownerReadiness() {
   const [svc, suppliers, plans, creators, released] = await Promise.all([
@@ -63,7 +76,7 @@ export async function ownerReadiness() {
     prisma.manufacturingSupplier.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.commercialPlan.findMany({ where: { active: true }, select: { audience: true, isDefault: true, priceMinor: true } }),
     prisma.creatorAccount.groupBy({ by: ['status'], _count: { _all: true } }),
-    prisma.organizationLimits.count({ where: { featuresEnabled: { has: 'club_design_studio' } } }),
+    clubsWithStudio(),
   ]);
   const bySupplier = Object.fromEntries(suppliers.map((s) => [s.status, s._count._all]));
   const byCreator = Object.fromEntries(creators.map((c) => [c.status, c._count._all]));
