@@ -261,6 +261,17 @@ jobs:
           PRODUCT_DESIGN_DB_REQUIRED: '1'
         run: npx jest --runInBand --ci tests/product-design-persistence.integration.test.ts
 
+      # DS-1b's SQL-only protections re-created where a database lacks them (production's did), as a role that is not
+      # a superuser, each scenario in BEGIN … ROLLBACK: a complete database is left untouched; production's shape gets
+      # every protection back, validated and enforced, its rows unchanged and its clubs still isolated; a row that
+      # breaks a check keeps that check out entirely (never NOT VALID) without failing the deploy; and the previous
+      # release's migrate deploy still accepts the schema.
+      - name: Design Studio protections reconcile (real PostgreSQL)
+        env:
+          DESIGN_PROTECT_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
+          DESIGN_PROTECT_DB_REQUIRED: '1'
+        run: npx jest --runInBand --ci tests/design-protections-reconcile.integration.test.ts
+
       # Manufacturing, M4 (owner-brokered): requests for quotation, real quotation records, the club's approval and the
       # order to delivery, on a freshly migrated database owned by a role that is not a superuser. Only a verified
       # supplier's quotation reaches a club (the service and a trigger); a submitted specification, a published quotation

@@ -10,11 +10,14 @@
 -- touches nothing that exists: where every protection is already in place (every
 -- database built from the migrations) it does nothing.
 --
--- A migration that fails stops the deploy, so nothing here may fail on existing
--- rows: a missing check is added NOT VALID (enforced on every new and changed row
--- at once) and then validated; if an existing row does not meet it, a warning is
--- raised and the check stays NOT VALID for the Owner to review. No row is read
--- into the application, changed or removed.
+-- All or nothing, per check, and never a failed migration (a failed migration
+-- stops the deploy): a check is added only when no existing row breaks it, and
+-- then it is fully validated. Where rows break it, it is not added at all — no
+-- NOT VALID half-measure — and a warning names the check and the number of rows;
+-- the restore drill's audit then reports it MISSING with that count, for the
+-- Owner to decide. The rows are counted on the system path, because both tables
+-- force row-level security and the migration's own role would otherwise see none.
+-- No row is changed or removed.
 --
 -- "DesignProject_owner_shape" and "DesignProject_context_active" are not here:
 -- 20261125100000_creator_tenancy re-creates both. familista_design_project_guard
@@ -62,11 +65,13 @@ BEGIN
 END
 $$;
 
--- the shape checks: added NOT VALID where absent, then validated; a row that does not meet one is reported, not failed on
+-- the shape checks: each added, validated, only where no existing row breaks it; otherwise reported and left out
 DO $$
 DECLARE
   c record;
+  breaking bigint;
 BEGIN
+  PERFORM set_config('familista.rls_mode', 'system', true);
   FOR c IN
     SELECT * FROM (VALUES
       ('DesignProject', 'DesignProject_shape',
@@ -77,14 +82,17 @@ BEGIN
        $s$("kind" = 'CREATE' AND "number" = 1 AND "restoredFrom" IS NULL) OR ("kind" = 'SAVE' AND "number" > 1 AND "restoredFrom" IS NULL) OR ("kind" = 'RESTORE' AND "number" > 1 AND "restoredFrom" >= 1 AND "restoredFrom" < "number")$s$)
     ) AS t(tbl, name, expr)
   LOOP
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = format('%I', c.tbl)::regclass AND conname = c.name) THEN
-      EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I CHECK (%s) NOT VALID', c.tbl, c.name, c.expr);
-      BEGIN
-        EXECUTE format('ALTER TABLE %I VALIDATE CONSTRAINT %I', c.tbl, c.name);
-      EXCEPTION WHEN check_violation THEN
-        RAISE WARNING 'familista: % on % is in force for new and changed rows, but an existing row does not meet it; left NOT VALID for review', c.name, c.tbl;
-      END;
+    CONTINUE WHEN EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = format('%I', c.tbl)::regclass AND conname = c.name);
+    EXECUTE format('SELECT count(*) FROM %I WHERE (%s) IS FALSE', c.tbl, c.expr) INTO breaking;
+    IF breaking > 0 THEN
+      RAISE WARNING 'familista: % not added — % existing row(s) of % break it; nothing was changed', c.name, breaking, c.tbl;
+      CONTINUE;
     END IF;
+    BEGIN
+      EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I CHECK (%s)', c.tbl, c.name, c.expr);
+    EXCEPTION WHEN check_violation THEN
+      RAISE WARNING 'familista: % not added — an existing row of % breaks it; nothing was changed', c.name, c.tbl;
+    END;
   END LOOP;
 END
 $$;
