@@ -15,7 +15,7 @@ import { prisma } from '../../config/database';
 import { NotFoundError } from '../../utils/errors';
 import { isFeatureEnabled } from '../../services/admin-organization.service';
 import { ownerAudit } from '../manufacturing/supplier.service';
-import { DESIGN_PARTS, designParts, type DesignPart } from './entitlements';
+import { CLOSED_BY_DEFAULT, DESIGN_PARTS, designParts, type DesignPart } from './entitlements';
 import { CLUB_DESIGN_FEATURE } from './service';
 import type { DesignActor } from './service';
 
@@ -51,7 +51,7 @@ export async function listRollout() {
     keys: ORDER.map((k) => {
       const f = flags.find((x) => x.key === ROLLOUT_KEYS[k]);
       // A part's flag not in the database is on where the studio is; the studio's is off (entitlements.ts).
-      return { key: k, feature: ROLLOUT_KEYS[k], plans: f ? f.enabledForPlans : [], defaultEnabled: f ? f.defaultEnabled : k !== 'studio', inDatabase: !!f };
+      return { key: k, feature: ROLLOUT_KEYS[k], plans: f ? f.enabledForPlans : [], defaultEnabled: f ? f.defaultEnabled : k !== 'studio' && !CLOSED_BY_DEFAULT.includes(k as DesignPart), inDatabase: !!f };
     }),
     clubs: rows, truncated: clubs.length === ROLLOUT_CLUB_LIMIT, limit: ROLLOUT_CLUB_LIMIT,
   };

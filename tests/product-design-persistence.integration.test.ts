@@ -920,9 +920,10 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
         return r.status === 403 && r.body.code === 'DESIGN_FEATURE_NOT_ENABLED' ? r.body.feature : r.status;
       };
 
-      it('by default every part is included where the studio is: the parts change nothing until the Owner restricts one', async () => {
-        for (const url of ['/rosters', '/brand-kit', '/requests', '/collections']) expect([url, (await as('manager').club.get(url)).status]).toEqual([url, 200]);
-        expect(await parts('manager')).toEqual({ teamKit: true, brandKit: true, manufacturing: true, reviews: true });
+      it('by default every part but manufacturing is included where the studio is; manufacturing waits for the Owner (fails closed)', async () => {
+        for (const url of ['/rosters', '/brand-kit', '/collections']) expect([url, (await as('manager').club.get(url)).status]).toEqual([url, 200]);
+        expect(await refusedFor('manager', '/requests')).toBe('club_design_manufacturing'); // no flag row: never granted
+        expect(await parts('manager')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true });
         expect(await parts('coach')).toEqual({ teamKit: false, brandKit: false, manufacturing: false, reviews: false });
       });
 
@@ -954,7 +955,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
           "featuresDisabled" = array_remove(array_remove("featuresDisabled", 'club_design_brand_kit'), 'club_design_studio') WHERE "clubId" IN ($1, $2)`, C1, C2);
         await sysExec(`DELETE FROM "FeatureFlag" WHERE "key" = 'club_design_manufacturing'`);
         await sysExec(`UPDATE "Club" SET "plan" = 'BASIC' WHERE "id" = $1`, C2);
-        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: true, manufacturing: true, reviews: true });
+        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true });
       });
     });
 
@@ -980,7 +981,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
         expect((await as('otherAdmin').club.get('/projects')).body.code).toBe('DESIGN_STUDIO_NOT_ENABLED');
         expect(await limitsOf(C2)).toEqual({ on: ['some_other_feature'], off: ['club_design_studio', 'club_design_reviews'] });
         const on = await as('owner').put(`/rollout/${C2}`, { studio: 'on', reviews: 'default' });
-        expect(on.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: true, reviews: true });
+        expect(on.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
         expect((await as('otherAdmin').club.get('/projects')).status).toBe(200);
         expect(await limitsOf(C2)).toEqual({ on: ['some_other_feature', 'club_design_studio'], off: [] });
         // setting what is already set changes nothing and audits nothing
