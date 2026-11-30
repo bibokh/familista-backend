@@ -815,5 +815,7 @@
   "Live share links: %d": "Aktive Freigabelinks: %d",
   "Prospects: %d · Suspended: %d": "Interessenten: %d · Gesperrt: %d",
   "Suspended: %d": "Gesperrt: %d",
-  "Agents registered on the platform: %d": "Auf der Plattform registrierte Agenten: %d"
+  "Agents registered on the platform: %d": "Auf der Plattform registrierte Agenten: %d",
+  "The agent registry could not be read": "Das Agentenregister konnte nicht gelesen werden",
+  "The AI Agents Operations Room answers this; open it to see why.": "Der KI-Agenten-Leitstand beantwortet dies; öffnen Sie ihn, um den Grund zu sehen."
 }

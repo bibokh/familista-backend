@@ -815,5 +815,7 @@
   "Live share links: %d": "Liens de partage actifs : %d",
   "Prospects: %d · Suspended: %d": "Prospects : %d · Suspendus : %d",
   "Suspended: %d": "Suspendus : %d",
-  "Agents registered on the platform: %d": "Agents enregistrés sur la plateforme : %d"
+  "Agents registered on the platform: %d": "Agents enregistrés sur la plateforme : %d",
+  "The agent registry could not be read": "Le registre des agents n’a pas pu être lu",
+  "The AI Agents Operations Room answers this; open it to see why.": "La salle des opérations des agents IA répond à cette question ; ouvrez-la pour en connaître la raison."
 }

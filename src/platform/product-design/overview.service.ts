@@ -5,12 +5,13 @@
  *
  * Owner-only (the router's assertPlatformOwner): the Owner's requests run on the named system path, so every club's and
  * creator's rows are counted, never shown — no design, name or address leaves here, only counts, keys and states.
+ * The agent registry is not read here: Design System Control asks the AI Agents Operations Room (GET /system/agents), the
+ * registry's own reader, so the registry keeps its three readers (tests/agents-registry.unit.test.ts).
  */
 import { prisma } from '../../config/database';
 import { templateCatalogue } from './core';
 import { CLUB_DESIGN_ROLES } from './service';
 import { ownerReadiness } from '../commercial/readiness.service';
-import { PLATFORM_AGENT_MANIFESTS } from '../agents/catalog';
 import { RLS_PILOT_MODELS } from '../../security/db-context';
 
 /** The design ecosystem's tables under row-level security: the canonical list's own rows, never a second copy of it. */
@@ -55,7 +56,6 @@ export async function designOverview() {
   ]);
   const byKind = countBy(projects as never, 'ownerKind');
   const templates = templateCatalogue();
-  const designAgents = PLATFORM_AGENT_MANIFESTS.filter((a) => /design|kit|apparel|garment/i.test(`${a.id} ${a.title} ${a.domain}`));
   const rlsByTable = new Map(rls.map((r) => [r.table, r]));
   const present = new Set(guards.map((g) => g.name));
   return {
@@ -76,10 +76,6 @@ export async function designOverview() {
       quotationsPossible: readiness.suppliers.verified > 0,
     },
     commercial: { plans: readiness.plans, payments: readiness.payments, email: readiness.email, creators: readiness.creators },
-    agents: {
-      registered: PLATFORM_AGENT_MANIFESTS.length, design: designAgents.map((a) => ({ id: a.id, title: a.title, domain: a.domain })),
-      assistance: 'deterministic',
-    },
     activity: auditRows.map((r) => ({ action: r.action, at: r.createdAt, scope: r.clubId ? 'club' : r.creatorId ? 'creator' : 'platform' })),
     governance: {
       tenantTables: DESIGN_TENANT_TABLES.map((t) => {

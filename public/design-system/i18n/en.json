@@ -815,5 +815,7 @@
   "Live share links: %d": "Live share links: %d",
   "Prospects: %d · Suspended: %d": "Prospects: %d · Suspended: %d",
   "Suspended: %d": "Suspended: %d",
-  "Agents registered on the platform: %d": "Agents registered on the platform: %d"
+  "Agents registered on the platform: %d": "Agents registered on the platform: %d",
+  "The agent registry could not be read": "The agent registry could not be read",
+  "The AI Agents Operations Room answers this; open it to see why.": "The AI Agents Operations Room answers this; open it to see why."
 }

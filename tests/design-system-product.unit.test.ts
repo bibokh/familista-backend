@@ -32,8 +32,8 @@ describe('Design System Control: the Product Design Studio section', () => {
     expect(ROOM).toContain("(DS.section === 'product'");
   });
 
-  it('reads the two Owner routes through the room’s GET reader and writes only a club’s release, on the audited route', () => {
-    expect([...code.matchAll(/K\.api\('([^']+)'\)/g)].map((m) => m[1]).sort()).toEqual(['/system/product-design/overview', '/system/product-design/rollout']);
+  it('reads its Owner routes (and the Operations Room’s registry) through the room’s GET reader and writes only a club’s release, on the audited route', () => {
+    expect([...code.matchAll(/K\.api\('([^']+)'\)/g)].map((m) => m[1]).sort()).toEqual(['/system/agents', '/system/product-design/overview', '/system/product-design/rollout']);
     expect([...code.matchAll(/method:\s*'([A-Z]+)'/g)].map((m) => m[1])).toEqual(['PUT']);
     expect([...code.matchAll(/fetch\(([^,]+),/g)].map((m) => m[1].trim())).toEqual(["apiBase() + '/system/product-design/rollout/' + encodeURIComponent(clubId)"]);
     // Only the five release keys and three settings ever leave the browser, and the server checks them again.

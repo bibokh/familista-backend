@@ -1068,7 +1068,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
         expect(o.governance.tenantTables.length).toBeGreaterThanOrEqual(17);
         expect(o.governance.tenantTables.filter((t: Row) => !t.protected)).toEqual([]);
         expect(o.governance.guards.filter((g: Row) => !g.present)).toEqual([]);
-        expect(o.agents.design).toEqual([]);
+        expect(o).not.toHaveProperty('agents'); // read from the Operations Room, the registry's own reader
         expect(o.notImplemented).toEqual(['materials', 'design-agents', 'design-analytics']);
         expect(JSON.stringify(o)).not.toMatch(/Home FC|Away FC|Third FC|@test\.invalid/);
         for (const who of ['clubAdmin', 'manager', 'otherAdmin', 'coach'] as Who[]) expect((await as(who).get('/overview')).status).toBe(403);

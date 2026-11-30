@@ -815,5 +815,7 @@
   "Live share links: %d": "روابط المشاركة النشطة: %d",
   "Prospects: %d · Suspended: %d": "محتملون: %d · موقوفون: %d",
   "Suspended: %d": "موقوفون: %d",
-  "Agents registered on the platform: %d": "الوكلاء المسجَّلون على المنصة: %d"
+  "Agents registered on the platform: %d": "الوكلاء المسجَّلون على المنصة: %d",
+  "The agent registry could not be read": "تعذّرت قراءة سجل الوكلاء",
+  "The AI Agents Operations Room answers this; open it to see why.": "تجيب غرفة عمليات وكلاء الذكاء الاصطناعي عن هذا؛ افتحها لمعرفة السبب."
 }

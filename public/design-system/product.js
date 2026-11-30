@@ -11,7 +11,8 @@
      GET /system/product-design/overview   counts, keys and states, no design
      GET /system/product-design/rollout    every club and its studio settings
 
-   and changes exactly one thing: a club's studio and its four parts, through
+   and the AI Agents Operations Room's GET /system/agents (the agent registry,
+   read where it lives), and changes exactly one thing: a club's studio and its four parts, through
    PUT /system/product-design/rollout/:clubId, the audited route the studio
    room's own Club releases tab uses (rollout.service.ts). Nothing else here
    writes. Suppliers, orders, plans and billing are managed in the studio room's
@@ -51,7 +52,7 @@
     'design-agents': ['Design agents', 'No AI agent is registered for design. The studio’s assistance (colourways, lettering legibility, supplier fit) is deterministic and runs without one.'],
     'design-analytics': ['Design analytics', 'No usage analytics are recorded for the studio. The counts on this page are rows in the database, not behaviour.'],
   };
-  var OVERVIEW_FIELDS = ['workspaces', 'designs', 'catalogue', 'manufacturing', 'commercial', 'agents', 'activity', 'governance', 'notImplemented'];
+  var OVERVIEW_FIELDS = ['workspaces', 'designs', 'catalogue', 'manufacturing', 'commercial', 'activity', 'governance', 'notImplemented'];
   var ROLLOUT_FIELDS = ['keys', 'clubs'];
 
   function T(s) { return K.T(s); }
@@ -195,11 +196,19 @@
         + '<div class="ps-actions">' + goBtn('Open plans & billing', 'bl', 'plans') + '</div>');
   }
 
+  // The agent registry, as the AI Agents Operations Room reads it (GET /system/agents): its count, and any agent whose
+  // manifest names design. None does: the registry has no design domain, which is said in words.
+  function agentsPanel() {
+    var ag = R.ag;
+    if (!ag || !ag.registry || !Array.isArray(ag.agents)) return K.emptyState('The agent registry could not be read', T('The AI Agents Operations Room answers this; open it to see why.'));
+    var design = ag.agents.filter(function (x) { return /design|kit|apparel|garment/i.test(String(x.id) + ' ' + String(x.title) + ' ' + String(x.domain)); });
+    return '<p class="ps-p">' + esc(K.tf('Agents registered on the platform: %d', ag.registry.agents)) + '</p>'
+      + (design.length
+        ? table('ps-table--ag', [['Agent'], ['Domain']], design.map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td>' + K.code(x.domain) + '</td></tr>'; }), ['', ''])
+        : notBuilt('design-agents'));
+  }
   function governanceTab(o) {
-    var a = o.agents, g = o.governance;
-    var agents = a.design.length
-      ? table('ps-table--ag', [['Agent'], ['Domain']], a.design.map(function (x) { return '<tr><td>' + esc(x.title) + '</td><td>' + K.code(x.domain) + '</td></tr>'; }), ['', ''])
-      : notBuilt('design-agents');
+    var g = o.governance;
     var act = o.activity.map(function (x) {
       return '<tr><td>' + K.code(x.action) + '</td><td>' + esc(T(SCOPE_LABEL[x.scope] || x.scope)) + '</td><td class="ds-num"><bdi dir="ltr">' + esc(String(x.at).replace('T', ' ').slice(0, 16)) + '</bdi></td></tr>';
     });
@@ -207,7 +216,7 @@
       return '<tr><td>' + K.code(t.table) + '</td><td>' + yes(t.protected, 'Protected', 'Not protected') + '</td><td class="ds-num">' + esc(n(t.policies)) + '</td></tr>';
     });
     var guards = g.guards.map(function (x) { return '<tr><td>' + K.code(x.name) + '</td><td>' + yes(x.present, 'Present', 'Missing') + '</td></tr>'; });
-    return panel('AI agents', '<p class="ps-p">' + esc(K.tf('Agents registered on the platform: %d', a.registered)) + '</p>' + agents
+    return panel('AI agents', agentsPanel()
         + '<div class="ps-actions">' + goBtn('Open the AI Agents Operations Room', 'page', 'agents-room') + '</div>')
       + panel('Recent activity', table('ps-table--act', [['Action'], ['Workspace'], ['When', 1]], act, ['Nothing recorded yet', 'Design, manufacturing and commercial actions appear here as they are audited.']))
       + panel('Design analytics', notBuilt('design-analytics'))
@@ -263,13 +272,15 @@
   function load() {
     R.error = null;
     var seq = ++R.seq;
-    return Promise.all([K.api('/system/product-design/overview'), K.api('/system/product-design/rollout')]).then(function (rs) {
+    // The agent registry is read where it lives, the Operations Room; if that read fails, only its panel says so.
+    var agents = K.api('/system/agents').catch(function () { return null; });
+    return Promise.all([K.api('/system/product-design/overview'), K.api('/system/product-design/rollout'), agents]).then(function (rs) {
       if (!R || seq !== R.seq) return;
       var miss = OVERVIEW_FIELDS.filter(function (f) { return !rs[0] || rs[0][f] == null; });
       var miss2 = ROLLOUT_FIELDS.filter(function (f) { return !rs[1] || rs[1][f] == null; });
       if (miss.length) R.error = K.contractError('/system/product-design/overview', miss);
       else if (miss2.length) R.error = K.contractError('/system/product-design/rollout', miss2);
-      else { R.ov = rs[0]; R.ro = rs[1]; }
+      else { R.ov = rs[0]; R.ro = rs[1]; R.ag = rs[2]; }
       R.keep = true; paintBody();
     }).catch(function (e) {
       if (!R || seq !== R.seq) return;
@@ -344,7 +355,7 @@
   function mount(slot, kit) {
     K = kit;
     var keepTab = R && R.tab;
-    R = { slot: slot, tab: keepTab || 'overview', ov: null, ro: null, error: null, busy: {}, seq: 0, keep: false };
+    R = { slot: slot, tab: keepTab || 'overview', ov: null, ro: null, ag: null, error: null, busy: {}, seq: 0, keep: false };
     slot.addEventListener('click', onClick);
     slot.addEventListener('change', onChange);
     slot.addEventListener('keydown', onKey);
