@@ -1,0 +1,81 @@
+{
+  "note": "P34 accepted state, per route: the kinds of control a keyboard reaches with no visible focus, and the kinds a keyboard cannot reach. Each list may only shrink.",
+  "entries": {
+    "owner-home": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "design-system": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "agents-room": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "infrastructure-city": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "algorithms": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "neural-twin": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "system": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "familista-vision": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "product-design": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "club-home": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "squad": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "training": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "academy": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "video-intelligence": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "match-center": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "familista-league": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "transfers": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "club-design": {
+      "invisible": [],
+      "pointerOnly": []
+    },
+    "people-access": {
+      "invisible": [],
+      "pointerOnly": []
+    }
+  }
+}

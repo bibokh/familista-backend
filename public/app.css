@@ -161,9 +161,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);height:100vh;o
   transition:width var(--trans);position:relative;z-index:100;
 }
 .sidebar.collapsed{width:60px;}
-.sidebar.collapsed .nav-label,.sidebar.collapsed .brand-text,
+.sidebar.collapsed .brand-text,
 .sidebar.collapsed .club-card,.sidebar.collapsed .nav-section,
 .sidebar.collapsed .user-name,.sidebar.collapsed .user-email{display:none;}
+/* Collapsed, a sidebar item shows its icon only; its label stays in the page as the link's name. */
+.sidebar.collapsed .nav-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .sidebar.collapsed .nav-item{justify-content:center;padding:9px 0;}
 
 .brand{
@@ -216,6 +218,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);height:100vh;o
   margin-bottom:1px;position:relative;border:1px solid transparent;
 }
 .nav-item:hover{background:var(--bg-3);color:var(--tx);}
+.nav-item:focus-visible{outline:2px solid var(--green);outline-offset:-2px;}
+.topbar-brand:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:8px;}
+body.club-theme .topbar-brand:focus-visible{outline-color:var(--gold-400);}
+/* At phone width the header cannot hold it: the brand was squeezed to 16px with its emblem under the context switcher.
+   The phone layout shows the Familista bar above and the page's own title below, so the top-bar brand steps out. */
+@media (max-width:600px){ .header-left .topbar-brand, body.club-theme .header-left .topbar-brand{display:none;} }
+.sqf-card:focus-visible{outline:2px solid var(--gold-400);outline-offset:2px;}
+body.club-theme .nav-item:focus-visible{outline-color:var(--gold-400);}
 .nav-item.active{
   background:var(--green-bg);color:var(--green-l);
   border-color:var(--green-bd);font-weight:600;
@@ -392,7 +402,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);height:100vh;o
 .btn-outline:hover{background:var(--bg-3);color:var(--tx);border-color:var(--bd-2);}
 .btn-ghost{background:none;color:var(--tx-3);}
 .btn-ghost:hover{background:var(--bg-3);color:var(--tx);}
-.btn-danger{background:var(--red-bg);color:var(--red);border:1px solid rgba(220,38,38,.2);}
+/* Text red at 4.5:1 or better on its own tint: #F87171 on the dark card (6.0–6.8:1), #B91C1C on the light (5.6:1). */
+.btn-danger{background:var(--red-bg);color:#F87171;border:1px solid rgba(220,38,38,.2);}
+[data-theme="light"] .btn-danger{color:#B91C1C;}
 .btn-sm{font-size:12px;padding:5px 11px;}
 .btn-xs{font-size:11px;padding:3px 8px;border-radius:6px;}
 
@@ -534,6 +546,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);height:100vh;o
   background-repeat:no-repeat;background-position:right 2px center;background-size:14px;
 }
 .ctx-select:hover{background-color:rgba(255,255,255,0.04);}
+.ctx-select:focus-visible{outline:2px solid var(--green);outline-offset:1px;}
+body.club-theme .ctx-select:focus-visible{outline-color:var(--gold-400);}
 .ctx-select option{background:var(--card);color:var(--tx);}
 @keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 
