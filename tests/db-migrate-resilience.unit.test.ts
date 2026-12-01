@@ -214,9 +214,11 @@ describe('a migrate deploy that goes silent', () => {
   const quiet = { write: track, log: () => {} };
   const fake = (script: string) => ({ command: process.execPath, args: ['-e', `console.log('PID ' + process.pid); ${script}`] });
   const alive = (pid: number) => {
-    // A zombie still answers kill(pid, 0); /proc says what it really is.
-    if (fs.existsSync(`/proc/${pid}/stat`)) return !/^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8'));
-    if (fs.existsSync('/proc')) return false;
+    // A zombie still answers kill(pid, 0); /proc says what it really is. A process that exits between a check and the
+    // read leaves /proc as it is read (ENOENT, or ESRCH from the kernel): that is gone, not an error.
+    if (fs.existsSync('/proc')) {
+      try { return !/^\d+ \(.*\) Z/.test(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch (_) { return false; }
+    }
     try { process.kill(pid, 0); return true; } catch (_) { return false; }
   };
   const gone = async (pid: number) => {
