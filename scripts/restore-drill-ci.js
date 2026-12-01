@@ -311,43 +311,80 @@ const DESIGN_PROTECTIONS = Object.freeze([
 ]);
 
 /** One read-only query: each protection's state (valid / not-valid / present) and each check's count of breaking rows. */
-function designProtectionSql() {
-  const rel = `('"DesignProject"'::regclass, '"DesignRevision"'::regclass)`;
+/**
+ * 20261007100000_algorithm_runtime_telemetry's eight checks: no free text in the platform's algorithm telemetry.
+ * Production recorded that migration without running it (its table had been pushed), so the drill reads whether the
+ * checks are there and, whether or not they are, how many restored rows would break each one: the data-compatibility
+ * evidence for 20261201300000_restore_algorithm_telemetry_checks, which restores them.
+ */
+const TELEMETRY_PROTECTIONS = Object.freeze([
+  ['key_shape', `"algorithmKey" ~ '^[a-z0-9-]{1,64}$'`],
+  ['version_shape', `"version" ~ '^v[0-9]+(\\.[0-9]+){0,2}$'`],
+  ['fingerprint_shape', `"fingerprint" ~ '^([0-9a-f]{64}|unavailable)$'`],
+  ['source_shape', `"source" ~ '^[a-z0-9-]+(\\.[a-z0-9-]+)*$' AND length("source") <= 64`],
+  ['failure_kind_shape', `"lastFailureKind" IS NULL OR "lastFailureKind" ~ '^[A-Za-z][A-Za-z0-9]{0,63}(:P[0-9]{4})?$'`],
+  ['hour_aligned', `("bucketStart" AT TIME ZONE 'UTC') = date_trunc('hour', "bucketStart" AT TIME ZONE 'UTC')`],
+  ['counts_sane', `"executions" >= 0 AND "failures" >= 0 AND "failures" <= "executions" AND "outputs" >= 0 AND "outOfContract" >= 0`
+    + ` AND "outOfContract" <= "outputs" AND "latencySumUs" >= 0 AND "latencyMaxUs" >= 0 AND "qualityOk" >= 0 AND "qualityPartial" >= 0`
+    + ` AND "qualityEmpty" >= 0 AND "freshnessFresh" >= 0 AND "freshnessStale" >= 0`],
+  ['bins_bounded', `"latencyBins" IS NOT NULL AND "outputBins" IS NOT NULL AND cardinality("latencyBins") <= 32 AND cardinality("outputBins") <= 32`],
+].map(([n, expr]) => Object.freeze({ kind: 'check', table: 'AlgorithmTelemetryBucket', name: `AlgorithmTelemetryBucket_${n}`, expr })));
+
+/** One read-only query: each protection's state (valid / not-valid / present) and each check's count of breaking rows. */
+function protectionSql(list) {
+  const rel = `(${[...new Set(list.map((p) => p.table))].map((t) => `'"${t}"'::regclass`).join(', ')})`;
   return [
     `SELECT 'protect:' || conname, CASE WHEN convalidated THEN 'valid' ELSE 'not-valid' END FROM pg_constraint WHERE conrelid IN ${rel} AND contype = 'c'`,
     `SELECT 'protect:' || tgname, 'present' FROM pg_trigger WHERE tgrelid IN ${rel} AND NOT tgisinternal`,
-    ...DESIGN_PROTECTIONS.filter((p) => p.kind === 'check')
+    ...list.filter((p) => p.kind === 'check')
       .map((p) => `SELECT 'breaks:${p.name}', count(*)::text FROM "${p.table}" WHERE (${p.expr}) IS FALSE`),
   ].join('\nUNION ALL ') + ';\n';
 }
+const designProtectionSql = () => protectionSql(DESIGN_PROTECTIONS);
+const telemetryProtectionSql = () => protectionSql(TELEMETRY_PROTECTIONS);
 
-/** The DS-1b audit of a restored database, or null where it has no Design Studio tables (an older backup). */
-function inspectDesignProtections(docker, target, tables) {
-  if (!tables.has('DesignProject') || !tables.has('DesignRevision')) return null;
-  const rows = psqlRows(docker, target, designProtectionSql());
+/** An audit of a restored database: each protection's state, and how many rows would break each check. */
+function inspectProtections(docker, target, list) {
+  const rows = psqlRows(docker, target, protectionSql(list));
   const state = {};
   const breaking = {};
-  for (const p of DESIGN_PROTECTIONS) {
+  for (const p of list) {
     state[p.name] = rows.get(`protect:${p.name}`) || 'missing';
     if (p.kind === 'check') breaking[p.name] = Number(rows.get(`breaks:${p.name}`)) || 0;
   }
   return { state, breaking };
 }
 
-/** The audit as one sentence per question: what is missing, what is not validated, which rows would break a check. */
-function describeDesignProtections(design) {
-  if (!design) return ['Design Studio protections: no Design Studio tables in this backup'];
-  const names = DESIGN_PROTECTIONS.map((p) => p.name);
-  const missing = names.filter((n) => design.state[n] === 'missing');
-  const notValid = names.filter((n) => design.state[n] === 'not-valid');
-  const breaking = Object.entries(design.breaking).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`);
+/** The DS-1b audit of a restored database, or null where it has no Design Studio tables (an older backup). */
+function inspectDesignProtections(docker, target, tables) {
+  if (!tables.has('DesignProject') || !tables.has('DesignRevision')) return null;
+  return inspectProtections(docker, target, DESIGN_PROTECTIONS);
+}
+
+/** The telemetry audit of a restored database, or null where it has no telemetry table (an older backup). */
+function inspectTelemetryProtections(docker, target, tables) {
+  if (!tables.has('AlgorithmTelemetryBucket')) return null;
+  return inspectProtections(docker, target, TELEMETRY_PROTECTIONS);
+}
+
+/** An audit as one sentence per question: what is missing, what is not validated, which rows would break a check. */
+function describeProtections(audit, list, label, rowsLabel, absent) {
+  if (!audit) return [absent];
+  const names = list.map((p) => p.name);
+  const missing = names.filter((n) => audit.state[n] === 'missing');
+  const notValid = names.filter((n) => audit.state[n] === 'not-valid');
+  const breaking = Object.entries(audit.breaking).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`);
   return [
-    `Design Studio protections (DS-1b): ${names.length - missing.length} of ${names.length} present`
+    `${label}: ${names.length - missing.length} of ${names.length} present`
       + (missing.length ? ` — MISSING: ${missing.join(', ')}` : '')
       + (notValid.length ? `; not validated: ${notValid.join(', ')}` : ''),
-    `Rows that would break a Design Studio check: ${breaking.length ? breaking.join(', ') : 'none'}`,
+    `${rowsLabel}: ${breaking.length ? breaking.join(', ') : 'none'}`,
   ];
 }
+const describeDesignProtections = (design) => describeProtections(design, DESIGN_PROTECTIONS, 'Design Studio protections (DS-1b)',
+  'Rows that would break a Design Studio check', 'Design Studio protections: no Design Studio tables in this backup');
+const describeTelemetryProtections = (t) => describeProtections(t, TELEMETRY_PROTECTIONS, 'Algorithm telemetry protections',
+  'Rows that would break an algorithm telemetry check', 'Algorithm telemetry protections: no telemetry table in this backup');
 
 const MIGRATION_NAME = /^\d{14}_[a-z0-9_]+$/;
 // The first row-level-security migration: render-start.sh records nothing from here on without running it.
@@ -381,6 +418,7 @@ function inspectRestored(docker, target, rlsTables) {
   }
   return { tables: Number(meta.get('public_tables')), head: meta.get('migration_head') || null, tableState: tables, rows,
     failedMigrations: Number(meta.get('failed_migrations')) || 0, design: inspectDesignProtections(docker, target, tables),
+    telemetry: inspectTelemetryProtections(docker, target, tables),
     recordedWithoutRunning: (meta.get('recorded_without_running') || '').split(',').filter((n) => MIGRATION_NAME.test(n)) };
 }
 
@@ -451,6 +489,7 @@ function render(result) {
     if (Number.isInteger(db.failedMigrations)) lines.push(`Migration ledger: ${db.failedMigrations} unfinished migration(s)`);
     if (Array.isArray(db.recordedWithoutRunning)) lines.push(describeRecordedWithoutRunning(db.recordedWithoutRunning));
     if ('design' in db) lines.push(...describeDesignProtections(db.design));
+    if ('telemetry' in db) lines.push(...describeTelemetryProtections(db.telemetry));
   }
   if (tamper) lines.push(`Tamper check: ${tamper}`);
   lines.push('Production database: not contacted — no production setting was present; the only database written was the throwaway container');
@@ -671,6 +710,7 @@ module.exports = {
   main, evaluate, render, postgresImageFrom, refuseProductionSettings, refuseSecretsInSelfTest, realSettings, isBackupKey,
   targetUrl, assertLoopbackTarget, proveIsolated, latestMigration, protectedTables, redactor, writeEnvFile,
   runnerArgs, lastJsonLine, inspectRestored, DrillError, designProtectionSql, describeDesignProtections, DESIGN_PROTECTIONS,
+  telemetryProtectionSql, describeTelemetryProtections, TELEMETRY_PROTECTIONS,
   describeRecordedWithoutRunning, RECONCILE_BEFORE,
   PRODUCTION_SETTINGS, STORE_SETTINGS, KEY_SETTINGS, CORE_TABLES, MUST_HAVE_ROWS, PG_IMAGE, LABEL,
 };

@@ -506,3 +506,45 @@ describe('the workflow', () => {
     expect(W).toMatch(/timeout-minutes: 45/);
   });
 });
+
+// ── the algorithm telemetry checks (20261007100000), read from the restored catalogue ──────────────────────────────
+describe('the algorithm telemetry protections audit', () => {
+  const NAMES = drillCi.TELEMETRY_PROTECTIONS.map((p: Row) => p.name);
+  const all = (v: string) => Object.fromEntries(NAMES.map((n: string) => [n, v]));
+  const noBreaks = Object.fromEntries(NAMES.map((n: string) => [n, 0]));
+
+  it('names the eight checks only SQL holds, all on AlgorithmTelemetryBucket', () => {
+    expect(NAMES).toEqual(['key_shape', 'version_shape', 'fingerprint_shape', 'source_shape', 'failure_kind_shape', 'hour_aligned', 'counts_sane', 'bins_bounded']
+      .map((n) => `AlgorithmTelemetryBucket_${n}`));
+    expect(new Set(drillCi.TELEMETRY_PROTECTIONS.map((p: Row) => `${p.kind}:${p.table}`))).toEqual(new Set(['check:AlgorithmTelemetryBucket']));
+  });
+
+  it('reads the catalogue and counts only: one SELECT statement, no row content', () => {
+    const sql = drillCi.telemetryProtectionSql();
+    for (const part of sql.split('UNION ALL')) {
+      expect(part).toMatch(/^\s*SELECT '(protect:' \|\| (conname|tgname)|breaks:[A-Za-z_]+')/);
+      if (part.includes('breaks:')) expect(part).toMatch(/count\(\*\)::text FROM "AlgorithmTelemetryBucket" WHERE \(.+\) IS FALSE/s);
+    }
+    expect(sql.trim().split(';').filter((s: string) => s.trim())).toHaveLength(1);
+    expect(sql).not.toMatch(/(^|\n|UNION ALL)\s*(INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE|GRANT)\b/);
+  });
+
+  it('says what production holds today (none of the eight) and what a restored database holds, with the rows that would break a check', () => {
+    expect(drillCi.describeTelemetryProtections({ state: all('missing'), breaking: noBreaks })[0])
+      .toBe(`Algorithm telemetry protections: 0 of 8 present — MISSING: ${NAMES.join(', ')}`);
+    expect(drillCi.describeTelemetryProtections({ state: all('valid'), breaking: noBreaks }))
+      .toEqual(['Algorithm telemetry protections: 8 of 8 present', 'Rows that would break an algorithm telemetry check: none']);
+    const [first, second] = drillCi.describeTelemetryProtections({ state: { ...all('valid'), AlgorithmTelemetryBucket_source_shape: 'not-valid' },
+      breaking: { ...noBreaks, AlgorithmTelemetryBucket_source_shape: 1 } });
+    expect(first).toBe('Algorithm telemetry protections: 8 of 8 present; not validated: AlgorithmTelemetryBucket_source_shape');
+    expect(second).toBe('Rows that would break an algorithm telemetry check: AlgorithmTelemetryBucket_source_shape 1');
+    expect(drillCi.describeTelemetryProtections(null)).toEqual(['Algorithm telemetry protections: no telemetry table in this backup']);
+  });
+
+  it('is reported with the drill’s other findings, as information: it adds no check to the verdict', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'scripts/restore-drill-ci.js'), 'utf8');
+    expect(src).toContain("if ('telemetry' in db) lines.push(...describeTelemetryProtections(db.telemetry));");
+    expect(src).toContain('telemetry: inspectTelemetryProtections(docker, target, tables),');
+    expect(src.slice(src.indexOf('function evaluate('), src.indexOf('function evaluate(') + 4000)).not.toMatch(/telemetry/i);
+  });
+});
