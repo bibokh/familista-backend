@@ -5389,7 +5389,50 @@ function _pageActivate(pageId) {
   if (typeof document === 'undefined') return;
   var pg = document.getElementById(pageId); if (!pg) return;
   try { pg.removeAttribute('aria-hidden'); pg.removeAttribute('inert'); } catch (e) {}
+  _mainLandmarkSoon();
 }
+
+// One main landmark on every page. The rooms draw their own <main>; most pages do not, and for those the page region
+// is the main landmark — never both, so there is never a duplicate. Checked when a page is activated and when nodes are
+// added (a room draws its <main> after its data arrives), at most once a frame, and the attribute is written only when
+// the answer changes: a repaint inside a page costs one query.
+var _mainLandmarkPending = false;
+function _mainLandmarkSync() {
+  _mainLandmarkPending = false;
+  var box = document.getElementById('pages-container'); if (!box) return;
+  var own = Array.prototype.some.call(document.querySelectorAll('main'), function (m) { return m.getClientRects().length > 0; });
+  if (own) { if (box.getAttribute('role') === 'main') box.removeAttribute('role'); }
+  else if (box.getAttribute('role') !== 'main') box.setAttribute('role', 'main');
+  // A page scrolls inside itself (.page). When it holds nothing a keyboard can stop on, it takes a tab stop of its own
+  // so it can still be scrolled without a mouse (WCAG 2.1.1), and gives it back when that changes.
+  var pg = box.querySelector('.page.active');
+  if (pg) {
+    var scrolls = pg.scrollHeight > pg.clientHeight + 1;
+    var ours = pg.hasAttribute('data-scroll-stop');
+    // only a control the reader can see counts: a hidden sub-page's buttons cannot be reached
+    var reach = Array.prototype.some.call(pg.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+      function (el) { return el.getClientRects().length > 0; });
+    if (scrolls && !reach && !pg.hasAttribute('tabindex')) { pg.setAttribute('tabindex', '0'); pg.setAttribute('data-scroll-stop', ''); }
+    else if ((!scrolls || reach) && ours) { pg.removeAttribute('tabindex'); pg.removeAttribute('data-scroll-stop'); }
+  }
+}
+function _mainLandmarkSoon() {
+  if (_mainLandmarkPending || typeof requestAnimationFrame !== 'function') return;
+  _mainLandmarkPending = true;
+  requestAnimationFrame(_mainLandmarkSync);
+}
+(function () {
+  if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
+  function start() {
+    var box = document.getElementById('pages-container'); if (!box) return;
+    var mo = new MutationObserver(_mainLandmarkSoon);
+    mo.observe(box, { childList: true, subtree: true });
+    mo.observe(document.body, { childList: true });
+    window.addEventListener('hashchange', _mainLandmarkSoon);
+    _mainLandmarkSoon();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 function _sqSubHtml(id, label, color, svgPath) {
   return '<div class="sq-sub" id="sq-sub-' + id + '" style="display:none">'
     + '<div class="sq-sub-header">'
@@ -15910,7 +15953,8 @@ function _trnNotifications() {
 function _trnHead() {
   var t = _trnTeam(), notes = _trnNotifications(), nn = notes.length;
   var search = '<button class="trn-bell trn-search-btn" data-trn-act="search" type="button" aria-label="Search">&#128269;</button>';
-  var bell = search + '<button class="trn-bell" data-trn-act="notif" type="button" aria-label="Notifications">&#128276;' + (nn ? '<span class="trn-bell-badge">' + (nn > 9 ? '9+' : nn) + '</span>' : '') + '</button>';
+  // its name is the word and the count a reader sees ("Notifications 3"), not a label that leaves the count out
+  var bell = search + '<button class="trn-bell" data-trn-act="notif" type="button"><span class="fam-sr-only">Notifications</span><span aria-hidden="true">&#128276;</span>' + (nn ? '<span class="trn-bell-badge">' + (nn > 9 ? '9+' : nn) + '</span>' : '') + '</button>';
   return '<div class="trn-head"><div class="trn-head-id"><span class="trn-head-ic">' + TRN_TABS_ICON + '</span><div><h1>Training Centre</h1><p>AI training management · synced with Lineup, Formation &amp; Tactics</p></div></div>'
     + '<div class="trn-head-chips">'
     // Team chip only where the team asks for one, so a team that is the default
@@ -46200,12 +46244,18 @@ const _origNavTo = navTo;
 
 // ── MOBILE MENU ──
 function toggleMobileMenu() {
-  document.getElementById('sidebar').classList.toggle('mobile-open');
+  var open = document.getElementById('sidebar').classList.toggle('mobile-open');
   document.getElementById('mobile-overlay').classList.toggle('open');
+  _mobileMenuExpanded(open);
 }
 function closeMobileMenu() {
   document.getElementById('sidebar').classList.remove('mobile-open');
   document.getElementById('mobile-overlay').classList.remove('open');
+  _mobileMenuExpanded(false);
+}
+// The menu button says whether the navigation it controls is open (aria-expanded), for a screen reader.
+function _mobileMenuExpanded(open) {
+  var b = document.querySelector('.mobile-menu-btn'); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 // Close mobile menu on nav item click
 document.addEventListener('click', (e) => {
@@ -63688,7 +63738,7 @@ function _coPips(filled, of) {
 function _coClubCardHtml(c) {
   var cov = c.coverage || 0;
   var covCls = cov >= 85 ? 'is-ok' : (cov >= 60 ? 'is-warn' : 'is-bad');
-  var alert = function (n, l, cls) {
+  var alertPill = function (n, l, cls) {
     if (!n) return '';
     return '<span class="co-cc-alert co-cc-alert--' + cls + '"><b>' + n + '</b>' + l + '</span>';
   };
@@ -63731,9 +63781,9 @@ function _coClubCardHtml(c) {
         }).join('')
     + '</div>'
     + '<div class="co-cc-alerts">'
-    +   alert(c.onTheMarket, 'on the market', 'info')
-    +   alert(c.contractsEndingSoon, 'contract ending', 'warn')
-    +   alert(c.vacancies, 'vacant role' + (c.vacancies === 1 ? '' : 's'), 'bad')
+    +   alertPill(c.onTheMarket, 'on the market', 'info')
+    +   alertPill(c.contractsEndingSoon, 'contract ending', 'warn')
+    +   alertPill(c.vacancies, 'vacant role' + (c.vacancies === 1 ? '' : 's'), 'bad')
     +   (c.sampleStaff ? '<span class="co-cc-alert co-cc-alert--demo"><b>' + c.sampleStaff + '</b>sample</span>' : '')
     + '</div>'
     + '<span class="co-cc-go">Open technical staff <b>→</b></span>'

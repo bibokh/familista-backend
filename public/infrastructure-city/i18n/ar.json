@@ -247,5 +247,6 @@
   "Contract only; exportArchiveBatch() throws.": "عقد فقط؛ الدالة exportArchiveBatch() تُطلق خطأ.",
   "No ESLint configuration exists in the repository.": "لا يوجد إعداد ESLint في المستودع.",
   "jest.config.ts sets collectCoverage: false.": "يضبط jest.config.ts القيمة collectCoverage: false.",
-  "Reserved integration point. Not implemented.": "نقطة تكامل محجوزة. غير مُنفَّذة."
+  "Reserved integration point. Not implemented.": "نقطة تكامل محجوزة. غير مُنفَّذة.",
+  "Infrastructure City language": "لغة مدينة البنية التحتية"
 }

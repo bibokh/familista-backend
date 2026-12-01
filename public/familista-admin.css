@@ -531,3 +531,10 @@ table.tbl {
 .copy { cursor: pointer; }
 .copy:hover { color: var(--gold-hi); }
 hr.sep { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
+
+/* Reduced motion, component by component: nothing here slides, fades or shimmers for a reader who asked for less
+   motion. No script waits on these transitions (no transitionend or animationend listener reads them). */
+@media (prefers-reduced-motion: reduce) {
+  .nav-link, .btn, .drawer-backdrop, .drawer { transition: none; }
+  .skel, .toast { animation: none; }
+}

@@ -1,0 +1,8 @@
+{
+  "note": "Written by scripts/ui-quality-audit.js --write. Each figure may only fall.",
+  "figures": {
+    "nativeDialogs": 42,
+    "reducedMotionMissing": 0,
+    "outlineNone": 72
+  }
+}

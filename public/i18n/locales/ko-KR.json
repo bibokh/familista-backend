@@ -41,6 +41,7 @@
     "position": "포지션",
     "age": "나이",
     "club": "클럽",
+    "team": "팀",
     "status": "상태",
     "noResults": "결과 없음",
     "nothingHere": "아직 항목이 없습니다",

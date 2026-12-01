@@ -1,0 +1,233 @@
+{
+  "note": "P32 accepted state: per route and view, axe nodes per rule and sideways overflow may only fall.",
+  "entries": {
+    "owner-home|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "owner-home|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "owner-home|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "design-system|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "design-system|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "design-system|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "agents-room|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "agents-room|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "agents-room|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "infrastructure-city|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "infrastructure-city|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "infrastructure-city|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "algorithms|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "algorithms|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "algorithms|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "neural-twin|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "neural-twin|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "neural-twin|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "system|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "system|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "system|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "familista-vision|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "familista-vision|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "familista-vision|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "product-design|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "product-design|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "product-design|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "club-home|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "club-home|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "club-home|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "squad|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "squad|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "squad|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "training|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "training|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "training|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "academy|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "academy|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "academy|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "video-intelligence|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "video-intelligence|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "video-intelligence|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "match-center|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "match-center|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "match-center|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "familista-league|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "familista-league|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "familista-league|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "transfers|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "transfers|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "transfers|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "club-design|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "club-design|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "club-design|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    },
+    "people-access|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "people-access|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "people-access|desktop-ar": {
+      "axe": {},
+      "overflow": 0
+    }
+  }
+}

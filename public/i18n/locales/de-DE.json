@@ -41,6 +41,7 @@
     "position": "Position",
     "age": "Alter",
     "club": "Verein",
+    "team": "Mannschaft",
     "status": "Status",
     "noResults": "Keine Ergebnisse",
     "nothingHere": "Noch nichts vorhanden",

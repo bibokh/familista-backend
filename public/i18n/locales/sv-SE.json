@@ -41,6 +41,7 @@
     "position": "Position",
     "age": "Ålder",
     "club": "Klubb",
+    "team": "Lag",
     "status": "Status",
     "noResults": "Inga resultat",
     "nothingHere": "Inget här ännu",

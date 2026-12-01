@@ -51,7 +51,7 @@
 
 <!-- MOBILE HEADER -->
 <div class="mobile-header" id="mobile-header">
-  <button class="mobile-menu-btn" data-action="toggleMobileMenu">
+  <button class="mobile-menu-btn" type="button" data-action="toggleMobileMenu" aria-label="Toggle navigation" data-i18n-aria="common.toggleNavigation" aria-controls="sidebar" aria-expanded="false">
     <span></span><span></span><span></span>
   </button>
   <div class="mobile-logo">
@@ -324,7 +324,7 @@
           <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
         </button>
         <!-- Context Back button — JS toggles label & visibility per area -->
-        <button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" aria-label="Go back" style="display:none;">
+        <button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" style="display:none;">
           <svg class="fam-dir-ic" aria-hidden="true" width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0L3.586 10l4.707-4.707a1 1 0 011.414 1.414L7.414 9H17a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>
           <span id="topbar-back-label" data-i18n="navigation.back">Back</span>
         </button>
@@ -345,9 +345,9 @@
       <div class="header-actions">
         <!-- Phase A: tenant context switcher (Club + Team) -->
         <div class="ctx-switcher" id="ctx-switcher" style="display:none;">
-          <select class="ctx-select" id="ctx-club"  data-change="onContextClubChange"></select>
+          <select class="ctx-select" id="ctx-club"  data-change="onContextClubChange" aria-label="Club" data-i18n-aria="common.club"></select>
           <span style="color:var(--tx-3);font-size:11px;">·</span>
-          <select class="ctx-select" id="ctx-team"  data-change="onContextTeamChange"></select>
+          <select class="ctx-select" id="ctx-team"  data-change="onContextTeamChange" aria-label="Team" data-i18n-aria="common.team"></select>
         </div>
         <!-- Owner Control · interface language. Hidden until /system/whoami says the
              Platform Owner is signed in (app.js, _langSwitchShow), which draws one button
