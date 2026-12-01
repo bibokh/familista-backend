@@ -558,5 +558,12 @@
   "AI Agents Operations Room": "Sala de operaciones de agentes de IA",
   "READ-ONLY": "SOLO LECTURA",
   "Every agent in the Agent Registry, by domain and scope: its manifest, what it may do and touch, who answers for it, and whether the registry still agrees with what runs.": "Cada agente del registro de agentes, por dominio y alcance: su manifiesto, lo que puede hacer y tocar, quién responde de él y si el registro sigue coincidiendo con lo que se ejecuta.",
-  "Open the Operations Room": "Abrir la Sala de operaciones"
+  "Open the Operations Room": "Abrir la Sala de operaciones",
+  "The action did not complete": "La acción no se completó",
+  "Withdraw invitation": "Retirar la invitación",
+  "Register experiment": "Registrar experimento",
+  "The reason is shown to anyone who finds an agent refused, and is recorded.": "El motivo se muestra a quien encuentre un agente rechazado y queda registrado.",
+  "Enable this flag?": "¿Activar este indicador?",
+  "It reaches its configured audience immediately.": "Llega a su audiencia configurada de inmediato.",
+  "Enable": "Activar"
 }

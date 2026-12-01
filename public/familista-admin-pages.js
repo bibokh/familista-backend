@@ -415,9 +415,8 @@
               if (!canWrite) return UI.el('span', { class: 'muted', text: '—' });
               var btn = UI.el('button', { class: 'btn ' + (r.isActive ? 'danger' : ''), text: r.isActive ? 'Deactivate' : 'Reactivate' });
               btn.addEventListener('click', function () {
-                var reason = window.prompt('Reason (audit log)') || '';
-                UI.confirmAction((r.isActive ? 'Deactivate' : 'Reactivate') + ' user ' + r.email + '?').then(function (ok) {
-                  if (!ok) return;
+                UI.confirmWithReason(r.isActive ? 'Deactivate this user?' : 'Reactivate this user?', r.email, r.isActive ? 'Deactivate' : 'Reactivate').then(function (reason) {
+                  if (reason === null) return;
                   API().users.setActive(r.id, { isActive: !r.isActive, reason: reason }).then(function () {
                     UI.toast('Updated · audit recorded', 'ok');
                     reload({});
@@ -562,9 +561,8 @@
             if (!canWrite) return UI.el('span', { class: 'muted', text: '—' });
             var btn = UI.el('button', { class: 'btn ' + (r.isActive ? 'danger' : ''), text: r.isActive ? 'Deactivate' : 'Reactivate' });
             btn.addEventListener('click', function () {
-              var reason = window.prompt('Reason (audit log)') || '';
-              UI.confirmAction((r.isActive ? 'Deactivate' : 'Reactivate') + ' investor ' + r.displayName + '?').then(function (ok) {
-                if (!ok) return;
+              UI.confirmWithReason(r.isActive ? 'Deactivate this investor?' : 'Reactivate this investor?', r.displayName, r.isActive ? 'Deactivate' : 'Reactivate').then(function (reason) {
+                if (reason === null) return;
                 API().investors.setActive(r.id, { isActive: !r.isActive, reason: reason })
                   .then(function () { UI.toast('Updated · audit recorded', 'ok'); reload({}); })
                   .catch(function (err) { UI.toast(err.message || 'Update failed', 'err'); });
@@ -788,9 +786,8 @@
             });
             sel.addEventListener('change', function () {
               if (!sel.value || sel.value === r.status) return;
-              var reason = window.prompt('Reason (audit log)') || '';
-              UI.confirmAction('Set ' + r.code + ' to ' + sel.value + '?').then(function (ok) {
-                if (!ok) { sel.value = r.status; return; }
+              UI.confirmWithReason('Set this unit to ' + sel.value + '?', r.code, 'Set status').then(function (reason) {
+                if (reason === null) { sel.value = r.status; return; }
                 API().franchiseUnits.setStatus(r.id, { status: sel.value, reason: reason })
                   .then(function () { UI.toast('Status updated · audit recorded', 'ok'); reload({}); })
                   .catch(function (err) { UI.toast(err.message || 'Update failed', 'err'); sel.value = r.status; });

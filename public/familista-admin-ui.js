@@ -352,9 +352,18 @@
   }
 
   // ── Confirm prompt ────────────────────────────────────────────────────
-  // Lightweight async confirm using the drawer foot — falls back to confirm()
+  // The platform's dialog (public/ui/fam-dialog.js), never the browser's: modal, focus starting on Cancel, the action
+  // on its own button. Without it the answer is no.
   function confirmAction(msg) {
-    return Promise.resolve(window.confirm(msg));
+    if (!window.famDialog) return Promise.resolve(false);
+    return window.famDialog.confirm({ title: msg, confirmLabel: 'Confirm', danger: true });
+  }
+  // The question and its audit reason, asked once: the reason (possibly empty) or null when cancelled.
+  function confirmWithReason(title, subject, confirmLabel) {
+    if (!window.famDialog) return Promise.resolve(null);
+    return window.famDialog.form({ title: title, subject: subject || null, submitLabel: confirmLabel || 'Confirm', danger: true,
+      fields: [{ name: 'reason', label: 'Reason (audit log)', type: 'textarea' }] })
+      .then(function (v) { return v ? (v.reason || '') : null; });
   }
 
   // ── Empty state ───────────────────────────────────────────────────────
@@ -383,5 +392,6 @@
     skeleton: skeleton,
     emptyState: emptyState,
     confirmAction: confirmAction,
+    confirmWithReason: confirmWithReason,
   };
 })();

@@ -558,5 +558,12 @@
   "AI Agents Operations Room": "غرفة عمليات وكلاء الذكاء الاصطناعي",
   "READ-ONLY": "للقراءة فقط",
   "Every agent in the Agent Registry, by domain and scope: its manifest, what it may do and touch, who answers for it, and whether the registry still agrees with what runs.": "كل وكيل في سجل الوكلاء، حسب المجال والنطاق: بيانه، وما يجوز له فعله ولمسه، ومن المسؤول عنه، وما إذا كان السجل لا يزال يطابق ما يعمل فعلاً.",
-  "Open the Operations Room": "افتح غرفة العمليات"
+  "Open the Operations Room": "افتح غرفة العمليات",
+  "The action did not complete": "لم يكتمل الإجراء",
+  "Withdraw invitation": "سحب الدعوة",
+  "Register experiment": "تسجيل التجربة",
+  "The reason is shown to anyone who finds an agent refused, and is recorded.": "يظهر السبب لكل من يجد وكيلًا مرفوضًا، ويُسجَّل.",
+  "Enable this flag?": "تفعيل هذه الميزة؟",
+  "It reaches its configured audience immediately.": "تصل إلى جمهورها المُعدّ فورًا.",
+  "Enable": "تفعيل"
 }

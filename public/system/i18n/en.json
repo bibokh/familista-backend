@@ -558,5 +558,12 @@
   "AI Agents Operations Room": "AI Agents Operations Room",
   "READ-ONLY": "READ-ONLY",
   "Every agent in the Agent Registry, by domain and scope: its manifest, what it may do and touch, who answers for it, and whether the registry still agrees with what runs.": "Every agent in the Agent Registry, by domain and scope: its manifest, what it may do and touch, who answers for it, and whether the registry still agrees with what runs.",
-  "Open the Operations Room": "Open the Operations Room"
+  "Open the Operations Room": "Open the Operations Room",
+  "The action did not complete": "The action did not complete",
+  "Withdraw invitation": "Withdraw invitation",
+  "Register experiment": "Register experiment",
+  "The reason is shown to anyone who finds an agent refused, and is recorded.": "The reason is shown to anyone who finds an agent refused, and is recorded.",
+  "Enable this flag?": "Enable this flag?",
+  "It reaches its configured audience immediately.": "It reaches its configured audience immediately.",
+  "Enable": "Enable"
 }
