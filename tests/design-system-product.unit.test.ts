@@ -46,6 +46,11 @@ describe('Design System Control: the Product Design Studio section', () => {
     expect(code).not.toMatch(/\beval\(|new Function\(|document\.write|style=|onclick=|localStorage\.setItem|sessionStorage/);
   });
 
+  it('translates an agent’s registry title through the room’s catalogue, as the analytics tab does', () => {
+    expect(code).toContain("'<tr><td>' + esc(T(x.title)) + '<div class=\"ds-sub\">'");
+    expect(code).not.toContain('esc(x.title)');
+  });
+
   it('writes each attribute once: a submit button is not also a plain button', () => {
     expect(code).toContain("'<button class=\"ds-btn ps-act\"' + (submit ? '' : ' type=\"button\"')");
   });

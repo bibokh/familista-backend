@@ -153,5 +153,66 @@ module.exports = async function p31(H) {
       await shot(page, 'dsc-analytics-ar');
     } finally { await ctx.close(); }
   }
+  // ── 4. English, German and Arabic: every tab of the section and the club's assistant, nothing left in English ───────
+  // A string the catalogue translates must not reach the screen in English. Registry data (an agent's title) is translated
+  // through the same catalogue; names a person typed are data-user-content and are left alone.
+  {
+    const settle = (pg, root) => pg.waitForFunction((root) => { const el = document.querySelector(root); if (!el) return false;
+      const s = window.__p31settle || (window.__p31settle = {}); const h = el.innerHTML; const now = performance.now();
+      if (!s[root] || s[root].h !== h) { s[root] = { h: h, t: now }; return false; } return now - s[root].t > 500; }, root, { timeout: 15000, polling: 100 });
+    const load = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
+    const DS = { de: load('public/design-system/i18n/de.json'), ar: load('public/design-system/i18n/ar.json') };
+    const PD = { de: load('public/product-design/i18n/de.json'), ar: load('public/product-design/i18n/ar.json') };
+    const leaks = (pg, root, dict) => pg.evaluate(([root, dict]) => {
+      const el = document.querySelector(root); if (!el) return ['(no ' + root + ')'];
+      const out = new Set(); const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const p = n.parentElement; if (!p || p.closest('[data-user-content],script,style,[aria-hidden="true"],[hidden]')) continue;
+        const t = n.textContent.trim(); if (t.length < 3 || !/[A-Za-z]{3}/.test(t)) continue;
+        if (Object.prototype.hasOwnProperty.call(dict, t) && dict[t] !== t) out.add(t);
+      }
+      return [...out];
+    }, [root, dict]);
+    const TABS = ['overview', 'workspaces', 'catalogue', 'making', 'commercial', 'analytics', 'governance'];
+    const labels = {};
+    for (const lang of ['en-GB', 'de-DE', 'ar']) {
+      const { ctx, page } = await open({ width: 1440, height: 900 }, lang, { as: 'owner', hash: '/#design-system', wait: false });
+      try {
+        await page.waitForSelector('[data-ds-nav="product"]', { timeout: 30000 });
+        await page.click('[data-ds-nav="product"]');
+        await page.waitForSelector('#ps-host .ps-metrics', { timeout: 30000 });
+        const rows = [];
+        for (const tab of TABS) {
+          await page.click('#ps-host [data-ps-tab="' + tab + '"]');
+          await settle(page, '#ps-host');
+          const info = await page.evaluate((tab) => ({ dir: (document.querySelector('#ds-root') || document.documentElement).getAttribute('dir') || document.documentElement.getAttribute('dir') || 'ltr',
+            label: document.querySelector('#ps-host [data-ps-tab="' + tab + '"]').textContent.trim(), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }), tab);
+          rows.push({ tab, ...info, leak: lang === 'en-GB' ? [] : await leaks(page, '#ps-host', DS[lang.slice(0, 2)]) });
+          if (tab === 'governance' && lang !== 'en-GB') await shot(page, 'dsc-governance-' + lang);
+        }
+        labels[lang] = rows.map((r) => r.label);
+        const rtl = lang === 'ar';
+        check('P31 ' + lang + ': every Product Design Studio tab in Design System Control reads ' + (rtl ? 'right to left' : 'left to right') + ', in ' + lang + ', no untranslated catalogue string, no sideways scroll',
+          rows.every((r) => (rtl ? r.dir === 'rtl' : r.dir !== 'rtl') && r.overflow <= 0 && r.leak.length === 0)
+            && (lang === 'en-GB' || rows.every((r, i) => r.label !== labels['en-GB'][i])) && (!rtl || rows.every((r) => /[؀-ۿ]/.test(r.label))), rows);
+      } finally { await ctx.close(); }
+    }
+    for (const lang of ['de-DE', 'ar']) {
+      const { ctx, page } = await open({ width: 1440, height: 900 }, lang, { as: 'clubAdmin', hash: '/#club-design', wait: false });
+      try {
+        await page.waitForFunction(() => { const m = window.__familistaProductDesignMetrics && window.__familistaProductDesignMetrics(); return !!m && !!m.team; }, null, { timeout: 60000 });
+        await page.click('#pd-club-root [data-pd-act="assist"]');
+        await page.waitForFunction(() => { const m = window.__familistaProductDesignMetrics().assist; return m && m.open && m.state === 'ready'; }, null, { timeout: 20000 });
+        await settle(page, '#pd-assist');
+        const info = await page.evaluate(() => ({ dir: document.documentElement.getAttribute('dir') || 'ltr', title: (document.querySelector('#pd-assist h2, #pd-assist h3, #pd-assist [class*="title"]') || {}).textContent,
+          cards: [...document.querySelectorAll('#pd-club-root .pd-ctxs .pd-ctx strong')].map((e) => e.textContent.trim()), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+        const leak = await leaks(page, '#pd-assist', PD[lang.slice(0, 2)]);
+        const leakRoom = await leaks(page, '#pd-club-root', PD[lang.slice(0, 2)]);
+        check('P31 ' + lang + ': the club’s Design assistant and studio head are in ' + lang + ' (' + (lang === 'ar' ? 'RTL' : 'LTR') + '), own workspace only, no untranslated string',
+          (lang === 'ar' ? info.dir === 'rtl' : info.dir !== 'rtl') && info.cards.length === 1 && leak.length === 0 && leakRoom.length === 0 && info.overflow <= 0, { ...info, leak, leakRoom });
+        await shot(page, 'club-assistant-' + lang);
+      } finally { await ctx.close(); }
+    }
+  }
   await db.featureFlag.update({ where: { key: 'club_design_studio' }, data: { defaultEnabled: false } });
 };

@@ -385,7 +385,7 @@
     if (!ag || !ag.registry || !Array.isArray(ag.agents)) return K.emptyState('The agent registry could not be read', T('The AI Agents Operations Room answers this; open it to see why.'));
     var design = ag.agents.filter(function (x) { return x.domain === 'DESIGN'; });
     var rows = design.map(function (x) {
-      return '<tr><td>' + esc(x.title) + '<div class="ds-sub">' + K.code(x.id + ' ' + x.version) + '</div></td><td>' + K.code(x.lifecycle) + '</td><td>' + K.code(x.autonomyCeiling) + '</td>'
+      return '<tr><td>' + esc(T(x.title)) + '<div class="ds-sub">' + K.code(x.id + ' ' + x.version) + '</div></td><td>' + K.code(x.lifecycle) + '</td><td>' + K.code(x.autonomyCeiling) + '</td>'
         + '<td>' + K.code(x.supervisor) + '</td><td class="ds-num">' + esc(n(x.tools)) + '</td><td>' + K.code(x.dataCeiling) + '</td></tr>';
     });
     return '<p class="ps-p">' + esc(K.tf('Agents registered on the platform: %d', ag.registry.agents)) + ' ' + esc(K.tf('Design agents: %d', design.length)) + '</p>'
