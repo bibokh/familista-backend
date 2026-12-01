@@ -2063,6 +2063,28 @@ function buildWorkspaceSidebar() {
   }).join('');
 }
 
+// ── The platform dialog (public/ui/fam-dialog.js) for this file's questions ─────────────────────────────────────────
+// No native alert / confirm / prompt (scripts/ui-quality-audit.js holds the count at zero). Outside a browser (the unit
+// tests) a question has no one to ask and the action goes ahead, as it did before; in a browser without the dialog
+// loaded the destructive answer is the safe one: nothing happens.
+function _famConfirm(opts) {
+  if (typeof window === 'undefined') return Promise.resolve(true);
+  if (!window.famDialog) { try { console.error('famDialog is not loaded'); } catch (_) { /* no console */ } return Promise.resolve(false); }
+  return window.famDialog.confirm(opts);
+}
+function _famConfirmDelete(title, subject, message) {
+  return _famConfirm({ title: title, subject: subject || null, message: message || 'This cannot be undone.', confirmLabel: 'Delete', danger: true });
+}
+function _famForm(opts) {
+  if (typeof window === 'undefined' || !window.famDialog) return Promise.resolve(null);
+  return window.famDialog.form(opts);
+}
+// A datetime-local value for now, in the reader's own time zone.
+function _famLocalNow() {
+  var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 // The skip link (index.html, WCAG 2.4.1) takes focus to the page's own main region, or to the page container when a
 // page has none, without touching the hash: the router reads the hash as a page, so following
 // href="#pages-container" would navigate away from the page the reader is on.
@@ -16229,7 +16251,7 @@ function _trnAction(act, el) {
       trCompleteSession(_TRN.open, { sessionRating: _TRN.sr || null, bestPlayer: bpEl ? bpEl.value : '', coachNote: cnEl ? cnEl.value : '' });
       _TRN.completing = false; _trnToast('Session completed'); _trnRender(); break;
     }
-    case 'delsession': if (typeof window === 'undefined' || window.confirm('Delete this session? This cannot be undone.')) { trDeleteSession(id); _TRN.open = null; _trnRender(); } break;
+    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; _trnRender(); } }); break;
     case 'explainp': { var b1 = _trnBestPlayers(), it = b1.podium[parseInt(el.getAttribute('data-trn-i'), 10)]; if (it) { var ag = it.agg; _TRN.explain = { pid: it.p.id, label: 'Best training player', text: 'Average coach rating ' + it.rating.toFixed(2) + (ag.attendancePct == null ? '' : ', ' + ag.attendancePct + '% attendance') + ', across ' + ag.completed + ' completed session' + (ag.completed === 1 ? '' : 's') + '.' }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
     case 'explaina': { var b2 = _trnBestPlayers(), aw = b2.awards[parseInt(el.getAttribute('data-trn-i'), 10)]; if (aw) { _TRN.explain = { pid: aw.p.id, label: aw.label, text: aw.text }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
     case 'chattoggle': _TRN.chatOpen = !_TRN.chatOpen; _TRN.chat = _TRN.chat || []; _trnRenderChat(); break;
@@ -38405,8 +38427,8 @@ async function confirmDeletePlayer(id) {
   if (!id) return;
   if (!canManagePlayers({ deleteOnly: true })) { showToast('Not authorized to delete players', 'error'); return; }
   const p = (State.players || []).find(x => x.id === id) || State.activePlayer;
-  const name = p ? (p.firstName + ' ' + p.lastName) : 'this player';
-  if (!confirm('Delete ' + name + '? This permanently removes the player and cannot be undone.')) return;
+  const name = p ? (p.firstName + ' ' + p.lastName) : '';
+  if (!(await _famConfirmDelete('Delete this player?', name))) return;
 
   try {
     await SquadAPI.remove(id);
@@ -38639,12 +38661,19 @@ async function openScheduleMatchPrompt() {
   if (!['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN'].includes(role)) {
     showToast('Not authorized to schedule matches', 'error'); return;
   }
-  const opponent = window.prompt('Opponent team name?');
-  if (!opponent) return;
-  const isHome = window.confirm('Are we the HOME team? (Cancel = away)');
-  const dateStr = window.prompt('Date + time (YYYY-MM-DD HH:MM, local)', new Date().toISOString().slice(0,16).replace('T',' '));
-  if (!dateStr) return;
-  const compChoice = (window.prompt('Competition: LEAGUE / CUP / FRIENDLY / CHAMPIONS_LEAGUE / EUROPA_LEAGUE / TOURNAMENT', 'LEAGUE') || 'LEAGUE').toUpperCase();
+  // One form in place of four browser prompts: the opponent, home or away, the kick-off and the competition.
+  const form = await _famForm({ title: 'Schedule a match', submitLabel: 'Schedule match', fields: [
+    { name: 'opponent', label: 'Opponent', required: true },
+    { name: 'venue', label: 'Venue', type: 'select', value: 'HOME', options: [['HOME', 'Home'], ['AWAY', 'Away']] },
+    { name: 'kickoff', label: 'Kick-off', type: 'datetime-local', required: true, value: _famLocalNow() },
+    { name: 'competition', label: 'Competition', type: 'select', value: 'LEAGUE', options: [['LEAGUE', 'League'], ['CUP', 'Cup'], ['FRIENDLY', 'Friendly'],
+      ['CHAMPIONS_LEAGUE', 'Champions League', true], ['EUROPA_LEAGUE', 'Europa League', true], ['TOURNAMENT', 'Tournament']] },
+  ] });
+  if (!form) return;
+  const opponent = form.opponent;
+  const isHome = form.venue === 'HOME';
+  const dateStr = String(form.kickoff).replace('T', ' ');
+  const compChoice = form.competition;
   const ourName = (State.club && State.club.name) || 'Familista HSR';
   const body = {
     homeTeam:    isHome ? ourName : opponent,
@@ -38815,8 +38844,8 @@ async function confirmDeleteMatch(id) {
     showToast('Not authorized to delete matches', 'error'); return;
   }
   const m = (State.matches || []).find(x => x.id === id) || State.activeMatch;
-  const label = m ? (m.homeTeam + ' vs ' + m.awayTeam) : 'this match';
-  if (!confirm('Delete ' + label + '? This cannot be undone.')) return;
+  const label = m ? (m.homeTeam + ' vs ' + m.awayTeam) : '';
+  if (!(await _famConfirmDelete('Delete this match?', label))) return;
 
   try {
     await MatchAPI.remove(id);
@@ -38921,7 +38950,10 @@ async function liveAction(kind) {
     else if (kind === 'resume')   res = await MatchAPI.resume(id);
     else if (kind === 'finalize') res = await MatchAPI.finalize(id);
     else if (kind === 'abandon') {
-      const reason = window.prompt('Reason for abandoning?'); if (reason === null) return;
+      const ab = await _famForm({ title: 'Abandon this match?', submitLabel: 'Abandon match', danger: true,
+        fields: [{ name: 'reason', label: 'Reason', type: 'textarea' }] });
+      if (!ab) return;
+      const reason = ab.reason;
       await MatchAPI.abandon(id, reason);
       showToast('Match abandoned', 'success'); await refreshActiveMatch(); return;
     }
@@ -39810,15 +39842,20 @@ async function enqueueTacticalAI() {
 // Minimal native prompt — full structured form lands in Phase D.
 async function openAddTimelinePrompt() {
   const m = State.activeMatch; if (!m) return;
-  const kindList = 'GOAL / OWN_GOAL / ASSIST / SHOT / SHOT_ON_TARGET / SAVE / YELLOW_CARD / RED_CARD / SUBSTITUTION / FOUL / CORNER / TACTICAL_NOTE';
-  const kind = (window.prompt('Event kind?\n\n' + kindList) || '').trim().toUpperCase();
-  if (!kind) return;
-  const side = (window.prompt('Side? HOME or AWAY', 'HOME') || 'HOME').trim().toUpperCase();
-  const minStr = window.prompt('Minute?', String(m.liveMinute ?? 0));
-  if (minStr === null) return;
-  const min = parseInt(minStr, 10);
-  if (Number.isNaN(min)) { showToast('Minute must be a number', 'error'); return; }
-  const notes = window.prompt('Notes (optional)') || '';
+  // One form in place of four browser prompts. The kinds are the ones the timeline accepts, named, not typed in.
+  const ev = await _famForm({ title: 'Add a match event', submitLabel: 'Add', fields: [
+    { name: 'kind', label: 'Event', type: 'select', value: 'GOAL', options: [['GOAL', 'Goal'], ['OWN_GOAL', 'Own goal'], ['ASSIST', 'Assist'],
+      ['SHOT', 'Shot'], ['SHOT_ON_TARGET', 'Shot on target'], ['SAVE', 'Goalkeeper save'], ['YELLOW_CARD', 'Yellow card'], ['RED_CARD', 'Red card'],
+      ['SUBSTITUTION', 'Substitution'], ['FOUL', 'Foul'], ['CORNER', 'Corner'], ['TACTICAL_NOTE', 'Tactical note']] },
+    { name: 'side', label: 'Team', type: 'select', value: 'HOME', options: [['HOME', 'Home'], ['AWAY', 'Away']] },
+    { name: 'minute', label: 'Minute', type: 'number', required: true, min: 0, max: 130, value: String(m.liveMinute ?? 0) },
+    { name: 'notes', label: 'Note', type: 'textarea' },
+  ] });
+  if (!ev) return;
+  const kind = ev.kind;
+  const side = ev.side;
+  const min = ev.minute;
+  const notes = ev.notes || '';
   try {
     await MatchAPI.addTimeline(m.id, {
       occurredAtMin: min,
@@ -43748,8 +43785,7 @@ async function confirmDeleteTraining(id) {
     showToast('Not authorized to delete training sessions', 'error'); return;
   }
   const s = (State.training || []).find(x => x.id === id) || State.activeTrainingSession;
-  const label = s ? _esc(s.title) : 'this session';
-  if (!confirm('Delete "' + label + '"? This cannot be undone.')) return;
+  if (!(await _famConfirmDelete('Delete this training session?', s ? s.title : ''))) return;
 
   try {
     await TrainingAPI.remove(id);
@@ -44263,8 +44299,8 @@ async function confirmDeleteInjury(id) {
     showToast('Not authorized to delete injuries', 'error'); return;
   }
   const inj   = (_MedData.injuries || []).find(i => i.id === id);
-  const pName = inj ? _medPlayerName(inj.playerId, inj.player) : 'this record';
-  if (!confirm(`Delete injury record for ${pName}? This cannot be undone.`)) return;
+  const pName = inj ? _medPlayerName(inj.playerId, inj.player) : '';
+  if (!(await _famConfirmDelete('Delete this injury record?', pName))) return;
 
   try {
     await MedicalAPI.remove(id);
@@ -45441,7 +45477,7 @@ async function scoutAdvancePipeline(prospectId, newStage) {
       _renderScoutBody();
     }
   } catch (err) {
-    alert((err && err.message) || 'Could not advance pipeline stage.');
+    showToast((err && err.message) || 'Could not advance pipeline stage.', 'error');
   }
 }
 
@@ -45456,7 +45492,7 @@ async function toggleScoutWatchlist(prospectId, currentlyOn) {
       openScoutDetail(prospectId);
     }
   } catch (err) {
-    alert((err && err.message) || 'Could not update watchlist.');
+    showToast((err && err.message) || 'Could not update watchlist.', 'error');
   }
 }
 
@@ -48398,12 +48434,13 @@ async function tosPitchMouseUp(e) {
   TOS.state.board.drag = null;
   // Annotation commit.
   if (d.kind) {
-    const payload = (function(){
-      if (d.kind === 'ARROW') return { x1: d.started.x, y1: d.started.y, x2: c.x, y2: c.y };
-      if (d.kind === 'ZONE')  return { x: d.started.x, y: d.started.y, r: Math.max(1, Math.hypot(c.x - d.started.x, c.y - d.started.y)) };
-      if (d.kind === 'NOTE')  { const text = window.prompt('Note text?', ''); if (!text) return null; return { x: c.x, y: c.y, text }; }
-      return null;
-    })();
+    let payload = null;
+    if (d.kind === 'ARROW') payload = { x1: d.started.x, y1: d.started.y, x2: c.x, y2: c.y };
+    else if (d.kind === 'ZONE') payload = { x: d.started.x, y: d.started.y, r: Math.max(1, Math.hypot(c.x - d.started.x, c.y - d.started.y)) };
+    else if (d.kind === 'NOTE') {
+      const note = await _famForm({ title: 'Add a note', submitLabel: 'Add', fields: [{ name: 'text', label: 'Note', type: 'textarea', required: true }] });
+      if (note && note.text) payload = { x: c.x, y: c.y, text: note.text };
+    }
     if (!payload) return;
     const m = TOS.state.activeMatch; if (!m) return;
     try {
@@ -50346,7 +50383,7 @@ async function tiAdvance(targetId) {
 
 async function tiReject(targetId) {
   const t = State.transfer.targets.find(function(x) { return x.id === targetId; });
-  if (!t || !confirm('Mark ' + _scoutPlayerName(t.playerId) + ' as REJECTED?')) return;
+  if (!t || !(await _famConfirm({ title: 'Mark as rejected?', subject: _scoutPlayerName(t.playerId), confirmLabel: 'Reject', danger: true }))) return;
   try {
     await FamilistaAPI.post('/phase-q/transfer/targets/' + targetId + '/advance', { stage: 'REJECTED' });
     showToast(_scoutPlayerName(t.playerId) + ' rejected', 'success');
@@ -51090,7 +51127,7 @@ function vidCopyUrl() {
 // ── delete asset ──────────────────────────────────────────────────────────────
 
 async function vidDeleteAsset(assetId, title) {
-  if (!confirm('Delete "' + (title||'this video') + '"? This also removes all clips and transcode jobs.')) return;
+  if (!(await _famConfirmDelete('Delete this video?', title || '', 'Its clips and transcode jobs are deleted too. This cannot be undone.'))) return;
   try {
     await VideoIntelAPI.deleteAsset(assetId);
     showToast('"' + (title||'Video') + '" deleted', 'success');
@@ -51135,7 +51172,7 @@ async function vidAddNote() {
 }
 
 async function vidDeleteNote(matchId, evtId) {
-  if (!confirm('Delete this note?')) return;
+  if (!(await _famConfirmDelete('Delete this note?'))) return;
   try {
     await VideoIntelAPI.deleteNote(matchId, evtId);
     showToast('Note deleted', 'success');

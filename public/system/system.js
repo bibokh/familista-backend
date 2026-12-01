@@ -1569,11 +1569,21 @@
   }
 
   // ── actions ───────────────────────────────────────────────────────────────
-  function confirmCritical(message) {
-    // A critical action asks once, in words that say what it does. It is
-    // deliberately not a styled dialog yet: a real confirmation the browser
-    // draws is better than a pretty one that a click can slip past.
-    return window.confirm(message);
+  // A critical action asks once, in words that say what it does, in the platform's own dialog
+  // (public/ui/fam-dialog.js): modal, focus starting on Cancel, the action named on its own button, Escape and the
+  // backdrop cancelling. That is the bar the browser's confirm() was kept for — nothing a stray click can slip past —
+  // and unlike it, the question is in the reader's language. Without the dialog, the answer is no.
+  function confirmCritical(title, message, confirmLabel, subject) {
+    if (!window.famDialog) return Promise.resolve(false);
+    return window.famDialog.confirm({ title: title, subject: subject || null, message: message || null, confirmLabel: confirmLabel, danger: true });
+  }
+  function askForm(opts) {
+    if (!window.famDialog) return Promise.resolve(null);
+    return window.famDialog.form(opts);
+  }
+  // What the server answered when an action failed, said in a dialog rather than the browser's alert().
+  function failed(e) {
+    if (window.famDialog) window.famDialog.alert({ title: T('The action did not complete'), message: (e && e.message) || '' });
   }
 
   function bind(host) {
@@ -1628,13 +1638,13 @@
           paint(host);
           api('/system/clubs/' + encodeURIComponent(key.slice(11)) + '/setup')
             .then(function (d) { SY.clubSetup = d; paint(host); })
-            .catch(function (e) { window.alert(e.message); });
+            .catch(failed);
           return;
         }
         if (key.indexOf('president-resend:') === 0) {
           var rid = key.slice(17);
-          if (!confirmCritical(T('Send a new invitation link?') + '\n\n'
-            + T('The current link stops working immediately.'))) return;
+          confirmCritical(T('Send a new invitation link?'), T('The current link stops working immediately.'), T('Resend invite')).then(function (ok) {
+          if (!ok) return;
           act.disabled = true;
           api('/system/clubs/' + encodeURIComponent(rid) + '/president/resend', { method: 'POST', body: '{}' })
             .then(function (d) {
@@ -1648,51 +1658,60 @@
               SY.clubs = null;
               paint(host);
             })
-            .catch(function (e) { window.alert(e.message); act.disabled = false; });
+            .catch(function (e) { failed(e); act.disabled = false; });
+          });
           return;
         }
         if (key.indexOf('president-revoke:') === 0) {
           var vid = key.slice(17);
-          if (!confirmCritical(T('Withdraw this invitation?') + '\n\n'
-            + T('The link stops working immediately and the club returns to PENDING_SETUP.'))) return;
-          var why = window.prompt(T('Why is the invitation being withdrawn? (recorded)')) || '';
-          act.disabled = true;
-          api('/system/clubs/' + encodeURIComponent(vid) + '/president/revoke', {
-            method: 'POST', body: JSON.stringify({ reason: why.trim() || undefined }),
-          }).then(function (setup) { SY.clubSetup = setup; SY.clubs = null; go(host, 'clubs'); })
-            .catch(function (e) { window.alert(e.message); act.disabled = false; });
+          // one question, with the recorded reason in it, in place of a confirm followed by a prompt
+          askForm({ title: T('Withdraw this invitation?'), message: T('The link stops working immediately and the club returns to PENDING_SETUP.'),
+            submitLabel: T('Withdraw invitation'), danger: true,
+            fields: [{ name: 'why', label: T('Why is the invitation being withdrawn? (recorded)'), type: 'textarea' }] }).then(function (v) {
+            if (!v) return;
+            act.disabled = true;
+            api('/system/clubs/' + encodeURIComponent(vid) + '/president/revoke', {
+              method: 'POST', body: JSON.stringify({ reason: v.why || undefined }),
+            }).then(function (setup) { SY.clubSetup = setup; SY.clubs = null; go(host, 'clubs'); })
+              .catch(function (e) { failed(e); act.disabled = false; });
+          });
           return;
         }
         if (key.indexOf('president-replace:') === 0) {
           var pid = key.slice(18);
-          var first = window.prompt(T("The new president's first name")) || '';
-          if (!first.trim()) return;
-          var last = window.prompt(T("The new president's last name")) || '';
-          if (!last.trim()) return;
-          var mail = window.prompt(T("The new president's email address")) || '';
-          if (!mail.trim()) return;
-          act.disabled = true;
-          api('/system/clubs/' + encodeURIComponent(pid) + '/president/replace', {
-            method: 'POST',
-            body: JSON.stringify({ president: { firstName: first.trim(), lastName: last.trim(), email: mail.trim() } }),
-          }).then(function (d) {
-            SY.created = d; SY.clubSetup = d.setup; SY.drawer = 'created'; SY.clubs = null;
-            paint(host);
-          }).catch(function (e) { window.alert(e.message); act.disabled = false; });
+          // one form in place of three prompts; the address is checked before anything is sent
+          askForm({ title: T('Replace president invite'), submitLabel: T('Replace president invite'), fields: [
+            { name: 'first', label: T("The new president's first name"), required: true },
+            { name: 'last', label: T("The new president's last name"), required: true },
+            { name: 'mail', label: T("The new president's email address"), type: 'email', required: true },
+          ] }).then(function (v) {
+            if (!v) return;
+            act.disabled = true;
+            api('/system/clubs/' + encodeURIComponent(pid) + '/president/replace', {
+              method: 'POST',
+              body: JSON.stringify({ president: { firstName: v.first, lastName: v.last, email: v.mail } }),
+            }).then(function (d) {
+              SY.created = d; SY.clubSetup = d.setup; SY.drawer = 'created'; SY.clubs = null;
+              paint(host);
+            }).catch(function (e) { failed(e); act.disabled = false; });
+          });
           return;
         }
         if (key === 'new-experiment') {
-          var title = window.prompt(T('Name the experiment. It is registered in this environment and starts as a draft.')) || '';
-          if (!title.trim()) return;
-          var hypothesis = window.prompt(T('What do you expect to happen? (optional)')) || '';
-          act.disabled = true;
-          api('/system/experiments', {
-            method: 'POST',
-            body: JSON.stringify({ title: title.trim(), hypothesis: hypothesis.trim() }),
-          }).then(function () {
-            SY.innovation = null; SY.overview = null; SY.signals = null;
-            go(host, 'experiments');
-          }).catch(function (e) { window.alert(e.message); act.disabled = false; });
+          askForm({ title: T('Register experiment'), submitLabel: T('Register experiment'), fields: [
+            { name: 'title', label: T('Name the experiment. It is registered in this environment and starts as a draft.'), required: true },
+            { name: 'hypothesis', label: T('What do you expect to happen? (optional)'), type: 'textarea' },
+          ] }).then(function (v) {
+            if (!v) return;
+            act.disabled = true;
+            api('/system/experiments', {
+              method: 'POST',
+              body: JSON.stringify({ title: v.title, hypothesis: v.hypothesis || '' }),
+            }).then(function () {
+              SY.innovation = null; SY.overview = null; SY.signals = null;
+              go(host, 'experiments');
+            }).catch(function (e) { failed(e); act.disabled = false; });
+          });
         }
         return;
       }
@@ -1773,17 +1792,22 @@
       if (kill) {
         ev.preventDefault();
         var engage = kill.getAttribute('data-sy-kill') === 'engage';
-        var reason = '';
-        if (engage) {
-          reason = window.prompt('Why are autonomous AI actions being stopped?\n\n'
-            + 'The reason is shown to anyone who finds an agent refused, and is recorded.') || '';
-          if (!reason.trim()) return;
-        } else if (!confirmCritical('Resume autonomous AI actions across the platform?')) { return; }
-        kill.disabled = true;
-        api('/system/agents/kill-switch', {
-          method: 'POST', body: JSON.stringify({ engage: engage, reason: reason.trim() }),
-        }).then(function (d) { SY.intelligence = d; paint(host); })
-          .catch(function (e) { window.alert(e.message); kill.disabled = false; });
+        var asked = engage
+          ? askForm({ title: T('Stop autonomous actions'), message: T('The reason is shown to anyone who finds an agent refused, and is recorded.'),
+              submitLabel: T('Stop autonomous actions'), danger: true,
+              fields: [{ name: 'reason', label: T('Why are autonomous AI actions being stopped?'), type: 'textarea', required: true }] })
+              .then(function (v) { return v ? v.reason : null; })
+          : confirmCritical(T('Resume autonomous AI actions across the platform?'), null, T('Resume autonomous actions'))
+              .then(function (ok) { return ok ? '' : null; });
+        asked.then(function (reason) {
+          if (reason === null) return;
+          if (engage && !String(reason).trim()) return; // the form requires it; nothing is sent without a reason
+          kill.disabled = true;
+          api('/system/agents/kill-switch', {
+            method: 'POST', body: JSON.stringify({ engage: engage, reason: String(reason).trim() }),
+          }).then(function (d) { SY.intelligence = d; paint(host); })
+            .catch(function (e) { failed(e); kill.disabled = false; });
+        });
         return;
       }
 
@@ -1792,13 +1816,15 @@
         ev.preventDefault();
         var key = flag.getAttribute('data-sy-flag');
         var enabled = flag.getAttribute('data-sy-enabled') === '1';
-        if (enabled && !confirmCritical('Enable "' + key + '"?\n\nIt reaches its configured audience immediately.')) return;
-        flag.disabled = true;
-        api('/system/flags/' + encodeURIComponent(key), {
-          method: 'POST',
-          body: JSON.stringify({ enabled: enabled, audience: flag.getAttribute('data-sy-audience') || 'OWNER_ONLY' }),
-        }).then(function () { SY.innovation = null; go(host, SY.module); })
-          .catch(function (e) { window.alert(e.message); flag.disabled = false; });
+        (enabled ? confirmCritical(T('Enable this flag?'), T('It reaches its configured audience immediately.'), T('Enable'), key) : Promise.resolve(true)).then(function (ok) {
+          if (!ok) return;
+          flag.disabled = true;
+          api('/system/flags/' + encodeURIComponent(key), {
+            method: 'POST',
+            body: JSON.stringify({ enabled: enabled, audience: flag.getAttribute('data-sy-audience') || 'OWNER_ONLY' }),
+          }).then(function () { SY.innovation = null; go(host, SY.module); })
+            .catch(function (e) { failed(e); flag.disabled = false; });
+        });
         return;
       }
 
@@ -1809,7 +1835,7 @@
         api('/system/experiments/' + encodeURIComponent(exp.getAttribute('data-sy-exp')) + '/decide', {
           method: 'POST', body: JSON.stringify({ status: exp.getAttribute('data-sy-status') }),
         }).then(function () { SY.innovation = null; go(host, SY.module); })
-          .catch(function (e) { window.alert(e.message); exp.disabled = false; });
+          .catch(function (e) { failed(e); exp.disabled = false; });
       }
     });
 
@@ -1846,7 +1872,7 @@
         SY.signals = null;
         paint(host);
       }).catch(function (e) {
-        window.alert(e.message);
+        failed(e);
         if (btn) btn.disabled = false;
       });
     });

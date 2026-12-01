@@ -190,7 +190,10 @@ describe('SYSTEM is its own product, and is the way in', () => {
     expect(SYS_JS).toContain('function confirmCritical');
     // Stopping the platform's agents asks for a reason, and the reason is kept.
     expect(SYS_JS).toContain('Why are autonomous AI actions being stopped?');
-    expect(SYS_JS).toMatch(/if \(!reason\.trim\(\)\) return;/);
+    // asked in the platform's dialog: the field is required, and an empty reason is never sent
+    expect(SYS_JS).toContain("fields: [{ name: 'reason', label: T('Why are autonomous AI actions being stopped?'), type: 'textarea', required: true }]");
+    expect(SYS_JS).toContain('if (engage && !String(reason).trim()) return;');
+    expect(SYS_JS).not.toMatch(/window\.(alert|confirm|prompt)\(/);
     expect(CTRL).toContain('Say why: the reason is shown to anyone who finds an agent refused.');
   });
 
