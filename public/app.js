@@ -2062,6 +2062,20 @@ function buildWorkspaceSidebar() {
       + '</div>';
   }).join('');
 }
+
+// The skip link (index.html, WCAG 2.4.1) takes focus to the page's own main region, or to the page container when a
+// page has none, without touching the hash: the router reads the hash as a page, so following
+// href="#pages-container" would navigate away from the page the reader is on.
+document.addEventListener('click', function (ev) {
+  var link = ev.target && ev.target.closest ? ev.target.closest('.fam-skip-link') : null;
+  if (!link) return;
+  ev.preventDefault();
+  var mains = Array.prototype.filter.call(document.querySelectorAll('main'), function (m) { return m.getClientRects().length > 0; });
+  var target = mains[0] || document.getElementById('pages-container');
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus();
+});
 // ── OWNER CONTROL · the language switch in the top bar ──────────────────────
 // Familista's official languages, one press each, for the Platform Owner. It is the
 // Settings page's own switch, one button per language — I18N_APPLY.change applies

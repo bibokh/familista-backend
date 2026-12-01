@@ -201,6 +201,36 @@ module.exports = async function p31(H) {
       const { ctx, page } = await open({ width: 1440, height: 900 }, lang, { as: 'clubAdmin', hash: '/#club-design', wait: false });
       try {
         await page.waitForFunction(() => { const m = window.__familistaProductDesignMetrics && window.__familistaProductDesignMetrics(); return !!m && !!m.team; }, null, { timeout: 60000 });
+        // The app shell's skip link (WCAG 2.4.1): the first thing a keyboard reaches, in the reader's language, at the
+        // inline start (the right in Arabic), and it takes focus to the main region.
+        const firstTabbable = await page.evaluate(() => {
+          const sel = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+          const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden');
+          return el ? el.className : null;
+        });
+        await page.focus('.fam-skip-link');
+        await page.waitForTimeout(300);
+        const skip = await page.evaluate(() => { const a = document.querySelector('.fam-skip-link'); const r = a.getBoundingClientRect();
+          return { text: a.textContent.trim(), opacity: getComputedStyle(a).opacity, left: Math.round(r.left), right: Math.round(window.innerWidth - r.right), top: Math.round(r.top) }; });
+        // axe while the link is shown: its contrast and name, and the two page rules it exists for (bypass blocks, one main).
+        let axeSkip = [];
+        if (fs.existsSync(axePath)) {
+          axeSkip = await runAxe(page, '.fam-skip-link');
+          axeSkip = axeSkip.concat(await page.evaluate(async () => (await window.axe.run(document, { runOnly: { type: 'rule', values: ['bypass', 'landmark-one-main', 'landmark-no-duplicate-main'] }, resultTypes: ['violations'] }))
+            .violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }))));
+        }
+        await shot(page, 'skip-link-' + lang);
+        const hashBefore = await page.evaluate(() => location.hash);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        const landed = await page.evaluate(() => ({ tag: document.activeElement && document.activeElement.tagName, id: document.activeElement && document.activeElement.id,
+          hash: location.hash, studio: !!document.querySelector('#pd-club-root [data-pd-act="assist"]') }));
+        const skipWord = JSON.parse(fs.readFileSync(path.join(ROOT, `public/i18n/catalogue/${lang}.json`), 'utf8'))['Skip to main content'];
+        check('P31 ' + lang + ': the skip link is the first stop inside the app, shown in ' + lang + ' at the inline start; it takes focus to the main region and leaves the page where it is',
+          firstTabbable === 'fam-skip-link' && skip.text === skipWord && skip.opacity === '1' && skip.top >= 0
+            && (lang === 'ar' ? skip.right < skip.left : skip.left < skip.right)
+            && (landed.tag === 'MAIN' || landed.id === 'pages-container') && landed.hash === hashBefore && landed.studio, { firstTabbable, skip, landed, hashBefore });
+        if (fs.existsSync(axePath)) check('P31 ' + lang + ': axe on the skip link (WCAG 2.2 AA) and the page rules bypass and one main landmark: no violation', axeSkip.length === 0, axeSkip);
         await page.click('#pd-club-root [data-pd-act="assist"]');
         await page.waitForFunction(() => { const m = window.__familistaProductDesignMetrics().assist; return m && m.open && m.state === 'ready'; }, null, { timeout: 20000 });
         await settle(page, '#pd-assist');
