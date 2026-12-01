@@ -690,11 +690,36 @@
   function setWorkbar(title, actions) {
     var el = document.getElementById('vx-workbar');
     if (el) el.innerHTML = workbar(title, actions);
+    reachableScrollers();
   }
 
   function body(html) {
     var el = document.getElementById('vx-body');
     if (el) { el.innerHTML = html; el.scrollTop = 0; }
+    reachableScrollers();
+  }
+
+  // A panel body or the readings strip that scrolls, and holds nothing a keyboard can stop on, takes a tab stop of its
+  // own so it can be scrolled without a mouse (WCAG 2.1.1). Measured a frame after it is drawn; a region that no longer
+  // overflows gives its tab stop back.
+  var scrollCheck = false;
+  function reachableScrollers() {
+    if (scrollCheck || typeof requestAnimationFrame !== 'function') return;
+    scrollCheck = true;
+    requestAnimationFrame(function () {
+      scrollCheck = false;
+      var root = document.getElementById('fv-root'); if (!root) return;
+      var focusable = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+      root.querySelectorAll('.vx-pb, .vx-workbar-readings').forEach(function (el) {
+        var scrolls = el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+        var ours = el.hasAttribute('data-vx-scroll-stop');
+        if (scrolls && !ours && !el.hasAttribute('tabindex') && !el.querySelector(focusable)) {
+          el.setAttribute('tabindex', '0'); el.setAttribute('data-vx-scroll-stop', '');
+        } else if (!scrolls && ours) {
+          el.removeAttribute('tabindex'); el.removeAttribute('data-vx-scroll-stop');
+        }
+      });
+    });
   }
 
   /* ── the shell ───────────────────────────────────────────────────────────── */

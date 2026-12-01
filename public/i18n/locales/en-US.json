@@ -41,6 +41,7 @@
     "position": "Position",
     "age": "Age",
     "club": "Club",
+    "team": "Team",
     "status": "Status",
     "noResults": "No results",
     "nothingHere": "Nothing here yet",

@@ -722,3 +722,6 @@ body.al-algorithms-open { overflow: hidden; }
   .al-dist-v--base { display: none; }
   .al-days { gap: 3px; }
 }
+
+/* Text for a screen reader only (the language picker's name beside the language it shows). */
+.al-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }

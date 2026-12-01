@@ -921,7 +921,7 @@ body.fv-vision-open { overflow: hidden; }
   .vx-main { flex-direction: column; }
   .vx-side { flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--v-line); }
   .vx-side-scroll { display: flex; flex-direction: row; overflow-x: auto; padding: var(--v-2); }
-  .vx-item { width: auto; flex: 0 0 auto; }
+  .vx-item { width: auto; flex: 0 0 auto; min-height: 44px; min-width: 44px; justify-content: center; } /* a touch target, now that the rail is a row of tabs */
   .vx-side-foot { display: none; }
   .vx-body { overflow: visible; padding: var(--v-2); }
   .vx-search { display: none; }

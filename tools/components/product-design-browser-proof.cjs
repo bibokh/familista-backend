@@ -195,6 +195,7 @@ const budget = (name, values, ok, detail) => {
   async function proofSharing() { await require('./product-design-sharing-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofPlans() { await require('./product-design-plans-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCompletion() { await require('./product-design-completion-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
+  async function proofUiAudit() { await require('./ui-quality-audit-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
@@ -746,6 +747,7 @@ const budget = (name, values, ok, detail) => {
     if (want('P29')) await proofCommercial();
     if (want('P30')) await proofIntegration();
     if (want('P31')) await proofCompletion();
+    if (want('P32')) await proofUiAudit();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {

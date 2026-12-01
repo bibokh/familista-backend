@@ -187,7 +187,9 @@
     var active = localeOf(AL_LANG);
     return '<div class="al-langs' + (AL.langOpen ? ' is-open' : '') + '">'
       + '<button class="al-lang-pick" type="button" data-al-langs'
-      + ' aria-expanded="' + (AL.langOpen ? 'true' : 'false') + '" aria-label="' + esc(T('Algorithms language')) + '">'
+      + ' aria-expanded="' + (AL.langOpen ? 'true' : 'false') + '">'
+      // the name a screen reader hears holds the language the reader sees ("Algorithms language English")
+      + '<span class="al-sr">' + esc(T('Algorithms language')) + '</span>'
       + '<span data-no-i18n>' + esc(active[1]) + '</span><span class="al-lang-ch" aria-hidden="true">⌄</span></button>'
       + '<div class="al-lang-menu" role="group">'
       + AL_LOCALES.map(function (l) {

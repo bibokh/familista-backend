@@ -247,5 +247,6 @@
   "Contract only; exportArchiveBatch() throws.": "Nur ein Vertrag; exportArchiveBatch() wirft einen Fehler.",
   "No ESLint configuration exists in the repository.": "Im Repository gibt es keine ESLint-Konfiguration.",
   "jest.config.ts sets collectCoverage: false.": "jest.config.ts setzt collectCoverage: false.",
-  "Reserved integration point. Not implemented.": "Reservierter Integrationspunkt. Nicht implementiert."
+  "Reserved integration point. Not implemented.": "Reservierter Integrationspunkt. Nicht implementiert.",
+  "Infrastructure City language": "Sprache der Infrastruktur-Stadt"
 }

@@ -63,6 +63,24 @@ the catalogue below before the feature is called done.
 
 ---
 
+## UI quality is a standard, not a pass
+
+> **Every interface change meets `.claude/skills/familista-ui-quality`, and the platform proves it
+> automatically. A figure the audits measure may fall; it never rises.**
+
+- `npm test` runs the static ratchet (`npm run ui-quality:check`, `scripts/ui-quality-audit.js`).
+  - No new native `alert`/`confirm`/`prompt`: the module's own panel or the shared dialog instead.
+  - No stylesheet that animates with literal durations goes without its own `prefers-reduced-motion`
+    rule. Never a global `!important` override: rooms read computed durations.
+  - No new `outline: none` without a visible replacement.
+- The design proof runs P32 (`tools/components/ui-quality-audit-proof.cjs`): axe (WCAG 2.2 AA),
+  sideways overflow, one main landmark, CSP and native dialogs.
+  - It covers a route of every area, at 1440 and 390 and in Arabic.
+  - It ratchets against `tools/components/ui-quality-baseline.json`.
+  - A new area adds its route.
+- Names contain what a control shows (WCAG 2.5.3). Touch targets are 44 × 44 on touch layouts.
+  Every page has exactly one main landmark.
+
 ## Localization is part of the feature, not a follow-up
 
 > **Any feature containing user-facing text is incomplete until all text uses the
