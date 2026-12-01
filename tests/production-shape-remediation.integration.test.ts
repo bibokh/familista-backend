@@ -145,7 +145,9 @@ suite('the production shape (schema pushed, migrations recorded without running)
   });
 
   it('reproduces what the 30 November drill found: the same fifteen tables, and a session with no tenant context reading every row', () => {
-    expect(before.drill).toEqual(FIFTEEN);
+    // The schema is pushed from today's models, so a table added after the drill (DesignWorkspaceSetting, 20261201200000)
+    // is pushed without its policy too; its own migration installs it, and the later tests prove that.
+    expect(before.drill.filter((t: string) => t !== 'DesignWorkspaceSetting')).toEqual(FIFTEEN);
     expect(before.none).toEqual(['kits:3', 'rosters:3']);
   });
 
