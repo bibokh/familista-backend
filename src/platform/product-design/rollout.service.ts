@@ -86,3 +86,22 @@ export async function setRollout(actor: DesignActor, clubId: string, changes: Pa
   const limits = await prisma.organizationLimits.findUnique({ where: { clubId }, select: { featuresEnabled: true, featuresDisabled: true } });
   return { club: { id: clubId, settings: settingsOf(limits), effective: await effectiveOf(clubId) } };
 }
+
+/**
+ * The platform default of one of the six keys: the FeatureFlag row's defaultEnabled (created from the catalogue's name
+ * when the database has none). A club's own override still wins either way. Audited; the plans list is left as it is.
+ */
+export async function setRolloutDefault(actor: DesignActor, key: RolloutKey, enabled: boolean) {
+  const feature = ROLLOUT_KEYS[key];
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.featureFlag.findUnique({ where: { key: feature }, select: { id: true, defaultEnabled: true } });
+    const saved = before
+      ? await tx.featureFlag.update({ where: { key: feature }, data: { defaultEnabled: enabled }, select: { id: true } })
+      : await tx.featureFlag.create({ data: { key: feature, name: `Design Studio: ${key}`, defaultEnabled: enabled, enabledForPlans: [] }, select: { id: true } });
+    if (!before || before.defaultEnabled !== enabled) {
+      await ownerAudit(tx, actor, { action: 'design.rollout.default.changed', resourceType: 'FeatureFlag', resourceId: saved.id,
+        metadata: { key: feature, from: before ? before.defaultEnabled : null, to: enabled }, message: 'A Design Studio platform default was changed' });
+    }
+  });
+  return (await listRollout({ limit: 1 })).keys;
+}

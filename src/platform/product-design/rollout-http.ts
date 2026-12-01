@@ -4,7 +4,7 @@
  */
 import type { Request, RequestHandler, Response } from 'express';
 import { z } from 'zod';
-import { listRollout, setRollout } from './rollout.service';
+import { listRollout, setRollout, setRolloutDefault, type RolloutKey } from './rollout.service';
 import { designOverview } from './overview.service';
 import type { DesignActor } from './service';
 
@@ -30,3 +30,10 @@ export const changeRollout = handler(async (req, res) => {
 
 /** Design System Control's Product Design Studio section: every club's studio, the catalogue, suppliers, plans, agents, governance. */
 export const readOverview = handler(async (_req, res) => { res.json({ success: true, data: await designOverview() }); });
+
+const DefaultKey = z.enum(['studio', 'teamKit', 'brandKit', 'manufacturing', 'reviews', 'assistant']);
+const DefaultBody = z.object({ enabled: z.boolean() }).strict();
+/** PUT /rollout-defaults/:key { enabled }: the platform default of one release key (Design System Control). */
+export const changeRolloutDefault = handler(async (req, res) => {
+  res.json({ success: true, data: { keys: await setRolloutDefault(actorOf(req), DefaultKey.parse(req.params.key) as RolloutKey, DefaultBody.parse(req.body ?? {}).enabled) } });
+});

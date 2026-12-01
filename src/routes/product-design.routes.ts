@@ -38,7 +38,7 @@ import {
   archiveDesign, createDesign, listDesignRevisions, listDesigns, openDesign, openDesignRevision, restoreDesignRevision,
   saveDesign, setDesignScope, unarchiveDesign,
 } from '../platform/product-design/http';
-import { changeRollout, readOverview, readRollout } from '../platform/product-design/rollout-http';
+import { changeRollout, changeRolloutDefault, readOverview, readRollout } from '../platform/product-design/rollout-http';
 import { ownerApplyRetention, ownerReadRetention, ownerSetRetention } from '../platform/privacy/privacy-http';
 import {
   ownerCreateCreatorInvite, ownerListCreatorInvites, ownerListCreators, ownerReinstateCreator, ownerRevokeCreatorInvite, ownerSuspendCreator, ownerVerifyCreatorEmail,
@@ -94,6 +94,7 @@ router.put('/catalogue/products/:templateKey', ownerSaveProduct);
 router.get('/workspaces', ownerWorkspaces);
 router.get('/workspaces/:kind/:id', ownerWorkspace);
 router.put('/workspaces/:kind/:id/overrides/:templateKey', ownerSaveOverride);
+router.put('/rollout-defaults/:key', changeRolloutDefault);
 router.post('/billing/grant', ownerGrantPlan);
 router.post('/billing/subscriptions/:subscriptionId/end', ownerEndSubscription);
 router.post('/billing/invoices/:invoiceId/void', ownerVoidInvoice);

@@ -57,9 +57,7 @@ export const RLS_PILOT_MODELS: ReadonlySet<string> = new Set([
   'TrainingAttendanceRecord', 'MatchAttendanceRecord', 'OperationsPayment', 'ClubCalendarEntry', 'StaffClubNote',
   'DesignProject', 'DesignRevision', 'DesignBrandKit', 'DesignBrandAsset', 'DesignRoster', 'DesignCollection', 'DesignCollectionItem',
   'ManufacturingRequest', 'ManufacturingRequestEvent', 'ManufacturingQuote', 'DesignReviewComment', 'DesignApproval', 'ManufacturingRequestPerson',
-  'DesignShare', 'CommercialSubscription', 'CommercialInvoice', 'PaymentEvent',
-  // A club's or a creator's override of a product's settings (the Design Studio catalogue).
-  'DesignWorkspaceSetting',
+  'DesignShare', 'CommercialSubscription', 'CommercialInvoice', 'PaymentEvent', 'DesignWorkspaceSetting',
 ]);
 
 const store = new AsyncLocalStorage<Held>();

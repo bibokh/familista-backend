@@ -175,6 +175,12 @@
       api.deleteRoster = function (rosterId) { return call('DELETE', '/rosters/' + id(rosterId)); };
       // A club's squad: a creator has no players to start a roster from.
       if (base === CLUB_BASE) api.squadNames = function () { return call('GET', '/squad-names'); };
+      // The Design Studio's agents on the club's own designs and collections (club only), and the club's catalogue.
+      if (base === CLUB_BASE) {
+        api.assist = function (agent, target) { var b = { agent: String(agent || '') }; if (target && target.projectId) b.projectId = String(target.projectId); if (target && target.collectionId) b.collectionId = String(target.collectionId); return call('POST', '/assist', b); };
+        api.assistJobs = function () { return call('GET', '/assist'); };
+        api.catalogue = function () { return call('GET', '/catalogue'); };
+      }
       // The club's collections (M3b): its designs as one kit, and the order sheet a roster makes of it.
       api.listCollections = function (state) { return call('GET', '/collections?state=' + (state === 'archived' ? 'archived' : 'active')); };
       api.createCollection = function (c) { return call('POST', '/collections', { name: c.name, season: c.season, rosterId: c.rosterId, items: c.items }); };

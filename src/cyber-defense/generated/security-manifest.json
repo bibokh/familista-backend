@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-30T20:44:46.869Z",
+  "generatedAt": "2026-12-01T01:07:55.946Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 63,
-    "handlers": 940,
+    "handlers": 954,
     "publicHandlers": 29,
     "publicRoutes": [
       {
@@ -386,7 +386,7 @@
       {
         "path": "/system/product-design",
         "module": "product-design.routes",
-        "handlers": 31,
+        "handlers": 40,
         "public": 0,
         "routerWideAuth": true
       },
@@ -400,7 +400,7 @@
       {
         "path": "/club-design",
         "module": "club-design.routes",
-        "handlers": 51,
+        "handlers": 56,
         "public": 0,
         "routerWideAuth": true
       },
@@ -684,9 +684,9 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 478,
+      "idParameters": 487,
       "guarded": 219,
-      "exempt": 259,
+      "exempt": 268,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -734,7 +734,7 @@
         },
         "club-design.routes": {
           "guarded": 38,
-          "exempt": 2,
+          "exempt": 3,
           "unguarded": 0
         },
         "club.routes": {
@@ -874,7 +874,7 @@
         },
         "product-design.routes": {
           "guarded": 0,
-          "exempt": 17,
+          "exempt": 25,
           "unguarded": 0
         },
         "provisioning.routes": {
@@ -940,13 +940,13 @@
       }
     },
     "authorization": {
-      "handlers": 940,
+      "handlers": 954,
       "byKind": {
         "public": 29,
         "member": 350,
         "scoped": 60,
-        "roles": 287,
-        "platform-owner": 152,
+        "roles": 292,
+        "platform-owner": 161,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -995,7 +995,7 @@
           "member": 3
         },
         "club-design.routes": {
-          "roles": 51
+          "roles": 56
         },
         "club.routes": {
           "platform-owner": 1,
@@ -1134,7 +1134,7 @@
           "roles": 1
         },
         "product-design.routes": {
-          "platform-owner": 31
+          "platform-owner": 40
         },
         "provisioning.routes": {
           "roles": 7,
@@ -1268,8 +1268,12 @@
         "GET /club-admin/audit-log": "member",
         "GET /club-admin/data-quality": "member",
         "GET /club-admin/system-health": "member",
+        "GET /club-design/analytics": "roles:CLUB_ADMIN,MANAGER",
+        "GET /club-design/assist": "roles:CLUB_ADMIN,MANAGER",
+        "GET /club-design/assist/:jobId": "roles:CLUB_ADMIN,MANAGER",
         "GET /club-design/brand-kit": "roles:CLUB_ADMIN,MANAGER",
         "GET /club-design/brand-kit/assets/:assetId/image": "roles:CLUB_ADMIN,MANAGER",
+        "GET /club-design/catalogue": "roles:CLUB_ADMIN,MANAGER",
         "GET /club-design/collections": "roles:CLUB_ADMIN,MANAGER",
         "GET /club-design/collections/:collectionId": "roles:CLUB_ADMIN,MANAGER",
         "GET /club-design/collections/:collectionId/order-sheet": "roles:CLUB_ADMIN,MANAGER",
@@ -1612,7 +1616,10 @@
         "GET /system/neural-twin": "platform-owner",
         "GET /system/overview": "platform-owner",
         "GET /system/people": "platform-owner",
+        "GET /system/product-design/analytics": "platform-owner",
         "GET /system/product-design/billing": "platform-owner",
+        "GET /system/product-design/catalogue/materials": "platform-owner",
+        "GET /system/product-design/catalogue/products": "platform-owner",
         "GET /system/product-design/creators": "platform-owner",
         "GET /system/product-design/creators/invites": "platform-owner",
         "GET /system/product-design/overview": "platform-owner",
@@ -1624,6 +1631,8 @@
         "GET /system/product-design/projects/:id/revisions/:number": "platform-owner",
         "GET /system/product-design/readiness": "platform-owner",
         "GET /system/product-design/rollout": "platform-owner",
+        "GET /system/product-design/workspaces": "platform-owner",
+        "GET /system/product-design/workspaces/:kind/:id": "platform-owner",
         "GET /system/security": "platform-owner",
         "GET /system/signals": "platform-owner",
         "GET /system/sources": "platform-owner",
@@ -1745,6 +1754,7 @@
         "POST /billing/checkout": "member",
         "POST /billing/portal": "member",
         "POST /billing/webhook": "public",
+        "POST /club-design/assist": "roles:CLUB_ADMIN,MANAGER",
         "POST /club-design/billing/invoices/:invoiceId/checkout": "roles:CLUB_ADMIN,MANAGER",
         "POST /club-design/brand-kit/assets": "roles:CLUB_ADMIN,MANAGER",
         "POST /club-design/brand-kit/assets/:assetId/archive": "roles:CLUB_ADMIN,MANAGER",
@@ -2126,9 +2136,13 @@
         "PUT /staff-market/notes/:staffUserId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
         "PUT /staff-market/shortlist/:staffUserId": "scoped:requireActingClubMembership(HEAD_COACH)",
         "PUT /system/manufacturing/suppliers/:supplierId": "platform-owner",
+        "PUT /system/product-design/catalogue/materials/:key": "platform-owner",
+        "PUT /system/product-design/catalogue/products/:templateKey": "platform-owner",
         "PUT /system/product-design/plans/:planId": "platform-owner",
         "PUT /system/product-design/privacy/retention": "platform-owner",
+        "PUT /system/product-design/rollout-defaults/:key": "platform-owner",
         "PUT /system/product-design/rollout/:clubId": "platform-owner",
+        "PUT /system/product-design/workspaces/:kind/:id/overrides/:templateKey": "platform-owner",
         "PUT /teams/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PUT /training/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PUT /training/:id/attendance": "roles:CLUB_ADMIN,HEAD_COACH",
@@ -2145,7 +2159,7 @@
       "outboundCallSites": 5,
       "realtimeEndpoints": 7,
       "leasedWorkers": 9,
-      "workerFiles": 8,
+      "workerFiles": 9,
       "envVars": 58,
       "renderServices": 3,
       "workflows": 4,
@@ -2327,7 +2341,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 478 route id parameter(s) checked against the caller's club before the handler; 259 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 487 route id parameter(s) checked against the caller's club before the handler; 268 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2432,7 +2446,7 @@
       "id": "db-row-level-security",
       "status": "PRESENT",
       "evidence": "prisma/migrations",
-      "note": "Enforced by PostgreSQL on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent (20261006100000_rls_enforce, guarded: every table forced with its policy). The service's DB_RLS_CONTEXT and the database's switch and catalogue are verified live by the Cybersecurity control plane."
+      "note": "Enforced by PostgreSQL on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting (20261006100000_rls_enforce, guarded: every table forced with its policy). The service's DB_RLS_CONTEXT and the database's switch and catalogue are verified live by the Cybersecurity control plane."
     },
     {
       "id": "db-audit-append-only",
@@ -2551,7 +2565,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "940 handler(s) classified: 29 public, 350 member, 60 scoped, 287 roles, 152 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "954 handler(s) classified: 29 public, 350 member, 60 scoped, 292 roles, 161 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
@@ -2611,7 +2625,7 @@
       "id": "db-rls-pilot",
       "status": "PRESENT",
       "evidence": "prisma/migrations/20261004100000_rls_pilot/migration.sql",
-      "note": "Row-level security policies on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent (forced, fail closed without a context), the request's club carried to PostgreSQL per transaction, backups read under the named system context, all proven on real PostgreSQL in CI. Table list is a ratchet in posture-policy.json."
+      "note": "Row-level security policies on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting (forced, fail closed without a context), the request's club carried to PostgreSQL per transaction, backups read under the named system context, all proven on real PostgreSQL in CI. Table list is a ratchet in posture-policy.json."
     },
     {
       "id": "db-rls-system-paths-reviewed",
@@ -2677,7 +2691,7 @@
       "id": "architecture-fully-mapped",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/coverage-map.json",
-      "note": "384 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
+      "note": "385 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
     {
       "id": "coverage-ratchet",

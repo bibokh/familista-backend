@@ -32,14 +32,17 @@ describe('Design System Control: the Product Design Studio section', () => {
     expect(ROOM).toContain("(DS.section === 'product'");
   });
 
-  it('reads its Owner routes (and the Operations Room’s registry) through the room’s GET reader and writes only a club’s release, on the audited route', () => {
-    expect([...code.matchAll(/K\.api\('([^']+)'\)/g)].map((m) => m[1]).sort()).toEqual(['/system/agents', '/system/product-design/overview', '/system/product-design/rollout']);
+  it('reads through the room’s GET reader and writes only through `send`, to the five audited Owner routes', () => {
+    const reads = [...new Set([...code.matchAll(/K\.api\('([^'?]+)/g)].map((m) => m[1]))].sort();
+    expect(reads).toEqual(expect.arrayContaining(['/system/agents', '/system/product-design/analytics', '/system/product-design/catalogue/materials',
+      '/system/product-design/catalogue/products', '/system/product-design/overview', '/system/product-design/workspaces/']));
+    expect(reads.every((r) => /^\/system\/(product-design|agents)/.test(r))).toBe(true);
     expect([...code.matchAll(/method:\s*'([A-Z]+)'/g)].map((m) => m[1])).toEqual(['PUT']);
-    expect([...code.matchAll(/fetch\(([^,]+),/g)].map((m) => m[1].trim())).toEqual(["apiBase() + '/system/product-design/rollout/' + encodeURIComponent(clubId)"]);
-    // Only the five release keys and three settings ever leave the browser, and the server checks them again.
-    expect(code).toContain("if (KEYS.indexOf(key) < 0 || !SETTING_LABEL[value]) return;");
-    expect(ROUTES).toContain("router.get('/overview', readOverview);");
-    expect(ROUTES).toContain("router.put('/rollout/:clubId', changeRollout);");
+    expect([...code.matchAll(/\bfetch\(/g)].length).toBe(1);
+    // `send` refuses any path that is not one of the five audited routes, before anything leaves the browser.
+    expect(code).toContain("if (!/^\\/system\\/product-design\\/(rollout\\/[A-Za-z0-9_-]+|rollout-defaults\\/[a-zA-Z]+|catalogue\\/(materials|products)\\/[a-z0-9.-]+|workspaces\\/(club|creator)\\/[A-Za-z0-9_-]+\\/overrides\\/[a-z0-9.-]+)$/.test(path)) {");
+    for (const r of ["router.put('/rollout/:clubId', changeRollout);", "router.put('/rollout-defaults/:key', changeRolloutDefault);", "router.put('/catalogue/materials/:key', ownerSaveMaterial);",
+      "router.put('/catalogue/products/:templateKey', ownerSaveProduct);", "router.put('/workspaces/:kind/:id/overrides/:templateKey', ownerSaveOverride);"]) expect(ROUTES).toContain(r);
     expect(code).not.toMatch(/\beval\(|new Function\(|document\.write|style=|onclick=|localStorage\.setItem|sessionStorage/);
   });
 
@@ -49,30 +52,31 @@ describe('Design System Control: the Product Design Studio section', () => {
     expect(code).not.toMatch(/innerHTML = [^;]*\b(c|club|x|t)\.(name|title|action)\b(?! *\))/);
   });
 
-  it('names what does not exist yet in words, never as an empty chart or a figure', () => {
-    for (const k of ['materials', 'design-agents', 'design-analytics']) expect(code).toContain(`'${k}': [`.replace("'materials'", 'materials'));
-    expect(read('src/platform/product-design/overview.service.ts')).toContain("notImplemented: ['materials', 'design-agents', 'design-analytics']");
-    expect(code).toContain("K.chip('none', T('Not implemented')");
+  it('names what depends on something outside the platform in words, and no longer calls built capabilities unbuilt', () => {
+    for (const k of ['payments', "'supplier-integrations'", 'email']) expect(code).toContain(`${k}: [`);
+    expect(read('src/platform/product-design/overview.service.ts')).toContain("externallyDependent: ['payments', 'supplier-integrations', 'email'],");
+    expect(read('src/platform/product-design/overview.service.ts')).toContain('notImplemented: [],');
+    expect(code).not.toContain('Not implemented');
   });
 
   it('says everything through the room’s catalogue, in every official language', () => {
     const literals = new Set<string>();
-    for (const m of code.matchAll(/\b(?:T|K\.tf|panel|metric|goBtn|K\.emptyState)\(\s*'((?:[^'\\]|\\.)*)'/g)) literals.add(m[1]);
+    for (const m of code.matchAll(/\b(?:T|K\.tf|panel|metric|goBtn|act|field|K\.emptyState)\(\s*'((?:[^'\\]|\\.)*)'/g)) literals.add(m[1]);
     for (const m of code.matchAll(/\byes\([^,]+,\s*'([^']+)',\s*'([^']+)'\)/g)) { literals.add(m[1]); literals.add(m[2]); }
     for (const m of code.matchAll(/\[\s*'([A-Z][^']+)'\s*(?:,\s*1)?\s*\]/g)) literals.add(m[1]);
-    for (const name of ['TABS', 'KEY_LABEL', 'SETTING_LABEL', 'FORM_LABEL', 'SCOPE_LABEL', 'TEMPLATE_LABEL', 'NOT_BUILT']) {
+    for (const name of ['TABS', 'KEY_LABEL', 'SETTING_LABEL', 'FORM_LABEL', 'SCOPE_LABEL', 'TEMPLATE_LABEL', 'CATEGORY_LABEL', 'METHOD_LABEL', 'SOURCE_LABEL', 'EVENT_LABEL', 'AGENT_LABEL', 'EXTERNAL']) {
       const at = code.indexOf(`var ${name} = `);
       const body = code.slice(at, code.indexOf(';\n', at));
-      for (const m of body.matchAll(/'([^']*[A-Za-z]{2}[^']*)'/g)) if (!/^[a-z][a-zA-Z-]*$/.test(m[1])) literals.add(m[1]);
+      for (const m of body.matchAll(/'([^']*[A-Za-z]{2}[^']*)'/g)) if (!/^[a-z][a-zA-Z.-]*$/.test(m[1])) literals.add(m[1]); // keys and tokens are not words
     }
     const keys = [...literals].filter((k) => /[A-Za-z]{2}/.test(k));
-    expect(keys.length).toBeGreaterThan(90);
+    expect(keys.length).toBeGreaterThan(200);
     const en = dict('en');
     expect(keys.filter((k) => !(k in en))).toEqual([]);
     for (const c of officialCodes()) {
       const d = dict(c);
       expect([c, keys.filter((k) => !(typeof d[k] === 'string' && d[k].trim()))]).toEqual([c, []]);
-      if (c === 'de' || c === 'ar') expect([c, keys.filter((k) => d[k] === k && !['Overview', 'Club'].includes(k))]).toEqual([c, []]);
+      if (c === 'de' || c === 'ar') expect([c, keys.filter((k) => d[k] === k && !['Overview', 'Club', 'Version', 'Name'].includes(k))]).toEqual([c, []]);
       if (c === 'ar') expect(keys.filter((k) => !/[؀-ۿ]/.test(d[k]))).toEqual([]);
     }
   });
