@@ -80,6 +80,8 @@ the catalogue below before the feature is called done.
   - A new area adds its route.
 - Names contain what a control shows (WCAG 2.5.3). Touch targets are 44 × 44 on touch layouts.
   Every page has exactly one main landmark.
+- Questions go through `window.famDialog` (P33). Every control is reachable by keyboard and shows its
+  focus (P34; a control drawn as a `<div>` takes `role`, `tabindex="0"` and `data-key-activate`).
 
 ## Localization is part of the feature, not a follow-up
 

@@ -402,9 +402,9 @@ body.club-theme .nav-item:focus-visible{outline-color:var(--gold-400);}
 .btn-outline:hover{background:var(--bg-3);color:var(--tx);border-color:var(--bd-2);}
 .btn-ghost{background:none;color:var(--tx-3);}
 .btn-ghost:hover{background:var(--bg-3);color:var(--tx);}
-/* Text red at 4.5:1 or better on its own tint: #F87171 on the dark card (6.0–6.8:1), #B91C1C on the light (5.6:1). */
-.btn-danger{background:var(--red-bg);color:#F87171;border:1px solid rgba(220,38,38,.2);}
-[data-theme="light"] .btn-danger{color:#B91C1C;}
+/* The theme red mixed toward the theme's own text colour reads at 4.5:1 or better on its red tint: lighter on the dark
+   surfaces (6.0:1 at worst), darker on the light card (8.2:1). var(--red) alone was 3.5–4.2:1. */
+.btn-danger{background:var(--red-bg);color:var(--red);color:color-mix(in srgb,var(--red) 60%,var(--tx));border:1px solid rgba(220,38,38,.2);}
 .btn-sm{font-size:12px;padding:5px 11px;}
 .btn-xs{font-size:11px;padding:3px 8px;border-radius:6px;}
 

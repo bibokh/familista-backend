@@ -2063,7 +2063,7 @@ function buildWorkspaceSidebar() {
   }).join('');
 }
 
-// A control drawn as a <div> or an <a> without href (the sidebar items, the top-bar brand, the Squad cards) opts in to
+// A control drawn as a div, or as an anchor without href (the sidebar items, the top-bar brand, the Squad cards), opts in to
 // the keyboard with role, tabindex="0" and data-key-activate. Enter or Space then clicks it, so every listener that
 // reads [data-page] or [data-action] (navigation, data loading, closing the sidebar on a phone) runs exactly as it does
 // for a pointer. Opt-in, so it never doubles a module's own key handling. aria-current marks the open page.
