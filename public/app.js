@@ -2054,13 +2054,31 @@ function buildWorkspaceSidebar() {
     // that has not been added yet, so a nav item is never blank.
     var key = n.i18nKey || '';
     var text = key ? t(key) : n.label;
-    return '<div class="nav-item nav-item--workspace" data-nav="' + n.slug
+    return '<div class="nav-item nav-item--workspace" role="link" tabindex="0" data-key-activate data-nav="' + n.slug
       + '" data-page="' + n.slug + '">'
       + '<svg class="nav-icon" fill="currentColor" viewBox="0 0 20 20"' + iconStyle + '>'
       + '<path d="' + n.svgPath + '"/></svg>'
       + '<span class="nav-label"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + text + '</span>'
       + '</div>';
   }).join('');
+}
+
+// A control drawn as a div, or as an anchor without href (the sidebar items, the top-bar brand, the Squad cards), opts in to
+// the keyboard with role, tabindex="0" and data-key-activate. Enter or Space then clicks it, so every listener that
+// reads [data-page] or [data-action] (navigation, data loading, closing the sidebar on a phone) runs exactly as it does
+// for a pointer. Opt-in, so it never doubles a module's own key handling. aria-current marks the open page.
+document.addEventListener('keydown', function (e) {
+  if ((e.key !== 'Enter' && e.key !== ' ') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  var t = e.target;
+  if (!t || !t.hasAttribute || !t.hasAttribute('data-key-activate')) return;
+  e.preventDefault();
+  t.click();
+});
+function _navCurrentSync() {
+  if (typeof document === 'undefined') return;
+  document.querySelectorAll('.nav-item').forEach(function (n) {
+    if (n.classList.contains('active')) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+  });
 }
 
 // ── The platform dialog (public/ui/fam-dialog.js) for this file's questions ─────────────────────────────────────────
@@ -3624,6 +3642,7 @@ function navTo(page, el, _opts) {
     const ni = document.querySelector(`.nav-item[data-page="${page}"]`);
     if (ni) ni.classList.add('active');
   }
+  _navCurrentSync();
 
   const titles = {
     // ── Owner Control ──
@@ -3771,6 +3790,7 @@ function toggleSidebar() {
   State.sidebarCollapsed = !State.sidebarCollapsed;
   document.getElementById('sidebar').classList.toggle('collapsed', State.sidebarCollapsed);
   document.querySelector('.brand-collapse').textContent = State.sidebarCollapsed ? '▶' : '◀';
+  document.querySelector('.brand-collapse').setAttribute('aria-expanded', State.sidebarCollapsed ? 'false' : 'true');
 }
 
 function toggleTheme() {
@@ -5483,7 +5503,7 @@ function _sqHubCards(cards, opt) {
     }).join('');
     var open = opt.openAttr ? (opt.openAttr + '="' + c.id + '"')
       : ('data-action="' + (opt.open || 'squadNav') + '" data-squad-page="' + c.id + '"');
-    return '<div class="sqf-card sqf-card--' + c.id + '" ' + open + ' style="--ac:' + c.ac + ';--ac2:' + c.ac2 + '">'
+    return '<div class="sqf-card sqf-card--' + c.id + '" role="button" tabindex="0" data-key-activate ' + open + ' style="--ac:' + c.ac + ';--ac2:' + c.ac2 + '">'
       + '<div class="sqf-head">'
       +   '<div class="sqf-icon">' + c.icon + '</div>'
       +   '<div class="sqf-titles"><div class="sqf-title">' + c.label + '</div><div class="sqf-sub">' + c.sub + '</div></div>'

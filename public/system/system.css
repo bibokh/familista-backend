@@ -179,6 +179,8 @@ body.sy-system-open { overflow: hidden; }
   color: var(--sy-tx); font-size: 12.5px; font-family: inherit;
 }
 .sy-search input::placeholder { color: var(--sy-tx-3); }
+/* The field draws no ring of its own (it fills the bar); the bar shows where the keyboard is. */
+.sy-search:focus-within { outline: 2px solid var(--sy-accent); outline-offset: 1px; }
 .sy-search-ic { display: flex; font-size: 15px; color: var(--sy-tx-3); flex: none; }
 .sy-kbd {
   font-size: 9.5px; padding: 2px 6px; border-radius: 5px; color: var(--sy-tx-3);

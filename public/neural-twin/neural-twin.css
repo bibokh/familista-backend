@@ -116,6 +116,9 @@ body.nt-twin-open { overflow: hidden; }
 :is(.nt-back, .nt-ownernav-btn, .nt-btn, .nt-lang, .nt-input, .nt-chip, .nt-row, .nt-twist, .nt-link, .nt-crumb, .nt-more, .nt-tool, .nt-range, .nt-legend-t, .nt-inspector, .nt-seg button, .nt-why):focus-visible,
 .nt-canvas:focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
 .nt-canvas:focus-visible { outline-offset: -3px; }
+/* The inspector fills its column; the ring goes inside it, as the canvas's does, where the shell cannot clip it.
+   (.nt-work raises it over the :is() list above, which carries `.nt-seg button`.) */
+.nt-work > .nt-inspector:focus-visible { outline-offset: -3px; }
 
 /* ── the work area: explorer, scene, inspector ──────────────────────────── */
 .nt-work { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 380px; }

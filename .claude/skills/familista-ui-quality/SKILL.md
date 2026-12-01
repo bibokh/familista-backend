@@ -144,6 +144,17 @@ It is not advisory. These run without anyone remembering them:
   - It runs axe (WCAG 2.2 AA) and checks sideways overflow, the main landmark, CSP and native dialogs.
   - It fails when a route gains a violation against `tools/components/ui-quality-baseline.json`.
   - A new area adds its route to `ROUTES` there.
+- **P33, the platform dialog** (`tools/components/ui-dialog-proof.cjs`). `window.famDialog` (alert, confirm,
+  form) is the only way to ask a question. P33 proves its role, focus, Tab trap, Escape, inline validation,
+  Arabic, 390px and axe in the browser.
+- **P34, the keyboard** (`tools/components/ui-focus-proof.cjs`). It walks a route of every area with Tab and
+  photographs each control focused and not focused.
+  - It fails a control whose pixels do not change, which means focus is not visible (2.4.7).
+  - It fails a visible element wired for a click that no keyboard can reach (2.1.1).
+  - It fails a sidebar item the keyboard skips.
+  - A `<div>` or href-less `<a>` that acts as a control takes `role`, `tabindex="0"` and `data-key-activate`,
+    and Enter or Space then clicks it.
+  - Its baseline (`tools/components/ui-focus-baseline.json`) is empty.
 - **A feature's own proof** checks its region with axe and walks it in English, German and Arabic,
   as P31 section 4 does.
 
