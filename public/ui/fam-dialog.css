@@ -38,6 +38,10 @@ textarea.fam-dlg-input { min-height: 84px; resize: vertical; }
 .fam-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-block-start: 4px; }
 .fam-dlg-foot .btn { min-height: 40px; }
 .fam-dlg-foot .btn:focus-visible { outline: 2px solid var(--green, #16a34a); outline-offset: 2px; }
+/* The app's .btn-danger red (#DC2626 on a 9% red tint) reads at under 4.5:1 on the dark card; inside the dialog the
+   destructive answer uses the lighter red of the dialog's own error text, and the darker one on the light theme. */
+.fam-dlg .btn-danger { color: #fca5a5; }
+[data-theme="light"] .fam-dlg .btn-danger { color: #b91c1c; }
 
 /* Buttons for a page without the app's own .btn rules (the client app): no specificity, so the app's .btn wins where
    it exists. */
