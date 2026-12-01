@@ -982,3 +982,10 @@ html:has(#pg-creator-design), html:has(#pg-creator-design) body { margin: 0; pad
 .pd-gate-plan-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--fam-space-2); align-items: baseline; }
 .pd-gate-plan-price { color: var(--fam-text-secondary); font-variant-numeric: tabular-nums; }
 .pd-gate-services li[data-ready="false"] > .pd-ic { color: var(--fam-text-secondary); }
+
+/* The club's design assistant: the Design Studio's agents, a floating panel like Getting started. */
+.pd-assist { z-index: 45; }
+.pd-assist-agents { gap: var(--fam-space-2); }
+.pd-assist-agent { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--fam-space-2); align-items: center; }
+.pd-assist-result { margin-top: var(--fam-space-3); padding: var(--fam-space-3); border-radius: var(--fam-radius-md); background: var(--fam-surface-tile); border: 1px solid var(--fam-border-subtle); }
+.pd-assist-text { margin: var(--fam-space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fam-font-size-md); color: var(--fam-text-primary); max-height: 40vh; overflow-y: auto; scrollbar-gutter: stable; }

@@ -923,8 +923,8 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
       it('by default every part but manufacturing is included where the studio is; manufacturing waits for the Owner (fails closed)', async () => {
         for (const url of ['/rosters', '/brand-kit', '/collections']) expect([url, (await as('manager').club.get(url)).status]).toEqual([url, 200]);
         expect(await refusedFor('manager', '/requests')).toBe('club_design_manufacturing'); // no flag row: never granted
-        expect(await parts('manager')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true });
-        expect(await parts('coach')).toEqual({ teamKit: false, brandKit: false, manufacturing: false, reviews: false });
+        expect(await parts('manager')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
+        expect(await parts('coach')).toEqual({ teamKit: false, brandKit: false, manufacturing: false, reviews: false, assistant: false });
       });
 
       it('restricted to a plan: refused before anything is written for a club on another plan, served to one on it', async () => {
@@ -934,7 +934,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
         expect(await refusedFor('clubAdmin', `/collections/${someId}/requests`, 'post')).toBe('club_design_manufacturing');
         expect(Number((await sys('SELECT count(*)::int AS n FROM "ManufacturingRequest"'))[0].n)).toBe(before);
         expect((await as('clubAdmin').club.get('/rosters')).status).toBe(200); // the other parts are untouched
-        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
         await sysExec(`UPDATE "Club" SET "plan" = 'PRO' WHERE "id" = $1`, C2);
         expect((await as('otherAdmin').club.get('/requests')).status).toBe(200);
         expect(await parts('otherAdmin')).toMatchObject({ manufacturing: true });
@@ -945,17 +945,17 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
           "featuresDisabled" = array_append("featuresDisabled", 'club_design_brand_kit') WHERE "clubId" = $1`, C1);
         expect((await as('clubAdmin').club.get('/requests')).status).toBe(200);
         expect(await refusedFor('clubAdmin', '/brand-kit')).toBe('club_design_brand_kit');
-        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: false, manufacturing: true, reviews: true });
+        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: false, manufacturing: true, reviews: true, assistant: true });
         // The studio switched off for a club: every route says so, whatever its parts.
         await sysExec(`UPDATE "OrganizationLimits" SET "featuresDisabled" = array_append("featuresDisabled", 'club_design_studio') WHERE "clubId" = $1`, C2);
         for (const url of ['/rosters', '/requests', '/brand-kit']) expect([url, (await as('otherAdmin').club.get(url)).body.code]).toEqual([url, 'DESIGN_STUDIO_NOT_ENABLED']);
-        expect(await parts('otherAdmin')).toEqual({ teamKit: false, brandKit: false, manufacturing: false, reviews: false });
+        expect(await parts('otherAdmin')).toEqual({ teamKit: false, brandKit: false, manufacturing: false, reviews: false, assistant: false });
         // and back as it was, for the tests after these
         await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = array_remove("featuresEnabled", 'club_design_manufacturing'),
           "featuresDisabled" = array_remove(array_remove("featuresDisabled", 'club_design_brand_kit'), 'club_design_studio') WHERE "clubId" IN ($1, $2)`, C1, C2);
         await sysExec(`DELETE FROM "FeatureFlag" WHERE "key" = 'club_design_manufacturing'`);
         await sysExec(`UPDATE "Club" SET "plan" = 'BASIC' WHERE "id" = $1`, C2);
-        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        expect(await parts('clubAdmin')).toEqual({ teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
       });
     });
 
@@ -965,9 +965,9 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
       it('lists every club with its five settings and what they amount to, as the routes enforce them; the Owner’s alone', async () => {
         const r = await as('owner').get('/rollout');
         expect(r.status).toBe(200);
-        expect(r.body.data.keys.map((k: Row) => k.feature)).toEqual(['club_design_studio', 'club_design_team_kit', 'club_design_brand_kit', 'club_design_manufacturing', 'club_design_reviews']);
+        expect(r.body.data.keys.map((k: Row) => k.feature)).toEqual(['club_design_studio', 'club_design_team_kit', 'club_design_brand_kit', 'club_design_manufacturing', 'club_design_reviews', 'club_design_assistant']);
         const mine = r.body.data.clubs.find((c: Row) => c.id === C1);
-        expect(mine.settings).toEqual({ studio: 'on', teamKit: 'default', brandKit: 'default', manufacturing: 'default', reviews: 'default' });
+        expect(mine.settings).toEqual({ studio: 'on', teamKit: 'default', brandKit: 'default', manufacturing: 'default', reviews: 'default', assistant: 'default' });
         // the same answer the session gives the club's own administrator
         const ctx = (await as('clubAdmin').raw('/api/v1/me/context')).body.data.effectiveAccess.clubDesignParts;
         expect(mine.effective).toEqual({ studio: true, ...ctx });
@@ -977,11 +977,11 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
       it('releases and withdraws the studio and its parts for one club, touching nothing else, each change audited', async () => {
         await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = array_append("featuresEnabled", 'some_other_feature') WHERE "clubId" = $1`, C2);
         const off = await as('owner').put(`/rollout/${C2}`, { studio: 'off', reviews: 'off' });
-        expect([off.status, off.body.data.club.settings.studio, off.body.data.club.effective]).toEqual([200, 'off', { studio: false, teamKit: false, brandKit: false, manufacturing: false, reviews: false }]);
+        expect([off.status, off.body.data.club.settings.studio, off.body.data.club.effective]).toEqual([200, 'off', { studio: false, teamKit: false, brandKit: false, manufacturing: false, reviews: false, assistant: false }]);
         expect((await as('otherAdmin').club.get('/projects')).body.code).toBe('DESIGN_STUDIO_NOT_ENABLED');
         expect(await limitsOf(C2)).toEqual({ on: ['some_other_feature'], off: ['club_design_studio', 'club_design_reviews'] });
         const on = await as('owner').put(`/rollout/${C2}`, { studio: 'on', reviews: 'default' });
-        expect(on.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        expect(on.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
         expect((await as('otherAdmin').club.get('/projects')).status).toBe(200);
         expect(await limitsOf(C2)).toEqual({ on: ['some_other_feature', 'club_design_studio'], off: [] });
         // setting what is already set changes nothing and audits nothing
@@ -1025,15 +1025,15 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
 
       it('the migration opens the studio by default, and a new club with no override has it; manufacturing stays closed', async () => {
         // As the test database was seeded: the studio off by default, so a new club has none of it.
-        expect(await effectiveOf(C3)).toEqual({ studio: false, teamKit: false, brandKit: false, manufacturing: false, reviews: false });
+        expect(await effectiveOf(C3)).toEqual({ studio: false, teamKit: false, brandKit: false, manufacturing: false, reviews: false, assistant: false });
         const sql = fs.readFileSync(path.join(ROOT, 'prisma/migrations/20261201100000_club_design_studio_in_every_club/migration.sql'), 'utf8');
         expect(await sysExec(sql)).toBe(1);
         expect(await sysExec(sql)).toBe(0); // idempotent: a second run changes nothing
-        expect(await effectiveOf(C3)).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        expect(await effectiveOf(C3)).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
         // No flag at all (a database that never had one) is the same answer: open, manufacturing closed.
         const row = (await sys(`SELECT * FROM "FeatureFlag" WHERE "key" = 'club_design_studio'`))[0];
         await sysExec(`DELETE FROM "FeatureFlag" WHERE "key" = 'club_design_studio'`);
-        expect(await effectiveOf(C3)).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        expect(await effectiveOf(C3)).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
         await sysExec(`INSERT INTO "FeatureFlag" ("id","key","name","defaultEnabled","enabledForPlans","updatedAt") VALUES ($1,$2,$3,true,'{}',now())`, row.id, row.key, row.name);
       });
 
@@ -1043,7 +1043,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
         expect([off.status, off.body.data.club.effective.studio]).toEqual([200, false]);
         expect(await effectiveOf(C1)).toEqual(before);
         const back = await as('owner').put(`/rollout/${C3}`, { studio: 'default' });
-        expect(back.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true });
+        expect(back.body.data.club.effective).toEqual({ studio: true, teamKit: true, brandKit: true, manufacturing: false, reviews: true, assistant: true });
         // The club's own session sees the studio in its workspace when it is open: Home FC's administrator, by default now.
         await sysExec(`UPDATE "OrganizationLimits" SET "featuresEnabled" = array_remove("featuresEnabled", 'club_design_studio') WHERE "clubId" = $1`, C1);
         expect((await as('clubAdmin').raw('/api/v1/me/context')).body.data.effectiveAccess.canDesignClubKits).toBe(true);
@@ -1069,7 +1069,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
         expect(o.governance.tenantTables.filter((t: Row) => !t.protected)).toEqual([]);
         expect(o.governance.guards.filter((g: Row) => !g.present)).toEqual([]);
         expect(o).not.toHaveProperty('agents'); // read from the Operations Room, the registry's own reader
-        expect(o.notImplemented).toEqual(['materials', 'design-agents', 'design-analytics']);
+        expect([o.notImplemented, o.externallyDependent]).toEqual([[], ['payments', 'supplier-integrations', 'email']]);
         expect(JSON.stringify(o)).not.toMatch(/Home FC|Away FC|Third FC|@test\.invalid/);
         for (const who of ['clubAdmin', 'manager', 'otherAdmin', 'coach'] as Who[]) expect((await as(who).get('/overview')).status).toBe(403);
         expect((await as(null).get('/overview')).status).toBe(401);

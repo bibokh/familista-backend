@@ -85,7 +85,7 @@ module.exports = async function p30(H) {
     await shot(page, 'dsc-overview');
 
     const tabsAt = await box(page, '#ps-host .ps-tabs');
-    await page.click('#ps-host [data-ps-tab="clubs"]');
+    await page.click('#ps-host [data-ps-tab="workspaces"]');
     await page.waitForSelector('#ps-host select[data-ps-club="club-2"][data-ps-key="studio"]', { timeout: 15000 });
     check('P30 switching a tab moves nothing above the panel', JSON.stringify(tabsAt) === JSON.stringify(await box(page, '#ps-host .ps-tabs')), { tabsAt });
     await shot(page, 'dsc-clubs');
@@ -111,9 +111,9 @@ module.exports = async function p30(H) {
       await shot(page, 'dsc-' + t);
     }
     const gov = await page.evaluate(() => ({ rows: document.querySelectorAll('#ps-host .ps-table--rls tbody tr').length, ok: document.querySelectorAll('#ps-host .ps-table--rls .ds-chip--ok').length,
-      notBuilt: [...document.querySelectorAll('#ps-host .ps-nb-t')].map((e) => e.textContent.trim()) }));
-    check('P30 AI & governance: every design table under row-level security, and what is not built is said in words',
-      gov.rows >= 17 && gov.ok === gov.rows && gov.notBuilt.join('|') === 'Design agents|Design analytics', gov);
+      agents: document.querySelectorAll('#ps-host .ps-table--ag tbody tr').length }));
+    check('P30 AI & governance: every design table under row-level security, and the design agents read from the registry',
+      gov.rows >= 18 && gov.ok === gov.rows && gov.agents === 6, gov);
     const v = fs.existsSync(axePath) ? await runAxe(page, '#ds-root') : null;
     check('P30 axe (WCAG 2.2 AA) on Design System Control’s Product Design Studio section: no violation', Array.isArray(v) && v.length === 0, v);
 
@@ -144,7 +144,7 @@ module.exports = async function p30(H) {
     await p3.click('[data-ds-nav="product"]');
     await p3.waitForSelector('#ps-host .ps-metrics', { timeout: 30000 });
     await p3.waitForTimeout(400);
-    const ar = await p3.evaluate(() => ({ dir: document.querySelector('#ds-root').getAttribute('dir'), tab: document.querySelector('#ps-host [data-ps-tab="clubs"]').textContent.trim(), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+    const ar = await p3.evaluate(() => ({ dir: document.querySelector('#ds-root').getAttribute('dir'), tab: document.querySelector('#ps-host [data-ps-tab="workspaces"]').textContent.trim(), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
     check('P30 Arabic: the section reads right to left, in Arabic, with no sideways scroll', ar.dir === 'rtl' && /[؀-ۿ]/.test(ar.tab) && ar.overflow <= 0 && l3.errors.length === 0, ar);
     await shot(p3, 'dsc-ar');
     await c3.close();

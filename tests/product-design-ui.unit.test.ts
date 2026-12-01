@@ -187,12 +187,14 @@ describe('wiring: an owner room of its own, its design routes guarded on the ser
       'src/routes/creator.routes.ts', 'src/routes/index.ts', 'src/routes/product-design.routes.ts', 'src/services/context.service.ts',
       // The SYSTEM module registry names the studio, so the Neural Digital Twin and the architecture views show it.
       'src/platform/system-modules.ts',
+      // Its events on the Data Fabric, its administration's handlers, and its agents' handlers (they read the editor's core).
+      'src/fabric/producers/design.producer.ts', 'src/platform/product-design/admin-http.ts', 'src/workers/design-agent-handlers.ts',
     ].sort());
     // M2c: the club's brand kit: its image pipeline, its service and its handlers. M3: the team rosters' core, service and
     // handlers, and the audit entry both write. M7b: a design's review, its service and handlers.
     expect(fs.readdirSync(path.join(ROOT, 'src/platform/product-design')).sort()).toEqual(['brand-http.ts', 'brand-image.ts', 'brand-kit.service.ts',
-      'club-audit.ts', 'collection-http.ts', 'collection.service.ts', 'core.ts', 'entitlements.ts', 'http.ts', 'overview.service.ts', 'review-http.ts', 'review.service.ts', 'rollout-http.ts', 'rollout.service.ts', 'roster-core.ts', 'roster-http.ts',
-      'roster.service.ts', 'scope-http.ts', 'service.ts']);
+      'admin-http.ts', 'analytics.service.ts', 'assist.service.ts', 'catalogue.service.ts', 'club-audit.ts', 'collection-http.ts', 'collection.service.ts', 'core.ts', 'entitlements.ts', 'http.ts', 'overview.service.ts', 'review-http.ts', 'review.service.ts', 'rollout-http.ts', 'rollout.service.ts', 'roster-core.ts', 'roster-http.ts',
+      'roster.service.ts', 'scope-http.ts', 'service.ts'].sort());
     // M2: a club's designs have their own mount, behind authenticate, the club roles that design kits, the club's
     // entitlement, and an ownership check of every project id, all before any handler.
     expect(read('src/routes/index.ts')).toContain("router.use('/club-design', clubDesignRoutes);");

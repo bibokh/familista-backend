@@ -425,7 +425,7 @@ describe('the Runtime panel: what the registry’s agents actually did', () => {
     const h = panelOf((await runRoom(o)).html());
     expect(h).toContain('The runtime enforces this registry');
     expect(h).toContain(o.registry.digest.slice(0, 16));
-    expect(h).toContain('All 10 runtime agents may run');
+    expect(h).toContain('All 16 runtime agents may run');
     expect(h).toContain('Jobs waiting: 3');
     expect(h).toContain('The oldest has waited 2 min');
     expect(h).toContain('No job is stalled');

@@ -57,7 +57,7 @@ export const RLS_PILOT_MODELS: ReadonlySet<string> = new Set([
   'TrainingAttendanceRecord', 'MatchAttendanceRecord', 'OperationsPayment', 'ClubCalendarEntry', 'StaffClubNote',
   'DesignProject', 'DesignRevision', 'DesignBrandKit', 'DesignBrandAsset', 'DesignRoster', 'DesignCollection', 'DesignCollectionItem',
   'ManufacturingRequest', 'ManufacturingRequestEvent', 'ManufacturingQuote', 'DesignReviewComment', 'DesignApproval', 'ManufacturingRequestPerson',
-  'DesignShare', 'CommercialSubscription', 'CommercialInvoice', 'PaymentEvent',
+  'DesignShare', 'CommercialSubscription', 'CommercialInvoice', 'PaymentEvent', 'DesignWorkspaceSetting',
 ]);
 
 const store = new AsyncLocalStorage<Held>();

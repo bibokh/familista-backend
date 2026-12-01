@@ -50,9 +50,10 @@ module.exports = async function p18(H) {
       });
     });
     check('P18 the room’s own styles reach the club’s page: its text is light on its dark surfaces, never the browser default', ink.every((x) => x[1] !== null && x[1] > 0.3), ink);
-    check('P18 it opens in the club’s own workspace: the club and the role, no platform-owner navigation, the club’s studio open and the platform’s not offered',
+    // The club's own workspace alone: neither the Creator Studio nor the platform's is offered from a club's studio.
+    check('P18 it opens in the club’s own workspace: the club and the role, no platform-owner navigation, the club’s studio open and no other workspace offered',
       shell.club === 'Home FC' && shell.role === 'Club administrator' && shell.ownerNav === 0 && !shell.platformRoom && shell.card === 'Home FC'
-        && JSON.stringify(shell.tiles) === JSON.stringify([['Club', true], ['Individuals & public', false]])
+        && JSON.stringify(shell.tiles) === JSON.stringify([['Club', true]])
         && JSON.stringify(shell.side) === JSON.stringify([['Club home', false], ['Design Studio', true]]) && shell.hash === '#club-design', shell);
 
     // ── a save lands in the club's workspace ────────────────────────────────────────────────────────────────────────

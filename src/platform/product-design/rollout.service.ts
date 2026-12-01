@@ -21,7 +21,7 @@ import type { DesignActor } from './service';
 export type RolloutKey = 'studio' | DesignPart;
 export type Setting = 'on' | 'off' | 'default';
 export const ROLLOUT_KEYS: Readonly<Record<RolloutKey, string>> = Object.freeze({ studio: CLUB_DESIGN_FEATURE, ...DESIGN_PARTS });
-const ORDER: RolloutKey[] = ['studio', 'teamKit', 'brandKit', 'manufacturing', 'reviews'];
+const ORDER: RolloutKey[] = ['studio', 'teamKit', 'brandKit', 'manufacturing', 'reviews', 'assistant'];
 export const ROLLOUT_CLUB_LIMIT = 500;
 
 function settingsOf(limits: { featuresEnabled: string[]; featuresDisabled: string[] } | null): Record<RolloutKey, Setting> {
@@ -39,9 +39,14 @@ async function effectiveOf(clubId: string) {
   return { studio, ...(await designParts(clubId)) };
 }
 
-export async function listRollout() {
+/** A page of clubs (Design System Control pages through a thousand; the studio room's Club releases reads the first). */
+export async function listRollout(opts: { q?: string; offset?: number; limit?: number } = {}) {
+  const take = Math.min(Math.max(opts.limit ?? ROLLOUT_CLUB_LIMIT, 1), ROLLOUT_CLUB_LIMIT);
+  const where = opts.q ? { name: { contains: opts.q, mode: 'insensitive' as const } } : {};
+  const total = await prisma.club.count({ where });
   const clubs = await prisma.club.findMany({
-    orderBy: [{ name: 'asc' }, { id: 'asc' }], take: ROLLOUT_CLUB_LIMIT,
+    where, skip: Math.max(opts.offset ?? 0, 0),
+    orderBy: [{ name: 'asc' }, { id: 'asc' }], take,
     select: { id: true, name: true, plan: true, limits: { select: { featuresEnabled: true, featuresDisabled: true } } },
   });
   const flags = await prisma.featureFlag.findMany({ where: { key: { in: Object.values(ROLLOUT_KEYS) } }, select: { key: true, defaultEnabled: true, enabledForPlans: true } });
@@ -52,7 +57,7 @@ export async function listRollout() {
       // A flag not in the database is on (the studio, and the parts within it), except manufacturing (entitlements.ts).
       return { key: k, feature: ROLLOUT_KEYS[k], plans: f ? f.enabledForPlans : [], defaultEnabled: f ? f.defaultEnabled : !CLOSED_BY_DEFAULT.includes(k as DesignPart), inDatabase: !!f };
     }),
-    clubs: rows, truncated: clubs.length === ROLLOUT_CLUB_LIMIT, limit: ROLLOUT_CLUB_LIMIT,
+    clubs: rows, truncated: clubs.length === ROLLOUT_CLUB_LIMIT, limit: ROLLOUT_CLUB_LIMIT, total, offset: Math.max(opts.offset ?? 0, 0), pageSize: take,
   };
 }
 
@@ -80,4 +85,23 @@ export async function setRollout(actor: DesignActor, clubId: string, changes: Pa
   });
   const limits = await prisma.organizationLimits.findUnique({ where: { clubId }, select: { featuresEnabled: true, featuresDisabled: true } });
   return { club: { id: clubId, settings: settingsOf(limits), effective: await effectiveOf(clubId) } };
+}
+
+/**
+ * The platform default of one of the six keys: the FeatureFlag row's defaultEnabled (created from the catalogue's name
+ * when the database has none). A club's own override still wins either way. Audited; the plans list is left as it is.
+ */
+export async function setRolloutDefault(actor: DesignActor, key: RolloutKey, enabled: boolean) {
+  const feature = ROLLOUT_KEYS[key];
+  await prisma.$transaction(async (tx) => {
+    const before = await tx.featureFlag.findUnique({ where: { key: feature }, select: { id: true, defaultEnabled: true } });
+    const saved = before
+      ? await tx.featureFlag.update({ where: { key: feature }, data: { defaultEnabled: enabled }, select: { id: true } })
+      : await tx.featureFlag.create({ data: { key: feature, name: `Design Studio: ${key}`, defaultEnabled: enabled, enabledForPlans: [] }, select: { id: true } });
+    if (!before || before.defaultEnabled !== enabled) {
+      await ownerAudit(tx, actor, { action: 'design.rollout.default.changed', resourceType: 'FeatureFlag', resourceId: saved.id,
+        metadata: { key: feature, from: before ? before.defaultEnabled : null, to: enabled }, message: 'A Design Studio platform default was changed' });
+    }
+  });
+  return (await listRollout({ limit: 1 })).keys;
 }

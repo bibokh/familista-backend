@@ -1740,6 +1740,10 @@
         11,
         33
       ],
+      "design-agent-handlers": [
+        11,
+        33
+      ],
       "ai-agent.worker": [
         11,
         33

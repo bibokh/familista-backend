@@ -68,3 +68,38 @@
 @media (max-width: 560px) {
   .ps-metrics.ds-grid--3 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── administration: workspaces, catalogue forms, analytics ───────────────── */
+.ps-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-3); margin-bottom: var(--fam-space-3); }
+.ps-search { display: flex; gap: var(--fam-space-2); flex: 1 1 280px; max-width: 480px; }
+.ps-search .ds-input { flex: 1 1 auto; min-width: 0; }
+.ps-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--fam-space-2); margin-top: var(--fam-space-3); }
+.ps-count { flex: 1 1 auto; color: var(--fam-text-secondary); font-size: var(--fam-font-size-md); font-variant-numeric: tabular-nums; }
+.ps-act { min-width: 0; }
+.ps-link {
+  display: inline-block; margin-top: var(--fam-space-1); padding: 0; border: 0; background: none; cursor: pointer; font: inherit;
+  font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-bold); color: var(--fam-text-secondary); text-decoration: underline; text-underline-offset: 3px;
+}
+.ps-link:hover { color: var(--fam-text-primary); }
+.ps-link:focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
+.ps-sel--sm { width: auto; min-width: 12ch; }
+.ps-h3 { margin: var(--fam-space-4) 0 var(--fam-space-2); font-size: var(--fam-font-size-base); font-weight: var(--fam-font-weight-bold); color: var(--fam-text-primary); }
+.ps-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-3); }
+.ps-detail-head .ps-h3 { margin: 0; flex: 1 1 auto; }
+.ps-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--fam-space-3); align-items: end; margin-top: var(--fam-space-3); }
+.ps-form .ps-h3, .ps-form .ps-actions, .ps-field--wide { grid-column: 1 / -1; }
+.ps-field { min-width: 0; }
+.ps-checks { display: flex; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-4); }
+.ps-check { display: inline-flex; align-items: center; gap: var(--fam-space-2); font-size: var(--fam-font-size-md); color: var(--fam-text-primary); }
+.ps-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2); }
+.ps-inline .ds-input { width: auto; min-width: 10ch; max-width: 22ch; }
+.ps-editrow td { background: var(--fam-surface-tile); }
+.ps-bar meter { width: 100%; min-width: 80px; height: 10px; }
+.ps-table--days td:first-child { width: 14ch; }
+.ps-table--days td:last-child { width: 10ch; }
+.ps-p bdi { white-space: nowrap; }
+/* A count is not a result: the day's bar is neutral, never the green that means "ok". */
+.ps-bar meter { -webkit-appearance: none; appearance: none; background: var(--fam-surface-tile); border-radius: var(--fam-radius-full); border: 0; }
+.ps-bar meter::-webkit-meter-bar { background: var(--fam-surface-tile); border: 0; border-radius: var(--fam-radius-full); }
+.ps-bar meter::-webkit-meter-optimum-value, .ps-bar meter::-webkit-meter-suboptimum-value, .ps-bar meter::-webkit-meter-even-less-good-value { background: var(--fam-text-secondary); border-radius: var(--fam-radius-full); }
+.ps-bar meter::-moz-meter-bar { background: var(--fam-text-secondary); border-radius: var(--fam-radius-full); }

@@ -57,7 +57,8 @@ const REFERENCE = path.join(ROOT, 'docs/design-studio', REGIONS.reference);
 // review (M7b), PROOF_ONLY=P22 only a collection's presentation sheet (M7b-2),
 // PROOF_ONLY=P23 only colourways (M7c), PROOF_ONLY=P24 only the Owner's club releases (M8a), PROOF_ONLY=P25 only the
 // privacy foundation (P1), PROOF_ONLY=P26 only the Creator Studio (P3), PROOF_ONLY=P27 only sharing (P4), PROOF_ONLY=P28 only plans, billing and the professional tools (P5, P6), PROOF_ONLY=P29 only the commercial experience (P8), PROOF_ONLY=P30 only the studio in every club and its
-// administration from Design System Control; unset, everything runs.
+// administration from Design System Control, PROOF_ONLY=P31 only the studio's completion (workspaces, assistant, catalogue,
+// analytics, agents); unset, everything runs.
 const want = (n) => !process.env.PROOF_ONLY || process.env.PROOF_ONLY.split(',').includes(n);
 const roomWord = (code, en) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/product-design/i18n', code + '.json'), 'utf8'))[en];
 
@@ -193,6 +194,7 @@ const budget = (name, values, ok, detail) => {
   async function proofPrivacy() { await require('./product-design-privacy-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofSharing() { await require('./product-design-sharing-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofPlans() { await require('./product-design-plans-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
+  async function proofCompletion() { await require('./product-design-completion-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
@@ -743,6 +745,7 @@ const budget = (name, values, ok, detail) => {
     if (want('P28')) await proofPlans();
     if (want('P29')) await proofCommercial();
     if (want('P30')) await proofIntegration();
+    if (want('P31')) await proofCompletion();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {

@@ -197,6 +197,8 @@ const DESTINATION_LANE: Record<string, string> = {
   coach: 'Operational Data', staff: 'Operational Data',
   media: 'Media',
   ai: 'Analytics', model: 'Analytics', telemetry: 'Analytics',
+  // The Design Studio's lane (fabric/producers/design.producer.ts): designs, validations, quotations, agents.
+  design: 'Operational Data',
 };
 
 /** Lanes that exist as architecture but consume nothing. Drawn as FUTURE. */

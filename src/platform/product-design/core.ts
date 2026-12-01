@@ -104,6 +104,27 @@ export function templateCatalogue(): Array<{ key: string; version: number; name:
   }));
 }
 
+/**
+ * The editor's own core and a released template, for the Design Studio's agents (workers/design-agent-handlers.ts):
+ * the same design check, lettering contrast and colourways the editor runs, so an agent's finding is one the editor
+ * would show. Null for a template the registry does not hold.
+ */
+export interface DesignFinding { severity: 'blocker' | 'warning'; code: string; surface: string; layer: string; dpi?: number }
+export interface DesignAnalysisCore {
+  checkDesign(doc: unknown, template: unknown): DesignFinding[];
+  letteringContrast(doc: unknown, srgbOf: (swatchId: string) => string): number | null;
+  colourways(doc: unknown, extra: Array<{ srgb: string; label: string }>, max: number): Array<{ palette: Array<{ id: string; srgb: string; label: string }>; changed: number; lettering: number | null }>;
+  swatchInUse(doc: unknown, swatchId: string): boolean;
+  contrastRatio(a: unknown, b: unknown): number;
+  validateDocument(input: unknown, template: unknown): DesignDocument;
+  LETTERING_MIN: number;
+}
+export function designAnalysis(key: string, version: number): { core: DesignAnalysisCore; template: unknown } | null {
+  const { core, templates } = load();
+  const template = templates.get(`${key}@${version}`);
+  return template ? { core: core as unknown as DesignAnalysisCore, template } : null;
+}
+
 /** The core's limits (bytes, name length), for the routes' own envelope checks. */
 export function coreLimits(): { bytes: number; name: number } {
   return load().core.LIMITS;

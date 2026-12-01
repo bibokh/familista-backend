@@ -811,7 +811,7 @@
     },
     "product-design.routes :id": {
       "basis": "platform-only",
-      "reason": "The platform owner's Design Studio routes are behind authenticate and assertPlatformOwner (src/routes/product-design.routes.ts). A project id names a PLATFORM-owned design, which has no club: src/platform/product-design/service.ts reaches only the PLATFORM scope on these routes, and row-level security admits a club-less project only on the system path. A club's designs are reached only through /club-design, behind tenantParam('designProject').",
+      "reason": "The platform owner's Design Studio routes are behind authenticate and assertPlatformOwner (src/routes/product-design.routes.ts). A project id names a PLATFORM-owned design, which has no club: src/platform/product-design/service.ts reaches only the PLATFORM scope on these routes, and row-level security admits a club-less project only on the system path. A club's designs are reached only through /club-design, behind tenantParam('designProject'). On /workspaces/:kind/:id the id names a club or a creator by design: the Owner administers every workspace from Design System Control, reading counts and design metadata (never a document) and setting one workspace's catalogue override, audited with the club (src/platform/product-design/admin-http.ts).",
       "routes": [
         "GET /system/product-design/projects/:id",
         "POST /system/product-design/projects/:id/revisions",
@@ -819,7 +819,40 @@
         "GET /system/product-design/projects/:id/revisions/:number",
         "POST /system/product-design/projects/:id/revisions/:number/restore",
         "POST /system/product-design/projects/:id/archive",
-        "POST /system/product-design/projects/:id/unarchive"
+        "POST /system/product-design/projects/:id/unarchive",
+        "GET /system/product-design/workspaces/:kind/:id",
+        "PUT /system/product-design/workspaces/:kind/:id/overrides/:templateKey"
+      ]
+    },
+    "product-design.routes :key": {
+      "basis": "not-an-identifier",
+      "reason": "A catalogue key (a material's lowercase key, or one of the six Design Studio release keys), not a row id: the routes are behind authenticate and assertPlatformOwner (src/routes/product-design.routes.ts) and change platform data with no club (DesignMaterial, the FeatureFlag default), each change audited (src/platform/product-design/catalogue.service.ts, rollout.service.ts).",
+      "routes": [
+        "PUT /system/product-design/catalogue/materials/:key",
+        "PUT /system/product-design/rollout-defaults/:key"
+      ]
+    },
+    "product-design.routes :templateKey": {
+      "basis": "not-an-identifier",
+      "reason": "A released template's key (football-jersey.classic-v), not a row id, checked against the template registry (src/platform/product-design/core.ts); the routes are behind authenticate and assertPlatformOwner and audited.",
+      "routes": [
+        "PUT /system/product-design/catalogue/products/:templateKey",
+        "PUT /system/product-design/workspaces/:kind/:id/overrides/:templateKey"
+      ]
+    },
+    "product-design.routes :kind": {
+      "basis": "not-an-identifier",
+      "reason": "The kind of workspace, the token club or creator (zod-checked in src/platform/product-design/admin-http.ts), not a row id.",
+      "routes": [
+        "GET /system/product-design/workspaces/:kind/:id",
+        "PUT /system/product-design/workspaces/:kind/:id/overrides/:templateKey"
+      ]
+    },
+    "club-design.routes :jobId": {
+      "basis": "service-scoped",
+      "reason": "A design agent job is read with the caller's club in the query (src/platform/product-design/assist.service.ts readJob: where id, clubId and a DESIGN_* agent), so another club's job id answers 404; the route is behind the club design roles and the assistant part (src/routes/club-design.routes.ts).",
+      "routes": [
+        "GET /club-design/assist/:jobId"
       ]
     },
     "product-design.routes :clubId": {
@@ -1523,7 +1556,8 @@
     "DesignShare",
     "CommercialSubscription",
     "CommercialInvoice",
-    "PaymentEvent"
+    "PaymentEvent",
+    "DesignWorkspaceSetting"
   ],
   "rlsSystemPaths": {
     "platform-owner": "A platform owner acts across clubs by role (authenticate); the owner rooms are pinned separately (owner-rooms-pinned).",

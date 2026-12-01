@@ -15,6 +15,7 @@ import { prisma } from '../../config/database';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/errors';
 import { tenantAudit } from './club-audit';
 import { ownerColumns, tenantWhere, type Tenant } from '../tenancy/tenant';
+import { publishDesignEvent, tenantEventScope } from '../../fabric/producers/design.producer';
 import { templateSurfaces } from './core';
 import type { DesignActor } from './service';
 
@@ -141,5 +142,8 @@ export async function decide(tenant: Tenant, actor: DesignActor & { role?: UserR
       metadata: { revision: p.headRevision, sha256: rev.sha256 }, message: input.decision === DesignReviewDecision.APPROVED ? 'A design version was approved' : 'Changes to a design version were requested',
     });
     return { revision: p.headRevision, decision: input.decision };
+  }).then((r) => {
+    publishDesignEvent('design.approval.decided', tenantEventScope(tenant), { decision: String(r.decision) }, actor.userId);
+    return r;
   });
 }

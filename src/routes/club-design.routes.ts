@@ -23,6 +23,7 @@
  * (src/platform/product-design/brand-http.ts, M2c), and so are its team rosters (roster-http.ts, M3a) and its collections
  * (collection-http.ts, M3b).
  */
+import { clubAnalytics, clubAssist, clubAssistJob, clubAssistJobs, clubCatalogue } from '../platform/product-design/admin-http';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { authenticate, authorize } from '../middleware/auth.middleware';
@@ -84,6 +85,8 @@ function requirePart(part: DesignPart) {
   };
 }
 const teamKit = requirePart('teamKit'), brandKit = requirePart('brandKit'), manufacturing = requirePart('manufacturing'), reviews = requirePart('reviews');
+// The Design Studio's agents: Design System Control's design-specific stop, per club and platform-wide.
+const assistant = requirePart('assistant');
 
 router.get('/projects', listDesigns);
 router.post('/projects', createDesign);
@@ -159,5 +162,12 @@ router.get('/getting-started', clubGettingStarted);
 router.post('/plan/request', clubRequestPlan);
 router.post('/plan/cancel', clubCancelPlan);
 router.post('/billing/invoices/:invoiceId/checkout', tenantParam('commercialInvoice', 'invoiceId'), clubCheckout);
+// The catalogue as this club is offered it; the club's own design analytics; the Design Studio's agents on the club's
+// own designs and collections (each request checks the design or collection is the club's before anything is written).
+router.get('/catalogue', clubCatalogue);
+router.get('/analytics', clubAnalytics);
+router.get('/assist', assistant, clubAssistJobs);
+router.post('/assist', assistant, clubAssist);
+router.get('/assist/:jobId', assistant, clubAssistJob);
 
 export default router;

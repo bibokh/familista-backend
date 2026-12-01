@@ -471,5 +471,18 @@
   "Provenance digest": "بصمة المنشأ",
   "Provenance contract": "عقد المنشأ",
   "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass.": "تعيد بوابة النشر تشغيل هذا التعريف عبر محرك تنفيذ المختبر على هذا المصدر، ويجب أن تعيد إنتاج هذا السجل وملف الأدلة هذا تمامًا قبل أن يجتاز طلب السحب الذي يحملهما.",
-  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "يُسمّي سجل المنشأ التعريف المُراجَع والإيداع على main اللذين أنتجاه، ويصف ملف الأدلة هذا. ويجب أن تعيد بوابة النشر تشغيل ذلك التعريف وأن تعيد إنتاج ملف الأدلة هذا تمامًا قبل دمجه."
+  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "يُسمّي سجل المنشأ التعريف المُراجَع والإيداع على main اللذين أنتجاه، ويصف ملف الأدلة هذا. ويجب أن تعيد بوابة النشر تشغيل ذلك التعريف وأن تعيد إنتاج ملف الأدلة هذا تمامًا قبل دمجه.",
+  "Design": "التصميم",
+  "Design Intelligence": "ذكاء التصميم",
+  "Brand and Creative Assistant": "مساعد العلامة والإبداع",
+  "Design Quality and Print Validation": "جودة التصميم والتحقق من الطباعة",
+  "Materials and Manufacturing": "المواد والتصنيع",
+  "Cost and Pricing Optimisation": "تحسين التكلفة والتسعير",
+  "Design Analytics": "تحليلات التصميم",
+  "Reads a saved design: its structure, palette, lettering contrast and template fit, with recommendations.": "يقرأ تصميمًا محفوظًا: بنيته وألوانه وتباين الكتابة وملاءمته للقالب، مع توصيات.",
+  "Compares a design with the club's brand kit and proposes colourways whose lettering stays legible.": "يقارن التصميم بهوية النادي ويقترح تشكيلات ألوان تبقى فيها الكتابة مقروءة.",
+  "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "يتحقق من التصميم وفق قواعد الطباعة في قالبه: منطقة الطباعة، والمنطقة الآمنة، وحجم الكتابة، ودقة الصور.",
+  "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "يطابق قطع المجموعة مع مواد الكتالوج وطرق الطباعة ومع ما يصنعه المورّدون المُتحقَّق منهم. لا يتواصل مع أي مورّد.",
+  "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "يقدّر تكلفة المجموعة من ورقة الطلب والأسعار المُهيّأة، وأين يمكن خفضها. غير ملزم؛ ولا يطلب شيئًا.",
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "يلخّص نشاط التصميم في النادي من الأحداث المُسجَّلة وسجلاته الخاصة، وما ينتظر."
 }

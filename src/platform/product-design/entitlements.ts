@@ -22,10 +22,12 @@ export const DESIGN_PARTS = Object.freeze({
   brandKit: 'club_design_brand_kit',
   manufacturing: 'club_design_manufacturing',
   reviews: 'club_design_reviews',
+  /** The design agents' assistance in the club's studio (Design System Control's design-specific stop). */
+  assistant: 'club_design_assistant',
 } as const);
 export type DesignPart = keyof typeof DESIGN_PARTS;
-export interface DesignParts { teamKit: boolean; brandKit: boolean; manufacturing: boolean; reviews: boolean }
-export const NO_PARTS: Readonly<DesignParts> = Object.freeze({ teamKit: false, brandKit: false, manufacturing: false, reviews: false });
+export interface DesignParts { teamKit: boolean; brandKit: boolean; manufacturing: boolean; reviews: boolean; assistant: boolean }
+export const NO_PARTS: Readonly<DesignParts> = Object.freeze({ teamKit: false, brandKit: false, manufacturing: false, reviews: false, assistant: false });
 /**
  * Parts that are off unless the Owner turns them on. Manufacturing starts a supplier conversation, so it fails closed:
  * with no flag row it is off (the other parts follow the studio), and its catalogue default is off.
@@ -66,8 +68,9 @@ export async function designPartEnabled(clubId: string, part: DesignPart): Promi
 /** Every part, for the session's capabilities: all off where the studio is off. */
 export async function designParts(clubId: string): Promise<DesignParts> {
   if (!(await clubStudioEnabled(clubId))) return { ...NO_PARTS };
-  const [teamKit, brandKit, manufacturing, reviews] = await Promise.all([
+  const [teamKit, brandKit, manufacturing, reviews, assistant] = await Promise.all([
     designPartEnabled(clubId, 'teamKit'), designPartEnabled(clubId, 'brandKit'), designPartEnabled(clubId, 'manufacturing'), designPartEnabled(clubId, 'reviews'),
+    designPartEnabled(clubId, 'assistant'),
   ]);
-  return { teamKit, brandKit, manufacturing, reviews };
+  return { teamKit, brandKit, manufacturing, reviews, assistant };
 }

@@ -27,6 +27,7 @@ export interface RosterSummary {
 
 interface PdRoster {
   LIMITS: { entries: number; name: number; rosterName: number; qty: number; number: number; csvBytes: number };
+  SIZES: Readonly<Record<'top' | 'shorts' | 'socks', readonly string[]>>;
   validateEntries(input: unknown): RosterEntry[];
   validateRosterName(input: unknown): string;
   summary(entries: RosterEntry[]): RosterSummary;
@@ -66,6 +67,8 @@ function checked<T>(work: () => T): T {
 
 /** The roster's limits, for the routes' own envelope checks. */
 export function rosterLimits(): PdRoster['LIMITS'] { return core().LIMITS; }
+/** The sizes the Team Kit Builder offers for each garment form: a product's default sizes in the catalogue. */
+export function rosterSizes(): PdRoster['SIZES'] { return core().SIZES; }
 /** The entries as kept. Throws RosterInvalidError. */
 export function validateRosterEntries(input: unknown): RosterEntry[] { return checked(() => core().validateEntries(input)); }
 /** What a roster amounts to, by the editor's own rule. */

@@ -69,7 +69,7 @@
       var p = w.parts && typeof w.parts === 'object' ? w.parts : {};
       return Object.freeze({ kind: 'CLUB', clubId: w.clubId, clubName: typeof w.clubName === 'string' ? w.clubName.slice(0, 120) : '',
         role: w.role === 'MANAGER' || w.role === 'CLUB_ADMIN' ? w.role : '',
-        parts: Object.freeze({ teamKit: p.teamKit !== false, brandKit: p.brandKit !== false, manufacturing: p.manufacturing !== false, reviews: p.reviews !== false }) });
+        parts: Object.freeze({ teamKit: p.teamKit !== false, brandKit: p.brandKit !== false, manufacturing: p.manufacturing !== false, reviews: p.reviews !== false, assistant: p.assistant !== false }) });
     }
     // P3: a creator's workspace. Who the creator is comes from the server once signed in (identify), never from the page.
     if (w.kind === 'PERSONAL') return { kind: 'PERSONAL', creatorId: '', displayName: '', email: '', emailVerified: false, locale: 'en-GB', role: 'CREATOR',
@@ -88,7 +88,7 @@
     var f = function (x) { return e.features.indexOf(x) !== -1; }, p = WS.parts || {};
     var parts = personal()
       ? { teamKit: f('team_kit'), brandKit: f('brand_studio'), manufacturing: f('manufacturing'), reviews: f('reviews'), collaboration: f('collaboration') }
-      : { teamKit: p.teamKit, brandKit: p.brandKit, manufacturing: p.manufacturing, reviews: p.reviews, collaboration: false };
+      : { teamKit: p.teamKit, brandKit: p.brandKit, manufacturing: p.manufacturing, reviews: p.reviews, assistant: p.assistant, collaboration: false };
     parts.proExport = f('pro_export'); parts.mfgPrep = f('manufacturing_prep');
     WS = Object.freeze(Object.assign({}, WS, { parts: Object.freeze(parts) }));
   }
@@ -978,6 +978,11 @@
       openPlan: S.plan ? function (t) { closeDock(); openPlanPanel(t); } : null,
     };
   }
+  /** The design assistant: the club's client, the saved design this room is linked to, and its own trigger. */
+  function assistContext() {
+    return { api: P.api, h: h, btn: btn, icon: icon, T: T, tf: tf, host: S.host, link: function () { return S.srv.link; },
+      onToggle: function () { syncPanelTriggers('assist', S.assist); } };
+  }
   /** P8: what Getting started is handed: the workspace's client and kind, its parts, and where each step is done. */
   function startContext() {
     return {
@@ -1010,13 +1015,14 @@
   /** One floating panel at a time beside the dock: opening one closes the others. */
   function closeFloating(except) {
     if (S.srv.open) closeDock();
-    [S.team, S.mfg, S.acct, S.shared, S.plan, S.billing, S.start].forEach(function (x) { if (x && x !== except && x.isOpen()) x.close(); });
+    [S.team, S.mfg, S.acct, S.shared, S.plan, S.billing, S.start, S.assist].forEach(function (x) { if (x && x !== except && x.isOpen()) x.close(); });
   }
   function openPlanPanel(t) { closeFloating(S.plan); S.plan.open(t); }
   function onPlanAction(act, t) {
     if (S.plan && act.indexOf('plan') === 0) { if (act === 'plan' && !S.plan.isOpen()) { openPlanPanel(t); return true; } return S.plan.onAction(act, t); }
     if (S.billing && act.indexOf('bl') === 0 && /^bl(-|$)/.test(act)) { if (act === 'bl' && !S.billing.isOpen()) closeFloating(S.billing); return S.billing.onAction(act, t); }
     if (S.start && /^start(-|$)/.test(act)) { if (act === 'start' && !S.start.isOpen()) closeFloating(S.start); return S.start.onAction(act, t); }
+    if (S.assist && /^assist(-|$)/.test(act)) { if (act === 'assist' && !S.assist.isOpen()) closeFloating(S.assist); return S.assist.onAction(act, t); }
     return false;
   }
   function download(blob, name) {
@@ -2465,6 +2471,8 @@
     { page: 'club-design', icon: 'shirt', label: L('Design Studio'), current: true },
     // P8: the workspace's first steps, each from its own records.
     { act: 'start', icon: 'check', label: L('Getting started') },
+    // The Design Studio's agents, on the club's own designs (when Design System Control has not stopped them for the club).
+    { act: 'assist', icon: 'agents', label: L('Design assistant') },
     // M4: the club's requests for quotation, in the Team panel.
     { act: 'team-requests', icon: 'box', label: L('Orders') },
     { reason: 'store', icon: 'store', label: L('Global Store') },
@@ -2491,8 +2499,8 @@
       if (it.reason && !plannedShown) { plannedShown = true; list.appendChild(h('li', { class: 'pd-side-group', text: T('Planned') })); }
       var b = it.current ? btn({ class: 'pd-side-btn is-current', 'aria-current': 'page' })
         : it.act === 'team-requests' && !(part('teamKit') && part('manufacturing')) ? planned(btn({ class: 'pd-side-btn is-planned' }), 'not-in-plan')
-        : (it.act === 'plan' && !S.plan) || (it.act === 'bl' && !S.billing) || (it.act === 'start' && !S.start) ? null
-        : it.act ? btn({ class: 'pd-side-btn', 'data-pd-act': it.act, 'data-pd-tab': it.tab || null, 'aria-controls': it.act === 'mfg' ? 'pd-mfg' : it.act === 'acct' ? 'pd-acct' : it.act === 'shared' ? 'pd-shared' : it.act === 'plan' ? 'pd-plan' : it.act === 'bl' ? 'pd-billing' : it.act === 'start' ? 'pd-start' : 'pd-team', 'aria-expanded': 'false' })
+        : (it.act === 'plan' && !S.plan) || (it.act === 'bl' && !S.billing) || (it.act === 'start' && !S.start) || (it.act === 'assist' && !S.assist) ? null
+        : it.act ? btn({ class: 'pd-side-btn', 'data-pd-act': it.act, 'data-pd-tab': it.tab || null, 'aria-controls': it.act === 'mfg' ? 'pd-mfg' : it.act === 'acct' ? 'pd-acct' : it.act === 'shared' ? 'pd-shared' : it.act === 'plan' ? 'pd-plan' : it.act === 'bl' ? 'pd-billing' : it.act === 'start' ? 'pd-start' : it.act === 'assist' ? 'pd-assist' : 'pd-team', 'aria-expanded': 'false' })
         : it.reason ? planned(btn({ class: 'pd-side-btn is-planned' }), it.reason)
         : btn({ class: 'pd-side-btn', 'data-action': 'navTo', 'data-page': it.page });
       if (!b) return;
@@ -2516,16 +2524,13 @@
         h('span', { class: 'pd-title-ic', 'aria-hidden': 'true' }, [icon('shirt', 30)]),
         h('div', null, [h('h1', { text: T('Design Studio') }), h('p', { text: T('Professional sportswear design, measured in millimetres') })]),
       ]),
-      // In a club, the club's studio is the one open and the platform's is not offered; the creator's stays planned.
-      // P3: a creator's studio is the creator's alone: no club is offered, and the platform's is the Owner's.
+      // Three separate workspaces, each showing only its own: a club's studio, a creator's studio, the platform's. None
+      // offers a switch to another; the Owner administers all three from Design System Control.
       h('div', { class: 'pd-ctxs', role: 'group', 'aria-label': T('Design context') }, personal() ? [
         ctx('context-creator', 'people', L('Individuals & public'), L('Creator Studio'), true),
       ] : clubWorkspace() ? [
         ctx('context-club', 'shield', L('Club'), L('Club Design Studio'), true),
-        ctx('context-creator', 'people', L('Individuals & public'), L('Creator Studio'), false),
       ] : [
-        ctx('context-club', 'shield', L('Club'), L('Club Design Studio'), false),
-        ctx('context-creator', 'people', L('Individuals & public'), L('Creator Studio'), false),
         ctx('platform', 'crown', L('Platform'), L('Design Studio Control'), true),
       ]),
       h('div', { class: 'pd-ctxcard' }, [
@@ -3327,20 +3332,20 @@
   ];
   var STATE_LABEL = { available: L('Available'), planned: L('Planned'), 'not-connected': L('Not connected'), brokered: L('Through Familista') };
   var INTEGRATION = [
-    { ok: true, label: L('Part of Owner Control, in the Platform Owner navigation') },
+    { ok: true, label: L('Administered from Design System Control') },
     { ok: true, label: L('Holds no club or personal data: platform designs only') },
-    { ok: false, label: L('Supervised by AI agents'), state: L('Planned, DS-8') },
+    { ok: true, label: L('Design agents supervised in the AI Agents Operations Room') },
     { ok: true, label: L('Visible in the Neural Digital Twin') },
   ];
   var INTEGRATION_CLUB = [
     { ok: true, label: L('Part of your club’s workspace') },
     { ok: true, label: L('Holds this club’s designs only: no other club can see them') },
-    { ok: false, label: L('Supervised by AI agents'), state: L('Planned, DS-8') },
+    { ok: true, label: L('Design agents analyse your designs: Design assistant') },
   ];
   var INTEGRATION_PERSONAL = [
     { ok: true, label: L('Your personal workspace, on your own account') },
     { ok: true, label: L('Holds your designs only: no club and no other creator can see them') },
-    { ok: false, label: L('Supervised by AI agents'), state: L('Planned, DS-8') },
+    { ok: false, label: L('Design agents'), state: L('Club workspaces only') },
   ];
   var SUPPLIERS = [
     { name: 'Printful', state: L('Under evaluation') },
@@ -3426,6 +3431,8 @@
     if (!S.pp && tenantWorkspace() && P.api.techPack && PLAN) S.pp = PLAN.production(productionContext());
     if (!S.billing && !tenantWorkspace() && P.api.plans && PLAN) S.billing = PLAN.console(billingContext());
     if (!S.start && tenantWorkspace() && P.api.gettingStarted && PLAN) S.start = PLAN.onboarding(startContext());
+    // The Design Studio's agents, in a club's studio when its assistant part is on.
+    if (!S.assist && clubWorkspace() && part('assistant') && P.api.assist && PLAN && PLAN.assistant) S.assist = PLAN.assistant(assistContext());
     // M4: the manufacturing console, in the platform's room only; its scripts are loaded by the owner's room alone.
     if (!S.mfg && !tenantWorkspace() && SERVER.manufacturing && window.FamilistaProductDesignManufacturing && window.FamilistaProductDesignRoster) {
       S.mfg = window.FamilistaProductDesignManufacturing.create(mfgContext());
@@ -3447,6 +3454,7 @@
       S.plan ? S.plan.el : null,
       S.billing ? S.billing.el : null,
       S.start ? S.start.el : null,
+      S.assist ? S.assist.el : null,
       S.present ? S.present.el : null,
       E.live,
     ]);
@@ -3658,6 +3666,7 @@
     if (S.acct && S.acct.onChange(ev)) return;
     if (S.shared && S.shared.onChange(ev)) return;
     if (S.billing && S.billing.onChange(ev)) return;
+    if (S.assist && S.assist.onChange(ev)) return;
     if (S.review && S.review.onInput(ev)) return;
     if (t.hasAttribute('data-pd-brand-file')) { brandUpload(t.files && t.files[0]); return; }
     if (t.tagName === 'SELECT' && field) { var n = selectedLayer(); if (n) { setLayer(n.id, field, t.value, T(field === 'font' ? 'Font' : field === 'shape' ? 'Shape' : 'Pattern')); renderLayers(); } return; }
@@ -4018,7 +4027,7 @@
       renderMsMedian: ms.length ? ms[Math.floor(ms.length / 2)] : null, renderMsMax: ms.length ? ms[ms.length - 1] : null,
       edits: S.metrics.editMs.length, editMsMedian: ed.length ? ed[Math.floor(ed.length / 2)] : null, editMsP95: ed.length ? ed[Math.floor(ed.length * 0.95)] : null,
       template: TEMPLATE ? TEMPLATE.key : null, products: INDEX ? INDEX.map(function (e) { return e.product; }) : [],
-      workspace: WS.kind, acct: S.acct ? S.acct.metrics() : null, shared: S.shared ? S.shared.metrics() : null, team: S.team ? S.team.metrics() : null, mfg: S.mfg ? S.mfg.metrics() : null, review: S.review ? S.review.metrics() : null, present: S.present ? S.present.metrics() : null, plan: S.plan ? S.plan.metrics() : null, billing: S.billing ? S.billing.metrics() : null, start: S.start ? S.start.metrics() : null, production: S.pp ? S.pp.metrics() : null, parts: WS.parts || null, preview: S.preview, brand: { state: S.brand.state, assets: S.brand.kit ? S.brand.kit.assets.length : null, colours: S.brand.kit ? S.brand.kit.colours.length : null, busy: S.brand.busy }, view: S.view, mode: S.mode, selected: S.sel, undo: S.hist.past.length, redo: S.hist.future.length,
+      workspace: WS.kind, acct: S.acct ? S.acct.metrics() : null, shared: S.shared ? S.shared.metrics() : null, team: S.team ? S.team.metrics() : null, mfg: S.mfg ? S.mfg.metrics() : null, review: S.review ? S.review.metrics() : null, present: S.present ? S.present.metrics() : null, plan: S.plan ? S.plan.metrics() : null, billing: S.billing ? S.billing.metrics() : null, start: S.start ? S.start.metrics() : null, assist: S.assist ? S.assist.metrics() : null, production: S.pp ? S.pp.metrics() : null, parts: WS.parts || null, preview: S.preview, brand: { state: S.brand.state, assets: S.brand.kit ? S.brand.kit.assets.length : null, colours: S.brand.kit ? S.brand.kit.colours.length : null, busy: S.brand.busy }, view: S.view, mode: S.mode, selected: S.sel, undo: S.hist.past.length, redo: S.hist.future.length,
       layers: S.doc.surfaces.map(function (x) { return x.layers.length; }), findings: S.findings.length,
       saveState: S.saveState, lastSaveBytes: S.metrics.lastSaveBytes, announced: S.announced, lang: LANG, dir: DIR,
       server: { state: S.srv.state, busy: S.srv.busy, linked: !!S.srv.link, projectId: S.srv.link ? S.srv.link.projectId : null, revision: S.srv.link ? S.srv.link.revision : null,

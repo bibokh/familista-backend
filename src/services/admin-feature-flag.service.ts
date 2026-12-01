@@ -108,6 +108,14 @@ const BUILTIN_FLAGS: ReadonlyArray<Omit<UpsertFeatureFlagInput, 'description'> &
     isInternal: false,
   },
   {
+    key: 'club_design_assistant',
+    name: 'Club Design Studio: design agents',
+    description: 'The Design Studio’s agents (design intelligence, brand, print validation, materials, cost, analytics) on the club’s own designs. They report; they never order, pay or contact a supplier.',
+    defaultEnabled: true,
+    enabledForPlans: [],
+    isInternal: false,
+  },
+  {
     key: 'impersonation',
     name: 'Operator impersonation',
     description: 'Allow platform admins to impersonate users in this org.',

@@ -40,6 +40,8 @@ import {
 export const AGENT_DOMAINS = [
   'CLUB_OPERATIONS', 'TACTICS', 'TRAINING', 'MATCH_OPERATIONS', 'MEDICAL', 'SCOUTING', 'FINANCE',
   'COMMUNICATIONS', 'DEVICES', 'DATA', 'VISION', 'EDUCATION', 'COMMERCE', 'MEDIA', 'PLATFORM_OPERATIONS',
+  // The Design Studio's agents: a club's own designs, collections and catalogue.
+  'DESIGN',
 ] as const;
 export type AgentDomain = typeof AGENT_DOMAINS[number];
 
@@ -84,7 +86,9 @@ const ORDER: Record<DataClass, number> = { PUBLIC: 0, INTERNAL: 1, CONFIDENTIAL:
 const LIFECYCLES: readonly AgentLifecycle[] = ['DRAFT', 'LAB', 'RUNNING', 'RETIRED'];
 /** The club roles that may answer for an agent. Players and parents answer for none. */
 const CLUB_SUPERVISORS: readonly string[] = ['CLUB_ADMIN', 'MANAGER', 'HEAD_COACH', 'ASSISTANT_COACH', 'COACH', 'ANALYST', 'MEDICAL_STAFF', 'SCOUT'];
-const LEGACY_AGENTS: ReadonlySet<string> = new Set(['CLUB_MANAGER', 'TACTICAL', 'MEDICAL', 'SCOUTING', 'FINANCE', 'TRAINING', 'MATCH_OPS', 'COMMS', 'DEVICE_MGMT', 'BIG_DATA']);
+const LEGACY_AGENTS: ReadonlySet<string> = new Set(['CLUB_MANAGER', 'TACTICAL', 'MEDICAL', 'SCOUTING', 'FINANCE', 'TRAINING', 'MATCH_OPS', 'COMMS', 'DEVICE_MGMT', 'BIG_DATA',
+  // The Design Studio's six, run by the same worker through workers/design-agent-handlers.ts.
+  'DESIGN_INTELLIGENCE', 'DESIGN_BRAND', 'DESIGN_QUALITY', 'DESIGN_MATERIALS', 'DESIGN_PRICING', 'DESIGN_ANALYTICS']);
 
 /** The read-policy classes an output holds, for the agent that writes it. */
 export function outputClasses(m: Pick<AgentManifest, 'binding'>, o: AgentOutput): AIRecordClass[] {

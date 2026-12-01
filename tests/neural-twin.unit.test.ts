@@ -50,7 +50,7 @@ jest.mock('../src/config/database', () => ({
 import { composeTwin, TWIN_PATHS } from '../src/platform/neural-twin/compose';
 import { twinExposureProblems, twinGraphProblems, type TwinGraph } from '../src/platform/neural-twin/model';
 import { resetTwinGraphCache } from '../src/platform/neural-twin/store';
-import { PLATFORM_AGENT_MANIFESTS } from '../src/platform/agents/catalog';
+import { RUNTIME_AGENT_MANIFESTS } from '../src/platform/agents/catalog';
 import { SYSTEM_MODULES } from '../src/platform/system-modules';
 import { NeuralTwinGraphSchema } from '../src/contracts/owner-api.contracts';
 import { signToken } from '../src/security/jwt-tokens';
@@ -146,8 +146,8 @@ describe('3. accuracy, checked against the authorities and the source, not again
   });
 
   it('every registry agent is an agent node with its own tools, and every SYSTEM module keeps its readiness', () => {
-    for (const a of PLATFORM_AGENT_MANIFESTS) expect(byId.get('agent:' + a.id)?.facts?.tools).toEqual([...a.tools]);
-    expect(G.counts.nodes.agent).toBe(PLATFORM_AGENT_MANIFESTS.length);
+    for (const a of RUNTIME_AGENT_MANIFESTS) expect(byId.get('agent:' + a.id)?.facts?.tools).toEqual([...a.tools]);
+    expect(G.counts.nodes.agent).toBe(RUNTIME_AGENT_MANIFESTS.length);
     for (const m of SYSTEM_MODULES) expect(byId.get('sysmodule:' + m.key)?.facts?.readiness).toBe(m.readiness);
   });
 

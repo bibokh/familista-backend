@@ -63,6 +63,14 @@ const SYSTEM_BY_AGENT: Record<AIAgent, string> = {
     'You are the Familista Device Management agent. Detect anomalies in device sessions and sensor diagnostics. Output: device → status → recommended remediation.',
   BIG_DATA:
     'You are the Familista Big Data Agent. Summarise streaming pipeline health and surface drift / latency / volume issues across the cluster.',
+  // The Design Studio's agents run their deterministic handler (workers/design-agent-handlers.ts) and never reach the
+  // LLM path: a handler that cannot answer fails the job rather than handing a design to a model.
+  DESIGN_INTELLIGENCE: 'You are the Familista Design Intelligence agent. Not used: this agent is deterministic.',
+  DESIGN_BRAND:        'You are the Familista Brand and Creative Assistant. Not used: this agent is deterministic.',
+  DESIGN_QUALITY:      'You are the Familista Design Quality agent. Not used: this agent is deterministic.',
+  DESIGN_MATERIALS:    'You are the Familista Materials and Manufacturing agent. Not used: this agent is deterministic.',
+  DESIGN_PRICING:      'You are the Familista Cost and Pricing agent. Not used: this agent is deterministic.',
+  DESIGN_ANALYTICS:    'You are the Familista Design Analytics agent. Not used: this agent is deterministic.',
 };
 
 function pickSystemPrompt(agent: AIAgent, kind: string): string {
@@ -271,6 +279,14 @@ async function runOne(job: ClaimedJob): Promise<void> {
       return;
     }
 
+    // A design agent is deterministic: when its handler could not answer, the job fails rather than handing a club's
+    // design to a language model.
+    if (String(job.agent).startsWith('DESIGN_')) {
+      await prisma.aIAgentJob.update({ where: { id: job.id }, data: { status: AutomationStatus.FAILED, finishedAt: new Date(), error: 'Execution failed: the design agent could not complete its analysis' } });
+      publishAIAgentFailed(agentCtx(job), job.agent, { message: 'execution failed' });
+      return;
+    }
+
     const prompt = typeof job.input === 'string'
       ? job.input
       : JSON.stringify(job.input ?? {}, null, 2);
@@ -388,6 +404,21 @@ async function tick(): Promise<void> {
   } finally {
     if (_running) _timer = setTimeout(tick, TICK_MS);
   }
+}
+
+/**
+ * Runs one PENDING job now, through exactly the path a tick takes: the same atomic claim (so the background tick and
+ * this can never both run it), the same registry authorisation, approval gate, handler and records. For assistance a
+ * person is waiting on (the Design Studio's agents); returns false when the job was not PENDING or was claimed first.
+ */
+export async function runAgentJobNow(jobId: string): Promise<boolean> {
+  const claimed = await prisma.aIAgentJob.updateMany({ where: { id: jobId, status: AutomationStatus.PENDING }, data: { status: AutomationStatus.RUNNING, startedAt: new Date() } });
+  if (claimed.count === 0) return false;
+  const j = await prisma.aIAgentJob.findUnique({ where: { id: jobId } });
+  if (!j) return false;
+  publishAIAgentStarted({ runId: j.id, clubId: j.clubId, teamId: j.teamId, correlationId: j.id, sourceType: 'USER' }, j.agent);
+  await runOne({ id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy });
+  return true;
 }
 
 export function startAIAgentWorker(): void {

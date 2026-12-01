@@ -18,6 +18,7 @@
  * so a change without its record cannot exist. The record holds numbers and a
  * hash, never the document.
  */
+import { publishDesignEvent, type DesignEventScope } from '../../fabric/producers/design.producer';
 import { DesignOrigin, DesignOwnerKind, DesignRevisionKind, PlatformAuditCategory, Prisma, UserRole } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { ConflictError, NotFoundError } from '../../utils/errors';
@@ -77,6 +78,10 @@ export type DesignScope =
   | { readonly kind: 'CLUB'; readonly clubId: string }
   | { readonly kind: 'PERSONAL'; readonly creatorId: string };
 export const PLATFORM_SCOPE: DesignScope = Object.freeze({ kind: 'PLATFORM' as const });
+/** The scope a design event is recorded under (the Data Fabric's design lane). */
+export function eventScope(scope: DesignScope): DesignEventScope {
+  return scope.kind === 'CLUB' ? { kind: 'CLUB', clubId: scope.clubId } : scope.kind === 'PERSONAL' ? { kind: 'PERSONAL' } : { kind: 'PLATFORM' };
+}
 export function clubScope(clubId: string): DesignScope {
   if (typeof clubId !== 'string' || !clubId) throw new Error('A club scope needs the club');
   return Object.freeze({ kind: 'CLUB' as const, clubId });
@@ -205,6 +210,9 @@ export async function createProject(scope: DesignScope, actor: DesignActor, inpu
     await audit(tx, scope, actor, 'design.project.created', project.id, { revision: 1, origin: input.origin, sha256: v.sha256, bytes: v.bytes },
       'A Design Studio project was created');
     return { project, revision };
+  }).then((r) => {
+    publishDesignEvent('design.project.created', eventScope(scope), { template: v.document.template.key, origin: String(input.origin) }, actor.userId);
+    return r;
   });
 }
 
@@ -248,7 +256,10 @@ async function advance(
     const project = await tx.designProject.findFirstOrThrow({ where: { id, ...owned(scope) }, select: PROJECT_SELECT });
     return { project, revision, replayed: false };
   });
-  if (done) return done;
+  if (done) {
+    if (!done.replayed) publishDesignEvent('design.revision.saved', eventScope(scope), { kind: String(next.kind), revision: base + 1 }, actor.userId);
+    return done;
+  }
 
   const project = await projectOrNotFound(prisma, scope, id);
   if (project.archivedAt) throw new DesignProjectArchivedError();

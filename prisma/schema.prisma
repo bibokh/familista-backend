@@ -271,13 +271,14 @@ model Club {
   // ── Club Home Dashboard ──
   announcements Announcement[]
 
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
   /// The Club Design Studio's brand kit (M2c): the club's colours and logos.
-  designBrandKit        DesignBrandKit?
-  designRosters         DesignRoster[]
-  designCollections     DesignCollection[]
-  manufacturingRequests ManufacturingRequest[]
+  designBrandKit          DesignBrandKit?
+  designRosters           DesignRoster[]
+  designCollections       DesignCollection[]
+  manufacturingRequests   ManufacturingRequest[]
+  designWorkspaceSettings DesignWorkspaceSetting[]
 
   @@index([stripeCustomerId])
   @@index([franchiseUnitId])
@@ -1261,6 +1262,14 @@ enum AIAgent {
   COMMS
   DEVICE_MGMT
   BIG_DATA
+  /// The Design Studio's agents (src/workers/design-agent-handlers.ts): deterministic analysis of a club's own
+  /// designs, collections and catalogue. None may order, pay or contact a supplier.
+  DESIGN_INTELLIGENCE
+  DESIGN_BRAND
+  DESIGN_QUALITY
+  DESIGN_MATERIALS
+  DESIGN_PRICING
+  DESIGN_ANALYTICS
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -11713,4 +11722,64 @@ model PaymentEvent {
 
   @@unique([provider, providerEventId], map: "PaymentEvent_provider_event_key")
   @@index([invoiceId])
+}
+
+/// The platform's materials and fabrics catalogue, administered in Design System Control → Product Design Studio.
+/// Platform data: no club and no creator owns a row, so it is not under row-level security; only the Platform Owner's
+/// routes write it, each change audited. `synthetic` marks test data, which the interface labels as such.
+model DesignMaterial {
+  id            String   @id @default(uuid())
+  key           String   @unique
+  name          String
+  /// FABRIC | TRIM | PRINT
+  category      String
+  composition   String?
+  weightGsm     Int?
+  /// The garment forms it suits: top, shorts, socks.
+  forms         String[]
+  /// SUBLIMATION | SCREEN_PRINT | HEAT_TRANSFER | EMBROIDERY (the suppliers' vocabulary)
+  printMethods  String[]
+  properties    String[]
+  unitCostMinor Int?
+  currency      String?
+  active        Boolean  @default(true)
+  synthetic     Boolean  @default(false)
+  updatedById   String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+/// A released template's platform-wide product settings: whether it is offered, its sizes, the materials it may be
+/// made in and its base price. A template with no row is offered with its default sizes and no price.
+model DesignProductSetting {
+  id             String   @id @default(uuid())
+  templateKey    String   @unique
+  enabled        Boolean  @default(true)
+  sizes          String[]
+  materialKeys   String[]
+  basePriceMinor Int?
+  currency       String?
+  minQuantity    Int?
+  updatedById    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+/// One workspace's override of a template's product settings (a club's or a creator's): null fields follow the
+/// platform's. Exactly one of clubId and creatorId is set, held by SQL; the rows are under row-level security.
+model DesignWorkspaceSetting {
+  id             String   @id @default(uuid())
+  clubId         String?
+  club           Club?    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  creatorId      String?
+  templateKey    String
+  enabled        Boolean?
+  materialKeys   String[]
+  basePriceMinor Int?
+  updatedById    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([clubId, templateKey])
+  @@unique([creatorId, templateKey])
 }

@@ -471,5 +471,18 @@
   "Provenance digest": "Digest der Herkunft",
   "Provenance contract": "Herkunftsvertrag",
   "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass.": "Die Veröffentlichungsprüfung führt diese Definition mit der LAB-Ausführungsengine auf diesem Quellstand erneut aus und muss diesen Datensatz und diese Nachweisakte exakt reproduzieren, bevor der Pull-Request, der sie trägt, bestehen kann.",
-  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "Ein Herkunftsnachweis nennt die geprüfte Definition und den Commit auf main, die sie erzeugt haben, und beschreibt diese Nachweisakte. Die Veröffentlichungsprüfung muss diese Definition erneut ausführen und diese Nachweisakte exakt reproduzieren, bevor sie zusammengeführt wird."
+  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "Ein Herkunftsnachweis nennt die geprüfte Definition und den Commit auf main, die sie erzeugt haben, und beschreibt diese Nachweisakte. Die Veröffentlichungsprüfung muss diese Definition erneut ausführen und diese Nachweisakte exakt reproduzieren, bevor sie zusammengeführt wird.",
+  "Design": "Gestaltung",
+  "Design Intelligence": "Design-Analyse",
+  "Brand and Creative Assistant": "Marken- und Kreativassistent",
+  "Design Quality and Print Validation": "Designqualität und Druckprüfung",
+  "Materials and Manufacturing": "Materialien und Fertigung",
+  "Cost and Pricing Optimisation": "Kosten- und Preisoptimierung",
+  "Design Analytics": "Design-Analysen",
+  "Reads a saved design: its structure, palette, lettering contrast and template fit, with recommendations.": "Liest einen gespeicherten Entwurf: Aufbau, Farbpalette, Kontrast der Beschriftung und Passung zur Vorlage, mit Empfehlungen.",
+  "Compares a design with the club's brand kit and proposes colourways whose lettering stays legible.": "Vergleicht einen Entwurf mit dem Markenpaket des Vereins und schlägt Farbvarianten mit lesbarer Beschriftung vor.",
+  "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Prüft einen Entwurf gegen die Druckregeln seiner Vorlage: Druckbereich, Sicherheitszone, Schriftgröße, Bildauflösung.",
+  "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Ordnet die Kleidungsstücke einer Kollektion den Materialien und Druckverfahren des Katalogs und dem Angebot geprüfter Lieferanten zu. Kontaktiert keinen Lieferanten.",
+  "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Schätzt die Kosten einer Kollektion aus ihrer Bestellliste und den hinterlegten Preisen, und wo sie günstiger sein könnte. Unverbindlich; bestellt nichts.",
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Fasst die Design-Aktivität des Vereins aus erfassten Ereignissen und eigenen Einträgen zusammen, und was noch aussteht."
 }

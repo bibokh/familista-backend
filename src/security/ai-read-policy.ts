@@ -73,6 +73,13 @@ export const AGENT_RECORD_CLASS: Readonly<Record<AIAgent, AIRecordClass>> = Obje
   COMMS:        'OPERATIONAL',
   DEVICE_MGMT:  'OPERATIONAL',
   BIG_DATA:     'OPERATIONAL',
+  // The Design Studio's agents: reports about the club's own designs and catalogue, read like operations.
+  DESIGN_INTELLIGENCE: 'OPERATIONAL',
+  DESIGN_BRAND:        'OPERATIONAL',
+  DESIGN_QUALITY:      'OPERATIONAL',
+  DESIGN_MATERIALS:    'OPERATIONAL',
+  DESIGN_PRICING:      'OPERATIONAL',
+  DESIGN_ANALYTICS:    'OPERATIONAL',
 });
 
 const ALL_AGENTS = Object.keys(AGENT_RECORD_CLASS) as AIAgent[];

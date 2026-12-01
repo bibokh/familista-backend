@@ -471,5 +471,18 @@
   "Provenance digest": "Resumen de procedencia",
   "Provenance contract": "Contrato de procedencia",
   "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass.": "La puerta de publicación reproduce esta definición en el motor de ejecución LAB en esta fuente, y debe reproducir exactamente este registro y este expediente antes de que pueda pasar la pull request que los contiene.",
-  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "Un registro de procedencia indica la definición revisada y el commit en main que la produjo, y describe este expediente. La puerta de publicación debe reproducir esa definición y este expediente exactamente antes de fusionarse."
+  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "Un registro de procedencia indica la definición revisada y el commit en main que la produjo, y describe este expediente. La puerta de publicación debe reproducir esa definición y este expediente exactamente antes de fusionarse.",
+  "Design": "Diseño",
+  "Design Intelligence": "Inteligencia de diseño",
+  "Brand and Creative Assistant": "Asistente de marca y creatividad",
+  "Design Quality and Print Validation": "Calidad del diseño y validación de impresión",
+  "Materials and Manufacturing": "Materiales y fabricación",
+  "Cost and Pricing Optimisation": "Optimización de costes y precios",
+  "Design Analytics": "Analítica de diseño",
+  "Reads a saved design: its structure, palette, lettering contrast and template fit, with recommendations.": "Lee un diseño guardado: su estructura, su paleta, el contraste de la rotulación y el ajuste a la plantilla, con recomendaciones.",
+  "Compares a design with the club's brand kit and proposes colourways whose lettering stays legible.": "Compara un diseño con el kit de marca del club y propone combinaciones cuya rotulación sigue siendo legible.",
+  "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Valida un diseño según las reglas de impresión de su plantilla: área imprimible, zona de seguridad, tamaño de la rotulación, resolución de las imágenes.",
+  "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Relaciona las prendas de una colección con los materiales y métodos de impresión del catálogo y con lo que fabrican los proveedores verificados. No contacta con ningún proveedor.",
+  "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Estima el coste de una colección a partir de su hoja de pedido y los precios configurados, y dónde podría costar menos. No vinculante; no pide nada.",
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Resume la actividad de diseño del club a partir de los eventos registrados y de sus propios registros, y lo que está pendiente."
 }
