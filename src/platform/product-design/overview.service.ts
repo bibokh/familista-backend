@@ -84,6 +84,8 @@ export async function designOverview() {
       }),
       guards: DESIGN_GUARDS.map((g) => ({ name: g, present: present.has(g) })),
     },
-    notImplemented: ['materials', 'design-agents', 'design-analytics'],
+    // What the studio's administration cannot do yet, and why: each is externally dependent, not unbuilt.
+    notImplemented: [],
+    externallyDependent: ['payments', 'supplier-integrations', 'email'],
   };
 }

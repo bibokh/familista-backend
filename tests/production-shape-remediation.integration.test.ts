@@ -39,7 +39,8 @@ const DB = { prod: `fam_shape_prod_${tag}`, ref: `fam_shape_ref_${tag}`, full: `
 const DS1B = '20261111100000_design_studio_persistence';
 const CLUB_PROJECTS = '20261122200000_design_studio_club_projects';
 // What a deploy applies to production's shape as it stood before PR #169: its two migrations, then every one after them.
-const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME, '20261201100000_club_design_studio_in_every_club'];
+const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME, '20261201100000_club_design_studio_in_every_club',
+  '20261201200000_design_studio_catalogue_agents'];
 // Tables production holds that no migration creates (pushed from the Prisma models long before this change): their
 // objects are extra, reported, and left in place; bringing them into the migrations is a separate, reviewed change.
 const UNMIGRATED = ['GPSTrackingSession', 'InjuryRecord', 'VideoAnnotation', 'VideoClip', 'VideoPlaylist', 'VideoPlaylistItem', 'VideoTranscodeJob', 'WorkloadRecord'];

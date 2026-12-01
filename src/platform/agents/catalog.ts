@@ -22,6 +22,8 @@ import { AgentRegistry } from './registry';
 import type { AgentManifest } from './manifest';
 
 const ANALYSIS = ['getClub', 'getTeam', 'getPlayers', 'getMatch', 'analyzeOpponent', 'createReport', 'createTrainingDraft'];
+/** A design agent reads the club and writes a report: no action tool, so nothing it does needs or seeks approval. */
+const DESIGN_TOOLS = ['getClub', 'createReport'];
 
 const running = (m: Omit<AgentManifest, 'lifecycle' | 'scope' | 'autonomyCeiling' | 'version'>): AgentManifest => ({
   ...m, version: '1.0.0', scope: 'CLUB', lifecycle: 'RUNNING', autonomyCeiling: AutonomyLevel.APPROVE,
@@ -112,6 +114,46 @@ export const PLATFORM_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze(
     data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] },
     outputs: [],
     binding: { legacyAgent: 'BIG_DATA' },
+  }),
+  // ── The Design Studio's agents ─────────────────────────────────────────────
+  // Deterministic analysis of the club's own designs, collections and the platform catalogue
+  // (workers/design-agent-handlers.ts). Their only tool beyond reading is a report; none may order, pay, message
+  // or contact a supplier, and every finding waits for a person.
+  running({
+    id: 'club.design-intelligence', title: 'Design Intelligence', domain: 'DESIGN', supervisor: 'CLUB_ADMIN',
+    purpose: 'Reads a saved design: its structure, palette, lettering contrast and template fit, with recommendations.',
+    tools: DESIGN_TOOLS, data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] }, outputs: [],
+    binding: { legacyAgent: 'DESIGN_INTELLIGENCE' },
+  }),
+  running({
+    id: 'club.design-brand', title: 'Brand and Creative Assistant', domain: 'DESIGN', supervisor: 'CLUB_ADMIN',
+    purpose: 'Compares a design with the club\'s brand kit and proposes colourways whose lettering stays legible.',
+    tools: DESIGN_TOOLS, data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] }, outputs: [],
+    binding: { legacyAgent: 'DESIGN_BRAND' },
+  }),
+  running({
+    id: 'club.design-quality', title: 'Design Quality and Print Validation', domain: 'DESIGN', supervisor: 'CLUB_ADMIN',
+    purpose: 'Validates a design against its template\'s print rules: print area, safe zone, lettering size, image resolution.',
+    tools: DESIGN_TOOLS, data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] }, outputs: [],
+    binding: { legacyAgent: 'DESIGN_QUALITY' },
+  }),
+  running({
+    id: 'club.design-materials', title: 'Materials and Manufacturing', domain: 'DESIGN', supervisor: 'CLUB_ADMIN',
+    purpose: 'Matches a collection\'s garments to the catalogue\'s materials and print methods and to what verified suppliers make. Contacts no supplier.',
+    tools: DESIGN_TOOLS, data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] }, outputs: [],
+    binding: { legacyAgent: 'DESIGN_MATERIALS' },
+  }),
+  running({
+    id: 'club.design-pricing', title: 'Cost and Pricing Optimisation', domain: 'DESIGN', supervisor: 'CLUB_ADMIN',
+    purpose: 'Estimates a collection\'s cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.',
+    tools: DESIGN_TOOLS, data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] }, outputs: [],
+    binding: { legacyAgent: 'DESIGN_PRICING' },
+  }),
+  running({
+    id: 'club.design-analytics', title: 'Design Analytics', domain: 'DESIGN', supervisor: 'CLUB_ADMIN',
+    purpose: 'Summarises the club\'s design activity from recorded events and its own records, and what is waiting.',
+    tools: DESIGN_TOOLS, data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] }, outputs: [],
+    binding: { legacyAgent: 'DESIGN_ANALYTICS' },
   }),
 ]);
 

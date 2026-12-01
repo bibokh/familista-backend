@@ -92,7 +92,7 @@ export const SYSTEM_MODULES: ReadonlyArray<SystemModule> = Object.freeze([
   { key: 'integrations',  label: 'Integrations',            group: 'PLATFORM',     readiness: 'NOT_INSTRUMENTED',
     backing: 'no integration registry exists yet' },
   { key: 'product-design', label: 'Product Design Studio',  group: 'PLATFORM',     readiness: 'PARTIAL',
-    backing: 'DesignProject, DesignRevision, the template registry, ManufacturingRequest and CommercialPlan, administered from Design System Control; no materials library and no design agent exist yet' },
+    backing: 'DesignProject, DesignRevision, DesignMaterial, DesignProductSetting, DesignWorkspaceSetting, the six DESIGN_* agents and the design.* fabric events, administered from Design System Control; payments, supplier integrations and email are external and not configured' },
   { key: 'settings',      label: 'Platform Settings',       group: 'PLATFORM',     readiness: 'LIVE',
     backing: 'PlatformAdmin, feature flags, environment' },
 ]);

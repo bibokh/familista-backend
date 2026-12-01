@@ -1523,7 +1523,8 @@
     "DesignShare",
     "CommercialSubscription",
     "CommercialInvoice",
-    "PaymentEvent"
+    "PaymentEvent",
+    "DesignWorkspaceSetting"
   ],
   "rlsSystemPaths": {
     "platform-owner": "A platform owner acts across clubs by role (authenticate); the owner rooms are pinned separately (owner-rooms-pinned).",

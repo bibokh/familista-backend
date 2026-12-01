@@ -114,6 +114,11 @@ export {
 } from './producers/devices.producer';
 
 export {
+  registerDesignProducer, DESIGN_SOURCE_ID, DESIGN_EVENT_TYPES, publishDesignEvent,
+  type DesignEventType, type DesignEventScope,
+} from './producers/design.producer';
+
+export {
   registerClubsProducer, CLUBS_SOURCE_ID,
   publishClubCreated, publishClubUpdated, publishClubPresidentInvited,
   publishClubLifecycleChanged, publishClubDeleted,

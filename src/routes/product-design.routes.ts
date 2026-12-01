@@ -21,6 +21,7 @@
  *   POST /projects/:id/revisions/:number/restore   copy it into a new revision: { baseRevision }, or 409
  *   POST /projects/:id/archive | /unarchive        archive a project, or return it to the list
  *   GET  /overview                                 Design System Control: every club's studio, catalogue, suppliers, governance
+ *   GET  /analytics, /catalogue/*, /workspaces/*   Design System Control's administration (src/platform/product-design/admin-http.ts)
  *   GET  /rollout                                  M8a: which clubs the Club Design Studio and its parts are released to
  *   PUT  /rollout/:clubId                          set a club's release: { studio?, teamKit?, brandKit?, manufacturing?, reviews? }
  *   GET|PUT /privacy/retention, POST …/apply       P1: retention rules for the studio's personal data (none set by default)
@@ -28,6 +29,7 @@
  * Documents are validated by the editor's own core (src/platform/product-design/core.ts);
  * a refused document answers 400 DESIGN_DOCUMENT_INVALID with the core's codes and paths.
  */
+import { ownerAnalytics, ownerMaterials, ownerProducts, ownerSaveMaterial, ownerSaveOverride, ownerSaveProduct, ownerWorkspace, ownerWorkspaces } from '../platform/product-design/admin-http';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { authenticate } from '../middleware/auth.middleware';
 import { assertPlatformOwner } from '../platform/system.service';
@@ -83,6 +85,15 @@ router.get('/billing', ownerBilling);
 router.get('/readiness', ownerReadinessView);
 // Design System Control: the whole studio at once, counts and states only (overview.service.ts).
 router.get('/overview', readOverview);
+// Design System Control's central administration (admin-http.ts): analytics, the catalogue, every workspace.
+router.get('/analytics', ownerAnalytics);
+router.get('/catalogue/materials', ownerMaterials);
+router.put('/catalogue/materials/:key', ownerSaveMaterial);
+router.get('/catalogue/products', ownerProducts);
+router.put('/catalogue/products/:templateKey', ownerSaveProduct);
+router.get('/workspaces', ownerWorkspaces);
+router.get('/workspaces/:kind/:id', ownerWorkspace);
+router.put('/workspaces/:kind/:id/overrides/:templateKey', ownerSaveOverride);
 router.post('/billing/grant', ownerGrantPlan);
 router.post('/billing/subscriptions/:subscriptionId/end', ownerEndSubscription);
 router.post('/billing/invoices/:invoiceId/void', ownerVoidInvoice);

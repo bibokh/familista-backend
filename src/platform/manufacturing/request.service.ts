@@ -19,6 +19,7 @@ import { prisma } from '../../config/database';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../utils/errors';
 import { tenantAudit } from '../product-design/club-audit';
 import { ownerColumns, tenantWhere, type Tenant } from '../tenancy/tenant';
+import { publishDesignEvent, tenantEventScope } from '../../fabric/producers/design.producer';
 import { templateForm } from '../product-design/core';
 import { rosterCsv, rosterCsvFileName, rosterSummary, validateRosterEntries, youthEntries } from '../product-design/roster-core';
 import type { DesignActor } from '../product-design/service';
@@ -168,10 +169,12 @@ export async function submitRequest(tenant: Tenant, actor: DesignActor & { role?
   const note = noteOf(input.note);
   const neededBy = input.neededBy ? dateOnly(input.neededBy) : null;
   if (input.neededBy && (!neededBy || neededBy < today())) throw new QuoteInvalidError('bad-date', 'neededBy');
+  let counted = { sets: 0, forms: 0 };
   return prisma.$transaction(async (tx) => {
     const open = await tx.manufacturingRequest.count({ where: { ...tenantWhere(tenant), status: { notIn: [...FINAL] } } });
     if (open >= OPEN_REQUEST_LIMIT) throw new RequestRefusedError('REQUEST_LIMIT', 'too-many-open', `A club has at most ${OPEN_REQUEST_LIMIT} open requests`);
     const { spec, names, minors } = await buildSpec(tx, tenant, input.collectionId, input.rosterId);
+    counted = { sets: spec.sets, forms: new Set(spec.garments.map((g) => g.form)).size };
     // P1: a minor's name is kept only when a club administrator attests a guardian's consent; otherwise it is never stored.
     const consent = minors && input.minorsConsent === true;
     // A club's attestation is its administrator's; a creator (an adult, by the sign-up's age confirmation) attests their own.
@@ -189,6 +192,9 @@ export async function submitRequest(tenant: Tenant, actor: DesignActor & { role?
     await tenantAudit(tx, tenant, actor, { action: 'manufacturing.request.submitted', resourceType: 'ManufacturingRequest', resourceId: req.id,
       metadata: { garments: spec.garments.length, sets: spec.sets, entries: spec.entries.length, minors, minorsConsent: consent }, message: 'A request for quotation was submitted' });
     return getClubRequestTx(tx, tenant, req.id);
+  }).then((r) => {
+    publishDesignEvent('design.manufacturing.requested', tenantEventScope(tenant), counted, actor.userId);
+    return r;
   });
 }
 

@@ -64,6 +64,17 @@ const HANDLERS: Partial<Record<AIAgent, HandlerFn>> = {
 };
 
 export async function runDeterministicHandler(ctx: AgentJobContext): Promise<AgentHandlerResult | null> {
+  // The Design Studio's six (workers/design-agent-handlers.ts), loaded on demand: they read the studio's core.
+  if (String(ctx.agent).startsWith('DESIGN_')) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const { runDesignHandler } = require('./design-agent-handlers') as typeof import('./design-agent-handlers');
+      return await runDesignHandler(ctx);
+    } catch (err) {
+      logger.warn('[agent-handler] design agent failed', { agent: ctx.agent, err: (err as Error).message });
+      return null;
+    }
+  }
   const fn = HANDLERS[ctx.agent];
   if (!fn) return null;
   try { return await fn(ctx); }
