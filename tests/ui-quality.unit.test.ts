@@ -89,9 +89,11 @@ describe('the app shell: skip link and main landmark', () => {
     expect(rule).toContain('body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }');
   });
 
-  it('stops literal-duration motion for readers who ask for reduced motion', () => {
-    const last = CSS.slice(CSS.lastIndexOf('@media (prefers-reduced-motion: reduce){'));
-    expect(last).toMatch(/\*, \*::before, \*::after\{\s*animation-duration:0\.01ms !important; animation-iteration-count:1 !important;\s*transition-duration:0\.01ms !important; scroll-behavior:auto !important;/);
+  it('respects reduced motion on the skip link, and adds no global override that would change how the rooms animate', () => {
+    expect(CSS).toContain('@media (prefers-reduced-motion: reduce){ .fam-skip-link{ transition:none; } }');
+    // the rooms own their reduced-motion behaviour (the Lab proof pins "animates nothing" as 0s): no blanket rule here
+    expect(CSS).not.toMatch(/prefers-reduced-motion[^{]*\{\s*\*,/);
+    expect(CSS).not.toContain('transition-duration:0.01ms');
   });
 
   it('says "Skip to main content" through the catalogue, translated in every locale', () => {

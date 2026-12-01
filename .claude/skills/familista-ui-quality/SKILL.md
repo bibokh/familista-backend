@@ -52,10 +52,13 @@ string breaks its translations.
 ## 2. Motion
 
 - Animate only `opacity` and `transform` (CLAUDE.md: nothing moves that the reader did not move).
-- Use the surface's own durations (the Design Core duration tokens inside Design System Control,
-  short literal durations elsewhere). Under `prefers-reduced-motion: reduce`, movement becomes an
-  instant change: the Design Core tokens go to 0ms, and `public/app.css` carries a safety net for
-  literal durations.
+- Use the surface's own durations: the Design Core duration tokens inside Design System Control,
+  and short literal durations elsewhere.
+- Under `prefers-reduced-motion: reduce`, each surface handles its own motion. The Design Core
+  tokens go to 0ms, and a stylesheet with literal durations gets its own `prefers-reduced-motion`
+  rule (`transition: none`), as the Lab and the league screens do.
+- Never add a global `!important` override. Some rooms read computed durations, and the Lab proof
+  pins "animates nothing" as `0s`.
 - Never attach work to an unthrottled `scroll` listener. Use `IntersectionObserver` or
   `requestAnimationFrame`.
 
