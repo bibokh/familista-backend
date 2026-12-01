@@ -62,7 +62,7 @@ import type { AIAgent } from '@prisma/client';
 import { agentRuntimeView, failureKind, FAILURE_KINDS, STALLED_AFTER_MS, BACKLOG_AFTER_MS, FAILURE_SAMPLE_LIMIT } from '../src/platform/intelligence/agent-runtime';
 import { RUNTIME_AGENTS, deriveRuntimeProfiles, registryRefusalCode, runtimeRegistryState } from '../src/platform/intelligence/agent-jobs';
 import { RUNNING_AGENTS } from './helpers/agent-runtime-baseline';
-import { PLATFORM_AGENT_MANIFESTS, platformAgentRegistry } from '../src/platform/agents/catalog';
+import { PLATFORM_AGENT_MANIFESTS, platformAgentRegistry, runtimeAgentRegistry } from '../src/platform/agents/catalog';
 import { AgentRegistry } from '../src/platform/agents/registry';
 import { AgentManifestError } from '../src/platform/agents/manifest';
 import { AgentsRoomRuntimeSchema, OWNER_API_CONTRACTS } from '../src/contracts/owner-api.contracts';
@@ -110,11 +110,11 @@ function fill() {
 
 // ── 1. what the registry is enforcing ───────────────────────────────────────
 describe('the registry the runtime enforces', () => {
-  it('is the platform registry: enforced, with the same digest the room shows, all ten agents running', () => {
+  it('is the runtime registry: enforced, with the same digest the room shows, every agent running (the ten, then the Design Studio\'s six)', () => {
     const s = runtimeRegistryState();
-    expect(s).toEqual({ state: 'ENFORCED', digest: platformAgentRegistry().digest(), running: [...RUNTIME_AGENTS], refused: [], failure: null });
-    // The agents it monitors are the ones the platform runs, as recorded on main before the runtime read the registry.
-    expect([...RUNTIME_AGENTS]).toEqual([...RUNNING_AGENTS]);
+    expect(s).toEqual({ state: 'ENFORCED', digest: runtimeAgentRegistry().digest(), running: [...RUNTIME_AGENTS], refused: [], failure: null });
+    // The agents it monitors: the ten recorded on main before the runtime read the registry, then the Design Studio's six.
+    expect([...RUNTIME_AGENTS]).toEqual([...RUNNING_AGENTS, 'DESIGN_INTELLIGENCE', 'DESIGN_BRAND', 'DESIGN_QUALITY', 'DESIGN_MATERIALS', 'DESIGN_PRICING', 'DESIGN_ANALYTICS']);
   });
 
   it('a registry that does not validate is reported INVALID, with no digest, every agent refused and the reason', () => {
@@ -124,7 +124,7 @@ describe('the registry the runtime enforces', () => {
       jest.doMock('../src/utils/logger', () => ({ logger: { error: () => undefined, warn: () => undefined, info: () => undefined, debug: () => undefined } }));
       jest.doMock('../src/platform/agents/catalog', () => ({
         ...jest.requireActual('../src/platform/agents/catalog'),
-        platformAgentRegistry: () => { throw new AgentManifestError('club.comms', [{ code: 'TOOL_PROTECTED', message: 'protected' }]); },
+        runtimeAgentRegistry: () => { throw new AgentManifestError('club.comms', [{ code: 'TOOL_PROTECTED', message: 'protected' }]); },
       }));
       state = require('../src/platform/intelligence/agent-jobs').runtimeRegistryState();
     });

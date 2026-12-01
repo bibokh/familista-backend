@@ -180,7 +180,7 @@
     CLUB_OPERATIONS: 'Club operations', TACTICS: 'Tactics', TRAINING: 'Training', MATCH_OPERATIONS: 'Match operations',
     MEDICAL: 'Medical', SCOUTING: 'Scouting', FINANCE: 'Finance', COMMUNICATIONS: 'Communications', DEVICES: 'Devices',
     DATA: 'Data', VISION: 'Vision', EDUCATION: 'Education', COMMERCE: 'Commerce', MEDIA: 'Media',
-    PLATFORM_OPERATIONS: 'Platform operations',
+    PLATFORM_OPERATIONS: 'Platform operations', DESIGN: 'Design',
   };
   var SCOPE_LABEL = { CLUB: 'Club', PLATFORM: 'Platform' };
   var SCOPE_MEANING = {

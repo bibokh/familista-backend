@@ -790,9 +790,10 @@
       frame(el, h, btn, icon, T, { prefix: 'assist', keyAttr: K, statusAttr: 'data-pd-assist-status', titleId: 'pd-assist-title', title: L('Design assistant'), note: st.note, kids: body() });
       var ic = el.querySelector('#pd-assist-title .pd-ic'); if (ic && ic.parentNode) ic.parentNode.replaceChild(icon('agents', 16), ic);
     }
-    function load() {
+    /** `quiet`: refresh the list and the budget in place, without a skeleton, so nothing the reader is looking at moves. */
+    function load(quiet) {
       var seq = ++st.seq;
-      st.state = 'loading'; render();
+      if (!quiet || st.state !== 'ready') { st.state = 'loading'; render(); }
       Promise.all([ctx.api.assistJobs(), ctx.api.listCollections ? ctx.api.listCollections('active') : Promise.resolve({ ok: true, data: { collections: [] } })]).then(function (rs) {
         if (seq !== st.seq) return;
         if (!rs[0].ok) { st.state = 'error'; st.note = problem(T, rs[0], L('The design assistant could not be read.')); render(); return; }
@@ -842,7 +843,7 @@
       st.running = a.key; st.note = ''; render();
       ctx.api.assist(a.key, target).then(function (r) {
         st.running = null;
-        if (r.ok && r.data && r.data.job) { st.last = r.data.job; st.note = r.data.job.status === 'SUCCESS' ? T('The analysis is ready.') : T('The analysis did not complete.'); load(); }
+        if (r.ok && r.data && r.data.job) { st.last = r.data.job; st.note = r.data.job.status === 'SUCCESS' ? T('The analysis is ready.') : T('The analysis did not complete.'); render(); load(true); }
         else { st.note = problem(T, r, L('The analysis could not be started.')); render(); }
         var back = el.querySelector('[' + K + '="run-' + a.key + '"]'); if (back) back.focus({ preventScroll: true });
       });

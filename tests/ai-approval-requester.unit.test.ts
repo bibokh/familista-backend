@@ -306,7 +306,10 @@ describe('the source', () => {
     expect(read('src/services/automation.service.ts')).not.toMatch(/dto\.triggeredBy/);
     expect(read('src/controllers/ai-ops.controller.ts')).toContain('triggeredBy: req.user!.id,');
     expect(read('src/intelligence/intelligence.service.ts')).toContain('triggeredBy: actor.userId,');
-    const writers = ['src/services/automation.service.ts', 'src/controllers/ai-ops.controller.ts', 'src/intelligence/intelligence.service.ts'];
+    // The Design Studio's assistance writes the club user who asked, from the authenticated session (clubAssist → actor).
+    expect(read('src/platform/product-design/assist.service.ts')).toContain("triggeredBy: actor.userId },");
+    expect(read('src/platform/product-design/admin-http.ts')).toContain("const clubOf = (req: Request) => ({ userId: req.user?.id ?? '', clubId: req.user?.clubId ?? '' });");
+    const writers = ['src/services/automation.service.ts', 'src/controllers/ai-ops.controller.ts', 'src/intelligence/intelligence.service.ts', 'src/platform/product-design/assist.service.ts'];
     const all = require('child_process').execSync('grep -rl "aIAgentJob.create(" src', { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').sort();
     expect(all).toEqual([...writers].sort());
   });
@@ -331,7 +334,7 @@ describe('agents the registry does not run, through the real worker', () => {
           if (m.binding.legacyAgent === 'COMMS') continue;
           registry.register(lifecycle[m.binding.legacyAgent] ? { ...m, lifecycle: lifecycle[m.binding.legacyAgent] } : m);
         }
-        return { ...actual, platformAgentRegistry: () => registry };
+        return { ...actual, runtimeAgentRegistry: () => registry };
       });
       worker = require('../src/workers/ai-agent.worker');
       runtime = require('../src/platform/intelligence/agent-jobs');

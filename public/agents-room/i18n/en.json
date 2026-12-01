@@ -471,5 +471,18 @@
   "Provenance digest": "Provenance digest",
   "Provenance contract": "Provenance contract",
   "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass.": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass.",
-  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged."
+  "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.": "A provenance record names the reviewed definition and the commit on main that produced it, and describes this dossier. The publication gate must replay that definition and reproduce this dossier exactly before it is merged.",
+  "Design": "Design",
+  "Design Intelligence": "Design Intelligence",
+  "Brand and Creative Assistant": "Brand and Creative Assistant",
+  "Design Quality and Print Validation": "Design Quality and Print Validation",
+  "Materials and Manufacturing": "Materials and Manufacturing",
+  "Cost and Pricing Optimisation": "Cost and Pricing Optimisation",
+  "Design Analytics": "Design Analytics",
+  "Reads a saved design: its structure, palette, lettering contrast and template fit, with recommendations.": "Reads a saved design: its structure, palette, lettering contrast and template fit, with recommendations.",
+  "Compares a design with the club's brand kit and proposes colourways whose lettering stays legible.": "Compares a design with the club's brand kit and proposes colourways whose lettering stays legible.",
+  "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.",
+  "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.",
+  "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.",
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Summarises the club's design activity from recorded events and its own records, and what is waiting."
 }

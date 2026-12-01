@@ -57,7 +57,7 @@ import { highest } from '../src/platform/intelligence/data-classes';
 import { AI_READ_MATRIX, DECLARED_KINDS } from '../src/security/ai-read-policy';
 import { AGENT_DOMAINS, AgentManifestError, validateManifest, outputClasses, type AgentLifecycle, type AgentManifest, type ManifestIssueCode } from '../src/platform/agents/manifest';
 import { AgentRegistry } from '../src/platform/agents/registry';
-import { PLATFORM_AGENT_MANIFESTS, platformAgentRegistry } from '../src/platform/agents/catalog';
+import { PLATFORM_AGENT_MANIFESTS, RUNTIME_AGENT_MANIFESTS, DESIGN_AGENT_MANIFESTS, platformAgentRegistry, runtimeAgentRegistry } from '../src/platform/agents/catalog';
 import { invariants, operationsRoomAgent, operationsRoomOverview } from '../src/platform/agents/operations-room.service';
 import agentsRoomRoutes from '../src/routes/agents-room.routes';
 import { SYNTHETIC_LAB_MANIFESTS, validSynthetic } from './fixtures/agents/synthetic-manifests';
@@ -70,18 +70,18 @@ const sorted = (xs: readonly string[]) => [...xs].sort();
 
 // ── 1. The catalog ──────────────────────────────────────────────────────────
 describe('the catalog of the agents the platform runs', () => {
-  const registry = platformAgentRegistry();
+  const registry = runtimeAgentRegistry();
 
   it('registers every manifest, and describes every running agent exactly once', () => {
-    expect(registry.size).toBe(PLATFORM_AGENT_MANIFESTS.length);
+    expect(registry.size).toBe(RUNTIME_AGENT_MANIFESTS.length);
     for (const agent of Object.keys(AGENT_PROFILES)) {
-      expect([agent, PLATFORM_AGENT_MANIFESTS.filter((m) => m.binding?.legacyAgent === agent).length]).toEqual([agent, 1]);
+      expect([agent, RUNTIME_AGENT_MANIFESTS.filter((m) => m.binding?.legacyAgent === agent).length]).toEqual([agent, 1]);
     }
-    for (const m of PLATFORM_AGENT_MANIFESTS) expect([m.id, codes(m)]).toEqual([m.id, []]);
+    for (const m of RUNTIME_AGENT_MANIFESTS) expect([m.id, codes(m)]).toEqual([m.id, []]);
   });
 
   it('gives each agent its egress profile: the same tools and the same data class', () => {
-    for (const m of PLATFORM_AGENT_MANIFESTS) {
+    for (const m of RUNTIME_AGENT_MANIFESTS) {
       const p = (AGENT_PROFILES as Row)[m.binding!.legacyAgent];
       expect([m.id, sorted(m.tools)]).toEqual([m.id, sorted(p.tools)]);
       expect([m.id, highest(m.data.reads)]).toEqual([m.id, p.dataClass]);
@@ -89,20 +89,20 @@ describe('the catalog of the agents the platform runs', () => {
   });
 
   it('gives each agent exactly the record kinds the read policy declares for it', () => {
-    for (const m of PLATFORM_AGENT_MANIFESTS) {
+    for (const m of RUNTIME_AGENT_MANIFESTS) {
       const declared = Object.entries(DECLARED_KINDS).flatMap(([type, list]) => list.filter((d) => d.agent === m.binding!.legacyAgent).map((d) => `${type}:${d.kind}`));
       expect([m.id, sorted(m.outputs.map((o) => `${o.type}:${o.kind}`))]).toEqual([m.id, sorted(declared)]);
     }
   });
 
   it('makes each agent answer to a role that can read everything it writes; the medical agent to medical staff', () => {
-    for (const m of PLATFORM_AGENT_MANIFESTS) {
+    for (const m of RUNTIME_AGENT_MANIFESTS) {
       for (const o of m.outputs) for (const c of outputClasses(m, o)) {
         expect([m.id, o.kind, c, (AI_READ_MATRIX as Row)[m.supervisor][c]]).toEqual([m.id, o.kind, c, 'FULL']);
       }
     }
     expect(registry.forLegacyAgent('MEDICAL')).toMatchObject({ supervisor: 'MEDICAL_STAFF', domain: 'MEDICAL' });
-    expect(PLATFORM_AGENT_MANIFESTS.filter((m) => m.data.reads.includes('RESTRICTED')).map((m) => m.id)).toEqual(['club.medical']);
+    expect(RUNTIME_AGENT_MANIFESTS.filter((m) => m.data.reads.includes('RESTRICTED')).map((m) => m.id)).toEqual(['club.medical']);
   });
 
   it('holds every invariant against what the platform enforces', () => {
@@ -115,7 +115,7 @@ describe('the catalog of the agents the platform runs', () => {
 
   it('(control) an invariant fails when the registry drifts from the egress profile', () => {
     const drifted = new AgentRegistry();
-    for (const m of PLATFORM_AGENT_MANIFESTS) {
+    for (const m of RUNTIME_AGENT_MANIFESTS) {
       drifted.register(m.binding?.legacyAgent === 'TACTICAL' ? { ...m, tools: m.tools.filter((t) => t !== 'changeTacticsLive') } : m);
     }
     expect(invariants(drifted).find((i) => i.id === 'profiles-agree')).toMatchObject({ holds: false, detail: expect.stringContaining('club.tactical') });
@@ -161,15 +161,15 @@ describe('manifest validation', () => {
   });
 
   it('refuses outputs the read policy has not classified, medical outputs without RESTRICTED, and a supervisor who cannot read them', () => {
-    const medical = PLATFORM_AGENT_MANIFESTS.find((m) => m.id === 'club.medical')!;
+    const medical = RUNTIME_AGENT_MANIFESTS.find((m) => m.id === 'club.medical')!;
     expect(codes({ ...medical, outputs: [...medical.outputs, { type: 'alert', kind: 'MADE_UP' }] })).toContain('OUTPUT_UNDECLARED');
     expect(codes({ ...medical, data: { ...medical.data, writes: ['INTERNAL'] } })).toContain('OUTPUT_MEDICAL_UNCLEARED');
-    const finance = PLATFORM_AGENT_MANIFESTS.find((m) => m.id === 'club.finance')!;
+    const finance = RUNTIME_AGENT_MANIFESTS.find((m) => m.id === 'club.finance')!;
     expect(codes({ ...finance, supervisor: 'HEAD_COACH' })).toContain('SUPERVISOR_CANNOT_READ');
   });
 
   it('refuses a binding to an agent the platform does not run, and a running agent outside a club', () => {
-    const tactical = PLATFORM_AGENT_MANIFESTS.find((m) => m.id === 'club.tactical')!;
+    const tactical = RUNTIME_AGENT_MANIFESTS.find((m) => m.id === 'club.tactical')!;
     expect(codes({ ...tactical, binding: { legacyAgent: 'SKYNET' as never } })).toContain('BINDING_UNKNOWN');
     expect(codes({ ...tactical, scope: 'PLATFORM', id: 'platform.tactical', supervisor: 'PLATFORM_OWNER' })).toContain('BINDING_SCOPE');
   });
@@ -179,12 +179,12 @@ describe('manifest validation', () => {
 describe('the registry', () => {
   it('holds agents for every part of the platform, beside the ones that run (synthetic LAB manifests)', () => {
     const r = new AgentRegistry();
-    for (const m of [...PLATFORM_AGENT_MANIFESTS, ...SYNTHETIC_LAB_MANIFESTS]) r.register(m);
-    expect(r.size).toBe(PLATFORM_AGENT_MANIFESTS.length + SYNTHETIC_LAB_MANIFESTS.length);
+    for (const m of [...RUNTIME_AGENT_MANIFESTS, ...SYNTHETIC_LAB_MANIFESTS]) r.register(m);
+    expect(r.size).toBe(RUNTIME_AGENT_MANIFESTS.length + SYNTHETIC_LAB_MANIFESTS.length);
     expect(r.byScope('PLATFORM').map((a) => a.id)).toEqual(['platform.synthetic-registry-auditor']);
     for (const d of ['EDUCATION', 'COMMERCE', 'VISION', 'MEDIA', 'PLATFORM_OPERATIONS'] as const) expect([d, r.byDomain(d).length]).toEqual([d, 1]);
     expect(invariants(r).filter((i) => !i.holds)).toEqual([]);
-    expect(r.digest()).not.toBe(platformAgentRegistry().digest());
+    expect(r.digest()).not.toBe(runtimeAgentRegistry().digest());
   });
 
   it('refuses an invalid manifest with every reason, a duplicate id and a second manifest for one running agent', () => {
@@ -194,8 +194,8 @@ describe('the registry', () => {
     try { r.register(bad); } catch (e) { expect((e as AgentManifestError).issues.map((i) => i.code).sort()).toEqual(['TOOL_PROTECTED', 'VERSION_FORMAT']); }
     r.register(validSynthetic());
     expect(() => r.register(validSynthetic())).toThrow(/ID_DUPLICATE/);
-    r.register(PLATFORM_AGENT_MANIFESTS[0]);
-    expect(() => r.register({ ...PLATFORM_AGENT_MANIFESTS[0], id: 'club.club-manager-two' })).toThrow(/BINDING_DUPLICATE/);
+    r.register(RUNTIME_AGENT_MANIFESTS[0]);
+    expect(() => r.register({ ...RUNTIME_AGENT_MANIFESTS[0], id: 'club.club-manager-two' })).toThrow(/BINDING_DUPLICATE/);
     expect(r.size).toBe(2);
   });
 
@@ -213,7 +213,7 @@ describe('the registry', () => {
   });
 
   it('hashes the same manifests to the same digest in any order, and to a different one when any changes', () => {
-    const all = [...PLATFORM_AGENT_MANIFESTS, ...SYNTHETIC_LAB_MANIFESTS];
+    const all = [...RUNTIME_AGENT_MANIFESTS, ...SYNTHETIC_LAB_MANIFESTS];
     const a = new AgentRegistry(); all.forEach((m) => a.register(m));
     const b = new AgentRegistry(); [...all].reverse().forEach((m) => b.register(m));
     expect(a.digest()).toBe(b.digest());
@@ -243,7 +243,7 @@ describe('the AI Agents Operations Room', () => {
       const res = await request(app()).get('/system/agents');
       expect([who.role, res.status]).toEqual([who.role, 200]);
       expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.body.data.registry.agents).toBe(PLATFORM_AGENT_MANIFESTS.length);
+      expect(res.body.data.registry.agents).toBe(RUNTIME_AGENT_MANIFESTS.length);
       expect(res.body.data.activation).toEqual({ newAgentsActive: 0, labRuntime: 'NOT_PRESENT' });
       expect(res.body.data.invariants.every((i: Row) => i.holds)).toBe(true);
     }
@@ -378,13 +378,13 @@ const registryOf = (manifests: readonly AgentManifest[]) => {
   return r;
 };
 const withLifecycle = (agent: AIAgent, lifecycle: AgentLifecycle) =>
-  PLATFORM_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === agent ? { ...m, lifecycle } : m));
+  RUNTIME_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === agent ? { ...m, lifecycle } : m));
 const job = (agent: string, kind = 'MATCH_REVIEW', input: Row = {}) => ({ agent: agent as AIAgent, kind, input, clubId: 'club-1' });
 
 // ── 7a. derivation ───────────────────────────────────────────────────────────
 describe('runtime profiles come from the registry', () => {
   it('the platform registry gives all ten runtime agents a profile, refuses none and has no failure', () => {
-    const rt = deriveRuntimeProfiles(platformAgentRegistry);
+    const rt = deriveRuntimeProfiles(runtimeAgentRegistry);
     expect(Object.keys(rt.profiles)).toEqual(RUNTIME_AGENTS);
     expect(rt.refused).toEqual({});
     expect(rt.registryFailure).toBeNull();
@@ -394,7 +394,7 @@ describe('runtime profiles come from the registry', () => {
 
   it('each profile is exactly its manifest: the same tools in the same order, and the highest class it reads', () => {
     for (const agent of RUNTIME_AGENTS) {
-      const m = platformAgentRegistry().forLegacyAgent(agent)!;
+      const m = runtimeAgentRegistry().forLegacyAgent(agent)!;
       expect([agent, AGENT_PROFILES[agent]!.tools]).toEqual([agent, m.tools]);
       const order = ['PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'RESTRICTED'];
       const top = [...m.data.reads].sort((a, b) => order.indexOf(b) - order.indexOf(a))[0];
@@ -414,9 +414,9 @@ describe('runtime profiles come from the registry', () => {
   });
 
   it('removing a tool from a manifest removes it from the runtime, and adding one adds it', () => {
-    const fewer = PLATFORM_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === 'TACTICAL' ? { ...m, tools: m.tools.filter((t) => t !== 'changeTacticsLive') } : m));
+    const fewer = RUNTIME_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === 'TACTICAL' ? { ...m, tools: m.tools.filter((t) => t !== 'changeTacticsLive') } : m));
     expect(deriveRuntimeProfiles(() => registryOf(fewer)).profiles.TACTICAL!.tools).not.toContain('changeTacticsLive');
-    const more = PLATFORM_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === 'TRAINING' ? { ...m, tools: [...m.tools, 'sendNotification'] } : m));
+    const more = RUNTIME_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === 'TRAINING' ? { ...m, tools: [...m.tools, 'sendNotification'] } : m));
     expect(deriveRuntimeProfiles(() => registryOf(more)).profiles.TRAINING!.tools).toContain('sendNotification');
   });
 
@@ -431,13 +431,13 @@ describe('runtime profiles come from the registry', () => {
   });
 
   it('a runtime agent with no manifest gets no profile', () => {
-    const rt = deriveRuntimeProfiles(() => registryOf(PLATFORM_AGENT_MANIFESTS.filter((m) => m.binding?.legacyAgent !== 'COMMS')));
+    const rt = deriveRuntimeProfiles(() => registryOf(RUNTIME_AGENT_MANIFESTS.filter((m) => m.binding?.legacyAgent !== 'COMMS')));
     expect(rt.profiles.COMMS).toBeUndefined();
     expect(rt.refused.COMMS).toEqual({ code: 'NOT_REGISTERED', reason: 'The agent COMMS has no manifest in the agent registry' });
   });
 
   it('LAB and DRAFT agents beside the running ones (synthetic manifests) add no runtime profile', () => {
-    const rt = deriveRuntimeProfiles(() => registryOf([...PLATFORM_AGENT_MANIFESTS, ...SYNTHETIC_LAB_MANIFESTS]));
+    const rt = deriveRuntimeProfiles(() => registryOf([...RUNTIME_AGENT_MANIFESTS, ...SYNTHETIC_LAB_MANIFESTS]));
     expect(SYNTHETIC_LAB_MANIFESTS.every((m) => m.lifecycle !== 'RUNNING' && !m.binding)).toBe(true);
     expect(rt.profiles).toEqual(AGENT_PROFILES);
     expect(rt.refused).toEqual({});
@@ -452,7 +452,7 @@ describe('runtime profiles come from the registry', () => {
   });
 
   it('(control) a registry that refuses a manifest is what the catalog would hit: register() throws, deriving does not', () => {
-    const bad = PLATFORM_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === 'COMMS' ? { ...m, tools: [...m.tools, 'deleteData'] } : m));
+    const bad = RUNTIME_AGENT_MANIFESTS.map((m) => (m.binding?.legacyAgent === 'COMMS' ? { ...m, tools: [...m.tools, 'deleteData'] } : m));
     expect(() => registryOf(bad)).toThrow(AgentManifestError);
     expect(deriveRuntimeProfiles(() => registryOf(bad)).registryFailure).toMatch(/club\.comms.*TOOL_PROTECTED/);
   });
@@ -466,7 +466,7 @@ function runtimeWith(registry: () => AgentRegistry) {
   jest.isolateModules(() => {
     jest.doMock('../src/config/database', () => ({ prisma: {}, basePrisma: {} }));
     jest.doMock('../src/utils/logger', () => ({ logger: { error: (msg: string, meta: Row) => errors.push({ msg, meta }), warn: () => undefined, info: () => undefined, debug: () => undefined } }));
-    jest.doMock('../src/platform/agents/catalog', () => ({ ...jest.requireActual('../src/platform/agents/catalog'), platformAgentRegistry: registry }));
+    jest.doMock('../src/platform/agents/catalog', () => ({ ...jest.requireActual('../src/platform/agents/catalog'), runtimeAgentRegistry: registry }));
     mod = require('../src/platform/intelligence/agent-jobs');
   });
   return { mod: mod!, errors };
@@ -494,7 +494,7 @@ describe('jobs for an agent that may not run are refused', () => {
   });
 
   it('a job for an agent with no manifest is refused, and so is one for an agent the platform does not know', () => {
-    const { mod } = runtimeWith(() => registryOf(PLATFORM_AGENT_MANIFESTS.filter((m) => m.binding?.legacyAgent !== 'COMMS')));
+    const { mod } = runtimeWith(() => registryOf(RUNTIME_AGENT_MANIFESTS.filter((m) => m.binding?.legacyAgent !== 'COMMS')));
     expect(mod.authorizeAgentJob(job('COMMS', 'WEEKLY_DIGEST'))).toMatchObject({ allowed: false, registry: 'NOT_REGISTERED', reason: 'The agent COMMS has no manifest in the agent registry', dataClass: 'RESTRICTED' });
     expect(authorizeAgentJob(job('NOT_AN_AGENT'))).toMatchObject({ allowed: false, registry: 'NOT_REGISTERED', reason: 'The agent NOT_AN_AGENT has no manifest in the agent registry', dataClass: 'RESTRICTED' });
   });
@@ -519,7 +519,7 @@ describe('jobs for an agent that may not run are refused', () => {
   });
 
   it('(control) the same loader with the platform registry runs every agent as before', () => {
-    const { mod, errors } = runtimeWith(platformAgentRegistry);
+    const { mod, errors } = runtimeWith(runtimeAgentRegistry);
     expect(mod.AGENT_PROFILES).toEqual(AGENT_PROFILES);
     expect(mod.authorizeAgentJob(job('COMMS', 'WEEKLY_DIGEST'))).toMatchObject({ allowed: true });
     expect(mod.authorizeAgentJob(job('COMMS', 'WEEKLY_DIGEST')).registry).toBeUndefined();
@@ -579,6 +579,29 @@ describe('structure', () => {
       expect(cyclesThrough('a/jobs.ts', dir)).toBe(false);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// ── 6b. The Design Studio's six, beside the recorded ten ─────────────────────
+describe('the Design Studio\'s agents: registered beside the ten, read and report only', () => {
+  it('are six RUNNING manifests in the DESIGN domain, bound to their runtime agents, outside the registry the LAB evidence is bound to', () => {
+    expect(DESIGN_AGENT_MANIFESTS.map((m) => m.binding?.legacyAgent)).toEqual(['DESIGN_INTELLIGENCE', 'DESIGN_BRAND', 'DESIGN_QUALITY', 'DESIGN_MATERIALS', 'DESIGN_PRICING', 'DESIGN_ANALYTICS']);
+    for (const m of DESIGN_AGENT_MANIFESTS) expect([m.id, m.domain, m.lifecycle, m.scope, m.supervisor, m.tools, m.outputs]).toEqual([m.id, 'DESIGN', 'RUNNING', 'CLUB', 'CLUB_ADMIN', ['getClub', 'createReport'], []]);
+    expect(platformAgentRegistry().size).toBe(PLATFORM_AGENT_MANIFESTS.length);
+    expect(runtimeAgentRegistry().size).toBe(PLATFORM_AGENT_MANIFESTS.length + DESIGN_AGENT_MANIFESTS.length);
+    for (const m of DESIGN_AGENT_MANIFESTS) expect(platformAgentRegistry().get(m.id)).toBeFalsy();
+  });
+
+  it('may analyse and never act: every action a job could ask for is refused, whatever its approval', () => {
+    for (const m of DESIGN_AGENT_MANIFESTS) {
+      const agent = m.binding!.legacyAgent;
+      expect([agent, AGENT_PROFILES[agent]]).toEqual([agent, { tools: ['getClub', 'createReport'], dataClass: 'INTERNAL' }]);
+      expect(authorizeAgentJob(job(agent, 'DESIGN.QUALITY', { projectId: 'p' })).allowed).toBe(true);
+      for (const kind of ['PAYMENT_CAPTURE', 'MASS_MESSAGE_PARENTS', 'DELETE_ALL', 'APPROVE_TRANSFER_X']) {
+        const d = authorizeAgentJob(job(agent, kind));
+        expect([agent, kind, d.allowed]).toEqual([agent, kind, false]);
+      }
     }
   });
 });

@@ -46,8 +46,10 @@ export function runtimeSnapshot() {
   let engaged;
   try { engaged = decide(); } finally { releaseKillSwitch(); }
   return {
-    runtimeAgents: Object.keys(AGENT_PROFILES),
-    profiles: plain(AGENT_PROFILES) as Record<string, { tools: string[]; dataClass: string }>,
+    // The ten recorded before the runtime read the registry. The Design Studio's six joined later; they are held to their
+    // own manifests in tests/agents-registry.unit.test.ts (section 6b), not to a baseline recorded without them.
+    runtimeAgents: Object.keys(AGENT_PROFILES).filter((a) => (RUNNING_AGENTS as readonly string[]).includes(a)),
+    profiles: plain(Object.fromEntries(Object.entries(AGENT_PROFILES).filter(([a]) => (RUNNING_AGENTS as readonly string[]).includes(a)))) as Record<string, { tools: string[]; dataClass: string }>,
     actionTools: plain(ACTION_TOOLS),
     identities: Object.fromEntries(RUNNING_AGENTS.map((agent) => [agent, plain(agentIdentity(agent, 'club-1'))])),
     decisions: { killSwitchReleased: released, killSwitchEngaged: engaged },

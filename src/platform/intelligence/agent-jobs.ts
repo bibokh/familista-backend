@@ -43,7 +43,7 @@ import { classifyRisk } from '../../security/ai-approval.service';
 import { AutonomyLevel, authorizeTool, type AgentIdentity, type ToolDecision } from './agents';
 import { currentEnvironment } from '../environment';
 import { highest, type DataClass } from './data-classes';
-import { platformAgentRegistry } from '../agents/catalog';
+import { runtimeAgentRegistry } from '../agents/catalog';
 import type { AgentRegistry } from '../agents/registry';
 import { logger } from '../../utils/logger';
 
@@ -121,7 +121,7 @@ export function deriveRuntimeProfiles(load: () => AgentRegistry): RuntimeProfile
   return Object.freeze({ profiles: Object.freeze(profiles), refused: Object.freeze(refused), registryFailure, digest });
 }
 
-const RUNTIME = deriveRuntimeProfiles(platformAgentRegistry);
+const RUNTIME = deriveRuntimeProfiles(runtimeAgentRegistry);
 if (RUNTIME.registryFailure) {
   logger.error('[agents] the agent registry did not validate; every agent job will be refused', { error: RUNTIME.registryFailure });
 }

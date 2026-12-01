@@ -180,6 +180,8 @@
         api.assist = function (agent, target) { var b = { agent: String(agent || '') }; if (target && target.projectId) b.projectId = String(target.projectId); if (target && target.collectionId) b.collectionId = String(target.collectionId); return call('POST', '/assist', b); };
         api.assistJobs = function () { return call('GET', '/assist'); };
         api.catalogue = function () { return call('GET', '/catalogue'); };
+        api.analytics = function () { return call('GET', '/analytics'); };
+        api.assistJob = function (jobId) { return call('GET', '/assist/' + id(jobId)); };
       }
       // The club's collections (M3b): its designs as one kit, and the order sheet a roster makes of it.
       api.listCollections = function (state) { return call('GET', '/collections?state=' + (state === 'archived' ? 'archived' : 'active')); };

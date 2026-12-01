@@ -230,7 +230,11 @@ describe('the policy', () => {
       'src/controllers/ai-ops.controller.ts', 'src/intel/predictive.service.ts', 'src/intelligence/intelligence.service.ts',
       'src/services/anomaly-detector.service.ts', 'src/services/automation.service.ts', 'src/services/rules-engine.service.ts',
       'src/workers/agent-handlers.ts',
-    ]);
+      // The Design Studio's assistance: the job's kind is assembled by the server from the agent (DESIGN.<NAME>), never
+      // taken from the request, so no declared kind can be written through it.
+      'src/platform/product-design/assist.service.ts',
+    ].sort());
+    expect(read('src/platform/product-design/assist.service.ts')).toContain("kind: `DESIGN.${agent.slice('DESIGN_'.length)}`");
   });
 
   it('classifies every coaching-recommendation kind, and only INJURY_RISK as medical', () => {

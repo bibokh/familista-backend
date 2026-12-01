@@ -115,7 +115,19 @@ export const PLATFORM_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze(
     outputs: [],
     binding: { legacyAgent: 'BIG_DATA' },
   }),
-  // ── The Design Studio's agents ─────────────────────────────────────────────
+
+]);
+
+let cached: AgentRegistry | null = null;
+
+/** The platform's registry, built once from the catalog. A manifest that does not validate stops it here. */
+/**
+ * The Design Studio's six agents (DESIGN_* in the AIAgent enum). They are registered beside the platform's ten, not
+ * among them: the LAB orchestrator's evidence and the Owner's approved publications are bound, digest for digest, to
+ * the registry of the ten (platformAgentRegistry), and a published execution must replay exactly as it was approved.
+ * The runtime, the Operations Room and the Neural Digital Twin read every agent (runtimeAgentRegistry).
+ */
+export const DESIGN_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
   // Deterministic analysis of the club's own designs, collections and the platform catalogue
   // (workers/design-agent-handlers.ts). Their only tool beyond reading is a report; none may order, pay, message
   // or contact a supplier, and every finding waits for a person.
@@ -157,13 +169,23 @@ export const PLATFORM_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze(
   }),
 ]);
 
-let cached: AgentRegistry | null = null;
+/** Every agent the platform runs, in one validated registry: the ten, then the Design Studio's six. */
+export const RUNTIME_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([...PLATFORM_AGENT_MANIFESTS, ...DESIGN_AGENT_MANIFESTS]);
 
-/** The platform's registry, built once from the catalog. A manifest that does not validate stops it here. */
 export function platformAgentRegistry(): AgentRegistry {
   if (cached) return cached;
   const r = new AgentRegistry();
   for (const m of PLATFORM_AGENT_MANIFESTS) r.register(m);
   cached = r;
+  return r;
+}
+
+let runtimeCached: AgentRegistry | null = null;
+/** The registry the agent runtime enforces and the Operations Room shows: every RUNNING manifest. */
+export function runtimeAgentRegistry(): AgentRegistry {
+  if (runtimeCached) return runtimeCached;
+  const r = new AgentRegistry();
+  for (const m of RUNTIME_AGENT_MANIFESTS) r.register(m);
+  runtimeCached = r;
   return r;
 }

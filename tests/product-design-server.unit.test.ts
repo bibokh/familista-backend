@@ -77,10 +77,13 @@ describe('what it may call', () => {
     expect(calls[1].init.headers['Content-Type']).toBeUndefined();
   });
 
+  // Design System Control's routes (public/design-system/product.js), not the studio room's.
+  const DSC_ROUTES = ['GET /overview', 'GET /analytics', 'GET /catalogue/materials', 'GET /catalogue/products', 'GET /workspaces', 'GET /workspaces/:kind/:id',
+    'PUT /catalogue/materials/:key', 'PUT /catalogue/products/:templateKey', 'PUT /rollout-defaults/:key', 'PUT /workspaces/:kind/:id/overrides/:templateKey'];
   it('every path it calls is a route the server has, with the verb the server has', async () => {
     // GET /overview is Design System Control's (public/design-system/product.js), not the studio room's.
     expect(fs.readFileSync(path.join(ROOT, 'public/design-system/product.js'), 'utf8')).toContain("K.api('/system/product-design/overview')");
-    const served = [...ROUTES.matchAll(/router\.(get|post|put)\('([^']+)'/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`).filter((r) => r !== 'GET /overview').sort();
+    const served = [...ROUTES.matchAll(/router\.(get|post|put)\('([^']+)'/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`).filter((r) => !DSC_ROUTES.includes(r)).sort();
     const { P, calls } = load();
     const id = '11111111-1111-4111-8111-111111111111';
     await P.api.listProjects('active'); await P.api.createProject({}, 'EDITOR'); await P.api.openProject(id);
@@ -135,6 +138,8 @@ describe('in a club (M2): the club’s own routes, and a record of its own', () 
     await C.api.listRosters('active'); await C.api.createRoster('First team', []); await C.api.openRoster(id);
     await C.api.saveRoster(id, 3, 'First team', []); await C.api.archiveRoster(id); await C.api.unarchiveRoster(id);
     await C.api.deleteRoster(id); await C.api.squadNames();
+    // The Design Studio's agents, the club's catalogue and its analytics.
+    await C.api.assist('DESIGN_QUALITY', { projectId: id }); await C.api.assistJobs(); await C.api.assistJob(id); await C.api.catalogue(); await C.api.analytics();
     // P1: a club administrator erases a person's name (previewed unless confirmed).
     await C.api.erasePerson('A Name', false);
     // M3b: the collections and their order sheet, every route of them.
@@ -154,7 +159,7 @@ describe('in a club (M2): the club’s own routes, and a record of its own', () 
     await C.api.techPack(id, 'json'); await C.api.techPack(id, 'csv'); await C.api.proExport(id); await C.api.gettingStarted();
     expect(calls.find((c) => c.url.endsWith('format=csv'))?.init.headers.Accept).toBe('text/csv');
     expect(calls.every((c) => c.url.startsWith('/api/v1/club-design/'))).toBe(true);
-    const used = calls.map((c) => `${c.init.method} ${c.url.replace('/api/v1/club-design', '').replace(/\?.*$/, '').replace(`/assets/${id}`, '/assets/:assetId').replace(`/rosters/${id}`, '/rosters/:rosterId').replace(`/collections/${id}`, '/collections/:collectionId').replace(`/requests/${id}/quotes/${id}`, '/requests/:requestId/quotes/:quoteId').replace(`/requests/${id}`, '/requests/:requestId').replace(`/comments/${cid}`, '/comments/:commentId').replace(`/invoices/${cid}`, '/invoices/:invoiceId').replace(id, ':id').replace(/\/revisions\/2\//, '/revisions/:number/').replace(/\/revisions\/3$/, '/revisions/:number')}`).sort();
+    const used = calls.map((c) => `${c.init.method} ${c.url.replace('/api/v1/club-design', '').replace(/\?.*$/, '').replace(`/assets/${id}`, '/assets/:assetId').replace(`/rosters/${id}`, '/rosters/:rosterId').replace(`/collections/${id}`, '/collections/:collectionId').replace(`/requests/${id}/quotes/${id}`, '/requests/:requestId/quotes/:quoteId').replace(`/requests/${id}`, '/requests/:requestId').replace(`/comments/${cid}`, '/comments/:commentId').replace(`/invoices/${cid}`, '/invoices/:invoiceId').replace(/\/assist\/[0-9a-f-]{36}$/, '/assist/:jobId').replace(id, ':id').replace(/\/revisions\/2\//, '/revisions/:number/').replace(/\/revisions\/3$/, '/revisions/:number')}`).sort();
     expect([...new Set(used)].sort()).toEqual(served);
     expect(calls.some((c) => c.url.includes('club-1') || String(c.init.body || '').includes('club-1'))).toBe(false);
     expect(calls[0].init.headers).toMatchObject({ Authorization: 'Bearer tkn' });

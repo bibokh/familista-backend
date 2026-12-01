@@ -46,6 +46,10 @@ describe('Design System Control: the Product Design Studio section', () => {
     expect(code).not.toMatch(/\beval\(|new Function\(|document\.write|style=|onclick=|localStorage\.setItem|sessionStorage/);
   });
 
+  it('writes each attribute once: a submit button is not also a plain button', () => {
+    expect(code).toContain("'<button class=\"ds-btn ps-act\"' + (submit ? '' : ' type=\"button\"')");
+  });
+
   it('marks a club’s name as data, escapes every value, and redraws one row when a release changes', () => {
     expect(code).toContain('<span data-user-content>\' + esc(c.name) + \'</span>');
     expect(code).toMatch(/row\.parentNode\.replaceChild\(tmp\.firstChild, row\)/);

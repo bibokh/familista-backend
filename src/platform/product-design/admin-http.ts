@@ -41,6 +41,7 @@ const Text = (max: number) => z.string().trim().min(1).max(max);
 const Minor = z.number().int().min(0).max(100_000_000);
 const Currency = z.string().regex(/^[A-Z]{3}$/);
 const Size = z.string().min(1).max(8);
+const Uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
 const MaterialBody = z.object({
   name: Text(80), category: z.enum(MATERIAL_CATEGORIES), composition: z.string().trim().max(160).nullable().optional(),
@@ -57,7 +58,7 @@ const OverrideBody = z.object({ enabled: z.boolean().nullable().optional(), mate
 const WorkspaceKind = z.enum(['club', 'creator']);
 const ListQuery = z.object({ kind: WorkspaceKind.default('club'), q: z.string().trim().max(80).optional(), offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   limit: z.coerce.number().int().min(1).max(100).default(50) });
-const AssistBody = z.object({ agent: z.string().regex(/^DESIGN_[A-Z]+$/), projectId: z.string().uuid().optional(), collectionId: z.string().uuid().optional() }).strict();
+const AssistBody = z.object({ agent: z.string().regex(/^DESIGN_[A-Z]+$/), projectId: Uuid.optional(), collectionId: Uuid.optional() }).strict();
 
 function workspaceOf(kind: string, id: string): Workspace {
   return WorkspaceKind.parse(kind) === 'club' ? { kind: 'CLUB', clubId: Id.parse(id) } : { kind: 'PERSONAL', creatorId: Id.parse(id) };
@@ -138,4 +139,4 @@ export const clubAssist = handler(async (req, res) => {
   res.status(201).json({ success: true, data: { job: await requestAssist(clubOf(req), b.agent, { projectId: b.projectId, collectionId: b.collectionId }) } });
 });
 export const clubAssistJobs = handler(async (req, res) => ok(res, await listJobs(clubOf(req).clubId)));
-export const clubAssistJob = handler(async (req, res) => ok(res, { job: await readJob(clubOf(req).clubId, z.string().uuid().parse(req.params.jobId)) }));
+export const clubAssistJob = handler(async (req, res) => ok(res, { job: await readJob(clubOf(req).clubId, Uuid.parse(req.params.jobId)) }));

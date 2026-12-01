@@ -1050,12 +1050,13 @@ describe('the rest of the fabric is unchanged', () => {
     const { fabricEvents, fabricSources } = require('../src/fabric') as typeof import('../src/fabric');
     const all = fabricEvents().filter((e) => !e.type.startsWith('futurething'));
     const sources = fabricSources().filter((s) => s.id !== 'future-domain');
-    expect(sources).toHaveLength(11);
+    // Eleven, then the Design Studio's (fabric/producers/design.producer.ts) with its seven produced types.
+    expect(sources).toHaveLength(12);
     // 177 + the twelve `security.*` names Cyber Defense declares (Step 2): five
     // have a collector since Step 4, the shadow lockout a sixth (Step 5), and
     // the refused second-step code at sign-in a seventh (Step 7).
-    expect(all).toHaveLength(189);
-    expect(all.filter((e) => e.produced)).toHaveLength(138);
+    expect(all).toHaveLength(196);
+    expect(all.filter((e) => e.produced)).toHaveLength(145);
     expect(all.filter((e) => !e.produced)).toHaveLength(51);
   });
 

@@ -121,7 +121,11 @@
     return '<button class="ds-btn ps-go" type="button" data-ps-go="' + act + '"' + (tab ? ' data-ps-tab-go="' + tab + '"' : '') + '>'
       + esc(T(label)) + ' <span class="fam-dir-ic" aria-hidden="true">→</span></button>';
   }
-  function act(label, a, extra) { return '<button class="ds-btn ps-act" type="button" data-ps-act="' + a + '"' + (extra || '') + '>' + esc(T(label)) + '</button>'; }
+  /** A button; a submit button when `extra` says type="submit" (an attribute written twice keeps its first value). */
+  function act(label, a, extra) {
+    var submit = /type="submit"/.test(extra || '');
+    return '<button class="ds-btn ps-act"' + (submit ? '' : ' type="button"') + ' data-ps-act="' + a + '"' + (extra || '') + '>' + esc(T(label)) + '</button>';
+  }
   function external(key) {
     var w = EXTERNAL[key];
     return '<div class="ps-nb">' + K.chip('warn', T('Externally dependent'), '', 'ds-chip--sm')

@@ -29,7 +29,7 @@ import * as path from 'path';
 import { createHash } from 'crypto';
 import * as ts from 'typescript';
 import { SYSTEM_MODULES } from '../system-modules';
-import { PLATFORM_AGENT_MANIFESTS } from '../agents/catalog';
+import { RUNTIME_AGENT_MANIFESTS } from '../agents/catalog';
 import { TOOLS } from '../intelligence/agents';
 import {
   TWIN_SCHEMA_VERSION, twinExposureProblems, twinGraphProblems,
@@ -363,7 +363,7 @@ export function composeTwin(root: string): TwinGraph {
   // ── agents: the registry, and the tools each one is allowed ────────────────
   const toolsFileNode = nodeOfFile(TWIN_PATHS.tools);
   const toolKeys = new Set(TOOLS.map((t) => t.key));
-  for (const a of PLATFORM_AGENT_MANIFESTS) {
+  for (const a of RUNTIME_AGENT_MANIFESTS) {
     const maturity: Maturity = a.lifecycle === 'RUNNING' ? 'IMPLEMENTED' : a.lifecycle === 'DRAFT' ? 'PLANNED' : 'PARTIAL';
     addNode({
       id: 'agent:' + a.id, kind: 'agent', label: a.title, parent: 'system:ai', maturity, summary: a.purpose,

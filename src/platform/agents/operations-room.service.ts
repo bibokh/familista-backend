@@ -17,7 +17,7 @@ import { AGENT_PROFILES, RUNTIME_AGENTS } from '../intelligence/agent-jobs';
 import { highest, type DataClass } from '../intelligence/data-classes';
 import { currentEnvironment, type FamilistaEnvironment } from '../environment';
 import { AI_READ_MATRIX, DECLARED_KINDS, type AIRecordClass } from '../../security/ai-read-policy';
-import { platformAgentRegistry } from './catalog';
+import { runtimeAgentRegistry } from './catalog';
 import { AGENT_DOMAINS, outputClasses, validateManifest, type AgentDomain, type AgentLifecycle, type AgentScope, type ManifestIssue } from './manifest';
 import type { AgentRegistry, RegisteredAgent } from './registry';
 
@@ -103,7 +103,7 @@ export function invariants(registry: AgentRegistry): Invariant[] {
   ];
 }
 
-export function operationsRoomOverview(registry: AgentRegistry = platformAgentRegistry()): OperationsRoomOverview {
+export function operationsRoomOverview(registry: AgentRegistry = runtimeAgentRegistry()): OperationsRoomOverview {
   const agents = registry.list();
   return {
     environment: currentEnvironment(),
@@ -122,7 +122,7 @@ export function operationsRoomOverview(registry: AgentRegistry = platformAgentRe
 }
 
 /** One agent in full, or null for an id the registry does not hold. */
-export function operationsRoomAgent(id: string, registry: AgentRegistry = platformAgentRegistry()): AgentDetail | null {
+export function operationsRoomAgent(id: string, registry: AgentRegistry = runtimeAgentRegistry()): AgentDetail | null {
   const a = registry.get(id);
   if (!a) return null;
   return {

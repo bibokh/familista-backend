@@ -1219,7 +1219,8 @@ describe('the catalogue, the lanes and the board', () => {
     const t = pulseTopology();
     expect(t.sources).toEqual([
       'Clubs', 'Users', 'Players', 'Training', 'Matches', 'Transfers',
-      'Coach Market', 'Medical', 'Media', 'AI', 'System',
+      // The Design Studio's lane joined later, with its own producer (fabric/producers/design.producer.ts).
+      'Coach Market', 'Medical', 'Media', 'Design Studio', 'AI', 'System',
     ]);
   });
 });

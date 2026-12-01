@@ -97,3 +97,9 @@
 .ps-bar meter { width: 100%; min-width: 80px; height: 10px; }
 .ps-table--days td:first-child { width: 14ch; }
 .ps-table--days td:last-child { width: 10ch; }
+.ps-p bdi { white-space: nowrap; }
+/* A count is not a result: the day's bar is neutral, never the green that means "ok". */
+.ps-bar meter { -webkit-appearance: none; appearance: none; background: var(--fam-surface-tile); border-radius: var(--fam-radius-full); border: 0; }
+.ps-bar meter::-webkit-meter-bar { background: var(--fam-surface-tile); border: 0; border-radius: var(--fam-radius-full); }
+.ps-bar meter::-webkit-meter-optimum-value, .ps-bar meter::-webkit-meter-suboptimum-value, .ps-bar meter::-webkit-meter-even-less-good-value { background: var(--fam-text-secondary); border-radius: var(--fam-radius-full); }
+.ps-bar meter::-moz-meter-bar { background: var(--fam-text-secondary); border-radius: var(--fam-radius-full); }

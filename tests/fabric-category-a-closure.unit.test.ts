@@ -584,7 +584,8 @@ describe('the catalogue after the closure', () => {
     const { pulseTopology } = require('../src/fabric') as typeof import('../src/fabric');
     expect(pulseTopology().sources).toEqual([
       'Clubs', 'Users', 'Players', 'Training', 'Matches', 'Transfers',
-      'Coach Market', 'Medical', 'Media', 'AI', 'System',
+      // The Design Studio's lane joined later, with its own producer (fabric/producers/design.producer.ts).
+      'Coach Market', 'Medical', 'Media', 'Design Studio', 'AI', 'System',
     ]);
   });
 
