@@ -214,6 +214,8 @@
 
 <!-- MAIN APP -->
 <div class="app" id="main-app" style="display:none;">
+  <!-- First stop for a keyboard user inside the app: past the sidebar and the top bar to the page itself. -->
+  <a class="fam-skip-link" href="#pages-container">Skip to main content</a>
 
   <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
@@ -367,7 +369,7 @@
       </div>
     </header>
 
-    <div class="content" id="pages-container">
+    <div class="content" id="pages-container" tabindex="-1">
       <!-- Pages rendered by JS -->
     </div>
   </div>

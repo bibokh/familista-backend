@@ -19036,3 +19036,28 @@ body.club-theme #login-screen .set-mfa-form{ max-width:100%; }
   .ot-drawer{ width:100vw; }
   .ot-filters{ grid-template-columns:1fr 1fr; }
 }
+
+/* ── Skip link: the first stop for a keyboard user inside the app (WCAG 2.4.1), visible only when focused. It uses
+   this stylesheet's own variables; the Design Core tokens belong to Design System Control alone. ── */
+.fam-skip-link{
+  position:absolute; inset-block-start:8px; inset-inline-start:8px; z-index:100000;
+  padding:8px 12px; border-radius:var(--radius); border:1px solid var(--bd-3); background:var(--card-2); box-shadow:var(--shadow);
+  color:var(--tx); font-size:14px; font-weight:600; text-decoration:none;
+  opacity:0; transform:translateY(calc(-100% - 12px)); pointer-events:none;
+  transition:opacity .15s ease-out, transform .15s ease-out;
+}
+.fam-skip-link:focus,
+.fam-skip-link:focus-visible{ opacity:1; transform:none; pointer-events:auto; outline:2px solid var(--green); outline-offset:2px; }
+body.club-theme .fam-skip-link:focus,
+body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
+/* The skip link's target is a region, not a control: it takes focus so reading starts there, and draws no ring. */
+#pages-container:focus, main[tabindex="-1"]:focus{ outline:none; }
+
+/* ── Reduced motion, everywhere in the app: the Design Core's duration tokens already go to 0ms; this also stops the
+   transitions and animations written with literal durations. Nothing changes for anyone who has not asked for it. ── */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration:0.01ms !important; animation-iteration-count:1 !important;
+    transition-duration:0.01ms !important; scroll-behavior:auto !important;
+  }
+}
