@@ -17,7 +17,7 @@ What the reference asks for, and how it is read here:
 | --- | --- | --- |
 | A real 3D pitch in a lit stadium, players standing on it, tactical arrows and a hatched pressing zone | the Tactical 3D Stage (§4) | built and in the Squad simulation |
 | 3D / 2D switch and fullscreen at the pitch's top corner | the stage's dock | the pitch is data and is not mirrored in Arabic, so the dock stays at the pitch's top right, as in the (Arabic) reference |
-| Violet for the selected tab or control | `--purple` (app.css) on `aria-pressed` controls of the stage | violet is not yet a platform-wide accent — see decision D1 |
+| Violet for the selected tab or control | `--sel-a` / `--sel-b` (app.css): every selected or on state outside the competition screens | D1 approved; 45 rules moved so far (W10) |
 | Player card with photo, rating ring, passes, distance, heat map | **not built** | needs real per-player match data; the platform must not invent a rating, a heat map or a distance (CLAUDE.md: no placeholder numbers) |
 | "AI Tactical Brain" quick analysis and recommendations | existing engine (`_sqSimBrain`, `public/app.js`) | already computes these from the formation model; not yet restyled to the reference |
 | Bottom row: 3D motion analysis, physical data, radar, trend, staff | **not built** | each needs measured data (wearables, video tracking) the platform does not hold for most clubs |
@@ -56,15 +56,18 @@ What the reference asks for, and how it is read here:
 | Infrastructure City, Agents Room, Architecture View, Cyber Defense, Data Vault, System (Owner) | `public/infrastructure-city/` … | DOM/SVG | pending (W7) |
 | Formation / lineup boards, Match Centre, Video Intelligence | `public/app.js` | DOM/SVG/video | pending (W6) |
 
-## 5 · Decisions waiting for the owner
+## 5 · Owner decisions (2026-12-02)
 
-- **D1 — platform accent.** The reference's violet active state is used inside the tactical stage only (`--purple`).
-  Making violet the platform-wide accent would change CLAUDE.md's rule that amber is the competition's accent. Not done.
-- **D2 — Design Core adoption.** Admitting club-facing components to the `--fam-*` namespace is a governance change to
-  `tools/tokens/scripts/verify.mjs`. The stage uses `app.css` variables instead, so it needs no decision to ship.
-- **D3 — realistic player models.** The stage draws stylised figures (capsule body, team colour, number). Realistic
-  rigged players need licensed assets and a per-player identity pipeline; the drill engine's CesiumMan (CC-BY 4.0) is a
-  walking test figure, not a footballer.
+- **D1 — visual identity: approved.** Blue and violet are the primary identity; amber stays where it carries
+  competition meaning. Implemented as official `app.css` variables (`--sel-a`, `--sel-b`, `--sel-tx`, `--sel-ink`,
+  `--sel-ink-2`), inventoried in `tools/tokens/legacy-map.json` as `no-canonical-role`: a canonical selected-state role
+  in the Design Core is the Owner's to add in Design System Control.
+- **D2 — governance: approved as proposed.** Club-facing components consume shared variables through the established
+  public interface (`app.css`); the `--fam-*` consumer list is unchanged; global governance stays Owner-only.
+- **D3 — player realism: approved.** Stylised capsules are not the acceptance target. Done so far: an original
+  procedural footballer (W1). Next: rigged, animated figures from original or properly licensed assets.
+- **D4 — CSP: resolve without weakening the policy.** W11.
+- **D5 — performance: optimise the existing renderers; keep software-rendering results apart from GPU results.** §8.
 
 ## 6 · Workstreams
 
@@ -74,12 +77,15 @@ What the reference asks for, and how it is read here:
 | W2 | Squad simulation on the 3D stage (2D/3D switch, presets, fullscreen, scene sync, persistence) | **done** | W1 |
 | W3 | Design System Control governs 3D standards | **partial** | W1, D2 |
 | W4 | Shared floating, movable, resizable glass panels with saved layouts | pending | — |
-| W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | pending | W1 |
+| W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | pending | W1, real data |
 | W7 | Owner environments in 3D, bound to registered entities | pending | W1 |
 | W8 | Design Studio fabric, lighting presets, version comparison | pending | — |
 | W9 | Visual regression with pixel baselines | **partial** | W1 |
-| W10 | Platform-wide visual identity to the reference | blocked | D1 |
+| W10 | Platform-wide visual identity to the reference | **partial** | D1 |
+| W11 | Inline styles without CSP violations, then style-src-attr enforced | **partial** | D4 |
+| W12 | Player realism (D3) | **partial** | W1 |
+| W13 | Page transitions | **partial** | — |
 
 ### W1 · Tactical 3D Stage — done
 
@@ -124,6 +130,52 @@ Squad simulation in English, Arabic and German, desktop and phone, and records a
 baselines that fail on drift (the screenshots are deterministic — adaptive resolution is pinned for them — but no
 image is compared yet).
 
+### W5 · Training 3D — partial
+
+Done: `public/de3d.js` reads `FamTactical3D.standards` (one table for every 3D view): render on demand (a paused drill
+stops drawing once its last change settles, and draws again on a camera change), shaders compiled before idling, a
+per-tier pixel-ratio cap, adaptive resolution while playing, context loss pausing rendering until restore. Measured on
+the compiled app with a real timeline drill ('transition', WebGL): frames 25 while playing; 44 → 44 over 1.5 s paused;
+50 after a camera change. Pending: the stadium, kits and footballers of the tactical stage in the drill scene (its
+walkers are still the CesiumMan test figure).
+
+### W10 · Global identity — partial
+
+Done: 45 selected / on rules outside the competition screens moved from amber (17) and green (28) to the blue-violet
+identity (Squad, Training, simulation, drills, scouting, transfers, coaches, settings, modals, the language switch),
+and the active Club Workspace sidebar item is the reference's blue-violet pill. Kept on purpose: amber on competition
+screens, green where it means good or enforced, the Transfers favourite star and workspace toggle (gold theme). Raw
+colours in `app.css` 7128 → 7060. Pending: the club chrome (logo tile, workspace label, header accent) and the Owner
+trace toggle, still green.
+
+### W11 · CSP — partial (the 312 resolved)
+
+Production's policy (`style-src 'self'`, unchanged) blocks every `style="…"` attribute; an existing rescue in `app.js`
+re-applies them through the CSSOM. So pages rendered as authored, but every load logged hundreds of violations and the
+rescue applied any style attribute at all. Now markup carries `data-fs="…"`, applied by the same rescue without a
+violation: converted at the source (index.html 158, the Squad simulation, the sidebar, System 14, Vision 99) and at the
+choke points pages enter by (`_famInlineToData`: boot render, lazy mount, tactics board, lineup, academy portal,
+Training desk, drill library and player). The rescue's own blocking probe, itself a violation, is gone.
+
+Measured on the compiled app under the production CSP: the Squad simulation page **313 → 0**; first load of club home,
+squad, training, academy, transfers, league, video intelligence, match centre and of the Owner rooms (home, design
+system, agents, infrastructure city, algorithms, neural twin, system, vision, product design) **0**; opening and playing
+a drill **100 → 0**. Ratchet: `inlineStyleAttrs` in `scripts/ui-quality-audit.js`, 6095 → 5809, may only fall. When
+it reaches 0 the raw-attribute rescue is removed and `style-src-attr` is enforced for real; until then a style
+attribute injected into markup would still be applied, exactly as before this work.
+
+### W12 · Player realism — partial
+
+Done: an original footballer built in the engine from primitives (head and hair, shirt and sleeves, forearms, shorts,
+legs, socks, boots), vertex-coloured into one mesh per kit, goalkeepers in their own kit, facing the goal they attack in
+a three-quarter stance; every player is an instance (one draw call per kit instead of two per player). Pending: a rig,
+running and passing animations, per-player kit numbers on the shirt.
+
+### W13 · Page transitions — partial
+
+Every page switch already enters with a 200 ms fade-and-rise; it now turns off under reduced motion. Pending: panel
+and workspace transitions sharing one motion token set.
+
 ## 7 · Acceptance criteria (per module)
 
 A module is done when each applies and is evidenced: visual match to the reference where the data exists; real
@@ -152,8 +204,10 @@ simulation's existing inline `style=""` markup in `app.js`. The stage and Babylo
 
 ## 9 · Deployment status
 
-Not merged, not deployed. Branch `claude/peaceful-allen-57rti9`. Merge and deployment wait for the owner's approval
-(CLAUDE.md).
+- #182 (W1, W2): approved by the Owner for merge and deployment on 2026-12-02; merges when CI is green, deploys through
+  the `deploy` workflow after CI on `main`. Its first CI run failed four Design Studio timing checks because the proof
+  harness had been switched to forced SwiftShader; reverted (opt-in `PROOF_SWIFTSHADER=1`), CI re-running.
+- W5, W10, W11, W12, W13: follow-up branch, after #182 merges.
 
 ## 10 · Known limitations
 
@@ -162,14 +216,18 @@ Not merged, not deployed. Branch `claude/peaceful-allen-57rti9`. Merge and deplo
 - In the first, video-recorded desktop context of P36 a 2 px focus-coloured edge appears around the canvas although no
   element matches `:focus-visible`; it does not appear in any other context or in a reproduction. Unexplained; the
   reference screenshots are taken from a clean context.
-- The simulation's existing inline styles produce CSP `style-src-attr` reports (pre-existing, §8).
+- 5809 `style="…"` attributes remain in source (W11); pages convert them at their choke points, so first loads report
+  nothing, but a re-render path not yet routed through `_famInlineToData` can still report.
 - Touch on the canvas captures gestures (`touch-action: none`); on a phone, the page scrolls from outside the pitch.
 
 ## 11 · Next, in order
 
-1. W5 — the drill engine on the shared standards (the largest existing 3D surface after the simulation).
-2. W4 — one movable, resizable, persistent glass panel shared by the simulation's Brain / Decisions / Prediction
-   panels and the squad command windows.
-3. W6 — Match Centre: event positions on the stage, labelled; tracking only where it is recorded.
-4. W9 — pixel baselines for the P36 screenshots.
-5. D1 / D2 with the owner, then W10.
+1. W5 — the tactical stage's stadium, kits and footballers inside the drill scene.
+2. W11 — route the remaining re-render paths through `_famInlineToData`, then migrate templates at the source until
+   `inlineStyleAttrs` is 0 and the raw rescue can go.
+3. W12 — rigged, animated figures.
+4. W4 — the Training desktop window manager (drag, minimise, snap, persist) promoted to the shared glass workspace for
+   the simulation's panels and the squad command windows.
+5. W6 — Match Centre: event positions on the stage, labelled; tracking only where it is recorded.
+6. W7 — Owner rooms in 3D, bound to registered entities.
+7. W9 — pixel baselines (needs one pinned Chrome build: software rendering differs between builds).
