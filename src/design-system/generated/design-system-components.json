@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "66223ff7bc846a252fddb09b893b3dc727ebfc8f87b6fd578350255dba4368e2",
+   "sha256": "17f6b71eb84be4bf0e07a0e3251df6abaa02cd6b2d1bfdcd2740d5ee247a9950",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1920,7 +1920,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":65,"sha256":"a1ca383911d3d2284875e071486136694dbbc8785ccb96306b5dbb31645b94e5","bytes":9522}],
+    "css": [{"file":"public/app.css","rules":65,"sha256":"d4719163a8e876b7730ccc483af86223ca35dbb3cab67b79db33aaa205e7378b","bytes":9641}],
     "presence": []
    },
    "styling": {
@@ -1929,8 +1929,8 @@
     "rules": 65,
     "states": [".active",":focus-visible",":hover"],
     "mediaQueries": ["@media (max-width: 1023px)","@media (max-width: 768px)","@media (pointer: coarse)"],
-    "customProperties": ["--b-default","--b-subtle","--bd","--bg-3","--bg-elevated","--card","--fos-glass-bd","--fos-primary","--fos-secondary","--gold-400","--gold-glow","--green","--green-bd","--green-bg","--green-l","--mono","--nav-w","--pitch-400","--pitch-500","--r-md","--radius","--red","--red-bg","--royal-500","--sh-3","--sp-2","--sp-3","--sp-4","--sp-5","--t-primary","--t-secondary","--t-tertiary","--topbar-h","--trans","--tx","--tx-2","--tx-3"],
-    "customPropertiesTotal": 37,
+    "customProperties": ["--b-default","--b-subtle","--bd","--bg-3","--bg-elevated","--card","--fos-glass-bd","--fos-primary","--fos-secondary","--gold-400","--gold-glow","--green","--green-bd","--green-bg","--green-l","--mono","--nav-w","--pitch-400","--pitch-500","--r-md","--radius","--red","--red-bg","--royal-500","--sel-a","--sel-b","--sel-ink","--sh-3","--sp-2","--sp-3","--sp-4","--sp-5","--t-primary","--t-secondary","--t-tertiary","--topbar-h","--trans","--tx","--tx-2","--tx-3"],
+    "customPropertiesTotal": 40,
     "focusVisible": true,
     "rtl": true,
     "reducedMotion": false
