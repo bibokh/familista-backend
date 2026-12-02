@@ -52,6 +52,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const REGIONS = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/design-studio/reference-regions.json'), 'utf8'));
 const REFERENCE = path.join(ROOT, 'docs/design-studio', REGIONS.reference);
+// PROOF_ONLY=P36 runs only the Tactical 3D Stage in the Squad simulation (tactical-3d-app-proof.cjs),
 // PROOF_ONLY=P16 runs only the DS-1c 3D sections (P16), PROOF_ONLY=P17 only the catalogue (M1), PROOF_ONLY=P18 only the Club Design
 // Studio (M2), PROOF_ONLY=P19 only the Team panel (M3), PROOF_ONLY=P20 only manufacturing (M4), PROOF_ONLY=P21 only a design's
 // review (M7b), PROOF_ONLY=P22 only a collection's presentation sheet (M7b-2),
@@ -147,7 +148,7 @@ const budget = (name, values, ok, detail) => {
   const server = http.createServer(app);
   await new Promise((ok) => server.listen(47934, '127.0.0.1', ok));
   const BASE = 'http://127.0.0.1:47934';
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const TOKENS = { owner: signToken('access', { sub: OWNER.id, role: OWNER.role }, { expiresIn: '60m' }), coach: signToken('access', { sub: COACH.id, role: COACH.role }, { expiresIn: '60m' }),
     clubAdmin: signToken('access', { sub: CLUB_ADMIN.id, role: CLUB_ADMIN.role }, { expiresIn: '60m' }), otherAdmin: signToken('access', { sub: OTHER_ADMIN.id, role: OTHER_ADMIN.role }, { expiresIn: '60m' }),
     clubManager: signToken('access', { sub: CLUB_MANAGER.id, role: CLUB_MANAGER.role }, { expiresIn: '60m' }) };
@@ -198,6 +199,7 @@ const budget = (name, values, ok, detail) => {
   async function proofUiAudit() { await require('./ui-quality-audit-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofDialog() { await require('./ui-dialog-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofTouch() { await require('./ui-touch-proof.cjs')({ open, check, fail, OUT, ROOT }); }
+  async function proofTactical3d() { await require('./tactical-3d-app-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofFocus() { await require('./ui-focus-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
@@ -754,6 +756,7 @@ const budget = (name, values, ok, detail) => {
     if (want('P33')) await proofDialog();
     if (want('P34')) await proofFocus();
   if (want('P35')) await proofTouch();
+    if (want('P36')) await proofTactical3d();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {

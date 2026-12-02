@@ -616,6 +616,26 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           test "$((met + over))" -eq 6
 
+      # P36: the Tactical 3D Stage (public/tactical-3d/) on its own, in this runner's Chrome with software WebGL: rendering,
+      # mouse, touch and keyboard input, picking, presets, context loss and restore, dispose, reduced motion, RTL and the
+      # no-WebGL fallback. No database. Its in-app half (Squad → Simulation) runs inside the Design Studio proof above.
+      # Functional checks gate, with a floor; its three timing budgets are report-only, as above.
+      - name: Tactical 3D Stage browser proof (P36; timing report-only)
+        if: matrix.shard == 'isolation'
+        env:
+          PROOF_TIMING: report
+          TACTICAL_FLOOR: '43'
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/tactical-3d-proof"
+          mkdir -p "$out"
+          node tools/components/tactical-3d-proof.cjs "$out" 2>&1 | tee "$RUNNER_TEMP/tactical-3d-proof.log"
+          line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/tactical-3d-proof.log" | tail -n 1)"
+          passed="$(printf '%s' "$line" | sed -E 's/^SUMMARY ([0-9]+) passed.*/\1/')"
+          printf '%s' "$line" | grep -Eq ', 0 failed, 0 skipped$'
+          test "$passed" -ge "$TACTICAL_FLOOR"
+          grep -E '^BUDGET (MET|OVER) ' "$RUNNER_TEMP/tactical-3d-proof.log" | sed -E 's/^BUDGET /- /' | tee -a "$GITHUB_STEP_SUMMARY"
+
       # M3/S3.2: the performance budget report, in the job summary. Timing is report-only (an OVER is shown, never a red
       # build); a missing or invalid official measurement fails this step. It runs after the proof's own pass/fail step, and
       # even when that step failed, so it can report but cannot change or hide the proof's result.

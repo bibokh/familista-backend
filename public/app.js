@@ -12081,15 +12081,15 @@ function _sqTcSimulation(my, op, ctx) {
       + '<div class="sqsim-preview-row"><span>Field tilt</span><b>' + pv.tilt + '%</b></div>'
       + '<div class="sqsim-preview-plan">' + _sqEsc(pv.plan) + '</div></div>'; })()
     + '</div></div>';
-  var stage = '<div class="sqcc-stagewrap"><div class="sqsim-stage sqsim-holo sqmd-pitch sqmd-pitch--shared">'
-    + '<div class="sqsim-cam" data-role="cam">' + _sqSimHoloField()
+  var stage = '<div class="sqcc-stagewrap"><div class="sqsim-stage sqsim-holo sqmd-pitch sqmd-pitch--shared" data-t3d="off">'
+    + '<div class="sqsim-cam" data-role="cam" data-t3d-2d>' + _sqSimHoloField()
     + '<svg class="sqsim-net" data-role="net" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>'
     + '<div class="sqsim-zones" data-role="zones"></div>'
     + '<svg class="sqsim-arrows" data-role="arrows" viewBox="0 0 100 100" preserveAspectRatio="none">' + _sqSimArrowDefs() + '</svg>'
     + '<div class="sqsim-layer">' + _sqSimDotsHtml(M) + '</div>'
     + '<div class="sqsim-ball" data-role="ball"></div></div>'
     + scenebar + '<div class="sqsim-progress"><i data-role="bar"></i></div>'
-    + boot + _sqSimCoachOverlayHtml() + '</div></div>';
+    + _sq3dDockHtml() + boot + _sqSimCoachOverlayHtml() + '</div></div>';
   var analysis = '<div class="sqcc-analysis">'
     + '<div class="sqcc-sec sqcc-sec--scene"><span class="sqcc-sec-h sqcc-sec-h--y">SCENE</span><div data-role="scene"></div></div>'
     + '<div class="sqcc-sec"><span class="sqcc-sec-h sqcc-sec-h--g">OBJECTIVE</span><div data-role="obj"></div></div>'
@@ -12107,7 +12107,7 @@ function _sqTcSimulation(my, op, ctx) {
 }
 // ── engine state machine ──
 var _sqSim = { model: null, scenes: [], ctx: null, ctxOpp: null, idx: 0, playing: true, speed: 1, raf: 0, token: 0, el: null, W: 0, H: 0, dots: [], cur: [], from: [], to: [], elapsed: 0, last: 0, boot: 0 };
-function _sqSimStop() { _sqSim.token++; if (_sqSim.raf) { try { cancelAnimationFrame(_sqSim.raf); } catch (e) {} _sqSim.raf = 0; } }
+function _sqSimStop() { _sqSim.token++; if (_sqSim.raf) { try { cancelAnimationFrame(_sqSim.raf); } catch (e) {} _sqSim.raf = 0; } _sq3dDispose(); }
 function _sqSimBoot() {
   _sqSimStop(); if (typeof requestAnimationFrame !== 'function') return;
   var tok = _sqSim.token;
@@ -12243,6 +12243,7 @@ function _sqSimEnter(i, instant) {
   var clk = root.querySelector('[data-role="clock"]'); if (clk) { var mn = 3 + i * 4, ss = (i * 37) % 60; clk.innerHTML = (mn < 10 ? '0' : '') + mn + ':' + (ss < 10 ? '0' : '') + ss + '<i>FIRST HALF</i>'; }
   root.setAttribute('data-phase', sc.key);
   if (instant) { _sqSim.cur = _sqSim.to.map(function (p) { return p.slice(); }); _sqSimPaint(_sqSim.cur); }
+  _sq3dSync(!!instant);
 }
 function _sqSimInit(root, tok) {
   _sqSim.el = root; _sqSim.dots = [].slice.call(root.querySelectorAll('.sqsim-dot'));
@@ -12256,6 +12257,7 @@ function _sqSimInit(root, tok) {
   if (_sqSim.boot <= 0) _sqSimEnter(0, false);
   _sqSim.last = _sqSimNow();
   _sqSimLoop(tok);
+  var view = _sq3dPref(); _sq3dDock(root, view); if (view === '3d') _sq3dOpen(root);
 }
 function _sqSimLoop(tok) {
   if (tok !== _sqSim.token || !_sqSim.el || !document.body.contains(_sqSim.el)) return;
@@ -12284,6 +12286,111 @@ function sqSimCtl(ctl, val) {
   else if (ctl === 'replay') { _sqSim.el.classList.remove('is-done'); _sqSim.playing = true; _sqSim.boot = 0; var bt = _sqSim.el.querySelector('[data-role="boot"]'); if (bt) bt.classList.add('is-hidden'); _sqSim.cur = _sqSimBasePos(_sqSim.model); _sqSimEnter(0); _sqSimSetPlayIcon(); }
   else if (ctl === 'matrix') { _sqSim.el.classList.toggle('is-matrix'); var mb = _sqSim.el.querySelector('[data-role="mx"]'); if (mb) mb.classList.toggle('is-on', _sqSim.el.classList.contains('is-matrix')); }
   else if (ctl === 'speed') { _sqSim.speed = parseFloat(val) || 1; var bs = _sqSim.el.querySelectorAll('.sqsim-sx'); for (var i = 0; i < bs.length; i++) bs[i].classList.toggle('is-on', parseFloat(bs[i].getAttribute('data-val')) === _sqSim.speed); }
+}
+// ── Tactical 3D Stage on the simulation board (public/tactical-3d/) ─────────────
+// The scenes the 2D board plays, drawn on an interactive 3D pitch: orbit, pan, pinch, presets, picking. It is
+// loaded only when asked for, and the 2D board stays underneath as the fallback. The viewer's choice is kept per
+// browser. Positions are the formation model's, never tracking data, and the stage says so.
+var _SQ3D = { api: null, token: 0 };
+var _FAM_SCRIPTS = {};
+// Load a same-origin script once; callers that arrive while it loads wait on the same load.
+function _famScript(src, cb) {
+  var s = _FAM_SCRIPTS[src];
+  if (s && s.done) { cb(s.ok); return; }
+  if (s) { s.q.push(cb); return; }
+  s = _FAM_SCRIPTS[src] = { done: false, ok: false, q: [cb] };
+  var e = document.createElement('script'); e.src = src; e.async = true;
+  function end(ok) { s.done = true; s.ok = ok; s.q.splice(0).forEach(function (f) { try { f(ok); } catch (x) {} }); }
+  e.onload = function () { end(true); }; e.onerror = function () { end(false); };
+  document.head.appendChild(e);
+}
+function _sq3dPref(v) {
+  try { if (v) localStorage.setItem('fam.sim.board', v); return localStorage.getItem('fam.sim.board') === '2d' ? '2d' : '3d'; } catch (e) { return v === '2d' ? '2d' : '3d'; }
+}
+var _SQ3D_CAMS = { broadcast: 'Broadcast', tactical: 'Tactical', top: 'Top view', behind: 'Behind goal' };   // camera preset → its label
+function _sq3dDockHtml() {
+  var ic = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
+  return '<div class="t3d-dock" data-role="t3d-dock">'
+    + '<div class="t3d-seg t3d-cams" data-role="t3d-cams" role="group" aria-label="Camera" hidden>'
+    + Object.keys(_SQ3D_CAMS).map(function (k) { return '<button class="t3d-btn t3d-btn--text" type="button" data-action="sqSim3dCam" data-view="' + k + '" aria-pressed="false">' + _SQ3D_CAMS[k] + '</button>'; }).join('')
+    + '<button class="t3d-btn" type="button" data-action="sqSim3dCam" data-view="reset" aria-label="Reset view" title="Reset view">' + ic('M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5') + '</button>'
+    + '</div>'
+    + '<div class="t3d-seg" role="group" aria-label="Board view">'
+    + '<button class="t3d-btn" type="button" data-action="sqSim3d" data-mode="2d" aria-pressed="true" title="2D board">2D</button>'
+    + '<button class="t3d-btn" type="button" data-action="sqSim3d" data-mode="3d" aria-pressed="false" title="3D pitch">3D</button>'
+    + '<button class="t3d-btn" type="button" data-action="sqSim3dFull" aria-label="Fullscreen" title="Fullscreen">' + ic('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5') + '</button>'
+    + '</div></div>'
+    + '<div class="t3d-note" data-role="t3d-note" role="status" hidden></div>';
+}
+function _sq3dBoard(sc) {
+  var M = _sqSim.model; if (!M || !sc) return null;
+  var nMy = M.my.players.length, hl = {}; (sc.hl || []).forEach(function (i) { hl[i] = 1; });
+  return {
+    players: M.my.players.concat(M.opp.players).map(function (p, i) { var q = (sc.pos && sc.pos[i]) || [p.baseL, p.baseT]; return { x: q[0], y: q[1], side: i < nMy ? 'home' : 'away', num: p.num, role: p.role, hl: !!hl[i] }; }),
+    arrows: sc.arrows || [], zones: sc.zones || [], ball: sc.ball ? { x: sc.ball[0], y: sc.ball[1] } : null
+  };
+}
+function _sq3dSync(instant) {
+  var api = _SQ3D.api; if (!api || api.isDisposed() || !_sqSim.scenes.length) return;
+  var sc = _sqSim.scenes[_sqSim.idx]; if (!sc) return;
+  // the 2D board moves over 84% of 1.45 × the scene's duration (_sqSimLoop); the 3D stage moves with it
+  api.setBoard(_sq3dBoard(sc), { animate: !instant, duration: (sc.dur || 1700) * 1.45 * 0.84 / (_sqSim.speed || 1) });
+}
+function _sq3dDock(root, mode) {
+  if (!root) return;
+  var stage = root.querySelector('.sqsim-stage'); if (stage) stage.setAttribute('data-t3d', mode === '3d' && _SQ3D.api ? 'on' : 'off');
+  var bs = root.querySelectorAll('[data-action="sqSim3d"]'); for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-pressed', String(bs[i].getAttribute('data-mode') === mode));
+  var cams = root.querySelector('[data-role="t3d-cams"]'); if (!cams) return;
+  cams.hidden = !(mode === '3d' && _SQ3D.api);
+  var v = _SQ3D.api ? _SQ3D.api.getView() : '', cb = cams.querySelectorAll('[data-view]');
+  for (var j = 0; j < cb.length; j++) if (cb[j].getAttribute('data-view') !== 'reset') cb[j].setAttribute('aria-pressed', String(cb[j].getAttribute('data-view') === v));
+}
+function _sq3dNote(root, text) { var n = root && root.querySelector('[data-role="t3d-note"]'); if (n) { n.textContent = text || ''; n.hidden = !text; } }
+function _sq3dDispose() { _SQ3D.token++; if (_SQ3D.api) { try { _SQ3D.api.dispose(); } catch (e) {} _SQ3D.api = null; } }
+function _sq3dOpen(root) {
+  var stage = root && root.querySelector('.sqsim-stage'); if (!stage || _SQ3D.api) return;
+  var tok = ++_SQ3D.token, v = _deVerTag();
+  _sq3dNote(root, 'Loading 3D pitch…');
+  function go(ok) {
+    if (tok !== _SQ3D.token || !document.body.contains(stage)) return;
+    var api = null;
+    if (ok && window.FamTactical3D) {
+      try {
+        api = window.FamTactical3D.mount(stage, { quality: _DE_Q, colors: { home: '#34d77a', away: '#e85bd0', accent: '#a78bfa' },
+          labels: { home: 'Your team', away: 'Opponent' }, provenance: 'Formation model — not tracking data', startFrom: 'top', view: Object.keys(_SQ3D_CAMS)[0] });
+      } catch (e) { api = null; }
+    }
+    if (!api) { _sq3dDock(root, '2d'); _sq3dNote(root, '3D is not available on this device — the 2D board stays on.'); return; }
+    _SQ3D.api = api; _sq3dNote(root, ''); _sq3dSync(true); _sq3dDock(root, '3d');
+  }
+  (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok) {
+    if (!ok) { go(false); return; }
+    if (window.FamTactical3D) { go(true); return; }
+    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), go);
+  });
+}
+function sqSim3d(mode) {
+  var root = _sqSim.el; if (!root) return;
+  mode = mode === '2d' ? '2d' : '3d'; _sq3dPref(mode);
+  var api = _SQ3D.api;
+  if (mode === '3d') {
+    if (api && !api.isDisposed()) { _SQ3D.token++; api.setView(Object.keys(_SQ3D_CAMS)[0]); _sq3dDock(root, '3d'); return; }   // cancels a pending close
+    _sq3dDock(root, '3d'); _sq3dOpen(root); return;
+  }
+  _sq3dDock(root, '2d');
+  if (!api || api.isDisposed()) { _sq3dDispose(); _sq3dNote(root, ''); return; }
+  // fly down to the top view, which lines up with the 2D board, then hand back to it
+  var tok = _SQ3D.token;
+  api.setView('top', { done: function () { if (tok !== _SQ3D.token) return; _sq3dDispose(); _sq3dDock(_sqSim.el, '2d'); } });
+}
+function sqSim3dCam(view) {
+  var api = _SQ3D.api; if (!api || api.isDisposed()) return;
+  if (view === 'reset') api.resetView(); else api.setView(view);
+  _sq3dDock(_sqSim.el, '3d');
+}
+function sqSim3dFull() {
+  var st = _sqSim.el && _sqSim.el.querySelector('.sqsim-stage'); if (!st) return;
+  try { if (document.fullscreenElement) document.exitFullscreen(); else if (st.requestFullscreen) st.requestFullscreen(); } catch (e) {}
 }
 function sqSimReplay() { sqSimCtl('replay'); }
 function sqSimScene(idx) { idx = parseInt(idx, 10); if (isNaN(idx) || !_sqSim.el) return; _sqSim.el.classList.remove('is-done'); _sqSim.boot = 0; var bt = _sqSim.el.querySelector('[data-role="boot"]'); if (bt) bt.classList.add('is-hidden'); _sqSim.playing = true; _sqSimEnter(idx); _sqSimSetPlayIcon(); }
@@ -13577,7 +13684,7 @@ function _deLoad3D(cb) {
   function flush(ok) { _DE_3D_LOADING = false; var q = _DE_3D_QUEUE.slice(); _DE_3D_QUEUE = []; q.forEach(function (f) { try { f(ok); } catch (e) {} }); }
   function inject(src, done) { var s = document.createElement('script'); s.src = src; s.async = true; s.onload = function () { done(true); }; s.onerror = function () { done(false); }; document.head.appendChild(s); }
   var v = _deVerTag();
-  inject('/vendor/babylon.js', function (ok1) {
+  (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok1) {
     if (!ok1) { flush(false); return; }
     inject('/vendor/babylonjs.loaders.min.js', function () {
       inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
@@ -51340,6 +51447,9 @@ async function tosBoardSnapshot() {
         case 'sqSimReplay':       if (typeof sqSimReplay === 'function')       sqSimReplay(); break;
         case 'sqSimCtl':          if (typeof sqSimCtl === 'function')          sqSimCtl(el.dataset.ctl, el.dataset.val); break;
         case 'sqSimScene':        if (typeof sqSimScene === 'function')        sqSimScene(el.dataset.idx); break;
+        case 'sqSim3d':           if (typeof sqSim3d === 'function')           sqSim3d(el.dataset.mode); break;
+        case 'sqSim3dCam':        if (typeof sqSim3dCam === 'function')        sqSim3dCam(el.dataset.view); break;
+        case 'sqSim3dFull':       if (typeof sqSim3dFull === 'function')       sqSim3dFull(); break;
         case 'sqSimPanel':        if (typeof sqSimPanel === 'function')        sqSimPanel(el.dataset.panel); break;
         case 'sqSimPanelClose':   if (typeof sqSimPanelClose === 'function')   sqSimPanelClose(el.dataset.panel); break;
         case 'sqSimBrain':        if (typeof sqSimBrain === 'function')        sqSimBrain(); break;
