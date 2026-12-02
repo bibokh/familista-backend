@@ -30,9 +30,12 @@ string breaks its translations.
 
 ## 1. Accessibility (WCAG 2.2 AA)
 
-- **Skip link and landmarks.** The app shell has a skip link to its main region, and that region
-  has `role="main"`. New pages keep `<nav>`, `<main>`/`role="main"`, `<section>` and heading
-  order meaningful.
+- **Skip link and landmarks.**
+  - The app shell's skip link is the first stop. It takes focus to the page's own `<main>`, and
+    never changes the route.
+  - There is exactly one main landmark. The rooms draw their own `<main>`; for a page that draws
+    none, the page region takes `role="main"` (`_mainLandmarkSync` in `public/app.js`).
+  - Keep `<nav>`, `<main>`, `<section>` and heading order meaningful.
 - **Focus.** Every interactive element has a visible focus ring with a contrast of at least 3:1.
   Never `outline: none` without a replacement. Opening a panel moves focus into it, and closing
   it returns focus to the control that opened it.
@@ -124,6 +127,38 @@ For a public page such as the Owner-gated landing page, decide the content befor
   - alt text on every meaningful image;
   - the 390px check.
 - **Indexing.** Mark time-bound or invitation-only pages `noindex`.
+
+## 7. How the standard is enforced
+
+It is not advisory. These run without anyone remembering them:
+
+- **`npm run ui-quality:check`**, also run by `npm test` through `tests/ui-quality.unit.test.ts`.
+  `scripts/ui-quality-audit.js` reads source and holds three figures at or below
+  `scripts/ui-quality-baseline.json`:
+  - native `alert`/`confirm`/`prompt` calls, counted from the syntax tree;
+  - hand-authored stylesheets that animate with literal durations and have no reduced-motion rule
+    of their own;
+  - `outline: none` declarations.
+- **P32, the browser audit**, run with the design proof in CI (`tools/components/ui-quality-audit-proof.cjs`).
+  - It opens a route of every area, as the Owner and as a club, at 1440 and 390 and in Arabic.
+  - It runs axe (WCAG 2.2 AA) and checks sideways overflow, the main landmark, CSP and native dialogs.
+  - It fails when a route gains a violation against `tools/components/ui-quality-baseline.json`.
+  - A new area adds its route to `ROUTES` there.
+- **P33, the platform dialog** (`tools/components/ui-dialog-proof.cjs`). `window.famDialog` (alert, confirm,
+  form) is the only way to ask a question. P33 proves its role, focus, Tab trap, Escape, inline validation,
+  Arabic, 390px and axe in the browser.
+- **P34, the keyboard** (`tools/components/ui-focus-proof.cjs`). It walks a route of every area with Tab and
+  photographs each control focused and not focused.
+  - It fails a control whose pixels do not change, which means focus is not visible (2.4.7).
+  - It fails a visible element wired for a click that no keyboard can reach (2.1.1).
+  - It fails a sidebar item the keyboard skips.
+  - A `<div>` or href-less `<a>` that acts as a control takes `role`, `tabindex="0"` and `data-key-activate`,
+    and Enter or Space then clicks it.
+  - Its baseline (`tools/components/ui-focus-baseline.json`) is empty.
+- **A feature's own proof** checks its region with axe and walks it in English, German and Arabic,
+  as P31 section 4 does.
+
+A baseline only ever falls. Raising one is a reviewed decision, never a way to make CI pass.
 
 ## Checklist before calling UI work done
 

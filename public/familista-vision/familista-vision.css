@@ -513,9 +513,13 @@ body.fv-vision-open { overflow: hidden; }
    height and `preserveAspectRatio` decides the fit. */
 .vx-ga-stage { grid-area: stage; min-width: 0; min-height: 0; }
 .vx-ga-stage > .vx-stage { height: 100%; min-height: 0; }
-.vx-ga-rail  { grid-area: rail; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--v-2); }
+.vx-ga-rail  { grid-area: rail; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--v-2);
+  overflow-y: auto; scrollbar-gutter: stable; }
 .vx-ga-rail > :first-child { flex: 0 0 auto; }
-.vx-ga-rail > :last-child { flex: 1 1 auto; min-height: 0; }
+/* The stage row caps the rail at 460px and the overview above takes most of it, which left the pitch view a 19px
+   sliver with its layer switches focusable but unseen (P34). It keeps room for its pitch and the first switches, and the
+   rail scrolls inside itself, so the stage and the rows below stay exactly where they were. */
+.vx-ga-rail > :last-child { flex: 1 0 auto; min-height: 240px; }
 /* The pitch is the point of this panel; the switchboard sits under it and
    scrolls if it must. */
 .vx-ga-rail > :last-child .vx-pb { display: flex; flex-direction: column; gap: var(--v-2);
@@ -625,6 +629,8 @@ body.fv-vision-open { overflow: hidden; }
   border-bottom: 1px solid var(--v-line); color: var(--v-tx-2); font-size: 11.5px;
 }
 .vx-layer:last-child { border-bottom: 0; }
+/* Full width inside a scrolling rail: the ring is drawn inside, where the rail cannot clip it. */
+#pg-familista-vision .vx-layer:focus-visible, .vx-drawer .vx-layer:focus-visible { outline-offset: -2px; }
 .vx-layer[disabled] { opacity: .35; cursor: not-allowed; }
 .vx-layer-sw {
   flex: 0 0 26px; height: 15px; border-radius: 999px; position: relative;
@@ -921,7 +927,7 @@ body.fv-vision-open { overflow: hidden; }
   .vx-main { flex-direction: column; }
   .vx-side { flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--v-line); }
   .vx-side-scroll { display: flex; flex-direction: row; overflow-x: auto; padding: var(--v-2); }
-  .vx-item { width: auto; flex: 0 0 auto; }
+  .vx-item { width: auto; flex: 0 0 auto; min-height: 44px; min-width: 44px; justify-content: center; } /* a touch target, now that the rail is a row of tabs */
   .vx-side-foot { display: none; }
   .vx-body { overflow: visible; padding: var(--v-2); }
   .vx-search { display: none; }

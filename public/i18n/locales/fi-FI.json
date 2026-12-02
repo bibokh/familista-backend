@@ -41,6 +41,7 @@
     "position": "Pelipaikka",
     "age": "Ikä",
     "club": "Seura",
+    "team": "Joukkue",
     "status": "Tila",
     "noResults": "Ei tuloksia",
     "nothingHere": "Ei vielä mitään",

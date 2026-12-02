@@ -191,8 +191,10 @@
     var active = localeOf(IC_LANG);
     return '<div class="ic-langs' + (IC.langOpen ? ' is-open' : '') + '">'
       + '<button class="ic-lang-pick" type="button" data-ic-langs'
-      + ' aria-expanded="' + (IC.langOpen ? 'true' : 'false') + '" aria-label="Infrastructure City language">'
-      + '<span data-no-i18n>' + esc(active[1]) + '</span><span class="ic-lang-ch">⌄</span></button>'
+      + ' aria-expanded="' + (IC.langOpen ? 'true' : 'false') + '">'
+      // the name a screen reader hears holds the language the reader sees ("Infrastructure City language English")
+      + '<span class="ic-sr">' + esc(T('Infrastructure City language')) + '</span>'
+      + '<span data-no-i18n>' + esc(active[1]) + '</span><span class="ic-lang-ch" aria-hidden="true">⌄</span></button>'
       + '<div class="ic-lang-menu" role="group">'
       + IC_LOCALES.map(function (l) {
         return '<button class="ic-lang' + (l[0] === IC_LANG ? ' is-on' : '') + '" type="button"'

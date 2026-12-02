@@ -417,10 +417,13 @@ export function VideoCenter() {
                     <span className={styles.infoLabel}>Actions</span>
                     <button
                       className={styles.deleteBtn}
-                      onClick={() => {
-                        if (confirm(`Delete "${selectedAsset.title}"?`)) {
-                          deleteAsset(selectedAsset.id);
-                        }
+                      onClick={async () => {
+                        // the platform's dialog, never the browser's: without it the answer is no
+                        const ok = window.famDialog
+                          ? await window.famDialog.confirm({ title: 'Delete this video?', subject: selectedAsset.title,
+                              message: 'Its clips and transcode jobs are deleted too. This cannot be undone.', confirmLabel: 'Delete', danger: true })
+                          : false;
+                        if (ok) deleteAsset(selectedAsset.id);
                       }}
                     >
                       Delete video

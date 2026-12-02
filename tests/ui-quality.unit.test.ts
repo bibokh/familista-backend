@@ -107,3 +107,83 @@ describe('the app shell: skip link and main landmark', () => {
     }
   });
 });
+
+// ── the standard, enforced: the static ratchet, the browser baseline, and the shell's accessibility ─────────────────
+describe('the UI quality ratchet (scripts/ui-quality-audit.js, tools/components/ui-quality-baseline.json)', () => {
+  /* eslint-disable @typescript-eslint/no-var-requires */
+  const { audit, figures, dialogCallsIn } = require('../scripts/ui-quality-audit.js');
+  const base = JSON.parse(read('scripts/ui-quality-baseline.json')).figures;
+
+  it('holds every figure at or below its baseline: native dialogs, stylesheets without reduced motion, removed focus rings', () => {
+    const now = figures(audit());
+    for (const k of Object.keys(base)) expect([k, now[k] <= base[k]]).toEqual([k, true]);
+    expect(base.reducedMotionMissing).toBe(0);
+  });
+
+  it('counts a native dialog from the syntax tree: a call, not a sentence, a comment or a module’s own panel', () => {
+    const src = "// confirm('no')\nvar s = 'alert(s) queued';\nshell.confirm('panel');\nif (!confirm('Delete?')) {}\nwindow.prompt('Name?');\nfunction x() { return alert('x'); }";
+    expect(dialogCallsIn('x.js', src)).toEqual([4, 5, 6]);
+  });
+
+  it('keeps a browser baseline for every audited route and view, and P32 runs with the design proof', () => {
+    const b = JSON.parse(read('tools/components/ui-quality-baseline.json')).entries;
+    const keys = Object.keys(b);
+    expect(keys.length).toBeGreaterThanOrEqual(57);
+    for (const v of ['desktop', 'mobile', 'desktop-ar']) expect(keys.filter((k) => k.endsWith('|' + v)).length).toBeGreaterThanOrEqual(19);
+    expect(read('tools/components/product-design-browser-proof.cjs')).toContain("if (want('P32')) await proofUiAudit();");
+  });
+});
+
+describe('the shell and the modules: names, landmarks, contrast and touch targets (P32: 143 axe nodes → 0)', () => {
+  const HTML = read('public/index.html');
+  const JS = read('public/app.js');
+  const CSS = read('public/app.css');
+
+  it('names every shell control by what it shows or does, translated through the bundle', () => {
+    expect(HTML).toContain('<button class="mobile-menu-btn" type="button" data-action="toggleMobileMenu" aria-label="Toggle navigation" data-i18n-aria="common.toggleNavigation" aria-controls="sidebar" aria-expanded="false">');
+    expect(HTML).toContain('data-change="onContextClubChange" aria-label="Club" data-i18n-aria="common.club"');
+    expect(HTML).toContain('data-change="onContextTeamChange" aria-label="Team" data-i18n-aria="common.team"');
+    // the back button's name is the word it shows: an aria-label of another word fails WCAG 2.5.3
+    expect(HTML).toMatch(/<button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" style="display:none;">/);
+    expect(JS).toContain("var b = document.querySelector('.mobile-menu-btn'); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');");
+    for (const f of fs.readdirSync(path.join(ROOT, 'public/i18n/locales')).filter((x) => x.endsWith('.json'))) {
+      const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/i18n/locales', f), 'utf8')).common;
+      expect([f, typeof c.team === 'string' && c.team.length > 0]).toEqual([f, true]);
+    }
+  });
+
+  it('keeps exactly one main landmark: the page region only when the page draws no <main> of its own', () => {
+    expect(JS).toContain('function _mainLandmarkSync()');
+    expect(JS).toContain("if (own) { if (box.getAttribute('role') === 'main') box.removeAttribute('role'); }");
+    expect(JS).toContain("else if (box.getAttribute('role') !== 'main') box.setAttribute('role', 'main');");
+    expect(JS).toContain('mo.observe(box, { childList: true, subtree: true });');
+    expect(JS).toMatch(/function _pageActivate\(pageId\) \{[\s\S]*?_mainLandmarkSoon\(\);\n\}/);
+  });
+
+  it('lets a keyboard scroll a region that holds nothing focusable, and gives the tab stop back', () => {
+    expect(JS).toContain("pg.setAttribute('tabindex', '0'); pg.setAttribute('data-scroll-stop', '');");
+    expect(read('public/familista-vision/familista-vision.js')).toContain("el.setAttribute('tabindex', '0'); el.setAttribute('data-vx-scroll-stop', '');");
+  });
+
+  it('puts what a control shows inside its name (bell count, language pickers)', () => {
+    expect(JS).toContain('<button class="trn-bell" data-trn-act="notif" type="button"><span class="fam-sr-only">Notifications</span><span aria-hidden="true">&#128276;</span>');
+    expect(CSS).toContain('.fam-sr-only{ position:absolute !important;');
+    expect(read('public/infrastructure-city/infrastructure-city.js')).toContain("'<span class=\"ic-sr\">' + esc(T('Infrastructure City language')) + '</span>'");
+    for (const l of ['en', 'de', 'ar', 'es', 'fr']) expect(typeof JSON.parse(read(`public/infrastructure-city/i18n/${l}.json`))['Infrastructure City language']).toBe('string');
+    expect(read('public/algorithms/algorithms.js')).toContain("'<span class=\"al-sr\">' + esc(T('Algorithms language')) + '</span>'");
+  });
+
+  it('meets contrast and touch-target minimums where the audit found them short, with the surfaces’ own variables', () => {
+    expect(CSS).toContain('.club-meta{font-size:11px;color:var(--tx-2);');
+    expect(CSS).toContain('color: var(--t-secondary) !important;');
+    expect(CSS).toMatch(/\.vi-notice-badge\{[^}]*color:var\(--tx-2\)/);
+    expect(CSS).toMatch(/\.vi-notice-sub\{[^}]*color:var\(--tx-2\)/);
+    expect(read('public/familista-vision/familista-vision.css')).toContain('.vx-item { width: auto; flex: 0 0 auto; min-height: 44px; min-width: 44px;');
+  });
+
+  it('stops the admin console’s motion for readers who ask, component by component (no global override)', () => {
+    const admin = read('public/familista-admin.css');
+    expect(admin).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\n {2}\.nav-link, \.btn, \.drawer-backdrop, \.drawer \{ transition: none; \}\n {2}\.skel, \.toast \{ animation: none; \}\n\}/);
+    expect(admin).not.toMatch(/prefers-reduced-motion[^{]*\{\s*\*/);
+  });
+});

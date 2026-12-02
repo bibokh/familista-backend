@@ -759,3 +759,6 @@ button.ic-tr:hover { background: rgba(34, 211, 238, .05); color: var(--ic-tx); }
   .ic-sevrow { grid-template-columns: repeat(2, 1fr); }
   .ic-insp-row { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Text for a screen reader only (the language picker's name beside the language it shows). */
+.ic-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
