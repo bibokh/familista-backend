@@ -1701,7 +1701,7 @@ function _isAnyFormEditing() { return isEditingUIActive(); }
         if (r.type === 'attributes') { reapply(r.target); continue; }
         for (var j = 0; j < r.addedNodes.length; j++) sweep(r.addedNodes[j]);
       }
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: rescueRaw ? ['style', 'data-fs'] : ['data-fs'] });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-fs', 'style'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
