@@ -954,5 +954,7 @@
   "The change was not saved.": "لم يُحفَظ التغيير.",
   "Check the price, the currency and the minimum quantity.": "تحقّق من السعر والعملة والحد الأدنى للكمية.",
   "Check the weight, the cost and the currency.": "تحقّق من الوزن والتكلفة والعملة.",
-  "Check the price.": "تحقّق من السعر."
+  "Check the price.": "تحقّق من السعر.",
+  "The platform’s one dialog for a question or a short form: a backdrop and a titled box with its subject, text, fields and answers.": "مربع الحوار الوحيد في المنصة لسؤال أو نموذج قصير: خلفية ونافذة معنونة تضم موضوعها ونصها وحقولها وأجوبتها.",
+  "A rule is written for prefers-reduced-motion.": "قاعدة مكتوبة لـ prefers-reduced-motion."
 }

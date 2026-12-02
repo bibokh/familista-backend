@@ -7,8 +7,8 @@
    "id": "registry",
    "path": "tools/components/registry.json",
    "label": "The reviewed Components Registry",
-   "sha256": "6329203a6332060782b57159a5b699aca29e3582e4da609d343d4bd508d925f4",
-   "bytes": 35611,
+   "sha256": "b65bc7957d557f3764e120eed066f126b8188c90a98a07f39a5db6b502e08144",
+   "bytes": 36223,
    "basis": "file"
   },
   {
@@ -31,8 +31,8 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "138db713b923fc1be5d5eda5bb3923c6f9d29bb6a5dd139bb70e7eaa37a4efb3",
-   "bytes": 6049,
+   "sha256": "b83f91a3b2298a37c9cdbd59a80d1a589d7f9ccf061f2a1785b1e509059d397d",
+   "bytes": 6151,
    "basis": "derived"
   }
  ],
@@ -185,18 +185,18 @@
   ]
  },
  "coverage": {
-  "total": 60,
+  "total": 61,
   "byKind": {
    "candidate": 7,
    "component": 12,
    "css-family": 7,
    "layout-utility": 2,
    "page-specific": 1,
-   "pattern": 5,
+   "pattern": 6,
    "primitive": 26
   },
   "byTier": {
-   "catalogued": 27,
+   "catalogued": 28,
    "listed": 15,
    "verified": 18
   },
@@ -208,7 +208,7 @@
    "identity": 5,
    "owner-kit": 13,
    "shell": 5,
-   "surfaces": 9
+   "surfaces": 10
   },
   "withStories": 18,
   "withVariants": 15,
@@ -1344,6 +1344,66 @@
     "variants": "NONE",
     "stories": "NONE",
     "accessibility": "NONE",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "fam-dialog",
+   "name": "Dialog",
+   "category": "surfaces",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "core",
+   "summary": "The platform’s one dialog for a question or a short form: a backdrop and a titled box with its subject, text, fields and answers.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/ui/fam-dialog.css","rules":26,"sha256":"c41fa640e7e7b84338db4fd3c2cae56695422bf105eb55a8fa96a6fc251b1c90","bytes":3071}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".fam-dlg",".fam-dlg .btn-danger",".fam-dlg-backdrop",".fam-dlg-backdrop, .fam-dlg",".fam-dlg-err",".fam-dlg-field",".fam-dlg-foot",".fam-dlg-foot .btn",".fam-dlg-foot .btn:focus-visible",".fam-dlg-form",".fam-dlg-input",".fam-dlg-input:focus-visible",".fam-dlg-input[aria-invalid=\"true\"]",".fam-dlg-label",".fam-dlg-subject",".fam-dlg-text",".fam-dlg-title",":where(.fam-dlg .btn)",":where(.fam-dlg .btn-danger)",":where(.fam-dlg .btn-outline)",":where(.fam-dlg .btn-primary)","[data-theme=\"light\"] .fam-dlg-backdrop","[dir=\"rtl\"] .fam-dlg","textarea.fam-dlg-input"],
+    "selectorsTotal": 24,
+    "rules": 26,
+    "states": [":focus-visible"],
+    "mediaQueries": ["@media (max-width: 480px)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--bd","--bd-2","--bd-3","--bg","--bg-2","--bg-3","--card","--font","--green","--green-700","--radius","--radius-xl","--red","--red-bg","--shadow-lg","--tx","--tx-2"],
+    "customPropertiesTotal": 17,
+    "focusVisible": true,
+    "rtl": true,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"fam-dlg-backdrop","rules":3,"emitted":null},
+    {"cls":"fam-dlg-form","rules":1,"emitted":null},
+    {"cls":"fam-dlg-title","rules":1,"emitted":null},
+    {"cls":"fam-dlg-subject","rules":1,"emitted":null},
+    {"cls":"fam-dlg-text","rules":1,"emitted":null},
+    {"cls":"fam-dlg-field","rules":1,"emitted":null},
+    {"cls":"fam-dlg-label","rules":1,"emitted":null},
+    {"cls":"fam-dlg-input","rules":4,"emitted":null},
+    {"cls":"fam-dlg-err","rules":1,"emitted":null},
+    {"cls":"fam-dlg-foot","rules":5,"emitted":null}
+   ],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"focus-visible","label":"A rule styles :focus-visible.","evidence":"MEASURED","where":"stylesheet"},{"id":"rtl-rules","label":"A rule is written for right-to-left or Arabic.","evidence":"MEASURED","where":"stylesheet"},{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
     "dependencies": "MEASURED"
    }
   },

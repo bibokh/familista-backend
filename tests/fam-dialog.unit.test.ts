@@ -66,10 +66,44 @@ describe('the platform dialog: one component, accessible by construction', () =>
 });
 
 describe('the dialog stylesheet: the app surface, stable layout, right to left, touch and reduced motion', () => {
-  it('uses the app stylesheet variables with fallbacks, never the Design Core tokens', () => {
-    expect(CSS).toContain('background: var(--card, #111115)');
-    expect(CSS).toContain('border-radius: var(--radius-xl, 16px)');
+  it('uses the app stylesheet variables, never the Design Core tokens', () => {
+    expect(CSS).toContain('background: var(--card); color: var(--tx);');
+    expect(CSS).toContain('border-radius: var(--radius-xl);');
     expect(CSS).not.toMatch(/--fam-/);
+  });
+
+  it('holds no colour of its own: no literal, no fallback, only the official names (it is a Design System Control host at 0)', () => {
+    const decl = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(decl.match(/#[0-9a-fA-F]{3,8}(?![\w-])|(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(\s*(?!var\()/gi)).toBeNull();
+    expect(decl).not.toMatch(/var\(--[a-z0-9-]+\s*,/);
+    const baseline = JSON.parse(read('tools/components/colour-baseline.json'));
+    expect([baseline.files['public/ui/fam-dialog.css'], baseline.slices['fam-dialog']]).toEqual([0, { 'public/ui/fam-dialog.css': 0 }]);
+    expect(JSON.parse(read('tools/components/registry.json')).components.find((c: { id: string }) => c.id === 'fam-dialog').css.files).toEqual(['public/ui/fam-dialog.css']);
+  });
+
+  it('every page that loads it declares each name it reads, and where that is not app.css, with app.css’s own value', () => {
+    const decls = (text: string, from: string) => {
+      const at = text.indexOf(from);
+      const body = text.slice(text.indexOf('{', at) + 1, text.indexOf('}', at));
+      return Object.fromEntries([...body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/\s+/g, ' ')]));
+    };
+    const official = decls(read('public/app.css'), ':root');
+    const names = [...new Set((CSS.match(/var\(--[a-z0-9-]+/g) || []).map((v) => v.slice(4)))].sort();
+    expect(names.length).toBeGreaterThan(10);
+    expect(names.filter((n) => !(n in official))).toEqual([]);
+    // The admin console uses its own token names; the official ones are declared on the dialog's host, equal to app.css.
+    const admin = decls(read('public/familista-admin.css'), '#fam-dialog-host {');
+    expect(names.map((n) => [n, admin[n]])).toEqual(names.map((n) => [n, official[n]]));
+    // The client app: the names it lacked are declared with app.css's values; the ones it already had keep its own.
+    const client = decls(read('client/src/styles/tokens.css'), ':root');
+    expect(names.filter((n) => !(n in client))).toEqual([]);
+    const added = ['--bg-2', '--bg-3', '--bd', '--bd-2', '--bd-3', '--green-700', '--red-bg', '--radius', '--radius-xl'];
+    expect(added.map((n) => [n, client[n]])).toEqual(added.map((n) => [n, official[n]]));
+    // and the built client (public/app, rebuilt from client/) carries them.
+    const builtCss = read('public/app/index.html').match(/assets\/index-[\w-]+\.css/);
+    expect(builtCss).not.toBeNull();
+    const built = read('public/app/' + (builtCss as RegExpMatchArray)[0]);
+    for (const n of added) expect([n, built.includes(n + ':')]).toEqual([n, true]);
   });
 
   it('floats: fixed, centred with logical properties, mirrored right to left, animating opacity only', () => {
@@ -85,9 +119,14 @@ describe('the dialog stylesheet: the app surface, stable layout, right to left, 
 
   it('stacks full-width 44px buttons on a phone, keeps a visible focus ring, and a destructive answer readable at 4.5:1', () => {
     expect(CSS).toMatch(/@media \(max-width: 480px\) \{[^}]*flex-direction: column-reverse;[^}]*\}\s*\.fam-dlg-foot \.btn \{ width: 100%; justify-content: center; min-height: 44px; \}/);
-    expect(CSS).toContain('.fam-dlg-foot .btn:focus-visible { outline: 2px solid var(--green, #16a34a); outline-offset: 2px; }');
-    expect(CSS).toContain('.fam-dlg .btn-danger { color: #fca5a5; }');
-    expect(CSS).toContain('[data-theme="light"] .fam-dlg .btn-danger { color: #b91c1c; }');
+    expect(CSS).toContain('.fam-dlg-foot .btn:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }');
+    // The destructive answer is the app's own .btn-danger colour (6:1 or better since phase 3, tests/ui-keyboard.unit.test.ts),
+    // held at (0,2,0) so a host's .btn rule (the admin console's) cannot take it; the fallback button for pages without
+    // app.css mixes the same way.
+    expect(CSS).toContain('.fam-dlg .btn-danger { color: color-mix(in srgb, var(--red) 60%, var(--tx)); }');
+    expect(read('public/app.css')).toContain('color:color-mix(in srgb,var(--red) 60%,var(--tx));');
+    expect(CSS).toContain(':where(.fam-dlg .btn-danger) { background: var(--red-bg); color: color-mix(in srgb, var(--red) 60%, var(--tx));');
+    expect(CSS).toContain('.fam-dlg-err { margin: 0; font-size: 12px; color: color-mix(in srgb, var(--red) 60%, var(--tx)); }');
     expect(CSS).not.toMatch(/outline:\s*none/);
   });
 });

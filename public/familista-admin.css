@@ -63,6 +63,19 @@
   --topbar-h:    64px;
 }
 
+/* The platform dialog (public/ui/fam-dialog.css) reads the official design-system names of public/app.css, which this
+   console does not use. They are declared on the dialog's own host only, with app.css's values, so the console's page
+   is untouched and the dialog keeps the platform's surface. tests/fam-dialog.unit.test.ts keeps them equal to app.css. */
+#fam-dialog-host {
+  --bg: #09090B; --bg-2: #0F0F12; --bg-3: #141418; --card: #111115;
+  --bd: rgba(255,255,255,.06); --bd-2: rgba(255,255,255,.10); --bd-3: rgba(255,255,255,.16);
+  --tx: #FAFAFA; --tx-2: #A1A1AA;
+  --green: #16A34A; --green-700: #15803D; --red: #DC2626; --red-bg: rgba(220,38,38,.09);
+  --radius: 8px; --radius-xl: 16px;
+  --shadow-lg: 0 4px 20px rgba(0,0,0,.6),0 8px 40px rgba(0,0,0,.5);
+  --font: 'Inter',system-ui,sans-serif;
+}
+
 * { box-sizing: border-box; }
 html, body {
   margin: 0;

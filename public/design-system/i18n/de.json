@@ -954,5 +954,7 @@
   "The change was not saved.": "Die Änderung wurde nicht gespeichert.",
   "Check the price, the currency and the minimum quantity.": "Prüfen Sie Preis, Währung und Mindestmenge.",
   "Check the weight, the cost and the currency.": "Prüfen Sie Gewicht, Kosten und Währung.",
-  "Check the price.": "Prüfen Sie den Preis."
+  "Check the price.": "Prüfen Sie den Preis.",
+  "The platform’s one dialog for a question or a short form: a backdrop and a titled box with its subject, text, fields and answers.": "Der eine Dialog der Plattform für eine Frage oder ein kurzes Formular: ein Hintergrund und ein Fenster mit Titel, Gegenstand, Text, Feldern und Antworten.",
+  "A rule is written for prefers-reduced-motion.": "Eine Regel ist für prefers-reduced-motion geschrieben."
 }
