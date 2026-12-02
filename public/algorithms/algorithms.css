@@ -725,3 +725,9 @@ body.al-algorithms-open { overflow: hidden; }
 
 /* Text for a screen reader only (the language picker's name beside the language it shows). */
 .al-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
+   proof). min-width and min-height only: a mouse layout keeps its density. */
+@media (pointer: coarse) {
+  .al-btn, .al-lang-pick, .al-mini, .al-rail-home, .al-rail-item { min-height: 44px; }
+}

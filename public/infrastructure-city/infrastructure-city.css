@@ -762,3 +762,9 @@ button.ic-tr:hover { background: rgba(34, 211, 238, .05); color: var(--ic-tx); }
 
 /* Text for a screen reader only (the language picker's name beside the language it shows). */
 .ic-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
+   proof). min-width and min-height only: a mouse layout keeps its density. */
+@media (pointer: coarse) {
+  .ic-lang-pick, .ic-rail-home, .ic-rail-item, .ic-building { min-height: 44px; }
+}

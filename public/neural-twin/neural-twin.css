@@ -365,3 +365,10 @@ body.nt-twin-open { overflow: hidden; }
   #pg-neural-twin * { transition: none !important; animation: none !important; }
 }
 .nt-note--top { margin: 0 0 var(--fam-space-2) !important; }
+
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
+   proof). min-width and min-height only: a mouse layout keeps its density. */
+@media (pointer: coarse) {
+  .nt-back, .nt-btn, .nt-chip, .nt-input, .nt-range, .nt-row { min-height: 44px; }
+  .nt-lang, .nt-ownernav-btn, .nt-tool, .nt-twist { min-width: 44px; min-height: 44px; }
+}

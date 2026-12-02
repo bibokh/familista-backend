@@ -1,0 +1,32 @@
+{
+  "note": "P35 accepted state at 390 × 844 with touch, per route: each kind of control smaller than 44 × 44, with its smallest measured box [width, height]. A kind may leave a list and never join one, and may not shrink below the box recorded.",
+  "reasons": {
+    "agents-room: g[button].ar-node": "A data mark in the agent map, drawn at the size of its lifecycle. Each agent also opens from its own row button in the agent table, through the same handler, at 44 × 44 (WCAG 2.5.5, equivalent target)."
+  },
+  "entries": {
+    "owner-home": {},
+    "design-system": {},
+    "agents-room": {
+      "g[button].ar-node": [
+        7,
+        7
+      ]
+    },
+    "infrastructure-city": {},
+    "algorithms": {},
+    "neural-twin": {},
+    "system": {},
+    "familista-vision": {},
+    "product-design": {},
+    "club-home": {},
+    "squad": {},
+    "training": {},
+    "academy": {},
+    "video-intelligence": {},
+    "match-center": {},
+    "familista-league": {},
+    "transfers": {},
+    "club-design": {},
+    "people-access": {}
+  }
+}
