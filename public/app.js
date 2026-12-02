@@ -13642,7 +13642,7 @@ function _dePlay(id) {   // lazy (built only on Play): mp4 -> stream the pre-ren
   var useTL = demo && !!tl;
   var use3D = demo && !!tl && _DE_3D_ON && id === 'transition';   // genuine Babylon.js 3D prototype: Transition to Attack only
   frame.classList.add('is-playing');
-  frame.innerHTML = _dePlShell(d, ac, kind, useTL ? tl : null, use3D);
+  frame.innerHTML = _famInlineToData(_dePlShell(d, ac, kind, useTL ? tl : null, use3D));
   var root = frame.querySelector('.de-pl');
   if (use3D) { _deBuild3D(id, d, tl, ac, root, frame); return; }
   var api;
@@ -13698,7 +13698,10 @@ function _deLoad3D(cb) {
   (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok1) {
     if (!ok1) { flush(false); return; }
     inject('/vendor/babylonjs.loaders.min.js', function () {
-      inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
+      // the shared rendering standards the drill engine reads (FamTactical3D.standards); the drill still runs without them
+      _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function () {
+        inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
+      });
     });
   });
 }
@@ -13947,7 +13950,7 @@ function _deAddToSession(id) {
   _trnToast('New session for today — drill added');
 }
 function _deInner() { if (_DE_SEL) { for (var i = 0; i < DE_DRILLS.length; i++) if (DE_DRILLS[i].id === _DE_SEL) return _deDetail(DE_DRILLS[i]); _DE_SEL = null; } return _deIndex(); }
-function _deRender() { if (typeof document === 'undefined') return; _deStopActive(); var r = document.getElementById('de-root'); if (r) { r.innerHTML = _deInner(); r.scrollTop = 0; if (r.parentNode && r.parentNode.scrollTo) try { r.parentNode.scrollTo(0, 0); } catch (e) {} } }
+function _deRender() { if (typeof document === 'undefined') return; _deStopActive(); var r = document.getElementById('de-root'); if (r) { r.innerHTML = _famInlineToData(_deInner()); r.scrollTop = 0; if (r.parentNode && r.parentNode.scrollTo) try { r.parentNode.scrollTo(0, 0); } catch (e) {} } }
 function _deBind() {
   if (_deBound || typeof document === 'undefined' || !document.addEventListener) return; _deBound = true;
   document.addEventListener('click', function (e) {
@@ -16294,7 +16297,7 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; var d = _trnEl('trn-desk'); if (d) d.innerHTML = _trnDeskInner(); }
+function _trnDeskRender() { if (typeof document === 'undefined') return; var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }
 function _trnToolbar() {
   var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';

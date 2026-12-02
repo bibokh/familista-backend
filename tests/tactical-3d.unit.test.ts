@@ -174,5 +174,20 @@ describe('nothing runs on a disposed stage', () => {
     expect(ENGINE).toMatch(/fin\(\); if \(disposed\) return false; \}/);
     expect(ENGINE).toMatch(/busy = step\(now\);\s*if \(disposed\) return;/);
     expect(ENGINE).toMatch(/if \(net && net\.isDisposed\(\)\) net = null;/);
+describe('the drill engine (Training) follows the same rendering standards', () => {
+  const DE = read('public/de3d.js');
+  it('reads the shared standards table rather than keeping its own', () => {
+    expect(DE).toMatch(/var STD = \(window\.FamTactical3D && window\.FamTactical3D\.standards\) \|\| null;/);
+    expect(T3D.standards.QUALITY).toBe(T3D.QUALITY);
+    expect(APP).toMatch(/_famScript\('\/tactical-3d\/tactical-3d\.js' \+ \(v \? '\?v=' \+ v : ''\), function \(\) \{\s*inject\('\/de3d\.js'/);
+  });
+  it('draws nothing while a drill is paused and settled, and keeps drawing until shaders compile', () => {
+    expect(DE).toMatch(/if \(!playing && performance\.now\(\) > activeUntil && scene\.isReady\(\)\) return;/);
+    expect(DE).toMatch(/function updateFrame\(snap\) \{\s*poke\(\);/);
+  });
+  it('caps the pixel ratio per tier, steers resolution while playing, and survives a lost context', () => {
+    expect(DE).toMatch(/1 \/ Math\.min\(window\.devicePixelRatio \|\| 1, tier\.maxDpr\)/);
+    expect(DE).toMatch(/STD\.nextScale\(engine\.getFps\(\), scaleNow, scaleMin, STD\.SCALE_MAX\)/);
+    expect(DE).toMatch(/onContextLostObservable\.add\(function \(\) \{ lost = true; \}\)/);
   });
 });

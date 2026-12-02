@@ -40,6 +40,11 @@
 
     // ── state ──
     var t = 0, playing = false, speed = 1, muted = false, disposed = false, lastStep = -1, lastCap = -1, lastCam = '';
+    // Shared rendering standards (public/tactical-3d/, FamTactical3D.standards): draw only while something moves, cap the
+    // pixel ratio per tier, steer resolution toward the frame budget, and survive a lost WebGL context.
+    var STD = (window.FamTactical3D && window.FamTactical3D.standards) || null;
+    var activeUntil = 0, lost = false, scaleNow = 1, scaleMin = 1, fpsFrames = 0, renderedFrames = 0;
+    function poke(ms) { activeUntil = Math.max(activeUntil, performance.now() + (ms || 1500)); }
     var camOverride = null, MODE_LB = { tactical: 'TACTICAL', broadcast: 'BROADCAST', top: 'TOP VIEW', side: 'SIDE VIEW', focus: 'FOCUS' }, MODES = ['broadcast', 'tactical', 'top', 'side', 'focus'];
     var engine = null, scene = null, cam = null, shadow = null, cb = null, playerNodes = [], ballMesh = null, container = null;
     var camPos = null, camTgt = null, zonePlane = null, zoneLabel = null, passLine = null, runLine = null, engType = 'webgl';
@@ -118,6 +123,7 @@
     }
 
     function updateFrame(snap) {
+      poke();
       if (disposed || !scene) return; var st = stepAt(), lo = frac(st), b = ballAt(st, lo);
       for (var m = 0; m < playerNodes.length; m++) { var pn = playerNodes[m], p = posAt(pn.pl, st, lo); pn.root.position.x = WX(p[0]); pn.root.position.z = WZ(p[1]); pn.root.position.y = footY; var vx = p[0] - pn.prev[0], vz = p[1] - pn.prev[1], sp = Math.hypot(vx, vz); if (sp > 0.006) { pn.root.rotation.y = Math.atan2(vx, vz) + MODEL_YAW; } if (pn.ag) pn.ag.speedRatio = playing ? Math.min(2.4, 0.15 + sp * 34) : Math.max(0.0001, Math.min(2.4, sp * 34)); pn.prev = p; }
       if (ballMesh) { ballMesh.position.x = WX(b[0]); ballMesh.position.y = 0.32 + b[1]; ballMesh.position.z = WZ(b[2]); }
@@ -159,8 +165,23 @@
             probe.rootNodes.forEach(function (n) { n.dispose(); }); (probe.animationGroups || []).forEach(function (a) { a.dispose(); });
             for (var i = 0; i < players.length; i++) playerNodes.push(makePlayer(players[i], i));
             updateFrame(true);
-            engine.runRenderLoop(function () { if (disposed) return; scene.render(); });
-            var ro; try { ro = new ResizeObserver(function () { try { engine.resize(); } catch (e) {} }); ro.observe(canvas); disposeRO = ro; } catch (e) {}
+            var tier = (STD && STD.QUALITY[q]) || null;
+            if (tier && engType === 'webgl') { scaleMin = scaleNow = 1 / Math.min(window.devicePixelRatio || 1, tier.maxDpr); engine.setHardwareScalingLevel(scaleNow); }
+            if (engine.onContextLostObservable) {
+              engine.onContextLostObservable.add(function () { lost = true; });
+              engine.onContextRestoredObservable.add(function () { lost = false; poke(3000); });
+            }
+            poke(3000);
+            engine.runRenderLoop(function () {
+              if (disposed || lost) return;
+              // a paused drill draws nothing once its last change has settled; shaders still compiling keep it drawing
+              if (!playing && performance.now() > activeUntil && scene.isReady()) return;
+              scene.render(); renderedFrames++;
+              if (playing && STD && engType === 'webgl' && ++fpsFrames % 60 === 0) {
+                var ns = STD.nextScale(engine.getFps(), scaleNow, scaleMin, STD.SCALE_MAX); if (ns !== scaleNow) { scaleNow = ns; engine.setHardwareScalingLevel(scaleNow); }
+              }
+            });
+            var ro; try { ro = new ResizeObserver(function () { try { engine.resize(); poke(); } catch (e) {} }); ro.observe(canvas); disposeRO = ro; } catch (e) {}
             fireReady(true);
           } catch (e) { fail(e); }
         }).catch(fail);
@@ -209,6 +230,7 @@
       dispose: dispose,
       info: function () { return { engine: engType, players: playerNodes.length, skeletons: playerNodes.filter(function (p) { return p.root; }).length, anims: playerNodes.filter(function (p) { return p.ag; }).length, fps: engine ? Math.round(engine.getFps()) : 0, disposed: disposed }; },
       fps: function () { return engine ? Math.round(engine.getFps()) : 0; },
+      renderState: function () { return { scale: scaleNow, lost: lost, frames: renderedFrames, idle: !playing && performance.now() > activeUntil }; },
       engineType: function () { return engType; }
     };
   };

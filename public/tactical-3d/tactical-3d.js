@@ -665,6 +665,8 @@
   return {
     supported: supported, mount: mount,
     QUALITY: QUALITY, VIEWS: Object.keys(VIEWS), PITCH: PITCH,
+    /** The rendering standards every Familista 3D view shares (the drill engine reads them too). */
+    standards: { QUALITY: QUALITY, nextScale: nextScale, chooseQuality: chooseQuality, FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, SCALE_MAX: SCALE_MAX },
     _pure: { toWorld: toWorld, arrowPoints: arrowPoints, chooseQuality: chooseQuality, nextScale: nextScale, fitRadius: fitRadius,
       nearestLinks: nearestLinks, sanitizeBoard: sanitizeBoard, smoother: smoother, hexRgb: hexRgb, ARROW_RGB: ARROW_RGB, ZONE_RGB: ZONE_RGB,
       FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH }
