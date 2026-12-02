@@ -954,5 +954,7 @@
   "The change was not saved.": "The change was not saved.",
   "Check the price, the currency and the minimum quantity.": "Check the price, the currency and the minimum quantity.",
   "Check the weight, the cost and the currency.": "Check the weight, the cost and the currency.",
-  "Check the price.": "Check the price."
+  "Check the price.": "Check the price.",
+  "The platform’s one dialog for a question or a short form: a backdrop and a titled box with its subject, text, fields and answers.": "The platform’s one dialog for a question or a short form: a backdrop and a titled box with its subject, text, fields and answers.",
+  "A rule is written for prefers-reduced-motion.": "A rule is written for prefers-reduced-motion."
 }

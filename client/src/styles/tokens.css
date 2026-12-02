@@ -69,4 +69,16 @@
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --t-fast: 120ms var(--ease);
   --t-base: 200ms var(--ease);
+
+  /* The platform's official design-system names (public/app.css :root), which shared components such as the platform
+     dialog (public/ui/fam-dialog.css) read. Values are app.css's own; tests/fam-dialog.unit.test.ts keeps them equal. */
+  --bg-2: #0F0F12;
+  --bg-3: #141418;
+  --bd: rgba(255,255,255,.06);
+  --bd-2: rgba(255,255,255,.10);
+  --bd-3: rgba(255,255,255,.16);
+  --green-700: #15803D;
+  --red-bg: rgba(220,38,38,.09);
+  --radius: 8px;
+  --radius-xl: 16px;
 }

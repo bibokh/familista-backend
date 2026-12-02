@@ -1,55 +1,58 @@
-/* Familista dialog (public/ui/fam-dialog.js): the app's own surface — its card, hairline, radius and shadow — with
-   fallbacks for a page that does not load public/app.css. Buttons are the page's own .btn classes. Logical
-   properties throughout, so it reads right to left; opacity and transform only, and nothing moves under reduced motion.
-   Position fixed: opening it moves nothing on the page behind. */
+/* Familista dialog (public/ui/fam-dialog.js): the app's own surface — its card, hairline, radius and shadow. It reads
+   the official design-system variables of public/app.css and holds no colour of its own: a page that loads it without
+   app.css declares those names (the client app in client/src/styles/tokens.css, the admin console on #fam-dialog-host
+   in public/familista-admin.css; tests/fam-dialog.unit.test.ts pins both to app.css). Buttons are the page's own .btn
+   classes. Logical properties throughout, so it reads right to left; opacity and transform only, and nothing moves
+   under reduced motion. Position fixed: opening it moves nothing on the page behind. */
 #fam-dialog-host { position: relative; z-index: 2147483000; }
 .fam-dlg-backdrop {
-  position: fixed; inset: 0; background: rgba(0, 0, 0, .62);
+  position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 62%, transparent);
   animation: fam-dlg-fade .16s ease-out both;
 }
 .fam-dlg {
   position: fixed; inset-block-start: 50%; inset-inline-start: 50%; transform: translate(-50%, -50%);
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
-  background: var(--card, #111115); color: var(--tx, #fafafa);
-  border: 1px solid var(--bd-2, rgba(255, 255, 255, .10)); border-radius: var(--radius-xl, 16px);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .7);
-  font-family: var(--font, Inter, 'Noto Sans Arabic', system-ui, sans-serif); text-align: start;
+  background: var(--card); color: var(--tx);
+  border: 1px solid var(--bd-2); border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font); text-align: start;
   animation: fam-dlg-in .18s ease-out both;
 }
 [dir="rtl"] .fam-dlg { transform: translate(50%, -50%); }
+[data-theme="light"] .fam-dlg-backdrop { background: color-mix(in srgb, var(--tx) 62%, transparent); }
 .fam-dlg-form { display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 16px; margin: 0; }
-.fam-dlg-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--tx, #fafafa); }
+.fam-dlg-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--tx); }
 .fam-dlg-subject {
-  margin: 0; padding: 8px 12px; border-radius: var(--radius, 8px); border: 1px solid var(--bd, rgba(255, 255, 255, .06));
-  background: var(--bg-3, #141418); font-weight: 600; font-size: 14px; overflow-wrap: anywhere;
+  margin: 0; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--bd);
+  background: var(--bg-3); font-weight: 600; font-size: 14px; overflow-wrap: anywhere;
 }
-.fam-dlg-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--tx-2, #a1a1aa); white-space: pre-line; }
+.fam-dlg-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--tx-2); white-space: pre-line; }
 .fam-dlg-field { display: flex; flex-direction: column; gap: 6px; }
-.fam-dlg-label { font-size: 13px; font-weight: 600; color: var(--tx-2, #a1a1aa); }
+.fam-dlg-label { font-size: 13px; font-weight: 600; color: var(--tx-2); }
 .fam-dlg-input {
   width: 100%; min-height: 40px; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 14px;
-  color: var(--tx, #fafafa); background: var(--bg-2, #0f0f12);
-  border: 1px solid var(--bd-3, rgba(255, 255, 255, .16)); border-radius: var(--radius, 8px);
+  color: var(--tx); background: var(--bg-2);
+  border: 1px solid var(--bd-3); border-radius: var(--radius);
 }
 textarea.fam-dlg-input { min-height: 84px; resize: vertical; }
-.fam-dlg-input:focus-visible { outline: 2px solid var(--green, #16a34a); outline-offset: 1px; }
-.fam-dlg-input[aria-invalid="true"] { border-color: var(--red, #dc2626); }
-.fam-dlg-err { margin: 0; font-size: 12px; color: #fca5a5; }
+.fam-dlg-input:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.fam-dlg-input[aria-invalid="true"] { border-color: var(--red); }
+/* The theme red mixed toward the theme text: 6:1 or better on the card in both themes (the app's .btn-danger rule). */
+.fam-dlg-err { margin: 0; font-size: 12px; color: color-mix(in srgb, var(--red) 60%, var(--tx)); }
 .fam-dlg-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-block-start: 4px; }
 .fam-dlg-foot .btn { min-height: 40px; }
-.fam-dlg-foot .btn:focus-visible { outline: 2px solid var(--green, #16a34a); outline-offset: 2px; }
-/* The app's .btn-danger red (#DC2626 on a 9% red tint) reads at under 4.5:1 on the dark card; inside the dialog the
-   destructive answer uses the lighter red of the dialog's own error text, and the darker one on the light theme. */
-.fam-dlg .btn-danger { color: #fca5a5; }
-[data-theme="light"] .fam-dlg .btn-danger { color: #b91c1c; }
+.fam-dlg-foot .btn:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+/* The destructive answer reads red on every host, also where a host's own .btn rule (the admin console's) would
+   otherwise set its colour: the app's .btn-danger colour exactly, at the specificity to keep it. */
+.fam-dlg .btn-danger { color: color-mix(in srgb, var(--red) 60%, var(--tx)); }
 
 /* Buttons for a page without the app's own .btn rules (the client app): no specificity, so the app's .btn wins where
    it exists. */
 :where(.fam-dlg .btn) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 8px;
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
-:where(.fam-dlg .btn-primary) { background: #15803d; color: #fff; }
-:where(.fam-dlg .btn-danger) { background: #3a1414; color: #fecaca; border-color: rgba(220, 38, 38, .45); }
-:where(.fam-dlg .btn-outline) { background: none; color: #d4d4d8; border-color: rgba(255, 255, 255, .16); }
+:where(.fam-dlg .btn-primary) { background: var(--green-700); color: var(--tx); }
+:where(.fam-dlg .btn-danger) { background: var(--red-bg); color: color-mix(in srgb, var(--red) 60%, var(--tx)); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+:where(.fam-dlg .btn-outline) { background: none; color: var(--tx-2); border-color: var(--bd-3); }
 
 @keyframes fam-dlg-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fam-dlg-in { from { opacity: 0; } to { opacity: 1; } }

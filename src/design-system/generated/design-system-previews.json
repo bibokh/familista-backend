@@ -23,8 +23,8 @@
    "id": "registry",
    "path": "tools/components/registry.json",
    "label": "The reviewed Components Registry (class ownership)",
-   "sha256": "6329203a6332060782b57159a5b699aca29e3582e4da609d343d4bd508d925f4",
-   "bytes": 35611,
+   "sha256": "b65bc7957d557f3764e120eed066f126b8188c90a98a07f39a5db6b502e08144",
+   "bytes": 36223,
    "basis": "file"
   },
   {
@@ -169,9 +169,9 @@
   ]
  },
  "coverage": {
-  "registered": 60,
+  "registered": 61,
   "previewable": 18,
-  "unavailable": 42,
+  "unavailable": 43,
   "fixtures": 122,
   "bytes": 37521,
   "nodes": 728,
@@ -185,7 +185,7 @@
    "application-shell": 4,
    "candidate": 7,
    "css-family": 7,
-   "css-only": 21,
+   "css-only": 22,
    "page-specific": 1,
    "utility": 2
   }
@@ -684,6 +684,11 @@
   },
   {
    "id": "modal",
+   "state": "unavailable",
+   "reason": "css-only"
+  },
+  {
+   "id": "fam-dialog",
    "state": "unavailable",
    "reason": "css-only"
   },

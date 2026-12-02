@@ -948,6 +948,34 @@
    ]
   },
   {
+   "id": "fam-dialog",
+   "name": "Dialog",
+   "category": "surfaces",
+   "kind": "pattern",
+   "module": "core",
+   "summary": "The platform’s one dialog for a question or a short form: a backdrop and a titled box with its subject, text, fields and answers.",
+   "css": {
+    "classes": [
+     "fam-dlg"
+    ],
+    "files": [
+     "public/ui/fam-dialog.css"
+    ]
+   },
+   "anatomy": [
+    "fam-dlg-backdrop",
+    "fam-dlg-form",
+    "fam-dlg-title",
+    "fam-dlg-subject",
+    "fam-dlg-text",
+    "fam-dlg-field",
+    "fam-dlg-label",
+    "fam-dlg-input",
+    "fam-dlg-err",
+    "fam-dlg-foot"
+   ]
+  },
+  {
    "id": "toast",
    "name": "Toast",
    "category": "surfaces",

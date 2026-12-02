@@ -358,7 +358,7 @@ describe('the preview manifest: the golden fixtures, sanitised, hashed and bound
     expect(manifest.components.map((c: any) => c.id)).toEqual(verified);
     expect(manifest.components.map((c: any) => c.id)).toEqual(['club-logo', 'club-identity', 'lg-crest', 'lg-ident', 'lg-icon', 'lg-chip', 'lg-status-chip', 'lg-form', 'lg-metric', 'lg-versus', 'lg-panel', 'lg-float', 'lg-empty', 'ds-chip', 'ds-panel', 'ds-kv', 'ds-empty', 'ds-skeleton']);
     expect(manifest.components.map((c: any) => c.fixtures.length)).toEqual([9, 8, 7, 6, 12, 7, 11, 5, 6, 10, 5, 5, 3, 8, 8, 6, 3, 3]);
-    expect(manifest.coverage).toMatchObject({ registered: 60, previewable: 18, unavailable: 42, fixtures: 122 });
+    expect(manifest.coverage).toMatchObject({ registered: 61, previewable: 18, unavailable: 43, fixtures: 122 });
     expect(allFixtures()).toHaveLength(122);
   });
 
@@ -452,7 +452,7 @@ describe('the preview manifest: the golden fixtures, sanitised, hashed and bound
     for (const [name, rules] of owners) if (!inert.includes(name)) { expect(rules).toBeGreaterThan(0); expect(css).toMatch(new RegExp(`\\.${name.replace(/-/g, '\\-')}(?![\\w-])`)); }
   });
 
-  it('says why each of the other 42 cannot be previewed, in a closed set of reasons', () => {
+  it('says why each of the other 43 cannot be previewed, in a closed set of reasons', () => {
     const avail = manifest.availability;
     expect(avail.map((a: any) => a.id)).toEqual(components.components.map((c: any) => c.id));
     expect(avail.filter((a: any) => a.state === 'preview')).toHaveLength(18);
@@ -463,8 +463,8 @@ describe('the preview manifest: the golden fixtures, sanitised, hashed and bound
     expect(by('css-family')).toHaveLength(7);
     expect(by('utility')).toEqual(['page', 'hidden']);
     expect(by('page-specific')).toEqual(['oh-family']);
-    expect(by('css-only')).toHaveLength(21);
-    expect(Object.values(manifest.coverage.byReason).reduce((a: any, b: any) => a + b, 0)).toBe(42);
+    expect(by('css-only')).toHaveLength(22);
+    expect(Object.values(manifest.coverage.byReason).reduce((a: any, b: any) => a + b, 0)).toBe(43);
   });
 
   it('never previews a component that has no render function', () => {
@@ -844,11 +844,11 @@ describe('the API: GET-only, authenticated and Platform-Owner-only, on the serve
     }
   });
 
-  it('answers the index under its contract: availability for all 60, counts, the policy, and no markup', async () => {
+  it('answers the index under its contract: availability for all 61, counts, the policy, and no markup', async () => {
     const res = await get('', OWNER);
     expect(DesignSystemPreviewsIndexSchema.safeParse(res.body.data).success).toBe(true);
     expect(res.body.data).toMatchObject({ state: 'READY', readOnly: true });
-    expect(res.body.data.availability).toHaveLength(60);
+    expect(res.body.data.availability).toHaveLength(61);
     expect(res.body.data.components.map((c: any) => c.id)).toEqual(manifest.components.map((c: any) => c.id));
     expect(res.body.data.coverage).toEqual(manifest.coverage);
     expect(res.body.data.policy).toEqual(S.policy());
@@ -1398,13 +1398,13 @@ describe('the Lab, run for real in a sandbox: hostile data, selection, fixtures,
     expect(r.api.filter((p) => p.includes('?id='))).toEqual(['/system/design-system/components/preview?id=club-identity']);   // nothing fetched for a component with no fixtures
   });
 
-  it('lists all 60: the eighteen live ones first, and the other forty-two grouped by reason with the reason on each', async () => {
+  it('lists all 61: the eighteen live ones first, and the other forty-three grouped by reason with the reason on each', async () => {
     const r = await launch();
     const rail = r.dom.log.innerHTML['lab-rail-body'].slice(-1)[0];
-    expect(rail.match(/data-lab-id="/g)).toHaveLength(60);
+    expect(rail.match(/data-lab-id="/g)).toHaveLength(61);
     expect(rail.match(/<ul class="lab-list" id="lab-g-[a-z-]+" hidden>/g)).toHaveLength(6);        // the six unavailable groups start closed
     expect(rail).toMatch(/<ul class="lab-list" id="lab-g-preview">/);
-    expect(rail.match(/aria-disabled="true"/g)).toHaveLength(42);
+    expect(rail.match(/aria-disabled="true"/g)).toHaveLength(43);
     expect(rail).toContain('CSS only');
     expect(rail).not.toContain('No fixtures yet');                 // no registered render function is without fixtures
     r.type('o');                                                    // a search opens every group that has a match

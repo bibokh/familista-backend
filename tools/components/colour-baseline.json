@@ -60,6 +60,9 @@
     "modal": {
       "public/app.css": 6
     },
+    "fam-dialog": {
+      "public/ui/fam-dialog.css": 0
+    },
     "page": {
       "public/app.css": 0
     },
@@ -87,6 +90,7 @@
   },
   "files": {
     "public/app.css": 7128,
-    "public/design-system/design-system.css": 0
+    "public/design-system/design-system.css": 0,
+    "public/ui/fam-dialog.css": 0
   }
 }

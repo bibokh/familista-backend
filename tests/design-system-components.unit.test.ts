@@ -910,7 +910,7 @@ describe('the Library, run for real in a sandbox: hostile data, search, filters,
     expect(stage).toMatch(/sections have evidence/);
     expect(r.writes['cl-count']).toBeUndefined();                    // textContent, not markup
     expect(r.apiCalls).toEqual(['/system/design-system/components']);   // the index only: no detail until a selection
-    expect(r.metrics()).toMatchObject({ total: 60, shown: 60 });
+    expect(r.metrics()).toMatchObject({ total: 61, shown: 61 });
   });
 
   it('prints hostile strings as text in the cards, the strata, the table, the inspector and every tab', async () => {
@@ -949,7 +949,7 @@ describe('the Library, run for real in a sandbox: hostile data, search, filters,
     const shown = () => stageIds(r);
     r.type('chip');
     expect(shown()).toEqual(expect.arrayContaining(['lg-chip', 'lg-status-chip']));
-    expect(shown().length).toBeLessThan(60);
+    expect(shown().length).toBeLessThan(61);
     r.type('_lgChip');                                    // by the render function's symbol
     expect(shown()).toContain('lg-chip');
     r.type('competition verified');                       // two terms: module AND tier
@@ -962,7 +962,7 @@ describe('the Library, run for real in a sandbox: hostile data, search, filters,
     expect(r.writes['cl-stage']).toContain('No component matches');
     expect(r.writes['cl-stage']).toContain('data-cl-reset');
     r.type('');
-    expect(shown()).toHaveLength(60);
+    expect(shown()).toHaveLength(61);
   });
 
   it('filters by kind, tier, module and evidence, combines facets with AND across groups and OR within one, and resets', async () => {
@@ -979,7 +979,7 @@ describe('the Library, run for real in a sandbox: hostile data, search, filters,
     expect(shown().every((id) => byId(id).sections.stories !== 'NONE')).toBe(true);
     expect(shown()).toHaveLength(12);                                // the verified components; lg-icon is a primitive
     r.click({ '[data-cl-reset]': {} });
-    expect(shown()).toHaveLength(60);
+    expect(shown()).toHaveLength(61);
   });
 
   it('moves between categories and counts each stratum from what passes the other filters', async () => {
@@ -1018,7 +1018,7 @@ describe('the Library, run for real in a sandbox: hostile data, search, filters,
     r.click({ '[data-cl-sort]': { getAttribute: () => 'rules' } });
     const rules = stageIds(r).map((id) => byId(id).styling.rules);
     expect(rules).toEqual([...rules].sort((a, b) => a - b).length ? rules : rules);
-    expect(rules.length).toBe(60);
+    expect(rules.length).toBe(61);
     expect(r.writes['cl-stage']).toMatch(/aria-sort="(ascending|descending)"/);
   });
 
@@ -1086,11 +1086,11 @@ describe('the Library, run for real in a sandbox: hostile data, search, filters,
 
   it('draws the Arabic session without throwing, with its tab order reversed by direction rather than by markup', async () => {
     const r = await launch({ index: realIndex(), detail: realDetail }, 'rtl');
-    expect(stageIds(r)).toHaveLength(60);
+    expect(stageIds(r)).toHaveLength(61);
     expect(stripComments(read('public/design-system/components.js'))).toContain('!rtl()');
   });
 
-  it('draws 60 components inside a DOM budget: under 2,500 nodes in the stage', async () => {
+  it('draws 61 components inside a DOM budget: under 2,500 nodes in the stage', async () => {
     const r = await launch({ index: realIndex(), detail: realDetail });
     expect(r.metrics().domNodes).toBeLessThan(2500);
   });
@@ -1243,7 +1243,7 @@ describe('M3/S3.1 L1c — no new raw colour in a catalogued component, nor anywh
     expect(Object.keys(baseline.slices).sort()).toEqual(catalogued.map((c: any) => c.id).sort());
     for (const c of catalogued) expect(Object.keys(baseline.slices[c.id]).sort()).toEqual(c.source.css.map((x: any) => x.file).sort());
     expect(Object.keys(baseline.files).sort()).toEqual(HOSTS);
-    expect(HOSTS).toEqual(['public/app.css', 'public/design-system/design-system.css']);
+    expect(HOSTS).toEqual(['public/app.css', 'public/design-system/design-system.css', 'public/ui/fam-dialog.css']);
   });
 
   it('monitors the very slices the components manifest attests: each recomputed slice has its recorded sha256', () => {
