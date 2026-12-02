@@ -40,7 +40,21 @@ const DS1B = '20261111100000_design_studio_persistence';
 const CLUB_PROJECTS = '20261122200000_design_studio_club_projects';
 // What a deploy applies to production's shape as it stood before PR #169: its two migrations, then every one after them.
 const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME, '20261201100000_club_design_studio_in_every_club',
-  '20261201200000_design_studio_catalogue_agents'];
+  '20261201200000_design_studio_catalogue_agents', '20261201300000_restore_algorithm_telemetry_checks'];
+// The algorithm telemetry migration: production recorded it without running it too (the restore drill lists it), so its
+// table was the schema push's and its eight CHECK constraints were never created. 20261201300000 restores them.
+const TELEMETRY = '20261007100000_algorithm_runtime_telemetry';
+const RESTORE_DIR = 'prisma/migrations/20261201300000_restore_algorithm_telemetry_checks';
+const TELEMETRY_CHECKS = ['bins_bounded', 'counts_sane', 'failure_kind_shape', 'fingerprint_shape', 'hour_aligned', 'key_shape', 'source_shape', 'version_shape']
+  .map((n) => `AlgorithmTelemetryBucket_${n}`);
+const RESTORED = 'restored by 20261201300000_restore_algorithm_telemetry_checks';
+/** Each telemetry check as name|validated|comment, in name order. */
+const telemetryChecks = (db: string) => psql(db, `SELECT conname || '|' || convalidated || '|' || coalesce(obj_description(oid, 'pg_constraint'), '')
+  FROM pg_constraint WHERE conrelid = '"AlgorithmTelemetryBucket"'::regclass AND contype = 'c' ORDER BY conname`).rows;
+const telemetryRow = (id: string, source: string) => `INSERT INTO "AlgorithmTelemetryBucket" ("id", "algorithmKey", "version", "fingerprint", "source",
+  "bucketStart", "executions", "failures", "latencyBins", "outputBins", "firstAt", "lastAt")
+  VALUES ('${id}', 'xg', 'v1.0', 'unavailable', '${source}', date_trunc('hour', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', 3, 1, '{1,2}', '{3}', now(), now())`;
+const telemetryRows = (db: string) => psql(db, `SELECT string_agg(md5(t::text), ',' ORDER BY "id") FROM "AlgorithmTelemetryBucket" t`).rows;
 // Tables production holds that no migration creates (pushed from the Prisma models long before this change): their
 // objects are extra, reported, and left in place; bringing them into the migrations is a separate, reviewed change.
 const UNMIGRATED = ['GPSTrackingSession', 'InjuryRecord', 'VideoAnnotation', 'VideoClip', 'VideoPlaylist', 'VideoPlaylistItem', 'VideoTranscodeJob', 'WorkloadRecord'];
@@ -114,6 +128,14 @@ suite('the production shape (schema pushed, migrations recorded without running)
     const upToClubProjects = stage((m) => m <= CLUB_PROJECTS); dirs.push(upToClubProjects);
     prisma(upToClubProjects, DB.prod, 'migrate', 'deploy');
     for (const m of SKIPPED.filter((x: string) => x !== DS1B)) prisma(all, DB.prod, 'migrate', 'resolve', '--applied', m);
+    // The telemetry migration as production holds it: the table and its indexes (the push's), no CHECK constraint, and a
+    // ledger row that says it ran with no step applied — what the restore drill reads.
+    psql(DB.prod, `ALTER TABLE "AlgorithmTelemetryBucket" ${TELEMETRY_CHECKS.map((c) => `DROP CONSTRAINT "${c}"`).join(', ')};
+      UPDATE "_prisma_migrations" SET "applied_steps_count" = 0 WHERE "migration_name" = '${TELEMETRY}';
+      ${telemetryRow(`tel-ok-${tag}`, 'stats.aggregator')};`);
+    before.telemetry = telemetryChecks(DB.prod);
+    before.telemetryRows = telemetryRows(DB.prod);
+    before.telemetryLedger = psql(DB.prod, `SELECT "applied_steps_count" FROM "_prisma_migrations" WHERE "migration_name" = '${TELEMETRY}'`).rows;
 
     // Rows of three tenants on the system path: two clubs and a creator.
     psql(DB.prod, `SELECT set_config('familista.rls_mode', 'system', true) \\g /dev/null
@@ -132,6 +154,10 @@ suite('the production shape (schema pushed, migrations recorded without running)
     await admin.$executeRawUnsafe(`DROP DATABASE "${DB.warn}"`);
     await admin.$executeRawUnsafe(`CREATE DATABASE "${DB.warn}" TEMPLATE "${DB.prod}" OWNER "${ROLE}"`);
     before.replayLog = [psql(DB.warn, fs.readFileSync(`prisma/migrations/${REPLAY_NAME}/migration.sql`, 'utf8')).log];
+    // A row free text got into while the checks were missing: the restore keeps it, and says so.
+    psql(DB.warn, `${telemetryRow(`tel-bad-${tag}`, 'Jane Doe, Club A')};`);
+    before.warnRows = telemetryRows(DB.warn);
+    before.restoreWarnLog = [psql(DB.warn, fs.readFileSync(`${RESTORE_DIR}/migration.sql`, 'utf8')).log];
 
     // The deploy that carries the remediation.
     before.applied = prisma(all, DB.prod, 'migrate', 'deploy').split('\n').filter((l) => l.startsWith('Applying migration')).map((l) => l.replace(/^Applying migration `|`$/g, ''));
@@ -196,5 +222,60 @@ suite('the production shape (schema pushed, migrations recorded without running)
   it('the rows written before the remediation are all still there, unchanged', () => {
     expect(asTenant('system', '', `SELECT string_agg("id" || ':' || coalesce("clubId", "creatorId"), ',' ORDER BY "id") FROM "DesignRoster";`))
       .toEqual([`ros-a-${tag}:club-a-${tag},ros-b-${tag}:club-b-${tag},ros-x-${tag}:cr-x-${tag}`]);
+  });
+
+  // ── algorithm telemetry: 20261007100000 recorded without running, and 20261201300000 restoring its checks ─────────
+  it('telemetry: production’s state as the drill reads it — the migration recorded with no step applied, no CHECK constraint', () => {
+    expect(before.telemetryLedger).toEqual(['0']);
+    expect(before.telemetry).toEqual([]);
+  });
+
+  it('telemetry: the deploy restores all eight checks, validated, each marked as restored here; no row changed', () => {
+    expect(telemetryChecks(DB.prod)).toEqual(TELEMETRY_CHECKS.map((c) => `${c}|true|${RESTORED}`));
+    expect(telemetryRows(DB.prod)).toEqual(before.telemetryRows);
+  });
+
+  it('telemetry: free text is refused again, and the platform’s own row shape is still accepted', () => {
+    const r = psql(DB.prod, ['BEGIN;',
+      attempt('name-in-source', telemetryRow(`tel-x1-${tag}`, 'Jane Doe')),
+      attempt('message-as-kind', `${telemetryRow(`tel-x2-${tag}`, 'stats.rebuild')}; UPDATE "AlgorithmTelemetryBucket" SET "lastFailureKind" = 'connection refused by 10.0.0.1' WHERE "id" = 'tel-x2-${tag}'`),
+      attempt('free-key', telemetryRow(`tel-x3-${tag}`, 'stats.aggregator').replace("'xg'", "'Expected Goals for Jane'")),
+      attempt('valid', telemetryRow(`tel-x4-${tag}`, 'match-center.change-request')),
+      'ROLLBACK;'].join('\n'), false);
+    expect(r.log).toMatch(/R:name-in-source:23514/);
+    expect(r.log).toMatch(/R:message-as-kind:23514/);
+    expect(r.log).toMatch(/R:free-key:23514/);
+    expect(r.log).toMatch(/R:valid:ok/);
+  });
+
+  it('telemetry: a row that breaks a check is kept — the check is enforced for new rows, left unvalidated, and named in a WARNING', () => {
+    expect(before.restoreWarnLog[0]).toMatch(/WARNING: {2}AlgorithmTelemetryBucket_source_shape is enforced for new rows but not validated: 1 existing row\(s\) break it; no row was changed/);
+    expect((before.restoreWarnLog[0].match(/WARNING/g) || []).length).toBe(1);
+    expect(telemetryChecks(DB.warn)).toEqual(TELEMETRY_CHECKS.map((c) => `${c}|${c !== 'AlgorithmTelemetryBucket_source_shape'}|${RESTORED}`));
+    expect(telemetryRows(DB.warn)).toEqual(before.warnRows);
+    expect(psql(DB.warn, attempt('new-free-text', telemetryRow(`tel-y-${tag}`, 'John Roe')), false).log).toMatch(/R:new-free-text:23514/);
+  });
+
+  it('telemetry: on a database built from the migrations the restore and the rollback change nothing, and raise no warning', () => {
+    const fresh = TELEMETRY_CHECKS.map((c) => `${c}|true|`);
+    expect(telemetryChecks(DB.full)).toEqual(fresh);
+    const restore = psql(DB.full, fs.readFileSync(`${RESTORE_DIR}/migration.sql`, 'utf8')).log;
+    expect(restore).toMatch(/algorithm telemetry checks restored by this migration: 0/);
+    expect(restore).not.toMatch(/WARNING/);
+    const rollback = psql(DB.full, fs.readFileSync(`${RESTORE_DIR}/down.sql`, 'utf8')).log;
+    expect(rollback).toMatch(/algorithm telemetry checks removed by the rollback: 0/);
+    expect(telemetryChecks(DB.full)).toEqual(fresh);
+  });
+
+  it('telemetry: the rollback removes exactly what the restore added; re-applying (a replay) restores it, and a second replay changes nothing', () => {
+    expect(psql(DB.prod, fs.readFileSync(`${RESTORE_DIR}/down.sql`, 'utf8')).log).toMatch(/removed by the rollback: 8/);
+    expect(telemetryChecks(DB.prod)).toEqual([]);
+    expect(telemetryRows(DB.prod)).toEqual(before.telemetryRows);
+    const again = psql(DB.prod, fs.readFileSync(`${RESTORE_DIR}/migration.sql`, 'utf8')).log;
+    expect(again).toMatch(/restored by this migration: 8/);
+    expect(again).not.toMatch(/WARNING/);
+    const twice = psql(DB.prod, fs.readFileSync(`${RESTORE_DIR}/migration.sql`, 'utf8')).log;
+    expect(twice).toMatch(/restored by this migration: 0/);
+    expect(telemetryChecks(DB.prod)).toEqual(TELEMETRY_CHECKS.map((c) => `${c}|true|${RESTORED}`));
   });
 });
