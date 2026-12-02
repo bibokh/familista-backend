@@ -148,7 +148,10 @@ const budget = (name, values, ok, detail) => {
   const server = http.createServer(app);
   await new Promise((ok) => server.listen(47934, '127.0.0.1', ok));
   const BASE = 'http://127.0.0.1:47934';
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  // PROOF_SWIFTSHADER=1 forces software WebGL for a local machine whose Chromium has none; CI's Chrome renders WebGL
+  // without it, and forcing it there changes the timing every other section was measured with.
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined,
+    args: ['--no-sandbox'].concat(process.env.PROOF_SWIFTSHADER === '1' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []) });
   const TOKENS = { owner: signToken('access', { sub: OWNER.id, role: OWNER.role }, { expiresIn: '60m' }), coach: signToken('access', { sub: COACH.id, role: COACH.role }, { expiresIn: '60m' }),
     clubAdmin: signToken('access', { sub: CLUB_ADMIN.id, role: CLUB_ADMIN.role }, { expiresIn: '60m' }), otherAdmin: signToken('access', { sub: OTHER_ADMIN.id, role: OTHER_ADMIN.role }, { expiresIn: '60m' }),
     clubManager: signToken('access', { sub: CLUB_MANAGER.id, role: CLUB_MANAGER.role }, { expiresIn: '60m' }) };
