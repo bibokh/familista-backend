@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "17f6b71eb84be4bf0e07a0e3251df6abaa02cd6b2d1bfdcd2740d5ee247a9950",
+   "sha256": "305f853883158938428e662f5c242f51ee41c698cfbc4c27c6eeb8620ba49471",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1754,7 +1754,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":5,"sha256":"884f4e20969534932d7519af80173e3be4a6deb6ba19655c0bb82bcdee316c11","bytes":441}],
+    "css": [{"file":"public/app.css","rules":5,"sha256":"4b0692234a1dc6b442df2e904e4e08e576fd952058650b25760b92c02e78dc3b","bytes":509}],
     "presence": []
    },
    "styling": {
@@ -1763,8 +1763,8 @@
     "rules": 5,
     "states": [".active",":hover"],
     "mediaQueries": ["@media (max-width: 768px)"],
-    "customProperties": ["--bd","--bg-3","--green-bd","--green-bg","--green-l","--trans","--tx","--tx-3"],
-    "customPropertiesTotal": 8,
+    "customProperties": ["--bd","--bg-3","--sel-a","--sel-ink","--trans","--tx","--tx-3"],
+    "customPropertiesTotal": 7,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": false
@@ -2045,26 +2045,26 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":7,"sha256":"900adf56f773187cb29339623059d58580b67467bb9c0cb9f30b3f2be035bbc4","bytes":1024}],
+    "css": [{"file":"public/app.css","rules":8,"sha256":"548d83fc71b912f5f23aebb97c2b66abbe8d90f4bae3db118d7e83bd8bf824bc","bytes":1088}],
     "presence": []
    },
    "styling": {
     "selectors": [".page",".page, .content",".page, .content, body.fos-neural-theme",".page.active","body:has(.modal-bg.open) .page, body:has(.modal-bg.open) #pages-container, body:has(.modal-bg.open) .content","body:has(.sq-plm.is-open) .page, body:has(.sq-plm.is-open) #pages-container, body:has(.sq-plm.is-open) .content, body:has(.tf-modal) .page, body:has(.tf-modal) #pages-container, body:has(.tf-modal) .content, body:has(.pa-scrim) .page, body:has(.pa-scrim) #pages-container, body:has(.pa-scrim) .content"],
     "selectorsTotal": 6,
-    "rules": 7,
+    "rules": 8,
     "states": [".active"],
-    "mediaQueries": [],
+    "mediaQueries": ["@media (prefers-reduced-motion: reduce)"],
     "customProperties": [],
     "customPropertiesTotal": 0,
     "focusVisible": false,
     "rtl": false,
-    "reducedMotion": false
+    "reducedMotion": true
    },
    "anatomy": [],
    "variants": [],
    "stories": null,
    "accessibility": {
-    "facts": []
+    "facts": [{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
    },
    "dependencies": {
     "calls": [],
@@ -2084,7 +2084,7 @@
     "source": "MEASURED",
     "variants": "NONE",
     "stories": "NONE",
-    "accessibility": "NONE",
+    "accessibility": "MEASURED",
     "dependencies": "NONE"
    }
   },
