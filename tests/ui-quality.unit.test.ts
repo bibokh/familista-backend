@@ -144,7 +144,7 @@ describe('the shell and the modules: names, landmarks, contrast and touch target
     expect(HTML).toContain('data-change="onContextClubChange" aria-label="Club" data-i18n-aria="common.club"');
     expect(HTML).toContain('data-change="onContextTeamChange" aria-label="Team" data-i18n-aria="common.team"');
     // the back button's name is the word it shows: an aria-label of another word fails WCAG 2.5.3
-    expect(HTML).toMatch(/<button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" style="display:none;">/);
+    expect(HTML).toMatch(/<button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" data-fs="display:none;">/);
     expect(JS).toContain("var b = document.querySelector('.mobile-menu-btn'); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');");
     for (const f of fs.readdirSync(path.join(ROOT, 'public/i18n/locales')).filter((x) => x.endsWith('.json'))) {
       const c = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/i18n/locales', f), 'utf8')).common;

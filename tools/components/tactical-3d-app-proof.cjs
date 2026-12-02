@@ -152,8 +152,9 @@ module.exports = async function p36app(H) {
       const note = await page.evaluate(() => (document.querySelector('[data-role="t3d-note"]') || {}).textContent || '');
       check('P36-app without WebGL the 2D board stays and the stage says why', s.on === 'off' && !s.layer && /not available/.test(note), { on: s.on, layer: s.layer, note });
       check('P36-app without WebGL nothing throws', log.errors.length === 0, log.errors.slice(0, 3));
-      // reported, not judged: the paths differ (the desktop one reloads and repaints more), so only attributed counts are compared
-      console.log('NOTE P36-app CSP violations on the page :: ' + JSON.stringify({ with3d: report.cspWith3d, withoutWebGL: s.csp, kinds: s.cspKinds }));
+      // W11: the page's own inline styles travel as data-fs, so the whole page, not only the stage, reports nothing
+      check('P36-app the Squad simulation page loads under the production CSP without a single violation', report.cspWith3d === 0 && s.csp === 0,
+        { with3d: report.cspWith3d, withoutWebGL: s.csp, kinds: s.cspKinds });
     } catch (e) { fail('P36-app no-WebGL', String(e && e.stack || e).slice(0, 800)); }
     await ctx.close();
   }

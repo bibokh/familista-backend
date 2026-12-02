@@ -59,7 +59,7 @@ describe('a page drawn before bootApp rebuilds the shells is drawn again, not le
       nodes, calls,
     };
     vm.createContext(ctx);
-    vm.runInContext(`${fnSource('_famRenderPage')}\n${fnSource('renderAllPages')}`, ctx);
+    vm.runInContext(`${fnSource('_famInlineToData')}\n${fnSource('_famRenderPage')}\n${fnSource('renderAllPages')}`, ctx);
     return ctx as Record<string, unknown> & { nodes: typeof nodes; calls: string[] };
   }
 
