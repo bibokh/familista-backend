@@ -619,11 +619,10 @@ jobs:
       # P36: the Tactical 3D Stage (public/tactical-3d/) on its own, in this runner's Chrome with software WebGL: rendering,
       # mouse, touch and keyboard input, picking, presets, context loss and restore, dispose, reduced motion, RTL and the
       # no-WebGL fallback. No database. Its in-app half (Squad → Simulation) runs inside the Design Studio proof above.
-      # Functional checks gate, with a floor; its three timing budgets are report-only, as above.
+      # Functional checks gate, with a floor; its three timing budgets are report-only by the proof's own default.
       - name: Tactical 3D Stage browser proof (P36; timing report-only)
         if: matrix.shard == 'isolation'
         env:
-          PROOF_TIMING: report
           TACTICAL_FLOOR: '43'
         run: |
           set -euo pipefail
