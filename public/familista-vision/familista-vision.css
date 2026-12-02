@@ -974,3 +974,10 @@ body.fv-vision-open { overflow: hidden; }
 }
 .vx-plan-v { margin: 0; font-size: 12px; line-height: 1.65; color: var(--v-tx-1); }
 .vx-plan .vx-note { margin: 0; }
+
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (CLAUDE.md; WCAG 2.5.5; measured by P35,
+   tools/components/ui-touch-proof.cjs). min-width and min-height only: a mouse layout keeps its density. */
+@media (pointer: coarse) {
+  .vx-back, .vx-btn { min-height: 44px; }
+  .vx-iconbtn { min-width: 44px; min-height: 44px; }
+}

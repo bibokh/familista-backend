@@ -19072,3 +19072,17 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
 
 /* Text for a screen reader only: in the accessibility tree, not on screen (a button's word beside its icon). */
 .fam-sr-only{ position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; border:0; }
+
+/* ── Touch layouts: the shell's controls are 44 × 44 where a finger is the pointer (CLAUDE.md; WCAG 2.5.5) ──
+   P35 (tools/components/ui-touch-proof.cjs) measures every control at 390 with touch. min-width and min-height win over
+   the fixed sizes the shell's layered rules set, so a mouse layout keeps its density and nothing here changes it.
+   The page keeps its width: P35 also fails a route that scrolls sideways. */
+@media (pointer: coarse){
+  .hdr-btn, .mobile-menu-btn, body.club-theme .topbar-menu-btn, .footer-btn, .brand-collapse{ min-width:44px; min-height:44px; flex-shrink:0; }
+  .topbar-back, body.club-theme .topbar-back, .lang-switch-toggle, body.club-theme .lang-switch-toggle{ min-height:44px; }
+  .nav-item, .ctx-select{ min-height:44px; }
+  /* and the club pages' and Owner Home's own controls, drawn by app.css */
+  .oh-agent, .fam-back, .trn-aibanner-go, .trn-btn, .trn-qa, .mcc-seg, .mcx-back, .fl-rules-btn, .fl-tab, .sq-mbtn{ min-height:44px; }
+  .owner-nav-btn, .trn-bell, .trnw-btn, .trn-qa{ min-width:44px; min-height:44px; }
+  .mcc-sel select, .mcc-sel input, .tf-teamsel select, .sqlu-search-input{ min-height:44px; }
+}

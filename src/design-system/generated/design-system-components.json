@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "b83f91a3b2298a37c9cdbd59a80d1a589d7f9ccf061f2a1785b1e509059d397d",
+   "sha256": "b718d58bc02a7b5decdc75b1ee39f57032aaf75a8f0c50a648d63341feb41fef",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1920,15 +1920,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":64,"sha256":"78b262c7a88454f73c25c90d71408e1922a2b666d42ce828fc47c786c675e2a4","bytes":9455}],
+    "css": [{"file":"public/app.css","rules":65,"sha256":"a1ca383911d3d2284875e071486136694dbbc8785ccb96306b5dbb31645b94e5","bytes":9522}],
     "presence": []
    },
    "styling": {
-    "selectors": [".nav-badge",".nav-icon",".nav-item",".nav-item.active",".nav-item.active .nav-icon",".nav-item.active::before",".nav-item:focus-visible",".nav-item:hover",".nav-section",".nav-tenant-placeholder .nav-icon",".sidebar",".sidebar-footer",".sidebar-nav",".sidebar-nav > .nav-section:nth-of-type(1)",".sidebar-nav > .nav-section:nth-of-type(2)",".sidebar-nav > .nav-section:nth-of-type(3)",".sidebar-nav::-webkit-scrollbar",".sidebar.collapsed",".sidebar.collapsed .brand-text, .sidebar.collapsed .club-card,.sidebar.collapsed .nav-section, .sidebar.collapsed .user-name,.sidebar.collapsed .user-email",".sidebar.collapsed .nav-badge",".sidebar.collapsed .nav-item",".sidebar.collapsed .nav-label",".sidebar.collapsed .sidebar-footer-actions",".sidebar.collapsed .sidebar-settings",".sidebar.mobile-open","[dir=\"rtl\"] .sidebar","body.club-theme .nav-item","body.club-theme .nav-item .nav-badge","body.club-theme .nav-item .nav-icon","body.club-theme .nav-item .nav-label","body.club-theme .nav-item--platform.active","body.club-theme .nav-item--platform.active .nav-icon","body.club-theme .nav-item--platform:hover","body.club-theme .nav-item--workspace.active","body.club-theme .nav-item--workspace.active .nav-icon","body.club-theme .nav-item--workspace:hover","body.club-theme .nav-item.active","body.club-theme .nav-item.active .nav-icon","body.club-theme .nav-item:focus-visible","body.club-theme .nav-item:hover","body.club-theme .nav-section","body.club-theme .nav-section--platform","body.club-theme .nav-section--workspace","body.club-theme .nav-section:first-of-type","body.club-theme .sidebar","body.club-theme .sidebar-footer","body.club-theme .sidebar.collapsed","body.club-theme .sidebar.mobile-open","body.club-theme.area-club .nav-section--platform, body.club-theme.area-club .nav-item--platform","body.club-theme.area-home .sidebar","body.club-theme.area-system .nav-section--workspace, body.club-theme.area-system .nav-item--workspace, body.club-theme.area-system .club-card","body.fos-neural-theme .nav-item.active","body.fos-neural-theme .nav-item.active::before","body.fos-neural-theme .nav-item:hover","body.fos-neural-theme .nav-section","body.fos-neural-theme .sidebar","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .sidebar-nav > .nav-section:nth-of-type(1)","body.fos-neural-theme .sidebar-nav > .nav-section:nth-of-type(2)","body.fos-neural-theme .sidebar-nav > .nav-section:nth-of-type(3)"],
-    "selectorsTotal": 60,
-    "rules": 64,
+    "selectors": [".nav-badge",".nav-icon",".nav-item",".nav-item, .ctx-select",".nav-item.active",".nav-item.active .nav-icon",".nav-item.active::before",".nav-item:focus-visible",".nav-item:hover",".nav-section",".nav-tenant-placeholder .nav-icon",".sidebar",".sidebar-footer",".sidebar-nav",".sidebar-nav > .nav-section:nth-of-type(1)",".sidebar-nav > .nav-section:nth-of-type(2)",".sidebar-nav > .nav-section:nth-of-type(3)",".sidebar-nav::-webkit-scrollbar",".sidebar.collapsed",".sidebar.collapsed .brand-text, .sidebar.collapsed .club-card,.sidebar.collapsed .nav-section, .sidebar.collapsed .user-name,.sidebar.collapsed .user-email",".sidebar.collapsed .nav-badge",".sidebar.collapsed .nav-item",".sidebar.collapsed .nav-label",".sidebar.collapsed .sidebar-footer-actions",".sidebar.collapsed .sidebar-settings",".sidebar.mobile-open","[dir=\"rtl\"] .sidebar","body.club-theme .nav-item","body.club-theme .nav-item .nav-badge","body.club-theme .nav-item .nav-icon","body.club-theme .nav-item .nav-label","body.club-theme .nav-item--platform.active","body.club-theme .nav-item--platform.active .nav-icon","body.club-theme .nav-item--platform:hover","body.club-theme .nav-item--workspace.active","body.club-theme .nav-item--workspace.active .nav-icon","body.club-theme .nav-item--workspace:hover","body.club-theme .nav-item.active","body.club-theme .nav-item.active .nav-icon","body.club-theme .nav-item:focus-visible","body.club-theme .nav-item:hover","body.club-theme .nav-section","body.club-theme .nav-section--platform","body.club-theme .nav-section--workspace","body.club-theme .nav-section:first-of-type","body.club-theme .sidebar","body.club-theme .sidebar-footer","body.club-theme .sidebar.collapsed","body.club-theme .sidebar.mobile-open","body.club-theme.area-club .nav-section--platform, body.club-theme.area-club .nav-item--platform","body.club-theme.area-home .sidebar","body.club-theme.area-system .nav-section--workspace, body.club-theme.area-system .nav-item--workspace, body.club-theme.area-system .club-card","body.fos-neural-theme .nav-item.active","body.fos-neural-theme .nav-item.active::before","body.fos-neural-theme .nav-item:hover","body.fos-neural-theme .nav-section","body.fos-neural-theme .sidebar","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .sidebar-nav > .nav-section:nth-of-type(1)","body.fos-neural-theme .sidebar-nav > .nav-section:nth-of-type(2)","body.fos-neural-theme .sidebar-nav > .nav-section:nth-of-type(3)"],
+    "selectorsTotal": 61,
+    "rules": 65,
     "states": [".active",":focus-visible",":hover"],
-    "mediaQueries": ["@media (max-width: 1023px)","@media (max-width: 768px)"],
+    "mediaQueries": ["@media (max-width: 1023px)","@media (max-width: 768px)","@media (pointer: coarse)"],
     "customProperties": ["--b-default","--b-subtle","--bd","--bg-3","--bg-elevated","--card","--fos-glass-bd","--fos-primary","--fos-secondary","--gold-400","--gold-glow","--green","--green-bd","--green-bg","--green-l","--mono","--nav-w","--pitch-400","--pitch-500","--r-md","--radius","--red","--red-bg","--royal-500","--sh-3","--sp-2","--sp-3","--sp-4","--sp-5","--t-primary","--t-secondary","--t-tertiary","--topbar-h","--trans","--tx","--tx-2","--tx-3"],
     "customPropertiesTotal": 37,
     "focusVisible": true,
@@ -1940,7 +1940,7 @@
     {"cls":"sidebar-footer","rules":2,"emitted":null},
     {"cls":"nav-section","rules":11,"emitted":null},
     {"cls":"nav-label","rules":2,"emitted":null},
-    {"cls":"nav-item","rules":19,"emitted":null},
+    {"cls":"nav-item","rules":20,"emitted":null},
     {"cls":"nav-icon","rules":7,"emitted":null},
     {"cls":"nav-badge","rules":3,"emitted":null}
    ],
@@ -1986,15 +1986,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":25,"sha256":"d6befa8f2dc842b5834df9ab9576cc3acc519a567246eef25c7bd041c3ea490c","bytes":3921}],
+    "css": [{"file":"public/app.css","rules":27,"sha256":"685da855f0c836f816e586cbdf67d67ff5a9ab2c44dbb7cff6a221d427d33af8","bytes":4232}],
     "presence": []
    },
    "styling": {
-    "selectors": [".header-left .topbar-brand, body.club-theme .header-left .topbar-brand",".topbar-brand:focus-visible",".topbar-titles",".topbar-titles .page-title, .topbar-titles .page-subtitle, body.club-theme .topbar-titles","body.club-theme .header, body.club-theme .topbar","body.club-theme .topbar-back","body.club-theme .topbar-back svg","body.club-theme .topbar-back:focus-visible","body.club-theme .topbar-back:hover","body.club-theme .topbar-brand","body.club-theme .topbar-brand:focus-visible","body.club-theme .topbar-brand:hover","body.club-theme .topbar-emblem","body.club-theme .topbar-menu-btn","body.club-theme .topbar-menu-btn:hover","body.club-theme .topbar-titles","body.club-theme .topbar-titles .page-subtitle","body.club-theme .topbar-titles .page-title","body.club-theme img.topbar-emblem","body.club-theme.area-home .topbar-back","body.club-theme.area-home .topbar-menu-btn","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .topbar"],
-    "selectorsTotal": 23,
-    "rules": 25,
+    "selectors": [".hdr-btn, .mobile-menu-btn, body.club-theme .topbar-menu-btn, .footer-btn, .brand-collapse",".header-left .topbar-brand, body.club-theme .header-left .topbar-brand",".topbar-back, body.club-theme .topbar-back, .lang-switch-toggle, body.club-theme .lang-switch-toggle",".topbar-brand:focus-visible",".topbar-titles",".topbar-titles .page-title, .topbar-titles .page-subtitle, body.club-theme .topbar-titles","body.club-theme .header, body.club-theme .topbar","body.club-theme .topbar-back","body.club-theme .topbar-back svg","body.club-theme .topbar-back:focus-visible","body.club-theme .topbar-back:hover","body.club-theme .topbar-brand","body.club-theme .topbar-brand:focus-visible","body.club-theme .topbar-brand:hover","body.club-theme .topbar-emblem","body.club-theme .topbar-menu-btn","body.club-theme .topbar-menu-btn:hover","body.club-theme .topbar-titles","body.club-theme .topbar-titles .page-subtitle","body.club-theme .topbar-titles .page-title","body.club-theme img.topbar-emblem","body.club-theme.area-home .topbar-back","body.club-theme.area-home .topbar-menu-btn","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .topbar"],
+    "selectorsTotal": 25,
+    "rules": 27,
     "states": [":focus-visible",":hover"],
-    "mediaQueries": ["@media (max-width: 1023px)","@media (max-width:600px)","@media (max-width:900px)"],
+    "mediaQueries": ["@media (max-width: 1023px)","@media (max-width:600px)","@media (max-width:900px)","@media (pointer: coarse)"],
     "customProperties": ["--b-default","--b-strong","--bg-elevated","--fos-glass-bd","--gold-400","--green","--pitch-600","--pitch-700","--pitch-800","--r-md","--sh-1","--sp-2","--sp-3","--sp-4","--sp-6","--t-primary","--t-secondary","--t-tertiary","--topbar-h"],
     "customPropertiesTotal": 19,
     "focusVisible": true,
@@ -2002,9 +2002,9 @@
     "reducedMotion": false
    },
    "anatomy": [
-    {"cls":"topbar-menu-btn","rules":4,"emitted":null},
+    {"cls":"topbar-menu-btn","rules":5,"emitted":null},
     {"cls":"topbar-brand","rules":5,"emitted":null},
-    {"cls":"topbar-back","rules":5,"emitted":null},
+    {"cls":"topbar-back","rules":6,"emitted":null},
     {"cls":"topbar-emblem","rules":2,"emitted":null},
     {"cls":"topbar-titles","rules":6,"emitted":null}
    ],
@@ -2206,15 +2206,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":26,"sha256":"8473cf12f71388f4e16da705e68d709a319ae2a59079f93f5a5ed57b9b9e6515","bytes":3754}],
+    "css": [{"file":"public/design-system/design-system.css","rules":27,"sha256":"154fe163f91b5fd0941232db0b58e993ab1f93634d87df0001262623869402b5","bytes":3852}],
     "presence": []
    },
    "styling": {
-    "selectors": ["#ds-root[dir=\"rtl\"] .ds-rail-item.is-on",".ds-body",".ds-main",".ds-rail",".ds-rail-body",".ds-rail-foot",".ds-rail-head",".ds-rail-item",".ds-rail-item.is-on",".ds-rail-item:hover",".ds-shell",".ds-top",".ds-top-l",".ds-top-r",".ds-top-title",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
-    "selectorsTotal": 16,
-    "rules": 26,
+    "selectors": ["#ds-root[dir=\"rtl\"] .ds-rail-item.is-on",".ds-body",".ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item",".ds-main",".ds-rail",".ds-rail-body",".ds-rail-foot",".ds-rail-head",".ds-rail-item",".ds-rail-item.is-on",".ds-rail-item:hover",".ds-shell",".ds-top",".ds-top-l",".ds-top-r",".ds-top-title",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectorsTotal": 17,
+    "rules": 27,
     "states": [".is-on",":focus-visible",":hover"],
-    "mediaQueries": ["@media (max-width: 1360px)","@media (max-width: 980px), (max-height: 620px)"],
+    "mediaQueries": ["@media (max-width: 1360px)","@media (max-width: 980px), (max-height: 620px)","@media (pointer: coarse)"],
     "customProperties": ["--fam-border-default","--fam-border-width-hairline","--fam-border-width-strong","--fam-focus-ring","--fam-font-size-3xl","--fam-font-size-base","--fam-font-weight-extrabold","--fam-font-weight-semibold","--fam-layout-nav-width","--fam-module-accent","--fam-radius-md","--fam-space-1","--fam-space-14","--fam-space-2","--fam-space-3","--fam-space-4","--fam-space-5","--fam-space-6","--fam-surface-canvas","--fam-surface-tile","--fam-surface-tile-strong","--fam-text-primary","--fam-text-secondary"],
     "customPropertiesTotal": 23,
     "focusVisible": true,
@@ -2224,7 +2224,7 @@
    "anatomy": [
     {"cls":"ds-rail-head","rules":1,"emitted":null},
     {"cls":"ds-rail-body","rules":2,"emitted":null},
-    {"cls":"ds-rail-item","rules":6,"emitted":null},
+    {"cls":"ds-rail-item","rules":7,"emitted":null},
     {"cls":"ds-rail-foot","rules":2,"emitted":null},
     {"cls":"ds-top-l","rules":1,"emitted":null},
     {"cls":"ds-top-r","rules":2,"emitted":null},
@@ -2680,15 +2680,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":4,"sha256":"c98c90ee5801f7696d60a4f7f0d237d7c67edd7a51c65658ee212e58f0ea5472","bytes":828}],
+    "css": [{"file":"public/design-system/design-system.css","rules":5,"sha256":"c67a9bc2cbc3ca0c17f44c56a10d6af4c5ccf880572205ddac30666145029c87","bytes":926}],
     "presence": []
    },
    "styling": {
-    "selectors": [".ds-btn",".ds-btn:hover:not([disabled])",".ds-btn[disabled]",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
-    "selectorsTotal": 4,
-    "rules": 4,
+    "selectors": [".ds-btn",".ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item",".ds-btn:hover:not([disabled])",".ds-btn[disabled]",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectorsTotal": 5,
+    "rules": 5,
     "states": [":focus-visible",":hover"],
-    "mediaQueries": [],
+    "mediaQueries": ["@media (pointer: coarse)"],
     "customProperties": ["--fam-border-default","--fam-border-strong","--fam-border-width-hairline","--fam-border-width-strong","--fam-focus-ring","--fam-font-size-md","--fam-font-weight-bold","--fam-radius-md","--fam-size-control-sm","--fam-space-3","--fam-surface-tile","--fam-text-primary","--fam-text-secondary"],
     "customPropertiesTotal": 13,
     "focusVisible": true,
@@ -2914,15 +2914,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":10,"sha256":"0647dc5ef0bdad5def53d49a60f41a6d3a4ce8c4d63de98e85fe640844153ad8","bytes":2075}],
+    "css": [{"file":"public/design-system/design-system.css","rules":11,"sha256":"1b4fb40e85ad74be99fb7f9b43dd41650525dc63926d086644729085d771a78f","bytes":2173}],
     "presence": []
    },
    "styling": {
-    "selectors": ["#ds-root[dir=\"rtl\"] .ds-lang.is-on",".ds-lang",".ds-lang-menu",".ds-lang-pick",".ds-lang-pick:hover",".ds-lang.is-on",".ds-lang:hover",".ds-langs",".ds-langs.is-open .ds-lang-menu",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
-    "selectorsTotal": 10,
-    "rules": 10,
+    "selectors": ["#ds-root[dir=\"rtl\"] .ds-lang.is-on",".ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item",".ds-lang",".ds-lang-menu",".ds-lang-pick",".ds-lang-pick:hover",".ds-lang.is-on",".ds-lang:hover",".ds-langs",".ds-langs.is-open .ds-lang-menu",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectorsTotal": 11,
+    "rules": 11,
     "states": [".is-on",".is-open",":focus-visible",":hover"],
-    "mediaQueries": [],
+    "mediaQueries": ["@media (pointer: coarse)"],
     "customProperties": ["--fam-border-default","--fam-border-strong","--fam-border-width-hairline","--fam-border-width-strong","--fam-duration-fast","--fam-easing-standard","--fam-focus-ring","--fam-font-size-md","--fam-font-weight-bold","--fam-font-weight-semibold","--fam-module-accent","--fam-radius-lg","--fam-radius-md","--fam-shadow-2","--fam-size-control-sm","--fam-space-1","--fam-space-2","--fam-space-3","--fam-surface-raised","--fam-surface-tile","--fam-surface-tile-strong","--fam-text-primary","--fam-text-secondary"],
     "customPropertiesTotal": 23,
     "focusVisible": true,

@@ -155,6 +155,13 @@ It is not advisory. These run without anyone remembering them:
   - A `<div>` or href-less `<a>` that acts as a control takes `role`, `tabindex="0"` and `data-key-activate`,
     and Enter or Space then clicks it.
   - Its baseline (`tools/components/ui-focus-baseline.json`) is empty.
+- **P35, touch** (`tools/components/ui-touch-proof.cjs`). It opens a route of every area at 390 × 844 with a touch
+  screen and measures every control a finger can reach.
+  - It fails a kind of control smaller than 44 × 44 that is not in `tools/components/ui-touch-baseline.json`,
+    and a route that scrolls sideways.
+  - Its baseline holds one exception, with its reason (a data mark whose agent opens from a 44px row too).
+  - The fix is `min-width` / `min-height: 44px` under `@media (pointer: coarse)` in the control's own
+    stylesheet, so a mouse layout keeps its density.
 - **A feature's own proof** checks its region with axe and walks it in English, German and Arabic,
   as P31 section 4 does.
 
