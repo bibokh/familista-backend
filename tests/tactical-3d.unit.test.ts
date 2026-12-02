@@ -174,6 +174,9 @@ describe('nothing runs on a disposed stage', () => {
     expect(ENGINE).toMatch(/fin\(\); if \(disposed\) return false; \}/);
     expect(ENGINE).toMatch(/busy = step\(now\);\s*if \(disposed\) return;/);
     expect(ENGINE).toMatch(/if \(net && net\.isDisposed\(\)\) net = null;/);
+  });
+});
+
 describe('the drill engine (Training) follows the same rendering standards', () => {
   const DE = read('public/de3d.js');
   it('reads the shared standards table rather than keeping its own', () => {
