@@ -47,6 +47,8 @@ module.exports = async function p36app(H) {
   // ── desktop, English ──
   {
     const { ctx, page, log } = await open({ width: 1440, height: 900 }, 'en-GB', { as: 'clubAdmin', hash: '/#squad', wait: false });
+    const stacks = [];   // the harness keeps a page error's message; the stack says where it came from
+    page.on('pageerror', (e) => stacks.push(String(e && e.stack || e).split('\n').slice(0, 6).join(' | ').slice(0, 600)));
     try {
       await page.evaluate(() => { try { localStorage.removeItem('fam.sim.board'); } catch (_) { /* private mode */ } });
       await toSimulation(page);
@@ -93,7 +95,7 @@ module.exports = async function p36app(H) {
       await ready(page);
       s = await stage3d(page);
       check('P36-app 3D comes back on request', s.on === 'on' && s.layer);
-      check('P36-app no page error on the desktop path', log.errors.length === 0, log.errors.slice(0, 3));
+      check('P36-app no page error on the desktop path', log.errors.length === 0, { errors: log.errors.slice(0, 3), stacks: stacks.slice(0, 2) });
     } catch (e) { fail('P36-app desktop path', String(e && e.stack || e).slice(0, 800)); }
     await ctx.close();
   }

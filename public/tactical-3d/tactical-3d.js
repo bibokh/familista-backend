@@ -390,6 +390,7 @@
       return { lines: lines, colors: cols };
     }
     function updateNet(pos) {
+      if (net && net.isDisposed()) net = null;
       var d = netLines(pos);
       if (net && net._t3dCount === d.lines.length) { B.MeshBuilder.CreateLineSystem('t3dNet', { lines: d.lines, colors: d.colors, instance: net }, scene); return; }
       if (net) net.dispose();
@@ -550,7 +551,7 @@
         var u = clamp((now - camAnim.t0) / camAnim.dur, 0, 1), e = smoother(u), f = camAnim.from, t = camAnim.to;
         cam.alpha = f.alpha + (t.alpha - f.alpha) * e; cam.beta = f.beta + (t.beta - f.beta) * e; cam.radius = f.radius + (t.radius - f.radius) * e;
         cam.target.x = f.tx + (t.tx - f.tx) * e; cam.target.z = f.tz + (t.tz - f.tz) * e;
-        if (u >= 1) { var fin = camAnim.finish; camAnim = null; fin(); } busy = true;
+        if (u >= 1) { var fin = camAnim.finish; camAnim = null; fin(); if (disposed) return false; } busy = true;   // a finished move may dispose the stage (2D hand-back)
       }
       if (anim) { var ua = clamp((now - anim.t0) / anim.dur, 0, 1); placeAll(positions(ua)); placeBall(ua); if (ua >= 1) anim = null; busy = true; }
       if (trail) { var age = (now - trailBorn) / 1800; if (age >= 1) { trail.dispose(); trail = null; } else { trail.alpha = 1 - age; busy = true; } }
@@ -563,6 +564,7 @@
     engine.runRenderLoop(function () {
       if (disposed || lost) return;
       var now = performance.now(), busy = step(now);
+      if (disposed) return;
       if (!(dirty || busy || inertial() || now < activeUntil)) { lastFrame = 0; return; }
       scene.render(); dirty = false; frames++;
       if (lastFrame) { deltas.push(now - lastFrame); if (deltas.length > 40) deltas.shift(); }

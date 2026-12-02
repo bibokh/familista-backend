@@ -623,7 +623,7 @@ jobs:
       - name: Tactical 3D Stage browser proof (P36; timing report-only)
         if: matrix.shard == 'isolation'
         env:
-          TACTICAL_FLOOR: '43'
+          TACTICAL_FLOOR: '44'
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/tactical-3d-proof"

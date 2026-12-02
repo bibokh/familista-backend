@@ -263,6 +263,8 @@ async function centre(page) { const b = await page.locator('.t3d-canvas').boundi
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(800);
       ts2 = await stats(tp);
       check(name + ': spreading two fingers zooms in', ts2.radius < rr - 0.5, 'radius ' + rr.toFixed(1) + ' → ' + ts2.radius.toFixed(1));
+      // the controller measures over 40 continuous frames: keep the stage drawing until it has a measurement
+      await tp.evaluate(() => new Promise((resolve) => { const t0 = performance.now(); (function go() { window.t3d.zoomBy(1); if (window.t3d.stats().fps > 0 || performance.now() - t0 > 60000) resolve(); else requestAnimationFrame(go); })(); }));
       const sc = await stats(tp);
       check(name + ': adaptive resolution renders fewer pixels when frames are slow', sc.fps > 0 && (sc.fps >= 45 || sc.scale > 1), 'fps ' + sc.fps + ', scaling level ' + sc.scale);
       const ov = await tp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -290,6 +292,17 @@ async function centre(page) { const b = await page.locator('.t3d-canvas').boundi
     check('RTL: the provenance caption sits at the inline start (right)', rtl.stageRight - rtl.modelRight < 24 && rtl.modelLeft - rtl.stageLeft > 100, JSON.stringify(rtl));
     await shot(lp, 'p36-desktop-rtl');
     await lctx.close();
+
+    // ── 4b · disposing from a camera move's end while a scene is still animating (the 2D hand-back): nothing may run on
+    //         the disposed scene. A real defect found in CI: the shape network was updated on a disposed mesh. ──
+    const xctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const xp = await xctx.newPage(); const xerr = []; xp.on('pageerror', (e) => xerr.push(e.message));
+    await xp.goto(BASE + '/__t3d/harness.html'); await xp.evaluate(() => window.mountStage({ quality: 'low' }));
+    await xp.waitForFunction(() => window.t3d.stats().ready, null, { timeout: 60000 });
+    await xp.evaluate(() => { window.t3d.setBoard(window.MOVED, { duration: 6000 }); window.t3d.setView('top', { duration: 300, done: () => window.t3d.dispose() }); });
+    await sleep(2500);
+    check('disposing from the end of a camera move, mid-animation, raises no error', (await xp.evaluate(() => window.t3d.isDisposed())) && xerr.length === 0, xerr.slice(0, 2));
+    await xctx.close();
 
     // ── 5 · negative control: no WebGL → null, nothing left in the host ──
     const nctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });

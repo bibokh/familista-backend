@@ -168,3 +168,11 @@ describe('the Squad simulation hosts the stage', () => {
     expect(SIM).toMatch(/aria-label="Reset view" title="Reset view"/);
   });
 });
+
+describe('nothing runs on a disposed stage', () => {
+  it('stops the frame as soon as a finished camera move disposes the stage (the 2D hand-back)', () => {
+    expect(ENGINE).toMatch(/fin\(\); if \(disposed\) return false; \}/);
+    expect(ENGINE).toMatch(/busy = step\(now\);\s*if \(disposed\) return;/);
+    expect(ENGINE).toMatch(/if \(net && net\.isDisposed\(\)\) net = null;/);
+  });
+});
