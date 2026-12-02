@@ -291,29 +291,65 @@
     }
 
     // ── players ──
-    var bodyMat = { home: pbr('t3dHome', HOME, 0.55), away: pbr('t3dAway', AWAY, 0.55) };
+    // ── footballer: an original, procedurally built figure (no third-party asset) — head and hair, shirt torso and
+    //    sleeves, forearms, shorts, legs, socks and boots, vertex-coloured into ONE mesh per kit. Every player is an
+    //    instance of their kit's figure, so 22 players cost one draw call per kit rather than two per player. ──
+    function shade(rgb, k) { return [Math.round(rgb[0] * k), Math.round(rgb[1] * k), Math.round(rgb[2] * k)]; }
+    function part(mesh, rgb, x, y, z, rx, rz) {
+      mesh.position.set(x || 0, y, z || 0); if (rx) mesh.rotation.x = rx; if (rz) mesh.rotation.z = rz;
+      var n = mesh.getTotalVertices(), col = [], r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+      for (var k = 0; k < n; k++) col.push(r, g, b, 1);
+      mesh.setVerticesData(B.VertexBuffer.ColorKind, col); return mesh;
+    }
+    var SKIN = [205, 160, 128], HAIR = [38, 30, 26], BOOT = [24, 26, 32], seg = Math.max(8, Q.segs - 4);
+    function footballer(name, shirt, shorts, socks) {
+      var M = B.MeshBuilder, parts = [], cyl = function (h, dt, db) { return M.CreateCylinder(name + 'p', { height: h, diameterTop: dt, diameterBottom: db, tessellation: seg }, scene); };
+      parts.push(part(M.CreateSphere(name + 'h', { diameter: 0.25, segments: seg }, scene), SKIN, 0, 1.66));
+      var hair = part(M.CreateSphere(name + 'hr', { diameter: 0.262, segments: seg, slice: 0.55 }, scene), HAIR, 0, 1.675); parts.push(hair);
+      parts.push(part(cyl(0.1, 0.1, 0.11), SKIN, 0, 1.52));
+      var torso = part(cyl(0.56, 0.44, 0.34), shirt, 0, 1.22); torso.scaling.z = 0.78; parts.push(torso);
+      [-1, 1].forEach(function (sd) {
+        parts.push(part(cyl(0.3, 0.13, 0.11), shirt, sd * 0.25, 1.33, 0, 0, sd * 0.2));          // sleeve
+        parts.push(part(cyl(0.3, 0.095, 0.075), SKIN, sd * 0.3, 1.06, 0.03, -0.15, sd * 0.1));  // forearm
+        parts.push(part(cyl(0.4, 0.17, 0.12), SKIN, sd * 0.1, 0.62, 0, 0, sd * 0.05));          // thigh / knee
+        parts.push(part(cyl(0.34, 0.12, 0.09), socks, sd * 0.115, 0.27, 0));                    // sock over the shin
+        var boot = part(M.CreateBox(name + 'b', { width: 0.11, height: 0.08, depth: 0.25 }, scene), BOOT, sd * 0.115, 0.04, 0.04); parts.push(boot);
+      });
+      parts.push(part(cyl(0.24, 0.36, 0.4), shorts, 0, 0.86));
+      var m = B.Mesh.MergeMeshes(parts, true, true); m.name = name;
+      var mat = new B.PBRMaterial(name + 'M', scene); mat.albedoColor = new B.Color3(1, 1, 1); mat.metallic = 0; mat.roughness = 0.68;
+      m.material = mat; m.isPickable = false; m.position.y = -50; m.isVisible = false;   // the template; instances are drawn
+      if (shadowGen) shadowGen.addShadowCaster(m);
+      return m;
+    }
+    var KITS = {
+      home: footballer('t3dKitH', HOME, shade(HOME, 0.32), HOME),
+      away: footballer('t3dKitA', AWAY, shade(AWAY, 0.32), AWAY),
+      homeGK: footballer('t3dKitHG', [244, 192, 78], [40, 40, 48], [244, 192, 78]),
+      awayGK: footballer('t3dKitAG', [94, 234, 212], [40, 40, 48], [94, 234, 212])
+    };
     var ringMat = { home: flat('t3dRingH', HOME, 0.95), away: flat('t3dRingA', AWAY, 0.95) };
     var selMat = flat('t3dSel', [255, 255, 255], 1), hlMat = flat('t3dHl', [251, 191, 36], 0.55);
-    var skinMat = pbr('t3dSkin', [222, 186, 160], 0.6);
     var P = [];   // { root, body, ring, halo, label, tex, data, from:{x,z}, to:{x,z} }
     var board = sanitizeBoard(null), selected = -1;
     function makePlayer(i, p) {
-      var root = new B.TransformNode('t3dP' + i, scene); root.scaling.setAll(1.25);
-      var body = B.MeshBuilder.CreateCapsule('t3dBody' + i, { height: 2.9, radius: 0.62, tessellation: Q.segs, subdivisions: 2 }, scene);
-      body.position.y = 1.45; body.parent = root; body.material = bodyMat[p.side];
-      var head = B.MeshBuilder.CreateSphere('t3dHead' + i, { diameter: 0.86, segments: Q.segs }, scene);
-      head.position.y = 3.3; head.parent = root; head.material = skinMat;
-      var ring = B.MeshBuilder.CreateTorus('t3dRing' + i, { diameter: 2.4, thickness: 0.16, tessellation: 40 }, scene);
-      ring.position.y = 0.08; ring.parent = root; ring.material = ringMat[p.side]; glowOn(ring);
-      var halo = B.MeshBuilder.CreateDisc('t3dHalo' + i, { radius: 1.9, tessellation: 40 }, scene);
-      halo.rotation.x = Math.PI / 2; halo.position.y = 0.05; halo.parent = root; halo.material = hlMat; halo.setEnabled(false);
+      // a tactical board exaggerates scale on purpose: a 1.8 m figure drawn 2.1× reads at broadcast distance
+      var root = new B.TransformNode('t3dP' + i, scene); root.scaling.setAll(2.1);
+      // facing the goal they attack (+x for home), turned three-quarters toward the main camera so a figure is not a sliver
+      root.rotation.y = p.side === 'home' ? Math.PI / 2 + 0.55 : -Math.PI / 2 - 0.55;
+      var body = KITS[p.side + (p.role === 'GK' ? 'GK' : '')].createInstance('t3dBody' + i);
+      body.parent = root; body.position.y = 0; body.isVisible = true;
+      var head = body;
+      var ring = B.MeshBuilder.CreateTorus('t3dRing' + i, { diameter: 1.25, thickness: 0.07, tessellation: 40 }, scene);
+      ring.position.y = 0.04; ring.parent = root; ring.material = ringMat[p.side]; glowOn(ring);
+      var halo = B.MeshBuilder.CreateDisc('t3dHalo' + i, { radius: 1.0, tessellation: 40 }, scene);
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.03; halo.parent = root; halo.material = hlMat; halo.setEnabled(false);
       var tex = new B.DynamicTexture('t3dNum' + i, { width: 128, height: 64 }, scene, false); tex.hasAlpha = true;
       var lm = new B.StandardMaterial('t3dNumM' + i, scene); lm.diffuseTexture = tex; lm.emissiveColor = new B.Color3(1, 1, 1); lm.disableLighting = true; lm.useAlphaFromDiffuseTexture = true; lm.backFaceCulling = false;
-      var label = B.MeshBuilder.CreatePlane('t3dLbl' + i, { width: 3.4, height: 1.7 }, scene);
-      label.position.y = 4.9; label.parent = root; label.material = lm; label.billboardMode = B.Mesh.BILLBOARDMODE_ALL; label.isPickable = false;
-      [body, head, ring].forEach(function (m) { m.metadata = { t3dPlayer: i }; m.isPickable = true; });
+      var label = B.MeshBuilder.CreatePlane('t3dLbl' + i, { width: 2.0, height: 1.0 }, scene);
+      label.position.y = 2.35; label.parent = root; label.material = lm; label.billboardMode = B.Mesh.BILLBOARDMODE_ALL; label.isPickable = false;
+      [body, ring].forEach(function (m) { m.metadata = { t3dPlayer: i }; m.isPickable = true; });
       halo.isPickable = false;
-      if (shadowGen) { shadowGen.addShadowCaster(body); shadowGen.addShadowCaster(head); }
       return { root: root, body: body, head: head, ring: ring, halo: halo, label: label, tex: tex, lm: lm, data: p, from: null, to: null };
     }
     function drawLabel(o) {
