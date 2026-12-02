@@ -657,8 +657,8 @@ select.ar-input { min-width: 132px; cursor: pointer; }
   }
 }
 
-/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (CLAUDE.md; WCAG 2.5.5; measured by P35,
-   tools/components/ui-touch-proof.cjs). min-width and min-height only: a mouse layout keeps its density. */
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
+   proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
   .ar-back, .ar-btn, .ar-dom, .ar-tab, .ar-input, .ar-view, .ar-row-open { min-height: 44px; }
 }

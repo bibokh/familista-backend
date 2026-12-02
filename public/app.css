@@ -19086,3 +19086,10 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
   .owner-nav-btn, .trn-bell, .trnw-btn, .trn-qa{ min-width:44px; min-height:44px; }
   .mcc-sel select, .mcc-sel input, .tf-teamsel select, .sqlu-search-input{ min-height:44px; }
 }
+/* A phone's header holds the menu, Back, the club and team pill and the bell, each now 44 wide: Back becomes its arrow,
+   named by its label (hidden visually, still read), and the pill is the height of its selects, so nothing overlaps. */
+@media (pointer: coarse) and (max-width:600px){
+  .ctx-switcher{ padding-block:0; }
+  .topbar-back, body.club-theme .topbar-back{ position:relative; min-width:44px; justify-content:center; padding-inline:0; }
+  #topbar-back-label{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}

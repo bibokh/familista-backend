@@ -402,8 +402,8 @@ body.ds-design-open { overflow: hidden; }
   .ds-tabs { overflow-x: auto; }
 }
 
-/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (CLAUDE.md; WCAG 2.5.5; measured by P35,
-   tools/components/ui-touch-proof.cjs). min-width and min-height only: a mouse layout keeps its density. */
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
+   proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
   .ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item { min-height: 44px; }
 }

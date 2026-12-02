@@ -18,6 +18,7 @@ function coarse(file: string): string {
   const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '');
   const out: string[] = [];
   for (let at = css.indexOf('@media (pointer: coarse)'); at !== -1; at = css.indexOf('@media (pointer: coarse)', at + 1)) {
+    if (/^@media \(pointer: coarse\) and/.test(css.slice(at, at + 40))) continue; // the phone header's own block, pinned below
     let depth = 0; let i = css.indexOf('{', at);
     const start = i + 1;
     for (; i < css.length; i += 1) { if (css[i] === '{') depth += 1; else if (css[i] === '}') { depth -= 1; if (!depth) break; } }
@@ -62,6 +63,17 @@ describe('a finger can hit every control: 44 × 44 under (pointer: coarse), in t
     });
   }
 
+  it('a phone header holds menu, Back, the club and team pill and the bell at 44 without overlap: Back becomes its arrow, still named', () => {
+    const css = read('public/app.css');
+    expect(css).toContain(`@media (pointer: coarse) and (max-width:600px){
+  .ctx-switcher{ padding-block:0; }
+  .topbar-back, body.club-theme .topbar-back{ position:relative; min-width:44px; justify-content:center; padding-inline:0; }
+  #topbar-back-label{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}`);
+    // The label stays in the accessibility tree (clipped, not display:none), so the button is still named "Back" or "Home".
+    expect(read('public/index.html')).toContain('<span id="topbar-back-label" data-i18n="navigation.back">Back</span>');
+  });
+
   it('the shell keeps its controls from being squeezed by flex at phone width', () => {
     expect(coarse('public/app.css')).toMatch(/\.brand-collapse\s*\{\s*min-width:44px;\s*min-height:44px;\s*flex-shrink:0;\s*\}/);
   });
@@ -71,7 +83,8 @@ describe('P35 proves it in a browser', () => {
   it('runs with the design proof at 390 × 844 with touch, over the same routes as P32 and P34', () => {
     expect(read('tools/components/product-design-browser-proof.cjs')).toContain("if (want('P35')) await proofTouch();");
     const proof = read('tools/components/ui-touch-proof.cjs');
-    expect(proof).toContain("{ as, hash: '/#' + slug, wait: false, mobile: true }");
+    expect(proof).toContain("{ as, hash: '/#' + slug, wait: false, mobile: !FINE }");
+    expect(proof).toContain("const FINE = process.env.P35_FINE === '1';");
     expect(proof).toContain('const MIN = 44;');
     expect(proof).toContain("check('P35 no route scrolls sideways on a touch layout");
     const routes = (src: string) => (src.match(/\['(owner|clubAdmin)', '[a-z-]+'\]/g) || []).sort();

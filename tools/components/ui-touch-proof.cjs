@@ -11,7 +11,7 @@
  * that list and never join it, and no kind already on it may shrink below the size recorded there.
  *
  * Run by tools/components/product-design-browser-proof.cjs (PROOF_ONLY=P35). Report: <output-dir>/p35-touch-report.json.
- * P35_ROUTES=a,b limits the routes; P35_WRITE_BASELINE=1 records the accepted state.
+ * P35_ROUTES=a,b limits the routes; P35_WRITE_BASELINE=1 records the accepted state; P35_SHOTS=1 saves each route's screen.
  */
 'use strict';
 
@@ -23,6 +23,8 @@ const ROUTES = [
   ['clubAdmin', 'club-design'], ['clubAdmin', 'people-access'],
 ];
 const MIN = 44;
+// P35_FINE=1 opens the same pages with a mouse (pointer: fine), for a before/after picture of a coarse-only change. No checks.
+const FINE = process.env.P35_FINE === '1';
 
 /** In the page: every touch target's kind and box. Kept self-contained: it is serialised into the browser. */
 function measureTargets() {
@@ -76,13 +78,14 @@ module.exports = async function p35(H) {
 
   for (const [as, slug] of ROUTES) {
     if (only && !only.has(slug)) continue;
-    const { ctx, page } = await open({ width: 390, height: 844 }, 'en-GB', { as, hash: '/#' + slug, wait: false, mobile: true });
+    const { ctx, page } = await open({ width: 390, height: 844 }, 'en-GB', { as, hash: '/#' + slug, wait: false, mobile: !FINE });
     const entry = { key: slug, as, slug, targets: 0, kinds: 0, small: [] };
     try {
       await page.waitForLoadState('networkidle', { timeout: 12000 }).catch(() => {});
       await page.waitForTimeout(900);
       const kinds = await page.evaluate(measureTargets);
       entry.overflow = await page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - innerWidth));
+      if (process.env.P35_SHOTS === '1') await page.screenshot({ path: path.join(OUT, `p35-${slug}.png`), animations: 'disabled' });
       entry.kinds = kinds.length;
       entry.targets = kinds.reduce((n, k) => n + k.count, 0);
       entry.small = kinds.filter((k) => k.w < MIN || k.h < MIN).sort((a, b) => a.kind.localeCompare(b.kind));
@@ -101,6 +104,7 @@ module.exports = async function p35(H) {
   };
   fs.writeFileSync(path.join(OUT, 'p35-touch-report.json'), JSON.stringify(report, null, 2));
 
+  if (FINE) { check('P35 pictures taken with a mouse (no checks in this mode)', true, report.totals); return; }
   const basePath = path.join(ROOT, 'tools/components/ui-touch-baseline.json');
   if (process.env.P35_WRITE_BASELINE === '1') {
     const prev = fs.existsSync(basePath) ? JSON.parse(fs.readFileSync(basePath, 'utf8')) : {};

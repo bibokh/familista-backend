@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "b718d58bc02a7b5decdc75b1ee39f57032aaf75a8f0c50a648d63341feb41fef",
+   "sha256": "66223ff7bc846a252fddb09b893b3dc727ebfc8f87b6fd578350255dba4368e2",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1986,15 +1986,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":27,"sha256":"685da855f0c836f816e586cbdf67d67ff5a9ab2c44dbb7cff6a221d427d33af8","bytes":4232}],
+    "css": [{"file":"public/app.css","rules":28,"sha256":"b0cbe4613a7bdb9e47207d335fd17a354ecbc1cfc5ab5008107af78746d621fc","bytes":4401}],
     "presence": []
    },
    "styling": {
-    "selectors": [".hdr-btn, .mobile-menu-btn, body.club-theme .topbar-menu-btn, .footer-btn, .brand-collapse",".header-left .topbar-brand, body.club-theme .header-left .topbar-brand",".topbar-back, body.club-theme .topbar-back, .lang-switch-toggle, body.club-theme .lang-switch-toggle",".topbar-brand:focus-visible",".topbar-titles",".topbar-titles .page-title, .topbar-titles .page-subtitle, body.club-theme .topbar-titles","body.club-theme .header, body.club-theme .topbar","body.club-theme .topbar-back","body.club-theme .topbar-back svg","body.club-theme .topbar-back:focus-visible","body.club-theme .topbar-back:hover","body.club-theme .topbar-brand","body.club-theme .topbar-brand:focus-visible","body.club-theme .topbar-brand:hover","body.club-theme .topbar-emblem","body.club-theme .topbar-menu-btn","body.club-theme .topbar-menu-btn:hover","body.club-theme .topbar-titles","body.club-theme .topbar-titles .page-subtitle","body.club-theme .topbar-titles .page-title","body.club-theme img.topbar-emblem","body.club-theme.area-home .topbar-back","body.club-theme.area-home .topbar-menu-btn","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .topbar"],
-    "selectorsTotal": 25,
-    "rules": 27,
+    "selectors": [".hdr-btn, .mobile-menu-btn, body.club-theme .topbar-menu-btn, .footer-btn, .brand-collapse",".header-left .topbar-brand, body.club-theme .header-left .topbar-brand",".topbar-back, body.club-theme .topbar-back",".topbar-back, body.club-theme .topbar-back, .lang-switch-toggle, body.club-theme .lang-switch-toggle",".topbar-brand:focus-visible",".topbar-titles",".topbar-titles .page-title, .topbar-titles .page-subtitle, body.club-theme .topbar-titles","body.club-theme .header, body.club-theme .topbar","body.club-theme .topbar-back","body.club-theme .topbar-back svg","body.club-theme .topbar-back:focus-visible","body.club-theme .topbar-back:hover","body.club-theme .topbar-brand","body.club-theme .topbar-brand:focus-visible","body.club-theme .topbar-brand:hover","body.club-theme .topbar-emblem","body.club-theme .topbar-menu-btn","body.club-theme .topbar-menu-btn:hover","body.club-theme .topbar-titles","body.club-theme .topbar-titles .page-subtitle","body.club-theme .topbar-titles .page-title","body.club-theme img.topbar-emblem","body.club-theme.area-home .topbar-back","body.club-theme.area-home .topbar-menu-btn","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .topbar"],
+    "selectorsTotal": 26,
+    "rules": 28,
     "states": [":focus-visible",":hover"],
-    "mediaQueries": ["@media (max-width: 1023px)","@media (max-width:600px)","@media (max-width:900px)","@media (pointer: coarse)"],
+    "mediaQueries": ["@media (max-width: 1023px)","@media (max-width:600px)","@media (max-width:900px)","@media (pointer: coarse)","@media (pointer: coarse) and (max-width:600px)"],
     "customProperties": ["--b-default","--b-strong","--bg-elevated","--fos-glass-bd","--gold-400","--green","--pitch-600","--pitch-700","--pitch-800","--r-md","--sh-1","--sp-2","--sp-3","--sp-4","--sp-6","--t-primary","--t-secondary","--t-tertiary","--topbar-h"],
     "customPropertiesTotal": 19,
     "focusVisible": true,
@@ -2004,7 +2004,7 @@
    "anatomy": [
     {"cls":"topbar-menu-btn","rules":5,"emitted":null},
     {"cls":"topbar-brand","rules":5,"emitted":null},
-    {"cls":"topbar-back","rules":6,"emitted":null},
+    {"cls":"topbar-back","rules":7,"emitted":null},
     {"cls":"topbar-emblem","rules":2,"emitted":null},
     {"cls":"topbar-titles","rules":6,"emitted":null}
    ],

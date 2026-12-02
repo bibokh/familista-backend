@@ -990,8 +990,8 @@ html:has(#pg-creator-design), html:has(#pg-creator-design) body { margin: 0; pad
 .pd-assist-result { margin-top: var(--fam-space-3); padding: var(--fam-space-3); border-radius: var(--fam-radius-md); background: var(--fam-surface-tile); border: 1px solid var(--fam-border-subtle); }
 .pd-assist-text { margin: var(--fam-space-2) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fam-font-size-md); color: var(--fam-text-primary); max-height: 40vh; overflow-y: auto; scrollbar-gutter: stable; }
 
-/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (CLAUDE.md; WCAG 2.5.5; measured by P35,
-   tools/components/ui-touch-proof.cjs). min-width and min-height only: a mouse layout keeps its density. */
+/* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
+   proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
   .pd-icbtn, .pd-lang, .pd-ownernav-btn, .pd-seg-btn, .pd-tool { min-width: 44px; min-height: 44px; }
   .pd-docname, .pd-swatch { min-height: 44px; }
