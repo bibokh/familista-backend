@@ -20,7 +20,8 @@
  *                    real devices, not here. A measurement that was not taken is a FAIL in either mode.
  *
  * Every line is PASS, FAIL, SKIP or BUDGET; the last is `SUMMARY n passed, n failed, n skipped`; exit code 1 on failure.
- * It writes screenshots, a recording of the interactions (.webm) and p36-tactical-3d-report.json to <output-dir>.
+ * It writes screenshots and p36-tactical-3d-report.json to <output-dir>, and with P36_VIDEO=1 a recording of the
+ * interactions (.webm; needs Playwright's ffmpeg).
  */
 'use strict';
 const fs = require('fs');
@@ -71,7 +72,7 @@ MOVED.players.forEach((p, i) => { if (i < 11) p.x = Math.min(96, p.x + 8); });
 MOVED.ball = { x: 68, y: 16 };
 
 const HARNESS = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tactical 3D Stage — proof harness</title>
+<title>Tactical 3D Stage — proof harness</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="/tokens/familista-tokens.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/tactical-3d/tactical-3d.css">
 <style>html,body{margin:0;background:#05080f;color:#e5e7eb;font-family:Inter,system-ui,sans-serif}main{padding:16px}
 .stage{position:relative;width:min(1180px,100%);aspect-ratio:16/10;border-radius:12px;overflow:hidden;margin:0 auto}</style></head>
@@ -113,7 +114,9 @@ async function centre(page) { const b = await page.locator('.t3d-canvas').boundi
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   try {
     // ── 1 · desktop, mouse and keyboard, recorded ──
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, recordVideo: { dir: OUT, size: { width: 1280, height: 800 } } });
+    // P36_VIDEO=1 records the interactions (.webm); it needs Playwright's ffmpeg, which CI's playwright-core does not ship
+    const VIDEO = process.env.P36_VIDEO === '1';
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, VIDEO ? { recordVideo: { dir: OUT, size: { width: 1280, height: 800 } } } : {}));
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     await page.goto(BASE + '/__t3d/harness.html');
