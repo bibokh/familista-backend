@@ -574,9 +574,10 @@ describe('the Infrastructure City interface', () => {
     expect((code.match(/case 'HEALTHY'/g) || [])).toHaveLength(2);   // stateKind + stateLabel
   });
 
-  it('offers four views over one state, rather than four screens', () => {
-    expect(code).toContain("[['city', 'City View'], ['map', 'Map View'], ['topology', 'Topology'], ['table', 'Table']]");
-    // One state object feeds all four: switching a view must not refetch.
+  it('offers five views over one state, rather than five screens', () => {
+    // the 3D City (W7) is one more view over the same manifest and health, not a screen of its own
+    expect(code).toContain("[['city', 'City View'], ['city3d', '3D City'], ['map', 'Map View'], ['topology', 'Topology'], ['table', 'Table']]");
+    // One state object feeds all five: switching a view must not refetch.
     const bind = code.slice(code.indexOf('var view = t.closest(\'[data-ic-view]\')'), code.indexOf('var view = t.closest(\'[data-ic-view]\')') + 400);
     expect(bind).not.toMatch(/load\w+\(|fetch\(/);
   });

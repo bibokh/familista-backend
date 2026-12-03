@@ -248,5 +248,9 @@
   "No ESLint configuration exists in the repository.": "Im Repository gibt es keine ESLint-Konfiguration.",
   "jest.config.ts sets collectCoverage: false.": "jest.config.ts setzt collectCoverage: false.",
   "Reserved integration point. Not implemented.": "Reservierter Integrationspunkt. Nicht implementiert.",
-  "Infrastructure City language": "Sprache der Infrastruktur-Stadt"
+  "Infrastructure City language": "Sprache der Infrastruktur-Stadt",
+  "3D City": "3D-Stadt",
+  "Built from the repository manifest; state from the live health stream": "Aus dem Repository-Manifest erstellt; Zustand aus dem Live-Gesundheitsstream",
+  "3D is not available on this device; the City View shows the same components.": "3D ist auf diesem Gerät nicht verfügbar; die Stadtansicht zeigt dieselben Komponenten.",
+  "3D city of the platform’s registered components. Drag to orbit, scroll to zoom, select a tower to inspect it.": "3D-Stadt der registrierten Komponenten der Plattform. Ziehen zum Drehen, Scrollen zum Zoomen, einen Turm auswählen, um ihn zu prüfen."
 }

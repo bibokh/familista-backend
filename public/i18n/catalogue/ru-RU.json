@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "До этого момента не записано ни одного тактического снимка",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Записанный тактический снимок — позиции как введены, не данные трекинга",
   "Home team": "Хозяева",
-  "Away team": "Гости"
+  "Away team": "Гости",
+  "Drag or use the arrow keys to move": "Перетащите или используйте стрелки для перемещения"
 }

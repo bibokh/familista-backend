@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "لم تُسجَّل أي لقطة تكتيكية حتى هذه اللحظة",
   "Recorded tactical snapshot — positions as entered, not tracking data": "لقطة تكتيكية مسجّلة — المواقع كما أُدخلت، وليست بيانات تتبّع",
   "Home team": "الفريق المضيف",
-  "Away team": "الفريق الضيف"
+  "Away team": "الفريق الضيف",
+  "Drag or use the arrow keys to move": "اسحب أو استخدم مفاتيح الأسهم للتحريك"
 }

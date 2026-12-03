@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "Do tohoto okamžiku nebyl zaznamenán žádný taktický snímek",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Zaznamenaný taktický snímek — pozice podle zadání, nejde o data ze sledování",
   "Home team": "Domácí tým",
-  "Away team": "Hostující tým"
+  "Away team": "Hostující tým",
+  "Drag or use the arrow keys to move": "Přetáhněte nebo přesuňte šipkami"
 }

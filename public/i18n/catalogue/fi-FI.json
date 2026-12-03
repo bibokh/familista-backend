@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "Tähän mennessä ei ole tallennettu taktista tilannekuvaa",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Tallennettu taktinen tilannekuva — sijainnit syötetyn mukaan, ei seurantadataa",
   "Home team": "Kotijoukkue",
-  "Away team": "Vierasjoukkue"
+  "Away team": "Vierasjoukkue",
+  "Drag or use the arrow keys to move": "Vedä tai siirrä nuolinäppäimillä"
 }

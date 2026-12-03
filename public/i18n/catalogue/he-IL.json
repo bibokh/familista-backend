@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "לא תועדה תמונת מצב טקטית עד לנקודה זו",
   "Recorded tactical snapshot — positions as entered, not tracking data": "תמונת מצב טקטית מתועדת — מיקומים כפי שהוזנו, לא נתוני מעקב",
   "Home team": "קבוצת הבית",
-  "Away team": "קבוצת החוץ"
+  "Away team": "קבוצת החוץ",
+  "Drag or use the arrow keys to move": "גררו או השתמשו במקשי החצים כדי להזיז"
 }

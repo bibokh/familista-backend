@@ -11286,7 +11286,7 @@ function _sqSimCoachOverlayHtml() {
 // the existing per-scene paint functions and `_sqSim.*Open` flags are reused verbatim.
 var _SQ_SIM_FLAG = { brain: 'brainOpen', decisions: 'dOpen', opponent: 'oaiOpen', whatif: 'wiOpen', predict: 'predOpen', report: 'reportOpen' };
 var _SQ_SIM_BTN = { brain: '.sqcc-brain-btn', decisions: '.sqcc-dec-btn', opponent: '.sqcc-oai-btn', whatif: '.sqcc-wi-btn', predict: '.sqcc-pred-btn', report: '.sqcc-rep-btn' };
-var _sqSimZ = 900, _sqSimDrag = null;
+var _sqSimZ = 900;
 function _sqSimPanelPaint(id) {
   switch (id) {
     case 'brain': if (typeof _sqSimBrainPaint === 'function') _sqSimBrainPaint(); break;
@@ -11311,7 +11311,7 @@ function sqSimPanel(id) {                    // open, or if already open just br
   if (!id || !_sqSim.el) return;
   _sqSimPanelBind();
   var el = _sqSimPanelEl(id); if (!el) return;
-  if (!el.getAttribute('data-placed')) { _sqSimPanelPlace(el); el.setAttribute('data-placed', '1'); }
+  if (!el.getAttribute('data-placed')) { if (_sqSim._ws) _sqSim._ws.place(el, _sqSimPanelPlace); else _sqSimPanelPlace(el); el.setAttribute('data-placed', '1'); }
   _sqSim[_SQ_SIM_FLAG[id]] = true;
   el.hidden = false; el.classList.add('is-on'); el.style.zIndex = (++_sqSimZ);
   var b = _sqSim.el.querySelector(_SQ_SIM_BTN[id]); if (b) b.classList.add('is-on');
@@ -11324,31 +11324,12 @@ function sqSimPanelClose(id) {               // closes ONLY via a panel's own âœ
   el.hidden = true; el.classList.remove('is-on');
   var b = _sqSim.el.querySelector(_SQ_SIM_BTN[id]); if (b) b.classList.remove('is-on');
 }
-function _sqSimPanelBind() {                 // drag + bring-to-front + viewport-clamp (bound once)
-  if (_sqSim._pbound || typeof document === 'undefined' || !document.addEventListener) return;
+function _sqSimPanelBind() {                 // bound once: the shared glass workspace (public/ui/glass-workspace.js, W4)
+  if (_sqSim._pbound || typeof document === 'undefined' || !window.FamGlassWorkspace) return;
   _sqSim._pbound = true;
-  document.addEventListener('mousedown', function (e) {
-    var t = e.target; if (!t || !t.closest) return;
-    var fp = t.closest('[data-simpanel]');
-    if (fp) fp.style.zIndex = (++_sqSimZ);                       // click any panel â†’ front
-    if (t.closest('button')) return;                            // never drag from the close buttons / controls
-    var h = t.closest('[data-simdrag]'); if (!h || !fp) return;
-    var r = fp.getBoundingClientRect();
-    _sqSimDrag = { fp: fp, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    e.preventDefault();
-  });
-  document.addEventListener('mousemove', function (e) {
-    if (!_sqSimDrag) return;
-    var fp = _sqSimDrag.fp, vw = window.innerWidth, vh = window.innerHeight, w = fp.offsetWidth;
-    var x = Math.max(6, Math.min(e.clientX - _sqSimDrag.dx, vw - Math.min(w, vw) - 6));
-    var y = Math.max(6, Math.min(e.clientY - _sqSimDrag.dy, vh - 44));   // keep the header on-screen
-    fp.style.left = x + 'px'; fp.style.top = y + 'px';
-  });
-  document.addEventListener('mouseup', function () { _sqSimDrag = null; });
-  window.addEventListener('resize', function () {                // keep every open panel inside the viewport
-    if (!_sqSim.el) return; var vw = window.innerWidth, vh = window.innerHeight, els = _sqSim.el.querySelectorAll('[data-simpanel]');
-    for (var i = 0; i < els.length; i++) { var el = els[i]; if (el.hidden) continue; var r = el.getBoundingClientRect(); el.style.left = Math.max(6, Math.min(r.left, vw - 100)) + 'px'; el.style.top = Math.max(6, Math.min(r.top, vh - 44)) + 'px'; }
-  });
+  // move (mouse, touch, pen, keyboard), resize, front on press, never closed by an outside click, layout remembered
+  _sqSim._ws = window.FamGlassWorkspace.bind({ panel: '[data-simpanel]', handle: '[data-simdrag]', idAttr: 'data-simpanel', storage: 'fam.sim.panels',
+    minW: 320, minH: 220, front: function (p) { p.style.zIndex = (++_sqSimZ); } });
 }
 function _sqSimBrainOverlayHtml() {
   return '<div class="sqcc-brain sqcc-flp" data-simpanel="brain" data-role="brain" hidden><div class="sqcc-brain-in sqcc-flp-in">'

@@ -768,3 +768,11 @@ button.ic-tr:hover { background: rgba(34, 211, 238, .05); color: var(--ic-tx); }
 @media (pointer: coarse) {
   .ic-lang-pick, .ic-rail-home, .ic-rail-item, .ic-building { min-height: 44px; }
 }
+
+/* 3D City (W7): a fixed-height stage inside the city panel; the layer never resizes its host. */
+.icx3d-host { position: relative; width: 100%; height: min(62vh, 620px); border-radius: 12px; overflow: hidden; background: var(--ic-bg); }
+.icx3d { position: absolute; inset: 0; }
+.icx3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.icx3d-canvas:focus-visible { outline: 2px solid var(--ic-accent); outline-offset: -2px; }
+.icx3d-cap { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 8px; border-radius: 8px; font-size: 11px;
+  color: var(--ic-tx-2); background: var(--ic-panel); border: 1px solid var(--ic-line-2); pointer-events: none; }

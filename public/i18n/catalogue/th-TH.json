@@ -1782,5 +1782,6 @@
   "No tactical snapshot recorded up to this point": "ยังไม่มีการบันทึกภาพรวมแท็กติกจนถึงจุดนี้",
   "Recorded tactical snapshot — positions as entered, not tracking data": "ภาพรวมแท็กติกที่บันทึกไว้ — ตำแหน่งตามที่ป้อน ไม่ใช่ข้อมูลการติดตาม",
   "Home team": "ทีมเหย้า",
-  "Away team": "ทีมเยือน"
+  "Away team": "ทีมเยือน",
+  "Drag or use the arrow keys to move": "ลากหรือใช้ปุ่มลูกศรเพื่อย้าย"
 }

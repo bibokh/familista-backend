@@ -1782,5 +1782,6 @@
   "No tactical snapshot recorded up to this point": "この時点までに記録された戦術スナップショットはありません",
   "Recorded tactical snapshot — positions as entered, not tracking data": "記録された戦術スナップショット — 入力どおりの位置で、トラッキングデータではありません",
   "Home team": "ホームチーム",
-  "Away team": "アウェーチーム"
+  "Away team": "アウェーチーム",
+  "Drag or use the arrow keys to move": "ドラッグするか矢印キーで移動"
 }

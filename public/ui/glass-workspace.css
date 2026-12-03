@@ -1,0 +1,19 @@
+/* Familista — Glass Workspace (public/ui/glass-workspace.js): the header that moves a panel and the grip that resizes
+   it. It reads the official design-system variables of public/app.css and declares no colour of its own. The grip sits
+   in the physical bottom-right corner in every language, because a panel's geometry (left, top, width, height) is
+   physical. */
+.glass-handle { touch-action: none; cursor: grab; }
+.glass-handle:active { cursor: grabbing; }
+.glass-handle:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.glass-resize {
+  position: absolute; right: 0; bottom: 0; z-index: 3;
+  width: 18px; height: 18px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--tx-2) 55%, transparent) 55%, color-mix(in srgb, var(--tx-2) 55%, transparent) 62%, transparent 62%, transparent 75%, color-mix(in srgb, var(--tx-2) 55%, transparent) 75%, color-mix(in srgb, var(--tx-2) 55%, transparent) 82%, transparent 82%);
+  border-bottom-right-radius: var(--radius);
+  opacity: 0.7;
+}
+.glass-resize:hover { opacity: 1; }
+@media (pointer: coarse) {
+  .glass-resize { width: 44px; height: 44px; }
+  .glass-handle { min-height: 44px; }
+}

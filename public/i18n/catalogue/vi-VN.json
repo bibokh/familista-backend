@@ -1782,5 +1782,6 @@
   "No tactical snapshot recorded up to this point": "Chưa có ảnh chụp chiến thuật nào được ghi lại đến thời điểm này",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Ảnh chụp chiến thuật đã ghi — vị trí như đã nhập, không phải dữ liệu theo dõi",
   "Home team": "Đội nhà",
-  "Away team": "Đội khách"
+  "Away team": "Đội khách",
+  "Drag or use the arrow keys to move": "Kéo hoặc dùng phím mũi tên để di chuyển"
 }
