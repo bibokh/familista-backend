@@ -231,7 +231,8 @@ describe('the interface never fabricates a value', () => {
     expect(JS).toContain("needs: 'heatmaps'");
     const modes = JS.slice(JS.indexOf('var MODES = ['), JS.indexOf('function modeRail'));
     expect(modes).toContain('off:');
-    expect(JS).toContain("m.id === 'pitch' && !caps.metricCoordinates");
+    // The 2D and 3D surfaces both draw metric positions, so both stand disabled when the session published none.
+    expect(JS).toContain("(m.id === 'pitch' || m.id === 'three') && !caps.metricCoordinates");
   });
 
   it('says the source video is not served rather than drawing a black rectangle', () => {

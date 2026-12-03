@@ -247,10 +247,13 @@ describe('Vision does not ask before it has a credential to ask with', () => {
 });
 
 describe('the delegated listeners are bound once', () => {
-  it('binds on first shell render and not again', () => {
+  it('binds once per root element: never twice on one, never zero on a rebuilt one', () => {
     const shell = JS.slice(JS.indexOf('function renderShell()'), JS.indexOf('function renderWorkbarOnly'));
-    expect(shell).toContain('if (!FV.bound)');
-    expect(shell).toContain('FV.bound = true');
+    expect(shell).toContain('if (FV.boundRoot !== root)');
+    expect(shell).toContain('FV.boundRoot = root;');
+    // A boolean survives the app rebuilding the page template, and left the new root with no listener (every control
+    // dead). It must not come back.
+    expect(JS).not.toMatch(/FV\.bound\b(?!Root)/);
     // `renderShell` replaces the root's CONTENTS, so the root survives and a
     // second bind would double every handler.
     expect(shell).toContain('root.innerHTML');

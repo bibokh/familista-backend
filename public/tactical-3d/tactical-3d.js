@@ -108,13 +108,14 @@
   /** Keep only what can be drawn: finite coordinates, known sides; everything else is dropped, never guessed. */
   function sanitizeBoard(b) {
     b = b || {};
-    var players = (Array.isArray(b.players) ? b.players : []).filter(function (p) { return p && isFinite(+p.x) && isFinite(+p.y) && (p.side === 'home' || p.side === 'away'); })
+    var players = (Array.isArray(b.players) ? b.players : []).filter(function (p) { return p && isFinite(+p.x) && isFinite(+p.y) && (p.side === 'home' || p.side === 'away' || p.side === 'other'); })
       .map(function (p) { return { x: +p.x, y: +p.y, side: p.side, num: p.num == null ? '' : String(p.num).slice(0, 3), role: p.role == null ? '' : String(p.role).slice(0, 6), name: p.name == null ? '' : String(p.name).slice(0, 40), hl: !!p.hl }; });
     var arrows = (Array.isArray(b.arrows) ? b.arrows : []).filter(function (a) { return a && [a.x1, a.y1, a.x2, a.y2].every(function (v) { return isFinite(+v); }); })
       .map(function (a) { return { x1: +a.x1, y1: +a.y1, x2: +a.x2, y2: +a.y2, t: ARROW_RGB[a.t] ? a.t : 'line', c: !!a.c }; });
     var zones = (Array.isArray(b.zones) ? b.zones : []).filter(function (z) { return z && [z.x, z.y, z.w, z.h].every(function (v) { return isFinite(+v); }) && +z.w > 0 && +z.h > 0; })
       .map(function (z) { return { x: +z.x, y: +z.y, w: +z.w, h: +z.h, kind: ZONE_RGB[z.kind] ? z.kind : 'weak', label: z.label ? String(z.label).slice(0, 32) : '' }; });
-    var ball = (b.ball && isFinite(+b.ball.x) && isFinite(+b.ball.y)) ? { x: +b.ball.x, y: +b.ball.y } : null;
+    // `ground`: the caller knows where the ball meets the pitch, not how high it is, so it is drawn as a mark on the grass
+    var ball = (b.ball && isFinite(+b.ball.x) && isFinite(+b.ball.y)) ? { x: +b.ball.x, y: +b.ball.y, ground: !!b.ball.ground } : null;
     return { players: players, arrows: arrows, zones: zones, ball: ball };
   }
   function supported() {
@@ -142,6 +143,9 @@
     var Q = QUALITY[tierName];
     var colors = opts.colors || {};
     var HOME = hexRgb(colors.home, [52, 215, 122]), AWAY = hexRgb(colors.away, [232, 91, 208]), ACCENT = hexRgb(colors.accent, [167, 139, 250]);
+    // `other`: a person the caller places on no team (an unassigned track, an official) — a neutral figure, outside both shapes
+    var OTHER = hexRgb(colors.other, [148, 163, 184]);
+    function sideRgb(side) { return side === 'home' ? HOME : side === 'away' ? AWAY : OTHER; }
     var labels = opts.labels || {};
 
     // DOM: one layer over the host's 2D board; it never changes the host's size.
@@ -326,9 +330,10 @@
       home: footballer('t3dKitH', HOME, shade(HOME, 0.32), HOME),
       away: footballer('t3dKitA', AWAY, shade(AWAY, 0.32), AWAY),
       homeGK: footballer('t3dKitHG', [244, 192, 78], [40, 40, 48], [244, 192, 78]),
-      awayGK: footballer('t3dKitAG', [94, 234, 212], [40, 40, 48], [94, 234, 212])
+      awayGK: footballer('t3dKitAG', [94, 234, 212], [40, 40, 48], [94, 234, 212]),
+      other: footballer('t3dKitO', OTHER, shade(OTHER, 0.32), OTHER)
     };
-    var ringMat = { home: flat('t3dRingH', HOME, 0.95), away: flat('t3dRingA', AWAY, 0.95) };
+    var ringMat = { home: flat('t3dRingH', HOME, 0.95), away: flat('t3dRingA', AWAY, 0.95), other: flat('t3dRingO', OTHER, 0.95) };
     var selMat = flat('t3dSel', [255, 255, 255], 1), hlMat = flat('t3dHl', [251, 191, 36], 0.55);
     var P = [];   // { root, body, ring, halo, label, tex, data, from:{x,z}, to:{x,z} }
     var board = sanitizeBoard(null), selected = -1;
@@ -336,8 +341,8 @@
       // a tactical board exaggerates scale on purpose: a 1.8 m figure drawn 2.1× reads at broadcast distance
       var root = new B.TransformNode('t3dP' + i, scene); root.scaling.setAll(2.1);
       // facing the goal they attack (+x for home), turned three-quarters toward the main camera so a figure is not a sliver
-      root.rotation.y = p.side === 'home' ? Math.PI / 2 + 0.55 : -Math.PI / 2 - 0.55;
-      var body = KITS[p.side + (p.role === 'GK' ? 'GK' : '')].createInstance('t3dBody' + i);
+      root.rotation.y = p.side === 'home' ? Math.PI / 2 + 0.55 : p.side === 'away' ? -Math.PI / 2 - 0.55 : 0.55;
+      var body = KITS[p.side + (p.role === 'GK' && p.side !== 'other' ? 'GK' : '')].createInstance('t3dBody' + i);
       body.parent = root; body.position.y = 0; body.isVisible = true;
       var head = body;
       var ring = B.MeshBuilder.CreateTorus('t3dRing' + i, { diameter: 1.25, thickness: 0.07, tessellation: 40 }, scene);
@@ -354,7 +359,7 @@
     }
     function drawLabel(o) {
       var c = o.tex.getContext(); c.clearRect(0, 0, 128, 64);
-      var rgb = o.data.side === 'home' ? HOME : AWAY;
+      var rgb = sideRgb(o.data.side);
       c.fillStyle = 'rgba(6,10,22,0.78)'; if (c.roundRect) { c.beginPath(); c.roundRect(14, 6, 100, 52, 14); c.fill(); } else c.fillRect(14, 6, 100, 52);
       c.strokeStyle = 'rgb(' + rgb.join(',') + ')'; c.lineWidth = 4; if (c.roundRect) { c.beginPath(); c.roundRect(14, 6, 100, 52, 14); c.stroke(); } else c.strokeRect(14, 6, 100, 52);
       c.fillStyle = '#fff'; c.font = '800 38px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -366,7 +371,9 @@
     var ball = B.MeshBuilder.CreateSphere('t3dBall', { diameter: 0.9, segments: Q.segs }, scene);
     ball.material = pbr('t3dBallMat', [248, 250, 252], 0.4, 0.25); ball.isPickable = false; ball.setEnabled(false);
     if (shadowGen) shadowGen.addShadowCaster(ball);
-    var ballFrom = null, ballTo = null;
+    var ballFrom = null, ballTo = null, ballGround = false;
+    var ballMark = B.MeshBuilder.CreateTorus('t3dBallMark', { diameter: 1.5, thickness: 0.16, tessellation: 36 }, scene);
+    ballMark.material = flat('t3dBallMarkM', [248, 250, 252], 0.95); ballMark.isPickable = false; ballMark.position.y = 0.07; ballMark.setEnabled(false);
 
     // ── overlays: arrows, zones, shape network, movement trails ──
     var overlay = [], overlayMats = [], net = null, trail = null, trailBorn = 0;
@@ -438,7 +445,7 @@
       if (reduced) return;
       var lines = [], cols = [];
       P.forEach(function (o) { if (!o.from) return; var dx = o.to.x - o.from.x, dz = o.to.z - o.from.z; if (dx * dx + dz * dz < 2.25) return;
-        var rgb = o.data.side === 'home' ? HOME : AWAY, c = new B.Color4(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 0.7);
+        var rgb = sideRgb(o.data.side), c = new B.Color4(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 0.7);
         lines.push([v3(o.from, 0.2), v3(o.to, 0.2)]); cols.push([new B.Color4(c.r, c.g, c.b, 0), c]); });
       if (!lines.length) return;
       trail = B.MeshBuilder.CreateLineSystem('t3dTrail', { lines: lines, colors: cols, useVertexAlpha: true }, scene); trail.isPickable = false; trailBorn = performance.now();
@@ -452,7 +459,9 @@
     }
     function placeAll(pos) { P.forEach(function (o, i) { o.root.position.x = pos[i].x; o.root.position.z = pos[i].z; }); updateNet(pos); }
     function placeBall(u) {
-      if (!ballTo) { ball.setEnabled(false); return; }
+      if (!ballTo) { ball.setEnabled(false); ballMark.setEnabled(false); return; }
+      if (ballGround) { ball.setEnabled(false); ballMark.setEnabled(true); ballMark.position.x = ballTo.x; ballMark.position.z = ballTo.z; return; }   // no height, so no flight either
+      ballMark.setEnabled(false);
       ball.setEnabled(true); var f = ballFrom || ballTo, e = smoother(u);
       ball.position.set(f.x + (ballTo.x - f.x) * e, 0.45 + (ballFrom ? Math.sin(Math.PI * clamp(u, 0, 1)) * 1.6 : 0), f.z + (ballTo.z - f.z) * e);
     }
@@ -468,7 +477,7 @@
         op.halo.setEnabled(!!nb.players[i].hl);
       });
       ballFrom = (animate && ball.isEnabled() && nb.ball) ? { x: ball.position.x, z: ball.position.z } : null;
-      ballTo = nb.ball ? toWorld(nb.ball.x, nb.ball.y) : null;
+      ballTo = nb.ball ? toWorld(nb.ball.x, nb.ball.y) : null; ballGround = !!(nb.ball && nb.ball.ground);
       disposeOverlay(); nb.zones.forEach(buildZone); nb.arrows.forEach(buildArrow);
       board = nb;
       if (animate) { buildTrail(); anim = { t0: performance.now(), dur: num(o.duration, 900) }; }
@@ -483,7 +492,7 @@
       var d = P[selected].data;
       chip.hidden = false; chip.innerHTML = '';
       var who = el('b', 't3d-chip-n', { 'data-user-content': '' }); who.textContent = '#' + (d.num || '–') + (d.role ? ' · ' + d.role : '') + (d.name ? ' · ' + d.name : '');
-      var side = el('span', 't3d-chip-s t3d-chip-s--' + d.side); side.textContent = d.side === 'home' ? (labels.home || 'Your team') : (labels.away || 'Opponent');
+      var side = el('span', 't3d-chip-s t3d-chip-s--' + d.side); side.textContent = d.side === 'home' ? (labels.home || 'Your team') : d.side === 'away' ? (labels.away || 'Opponent') : (labels.other || 'No team');
       chip.appendChild(side); chip.appendChild(who);
       live.textContent = who.textContent;
     }
@@ -646,7 +655,7 @@
       getView: function () { return viewName; }, selected: function () { return selected; },
       isDisposed: function () { return disposed; },
       stats: function () { return { quality: tierName, scale: scale, fps: Math.round(fpsNow * 10) / 10, frames: frames, meshes: scene.meshes.length, lost: lost, view: viewName, players: P.length, overlays: overlay.length,
-        alpha: cam.alpha, beta: cam.beta, radius: cam.radius, tx: cam.target.x, tz: cam.target.z, ready: warm, ortho: cam.mode === B.Camera.ORTHOGRAPHIC_CAMERA }; },
+        alpha: cam.alpha, beta: cam.beta, radius: cam.radius, tx: cam.target.x, tz: cam.target.z, ready: warm, ortho: cam.mode === B.Camera.ORTHOGRAPHIC_CAMERA, ball: ballTo ? (ballGround ? 'ground' : 'sphere') : null }; },
       /** Where player i stands on the canvas, in CSS pixels — for anchoring a panel or a test's tap; null when off-board. */
       project: function (i) {
         var o = P[i]; if (!o || disposed) return null;
