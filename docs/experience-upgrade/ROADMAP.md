@@ -76,7 +76,7 @@ What the reference asks for, and how it is read here:
 | W1 | Shared Tactical 3D Stage | **done** | — |
 | W2 | Squad simulation on the 3D stage (2D/3D switch, presets, fullscreen, scene sync, persistence) | **done** | W1 |
 | W3 | Design System Control governs 3D standards | **partial** | W1, D2 |
-| W4 | Shared floating, movable, resizable glass panels with saved layouts | pending | — |
+| W4 | Shared floating, movable, resizable glass panels with saved layouts | **partial** | — |
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
 | W7 | Owner environments in 3D, bound to registered entities | pending | W1 |
@@ -130,6 +130,16 @@ Done: P36 captures real-browser screenshots of the stage (desktop presets, table
 Squad simulation in English, Arabic and German, desktop and phone, and records an interaction video. Pending: pixel
 baselines that fail on drift (the screenshots are deterministic — adaptive resolution is pinned for them — but no
 image is compared yet).
+
+### W4 · Glass workspace — partial
+
+Done: `public/ui/glass-workspace.js` — one controller for floating glass panels: pointer events with capture (mouse,
+touch, pen), keyboard moving from a focusable header (arrows, Shift for larger steps, Alt + arrows to resize), a corner
+grip (44 × 44 on touch), front on press, never closed by an outside click, each panel's rectangle remembered per browser
+and clamped into the viewport. The Squad simulation's six panels use it (their mouse-only drag is gone). Proven on the
+compiled app: mouse, finger (CDP touch), keys, Alt-resize and grip all act; an outside click leaves the panel open; a
+reload restores the exact rectangle. Pending adopters: the Squad command windows (state in `SQ_FORM.cmdWins`, clamped to
+the workspace — needs an adapter) and the Training desk (has minimise, snap and its own persistence).
 
 ### W6 · Match Centre — partial
 
