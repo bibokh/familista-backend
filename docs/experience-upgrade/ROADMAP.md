@@ -78,7 +78,7 @@ What the reference asks for, and how it is read here:
 | W3 | Design System Control governs 3D standards | **partial** | W1, D2 |
 | W4 | Shared floating, movable, resizable glass panels with saved layouts | pending | — |
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
-| W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | pending | W1, real data |
+| W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
 | W7 | Owner environments in 3D, bound to registered entities | pending | W1 |
 | W8 | Design Studio fabric, lighting presets, version comparison | pending | — |
 | W9 | Visual regression with pixel baselines | **partial** | W1 |
@@ -86,6 +86,7 @@ What the reference asks for, and how it is read here:
 | W11 | Inline styles without CSP violations, then style-src-attr enforced | **partial** | D4 |
 | W12 | Player realism (D3) | **partial** | W1 |
 | W13 | Page transitions | **partial** | — |
+| W14 | Controls that work under the CSP (no inline event handlers) | **done** | — |
 
 ### W1 · Tactical 3D Stage — done
 
@@ -129,6 +130,28 @@ Done: P36 captures real-browser screenshots of the stage (desktop presets, table
 Squad simulation in English, Arabic and German, desktop and phone, and records an interaction video. Pending: pixel
 baselines that fail on drift (the screenshots are deterministic — adaptive resolution is pinned for them — but no
 image is compared yet).
+
+### W6 · Match Centre — partial
+
+Done: the match modal's Replay tab draws the recorded tactical snapshots (`MatchTacticalSnapshot`, through the existing
+tenant-checked `GET /matches/:id/replay`) on the shared stage at the replay cursor: players exactly as recorded (a
+position with no recorded side or no coordinates is left out), the ball at the last recorded timeline event with pitch
+coordinates, an empty state before the first snapshot, a provenance label, one engine across re-renders, disposed on
+close and reset. Verified on the compiled app with a dev-database match: 22 of 23 recorded positions drawn (the
+side-less one left out), stepping back redraws the earlier snapshot, the start shows the empty state. Pending: passes
+and shots as arrows from `MatchEvent` (x, y → endX, endY), Video Intelligence, and the other match-modal tabs' inline
+styles (they still report CSP violations — W11).
+
+### W14 · Controls that work under the CSP — done
+
+Production's policy refuses inline event handlers, so the 130 `onclick` / `oninput` / `onchange` / `onsubmit` /
+`onerror` / `onkeydown` attributes in `app.js` did nothing (`tests/csp-inline-handlers.unit.test.ts` had recorded them as
+a functional backlog). They are delegated calls now: `data-call` names a function on an explicit allowlist
+(`_FAM_CALLS`), `data-call-args` keeps the original argument text, which is parsed (strings, numbers, booleans, null,
+this, this.value, this.checked, event) and never evaluated. Statement handlers became fixed functions; image fallbacks
+are caught in the capture phase; a hover became a CSS rule. Ratchet `inlineHandlers` = 0. Proven in the compiled app
+under the production CSP: all 74 allowlisted names resolve; a click toggles, a failed image hides itself, Enter fires
+and another key does not; a non-allowlisted function and an out-of-grammar argument are refused.
 
 ### W5 · Training 3D — partial
 
@@ -207,7 +230,9 @@ simulation's existing inline `style=""` markup in `app.js`. The stage and Babylo
 - #182 (W1, W2): approved by the Owner for merge and deployment on 2026-12-02; merges when CI is green, deploys through
   the `deploy` workflow after CI on `main`. Its first CI run failed four Design Studio timing checks because the proof
   harness had been switched to forced SwiftShader; reverted (opt-in `PROOF_SWIFTSHADER=1`), CI re-running.
-- W5, W10, W11, W12, W13: follow-up branch, after #182 merges.
+- #182 merged as `c8e1156` on 2026-12-03 (squash); production deploy runs from CI on `main`.
+- #183 (W5, W10, W11, W12, W13): CI running.
+- W6, W14: next branch, after #183.
 
 ## 10 · Known limitations
 
@@ -221,6 +246,8 @@ simulation's existing inline `style=""` markup in `app.js`. The stage and Babylo
 - Touch on the canvas captures gestures (`touch-action: none`); on a phone, the page scrolls from outside the pitch.
 
 ## 11 · Next, in order
+
+0. Readable glass for the match modal (its header shows the page behind it), with the identity pass.
 
 1. W5 — the tactical stage's stadium, kits and footballers inside the drill scene.
 2. W11 — route the remaining re-render paths through `_famInlineToData`, then migrate templates at the source until

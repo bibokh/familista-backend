@@ -1778,5 +1778,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Seret untuk memutar · Seret dengan klik kanan untuk menggeser · Gulir untuk zoom",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Seret untuk memutar · Dua jari untuk menggeser atau cubit untuk zoom",
   "Restoring the \u0000D pitch…": "Memulihkan lapangan \u0000D…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Lapangan taktik \u0000D. Tombol panah memutar, plus dan minus untuk zoom, \u0000 mengatur ulang tampilan, kurung siku memilih pemain."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Lapangan taktik \u0000D. Tombol panah memutar, plus dan minus untuk zoom, \u0000 mengatur ulang tampilan, kurung siku memilih pemain.",
+  "No tactical snapshot recorded up to this point": "Belum ada cuplikan taktis yang tercatat hingga titik ini",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Cuplikan taktis tercatat — posisi sesuai yang dimasukkan, bukan data pelacakan",
+  "Home team": "Tim tuan rumah",
+  "Away team": "Tim tamu"
 }

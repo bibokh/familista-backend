@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Ziehen zum Drehen · Mit rechter Maustaste ziehen zum Verschieben · Scrollen zum Zoomen",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Ziehen zum Drehen · Zwei Finger zum Verschieben oder Zoomen",
   "Restoring the \u0000D pitch…": "\u0000D-Spielfeld wird wiederhergestellt…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "\u0000D-Taktikspielfeld. Pfeiltasten drehen, Plus und Minus zoomen, \u0000 setzt die Ansicht zurück, eckige Klammern wählen einen Spieler."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "\u0000D-Taktikspielfeld. Pfeiltasten drehen, Plus und Minus zoomen, \u0000 setzt die Ansicht zurück, eckige Klammern wählen einen Spieler.",
+  "No tactical snapshot recorded up to this point": "Bis zu diesem Zeitpunkt wurde kein Taktik-Snapshot erfasst",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Erfasster Taktik-Snapshot — Positionen wie eingegeben, keine Trackingdaten",
+  "Home team": "Heimteam",
+  "Away team": "Gastteam"
 }

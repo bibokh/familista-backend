@@ -1706,6 +1706,76 @@ function _isAnyFormEditing() { return isEditingUIActive(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
+// ── Delegated calls (docs/experience-upgrade/ROADMAP.md, W14) ───────────────────
+// Production's policy (script-src 'self') refuses inline event handlers, so markup that called fn(…) inline did
+// nothing at all. Markup now names the function in a data-call attribute, its arguments in data-call-args, and the
+// event in data-call-on where it is not a click. One listener per event type calls it — only a function named in _FAM_CALLS, never an
+// arbitrary global — with its arguments PARSED, never evaluated: quoted strings, numbers, true / false / null, this,
+// this.value, this.checked and event. Anything else in the arguments and nothing is called.
+var _FAM_CALLS = {
+  famImgHide: 1, famImgInitials: 1, _famTfSilhouette: 1,
+  _famFusionRefresh: 1, _famPerfPickA: 1, _famPerfPickB: 1, _famSiInjActive: 1, _famSiInjSearch: 1, _famSiPlayerA: 1,
+  _famSiPlayerB: 1, _famTiSearch: 1, _famTiStage: 1, _famTosAgent: 1, _selectComp: 1, _vidFileSelect: 1,
+  aiQuick: 1, aiSend: 1, closeCreateCompModal: 1, confirmDeleteInjury: 1, doLogout: 1, enqueueTacticalAI: 1,
+  exportQuantumReport: 1, famStop: 1, famToggleOn: 1, liveAction: 1, loadAllData: 1, loadQuantumData: 1,
+  openAddTimelinePrompt: 1, openCreateCompModal: 1, openEditInjuryModal: 1, openMatchDetail: 1, openNewSessionModal: 1, openRecordInjuryModal: 1,
+  openRecordPerfModal: 1, openScheduleMatchModal: 1, paintIntelligenceTab: 1, paintPredictTab: 1, paintSpatialTab: 1, playerModalTab: 1,
+  renderTournContent: 1, replayReset: 1, replayScrub: 1, replaySeek: 1, replayToggle: 1, setMatchTab: 1,
+  setPerfCompare: 1, setPerfTab: 1, setTrainingTab: 1, showQuantumTab: 1, siFilterSeason: 1, siLoadMatchData: 1,
+  siLoadPlayerData: 1, siLoadReadiness: 1, siOpenPlayerFromMatch: 1, siReloadInjuries: 1, siRunComparison: 1, siSelectComp: 1,
+  siTab: 1, submitCreateComp: 1, toggleHeatmapOverlay: 1, toggleTheme: 1, tosBoardSnapshot: 1, tosChatQuick: 1,
+  tosChatSend: 1, tosLoadSpatial: 1, tosOnSportChange: 1, tosRefreshMatches: 1, tosRunPredictors: 1, tosSelectMatch: 1,
+  tosSetAnnotMode: 1, tosSetMode: 1, tosTwinSeek: 1, tosTwinStep: 1, tosTwinToggle: 1
+};
+function _famCallArgs(text, el, ev) {
+  var out = [], i = 0, n = text.length;
+  function ws() { while (i < n && /\s/.test(text.charAt(i))) i++; }
+  ws(); if (i >= n) return out;
+  while (i < n) {
+    ws(); var c = text.charAt(i);
+    if (c === "'" || c === '"') {
+      var q = c, str = ''; i++;
+      while (i < n && text.charAt(i) !== q) { if (text.charAt(i) === '\\' && i + 1 < n) { str += text.charAt(i + 1); i += 2; } else { str += text.charAt(i); i++; } }
+      if (i >= n) return null; i++; out.push(str);
+    } else {
+      var m = /^(-?\d+(?:\.\d+)?|true|false|null|this\.value|this\.checked|this|event)(?![\w$.])/.exec(text.slice(i)); if (!m) return null;
+      var tk = m[1]; i += tk.length;
+      out.push(tk === 'true' ? true : tk === 'false' ? false : tk === 'null' ? null : tk === 'this.value' ? el.value
+        : tk === 'this.checked' ? !!el.checked : tk === 'this' ? el : tk === 'event' ? ev : Number(tk));
+    }
+    ws(); if (i >= n) break; if (text.charAt(i) !== ',') return null; i++;
+  }
+  return out;
+}
+function _famCallDispatch(ev) {
+  var t = ev.target && ev.target.closest ? ev.target.closest('[data-call]') : null; if (!t) return;
+  if ((t.getAttribute('data-call-on') || 'click') !== ev.type) return;
+  var key = t.getAttribute('data-call-key'); if (key && ev.key !== key) return;
+  var name = t.getAttribute('data-call'); if (!Object.prototype.hasOwnProperty.call(_FAM_CALLS, name)) return;
+  var fn = window[name]; if (typeof fn !== 'function') return;
+  var args = _famCallArgs(t.getAttribute('data-call-args') || '', t, ev); if (!args) return;
+  fn.apply(t, args);
+}
+if (typeof document !== 'undefined') {
+  Object.keys({ click: 1, input: 1, change: 1, submit: 1, keydown: 1 }).forEach(function (type) { document.addEventListener(type, _famCallDispatch); });
+  document.addEventListener('error', _famCallDispatch, true);   // a failed image's error event does not bubble
+}
+// The handlers that were statements rather than calls, each a fixed function (no generic setter markup could abuse).
+function famStop() {}
+function famImgHide(ev) { if (this && this.style) this.style.display = 'none'; }
+function famImgInitials(initials) { if (this && this.replaceWith) this.replaceWith(document.createTextNode(String(initials || ''))); }
+function _famTfSilhouette(cat) { if (this && this.parentNode) this.parentNode.innerHTML = _tfSilhouette({ cat: cat || 'mf' }); }
+function famToggleOn(el) { if (el && el.classList) el.classList.toggle('on'); }
+function _famSiInjActive(v) { State.stats._injActiveOnly = !!v; siRenderTab(); }
+function _famSiInjSearch(v) { State.stats._injSearch = String(v == null ? '' : v); siRenderTab(); }
+function _famSiPlayerA(v) { State.stats._playerAId = v; State.stats.compareA = null; State.stats._comparing = false; siRenderTab(); }
+function _famSiPlayerB(v) { State.stats._playerBId = v; State.stats.compareB = null; State.stats._comparing = false; siRenderTab(); }
+function _famTiSearch(v) { State.transfer._search = String(v == null ? '' : v); tiRenderTab(); }
+function _famTiStage(v) { State.transfer._stageFilter = v; tiRenderTab(); }
+function _famTosAgent(v) { TOS.state.chat.agent = v; }
+function _famFusionRefresh() { _matchLive.fusion = null; renderMatchModalTab(); }
+function _famPerfPickA(v) { _perfCompareA = v; renderPerformancePage(); }
+function _famPerfPickB(v) { _perfCompareB = v; renderPerformancePage(); }
 // Migration shim (ROADMAP W11): page templates that still write style="…" have it carried as data-fs="…" at the one place
 // every eager page enters the document, so the boot render logs no violation; the rescue above applies it either way.
 // Escaped template data cannot contain a raw `"`, so only the templates' own attributes match.
@@ -3900,7 +3970,7 @@ function loadingHTML(msg = 'Loading...') {
 }
 
 function errorHTML(msg = 'Failed to load data') {
-  return `<div class="error-state"><div class="error-icon">⚠️</div><div class="error-title">Error</div><div class="error-msg">${msg}</div><button class="btn btn-outline btn-sm" onclick="loadAllData()">Retry</button></div>`;
+  return `<div class="error-state"><div class="error-icon">⚠️</div><div class="error-title">Error</div><div class="error-msg">${msg}</div><button class="btn btn-outline btn-sm" data-call="loadAllData">Retry</button></div>`;
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -12315,6 +12385,15 @@ function _famScript(src, cb) {
   e.onload = function () { end(true); }; e.onerror = function () { end(false); };
   document.head.appendChild(e);
 }
+// Babylon (shared with the drill engine) and then the stage: loaded once, for every surface that hosts it.
+function _famLoad3DStage(cb) {
+  var v = _deVerTag();
+  (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok) {
+    if (!ok) { cb(false); return; }
+    if (window.FamTactical3D) { cb(true); return; }
+    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function (ok2) { cb(ok2 && !!window.FamTactical3D); });
+  });
+}
 function _sq3dPref(v) {
   try { if (v) localStorage.setItem('fam.sim.board', v); return localStorage.getItem('fam.sim.board') === '2d' ? '2d' : '3d'; } catch (e) { return v === '2d' ? '2d' : '3d'; }
 }
@@ -12360,7 +12439,7 @@ function _sq3dNote(root, text) { var n = root && root.querySelector('[data-role=
 function _sq3dDispose() { _SQ3D.token++; if (_SQ3D.api) { try { _SQ3D.api.dispose(); } catch (e) {} _SQ3D.api = null; } }
 function _sq3dOpen(root) {
   var stage = root && root.querySelector('.sqsim-stage'); if (!stage || _SQ3D.api) return;
-  var tok = ++_SQ3D.token, v = _deVerTag();
+  var tok = ++_SQ3D.token;
   _sq3dNote(root, 'Loading 3D pitch…');
   function go(ok) {
     if (tok !== _SQ3D.token || !document.body.contains(stage)) return;
@@ -12374,11 +12453,7 @@ function _sq3dOpen(root) {
     if (!api) { _sq3dDock(root, '2d'); _sq3dNote(root, '3D is not available on this device — the 2D board stays on.'); return; }
     _SQ3D.api = api; _sq3dNote(root, ''); _sq3dSync(true); _sq3dDock(root, '3d');
   }
-  (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok) {
-    if (!ok) { go(false); return; }
-    if (window.FamTactical3D) { go(true); return; }
-    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), go);
-  });
+  _famLoad3DStage(go);
 }
 function sqSim3d(mode) {
   var root = _sqSim.el; if (!root) return;
@@ -17117,7 +17192,7 @@ function renderDashboard() {
               var initials = (typeof _pcInitials === 'function' ? _pcInitials(p) : ((p.firstName || '?')[0] + (p.lastName || '')[0]));
               return '<div class="performer-row">'
                    + '<div class="pf-rank">' + (i + 1) + '</div>'
-                   + '<div class="pf-avatar">' + (photo ? '<img src="' + _esc(photo) + '" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\'' + _esc(initials) + '\'))">' : _esc(initials)) + '</div>'
+                   + '<div class="pf-avatar">' + (photo ? '<img src="' + _esc(photo) + '" alt="" loading="lazy" data-call="famImgInitials" data-call-args="\'' + _esc(initials) + '\'" data-call-on="error">' : _esc(initials)) + '</div>'
                    + '<div class="pf-body"><div class="pf-name">' + _esc((p.firstName || '') + ' ' + (p.lastName || '')) + '</div><div class="pf-pos">' + _esc(p.position || '—') + '</div></div>'
                    + '<div class="pf-rating">' + (p.overallRating || '—') + '</div>'
                    + '</div>';
@@ -38095,7 +38170,7 @@ function renderSquad(filterPos) {
          + '    <span class="sq2-rating">' + ovr + '</span>'
          + '  </div>'
          + '  <div class="sq2-photo" style="border-color:' + ring + ';">'
-         +    (photo ? '<img src="' + _esc(photo) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '<span class="sq2-photo-initials">' + _esc(initials) + '</span>')
+         +    (photo ? '<img src="' + _esc(photo) + '" alt="" loading="lazy" data-call="famImgHide" data-call-on="error">' : '<span class="sq2-photo-initials">' + _esc(initials) + '</span>')
          +    (isInjured ? '<span class="sq2-photo-badge" title="Injured">🚑</span>' : '')
          + '  </div>'
          + '  <div class="sq2-card-name">' + _esc((p.firstName || '') + ' ' + (p.lastName || '')) + '</div>'
@@ -38160,7 +38235,7 @@ async function openPlayerModal(id) {
   document.getElementById('player-modal-sidebar').innerHTML =
     '<div class="pm2-hero">'
   + '  <div class="pm2-photo" style="border-color:' + ring + ';">'
-  +      (photo ? '<img src="' + _esc(photo) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '<span class="pm2-photo-initials">' + _esc(initials) + '</span>')
+  +      (photo ? '<img src="' + _esc(photo) + '" alt="" loading="lazy" data-call="famImgHide" data-call-on="error">' : '<span class="pm2-photo-initials">' + _esc(initials) + '</span>')
   +      (p.isInjured ? '<span class="pm2-photo-badge">🚑</span>' : '')
   + '  </div>'
   + '  <div class="pm2-rating">' + ovr + '</div>'
@@ -38188,7 +38263,7 @@ async function openPlayerModal(id) {
   document.getElementById('player-modal-tabs-nav').innerHTML = tabs.map(t =>
     // `t.id` is a tab KEY — `overview`, `stats` — and `t.label` is the
     // translated words next to it. Only the key is declared to telemetry.
-    '<div class="pm2-tab" data-fam-tab="' + t.id + '" onclick="playerModalTab(\'' + t.id + '\', this)">' + t.label + '</div>'
+    '<div class="pm2-tab" data-fam-tab="' + t.id + '" data-call="playerModalTab" data-call-args="\'' + t.id + '\', this">' + t.label + '</div>'
   ).join('');
 
   playerModalTab('overview', document.querySelector('#player-modal-tabs-nav .pm2-tab'));
@@ -38631,13 +38706,13 @@ function renderMatchesHTML() {
       </div>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
         <div class="filter-group" id="match-tabs">
-          <button class="filter-btn active" onclick="setMatchTab('all',this)">All</button>
-          <button class="filter-btn"        onclick="setMatchTab('upcoming',this)">Upcoming</button>
-          <button class="filter-btn"        onclick="setMatchTab('live',this)">Live</button>
-          <button class="filter-btn"        onclick="setMatchTab('tactical',this)">Tactical</button>
-          <button class="filter-btn"        onclick="setMatchTab('stats',this)">Statistics</button>
+          <button class="filter-btn active" data-call="setMatchTab" data-call-args="'all',this">All</button>
+          <button class="filter-btn"        data-call="setMatchTab" data-call-args="'upcoming',this">Upcoming</button>
+          <button class="filter-btn"        data-call="setMatchTab" data-call-args="'live',this">Live</button>
+          <button class="filter-btn"        data-call="setMatchTab" data-call-args="'tactical',this">Tactical</button>
+          <button class="filter-btn"        data-call="setMatchTab" data-call-args="'stats',this">Statistics</button>
         </div>
-        <button class="btn btn-primary btn-sm" id="match-schedule-btn" onclick="openScheduleMatchModal()">+ Schedule</button>
+        <button class="btn btn-primary btn-sm" id="match-schedule-btn" data-call="openScheduleMatchModal">+ Schedule</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;padding:16px 20px;" id="matches-list">
@@ -38693,7 +38768,7 @@ function renderMatchListSubTab(tab) {
       m.result === 'WIN'  ? '<span class="badge badge-green" style="font-size:9px;">WIN</span>' :
       m.result === 'LOSS' ? '<span class="badge badge-red"   style="font-size:9px;">LOSS</span>' :
       m.result === 'DRAW' ? '<span class="badge badge-amber" style="font-size:9px;">DRAW</span>' : '';
-    return `<div class="match-row" onclick="openMatchDetail('${m.id}')">
+    return `<div class="match-row" data-call="openMatchDetail" data-call-args="'${m.id}'">
       <div class="match-date">${fmtDate(m.scheduledAt)}</div>
       <span class="badge badge-${m.competition==='LEAGUE'?'red':m.competition==='CUP'?'amber':'green'}" style="font-size:9px;">${m.competition}</span>
       <div style="flex:1;display:flex;align-items:center;gap:9px;">
@@ -38703,7 +38778,7 @@ function renderMatchListSubTab(tab) {
       </div>
       ${statusBadge}
       ${resultBadge}
-      <button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();openMatchDetail('${m.id}')">Details</button>
+      <button class="btn btn-ghost btn-xs" data-call="openMatchDetail" data-call-args="'${m.id}'">Details</button>
     </div>`;
   }).join('');
 }
@@ -38720,7 +38795,7 @@ function renderLiveSubTab() {
     return;
   }
   el.innerHTML = live.map(m => `
-    <div class="card" style="padding:16px;margin-bottom:12px;cursor:pointer;" onclick="openMatchDetail('${m.id}')">
+    <div class="card" style="padding:16px;margin-bottom:12px;cursor:pointer;" data-call="openMatchDetail" data-call-args="'${m.id}'">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
         <span class="badge badge-red" style="animation:badgePulse 1.4s ease infinite;">● LIVE</span>
         <span style="color:var(--tx-3);font-size:12px;">${m.competition}${m.competitionName ? ' · ' + m.competitionName : ''}</span>
@@ -38747,7 +38822,7 @@ function renderTacticalSubTab() {
     return;
   }
   el.innerHTML = matchesWithFormation.map(m => `
-    <div class="card" style="padding:14px;margin-bottom:10px;cursor:pointer;" onclick="openMatchDetail('${m.id}')">
+    <div class="card" style="padding:14px;margin-bottom:10px;cursor:pointer;" data-call="openMatchDetail" data-call-args="'${m.id}'">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
         <span class="badge badge-purple" style="font-size:9px;">TACTICAL</span>
         <span style="font-size:13px;font-weight:600;color:var(--tx);">${m.homeTeam} vs ${m.awayTeam}</span>
@@ -39035,6 +39110,7 @@ async function openMatchDetail(id) {
 
 function closeMatchModal() {
   document.getElementById('match-modal').classList.remove('open');
+  _mr3dDispose();
   if (_matchModalWS)     { try { _matchModalWS.close(1000, 'closed by user'); } catch(_){} _matchModalWS = null; }
   if (_matchModalWSPing) { clearInterval(_matchModalWSPing); _matchModalWSPing = null; }
   if (_intelPollTimer)        { clearInterval(_intelPollTimer); _intelPollTimer = null; }
@@ -39070,12 +39146,12 @@ function paintMatchModalControls() {
   const canDelete = ['CLUB_ADMIN','SUPER_ADMIN'].includes(role);
   const status = m.status || 'SCHEDULED';
   const btns = [];
-  if (status === 'SCHEDULED')                              btns.push(`<button class="btn btn-primary btn-xs" onclick="liveAction('start')">Kick off</button>`);
-  if (status === 'LIVE')                                   btns.push(`<button class="btn btn-outline btn-xs" onclick="liveAction('halftime')">Halftime</button>`);
-  if (status === 'HALFTIME')                               btns.push(`<button class="btn btn-primary btn-xs" onclick="liveAction('resume')">Resume H2</button>`);
-  if (status === 'LIVE' || status === 'HALFTIME')          btns.push(`<button class="btn btn-outline btn-xs" onclick="liveAction('finalize')">Full time</button>`);
-  if (status === 'LIVE' || status === 'HALFTIME')          btns.push(`<button class="btn btn-danger btn-xs" onclick="liveAction('abandon')">Abandon</button>`);
-  if (status === 'LIVE' || status === 'HALFTIME')          btns.push(`<button class="btn btn-primary btn-xs" onclick="openAddTimelinePrompt()">+ Event</button>`);
+  if (status === 'SCHEDULED')                              btns.push(`<button class="btn btn-primary btn-xs" data-call="liveAction" data-call-args="'start'">Kick off</button>`);
+  if (status === 'LIVE')                                   btns.push(`<button class="btn btn-outline btn-xs" data-call="liveAction" data-call-args="'halftime'">Halftime</button>`);
+  if (status === 'HALFTIME')                               btns.push(`<button class="btn btn-primary btn-xs" data-call="liveAction" data-call-args="'resume'">Resume H2</button>`);
+  if (status === 'LIVE' || status === 'HALFTIME')          btns.push(`<button class="btn btn-outline btn-xs" data-call="liveAction" data-call-args="'finalize'">Full time</button>`);
+  if (status === 'LIVE' || status === 'HALFTIME')          btns.push(`<button class="btn btn-danger btn-xs" data-call="liveAction" data-call-args="'abandon'">Abandon</button>`);
+  if (status === 'LIVE' || status === 'HALFTIME')          btns.push(`<button class="btn btn-primary btn-xs" data-call="openAddTimelinePrompt">+ Event</button>`);
   if (canEdit)                                             btns.push(`<button class="btn btn-outline btn-xs" data-action="openEditMatchModal">Edit</button>`);
   if (canDelete)                                           btns.push(`<button class="btn btn-danger btn-xs" data-action="confirmDeleteMatch">Delete</button>`);
   box.innerHTML = btns.join('');
@@ -39243,7 +39319,7 @@ function paintTacticalTab(c, m) {
       <div>Phase: <strong style="color:var(--tx);">${latest && latest.phase ? latest.phase : '—'}</strong></div>
       <div>Formation: <strong style="color:var(--tx);font-family:var(--mono);">${latest && latest.formation ? latest.formation : (m.formationHome || '—')}</strong></div>
       <label style="margin-left:auto;font-size:11px;display:flex;align-items:center;gap:5px;color:var(--tx-2);">
-        <input type="checkbox" id="tactical-heat-toggle" ${heatmapCells.length > 0 ? 'checked' : ''} onchange="toggleHeatmapOverlay(this.checked)" />
+        <input type="checkbox" id="tactical-heat-toggle" ${heatmapCells.length > 0 ? 'checked' : ''} data-call="toggleHeatmapOverlay" data-call-args="this.checked" data-call-on="change" />
         Heatmap overlay
       </label>
     </div>
@@ -39315,7 +39391,7 @@ function paintAITab(c, m) {
   c.innerHTML = `<div style="padding:18px;">
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
       <span class="badge badge-purple" style="font-size:9px;">🤖 AI</span>
-      <button class="btn btn-primary btn-sm" onclick="enqueueTacticalAI()">Generate match recap</button>
+      <button class="btn btn-primary btn-sm" data-call="enqueueTacticalAI">Generate match recap</button>
     </div>
     <div class="card" style="padding:14px;background:var(--green-bg);border:1px solid var(--green-bd);">
       ${ai ? `<pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--tx-2);white-space:pre-wrap;">${JSON.stringify(ai, null, 2)}</pre>` : '<div style="font-size:13px;color:var(--tx-2);">No AI insights yet. Click <strong>Generate match recap</strong> to enqueue an AIAgentJob. The worker drains the queue every ~4s.</div>'}
@@ -39561,7 +39637,7 @@ function _renderIntelligenceBundle(c, d) {
       <span style="font-size:12px;font-weight:700;color:var(--tx);">Live Match Intelligence</span>
       ${liveChipHTML}
       ${scoreHTML}
-      <button class="btn btn-ghost btn-xs" style="margin-left:auto;" onclick="paintIntelligenceTab(document.getElementById('match-modal-content'),State.activeMatch)">↻ Refresh</button>
+      <button class="btn btn-ghost btn-xs" style="margin-left:auto;" data-call="paintIntelligenceTab" data-call-args="document.getElementById('match-modal-content'),State.activeMatch">↻ Refresh</button>
     </div>
     ${timelinePanelHTML}
     ${momentumPanelHTML}
@@ -40341,7 +40417,7 @@ async function paintFusionTab(c, m) {
     <div style="padding:14px 16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
         <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Fusion Frame</div><div style="font-size:11px;color:var(--tx-3);">${frame.teamMetrics?.players ?? 0} players · ${frame.teamMetrics?.sessions ?? 0} sessions · ${frame.teamMetrics?.totalPackets ?? 0} packets</div></div>
-        <button class="btn btn-outline btn-xs" onclick="_matchLive.fusion=null;renderMatchModalTab();">↻ Refresh</button>
+        <button class="btn btn-outline btn-xs" data-call="_famFusionRefresh">↻ Refresh</button>
       </div>
       <div class="card" style="padding:10px;margin-bottom:10px;font-size:11px;color:var(--tx-2);">${countLine}</div>
       <div class="card" style="padding:10px;">${rowsHTML}</div>
@@ -40472,22 +40548,24 @@ function renderReplayTab(c) {
       <div style="font-size:10px;color:var(--tx-3);">${new Date(e.atMs).toLocaleTimeString()}</div>
     </div>`).join('');
 
-  c.innerHTML = `
+  var keep = c.querySelector('.mr3d-host'); if (keep && keep.parentNode) keep.parentNode.removeChild(keep);   // the 3D pitch survives a re-render
+  c.innerHTML = _famInlineToData(`
     <div style="padding:14px 16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
         <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Replay Timeline</div><div style="font-size:11px;color:var(--tx-3);">${events.length} events</div></div>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-outline btn-xs" onclick="replayScrub(-10)">«10</button>
-          <button class="btn btn-outline btn-xs" onclick="replayScrub(-1)">‹</button>
-          <button class="btn btn-primary btn-xs" id="replay-play-btn" onclick="replayToggle()">${_replayState.playing ? '⏸' : '▶'}</button>
-          <button class="btn btn-outline btn-xs" onclick="replayScrub(1)">›</button>
-          <button class="btn btn-outline btn-xs" onclick="replayScrub(10)">10»</button>
-          <button class="btn btn-ghost btn-xs" onclick="replayReset()">↻</button>
+          <button class="btn btn-outline btn-xs" data-call="replayScrub" data-call-args="-10">«10</button>
+          <button class="btn btn-outline btn-xs" data-call="replayScrub" data-call-args="-1">‹</button>
+          <button class="btn btn-primary btn-xs" id="replay-play-btn" data-call="replayToggle">${_replayState.playing ? '⏸' : '▶'}</button>
+          <button class="btn btn-outline btn-xs" data-call="replayScrub" data-call-args="1">›</button>
+          <button class="btn btn-outline btn-xs" data-call="replayScrub" data-call-args="10">10»</button>
+          <button class="btn btn-ghost btn-xs" data-call="replayReset">↻</button>
         </div>
       </div>
 
-      <input type="range" min="0" max="${events.length}" value="${cur}" oninput="replaySeek(this.value)" style="width:100%;margin-bottom:12px;" />
+      <input type="range" min="0" max="${events.length}" value="${cur}" data-call="replaySeek" data-call-args="this.value" data-call-on="input" style="width:100%;margin-bottom:12px;" />
 
+      <div class="mr3d-slot"></div>
       <div class="card" style="padding:10px;margin-bottom:10px;">
         <div style="font-size:11px;color:var(--tx-3);">Cursor</div>
         <div style="font-size:14px;color:var(--tx);">${cur} / ${events.length} · ${now ? new Date(now.atMs).toLocaleString() : '—'}</div>
@@ -40497,7 +40575,57 @@ function renderReplayTab(c) {
         <div style="font-size:11px;color:var(--tx-3);margin-bottom:6px;">Recent events (most recent first)</div>
         ${eventList || '<div style="font-size:12px;color:var(--tx-3);">—</div>'}
       </div>
-    </div>`;
+    </div>`);
+  _mr3dPaint(c, keep, events, cur);
+}
+
+// ── Match replay on the Tactical 3D Stage (docs/experience-upgrade/ROADMAP.md, W6) ──────────────
+// The replay's recorded tactical snapshots (MatchTacticalSnapshot, via GET /matches/:id/replay) drawn on the shared 3D
+// pitch at the replay cursor: players exactly as recorded — a player with no recorded side is left out, never guessed —
+// and the ball at the last recorded timeline event that has pitch coordinates. Nothing is interpolated or invented.
+var _MR3D = { api: null, token: 0 };
+function _mr3dBoard(events, cur) {
+  var snap = null, ball = null;
+  for (var i = Math.min(cur, events.length) - 1; i >= 0 && (!snap || !ball); i--) {
+    var e = events[i], p = e && e.payload;
+    if (!snap && e.kind === 'SNAPSHOT' && p && Array.isArray(p.positions)) snap = e;
+    if (!ball && e.kind === 'TIMELINE' && p && p.pitchX != null && p.pitchY != null) ball = { x: +p.pitchX, y: +p.pitchY };
+  }
+  if (!snap) return null;
+  var players = snap.payload.positions.map(function (q) {
+    var side = String((q && q.side) || '').toUpperCase();
+    if (!q || (side !== 'HOME' && side !== 'AWAY') || q.x == null || q.y == null) return null;
+    var num = q.jerseyNumber != null ? q.jerseyNumber : (q.number != null ? q.number : '');
+    return { x: +q.x, y: +q.y, side: side === 'HOME' ? 'home' : 'away', num: num, role: q.role || q.position || '' };
+  }).filter(Boolean);
+  return { players: players, arrows: [], zones: [], ball: ball, minute: snap.matchMin };
+}
+function _mr3dDispose() { _MR3D.token++; if (_MR3D.api) { try { _MR3D.api.dispose(); } catch (e) {} _MR3D.api = null; } }
+function _mr3dPaint(c, keep, events, cur) {
+  var slot = c.querySelector('.mr3d-slot'); if (!slot) return;
+  var board = _mr3dBoard(events, cur);
+  if (!board || !board.players.length) {
+    _mr3dDispose();
+    slot.innerHTML = '<div class="mr3d-empty" role="status">No tactical snapshot recorded up to this point</div>';
+    return;
+  }
+  var host = keep || document.createElement('div');
+  host.className = 'mr3d-host';
+  slot.parentNode.replaceChild(host, slot);
+  if (_MR3D.api && !_MR3D.api.isDisposed() && host.contains(_MR3D.api.element)) { _MR3D.api.setBoard(board, { duration: 700 }); return; }
+  _mr3dDispose();
+  var tok = _MR3D.token;
+  function go(ok) {
+    if (tok !== _MR3D.token || !document.body.contains(host)) return;
+    var api = null;
+    if (ok && window.FamTactical3D) {
+      try { api = window.FamTactical3D.mount(host, { quality: _DE_Q, colors: { home: '#60a5fa', away: '#f87171', accent: '#a78bfa' }, labels: { home: 'Home team', away: 'Away team' },
+        provenance: 'Recorded tactical snapshot — positions as entered, not tracking data', startFrom: 'top', view: 'broadcast', board: board }); } catch (e) { api = null; }
+    }
+    if (!api) { host.innerHTML = '<div class="mr3d-empty" role="status">3D is not available on this device — the 2D board stays on.</div>'; return; }
+    _MR3D.api = api;
+  }
+  _famLoad3DStage(go);
 }
 
 function replaySeek(v) {
@@ -40528,6 +40656,7 @@ function replayToggle() {
 }
 
 function replayReset() {
+  _mr3dDispose();
   _replayState = { events: [], cursor: 0, playing: false, timer: null };
   if (_matchModalTab === 'replay') paintReplayTab(document.getElementById('match-modal-content'), State.activeMatch);
 }
@@ -40583,7 +40712,7 @@ function renderSpatialFrame(c, frame) {
           <div style="font-size:13px;font-weight:700;color:var(--tx);">Cognitive Spatial Frame</div>
           <div style="font-size:11px;color:var(--tx-3);">sport ${escapeHTML(frame.sport)} · ${positioned.length} positioned · ${stale} stale · ${srcLine}</div>
         </div>
-        <button class="btn btn-outline btn-xs" onclick="paintSpatialTab(document.getElementById('match-modal-content'), State.activeMatch);">↻ Refresh</button>
+        <button class="btn btn-outline btn-xs" data-call="paintSpatialTab" data-call-args="document.getElementById('match-modal-content'), State.activeMatch">↻ Refresh</button>
       </div>
       <div style="position:relative;background:linear-gradient(180deg,rgba(22,163,74,.12),rgba(22,163,74,.05));border:1px solid var(--bd);border-radius:var(--radius-lg);overflow:hidden;">
         <svg viewBox="0 0 ${VBX} ${VBY}" preserveAspectRatio="xMidYMid meet" style="width:100%;display:block;background:#1d2b1d;">
@@ -40653,7 +40782,7 @@ async function paintPredictTab(c, m) {
           <div style="font-size:13px;font-weight:700;color:var(--tx);">Predictive Intelligence</div>
           <div style="font-size:11px;color:var(--tx-3);">${predictions.length} predictions · deterministic v1 · dry-run (won't persist)</div>
         </div>
-        <button class="btn btn-primary btn-xs" onclick="paintPredictTab(document.getElementById('match-modal-content'), State.activeMatch);">↻ Re-run</button>
+        <button class="btn btn-primary btn-xs" data-call="paintPredictTab" data-call-args="document.getElementById('match-modal-content'), State.activeMatch">↻ Re-run</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr;gap:10px;">
         ${order.map(renderGroup).join('')}
@@ -40685,21 +40814,21 @@ function renderTournamentsHTML() {
       </div>
       <div style="margin-left:auto;display:flex;gap:7px;align-items:center;">
         <div class="filter-group" id="tourn-tabs">
-          <button class="filter-btn active" onclick="renderTournContent('overview',this)">Overview</button>
-          <button class="filter-btn" onclick="renderTournContent('standings',this)">Standings</button>
-          <button class="filter-btn" onclick="renderTournContent('bracket',this)">Bracket</button>
-          <button class="filter-btn" onclick="renderTournContent('schedule',this)">Schedule</button>
+          <button class="filter-btn active" data-call="renderTournContent" data-call-args="'overview',this">Overview</button>
+          <button class="filter-btn" data-call="renderTournContent" data-call-args="'standings',this">Standings</button>
+          <button class="filter-btn" data-call="renderTournContent" data-call-args="'bracket',this">Bracket</button>
+          <button class="filter-btn" data-call="renderTournContent" data-call-args="'schedule',this">Schedule</button>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openCreateCompModal()">+ Create</button>
+        <button class="btn btn-primary btn-sm" data-call="openCreateCompModal">+ Create</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;" id="tourn-content"></div>
   </div>
   <div class="modal-backdrop" id="create-comp-modal">
     <div class="modal" style="max-width:420px;">
-      <div class="modal-header"><div class="modal-title">New Competition</div><button class="modal-close" onclick="closeCreateCompModal()">✕</button></div>
+      <div class="modal-header"><div class="modal-title">New Competition</div><button class="modal-close" data-call="closeCreateCompModal">✕</button></div>
       <div class="modal-body">
-        <form id="create-comp-form" onsubmit="submitCreateComp(event)">
+        <form id="create-comp-form" data-call="submitCreateComp" data-call-args="event" data-call-on="submit">
           <div class="form-group"><label class="form-label">Name *</label><input class="input" name="name" required placeholder="Premier League U21"></div>
           <div class="form-group"><label class="form-label">Code * (2–20 chars, e.g. PL_U21)</label><input class="input" name="code" required placeholder="PL_U21" maxlength="20"></div>
           <div class="form-group"><label class="form-label">Season *</label><input class="input" name="season" required placeholder="2024-25"></div>
@@ -40707,7 +40836,7 @@ function renderTournamentsHTML() {
           <div class="form-group"><label class="form-label">Age Group</label><input class="input" name="ageGroup" placeholder="SENIOR / U21 / U18"></div>
           <div id="create-comp-error" style="color:var(--red);font-size:12px;min-height:16px;"></div>
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
-            <button type="button" class="btn btn-outline" onclick="closeCreateCompModal()">Cancel</button>
+            <button type="button" class="btn btn-outline" data-call="closeCreateCompModal">Cancel</button>
             <button type="submit" class="btn btn-primary" id="create-comp-btn">Create</button>
           </div>
         </form>
@@ -40766,13 +40895,13 @@ function renderTournContent(tab, el) {
   if (tab === 'overview') {
     const comps = _TournData.competitions;
     if (!comps.length) {
-      tc.innerHTML = `<div style="padding:60px 20px;text-align:center;color:var(--tx-3);">No competitions found.<br><br><button class="btn btn-primary btn-sm" onclick="openCreateCompModal()">+ Create your first competition</button></div>`;
+      tc.innerHTML = `<div style="padding:60px 20px;text-align:center;color:var(--tx-3);">No competitions found.<br><br><button class="btn btn-primary btn-sm" data-call="openCreateCompModal">+ Create your first competition</button></div>`;
       return;
     }
     const fmtIcon = f => ({ LEAGUE:'🏆', CUP:'🥇', GROUP_STAGE:'🥈', FRIENDLY:'🏅' }[f] || '🏅');
     const bgMap = { LEAGUE:'#052e16', CUP:'#1e1b4b', GROUP_STAGE:'#0f2d0f', FRIENDLY:'#2d1a0f' };
     tc.innerHTML = `<div class="tourn-card-grid">${comps.map(c => `
-      <div class="card tourn-card clickable" onclick="_selectComp('${c.id}','standings')">
+      <div class="card tourn-card clickable" data-call="_selectComp" data-call-args="'${c.id}','standings'">
         <div class="tourn-banner" style="background:${bgMap[c.format]||'#111'};"><div class="tourn-trophy">${fmtIcon(c.format)}</div></div>
         <div class="tourn-body">
           <div class="tourn-name">${_esc(c.name)}</div>
@@ -40783,7 +40912,7 @@ function renderTournContent(tab, el) {
             <div class="ts"><div class="ts-v">${_esc(c.countryCode || '—')}</div><div class="ts-l">COUNTRY</div></div>
           </div>
           <div style="display:flex;align-items:center;justify-content:flex-end;margin-top:10px;">
-            <button class="btn btn-ghost btn-xs" onclick="event.stopPropagation();_selectComp('${c.id}','standings')">Standings →</button>
+            <button class="btn btn-ghost btn-xs" data-call="_selectComp" data-call-args="'${c.id}','standings'">Standings →</button>
           </div>
         </div>
       </div>`).join('')}</div>`;
@@ -40817,7 +40946,7 @@ async function _renderTournStandings(tc) {
   }
   const selector = _TournData.competitions.length > 1
     ? `<div style="display:flex;gap:6px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
-        ${_TournData.competitions.map(c => `<button class="btn btn-${c.id===_TournData.selectedCompId?'outline':'ghost'} btn-sm" onclick="_selectComp('${c.id}','standings')">${_esc(c.name)}</button>`).join('')}
+        ${_TournData.competitions.map(c => `<button class="btn btn-${c.id===_TournData.selectedCompId?'outline':'ghost'} btn-sm" data-call="_selectComp" data-call-args="'${c.id}','standings'">${_esc(c.name)}</button>`).join('')}
       </div>`
     : '';
   tc.innerHTML = `<div style="padding:20px;">${selector}<div id="standings-table-wrap">${loadingHTML('Loading standings…')}</div></div>`;
@@ -40876,7 +41005,7 @@ async function _renderTournSchedule(tc) {
   }
   const selector = _TournData.competitions.length > 1
     ? `<div style="display:flex;gap:6px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
-        ${_TournData.competitions.map(c => `<button class="btn btn-${c.id===_TournData.selectedCompId?'outline':'ghost'} btn-sm" onclick="_selectComp('${c.id}','schedule')">${_esc(c.name)}</button>`).join('')}
+        ${_TournData.competitions.map(c => `<button class="btn btn-${c.id===_TournData.selectedCompId?'outline':'ghost'} btn-sm" data-call="_selectComp" data-call-args="'${c.id}','schedule'">${_esc(c.name)}</button>`).join('')}
       </div>`
     : '';
   tc.innerHTML = `<div style="padding:20px;">${selector}<div id="fixtures-wrap">${loadingHTML('Loading fixtures…')}</div></div>`;
@@ -41548,7 +41677,7 @@ function renderAIHTML() {
       <div style="padding:10px 10px 6px;border-bottom:1px solid var(--bd);flex-shrink:0;">
         <div style="font-size:10px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Quick Analysis</div>
         ${quickBtns.map(b=>`
-          <div class="ai-q-btn" onclick="aiQuick('${b.p.replace(/'/g,"\\'")}')">
+          <div class="ai-q-btn" data-call="aiQuick" data-call-args="'${b.p.replace(/'/g,"\\'")}'">
             <div class="ai-q-icon">${b.icon}</div>
             <div><div class="ai-q-label">${b.label}</div><div class="ai-q-sub">${b.sub}</div></div>
           </div>`).join('')}
@@ -41587,8 +41716,8 @@ function renderAIHTML() {
         </div>
       </div>
       <div class="ai-inp-row">
-        <input class="ai-inp" id="ai-inp" placeholder="Ask ARIA anything about your club..." onkeydown="if(event.key==='Enter')aiSend()">
-        <button class="ai-send-btn" onclick="aiSend()">
+        <input class="ai-inp" id="ai-inp" placeholder="Ask ARIA anything about your club..." data-call="aiSend" data-call-on="keydown" data-call-key="Enter">
+        <button class="ai-send-btn" data-call="aiSend">
           <svg width="15" height="15" fill="currentColor" viewBox="0 0 20 20"><path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z"/></svg>
         </button>
       </div>
@@ -41735,11 +41864,11 @@ function renderTrainingHTML() {
       </div>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
         <div class="filter-group" id="training-tabs">
-          <button class="filter-btn active" onclick="setTrainingTab('sessions',this)">Sessions</button>
-          <button class="filter-btn"        onclick="setTrainingTab('form',this)">Form</button>
-          <button class="filter-btn"        onclick="setTrainingTab('players',this)">Players</button>
+          <button class="filter-btn active" data-call="setTrainingTab" data-call-args="'sessions',this">Sessions</button>
+          <button class="filter-btn"        data-call="setTrainingTab" data-call-args="'form',this">Form</button>
+          <button class="filter-btn"        data-call="setTrainingTab" data-call-args="'players',this">Players</button>
         </div>
-        <button class="btn btn-primary btn-sm" id="training-schedule-btn" onclick="openNewSessionModal()">+ New Session</button>
+        <button class="btn btn-primary btn-sm" id="training-schedule-btn" data-call="openNewSessionModal">+ New Session</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;padding:16px 20px;" id="training-content"></div>
@@ -43992,7 +44121,7 @@ function renderMedicalHTML() {
           <button class="filter-btn"        type="button" data-action="medicalTab" data-tab="injuries">Injuries</button>
           <button class="filter-btn"        type="button" data-action="medicalTab" data-tab="players">Players</button>
         </div>
-        <button class="btn btn-primary btn-sm" id="med-record-btn" onclick="openRecordInjuryModal()">+ Record Injury</button>
+        <button class="btn btn-primary btn-sm" id="med-record-btn" data-call="openRecordInjuryModal">+ Record Injury</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;padding:16px 20px;" id="medical-content">${loadingHTML('Loading medical data…')}</div>
@@ -44080,8 +44209,8 @@ function _renderMedDashboard(el) {
             ${_injSevBadge(inj.severity)}
             <div class="inj-days">${daysSince}d</div>
             <div style="display:flex;gap:4px;margin-top:2px;">
-              ${canEdit ? `<button class="btn btn-outline btn-xs" onclick="openEditInjuryModal('${_esc(inj.id)}')">Edit</button>` : ''}
-              ${canDel  ? `<button class="btn btn-danger btn-xs"  onclick="confirmDeleteInjury('${_esc(inj.id)}')">Delete</button>` : ''}
+              ${canEdit ? `<button class="btn btn-outline btn-xs" data-call="openEditInjuryModal" data-call-args="'${_esc(inj.id)}'">Edit</button>` : ''}
+              ${canDel  ? `<button class="btn btn-danger btn-xs"  data-call="confirmDeleteInjury" data-call-args="'${_esc(inj.id)}'">Delete</button>` : ''}
             </div>
           </div>
         </div>`;
@@ -44210,8 +44339,8 @@ function _renderMedInjuries(el) {
         ${_injSevBadge(inj.severity)}
         <span class="badge ${stBadge}" style="font-size:9px;">${status}</span>
         <div style="display:flex;gap:4px;margin-top:2px;">
-          ${canEdit ? `<button class="btn btn-outline btn-xs" onclick="openEditInjuryModal('${_esc(inj.id)}')">Edit</button>` : ''}
-          ${canDel  ? `<button class="btn btn-danger btn-xs"  onclick="confirmDeleteInjury('${_esc(inj.id)}')">Delete</button>` : ''}
+          ${canEdit ? `<button class="btn btn-outline btn-xs" data-call="openEditInjuryModal" data-call-args="'${_esc(inj.id)}'">Edit</button>` : ''}
+          ${canDel  ? `<button class="btn btn-danger btn-xs"  data-call="confirmDeleteInjury" data-call-args="'${_esc(inj.id)}'">Delete</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -44520,12 +44649,12 @@ function renderPerformanceHTML() {
       </div>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
         <div class="filter-group" id="perf-tabs">
-          <button class="filter-btn active" onclick="setPerfTab('dashboard',this)">Dashboard</button>
-          <button class="filter-btn"        onclick="setPerfTab('profiles',this)">Profiles</button>
-          <button class="filter-btn"        onclick="setPerfTab('history',this)">History</button>
-          <button class="filter-btn"        onclick="setPerfTab('compare',this)">Compare</button>
+          <button class="filter-btn active" data-call="setPerfTab" data-call-args="'dashboard',this">Dashboard</button>
+          <button class="filter-btn"        data-call="setPerfTab" data-call-args="'profiles',this">Profiles</button>
+          <button class="filter-btn"        data-call="setPerfTab" data-call-args="'history',this">History</button>
+          <button class="filter-btn"        data-call="setPerfTab" data-call-args="'compare',this">Compare</button>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openRecordPerfModal(null)">+ Record Attributes</button>
+        <button class="btn btn-primary btn-sm" data-call="openRecordPerfModal" data-call-args="null">+ Record Attributes</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;padding:16px 20px;" id="perf-content">${loadingHTML('Loading performance data…')}</div>
@@ -44692,9 +44821,9 @@ function _renderPerfProfiles(el) {
           : `<div style="font-size:11px;color:var(--tx-3);margin-bottom:8px;">No attributes recorded</div>`
         }
         <div style="display:flex;gap:6px;margin-top:10px;">
-          ${canEdit ? `<button class="btn btn-primary btn-xs" onclick="openRecordPerfModal('${p.id}')">+ Record</button>` : ''}
+          ${canEdit ? `<button class="btn btn-primary btn-xs" data-call="openRecordPerfModal" data-call-args="'${p.id}'">+ Record</button>` : ''}
           <button class="btn btn-ghost btn-xs" type="button" data-action="perfOpenHistory" data-id="${_esc(p.id)}">History</button>
-          <button class="btn btn-ghost btn-xs" onclick="setPerfCompare('${p.id}')">Compare</button>
+          <button class="btn btn-ghost btn-xs" data-call="setPerfCompare" data-call-args="'${p.id}'">Compare</button>
         </div>
       </div>`;
     }).join('') +
@@ -44766,7 +44895,7 @@ function _renderPerfCompare(el) {
   const selectRow = (label, currentId, cb) => {
     return `<div style="margin-bottom:10px;">
       <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:4px;">${label}</label>
-      <select style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;" onchange="${cb}">
+      <select style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;" data-call="${cb}" data-call-args="this.value" data-call-on="change">
         <option value="">— Select player —</option>
         ${_perfSquad.map(p =>
           `<option value="${p.id}" ${p.id === currentId ? 'selected' : ''}>${p.firstName} ${p.lastName} (#${p.number})</option>`
@@ -44777,8 +44906,8 @@ function _renderPerfCompare(el) {
 
   el.innerHTML =
     `<div class="card" style="padding:16px;margin-bottom:16px;max-width:500px;">
-      ${selectRow('Player A', _perfCompareA, "_perfCompareA=this.value;renderPerformancePage()")}
-      ${selectRow('Player B', _perfCompareB, "_perfCompareB=this.value;renderPerformancePage()")}
+      ${selectRow('Player A', _perfCompareA, '_famPerfPickA')}
+      ${selectRow('Player B', _perfCompareB, '_famPerfPickB')}
     </div>` +
     (pA && pB
       ? `<div class="card" style="padding:16px;">
@@ -45070,7 +45199,7 @@ function renderScoutingHTML() {
 
   <!-- Prospect modal -->
   <div id="scout-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;align-items:center;justify-content:center;">
-    <div style="background:var(--card);border-radius:12px;padding:22px;width:540px;max-width:94vw;border:1px solid var(--bd);max-height:90vh;overflow-y:auto;" onclick="event.stopPropagation()">
+    <div style="background:var(--card);border-radius:12px;padding:22px;width:540px;max-width:94vw;border:1px solid var(--bd);max-height:90vh;overflow-y:auto;" data-call="famStop">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
         <div style="font-size:14px;font-weight:700;color:var(--tx);" id="scout-modal-title">Add Prospect</div>
         <button class="btn btn-ghost btn-xs" data-action="closeScoutModal">✕</button>
@@ -46317,7 +46446,7 @@ function renderSettingsHTML() {
           <div><div class="setting-lbl">👤 Profile</div><div class="setting-sub" id="settings-profile">Loading...</div></div>
           <span class="badge badge-blue" id="settings-role">Manager</span>
         </div>
-        <div class="setting-row" onclick="doLogout()">
+        <div class="setting-row" data-call="doLogout">
           <div><div class="setting-lbl">🚪 Sign Out</div><div class="setting-sub">Log out of your account</div></div>
           <span style="font-size:12px;color:var(--red);">→</span>
         </div>
@@ -46330,21 +46459,21 @@ function renderSettingsHTML() {
     <div class="settings-wrap">
       <div class="settings-section">
         <div class="settings-sec-title" data-i18n="settings.catPlatform">Platform</div>
-        <div class="setting-row" onclick="toggleTheme()">
+        <div class="setting-row" data-call="toggleTheme">
           <div><div class="setting-lbl">🌓 Theme</div><div class="setting-sub">Toggle dark / light mode</div></div>
           <button class="btn btn-outline btn-sm">Switch</button>
         </div>
         <div class="setting-row">
           <div><div class="setting-lbl">📡 GPS Auto-Sync</div><div class="setting-sub">Sync devices every 30 seconds</div></div>
-          <div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+          <div class="toggle on" data-call="famToggleOn" data-call-args="this"><div class="toggle-knob"></div></div>
         </div>
         <div class="setting-row">
           <div><div class="setting-lbl">🤖 ARIA AI Analyst</div><div class="setting-sub">Powered by Claude · Connected to database</div></div>
-          <div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+          <div class="toggle on" data-call="famToggleOn" data-call-args="this"><div class="toggle-knob"></div></div>
         </div>
         <div class="setting-row">
           <div><div class="setting-lbl">⚠️ Injury Risk Alerts</div><div class="setting-sub">Alert when GPS risk exceeds 70%</div></div>
-          <div class="toggle on" onclick="this.classList.toggle('on')"><div class="toggle-knob"></div></div>
+          <div class="toggle on" data-call="famToggleOn" data-call-args="this"><div class="toggle-knob"></div></div>
         </div>
       </div>
       <div class="settings-section">
@@ -47027,8 +47156,8 @@ function renderQuantumHTML() {
         </div>
       </div>
       <div style="display:flex;gap:7px;flex-shrink:0;">
-        <button class="btn btn-outline btn-sm" onclick="loadQuantumData()">🔄 Refresh</button>
-        <button class="btn btn-primary btn-sm" onclick="exportQuantumReport()">📊 Export Report</button>
+        <button class="btn btn-outline btn-sm" data-call="loadQuantumData">🔄 Refresh</button>
+        <button class="btn btn-primary btn-sm" data-call="exportQuantumReport">📊 Export Report</button>
       </div>
     </div>
 
@@ -47068,12 +47197,12 @@ function renderQuantumHTML() {
     <!-- Quantum Tabs -->
     <div style="padding:0 20px;margin-bottom:16px;">
       <div class="quantum-tabs" id="quantum-tabs">
-        <div class="quantum-tab active" onclick="showQuantumTab('energy',this)">⚡ Energy Signatures</div>
-        <div class="quantum-tab" onclick="showQuantumTab('chemistry',this)">🔗 Team Chemistry</div>
-        <div class="quantum-tab" onclick="showQuantumTab('simulation',this)">🎮 Match Simulation</div>
-        <div class="quantum-tab" onclick="showQuantumTab('radar',this)">📡 Risk Radar</div>
-        <div class="quantum-tab" onclick="showQuantumTab('training',this)">🏋️ Smart Training</div>
-        <div class="quantum-tab" onclick="showQuantumTab('twins',this)">🤖 AI Tactical Twins</div>
+        <div class="quantum-tab active" data-call="showQuantumTab" data-call-args="'energy',this">⚡ Energy Signatures</div>
+        <div class="quantum-tab" data-call="showQuantumTab" data-call-args="'chemistry',this">🔗 Team Chemistry</div>
+        <div class="quantum-tab" data-call="showQuantumTab" data-call-args="'simulation',this">🎮 Match Simulation</div>
+        <div class="quantum-tab" data-call="showQuantumTab" data-call-args="'radar',this">📡 Risk Radar</div>
+        <div class="quantum-tab" data-call="showQuantumTab" data-call-args="'training',this">🏋️ Smart Training</div>
+        <div class="quantum-tab" data-call="showQuantumTab" data-call-args="'twins',this">🤖 AI Tactical Twins</div>
       </div>
     </div>
 
@@ -47855,7 +47984,7 @@ function renderTacticalOSHTML() {
               <div style="font-size:13px;color:var(--tos-tx);margin-top:2px;">Multi-sport adapter</div>
             </div>
           </div>
-          <select id="tos-sport-select" class="tos-select" onchange="tosOnSportChange(this.value)">
+          <select id="tos-sport-select" class="tos-select" data-call="tosOnSportChange" data-call-args="this.value" data-call-on="change">
             <option value="FOOTBALL">⚽ Football</option>
             <option value="BASKETBALL">🏀 Basketball</option>
             <option value="TENNIS">🎾 Tennis</option>
@@ -47870,7 +47999,7 @@ function renderTacticalOSHTML() {
               <div class="tos-title">Live Matches</div>
               <div class="tos-h1" style="font-size:16px;"><span class="tos-pulse"></span><span id="tos-live-count">—</span> active</div>
             </div>
-            <button class="tos-btn ghost" onclick="tosRefreshMatches()" title="Refresh">↻</button>
+            <button class="tos-btn ghost" data-call="tosRefreshMatches" title="Refresh">↻</button>
           </div>
           <ul class="tos-list" id="tos-match-list"></ul>
         </div>
@@ -47909,13 +48038,13 @@ function renderTacticalOSHTML() {
               <div style="font-size:11px;color:var(--tos-tx-3);" id="tos-board-sub">Live spatial frame</div>
             </div>
             <div class="tos-annot-toolbar">
-              <button class="tos-btn ghost" onclick="tosSetMode('select')"  id="tos-mode-select">↖ Select</button>
-              <button class="tos-btn ghost" onclick="tosSetMode('drag')"    id="tos-mode-drag">✥ Drag</button>
-              <button class="tos-btn ghost" onclick="tosSetAnnotMode('ARROW')" id="tos-mode-arrow">→ Arrow</button>
-              <button class="tos-btn ghost" onclick="tosSetAnnotMode('ZONE')"  id="tos-mode-zone">◭ Zone</button>
-              <button class="tos-btn ghost" onclick="tosSetAnnotMode('NOTE')"  id="tos-mode-note">✎ Note</button>
-              <button class="tos-btn green"  onclick="tosBoardSnapshot()" title="Save snapshot">⤓ Snapshot</button>
-              <button class="tos-btn"        onclick="tosLoadSpatial()" title="Refresh">↻</button>
+              <button class="tos-btn ghost" data-call="tosSetMode" data-call-args="'select'"  id="tos-mode-select">↖ Select</button>
+              <button class="tos-btn ghost" data-call="tosSetMode" data-call-args="'drag'"    id="tos-mode-drag">✥ Drag</button>
+              <button class="tos-btn ghost" data-call="tosSetAnnotMode" data-call-args="'ARROW'" id="tos-mode-arrow">→ Arrow</button>
+              <button class="tos-btn ghost" data-call="tosSetAnnotMode" data-call-args="'ZONE'"  id="tos-mode-zone">◭ Zone</button>
+              <button class="tos-btn ghost" data-call="tosSetAnnotMode" data-call-args="'NOTE'"  id="tos-mode-note">✎ Note</button>
+              <button class="tos-btn green"  data-call="tosBoardSnapshot" title="Save snapshot">⤓ Snapshot</button>
+              <button class="tos-btn"        data-call="tosLoadSpatial" title="Refresh">↻</button>
             </div>
           </div>
           <div class="tos-pitch-wrap cyan" id="tos-pitch-wrap" style="aspect-ratio: 16 / 9;">
@@ -47924,10 +48053,10 @@ function renderTacticalOSHTML() {
 
           <!-- Replay scrubber -->
           <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
-            <button class="tos-btn ghost" onclick="tosTwinStep(-1000)">«1s</button>
-            <button class="tos-btn"       onclick="tosTwinToggle()" id="tos-twin-toggle">▶</button>
-            <button class="tos-btn ghost" onclick="tosTwinStep(1000)">1s»</button>
-            <input type="range" class="tos-scrub" id="tos-twin-range" min="0" max="100" value="100" oninput="tosTwinSeek(this.value)" />
+            <button class="tos-btn ghost" data-call="tosTwinStep" data-call-args="-1000">«1s</button>
+            <button class="tos-btn"       data-call="tosTwinToggle" id="tos-twin-toggle">▶</button>
+            <button class="tos-btn ghost" data-call="tosTwinStep" data-call-args="1000">1s»</button>
+            <input type="range" class="tos-scrub" id="tos-twin-range" min="0" max="100" value="100" data-call="tosTwinSeek" data-call-args="this.value" data-call-on="input" />
             <span class="tos-chip" id="tos-twin-ts">LIVE</span>
           </div>
         </div>
@@ -47980,7 +48109,7 @@ function renderTacticalOSHTML() {
         <div class="tos-card">
           <div class="tos-hdr">
             <div class="tos-title">Predictive Alerts</div>
-            <button class="tos-btn ghost" onclick="tosRunPredictors()" title="Re-run">↻</button>
+            <button class="tos-btn ghost" data-call="tosRunPredictors" title="Re-run">↻</button>
           </div>
           <div class="tos-feed" id="tos-predict-feed"></div>
         </div>
@@ -47992,7 +48121,7 @@ function renderTacticalOSHTML() {
               <div class="tos-title">AI Coach</div>
               <div style="font-size:12px;color:var(--tos-tx);">Conversational tactical assistant</div>
             </div>
-            <select id="tos-chat-agent" class="tos-select" style="width:auto;font-size:10px;padding:5px 8px;" onchange="TOS.state.chat.agent=this.value">
+            <select id="tos-chat-agent" class="tos-select" style="width:auto;font-size:10px;padding:5px 8px;" data-call="_famTosAgent" data-call-args="this.value" data-call-on="change">
               <option value="TACTICAL">Tactical</option>
               <option value="MATCH_OPS">Match Ops</option>
               <option value="MEDICAL">Medical</option>
@@ -48005,13 +48134,13 @@ function renderTacticalOSHTML() {
           </div>
           <div class="tos-chat" id="tos-chat-stream"></div>
           <div style="display:flex;gap:6px;margin-top:8px;">
-            <input id="tos-chat-input" class="tos-input" placeholder="Ask the agent…" onkeydown="if(event.key==='Enter') tosChatSend()" />
-            <button class="tos-btn green" onclick="tosChatSend()">SEND</button>
+            <input id="tos-chat-input" class="tos-input" placeholder="Ask the agent…" data-call="tosChatSend" data-call-on="keydown" data-call-key="Enter" />
+            <button class="tos-btn green" data-call="tosChatSend">SEND</button>
           </div>
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="tos-btn ghost" onclick="tosChatQuick('Generate a tactical brief.')">Tactical brief</button>
-            <button class="tos-btn ghost" onclick="tosChatQuick('Suggest a substitution.')">Sub suggestion</button>
-            <button class="tos-btn ghost" onclick="tosChatQuick('Summarise this match so far.')">Match summary</button>
+            <button class="tos-btn ghost" data-call="tosChatQuick" data-call-args="'Generate a tactical brief.'">Tactical brief</button>
+            <button class="tos-btn ghost" data-call="tosChatQuick" data-call-args="'Suggest a substitution.'">Sub suggestion</button>
+            <button class="tos-btn ghost" data-call="tosChatQuick" data-call-args="'Summarise this match so far.'">Match summary</button>
           </div>
         </div>
 
@@ -48069,7 +48198,7 @@ async function tosRefreshMatches() {
   if (!matchListEl) return;
   matchListEl.innerHTML = matches.slice(0, 10).map(m => {
     const isLive = m.status === 'LIVE' || m.status === 'HALFTIME';
-    return `<li onclick="tosSelectMatch('${m.id}')" data-id="${m.id}">
+    return `<li data-call="tosSelectMatch" data-call-args="'${m.id}'" data-id="${m.id}">
       <div style="width:6px;height:6px;border-radius:50%;background:${isLive ? 'var(--tos-neon-green)' : 'var(--tos-tx-3)'};${isLive ? 'box-shadow:var(--tos-glow-green);' : ''}"></div>
       <div style="flex:1;min-width:0;">
         <div style="font-size:12.5px;color:var(--tos-tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHTML(m.homeTeam)} vs ${escapeHTML(m.awayTeam)}</div>
@@ -48613,14 +48742,14 @@ function renderStatsHTML() {
   return `<div class="page" id="pg-stats">
   <div class="si-page">
     <div class="si-tabs" id="si-tabs">
-      <button class="si-tab active" onclick="siTab('performance')">Performance</button>
-      <button class="si-tab" onclick="siTab('team')">Team Analytics</button>
-      <button class="si-tab" onclick="siTab('player')">Player Analytics</button>
-      <button class="si-tab" onclick="siTab('workload')">Workload</button>
-      <button class="si-tab" onclick="siTab('injury')">Injury Risk</button>
-      <button class="si-tab" onclick="siTab('match')">Match Analytics</button>
-      <button class="si-tab" onclick="siTab('competition')">Competition</button>
-      <button class="si-tab" onclick="siTab('compare')">KPI Compare</button>
+      <button class="si-tab active" data-call="siTab" data-call-args="'performance'">Performance</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'team'">Team Analytics</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'player'">Player Analytics</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'workload'">Workload</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'injury'">Injury Risk</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'match'">Match Analytics</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'competition'">Competition</button>
+      <button class="si-tab" data-call="siTab" data-call-args="'compare'">KPI Compare</button>
     </div>
     <div class="si-body" id="si-body">${loadingHTML('Loading Stats Intelligence…')}</div>
   </div>
@@ -48722,7 +48851,7 @@ function _siDashboard() {
   var compsHTML = '';
   if (comps.length > 0) {
     var cards = comps.slice(0, 6).map(function(c) {
-      return '<div class="si-comp-card" onclick="siSelectComp(\'' + c.id + '\')">'
+      return '<div class="si-comp-card" data-call="siSelectComp" data-call-args="\'' + c.id + '\'">'
         + '<div class="si-comp-card-name">' + _esc(c.name) + '</div>'
         + '<div class="si-comp-card-meta">' + _esc(c.season) + ' · ' + _esc(c.format) + '</div></div>';
     }).join('');
@@ -48756,7 +48885,7 @@ function _siTeam() {
   }).join('');
 
   var selectHTML = '<div class="si-section"><div class="si-section-title">Select Match</div>'
-    + '<select id="si-match-sel" class="form-select" style="max-width:420px;" onchange="siLoadMatchData(this.value,\'team\')">'
+    + '<select id="si-match-sel" class="form-select" style="max-width:420px;" data-call="siLoadMatchData" data-call-args="this.value,\'team\'" data-call-on="change">'
     + '<option value="">— Choose a match —</option>' + opts + '</select>'
     + (matches.length === 0 ? '<div style="font-size:12px;color:var(--tx-3);margin-top:8px;">No matches loaded. Visit the Matches page first.</div>' : '')
     + '</div>';
@@ -48776,7 +48905,7 @@ function _siTeamStatsTable(stats) {
     var rating = s.ratingFamilista || 0;
     var rCls   = rating >= 7.5 ? 'hi' : rating >= 6.0 ? 'mid' : 'lo';
     var passAcc = s.passAccuracy ? (s.passAccuracy * 100).toFixed(0) + '%' : '—';
-    return '<div class="si-player-row" onclick="siOpenPlayerFromMatch(\'' + s.playerId + '\')">'
+    return '<div class="si-player-row" data-call="siOpenPlayerFromMatch" data-call-args="\'' + s.playerId + '\'">'
       + '<div class="si-rank">' + (i + 1) + '</div>'
       + '<div><div class="si-name">' + _esc(name) + '</div><div class="si-pos-lbl">' + _esc(pos) + '</div></div>'
       + '<div class="si-num">' + (s.minutesPlayed || 0) + '\'</div>'
@@ -48841,9 +48970,9 @@ function _siPlayer() {
 
   var controlsHTML = '<div class="si-section" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">'
     + '<div style="flex:1;min-width:200px;"><div class="si-section-title">Player</div>'
-    + '<select class="form-select" style="width:100%;" onchange="siLoadPlayerData(this.value)">'
+    + '<select class="form-select" style="width:100%;" data-call="siLoadPlayerData" data-call-args="this.value" data-call-on="change">'
     + '<option value="">— Choose a player —</option>' + playerOpts + '</select></div>'
-    + (pid && seasons.length > 1 ? '<div><div class="si-section-title">Season</div><select class="form-select" onchange="siFilterSeason(this.value)">' + seasonOpts + '</select></div>' : '')
+    + (pid && seasons.length > 1 ? '<div><div class="si-section-title">Season</div><select class="form-select" data-call="siFilterSeason" data-call-args="this.value" data-call-on="change">' + seasonOpts + '</select></div>' : '')
     + '</div>';
 
   var contentHTML = '';
@@ -48970,7 +49099,7 @@ function _siWorkload() {
 
   var header = '<div class="si-section" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">'
     + '<div style="flex:1;min-width:200px;"><div class="si-section-title">Team</div>'
-    + '<select class="form-select" style="width:100%;" onchange="siLoadReadiness(this.value)">'
+    + '<select class="form-select" style="width:100%;" data-call="siLoadReadiness" data-call-args="this.value" data-call-on="change">'
     + '<option value="">— Choose a team —</option>' + teamOpts + '</select>'
     + (teams.length === 0 ? '<div style="font-size:12px;color:var(--tx-3);margin-top:6px;">No teams found. Visit Squad page first.</div>' : '')
     + '</div>' + kpiRight + '</div>';
@@ -49038,10 +49167,10 @@ function _siInjury() {
   }
 
   var controls = '<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">'
-    + '<input class="si-search-inp" style="flex:1;min-width:180px;" placeholder="Search player or body location…" value="' + _esc(search) + '" oninput="State.stats._injSearch=this.value;siRenderTab();">'
+    + '<input class="si-search-inp" style="flex:1;min-width:180px;" placeholder="Search player or body location…" value="' + _esc(search) + '" data-call="_famSiInjSearch" data-call-args="this.value" data-call-on="input">'
     + '<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx-2);cursor:pointer;flex-shrink:0;">'
-    + '<input type="checkbox"' + (activeOnly ? ' checked' : '') + ' onchange="State.stats._injActiveOnly=this.checked;siRenderTab();"> Active only</label>'
-    + '<button class="btn btn-outline btn-sm" onclick="siReloadInjuries()">↻ Refresh</button></div>';
+    + '<input type="checkbox"' + (activeOnly ? ' checked' : '') + ' data-call="_famSiInjActive" data-call-args="this.checked" data-call-on="change"> Active only</label>'
+    + '<button class="btn btn-outline btn-sm" data-call="siReloadInjuries">↻ Refresh</button></div>';
 
   if (filtered.length === 0) {
     return controls + '<div class="si-no-data">' + (activeOnly ? 'No active injuries.' : 'No injury records found.') + '</div>';
@@ -49095,7 +49224,7 @@ function _siMatchAnalytics() {
   }).join('');
 
   var selectHTML = '<div class="si-section"><div class="si-section-title">Select Match</div>'
-    + '<select class="form-select" style="max-width:420px;" onchange="siLoadMatchData(this.value,\'match\')">'
+    + '<select class="form-select" style="max-width:420px;" data-call="siLoadMatchData" data-call-args="this.value,\'match\'" data-call-on="change">'
     + '<option value="">— Choose a match —</option>' + opts + '</select></div>';
 
   var summaryHTML = '';
@@ -49127,7 +49256,7 @@ function _siCompetition() {
     ? '<div class="si-no-data">No competitions found. Create one via POST /phase-q/competitions.</div>'
     : '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:16px;">'
       + comps.map(function(c) {
-        return '<div class="si-comp-card' + (selId === c.id ? ' active' : '') + '" onclick="siSelectComp(\'' + c.id + '\')">'
+        return '<div class="si-comp-card' + (selId === c.id ? ' active' : '') + '" data-call="siSelectComp" data-call-args="\'' + c.id + '\'">'
           + '<div class="si-comp-card-name">' + _esc(c.name) + '</div>'
           + '<div class="si-comp-card-meta">' + _esc(c.season) + ' · ' + _esc(c.format) + (c.ageGroup ? ' · ' + _esc(c.ageGroup) : '') + '</div></div>';
       }).join('') + '</div>';
@@ -49215,10 +49344,10 @@ function _siCompare() {
 
   var selectors = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">'
     + '<div><div class="si-section-title">Player A</div>'
-    + '<select class="form-select" onchange="State.stats._playerAId=this.value;State.stats.compareA=null;State.stats._comparing=false;siRenderTab();">'
+    + '<select class="form-select" data-call="_famSiPlayerA" data-call-args="this.value" data-call-on="change">'
     + '<option value="">— Choose player A —</option>' + playerOpts(aidPid) + '</select></div>'
     + '<div><div class="si-section-title">Player B</div>'
-    + '<select class="form-select" onchange="State.stats._playerBId=this.value;State.stats.compareB=null;State.stats._comparing=false;siRenderTab();">'
+    + '<select class="form-select" data-call="_famSiPlayerB" data-call-args="this.value" data-call-on="change">'
     + '<option value="">— Choose player B —</option>' + playerOpts(bidPid) + '</select></div>'
     + '</div>';
 
@@ -49229,7 +49358,7 @@ function _siCompare() {
     content = loadingHTML('Comparing players…');
   } else if (aidPid && bidPid) {
     content = '<div style="text-align:center;padding:24px;">'
-      + '<button class="btn btn-primary" onclick="siRunComparison()">Compare Players</button></div>';
+      + '<button class="btn btn-primary" data-call="siRunComparison">Compare Players</button></div>';
   } else {
     content = '<div class="si-no-data">Select two players and click Compare.</div>';
   }
@@ -49675,8 +49804,8 @@ function _tiTargets() {
   const controls = `<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
     <input class="form-input" style="flex:1;min-width:180px;" placeholder="Search player or club…"
       value="${_esc(T._search||'')}"
-      oninput="State.transfer._search=this.value;tiRenderTab();">
-    <select class="form-input" style="min-width:140px;" onchange="State.transfer._stageFilter=this.value;tiRenderTab();">${stageOpts}</select>
+      data-call="_famTiSearch" data-call-args="this.value" data-call-on="input">
+    <select class="form-input" style="min-width:140px;" data-call="_famTiStage" data-call-args="this.value" data-call-on="change">${stageOpts}</select>
   </div>`;
 
   if (!items.length) return controls + '<div style="color:var(--tx-3);font-size:13px;padding:20px 0;text-align:center;">No targets match filter.</div>';
@@ -49716,7 +49845,7 @@ function _tiTargets() {
 
     return '<div class="ti-target-row" data-action="tiOpenDetail" data-id="' + _esc(t.id) + '"'
       + ' style="display:grid;grid-template-columns:1fr auto;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;border-radius:6px;transition:background .15s;"'
-      + ' onmouseover="this.style.background=\'var(--surface-2)\'" onmouseout="this.style.background=\'\'">'
+      + '>'
       + '<div>'
       + '<div style="font-size:13px;font-weight:600;color:var(--tx);">' + (name || t.playerId.substring(0,8)+'…') + ' <span style="font-size:11px;color:var(--tx-3);">' + pos + '</span></div>'
       + '<div style="font-size:11px;color:var(--tx-3);margin-top:2px;">' + club + ' • Ask: ' + price + ' • Mkt: ' + val + '</div>'
@@ -50828,7 +50957,7 @@ function _renderVidUpload() {
     + '<div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:4px;">Drop video here or click to browse</div>'
     + '<div style="font-size:11px;color:var(--tx-3);">MP4 · MOV · AVI · MKV · WEBM · max 2 GB</div>'
     + '<div id="vid-file-info" style="margin-top:8px;font-size:12px;color:var(--green-l);display:none;"></div></div>'
-    + '<input type="file" id="vid-file-input" accept="video/*,.mp4,.mov,.avi,.mkv,.webm" style="display:none" onchange="_vidFileSelect(this.files[0])">'
+    + '<input type="file" id="vid-file-input" accept="video/*,.mp4,.mov,.avi,.mkv,.webm" style="display:none" data-call="_vidFileSelect" data-call-args="this.files[0]" data-call-on="change">'
     + '<div style="margin-top:14px;display:flex;flex-direction:column;gap:10px;">'
     + '<div><label style="font-size:11px;color:var(--tx-3);display:block;margin-bottom:3px;">Title *</label><input id="vid-title" class="input" placeholder="e.g. Match vs FC Berlin — 2025-05-18" style="width:100%;"></div>'
     + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
@@ -66010,7 +66139,7 @@ function _tfPortrait(p, size) {
     // If the upload ever 404s the silhouette takes its place in the same frame,
     // so the row can never show a broken image.
     ? '<img src="' + _tfEsc(src) + '" alt="" loading="lazy" decoding="async"'
-      + ' onerror="this.parentNode.innerHTML=_tfSilhouette({cat:\'' + ((p && p.cat) || 'mf') + '\'})">'
+      + ' data-call="_famTfSilhouette" data-call-args="\'' + ((p && p.cat) || 'mf') + '\'" data-call-on="error">'
     : _tfSilhouette(p);
   return '<span class="' + cls + '" title="' + _tfEsc((p && p.name) || '') + '">' + inner + '</span>';
 }

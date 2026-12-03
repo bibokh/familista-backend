@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Dra för att rotera · Högerdra för att panorera · Scrolla för att zooma",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Dra för att rotera · Två fingrar för att panorera eller nyp för att zooma",
   "Restoring the \u0000D pitch…": "Återställer \u0000D-planen…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Taktisk \u0000D-plan. Piltangenterna roterar, plus och minus zoomar, \u0000 återställer vyn, hakparenteser väljer en spelare."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Taktisk \u0000D-plan. Piltangenterna roterar, plus och minus zoomar, \u0000 återställer vyn, hakparenteser väljer en spelare.",
+  "No tactical snapshot recorded up to this point": "Ingen taktisk ögonblicksbild registrerad fram till denna punkt",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Registrerad taktisk ögonblicksbild — positioner som de angavs, inte spårningsdata",
+  "Home team": "Hemmalag",
+  "Away team": "Bortalag"
 }

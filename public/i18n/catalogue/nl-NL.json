@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Sleep om te draaien · Rechts slepen om te verschuiven · Scroll om te zoomen",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Sleep om te draaien · Twee vingers om te verschuiven of knijp om te zoomen",
   "Restoring the \u0000D pitch…": "\u0000D-veld wordt hersteld…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Tactisch \u0000D-veld. Pijltjestoetsen draaien, plus en min zoomen, \u0000 herstelt de weergave, vierkante haken selecteren een speler."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Tactisch \u0000D-veld. Pijltjestoetsen draaien, plus en min zoomen, \u0000 herstelt de weergave, vierkante haken selecteren een speler.",
+  "No tactical snapshot recorded up to this point": "Tot dit moment is er geen tactische momentopname vastgelegd",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Vastgelegde tactische momentopname — posities zoals ingevoerd, geen trackingdata",
+  "Home team": "Thuisteam",
+  "Away team": "Uitteam"
 }

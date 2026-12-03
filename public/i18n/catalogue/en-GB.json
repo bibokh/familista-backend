@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Drag to orbit · Right-drag to pan · Scroll to zoom",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Drag to orbit · Two fingers to pan or pinch to zoom",
   "Restoring the \u0000D pitch…": "Restoring the \u0000D pitch…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.",
+  "No tactical snapshot recorded up to this point": "No tactical snapshot recorded up to this point",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Recorded tactical snapshot — positions as entered, not tracking data",
+  "Home team": "Home team",
+  "Away team": "Away team"
 }

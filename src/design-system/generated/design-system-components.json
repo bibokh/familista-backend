@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "305f853883158938428e662f5c242f51ee41c698cfbc4c27c6eeb8620ba49471",
+   "sha256": "5feb34492370bd1e62a4b1b3612e43215e89d141a9eab8c1824bfdb41fe9bd48",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1244,7 +1244,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":17,"sha256":"dc70e2a8a0c2d940caf82df898d4dfa261bc9a015823b7b3342209f52aeb1dff","bytes":2631}],
+    "css": [{"file":"public/app.css","rules":17,"sha256":"571714a66a0ab206b7ec7445b69efe0cc58567dba06650ab5fe52c01d4153e9e","bytes":2682}],
     "presence": []
    },
    "styling": {
@@ -1253,7 +1253,7 @@
     "rules": 17,
     "states": [":focus-visible",":hover"],
     "mediaQueries": [],
-    "customProperties": ["--bd","--bd-2","--card","--fos-glass","--fos-glass-bd","--green","--radius-lg","--shadow","--shadow-lg","--trans","--tx","--tx-3"],
+    "customProperties": ["--bd","--bd-2","--bg-surface","--card","--fos-glass-bd","--green","--radius-lg","--shadow","--shadow-lg","--trans","--tx","--tx-3"],
     "customPropertiesTotal": 12,
     "focusVisible": true,
     "rtl": false,
@@ -1300,7 +1300,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":17,"sha256":"3953253c084f7eb24201d277c8fb9423e44046b3dd8809c89b37ba6e53ef67ad","bytes":2791}],
+    "css": [{"file":"public/app.css","rules":17,"sha256":"e09c90d65dae643ca3b946873b207d6cb7e08a2561898c52d9cd57ede2aef916","bytes":2842}],
     "presence": []
    },
    "styling": {
@@ -1309,7 +1309,7 @@
     "rules": 17,
     "states": [".open",":hover"],
     "mediaQueries": ["@media (max-width: 768px)"],
-    "customProperties": ["--bd","--bd-2","--card","--fos-glass","--fos-glass-bd","--radius-xl","--red","--red-bg","--trans","--tx"],
+    "customProperties": ["--bd","--bd-2","--bg-surface","--card","--fos-glass-bd","--radius-xl","--red","--red-bg","--trans","--tx"],
     "customPropertiesTotal": 10,
     "focusVisible": false,
     "rtl": false,

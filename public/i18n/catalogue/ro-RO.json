@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Trage pentru a roti · Trage cu clic dreapta pentru a muta · Derulează pentru zoom",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Trage pentru a roti · Două degete pentru a muta sau ciupește pentru zoom",
   "Restoring the \u0000D pitch…": "Se restaurează terenul \u0000D…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Teren tactic \u0000D. Săgețile rotesc, plus și minus fac zoom, \u0000 resetează vederea, parantezele drepte selectează un jucător."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Teren tactic \u0000D. Săgețile rotesc, plus și minus fac zoom, \u0000 resetează vederea, parantezele drepte selectează un jucător.",
+  "No tactical snapshot recorded up to this point": "Până în acest moment nu a fost înregistrat niciun instantaneu tactic",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Instantaneu tactic înregistrat — poziții așa cum au fost introduse, nu date de urmărire",
+  "Home team": "Echipa gazdă",
+  "Away team": "Echipa oaspete"
 }

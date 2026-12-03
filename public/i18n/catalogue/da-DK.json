@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Træk for at rotere · Træk med højre knap for at panorere · Rul for at zoome",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Træk for at rotere · To fingre for at panorere eller knib for at zoome",
   "Restoring the \u0000D pitch…": "Gendanner \u0000D-banen…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Taktisk \u0000D-bane. Piletasterne roterer, plus og minus zoomer, \u0000 nulstiller visningen, firkantede parenteser vælger en spiller."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Taktisk \u0000D-bane. Piletasterne roterer, plus og minus zoomer, \u0000 nulstiller visningen, firkantede parenteser vælger en spiller.",
+  "No tactical snapshot recorded up to this point": "Der er ikke registreret noget taktisk øjebliksbillede indtil nu",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Registreret taktisk øjebliksbillede — positioner som indtastet, ikke trackingdata",
+  "Home team": "Hjemmehold",
+  "Away team": "Udehold"
 }

@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Σύρετε για περιστροφή · Σύρετε με δεξί κλικ για μετακίνηση · Κύλιση για ζουμ",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Σύρετε για περιστροφή · Δύο δάχτυλα για μετακίνηση ή τσίμπημα για ζουμ",
   "Restoring the \u0000D pitch…": "Επαναφορά γηπέδου \u0000D…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Τακτικό γήπεδο \u0000D. Τα βέλη περιστρέφουν, συν και πλην κάνουν ζουμ, το \u0000 επαναφέρει την προβολή, οι αγκύλες επιλέγουν παίκτη."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Τακτικό γήπεδο \u0000D. Τα βέλη περιστρέφουν, συν και πλην κάνουν ζουμ, το \u0000 επαναφέρει την προβολή, οι αγκύλες επιλέγουν παίκτη.",
+  "No tactical snapshot recorded up to this point": "Δεν έχει καταγραφεί τακτικό στιγμιότυπο μέχρι αυτό το σημείο",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Καταγεγραμμένο τακτικό στιγμιότυπο — θέσεις όπως καταχωρίστηκαν, όχι δεδομένα παρακολούθησης",
+  "Home team": "Γηπεδούχος",
+  "Away team": "Φιλοξενούμενη"
 }
