@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "66223ff7bc846a252fddb09b893b3dc727ebfc8f87b6fd578350255dba4368e2",
+   "sha256": "305f853883158938428e662f5c242f51ee41c698cfbc4c27c6eeb8620ba49471",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1754,7 +1754,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":5,"sha256":"884f4e20969534932d7519af80173e3be4a6deb6ba19655c0bb82bcdee316c11","bytes":441}],
+    "css": [{"file":"public/app.css","rules":5,"sha256":"4b0692234a1dc6b442df2e904e4e08e576fd952058650b25760b92c02e78dc3b","bytes":509}],
     "presence": []
    },
    "styling": {
@@ -1763,8 +1763,8 @@
     "rules": 5,
     "states": [".active",":hover"],
     "mediaQueries": ["@media (max-width: 768px)"],
-    "customProperties": ["--bd","--bg-3","--green-bd","--green-bg","--green-l","--trans","--tx","--tx-3"],
-    "customPropertiesTotal": 8,
+    "customProperties": ["--bd","--bg-3","--sel-a","--sel-ink","--trans","--tx","--tx-3"],
+    "customPropertiesTotal": 7,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": false
@@ -1920,7 +1920,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":65,"sha256":"a1ca383911d3d2284875e071486136694dbbc8785ccb96306b5dbb31645b94e5","bytes":9522}],
+    "css": [{"file":"public/app.css","rules":65,"sha256":"d4719163a8e876b7730ccc483af86223ca35dbb3cab67b79db33aaa205e7378b","bytes":9641}],
     "presence": []
    },
    "styling": {
@@ -1929,8 +1929,8 @@
     "rules": 65,
     "states": [".active",":focus-visible",":hover"],
     "mediaQueries": ["@media (max-width: 1023px)","@media (max-width: 768px)","@media (pointer: coarse)"],
-    "customProperties": ["--b-default","--b-subtle","--bd","--bg-3","--bg-elevated","--card","--fos-glass-bd","--fos-primary","--fos-secondary","--gold-400","--gold-glow","--green","--green-bd","--green-bg","--green-l","--mono","--nav-w","--pitch-400","--pitch-500","--r-md","--radius","--red","--red-bg","--royal-500","--sh-3","--sp-2","--sp-3","--sp-4","--sp-5","--t-primary","--t-secondary","--t-tertiary","--topbar-h","--trans","--tx","--tx-2","--tx-3"],
-    "customPropertiesTotal": 37,
+    "customProperties": ["--b-default","--b-subtle","--bd","--bg-3","--bg-elevated","--card","--fos-glass-bd","--fos-primary","--fos-secondary","--gold-400","--gold-glow","--green","--green-bd","--green-bg","--green-l","--mono","--nav-w","--pitch-400","--pitch-500","--r-md","--radius","--red","--red-bg","--royal-500","--sel-a","--sel-b","--sel-ink","--sh-3","--sp-2","--sp-3","--sp-4","--sp-5","--t-primary","--t-secondary","--t-tertiary","--topbar-h","--trans","--tx","--tx-2","--tx-3"],
+    "customPropertiesTotal": 40,
     "focusVisible": true,
     "rtl": true,
     "reducedMotion": false
@@ -2045,26 +2045,26 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":7,"sha256":"900adf56f773187cb29339623059d58580b67467bb9c0cb9f30b3f2be035bbc4","bytes":1024}],
+    "css": [{"file":"public/app.css","rules":8,"sha256":"548d83fc71b912f5f23aebb97c2b66abbe8d90f4bae3db118d7e83bd8bf824bc","bytes":1088}],
     "presence": []
    },
    "styling": {
     "selectors": [".page",".page, .content",".page, .content, body.fos-neural-theme",".page.active","body:has(.modal-bg.open) .page, body:has(.modal-bg.open) #pages-container, body:has(.modal-bg.open) .content","body:has(.sq-plm.is-open) .page, body:has(.sq-plm.is-open) #pages-container, body:has(.sq-plm.is-open) .content, body:has(.tf-modal) .page, body:has(.tf-modal) #pages-container, body:has(.tf-modal) .content, body:has(.pa-scrim) .page, body:has(.pa-scrim) #pages-container, body:has(.pa-scrim) .content"],
     "selectorsTotal": 6,
-    "rules": 7,
+    "rules": 8,
     "states": [".active"],
-    "mediaQueries": [],
+    "mediaQueries": ["@media (prefers-reduced-motion: reduce)"],
     "customProperties": [],
     "customPropertiesTotal": 0,
     "focusVisible": false,
     "rtl": false,
-    "reducedMotion": false
+    "reducedMotion": true
    },
    "anatomy": [],
    "variants": [],
    "stories": null,
    "accessibility": {
-    "facts": []
+    "facts": [{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
    },
    "dependencies": {
     "calls": [],
@@ -2084,7 +2084,7 @@
     "source": "MEASURED",
     "variants": "NONE",
     "stories": "NONE",
-    "accessibility": "NONE",
+    "accessibility": "MEASURED",
     "dependencies": "NONE"
    }
   },

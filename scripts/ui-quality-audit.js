@@ -10,6 +10,10 @@
  *                   prefers-reduced-motion rule of their own (the Design Core duration tokens already go to 0ms,
  *                   so a stylesheet that animates only with those is covered).
  *   outlineNone     `outline: none` / `outline: 0` declarations, which remove a focus ring unless replaced.
+ *   inlineStyleAttrs  style="…" attributes in the markup the app writes (public/**.js and .html, not vendored or built
+ *                   code). Production's CSP (style-src 'self') blocks every one and logs a violation; app.js rescues them
+ *                   through the CSSOM. Markup carries data-fs="…" instead, applied the same way without a violation. When
+ *                   this reaches 0 the raw-attribute rescue goes and style-src-attr is enforced (ROADMAP W11).
  *
  * The browser half (axe, overflow, screenshots at 1440 and 390, English and Arabic) is P32
  * (tools/components/ui-quality-audit-proof.cjs).
@@ -102,12 +106,23 @@ function outlineNone() {
   return { total, byFile };
 }
 
+function inlineStyleAttrs() {
+  const files = walk(path.join(ROOT, 'public'), /\.(js|html)$/).filter((f) => !/^public\/(vendor|app)\//.test(f.split(path.sep).join('/')));
+  const byFile = {};
+  let total = 0;
+  for (const f of files) {
+    const n = (fs.readFileSync(path.join(ROOT, f), 'utf8').match(/\bstyle="/g) || []).length;
+    if (n) { byFile[f] = n; total += n; }
+  }
+  return { total, byFile };
+}
+
 function audit() {
-  return { nativeDialogs: nativeDialogs(), reducedMotion: reducedMotion(), outlineNone: outlineNone() };
+  return { nativeDialogs: nativeDialogs(), reducedMotion: reducedMotion(), outlineNone: outlineNone(), inlineStyleAttrs: inlineStyleAttrs() };
 }
 
 /** The figures the ratchet holds: each may fall, none may rise. */
-const figures = (a) => ({ nativeDialogs: a.nativeDialogs.total, reducedMotionMissing: a.reducedMotion.missingCount, outlineNone: a.outlineNone.total });
+const figures = (a) => ({ nativeDialogs: a.nativeDialogs.total, reducedMotionMissing: a.reducedMotion.missingCount, outlineNone: a.outlineNone.total, inlineStyleAttrs: a.inlineStyleAttrs.total });
 
 if (require.main === module) {
   const a = audit();

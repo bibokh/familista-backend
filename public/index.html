@@ -67,11 +67,11 @@
     </div>
     Familista
   </div>
-  <div style="display:flex;gap:6px;align-items:center;">
+  <div data-fs="display:flex;gap:6px;align-items:center;">
     <!-- Platform Owner navigation on a phone: the same list as the top bar's (app.js, OWNER_NAV), in
          the row that has room for it, so the page's name in the top bar is never squeezed. -->
     <nav class="owner-nav owner-nav--compact" id="owner-nav-compact" aria-label="Platform owner" hidden></nav>
-    <div class="status-chip chip-live" style="font-size:10px;padding:3px 7px;"><div class="chip-dot chip-dot-live"></div>LIVE</div>
+    <div class="status-chip chip-live" data-fs="font-size:10px;padding:3px 7px;"><div class="chip-dot chip-dot-live"></div>LIVE</div>
   </div>
 </div>
 
@@ -92,8 +92,8 @@
         </svg>
       </div>
       <div>
-        <div style="font-size:20px;font-weight:700;color:var(--tx);">Familista</div>
-        <div style="font-size:12px;color:var(--tx-3);">Football Intelligence Platform</div>
+        <div data-fs="font-size:20px;font-weight:700;color:var(--tx);">Familista</div>
+        <div data-fs="font-size:12px;color:var(--tx-3);">Football Intelligence Platform</div>
       </div>
     </div>
 
@@ -105,13 +105,13 @@
       <label class="login-label">Password</label>
       <input class="login-input" id="login-password" type="password" placeholder="••••••••" autocomplete="current-password">
       <button class="login-btn" id="login-btn" data-action="doLogin">Sign In</button>
-      <div class="auth-link-center" style="margin-top:12px;">
+      <div class="auth-link-center" data-fs="margin-top:12px;">
         <a class="auth-link" href="#" data-show-auth="forgot">Forgot your password?</a>
       </div>
-      <div class="login-demo" style="margin-top:14px;">
-        <strong>API:</strong> <span style="color:var(--green-l);font-family:var(--mono);font-size:10px;">familista-backend.onrender.com</span>
+      <div class="login-demo" data-fs="margin-top:14px;">
+        <strong>API:</strong> <span data-fs="color:var(--green-l);font-family:var(--mono);font-size:10px;">familista-backend.onrender.com</span>
       </div>
-      <div id="connection-status" style="margin-top:10px;padding:8px 10px;border-radius:6px;font-size:11px;text-align:center;display:none;"></div>
+      <div id="connection-status" data-fs="margin-top:10px;padding:8px 10px;border-radius:6px;font-size:11px;text-align:center;display:none;"></div>
     </div>
 
     <!-- VIEW: two-step sign-in (Cyber Defense, Step 7). Shown after a right
@@ -160,7 +160,7 @@
       <div class="auth-checking-wrap">
         <div class="auth-icon-lg">📧</div>
         <div class="auth-title">Check your inbox</div>
-        <div class="auth-sub" style="margin-top:8px;">If that email is registered you'll receive a reset link shortly. Check your spam folder if it doesn't arrive.</div>
+        <div class="auth-sub" data-fs="margin-top:8px;">If that email is registered you'll receive a reset link shortly. Check your spam folder if it doesn't arrive.</div>
       </div>
       <div class="auth-link-center">
         <a class="auth-link" href="#" data-show-auth="login">← Back to sign in</a>
@@ -180,7 +180,7 @@
       <div class="auth-checking-wrap">
         <div class="auth-icon-lg">⚠️</div>
         <div class="auth-title">Link expired or invalid</div>
-        <div class="auth-sub" id="ri-message" style="margin-top:8px;">This reset link has expired or has already been used. Request a new one below.</div>
+        <div class="auth-sub" id="ri-message" data-fs="margin-top:8px;">This reset link has expired or has already been used. Request a new one below.</div>
       </div>
       <button class="login-btn" data-show-auth="forgot">Request a New Link</button>
       <div class="auth-link-center">
@@ -192,7 +192,7 @@
     <div data-auth-view="reset">
       <div class="auth-title">Set new password</div>
       <div class="auth-sub">Choose a strong password with at least 8 characters.</div>
-      <div id="rp-email-badge" class="auth-email-badge" style="display:none;"></div>
+      <div id="rp-email-badge" class="auth-email-badge" data-fs="display:none;"></div>
       <div class="login-error" id="rp-error"></div>
       <label class="login-label">New password</label>
       <input class="login-input" id="rp-password" type="password" placeholder="Minimum 8 characters">
@@ -206,7 +206,7 @@
       <div class="auth-checking-wrap">
         <div class="auth-icon-lg">✅</div>
         <div class="auth-title">Password updated</div>
-        <div class="auth-sub" style="margin-top:8px;">Your password has been changed successfully. Sign in with your new credentials.</div>
+        <div class="auth-sub" data-fs="margin-top:8px;">Your password has been changed successfully. Sign in with your new credentials.</div>
       </div>
       <button class="login-btn" data-show-auth="login">Sign In</button>
     </div>
@@ -215,7 +215,7 @@
 </div>
 
 <!-- MAIN APP -->
-<div class="app" id="main-app" style="display:none;">
+<div class="app" id="main-app" data-fs="display:none;">
   <!-- First stop for a keyboard user inside the app: past the sidebar and the top bar to the page itself. -->
   <a class="fam-skip-link" href="#pages-container">Skip to main content</a>
 
@@ -298,7 +298,7 @@
          the scrolling Club Workspace list. -->
     <div class="sidebar-settings">
       <div class="nav-item nav-item--settings" role="link" tabindex="0" data-key-activate id="nav-settings" data-nav="settings" data-page="settings">
-        <svg class="nav-icon" fill="currentColor" viewBox="0 0 20 20" style="color:#94a3b8">
+        <svg class="nav-icon" fill="currentColor" viewBox="0 0 20 20" data-fs="color:#94a3b8">
           <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
         </svg>
         <span class="nav-label" data-i18n="navigation.settings">Settings</span>
@@ -326,7 +326,7 @@
           <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
         </button>
         <!-- Context Back button — JS toggles label & visibility per area -->
-        <button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" style="display:none;">
+        <button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" data-fs="display:none;">
           <svg class="fam-dir-ic" aria-hidden="true" width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0L3.586 10l4.707-4.707a1 1 0 011.414 1.414L7.414 9H17a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>
           <span id="topbar-back-label" data-i18n="navigation.back">Back</span>
         </button>
@@ -346,9 +346,9 @@
       <div class="header-spacer"></div>
       <div class="header-actions">
         <!-- Phase A: tenant context switcher (Club + Team) -->
-        <div class="ctx-switcher" id="ctx-switcher" style="display:none;">
+        <div class="ctx-switcher" id="ctx-switcher" data-fs="display:none;">
           <select class="ctx-select" id="ctx-club"  data-change="onContextClubChange" aria-label="Club" data-i18n-aria="common.club"></select>
-          <span style="color:var(--tx-3);font-size:11px;">·</span>
+          <span data-fs="color:var(--tx-3);font-size:11px;">·</span>
           <select class="ctx-select" id="ctx-team"  data-change="onContextTeamChange" aria-label="Team" data-i18n-aria="common.team"></select>
         </div>
         <!-- Owner Control · interface language. Hidden until /system/whoami says the
@@ -382,19 +382,19 @@
   <div class="modal">
     <div class="modal-hdr">
       <div class="modal-title" id="player-modal-title">Player Profile</div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <button class="btn btn-outline btn-xs"  id="player-modal-edit-btn"   data-action="openEditPlayerModal" style="display:none;">Edit</button>
-        <button class="btn btn-danger  btn-xs"  id="player-modal-delete-btn" data-action="confirmDeletePlayer" style="display:none;">Delete</button>
+      <div data-fs="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-outline btn-xs"  id="player-modal-edit-btn"   data-action="openEditPlayerModal" data-fs="display:none;">Edit</button>
+        <button class="btn btn-danger  btn-xs"  id="player-modal-delete-btn" data-action="confirmDeletePlayer" data-fs="display:none;">Delete</button>
         <button class="modal-close" data-close-modal="player-modal">✕</button>
       </div>
     </div>
     <div class="modal-body">
-      <div style="display:grid;grid-template-columns:180px 1fr;">
-        <div style="background:var(--bg-2);border-right:1px solid var(--bd);display:flex;flex-direction:column;">
-          <div id="player-modal-sidebar" style="padding:16px;border-bottom:1px solid var(--bd);text-align:center;"></div>
-          <div id="player-modal-tabs-nav" style="padding:6px;"></div>
+      <div data-fs="display:grid;grid-template-columns:180px 1fr;">
+        <div data-fs="background:var(--bg-2);border-right:1px solid var(--bd);display:flex;flex-direction:column;">
+          <div id="player-modal-sidebar" data-fs="padding:16px;border-bottom:1px solid var(--bd);text-align:center;"></div>
+          <div id="player-modal-tabs-nav" data-fs="padding:6px;"></div>
         </div>
-        <div id="player-modal-content" style="overflow-y:auto;min-height:360px;"></div>
+        <div id="player-modal-content" data-fs="overflow-y:auto;min-height:360px;"></div>
       </div>
     </div>
   </div>
@@ -402,15 +402,15 @@
 
 <!-- Add / Edit Player Modal -->
 <div class="modal-bg" id="player-edit-modal">
-  <div class="modal" style="max-width:640px;">
+  <div class="modal" data-fs="max-width:640px;">
     <div class="modal-hdr">
       <div class="modal-title" id="player-edit-title">Add Player</div>
       <button class="modal-close" data-action="playerEditCancel">✕</button>
     </div>
-    <div class="modal-body" style="padding:18px;">
+    <div class="modal-body" data-fs="padding:18px;">
       <form id="player-edit-form" autocomplete="off">
         <input type="hidden" id="pe-id" />
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;">
           <div>
             <label class="login-label">First Name</label>
             <input class="login-input" id="pe-firstName" required maxlength="100" />
@@ -485,16 +485,16 @@
             <label class="login-label">Weekly Wage (€)</label>
             <input class="login-input" id="pe-wage" type="number" min="0" step="100" />
           </div>
-          <div style="grid-column:1/-1;">
+          <div data-fs="grid-column:1/-1;">
             <label class="login-label">Contract Until</label>
             <input class="login-input" id="pe-contract" type="date" />
           </div>
         </div>
 
         <!-- ── Phase 2: Contact + status (always visible) ─────────────── -->
-        <div style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--bd-2);">
-          <div style="font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">Contact &amp; Status</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;">
+        <div data-fs="margin-top:18px;padding-top:14px;border-top:1px dashed var(--bd-2);">
+          <div data-fs="font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">Contact &amp; Status</div>
+          <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;">
             <div>
               <label class="login-label">Player Email</label>
               <input class="login-input" id="pe-email" type="email" placeholder="optional" />
@@ -542,21 +542,21 @@
                 <option value="false">Inactive</option>
               </select>
             </div>
-            <div style="grid-column:1/-1;">
+            <div data-fs="grid-column:1/-1;">
               <label class="login-label">Team</label>
               <select class="login-input" id="pe-team">
                 <option value="">— Unassigned —</option>
               </select>
             </div>
-            <div style="grid-column:1/-1;">
+            <div data-fs="grid-column:1/-1;">
               <label class="login-label">Notes</label>
-              <textarea class="login-input" id="pe-notes" rows="3" maxlength="2000" placeholder="optional internal notes" style="resize:vertical;"></textarea>
+              <textarea class="login-input" id="pe-notes" rows="3" maxlength="2000" placeholder="optional internal notes" data-fs="resize:vertical;"></textarea>
             </div>
           </div>
         </div>
 
-        <div id="pe-error" style="margin-top:12px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
+        <div id="pe-error" data-fs="margin-top:12px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
+        <div data-fs="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
           <button type="button" class="btn btn-outline btn-sm" data-action="playerEditCancel">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="pe-submit" data-action="playerEditSave">Create player</button>
         </div>
@@ -567,28 +567,28 @@
 
 <!-- Phase R: Club edit modal (CLUB_ADMIN / SUPER_ADMIN) -->
 <div class="modal-bg" id="club-edit-modal">
-  <div class="modal" style="max-width:680px;">
+  <div class="modal" data-fs="max-width:680px;">
     <div class="modal-hdr">
       <div class="modal-title">Edit Club</div>
       <button class="modal-close" data-action="clubEditCancel">✕</button>
     </div>
-    <div class="modal-body" style="padding:18px;">
+    <div class="modal-body" data-fs="padding:18px;">
       <form id="club-edit-form" autocomplete="off">
-        <div style="font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">Identity</div>
-        <div style="display:grid;grid-template-columns:1fr;gap:12px 14px;">
+        <div data-fs="font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">Identity</div>
+        <div data-fs="display:grid;grid-template-columns:1fr;gap:12px 14px;">
           <div><label class="login-label">Club Name</label><input class="login-input" id="ce-name" maxlength="120" required /></div>
         </div>
 
-        <div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--bd-2);font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">Branding (https:// logo · #RRGGBB colors)</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;">
-          <div style="grid-column:1/-1;"><label class="login-label">Logo URL</label><input class="login-input" id="ce-logoUrl" type="url" placeholder="https://" maxlength="2048" /></div>
+        <div data-fs="margin-top:16px;padding-top:14px;border-top:1px dashed var(--bd-2);font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;">Branding (https:// logo · #RRGGBB colors)</div>
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;">
+          <div data-fs="grid-column:1/-1;"><label class="login-label">Logo URL</label><input class="login-input" id="ce-logoUrl" type="url" placeholder="https://" maxlength="2048" /></div>
           <div><label class="login-label">Primary Color</label><input class="login-input" id="ce-primaryColor" placeholder="#16A34A" maxlength="9" /></div>
           <div><label class="login-label">Secondary Color</label><input class="login-input" id="ce-secondaryColor" placeholder="#64748b" maxlength="9" /></div>
           <div><label class="login-label">Accent Color</label><input class="login-input" id="ce-accentColor" placeholder="#22c55e" maxlength="9" /></div>
         </div>
 
-        <div id="ce-error" style="margin-top:12px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
+        <div id="ce-error" data-fs="margin-top:12px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
+        <div data-fs="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
           <button type="button" class="btn btn-outline btn-sm" data-action="clubEditCancel">Cancel</button>
           <button type="button" class="btn btn-primary btn-sm" id="ce-submit" data-action="clubEditSave">Save changes</button>
         </div>
@@ -599,24 +599,24 @@
 
 <!-- Phase C: Match Detail drawer -->
 <div class="modal-bg" id="match-modal">
-  <div class="modal" style="max-width:980px;">
+  <div class="modal" data-fs="max-width:980px;">
     <div class="modal-hdr">
       <div class="modal-title" id="match-modal-title">Match</div>
-      <div style="display:flex;gap:8px;align-items:center;">
-        <span id="match-modal-live-chip" class="badge badge-red" style="display:none;animation:badgePulse 1.4s ease infinite;font-size:9px;">● LIVE</span>
-        <span id="match-modal-status"    style="font-size:11.5px;color:var(--tx-3);"></span>
+      <div data-fs="display:flex;gap:8px;align-items:center;">
+        <span id="match-modal-live-chip" class="badge badge-red" data-fs="display:none;animation:badgePulse 1.4s ease infinite;font-size:9px;">● LIVE</span>
+        <span id="match-modal-status"    data-fs="font-size:11.5px;color:var(--tx-3);"></span>
         <button class="modal-close" data-action="closeMatchModal">✕</button>
       </div>
     </div>
-    <div class="modal-body" style="display:flex;flex-direction:column;">
+    <div class="modal-body" data-fs="display:flex;flex-direction:column;">
       <!-- Scoreboard -->
-      <div style="padding:18px 22px;border-bottom:1px solid var(--bd);background:var(--bg-2);">
-        <div style="display:flex;align-items:center;gap:18px;">
-          <div style="flex:1;text-align:right;font-size:16px;font-weight:700;" id="match-modal-home">—</div>
-          <div style="font-size:34px;font-weight:800;font-family:var(--mono);letter-spacing:-1px;color:var(--tx);" id="match-modal-score">— : —</div>
-          <div style="flex:1;font-size:16px;font-weight:700;" id="match-modal-away">—</div>
+      <div data-fs="padding:18px 22px;border-bottom:1px solid var(--bd);background:var(--bg-2);">
+        <div data-fs="display:flex;align-items:center;gap:18px;">
+          <div data-fs="flex:1;text-align:right;font-size:16px;font-weight:700;" id="match-modal-home">—</div>
+          <div data-fs="font-size:34px;font-weight:800;font-family:var(--mono);letter-spacing:-1px;color:var(--tx);" id="match-modal-score">— : —</div>
+          <div data-fs="flex:1;font-size:16px;font-weight:700;" id="match-modal-away">—</div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-size:11px;color:var(--tx-3);">
+        <div data-fs="display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-size:11px;color:var(--tx-3);">
           <span id="match-modal-comp">—</span>
           <span>·</span>
           <span id="match-modal-when">—</span>
@@ -626,30 +626,30 @@
       </div>
 
       <!-- Tabs -->
-      <div id="match-tabs-nav" style="display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid var(--bd);background:var(--bg);">
+      <div id="match-tabs-nav" data-fs="display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid var(--bd);background:var(--bg);">
         <button class="filter-btn active" data-match-tab="overview">Overview</button>
         <button class="filter-btn"        data-match-tab="lineup">Lineup</button>
         <button class="filter-btn"        data-match-tab="timeline">Timeline</button>
         <button class="filter-btn"        data-match-tab="tactical">Tactical</button>
-        <button class="filter-btn"        data-match-tab="live">Live <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#94a3b8;margin-left:4px;" id="match-modal-sse-dot"></span></button>
+        <button class="filter-btn"        data-match-tab="live">Live <span data-fs="display:inline-block;width:6px;height:6px;border-radius:50%;background:#94a3b8;margin-left:4px;" id="match-modal-sse-dot"></span></button>
         <button class="filter-btn"        data-match-tab="fusion">Fusion</button>
         <button class="filter-btn"        data-match-tab="brain">Brain</button>
         <button class="filter-btn"        data-match-tab="spatial">Spatial</button>
         <button class="filter-btn"        data-match-tab="predict">Predict</button>
         <button class="filter-btn"        data-match-tab="replay">Replay</button>
         <button class="filter-btn"        data-match-tab="ai">AI Insights</button>
-        <div id="match-modal-controls" style="margin-left:auto;display:flex;gap:6px;"></div>
+        <div id="match-modal-controls" data-fs="margin-left:auto;display:flex;gap:6px;"></div>
       </div>
 
       <!-- Tab content -->
-      <div id="match-modal-content" style="overflow-y:auto;flex:1;min-height:340px;max-height:60vh;"></div>
+      <div id="match-modal-content" data-fs="overflow-y:auto;flex:1;min-height:340px;max-height:60vh;"></div>
     </div>
   </div>
 </div>
 
 <!-- Training session create / edit modal -->
 <div class="modal-bg" id="training-edit-modal">
-  <div class="modal" style="max-width:580px;">
+  <div class="modal" data-fs="max-width:580px;">
     <div class="modal-hdr">
       <div class="modal-title" id="training-edit-title">New Training Session</div>
       <button class="modal-close" data-close-modal="training-edit-modal">✕</button>
@@ -658,49 +658,49 @@
       <form id="training-edit-form" data-form-submit="trainingModalSubmit" autocomplete="off" novalidate>
         <input type="hidden" id="ts-id">
 
-        <div style="margin-bottom:14px;">
-          <label class="login-label">Session title <span style="color:var(--red);">*</span></label>
+        <div data-fs="margin-bottom:14px;">
+          <label class="login-label">Session title <span data-fs="color:var(--red);">*</span></label>
           <input type="text" class="login-input" id="ts-title" maxlength="200" required placeholder="e.g. Pre-match Tactical, Recovery Session">
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label class="login-label">Date &amp; Time <span style="color:var(--red);">*</span></label>
+            <label class="login-label">Date &amp; Time <span data-fs="color:var(--red);">*</span></label>
             <input type="datetime-local" class="login-input" id="ts-scheduled-at" required>
           </div>
           <div>
-            <label class="login-label">Duration (minutes) <span style="color:var(--red);">*</span></label>
+            <label class="login-label">Duration (minutes) <span data-fs="color:var(--red);">*</span></label>
             <input type="number" class="login-input" id="ts-duration" min="1" max="480" required placeholder="75">
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div data-fs="margin-bottom:14px;">
           <label class="login-label">Location</label>
           <input type="text" class="login-input" id="ts-location" maxlength="200" placeholder="e.g. Main Pitch, Indoor Gym">
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div data-fs="margin-bottom:14px;">
           <label class="login-label">Drills / Exercises</label>
-          <div id="ts-drills" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding:8px;border:1px solid var(--bd);border-radius:var(--radius);min-height:36px;">
+          <div id="ts-drills" data-fs="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding:8px;border:1px solid var(--bd);border-radius:var(--radius);min-height:36px;">
             <!-- Populated by JS when modal opens -->
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div data-fs="margin-bottom:14px;">
           <label class="login-label">Notes / Objectives</label>
-          <textarea class="login-input" id="ts-description" rows="3" maxlength="4000" style="resize:vertical;" placeholder="Session objectives, coaching notes…"></textarea>
+          <textarea class="login-input" id="ts-description" rows="3" maxlength="4000" data-fs="resize:vertical;" placeholder="Session objectives, coaching notes…"></textarea>
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div data-fs="margin-bottom:14px;">
           <label class="login-label">Players attending</label>
-          <div id="ts-players" style="max-height:200px;overflow-y:auto;border:1px solid var(--bd);border-radius:var(--radius);padding:6px;">
+          <div id="ts-players" data-fs="max-height:200px;overflow-y:auto;border:1px solid var(--bd);border-radius:var(--radius);padding:6px;">
             <!-- Populated by JS when modal opens -->
           </div>
         </div>
 
-        <div id="ts-error" style="margin-top:4px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
+        <div id="ts-error" data-fs="margin-top:4px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
 
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
+        <div data-fs="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
           <button type="button" class="btn btn-outline btn-sm" data-close-modal="training-edit-modal">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm" id="ts-submit">Create session</button>
         </div>
@@ -711,7 +711,7 @@
 
 <!-- Match create / edit modal -->
 <div class="modal-bg" id="match-edit-modal">
-  <div class="modal" style="max-width:560px;">
+  <div class="modal" data-fs="max-width:560px;">
     <div class="modal-hdr">
       <div class="modal-title" id="match-edit-title">Schedule Match</div>
       <button class="modal-close" data-close-modal="match-edit-modal">✕</button>
@@ -720,34 +720,34 @@
       <form id="match-edit-form" data-form-submit="submitMatchForm" autocomplete="off" novalidate>
         <input type="hidden" id="me-id">
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label class="login-label">Home team <span style="color:var(--red);">*</span></label>
+            <label class="login-label">Home team <span data-fs="color:var(--red);">*</span></label>
             <input type="text" class="login-input" id="me-home-team" maxlength="120" required placeholder="Home team name">
           </div>
           <div>
-            <label class="login-label">Away team <span style="color:var(--red);">*</span></label>
+            <label class="login-label">Away team <span data-fs="color:var(--red);">*</span></label>
             <input type="text" class="login-input" id="me-away-team" maxlength="120" required placeholder="Away team name">
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label class="login-label">We are playing <span style="color:var(--red);">*</span></label>
+            <label class="login-label">We are playing <span data-fs="color:var(--red);">*</span></label>
             <select class="login-input" id="me-ishome">
               <option value="true">Home</option>
               <option value="false">Away</option>
             </select>
           </div>
           <div>
-            <label class="login-label">Date &amp; Time <span style="color:var(--red);">*</span></label>
+            <label class="login-label">Date &amp; Time <span data-fs="color:var(--red);">*</span></label>
             <input type="datetime-local" class="login-input" id="me-scheduled-at" required>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
-            <label class="login-label">Competition <span style="color:var(--red);">*</span></label>
+            <label class="login-label">Competition <span data-fs="color:var(--red);">*</span></label>
             <select class="login-input" id="me-competition">
               <option value="LEAGUE">League</option>
               <option value="CUP">Cup</option>
@@ -763,12 +763,12 @@
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div data-fs="margin-bottom:14px;">
           <label class="login-label">Venue</label>
           <input type="text" class="login-input" id="me-venue" maxlength="200" placeholder="e.g. Anfield, Manchester">
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
           <div>
             <label class="login-label">Home formation</label>
             <input type="text" class="login-input" id="me-formation-home" maxlength="20" placeholder="e.g. 4-3-3">
@@ -779,14 +779,14 @@
           </div>
         </div>
 
-        <div style="margin-bottom:14px;">
+        <div data-fs="margin-bottom:14px;">
           <label class="login-label">Opposition notes</label>
-          <textarea class="login-input" id="me-opponent-notes" rows="3" maxlength="4000" style="resize:vertical;" placeholder="Scouting notes, weaknesses, set-pieces…"></textarea>
+          <textarea class="login-input" id="me-opponent-notes" rows="3" maxlength="4000" data-fs="resize:vertical;" placeholder="Scouting notes, weaknesses, set-pieces…"></textarea>
         </div>
 
-        <div id="me-error" style="margin-top:4px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
+        <div id="me-error" data-fs="margin-top:4px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
 
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
+        <div data-fs="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;border-top:1px solid var(--bd);padding-top:14px;">
           <button type="button" class="btn btn-outline btn-sm" data-close-modal="match-edit-modal">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm" id="me-submit">Schedule match</button>
         </div>
@@ -797,7 +797,7 @@
 
 <!-- ── Injury Edit Modal ────────────────────────────────────────────────── -->
 <div class="modal-bg" id="injury-edit-modal">
-  <div class="modal-box" style="max-width:500px;">
+  <div class="modal-box" data-fs="max-width:500px;">
     <div class="modal-header">
       <div class="modal-title" id="injury-edit-title">Record Injury</div>
       <button class="modal-close" data-close-modal="injury-edit-modal">✕</button>
@@ -805,11 +805,11 @@
     <div class="modal-body">
       <form id="injury-edit-form" data-form-submit="submitInjuryForm" autocomplete="off" novalidate>
         <input type="hidden" id="inj-id">
-        <div style="margin-bottom:12px;">
+        <div data-fs="margin-bottom:12px;">
           <label class="form-label">Player *</label>
-          <select id="inj-player" class="login-input" required style="width:100%;"></select>
+          <select id="inj-player" class="login-input" required data-fs="width:100%;"></select>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
           <div>
             <label class="form-label">Occurrence Date *</label>
             <input type="date" class="login-input" id="inj-date" required>
@@ -819,14 +819,14 @@
             <input type="date" class="login-input" id="inj-return-date">
           </div>
         </div>
-        <div style="margin-bottom:12px;">
+        <div data-fs="margin-bottom:12px;">
           <label class="form-label">Body Location *</label>
           <input type="text" class="login-input" id="inj-body" maxlength="200" required placeholder="e.g. Left Hamstring, Right Knee">
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
           <div>
             <label class="form-label">Injury Type</label>
-            <select id="inj-type" class="login-input" style="width:100%;">
+            <select id="inj-type" class="login-input" data-fs="width:100%;">
               <option value="">Select type…</option>
               <option value="MUSCLE_STRAIN">Muscle Strain</option>
               <option value="LIGAMENT_SPRAIN">Ligament Sprain</option>
@@ -840,7 +840,7 @@
           </div>
           <div>
             <label class="form-label">Severity</label>
-            <select id="inj-severity" class="login-input" style="width:100%;">
+            <select id="inj-severity" class="login-input" data-fs="width:100%;">
               <option value="">Unknown</option>
               <option value="MINOR">Minor</option>
               <option value="MODERATE">Moderate</option>
@@ -849,10 +849,10 @@
             </select>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
           <div>
             <label class="form-label">Mechanism</label>
-            <select id="inj-mech" class="login-input" style="width:100%;">
+            <select id="inj-mech" class="login-input" data-fs="width:100%;">
               <option value="UNKNOWN">Unknown</option>
               <option value="TRAINING">Training</option>
               <option value="MATCH">Match</option>
@@ -862,7 +862,7 @@
           </div>
           <div>
             <label class="form-label">Player Readiness</label>
-            <select id="inj-readiness" class="login-input" style="width:100%;">
+            <select id="inj-readiness" class="login-input" data-fs="width:100%;">
               <option value="INJURED">Injured</option>
               <option value="REHAB">Rehab</option>
               <option value="LIMITED">Limited</option>
@@ -870,19 +870,19 @@
             </select>
           </div>
         </div>
-        <div style="margin-bottom:12px;">
+        <div data-fs="margin-bottom:12px;">
           <label class="form-label">Recurrence?</label>
-          <select id="inj-recur" class="login-input" style="width:100%;">
+          <select id="inj-recur" class="login-input" data-fs="width:100%;">
             <option value="false">No — new injury</option>
             <option value="true">Yes — recurrence</option>
           </select>
         </div>
-        <div style="margin-bottom:16px;">
+        <div data-fs="margin-bottom:16px;">
           <label class="form-label">Clinical Notes</label>
-          <textarea class="login-input" id="inj-notes" rows="3" maxlength="4000" style="resize:vertical;" placeholder="Treatment plan, physio notes, context…"></textarea>
+          <textarea class="login-input" id="inj-notes" rows="3" maxlength="4000" data-fs="resize:vertical;" placeholder="Treatment plan, physio notes, context…"></textarea>
         </div>
-        <div id="inj-error" style="margin-top:4px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+        <div id="inj-error" data-fs="margin-top:4px;padding:9px 12px;border-radius:var(--radius);background:var(--red-bg);border:1px solid rgba(220,38,38,.25);color:#FCA5A5;font-size:12.5px;display:none;"></div>
+        <div data-fs="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
           <button type="button" class="btn btn-outline btn-sm" data-close-modal="injury-edit-modal">Cancel</button>
           <button type="submit" class="btn btn-primary btn-sm" id="inj-submit">Record Injury</button>
         </div>
@@ -892,66 +892,66 @@
 </div>
 
 <div class="modal-bg" id="perf-modal">
-  <div class="modal" style="max-width:520px;">
+  <div class="modal" data-fs="max-width:520px;">
     <div class="modal-header">
       <div class="modal-title" id="perf-modal-title">Record Performance Attributes</div>
       <button class="modal-close" data-close-modal="perf-modal">✕</button>
     </div>
-    <form id="perf-form" data-form-submit="submitPerfForm" style="padding:20px;">
+    <form id="perf-form" data-form-submit="submitPerfForm" data-fs="padding:20px;">
       <input type="hidden" id="pf-player-id">
-      <div style="margin-bottom:14px;">
-        <label style="font-size:12px;font-weight:600;color:var(--tx-2);display:block;margin-bottom:4px;">Player</label>
-        <select id="pf-player-select" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+      <div data-fs="margin-bottom:14px;">
+        <label data-fs="font-size:12px;font-weight:600;color:var(--tx-2);display:block;margin-bottom:4px;">Player</label>
+        <select id="pf-player-select" data-fs="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg-2);color:var(--tx);font-size:13px;">
           <option value="">— Select player —</option>
         </select>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+      <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Speed (1–130)</label>
-          <input type="number" id="pf-speed" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Speed (1–130)</label>
+          <input type="number" id="pf-speed" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Agility</label>
-          <input type="number" id="pf-agility" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Agility</label>
+          <input type="number" id="pf-agility" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Stamina</label>
-          <input type="number" id="pf-stamina" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Stamina</label>
+          <input type="number" id="pf-stamina" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Strength</label>
-          <input type="number" id="pf-strength" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Strength</label>
+          <input type="number" id="pf-strength" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Balance</label>
-          <input type="number" id="pf-balance" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Balance</label>
+          <input type="number" id="pf-balance" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Reaction</label>
-          <input type="number" id="pf-reaction" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Reaction</label>
+          <input type="number" id="pf-reaction" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Technique</label>
-          <input type="number" id="pf-technique" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Technique</label>
+          <input type="number" id="pf-technique" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Passing</label>
-          <input type="number" id="pf-passing" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Passing</label>
+          <input type="number" id="pf-passing" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Shooting</label>
-          <input type="number" id="pf-shooting" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Shooting</label>
+          <input type="number" id="pf-shooting" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Defending</label>
-          <input type="number" id="pf-defending" min="1" max="130" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Defending</label>
+          <input type="number" id="pf-defending" min="1" max="130" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
         <div>
-          <label style="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Overall Rating</label>
-          <input type="number" id="pf-overall" min="40" max="99" placeholder="—" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
+          <label data-fs="font-size:11px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:3px;">Overall Rating</label>
+          <input type="number" id="pf-overall" min="40" max="99" placeholder="—" data-fs="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-2);color:var(--tx);font-size:13px;">
         </div>
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;padding-top:4px;">
+      <div data-fs="display:flex;gap:8px;justify-content:flex-end;padding-top:4px;">
         <button type="button" class="btn btn-outline btn-sm" data-close-modal="perf-modal">Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm" id="pf-submit-btn">Save Attributes</button>
       </div>
@@ -964,43 +964,43 @@
      backend provisioning is required (the actual /clubs CRUD path is admin-only).
      No backend / API / DB / auth changes here. -->
 <div class="modal-bg" id="onboard-club-modal">
-  <div class="modal" style="max-width:520px;">
+  <div class="modal" data-fs="max-width:520px;">
     <div class="modal-hdr">
       <div class="modal-title">Onboard New Club</div>
       <button class="modal-close" data-action="closeOnboardClubModal" aria-label="Close">✕</button>
     </div>
-    <div class="modal-body" style="padding:20px 24px;">
-      <div style="padding:12px 14px;border-radius:10px;background:rgba(99,102,241,0.10);border:1px solid rgba(99,102,241,0.30);font-size:12.5px;color:#A5B4FC;line-height:1.55;margin-bottom:18px;">
+    <div class="modal-body" data-fs="padding:20px 24px;">
+      <div data-fs="padding:12px 14px;border-radius:10px;background:rgba(99,102,241,0.10);border:1px solid rgba(99,102,241,0.30);font-size:12.5px;color:#A5B4FC;line-height:1.55;margin-bottom:18px;">
         Onboarding a club provisions a new tenant on the platform. Submit this form and a platform admin will complete the backend setup. No tenant data is created until provisioning is confirmed.
       </div>
       <form id="onboard-club-form">
-        <div style="display:flex;flex-direction:column;gap:14px;">
-          <label style="display:flex;flex-direction:column;gap:6px;">
-            <span style="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Club name *</span>
-            <input id="onboard-name" type="text" required placeholder="e.g. Berlin City FC" style="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
+        <div data-fs="display:flex;flex-direction:column;gap:14px;">
+          <label data-fs="display:flex;flex-direction:column;gap:6px;">
+            <span data-fs="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Club name *</span>
+            <input id="onboard-name" type="text" required placeholder="e.g. Berlin City FC" data-fs="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
           </label>
-          <label style="display:flex;flex-direction:column;gap:6px;">
-            <span style="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Short name</span>
-            <input id="onboard-shortname" type="text" placeholder="e.g. BCFC" style="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
+          <label data-fs="display:flex;flex-direction:column;gap:6px;">
+            <span data-fs="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Short name</span>
+            <input id="onboard-shortname" type="text" placeholder="e.g. BCFC" data-fs="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
           </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-            <label style="display:flex;flex-direction:column;gap:6px;">
-              <span style="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">City</span>
-              <input id="onboard-city" type="text" placeholder="Berlin" style="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
+          <div data-fs="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <label data-fs="display:flex;flex-direction:column;gap:6px;">
+              <span data-fs="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">City</span>
+              <input id="onboard-city" type="text" placeholder="Berlin" data-fs="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
             </label>
-            <label style="display:flex;flex-direction:column;gap:6px;">
-              <span style="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Country</span>
-              <input id="onboard-country" type="text" placeholder="Germany" style="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
+            <label data-fs="display:flex;flex-direction:column;gap:6px;">
+              <span data-fs="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Country</span>
+              <input id="onboard-country" type="text" placeholder="Germany" data-fs="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
             </label>
           </div>
-          <label style="display:flex;flex-direction:column;gap:6px;">
-            <span style="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Emblem URL (optional)</span>
-            <input id="onboard-emblem" type="url" placeholder="https://…" style="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
+          <label data-fs="display:flex;flex-direction:column;gap:6px;">
+            <span data-fs="font-size:11px;font-weight:700;color:var(--t-tertiary, #94A3B8);letter-spacing:0.06em;text-transform:uppercase;">Emblem URL (optional)</span>
+            <input id="onboard-emblem" type="url" placeholder="https://…" data-fs="background:#1A2236;border:1px solid #232B41;color:#F1F5F9;border-radius:10px;padding:10px 12px;font-size:14px;outline:none;">
           </label>
         </div>
       </form>
     </div>
-    <div class="modal-ftr" style="padding:14px 24px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #232B41;">
+    <div class="modal-ftr" data-fs="padding:14px 24px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid #232B41;">
       <button class="btn btn-outline btn-sm" data-action="closeOnboardClubModal" type="button">Cancel</button>
       <button class="btn btn-primary btn-sm" data-action="submitOnboardClub" type="button">Submit request</button>
     </div>

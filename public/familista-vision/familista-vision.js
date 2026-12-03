@@ -301,7 +301,7 @@
   }
 
   function Bar(value, kind) {
-    return '<div class="vx-bar' + (kind ? ' vx-bar--' + kind : '') + '"><i style="width:'
+    return '<div class="vx-bar' + (kind ? ' vx-bar--' + kind : '') + '"><i data-fs="width:'
       + Math.max(0, Math.min(100, (value || 0) * 100)).toFixed(1) + '%"></i></div>';
   }
 
@@ -331,7 +331,7 @@
         'The session ' + FV.sessionGone.ref + ' could not be opened — '
         + FV.sessionGone.why + '. Choose another under Sessions', 'sessions')
         + '<div class="vx-rowgap"></div>'
-        + '<div class="vx-legend" style="justify-content:center">'
+        + '<div class="vx-legend" data-fs="justify-content:center">'
         + '<button class="vx-btn" type="button" data-vx-section="sessions">'
         + ico('sessions') + 'Open Sessions</button></div>';
     }
@@ -344,7 +344,7 @@
       'Open one under Sessions. Every figure in this module belongs to one processed '
       + 'session and none of them is an average across sessions', 'sessions')
       + '<div class="vx-rowgap"></div>'
-      + '<div class="vx-legend" style="justify-content:center">'
+      + '<div class="vx-legend" data-fs="justify-content:center">'
       + '<button class="vx-btn" type="button" data-vx-section="sessions">'
       + ico('sessions') + 'Open Sessions</button></div>';
   }
@@ -359,7 +359,7 @@
     o = o || {};
     var shown = rows.slice(0, o.window || TABLE_WINDOW);
     var hidden = rows.length - shown.length;
-    return '<div class="vx-tablewrap"' + (o.tall ? ' style="max-height:none"' : '') + '>'
+    return '<div class="vx-tablewrap"' + (o.tall ? ' data-fs="max-height:none"' : '') + '>'
       + '<table class="vx-table"><caption>' + esc(caption) + '</caption><thead><tr>'
       + headers.map(function (h) { return '<th scope="col">' + esc(h) + '</th>'; }).join('')
       + '</tr></thead><tbody>' + shown.join('') + '</tbody></table></div>'
@@ -391,7 +391,7 @@
     o = o || {};
     return '<svg class="vx-pitch" viewBox="-3 -3 111 74" preserveAspectRatio="xMidYMid meet"'
       + ' role="img" aria-label="' + esc(o.label || 'Pitch map in metres') + '"'
-      + (o.style ? ' style="' + o.style + '"' : '') + '>'
+      + (o.style ? ' data-fs="' + o.style + '"' : '') + '>'
       + (FV.layers.lines || o.forceLines ? pitchFrame() : '') + inner + '</svg>';
   }
 
@@ -900,7 +900,7 @@
       while (j + 1 < rows.length && kindOf(rows[j + 1]) === kind
              && rows[j + 1].frameNumber - rows[j].frameNumber <= 1) j++;
       var from = rows[i].frameNumber, to = rows[j].frameNumber;
-      out.push('<div class="vx-tl-span vx-tl-span--' + kind + '" style="left:'
+      out.push('<div class="vx-tl-span vx-tl-span--' + kind + '" data-fs="left:'
         + ((from / frames) * 100).toFixed(2) + '%;width:'
         + Math.max(0.25, (((to - from + 1) / frames) * 100)).toFixed(2) + '%"'
         + ' title="' + esc(titleOf(rows[i]) + ' · frames ' + from + '–' + to) + '"></div>');
@@ -1064,7 +1064,7 @@
                : ' data-vx-layer="' + l.k + '" aria-pressed="' + !!FV.layers[l.k] + '"')
         + '><span class="vx-layer-sw" aria-hidden="true"></span>'
         + '<span class="vx-layer-k">' + esc(l.label) + '</span>'
-        + '<span class="vx-layer-c" style="background:' + l.c + '"></span></button>';
+        + '<span class="vx-layer-c" data-fs="background:' + l.c + '"></span></button>';
     }).join('') + '</div>';
   }
 
@@ -1096,7 +1096,7 @@
       body(Empty('withheld', 'VISION SERVICE UNAVAILABLE',
         FV.status.error || 'the service did not answer', 'absent')
         + '<div class="vx-rowgap"></div>'
-        + '<div class="vx-legend" style="justify-content:center">'
+        + '<div class="vx-legend" data-fs="justify-content:center">'
         + '<button class="vx-btn" type="button" data-vx-retry>' + ico('arrow') + 'Try again</button>'
         + '</div>');
       return;
@@ -1143,7 +1143,7 @@
       + '<button class="vx-tp-btn" data-vx-step="1" type="button" aria-label="Next frame">' + ico('next') + '</button>'
       + '<button class="vx-tp-btn" data-vx-step="10" type="button" aria-label="Forward ten frames">' + ico('fwd10') + '</button>'
       + '<input class="vx-scrub" type="range" min="0" max="' + (frames - 1) + '" value="' + frame
-      + '" data-vx-scrub aria-label="Seek to frame" style="--v-pos:'
+      + '" data-vx-scrub aria-label="Seek to frame" data-fs="--v-pos:'
       + ((frame / Math.max(1, frames - 1)) * 100).toFixed(2) + '%">'
       + '<span class="vx-tp-time">frame <b>' + frame + '</b> / ' + (frames - 1)
       + ' · t <b>' + (f.rows.length ? f.rows[0].timestamp.toFixed(2)
@@ -1225,7 +1225,7 @@
           + '<button class="vx-btn vx-btn--sm" type="button" data-vx-section="tracking">All</button>' });
 
     var b = f.ball;
-    var ballVisual = '<div style="display:flex;align-items:center;gap:12px">'
+    var ballVisual = '<div data-fs="display:flex;align-items:center;gap:12px">'
       + '<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">'
       + '<circle cx="32" cy="32" r="27" fill="none" stroke="'
       + (b && b.state === 'OBSERVED' ? 'var(--v-green)' : b && b.state === 'PROPAGATED'
@@ -1234,10 +1234,10 @@
       + '<path d="M32 12l9.5 7-3.6 11.2H27.1L23.5 19z" fill="'
       + (b && b.state === 'OBSERVED' ? 'var(--v-green)' : b && b.state === 'PROPAGATED'
         ? 'var(--v-amber)' : 'var(--v-grey)') + '" opacity=".85"/></svg>'
-      + '<div style="min-width:0;flex:1 1 auto">'
-      + '<div style="font-size:17px;font-weight:780;letter-spacing:-.02em">'
+      + '<div data-fs="min-width:0;flex:1 1 auto">'
+      + '<div data-fs="font-size:17px;font-weight:780;letter-spacing:-.02em">'
       + (b ? esc(words(b.state)) : '<span class="vx-none">NO RECORD</span>') + '</div>'
-      + '<div style="font-size:10px;color:var(--v-tx-3);line-height:1.4">'
+      + '<div data-fs="font-size:10px;color:var(--v-tx-3);line-height:1.4">'
       + esc(b && b.reason ? b.reason : 'no reason recorded') + '</div></div></div>';
 
     var ballPanel = Panel('Ball Tracking',
@@ -1265,10 +1265,10 @@
             + '<button class="vx-btn vx-btn--sm" type="button" data-vx-section="heatmaps">Open</button>' });
     } else {
       heatPanel = Panel('Heatmap & Zones',
-        '<div style="position:relative">'
+        '<div data-fs="position:relative">'
         + Pitch('', { label: 'Pitch with no calibrated occupancy to draw', forceLines: true })
         + '<div class="vx-surface-over"><span class="vx-surface-t">INSUFFICIENT</span>'
-        + '<span class="vx-surface-t2" style="font-size:16px">VALIDATED DATA</span></div></div>'
+        + '<span class="vx-surface-t2" data-fs="font-size:16px">VALIDATED DATA</span></div></div>'
         + '<p class="vx-note">' + esc(sentence(caps.reasons.heatmaps
           || 'this session published too few calibrated positions to count into cells')) + '</p>',
         { ico: 'heat', tight: true, actions: Tag('NOT AVAILABLE', 'withheld') });
@@ -1299,7 +1299,7 @@
       ['Frames', esc(sm.framesProcessed)],
       ['Observations', esc(sm.observationsTotal)],
       ['Calibration coverage', pct(sm.calibrationCoverage)],
-      ['Pipeline', '<span style="font-size:10px">' + esc(sm.pipelineVersion || '—') + '</span>'],
+      ['Pipeline', '<span data-fs="font-size:10px">' + esc(sm.pipelineVersion || '—') + '</span>'],
       ['Scope', sm.clubId ? Tag(sm.clubId, 'accent') : Tag('PLATFORM', 'withheld')],
     ]), { ico: 'sessions', tight: true,
       actions: '<button class="vx-btn vx-btn--sm" type="button" data-vx-section="sessions">Switch</button>' });
@@ -1396,13 +1396,13 @@
 
     var stage = Panel(sel ? 'Trajectory · #' + sel.identity : 'Calibrated positions',
       caps.metricCoordinates
-        ? '<div class="vx-surface" style="height:min(58vh,520px)">'
+        ? '<div class="vx-surface" data-fs="height:min(58vh,520px)">'
           + Pitch(inner, { label: 'Player positions in metres', forceLines: true,
             style: 'max-height:100%;width:auto;max-width:100%' }) + '</div>'
-          + '<div class="vx-legend" style="padding:0 12px 4px">'
-          + '<span class="vx-lg"><i style="background:var(--v-green)"></i>measured</span>'
-          + '<span class="vx-lg"><i style="background:var(--v-amber)"></i>propagated</span>'
-          + '<span class="vx-lg"><i style="background:var(--v-cyan)"></i>selected path</span></div>'
+          + '<div class="vx-legend" data-fs="padding:0 12px 4px">'
+          + '<span class="vx-lg"><i data-fs="background:var(--v-green)"></i>measured</span>'
+          + '<span class="vx-lg"><i data-fs="background:var(--v-amber)"></i>propagated</span>'
+          + '<span class="vx-lg"><i data-fs="background:var(--v-cyan)"></i>selected path</span></div>'
         : Empty('withheld', 'NO METRIC POSITIONS',
           caps.reasons.metricCoordinates || 'calibration published no coordinate for this session', 'track'),
       { accent: true, ico: 'track', flush: true,
@@ -1440,7 +1440,7 @@
         + ico('live') + 'Open at frame ' + esc(sel.first) + '</button>',
         { ico: 'track', accent: true, tight: true, actions: Tag('EVIDENCE', 'derived') })
       : Panel('No track selected',
-        '<p class="vx-note" style="border:0;padding:0;margin:0">Choose a track to draw its trajectory '
+        '<p class="vx-note" data-fs="border:0;padding:0;margin:0">Choose a track to draw its trajectory '
         + 'on the pitch and read its evidence here. A trajectory is drawn only from positions the '
         + 'engine published — nothing is interpolated across a frame where calibration was NONE.</p>',
         { ico: 'track', tight: true });
@@ -1448,7 +1448,7 @@
     var rail = '<div class="vx-stack">'
       + Panel('Tracks', trackFilters(all, list)
         + '<div class="vx-rowgap"></div>'
-        + (picker ? '<div class="vx-list" style="max-height:38vh;overflow:auto">' + picker + '</div>'
+        + (picker ? '<div class="vx-list" data-fs="max-height:38vh;overflow:auto">' + picker + '</div>'
           : '<p class="vx-note">No track matches these filters.</p>'),
         { ico: 'teams', tight: true,
           actions: Tag(list.length + ' / ' + all.length, list.length === all.length ? 'measured' : 'accent') })
@@ -1500,10 +1500,10 @@
 
     var stage = Panel('Ball on the pitch',
       bp.trail.length
-        ? '<div class="vx-surface" style="height:min(56vh,500px)">'
+        ? '<div class="vx-surface" data-fs="height:min(56vh,500px)">'
           + Pitch(bp.path + balls, { label: 'Ball positions in metres', forceLines: true,
             style: 'max-height:100%;width:auto;max-width:100%' }) + '</div>'
-          + '<p class="vx-note" style="margin:0 12px 10px">The line breaks wherever the record does. '
+          + '<p class="vx-note" data-fs="margin:0 12px 10px">The line breaks wherever the record does. '
           + 'A smooth path across frames the tracker never saw would be a picture of an assumption.</p>'
         : Empty('withheld', 'NO CALIBRATED BALL POSITIONS',
           'The ball was located in image space but calibration published no pitch coordinate for those '
@@ -1523,7 +1523,7 @@
       + '<div class="vx-split" role="img" aria-label="Ball state distribution">' + kinds.map(function (k) {
         var c = k[1] === 'measured' ? 'var(--v-green)' : k[1] === 'propagated' ? 'var(--v-amber)'
           : 'rgba(93,107,136,.55)';
-        return '<i style="width:' + (((st[k[0]] || 0) / total) * 100).toFixed(2) + '%;background:' + c + '"></i>';
+        return '<i data-fs="width:' + (((st[k[0]] || 0) / total) * 100).toFixed(2) + '%;background:' + c + '"></i>';
       }).join('') + '</div>'
       + '<p class="vx-note">' + esc(s.ball.length) + ' frames of ball record · observed coverage '
       + pct(sm.ballObservedCoverage) + ' · ' + esc(sm.calibratedBallFrames)
@@ -1631,19 +1631,19 @@
     }).join('');
 
     var stage = Panel('Projected field geometry · frame ' + FV.frame,
-      '<div class="vx-surface" style="height:min(52vh,470px)">'
+      '<div class="vx-surface" data-fs="height:min(52vh,470px)">'
       + Pitch(geometry, { label: 'Solved ground plane at frame ' + FV.frame, forceLines: true,
         style: 'max-height:100%;width:auto;max-width:100%' })
       + (here && here.chain === 'none'
         ? '<div class="vx-surface-over"><span class="vx-surface-t">CALIBRATION</span>'
-          + '<span class="vx-surface-t2" style="font-size:20px">NONE AT THIS FRAME</span>'
+          + '<span class="vx-surface-t2" data-fs="font-size:20px">NONE AT THIS FRAME</span>'
           + '<p class="vx-surface-p">No coordinate was published here, so nothing may be placed on a '
           + 'pitch and nothing is.</p></div>' : '')
       + '</div>'
-      + '<div class="vx-legend" style="padding:0 12px 10px">'
-      + '<span class="vx-lg"><i style="background:var(--v-green)"></i>measured solve</span>'
-      + '<span class="vx-lg"><i style="background:var(--v-amber)"></i>propagated from an anchor</span>'
-      + '<span class="vx-lg"><i style="background:transparent;box-shadow:inset 0 0 0 1px var(--v-tx-3)">'
+      + '<div class="vx-legend" data-fs="padding:0 12px 10px">'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-green)"></i>measured solve</span>'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-amber)"></i>propagated from an anchor</span>'
+      + '<span class="vx-lg"><i data-fs="background:transparent;box-shadow:inset 0 0 0 1px var(--v-tx-3)">'
       + '</i>ring = expected metric error</span></div>',
       { accent: true, ico: 'calib', flush: true,
         actions: stateTag + Tag('DERIVED', 'derived') });
@@ -1654,13 +1654,13 @@
     var anchorStrip = anchors.map(function (a) {
       var colour = a.confidence === 'HIGH' ? 'var(--v-green)'
         : a.confidence === 'LOW' ? 'var(--v-grey)' : 'var(--v-amber)';
-      return '<button class="vx-tl-mark" style="left:' + ((a.frameNumber / frames) * 100).toFixed(2)
+      return '<button class="vx-tl-mark" data-fs="left:' + ((a.frameNumber / frames) * 100).toFixed(2)
         + '%;background:' + colour + '" data-vx-seek="' + a.frameNumber + '" data-vx-stay type="button"'
         + ' title="Anchor at frame ' + a.frameNumber + ' · ' + a.confidence + ' · ±'
         + (a.expectedErrorM === null ? '—' : a.expectedErrorM.toFixed(3) + ' m')
         + '"><span class="vx-sr">Anchor at frame ' + a.frameNumber + '</span></button>';
     }).join('');
-    var cursor = '<div class="vx-tl-cursor" style="left:' + ((FV.frame / frames) * 100).toFixed(2) + '%"></div>';
+    var cursor = '<div class="vx-tl-cursor" data-fs="left:' + ((FV.frame / frames) * 100).toFixed(2) + '%"></div>';
 
     var chain = Panel('Calibration chain across the session',
       '<div class="vx-tl">'
@@ -1668,9 +1668,9 @@
       + tlBand('Accepted anchors', anchors.length, anchorStrip + cursor, true)
       + '</div>'
       + '<div class="vx-tl-ruler"><span>frame 0</span><span class="vx-legend">'
-      + '<span class="vx-lg"><i style="background:var(--v-green)"></i>MEASURED</span>'
-      + '<span class="vx-lg"><i style="background:var(--v-amber)"></i>PROPAGATED</span>'
-      + '<span class="vx-lg"><i style="background:rgba(93,107,136,.6)"></i>NONE</span>'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-green)"></i>MEASURED</span>'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-amber)"></i>PROPAGATED</span>'
+      + '<span class="vx-lg"><i data-fs="background:rgba(93,107,136,.6)"></i>NONE</span>'
       + '</span><span>frame ' + frames + '</span></div>', { ico: 'timeline', tight: true });
 
     var g = sm.guards || {};
@@ -1678,7 +1678,7 @@
       + Panel('Validation', Rows([
         ['Validation state', stateTag + ' ' + Tag('DERIVED', 'derived'),
           'the engine publishes a verdict per FRAME and none for the session'],
-        ['Reason', '<span style="font-size:11px;font-weight:500">' + esc(sentence(rule)) + '</span>'],
+        ['Reason', '<span data-fs="font-size:11px;font-weight:500">' + esc(sentence(rule)) + '</span>'],
         ['Coverage', pct(sm.calibrationCoverage)],
         ['Expected error', errs.length ? n(Math.min.apply(null, errs), 3) + '–'
           + n(Math.max.apply(null, errs), 3) + ' m' : '<span class="vx-none">—</span>',
@@ -1689,7 +1689,7 @@
           esc(sm.observationsWithPitchCoords) + ' published positions'],
         ['Provider', (function () {
           var p = (sm.providers || []).filter(function (x) { return /calib/i.test(x.role); })[0];
-          return p ? '<span style="font-size:11px">' + esc(p.provider) + '</span>'
+          return p ? '<span data-fs="font-size:11px">' + esc(p.provider) + '</span>'
             : '<span class="vx-none">—</span>';
         }())],
         ['Failure reason', none.length
@@ -1766,7 +1766,7 @@
     var lanes = '<div class="vx-lanes">' + LANES.map(function (L) {
       var list = groups[L[0]];
       var obs = list.reduce(function (a, r) { return a + r.obs; }, 0);
-      return '<div class="vx-lane" style="--v-lane:' + L[2] + '">'
+      return '<div class="vx-lane" data-fs="--v-lane:' + L[2] + '">'
         + '<div class="vx-lane-h"><span class="vx-lane-n">' + esc(L[1]) + '</span>'
         + (L[0] === 'UNKNOWN' ? Tag('UNKNOWN', 'withheld') : Tag(list.length ? 'CLUSTERED' : 'NONE',
           list.length ? 'measured' : 'withheld')) + '</div>'
@@ -1788,7 +1788,7 @@
         + '<td><b>#' + esc(r.identity) + '</b></td>'
         + '<td>' + (r.role === 'UNKNOWN' ? Tag('UNKNOWN', 'withheld') : esc(words(r.role))) + '</td>'
         + '<td>' + n(r.confidence, 2) + '</td><td>' + n(r.observations, 0) + '</td>'
-        + '<td style="white-space:normal;max-width:70ch">' + esc(r.reason || '—') + '</td></tr>';
+        + '<td data-fs="white-space:normal;max-width:70ch">' + esc(r.reason || '—') + '</td></tr>';
     });
 
     body(lanes + '<div class="vx-rowgap"></div>'
@@ -1840,7 +1840,7 @@
         + '<span class="vx-pick-e">' + Tag(n(e.confidence, 2), 'withheld') + '</span></button>';
     }).join('');
 
-    var left = Panel('Timeline', '<div class="vx-list" style="max-height:62vh;overflow:auto">'
+    var left = Panel('Timeline', '<div class="vx-list" data-fs="max-height:62vh;overflow:auto">'
       + picker + '</div>', { ico: 'timeline', tight: true,
         actions: Tag(s.events.length + ' CONFIRMED', 'measured') });
 
@@ -1848,7 +1848,7 @@
        on the pitch, and where every finding falls across the session. */
     var strip = s.events.map(function (e) {
       return '<button class="vx-tl-mark vx-tl-mark--event" data-vx-event="' + esc(e.eventId)
-        + '" type="button" style="left:' + ((e.frameNumber / frames) * 100).toFixed(2) + '%"'
+        + '" type="button" data-fs="left:' + ((e.frameNumber / frames) * 100).toFixed(2) + '%"'
         + ' title="' + esc(e.type + ' · frame ' + e.frameNumber) + '">'
         + '<span class="vx-sr">' + esc(e.type) + ' at frame ' + esc(e.frameNumber) + '</span></button>';
     }).join('');
@@ -1876,13 +1876,13 @@
     }
 
     var centre = Panel(sel ? 'Evidence · frame ' + sel.frameNumber : 'Evidence',
-      '<div class="vx-surface" style="height:min(44vh,400px)">' + centreInner + '</div>'
-      + '<div style="padding:0 12px 12px">'
+      '<div class="vx-surface" data-fs="height:min(44vh,400px)">' + centreInner + '</div>'
+      + '<div data-fs="padding:0 12px 12px">'
       + '<div class="vx-tl">' + tlBand('Where they fall', s.events.length, strip
-        + '<div class="vx-tl-cursor" style="left:' + ((FV.frame / frames) * 100).toFixed(2) + '%"></div>', true)
+        + '<div class="vx-tl-cursor" data-fs="left:' + ((FV.frame / frames) * 100).toFixed(2) + '%"></div>', true)
       + '</div>'
       + '<div class="vx-tl-ruler"><span>frame 0</span>'
-      + '<span class="vx-lg"><i style="background:#fff"></i>one confirmed finding</span>'
+      + '<span class="vx-lg"><i data-fs="background:#fff"></i>one confirmed finding</span>'
       + '<span>frame ' + frames + '</span></div></div>',
       { accent: true, ico: 'events', flush: true,
         actions: sel ? '<button class="vx-btn vx-btn--sm" type="button" data-vx-seek="'
@@ -1890,7 +1890,7 @@
 
     var right = sel
       ? Panel('Event inspector', Rows([
-        ['Event id', '<span style="font-size:10px">' + esc(sel.eventId) + '</span>'],
+        ['Event id', '<span data-fs="font-size:10px">' + esc(sel.eventId) + '</span>'],
         ['Type', '<b>' + esc(sel.type) + '</b>'],
         ['State', Tag(sel.state, sel.state === 'CONFIRMED' ? 'measured' : 'withheld')],
         ['Frame · time', esc(sel.frameNumber) + ' · ' + n(sel.timestamp, 3) + ' s'],
@@ -1910,7 +1910,7 @@
       ]) + (sel.reason ? '<p class="vx-note">' + esc(sentence(sel.reason)) + '</p>' : ''),
         { ico: 'events', accent: true, tight: true, actions: Tag('EVIDENCE', 'derived') })
       : Panel('No event selected',
-        '<p class="vx-note" style="border:0;padding:0;margin:0">Choose a finding on the left, or a '
+        '<p class="vx-note" data-fs="border:0;padding:0;margin:0">Choose a finding on the left, or a '
         + 'mark on the timeline, to read the evidence the engine recorded for it.</p>',
         { ico: 'events', tight: true });
 
@@ -1937,7 +1937,7 @@
         + '<td>' + n(e.confidence, 2) + '</td>'
         + '<td>' + Tag(e.origin, e.origin === 'MEASURED' ? 'measured'
           : e.origin === 'PROPAGATED' ? 'propagated' : 'withheld') + '</td>'
-        + '<td style="white-space:normal;max-width:64ch">' + esc(e.reason || '—') + '</td>'
+        + '<td data-fs="white-space:normal;max-width:64ch">' + esc(e.reason || '—') + '</td>'
         + '<td><button class="vx-btn vx-btn--sm" data-vx-seek="' + esc(e.frameNumber) + '" type="button">seek</button></td></tr>';
     });
 
@@ -1973,7 +1973,7 @@
     }).join('');
 
     var stage = Panel('Tactical surface',
-      '<div class="vx-surface" style="height:min(62vh,560px)">'
+      '<div class="vx-surface" data-fs="height:min(62vh,560px)">'
       + Pitch('', { label: 'Pitch with no tactical result to draw', forceLines: true,
         style: 'max-height:100%;width:auto;max-width:100%' })
       + '<div class="vx-surface-over">'
@@ -2013,7 +2013,7 @@
     var s = FV.session, caps = s.summary.capabilities;
     if (!caps.heatmaps) {
       body(Panel('Occupancy',
-        '<div class="vx-surface" style="height:min(58vh,520px)">'
+        '<div class="vx-surface" data-fs="height:min(58vh,520px)">'
         + Pitch('', { label: 'Pitch with no calibrated occupancy', forceLines: true,
           style: 'max-height:100%;width:auto;max-width:100%' })
         + '<div class="vx-surface-over"><span class="vx-surface-t">OCCUPANCY</span>'
@@ -2062,11 +2062,11 @@
 
     if (!pool.length) {
       body('<div class="vx-2col--wide vx-2col">'
-        + Panel('Occupancy', '<div class="vx-surface" style="height:min(56vh,500px)">'
+        + Panel('Occupancy', '<div class="vx-surface" data-fs="height:min(56vh,500px)">'
           + Pitch('', { label: 'No calibrated position for this selection', forceLines: true,
             style: 'max-height:100%;width:auto;max-width:100%' })
           + '<div class="vx-surface-over"><span class="vx-surface-t">SELECTION</span>'
-          + '<span class="vx-surface-t2" style="font-size:19px">NO CALIBRATED POSITION</span></div></div>',
+          + '<span class="vx-surface-t2" data-fs="font-size:19px">NO CALIBRATED POSITION</span></div></div>',
           { accent: true, ico: 'heat', flush: true })
         + Panel('Selection', filters, { ico: 'config', tight: true }) + '</div>');
       return;
@@ -2077,10 +2077,10 @@
     for (var i = 0; i < g.grid.length; i++) if (g.grid[i]) occupied += 1;
 
     body('<div class="vx-2col--wide vx-2col">'
-      + Panel('Occupancy', '<div class="vx-surface" style="height:min(58vh,520px)">'
+      + Panel('Occupancy', '<div class="vx-surface" data-fs="height:min(58vh,520px)">'
         + Pitch(heatCells(g.grid, g.max), { label: 'Occupancy heatmap', forceLines: true,
           style: 'max-height:100%;width:auto;max-width:100%' }) + '</div>'
-        + '<p class="vx-note" style="margin:0 12px 10px">Built from ' + pool.length + ' calibrated '
+        + '<p class="vx-note" data-fs="margin:0 12px 10px">Built from ' + pool.length + ' calibrated '
         + 'positions counted into five-metre cells. Nothing is smoothed and nothing is interpolated '
         + 'between observations, so an empty cell means no calibrated position landed there — not '
         + 'low activity.</p>',
@@ -2109,14 +2109,14 @@
     if (!FV.timeline) { body(Empty('withheld', 'READING TIMELINE', 'One moment')); return; }
 
     var tl = FV.timeline, total = Math.max(1, tl.frames);
-    var cursor = '<div class="vx-tl-cursor" style="left:' + ((FV.frame / total) * 100).toFixed(3) + '%"></div>';
+    var cursor = '<div class="vx-tl-cursor" data-fs="left:' + ((FV.frame / total) * 100).toFixed(3) + '%"></div>';
 
     function band(label, kinds, cls) {
       var spans = tl.spans.filter(function (x) { return kinds.indexOf(x.kind) >= 0; });
       var inner = spans.map(function (x) {
         var kind = /VALID|OBSERVED/.test(x.kind) ? (/OBSERVED/.test(x.kind) ? 'obs' : 'valid')
           : /PROPAGATED/.test(x.kind) ? 'prop' : /GAP/.test(x.kind) ? 'gap' : 'none';
-        return '<div class="vx-tl-span vx-tl-span--' + kind + '" style="left:'
+        return '<div class="vx-tl-span vx-tl-span--' + kind + '" data-fs="left:'
           + ((x.fromFrame / total) * 100).toFixed(3) + '%;width:'
           + Math.max(0.2, (x.frames / total) * 100).toFixed(3) + '%" title="' + esc(words(x.kind))
           + ' · frames ' + x.fromFrame + '–' + x.toFrame + '"></div>';
@@ -2126,18 +2126,18 @@
     function marks(label, kind, cls) {
       var hits = tl.marks.filter(function (x) { return x.kind === kind; });
       var m = hits.map(function (x) {
-        return '<button class="vx-tl-mark vx-tl-mark--' + cls + '" style="left:'
+        return '<button class="vx-tl-mark vx-tl-mark--' + cls + '" data-fs="left:'
           + ((x.frame / total) * 100).toFixed(3) + '%" data-vx-seek="' + x.frame
           + '" data-vx-stay type="button" title="' + esc(x.label + (x.detail ? ' — ' + x.detail : ''))
           + '"><span class="vx-sr">' + esc(x.label) + ' at frame ' + x.frame + '</span></button>';
       }).join('');
-      return tlBand(label, hits.length, (m || '<span class="vx-lane-s" style="padding-left:4px">'
+      return tlBand(label, hits.length, (m || '<span class="vx-lane-s" data-fs="padding-left:4px">'
         + 'none in this session</span>') + cursor, true);
     }
 
     var sm = FV.session.summary;
     var sourceBand = tlBand('Video / source', sm.framesProcessed + ' frames',
-      '<div class="vx-tl-span vx-tl-span--src" style="left:0;width:100%" title="'
+      '<div class="vx-tl-span vx-tl-span--src" data-fs="left:0;width:100%" title="'
       + esc(sm.source.displayName) + '"></div>' + cursor);
     var unknownSpans = FV.session.ball.filter(function (b) { return b.state === 'UNKNOWN'; });
     var unknownBand = tlBand('Unknown', unknownSpans.length + ' frames',
@@ -2145,7 +2145,7 @@
         function () { return 'ball UNKNOWN'; }) + cursor);
 
     var legend = Object.keys(tl.legend).map(function (k) {
-      return ['<b>' + esc(words(k)) + '</b>', '<span style="font-size:10.5px;font-weight:500;'
+      return ['<b>' + esc(words(k)) + '</b>', '<span data-fs="font-size:10.5px;font-weight:500;'
         + 'color:var(--v-tx-3);text-align:left;display:block;max-width:64ch">'
         + esc(tl.legend[k]) + '</span>'];
     });
@@ -2163,11 +2163,11 @@
       + '</div>'
       + '<div class="vx-tl-ruler"><span>0 s</span>'
       + '<span class="vx-legend">'
-      + '<span class="vx-lg"><i style="background:var(--v-green)"></i>MEASURED</span>'
-      + '<span class="vx-lg"><i style="background:#cbd5e1"></i>OBSERVED</span>'
-      + '<span class="vx-lg"><i style="background:var(--v-amber)"></i>PROPAGATED</span>'
-      + '<span class="vx-lg"><i style="background:rgba(93,107,136,.6)"></i>NO RECORD</span>'
-      + '<span class="vx-lg"><i style="background:var(--v-violet)"></i>SHOT CUT</span>'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-green)"></i>MEASURED</span>'
+      + '<span class="vx-lg"><i data-fs="background:#cbd5e1"></i>OBSERVED</span>'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-amber)"></i>PROPAGATED</span>'
+      + '<span class="vx-lg"><i data-fs="background:rgba(93,107,136,.6)"></i>NO RECORD</span>'
+      + '<span class="vx-lg"><i data-fs="background:var(--v-violet)"></i>SHOT CUT</span>'
       + '</span><span>' + tl.durationSeconds + ' s</span></div>',
       { accent: true, ico: 'timeline' })
       + '<div class="vx-rowgap"></div>'
@@ -2203,7 +2203,7 @@
       var on = x.sessionRef === FV.sessionRef;
       return '<div class="vx-bay ' + (on ? 'vx-bay--on' : '') + '">'
         + '<div class="vx-bay-h"><span class="vx-bay-ico">' + ico('shot') + '</span>'
-        + '<div style="flex:1 1 auto;min-width:0">'
+        + '<div data-fs="flex:1 1 auto;min-width:0">'
         + '<div class="vx-bay-n" data-user-content>' + esc(x.sessionRef) + '</div>'
         + '<div class="vx-bay-t" data-user-content>' + esc(x.source.displayName) + ' · '
         + esc(x.source.width) + '×' + esc(x.source.height) + ' · ' + n(x.source.fps, 2) + ' fps</div>'
@@ -2217,9 +2217,9 @@
         + Rows([
           ['Events confirmed', esc(x.eventsConfirmed !== undefined ? x.eventsConfirmed
             : Object.keys(x.eventCounts || {}).reduce(function (a, k) { return a + x.eventCounts[k]; }, 0))],
-          ['Pipeline', '<span style="font-size:10px">' + esc(x.pipelineVersion || '—') + '</span>'],
+          ['Pipeline', '<span data-fs="font-size:10px">' + esc(x.pipelineVersion || '—') + '</span>'],
           ['Scope', x.clubId ? Tag(x.clubId, 'accent') : Tag('PLATFORM', 'withheld')],
-          ['Generated', '<span style="font-size:10.5px">'
+          ['Generated', '<span data-fs="font-size:10.5px">'
             + esc((x.generatedAt || '').replace('T', ' ').replace('Z', '')) + '</span>'],
         ])
         + '<button class="vx-btn' + (on ? ' is-on' : '') + '" type="button" data-vx-open-session="'
@@ -2228,7 +2228,7 @@
     }).join('');
 
     body(Panel('Processed sessions',
-      '<div class="vx-filters" style="margin-bottom:10px">'
+      '<div class="vx-filters" data-fs="margin-bottom:10px">'
       + '<input class="vx-input" data-vx-filter="session" placeholder="Search session…" value="'
       + esc(FV.filters.session) + '" aria-label="Search session">'
       + '<select class="vx-select" data-vx-filter="source" aria-label="Filter by source type">'
@@ -2265,7 +2265,7 @@
     var live = connected.map(function (c) {
       return '<div class="vx-bay vx-bay--on">'
         + '<div class="vx-bay-h"><span class="vx-bay-ico">' + ico('camera') + '</span>'
-        + '<div style="flex:1 1 auto;min-width:0"><div class="vx-bay-n" data-user-content>'
+        + '<div data-fs="flex:1 1 auto;min-width:0"><div class="vx-bay-n" data-user-content>'
         + esc(c.displayName) + '</div>'
         + '<div class="vx-bay-t">' + esc(words(c.sourceType)) + ' · session '
         + esc(c.sessionRef) + '</div></div>' + Chip('', 'READY') + '</div>'
@@ -2276,7 +2276,7 @@
     var slots = (FV.sources.slots || []).map(function (s) {
       return '<div class="vx-bay vx-bay--off">'
         + '<div class="vx-bay-h"><span class="vx-bay-ico">' + ico(SLOT_ICON[s.slot] || 'camera') + '</span>'
-        + '<div style="flex:1 1 auto;min-width:0"><div class="vx-bay-n">' + esc(s.label) + '</div>'
+        + '<div data-fs="flex:1 1 auto;min-width:0"><div class="vx-bay-n">' + esc(s.label) + '</div>'
         + '<div class="vx-bay-t">' + esc(words(s.intendedType)) + '</div></div>'
         + Chip('', 'NOT_IMPLEMENTED') + '</div>'
         + '<div class="vx-bay-w">Declared and empty. Waiting on '
@@ -2288,7 +2288,7 @@
         + '<td>' + (t.implemented ? Tag('IMPLEMENTED', 'measured') : Tag('NOT IMPLEMENTED', 'future')) + '</td>'
         + '<td>' + (t.waitingOn === 'NOTHING' ? '<span class="vx-none">—</span>'
           : Tag(words(t.waitingOn), 'future')) + '</td>'
-        + '<td style="white-space:normal;max-width:70ch">' + esc(t.describes) + '</td></tr>';
+        + '<td data-fs="white-space:normal;max-width:70ch">' + esc(t.describes) + '</td></tr>';
     });
 
     body(Panel('Sources in use', live
@@ -2336,21 +2336,21 @@
     }
 
     var faceplate = Panel(null,
-      '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">'
-      + '<span style="width:56px;height:56px;border-radius:12px;display:grid;place-items:center;'
+      '<div data-fs="display:flex;align-items:center;gap:16px;flex-wrap:wrap">'
+      + '<span data-fs="width:56px;height:56px;border-radius:12px;display:grid;place-items:center;'
       + 'background:linear-gradient(140deg,rgba(34,211,238,.22),rgba(139,92,246,.18));'
       + 'color:var(--v-cyan);border:1px solid rgba(34,211,238,.35)">'
       + '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"'
       + ' stroke-width="1.6">' + ICONS.device + '</svg></span>'
-      + '<div style="flex:1 1 260px;min-width:0">'
-      + '<div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--v-tx-3)">'
+      + '<div data-fs="flex:1 1 260px;min-width:0">'
+      + '<div data-fs="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--v-tx-3)">'
       + 'Familista Vision Hub · current mode</div>'
-      + '<div style="font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1">'
+      + '<div data-fs="font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1">'
       + esc(d.label) + '</div>'
-      + '<div style="font-size:11px;color:var(--v-tx-3);margin-top:3px">'
+      + '<div data-fs="font-size:11px;color:var(--v-tx-3);margin-top:3px">'
       + '<code>' + esc(d.deviceId) + '</code> · ' + esc(sentence(d.reason || 'the engine answered'))
       + '</div></div>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + Chip('', d.status)
+      + '<div data-fs="display:flex;gap:8px;flex-wrap:wrap">' + Chip('', d.status)
       + Tag(words(d.processingTarget), 'accent') + '</div></div>',
       { accent: true });
 
@@ -2448,7 +2448,7 @@
     var roleTiles = '<div class="vx-bays">' + providers.map(function (p) {
       return '<div class="vx-bay vx-bay--on">'
         + '<div class="vx-bay-h"><span class="vx-bay-ico">' + ico('models') + '</span>'
-        + '<div style="flex:1 1 auto;min-width:0"><div class="vx-bay-n">' + esc(words(p.role)) + '</div>'
+        + '<div data-fs="flex:1 1 auto;min-width:0"><div class="vx-bay-n">' + esc(words(p.role)) + '</div>'
         + '<div class="vx-bay-t">' + esc(p.provider) + '</div></div>' + Chip('', 'READY') + '</div>'
         + '<div class="vx-bay-w">' + esc((p.modelIds || []).join(', ')) + '</div>'
         + (p.fusesDetectionAndTracking ? Tag('FUSES DETECTION + TRACKING', 'accent') : '')
@@ -2459,12 +2459,12 @@
       return '<tr><td><b>' + esc(m.modelId) + '</b><span class="vx-td-sub">' + esc(m.name || '') + '</span></td>'
         + '<td>' + esc(words(m.task)) + '</td><td>' + esc(m.version || '—') + '</td>'
         + '<td>' + esc(m.framework || '—') + '</td>'
-        + '<td>' + (m.weights ? '<span style="font-size:10px">' + esc(m.weights) + '</span>'
+        + '<td>' + (m.weights ? '<span data-fs="font-size:10px">' + esc(m.weights) + '</span>'
           : '<span class="vx-none">—</span>') + '</td>'
-        + '<td>' + (m.checksumSha256 ? '<span style="font-size:10px">'
+        + '<td>' + (m.checksumSha256 ? '<span data-fs="font-size:10px">'
           + esc(String(m.checksumSha256).slice(0, 12)) + '…</span>'
           : '<span class="vx-none">—</span>') + '</td>'
-        + '<td style="white-space:normal;max-width:36ch"><span style="font-size:10.5px">sw '
+        + '<td data-fs="white-space:normal;max-width:36ch"><span data-fs="font-size:10.5px">sw '
         + esc(m.licenceSoftware || '—') + '<br>weights ' + esc(m.licenceWeights || '—')
         + '</span></td>'
         + '<td>' + Tag(m.commercialUse, m.commercialUse === 'VERIFIED' ? 'measured'
@@ -2506,7 +2506,7 @@
     var tiles = '<div class="vx-bays">' + REPORTS.map(function (r) {
       return '<div class="vx-bay">'
         + '<div class="vx-bay-h"><span class="vx-bay-ico">' + ico('reports') + '</span>'
-        + '<div style="flex:1 1 auto;min-width:0"><div class="vx-bay-n">' + esc(r[1]) + '</div>'
+        + '<div data-fs="flex:1 1 auto;min-width:0"><div class="vx-bay-n">' + esc(r[1]) + '</div>'
         + '<div class="vx-bay-t">' + esc(r[2].toUpperCase()) + '</div></div></div>'
         + '<div class="vx-bay-w">' + esc(r[3]) + '</div>'
         + '<button class="vx-btn" type="button" data-vx-export="' + esc(r[0]) + '">'
@@ -2518,9 +2518,9 @@
       + '<div class="vx-rowgap"></div>'
       + Panel('Provenance carried by every export', Rows([
         ['Session', '<b data-user-content>' + esc(sm.sessionRef) + '</b>'],
-        ['Session id', '<span style="font-size:10px">' + esc(sm.sessionId) + '</span>'],
+        ['Session id', '<span data-fs="font-size:10px">' + esc(sm.sessionId) + '</span>'],
         ['Source', esc(sm.source.displayName)],
-        ['Source hash', '<span style="font-size:10px">'
+        ['Source hash', '<span data-fs="font-size:10px">'
           + esc(String(sm.source.sha256 || '—').slice(0, 20)) + '…</span>'],
         ['Pipeline', esc(sm.pipelineVersion || '—')],
         ['Schema', esc(sm.schema || '—')],
@@ -2625,7 +2625,7 @@
       ? Panel(selNode.node, DETAIL[selNode.stage](),
         { accent: true, ico: 'node', tight: true, actions: Chip('', selNode.status) })
       : Panel('No node selected',
-        '<p class="vx-note" style="border:0;padding:0;margin:0">Choose a stage in the graph to read '
+        '<p class="vx-note" data-fs="border:0;padding:0;margin:0">Choose a stage in the graph to read '
         + 'its connection metadata — what it registers, what it carries, and what it deliberately '
         + 'does not.</p>', { ico: 'node', tight: true });
 
@@ -2640,10 +2640,10 @@
       : '';
 
     var events = FV.integrations.events.map(function (e) {
-      return '<tr><td><code style="font-size:10.5px;color:var(--v-tx)">' + esc(e.type) + '</code></td>'
+      return '<tr><td><code data-fs="font-size:10.5px;color:var(--v-tx)">' + esc(e.type) + '</code></td>'
         + '<td>v' + esc(e.schemaVersion) + '</td>'
         + '<td>' + (e.live ? Tag('LIVE VIEW', 'measured') : Tag('DURABLE ONLY', 'withheld')) + '</td>'
-        + '<td style="white-space:normal;max-width:70ch">' + esc(e.describes) + '</td></tr>';
+        + '<td data-fs="white-space:normal;max-width:70ch">' + esc(e.describes) + '</td></tr>';
     });
 
     body('<div class="vx-2col--wide vx-2col">'
@@ -2743,12 +2743,12 @@
     }).join('');
 
     body(Panel(null,
-      '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">'
-      + '<div style="flex:0 0 auto"><div style="font-size:10px;letter-spacing:.2em;'
+      '<div data-fs="display:flex;align-items:center;gap:20px;flex-wrap:wrap">'
+      + '<div data-fs="flex:0 0 auto"><div data-fs="font-size:10px;letter-spacing:.2em;'
       + 'text-transform:uppercase;color:var(--v-tx-3)">Physical metrics</div>'
-      + '<div style="font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.05">'
-      + '0 <small style="font-size:15px;font-weight:600;color:var(--v-tx-3)">of 6 ready</small></div></div>'
-      + '<p style="flex:1 1 340px;min-width:0;font-size:12px;color:var(--v-tx-2);line-height:1.6;margin:0">'
+      + '<div data-fs="font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.05">'
+      + '0 <small data-fs="font-size:15px;font-weight:600;color:var(--v-tx-3)">of 6 ready</small></div></div>'
+      + '<p data-fs="flex:1 1 340px;min-width:0;font-size:12px;color:var(--v-tx-2);line-height:1.6;margin:0">'
       + esc(sentence(reason)) + ' Nothing on this screen is withheld to be cautious: there is no '
       + 'validated figure to withhold.</p>'
       + Tag('NOT YET VALIDATED', 'future') + '</div>', { accent: true })
@@ -2886,7 +2886,7 @@
       })
       .catch(function (e) {
         openDrawer('Export failed', kind,
-          '<p class="vx-note" style="border:0;padding:0;margin:0">'
+          '<p class="vx-note" data-fs="border:0;padding:0;margin:0">'
           + esc(String((e && e.message) || e)) + '</p>');
       });
   }

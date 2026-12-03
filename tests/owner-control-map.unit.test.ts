@@ -728,7 +728,7 @@ describe('8 · the language switch in the top bar', () => {
   });
 
   it('marks the language in force with a hairline and a tint, never a filled block, and shows focus', () => {
-    expect(CSS).toMatch(/\.lang-switch-btn\[aria-pressed="true"\]\{\s*color: var\(--gold-400\); background: color-mix\(in srgb, var\(--gold-500\) 13%, transparent\);\s*box-shadow: inset 0 0 0 1px/);
+    expect(CSS).toMatch(/\.lang-switch-btn\[aria-pressed="true"\]\{\s*color: var\(--sel-ink\); background: color-mix\(in srgb, var\(--sel-a\) 13%, transparent\);\s*box-shadow: inset 0 0 0 1px/);
     expect(CSS).toContain('body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }');
     // On a tablet it takes the status chips' place, and only where it is shown.
     expect(CSS).toContain('body.club-theme .header-actions:has(> .lang-switch:not([hidden])) > .status-chip{ display: none !important; }');

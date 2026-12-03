@@ -680,9 +680,9 @@
     var roleRow = function (label, value, colour, how) {
       var pct = totalRoles ? Math.round((value / totalRoles) * 100) : 0;
       var w = totalRoles ? Math.max(2, Math.round((value / totalRoles) * 100)) : 0;
-      return '<div class="sy-legend-row" title="' + esc(how) + '"><i style="background:' + colour + '"></i>'
+      return '<div class="sy-legend-row" title="' + esc(how) + '"><i data-fs="background:' + colour + '"></i>'
         + '<span>' + esc(label) + '</span>'
-        + '<span class="sy-legend-bar"><b style="width:' + w + '%;background:' + colour + '"></b></span>'
+        + '<span class="sy-legend-bar"><b data-fs="width:' + w + '%;background:' + colour + '"></b></span>'
         + '<b>' + num(value) + (totalRoles ? ' (' + pct + '%)' : '') + '</b></div>';
     };
 
@@ -740,7 +740,7 @@
 
   function cardHtml(key, icon, title, sub, bg) {
     return '<button class="sy-card" type="button" data-sy-go="' + esc(key) + '">'
-      + '<span class="sy-card-ic" style="background:' + bg + '">' + icon + '</span>'
+      + '<span class="sy-card-ic" data-fs="background:' + bg + '">' + icon + '</span>'
       + '<b>' + esc(title) + '</b><span>' + esc(sub) + '</span>'
       + '<span class="sy-card-cta">Open →</span></button>';
   }
@@ -797,7 +797,7 @@
     return '<div class="sy-empty"><b>' + esc(title) + '</b><span>' + esc(detail || '') + '</span></div>';
   }
   function skeleton(h) {
-    return '<div class="sy-skel" style="height:' + (h || 140) + 'px"></div>';
+    return '<div class="sy-skel" data-fs="height:' + (h || 140) + 'px"></div>';
   }
 
   // ── module pages ──────────────────────────────────────────────────────────
@@ -814,7 +814,7 @@
         return '<tr><td><b>' + esc(c.label) + '</b></td>'
           + '<td><span class="sy-chip sy-chip--' + chip + '">' + esc(c.status.replace('_', ' ')) + '</span></td>'
           + '<td><span class="sy-chip sy-chip--' + c.risk.toLowerCase() + '">' + esc(c.risk) + '</span></td>'
-          + '<td>' + esc(c.note) + (c.endpoint ? ' <code style="opacity:.6">' + esc(c.endpoint) + '</code>' : '') + '</td></tr>';
+          + '<td>' + esc(c.note) + (c.endpoint ? ' <code data-fs="opacity:.6">' + esc(c.endpoint) + '</code>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div></section>';
   }
 
@@ -1002,7 +1002,7 @@
       var v = valueOf(r);
       var w = max ? Math.max(1, Math.round((v / max) * 100)) : 0;
       return '<div class="sy-bar-row"><span data-user-content>' + esc(labelOf(r)) + '</span>'
-        + '<span class="sy-bar"><i style="width:' + w + '%"></i></span>'
+        + '<span class="sy-bar"><i data-fs="width:' + w + '%"></i></span>'
         + '<b data-no-i18n>' + num(v) + '</b></div>';
     }).join('') + '</div>';
   }
@@ -1173,7 +1173,7 @@
         + SY.clubs.map(function (c) {
           return '<tr><td><b data-user-content>' + esc(c.name) + '</b>'
             + (c.pendingPresidentEmail
-              ? '<br><span style="opacity:.6" data-user-content>' + esc(c.pendingPresidentEmail) + '</span>' : '')
+              ? '<br><span data-fs="opacity:.6" data-user-content>' + esc(c.pendingPresidentEmail) + '</span>' : '')
             + '</td>'
             + '<td>' + lifecycleChip(c.lifecycle) + '</td>'
             + '<td>' + num(c.teams) + '</td><td>' + num(c.players) + '</td><td>' + num(c.activeMemberships) + '</td>'
@@ -1214,7 +1214,7 @@
               return '<span class="sy-chip sy-chip--sensitive">' + esc(m.role) + (m.teamId ? ' · team' : ' · club-wide') + '</span>';
             }).join(' ')
             : '<span class="sy-chip sy-chip--none">viewer — no membership</span>';
-          return '<tr><td><b data-user-content>' + esc(p.name) + '</b><br><span style="opacity:.6" data-user-content>'
+          return '<tr><td><b data-user-content>' + esc(p.name) + '</b><br><span data-fs="opacity:.6" data-user-content>'
             + esc(p.email) + '</span></td>'
             + '<td>' + esc(p.accountRole) + '</td><td>' + mem + '</td>'
             + '<td>' + esc(p.lastLoginAt ? String(p.lastLoginAt).slice(0, 10) : 'never') + '</td></tr>';
@@ -1243,7 +1243,7 @@
     return moduleHeader('agents') + agentsRoomLink()
       + '<section class="sy-panel"><div class="sy-panel-h"><h2>Global AI action kill switch</h2>'
       + '<span class="sy-chip sy-chip--critical">CRITICAL</span></div>'
-      + '<p style="margin:0 0 14px;font-size:12px;color:var(--sy-tx-2)">'
+      + '<p data-fs="margin:0 0 14px;font-size:12px;color:var(--sy-tx-2)">'
       + (ks.engaged
         ? '<span>Autonomous actions are stopped. Reading and recommending continue, and Familista is up.</span>'
           + (ks.reason ? '<span data-user-content> — ' + esc(ks.reason) + '</span>' : '')
@@ -1258,10 +1258,10 @@
       + '<section class="sy-panel"><div class="sy-panel-h"><h2>Agent work</h2><span>recorded jobs</span></div>'
       + (jobs
         ? '<div class="sy-legend">'
-          + '<div class="sy-legend-row"><i style="background:var(--sy-tx-3)"></i><span>Pending</span><b>' + num(jobs.pending) + '</b></div>'
-          + '<div class="sy-legend-row"><i style="background:var(--sy-accent)"></i><span>Running</span><b>' + num(jobs.running) + '</b></div>'
-          + '<div class="sy-legend-row"><i style="background:var(--sy-ok)"></i><span>Succeeded</span><b>' + num(jobs.succeeded) + '</b></div>'
-          + '<div class="sy-legend-row"><i style="background:var(--sy-danger)"></i><span>Failed</span><b>' + num(jobs.failed) + '</b></div>'
+          + '<div class="sy-legend-row"><i data-fs="background:var(--sy-tx-3)"></i><span>Pending</span><b>' + num(jobs.pending) + '</b></div>'
+          + '<div class="sy-legend-row"><i data-fs="background:var(--sy-accent)"></i><span>Running</span><b>' + num(jobs.running) + '</b></div>'
+          + '<div class="sy-legend-row"><i data-fs="background:var(--sy-ok)"></i><span>Succeeded</span><b>' + num(jobs.succeeded) + '</b></div>'
+          + '<div class="sy-legend-row"><i data-fs="background:var(--sy-danger)"></i><span>Failed</span><b>' + num(jobs.failed) + '</b></div>'
           + '</div>'
         : emptyState('No agent job history', i.unavailable || 'Nothing has run yet.'))
       + '</section>'
@@ -1332,7 +1332,7 @@
     return moduleHeader('lab')
       + '<section class="sy-panel"><div class="sy-panel-h"><h2>Private development</h2>'
       + '<span>' + esc((inn && inn.environment) || '') + '</span></div>'
-      + '<p style="margin:0;font-size:12.5px;color:var(--sy-tx-2);line-height:1.6">'
+      + '<p data-fs="margin:0;font-size:12.5px;color:var(--sy-tx-2);line-height:1.6">'
       + 'A feature is hidden until somebody targets it. A flag scoped to <b>LAB</b> does not exist in production — '
       + 'not for a president, not for staff, not for a normal user, and not for you. A flag scoped to '
       + '<b>OWNER_ONLY</b> in production reaches the platform owner and nobody else. There is no path where '

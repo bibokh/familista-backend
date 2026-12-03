@@ -1642,18 +1642,16 @@ function _isAnyFormEditing() { return isEditingUIActive(); }
    for markup entering the page and re-applies each element's own style
    attribute verbatim. It changes nothing about what the app renders; it only
    makes what it already rendered take effect. Where inline styles are allowed
-   the detection below finds them working and the observer is never installed.  */
+   the detection below finds them working and the observer is never installed.
+
+   Migration (docs/experience-upgrade/ROADMAP.md, W11): markup now carries its
+   declarations in data-fs="…" instead of style="…". A data attribute is not a
+   style attribute, so the browser reports no violation, and the declarations are
+   applied here through the CSSOM, exactly as the rescue applied them. When no
+   style="…" is left in the app's own markup (scripts/ui-quality-audit.js,
+   inlineStyleAttrs, may only fall), the raw-attribute rescue is removed and
+   style-src-attr is enforced for real.  */
 (function () {
-  function inlineStylesBlocked() {
-    try {
-      var probe = document.createElement('div');
-      probe.setAttribute('style', 'position:absolute;left:-9999px;width:7px');
-      document.body.appendChild(probe);
-      var w = getComputedStyle(probe).width;
-      probe.parentNode.removeChild(probe);
-      return w !== '7px';
-    } catch (e) { return false; }
-  }
   // Writing through the CSSOM rewrites the very style attribute the observer
   // below is watching, so every rescue schedules another one. That is harmless
   // only while the rewrite is a fixed point — and it is not: a declaration the
@@ -1662,11 +1660,8 @@ function _isAnyFormEditing() { return isEditingUIActive(); }
   // that never yield. Remembering what we last wrote breaks the cycle without
   // weakening the rescue: an element is skipped only until something other than
   // us changes its style.
-  var lastWritten = new WeakMap();
-  function reapply(el) {
-    var decl = el.getAttribute && el.getAttribute('style');
-    if (!decl) return;
-    if (lastWritten.get(el) === decl) return;
+  var lastWritten = new WeakMap(), rescueRaw = false;
+  function setDecls(el, decl) {
     decl.split(';').forEach(function (d) {
       var i = d.indexOf(':');
       if (i < 0) return;
@@ -1676,17 +1671,29 @@ function _isAnyFormEditing() { return isEditingUIActive(); }
       if (bang >= 0) el.style.setProperty(prop, val.slice(0, bang).trim(), 'important');
       else el.style.setProperty(prop, val);
     });
+  }
+  function reapply(el) {
+    if (!el.getAttribute) return;
+    var fs = el.getAttribute('data-fs');
+    if (fs) { el.removeAttribute('data-fs'); setDecls(el, fs); lastWritten.set(el, el.getAttribute('style')); }
+    if (!rescueRaw) return;
+    var decl = el.getAttribute('style');
+    if (!decl) return;
+    if (lastWritten.get(el) === decl) return;
+    setDecls(el, decl);
     lastWritten.set(el, el.getAttribute('style'));
   }
   function sweep(node) {
     if (!node || node.nodeType !== 1) return;
     reapply(node);
-    var kids = node.querySelectorAll ? node.querySelectorAll('[style]') : [];
+    var kids = node.querySelectorAll ? node.querySelectorAll(rescueRaw ? '[style],[data-fs]' : '[data-fs]') : [];
     for (var i = 0; i < kids.length; i++) reapply(kids[i]);
   }
   function start() {
     if (!document.body || !window.MutationObserver) return;
-    if (!inlineStylesBlocked()) return;          // nothing to rescue
+    // Production's policy always blocks style="…", and testing for it meant writing one (a violation of its own), so the
+    // raw rescue is simply on until the migration ends; data-fs is applied either way.
+    rescueRaw = true;
     sweep(document.body);
     new MutationObserver(function (recs) {
       for (var i = 0; i < recs.length; i++) {
@@ -1694,11 +1701,15 @@ function _isAnyFormEditing() { return isEditingUIActive(); }
         if (r.type === 'attributes') { reapply(r.target); continue; }
         for (var j = 0; j < r.addedNodes.length; j++) sweep(r.addedNodes[j]);
       }
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-fs', 'style'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
+// Migration shim (ROADMAP W11): page templates that still write style="…" have it carried as data-fs="…" at the one place
+// every eager page enters the document, so the boot render logs no violation; the rescue above applies it either way.
+// Escaped template data cannot contain a raw `"`, so only the templates' own attributes match.
+function _famInlineToData(html) { return String(html).replace(/(<[a-zA-Z][^<>]*?\s)style="/g, '$1data-fs="'); }
 (function () {
   function applyTheme() {
     try {
@@ -2049,7 +2060,7 @@ function buildWorkspaceSidebar() {
     .filter(function (n) { return !n.requires || _access(n.requires); })
     .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
   slot.innerHTML = items.map(function (n) {
-    var iconStyle = n.color ? ' style="color:' + n.color + '"' : '';
+    var iconStyle = n.color ? ' data-fs="color:' + n.color + '"' : '';
     // `i18nKey` is the label; `label` stays as the English fallback for a key
     // that has not been added yet, so a nav item is never blank.
     var key = n.i18nKey || '';
@@ -4029,7 +4040,7 @@ function _ensurePageMounted(page) {
   var container = document.getElementById('pages-container');
   if (!container) return false;
   var tmp = document.createElement('div');
-  tmp.innerHTML = html;
+  tmp.innerHTML = _famInlineToData(html);
   while (tmp.firstChild) container.appendChild(tmp.firstChild);
   return !!document.getElementById('pg-' + page);
 }
@@ -4046,7 +4057,7 @@ function renderAllPages() {
       try { html += fn(); } catch (_) {}
     }
   }
-  container.innerHTML = html;
+  container.innerHTML = _famInlineToData(html);
   // Every page shell was just rebuilt from its template, so nothing on screen
   // is drawn any more — including a page mounted lazily before this call, which
   // the next navTo re-mounts empty. Without forgetting the drawn versions,
@@ -8201,7 +8212,7 @@ function _sqTacRenderSides() {
   var r = document.getElementById('sqtac-right'); if (r) r.innerHTML = _sqTacRightPanel();
 }
 // Rebuild the whole board (used when the formation / XI actually changed → players differ).
-function _sqTacBoardRefresh() { var host = document.getElementById('sqtac-board-host'); if (host) host.innerHTML = _sqTacBoardHtml(); }
+function _sqTacBoardRefresh() { var host = document.getElementById('sqtac-board-host'); if (host) host.innerHTML = _famInlineToData(_sqTacBoardHtml()); }
 function sqTacFocus(cat, team) {
   if (!_SQ_TAC_CATMETA[cat]) return;
   if (team === 'opp') { SQ_TAC_FOCUS_OPP = { cat: cat, grp: null, val: null }; SQ_TAC_ACTIVE = 'opp'; _sqTacRenderSides(); _sqTacApply(true); return; }
@@ -10116,7 +10127,7 @@ function _sqFirstCtx() {
         // resolve to nothing and draw an empty pitch.
         if (_sqBoardStale() && typeof _sqBuildBoard === 'function') _sqBuildBoard();
         var tb = pg.querySelector('#sq-lineup-tbody');
-        if (tb) tb.innerHTML = _sqLineupRows(_sqFirstCtx());
+        if (tb) tb.innerHTML = _famInlineToData(_sqLineupRows(_sqFirstCtx()));
         var dash = pg.querySelector('#sq-lu-dash');
         if (dash) dash.innerHTML = _sqLuDash(_sqFirstCtx());
         // The formation board shows the same eleven players and was left
@@ -10839,7 +10850,7 @@ function _sqSimArrowSvg(arrows) {
   });
   return s;
 }
-function _sqSimZonesHtml(zones) { var stripe = 'background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.14) 0,rgba(255,255,255,.14) 1px,transparent 1px,transparent 7px);'; return (zones || []).map(function (z) { var x = Math.max(3, Math.min(97, z.x)), y = Math.max(4, Math.min(96, z.y)), w = Math.max(2, Math.min(97 - x, z.w)), h = Math.max(2, Math.min(96 - y, z.h)); return '<div class="sqsim-zone sqsim-zone--' + z.kind + '" style="left:' + x + '%;top:' + y + '%;width:' + w + '%;height:' + h + '%;' + stripe + '">' + (z.label ? '<span>' + _sqEsc(z.label) + '</span>' : '') + '</div>'; }).join(''); }
+function _sqSimZonesHtml(zones) { var stripe = 'background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.14) 0,rgba(255,255,255,.14) 1px,transparent 1px,transparent 7px);'; return (zones || []).map(function (z) { var x = Math.max(3, Math.min(97, z.x)), y = Math.max(4, Math.min(96, z.y)), w = Math.max(2, Math.min(97 - x, z.w)), h = Math.max(2, Math.min(96 - y, z.h)); return '<div class="sqsim-zone sqsim-zone--' + z.kind + '" data-fs="left:' + x + '%;top:' + y + '%;width:' + w + '%;height:' + h + '%;' + stripe + '">' + (z.label ? '<span>' + _sqEsc(z.label) + '</span>' : '') + '</div>'; }).join(''); }
 function _sqSimInfoHtml(sc, total) {
   var h = '<div class="sqsim-scno">Scene ' + sc.no + ' / ' + total + '</div><div class="sqsim-sctitle">' + _sqEsc(sc.title) + '</div><div class="sqsim-sctext">' + sc.text + '</div>';
   if (sc.bullets && sc.bullets.length) h += '<div class="sqsim-bullets">' + sc.bullets.map(function (b) { return '<div class="sqsim-bl sqsim-bl--' + (b.k || 'n') + '">' + _sqEsc(b.t) + '</div>'; }).join('') + '</div>';
@@ -11171,7 +11182,7 @@ function _sqSimIntelHtml() {
   var adv = _SQ_ADV.map(function (m) { return '<div class="sqcc-adv-c" data-role="adv" data-ak="' + m[0] + '"><span class="sqcc-adv-l">' + m[1] + '</span><span class="sqcc-adv-v" data-role="advv">—</span><span class="sqcc-adv-bar"><i data-role="advbar"></i></span></div>'; }).join('');
   return '<div class="sqcc-intel">'
     + '<div class="sqcc-intel-top">'
-    + '<div class="sqcc-gc"><div class="sqcc-gc-h">GAME CONTROL</div><div class="sqcc-gc-bar"><i class="sqcc-gc-my" data-role="gcmy" style="width:50%"></i><i class="sqcc-gc-op" data-role="gcop" style="width:50%"></i></div><div class="sqcc-gc-vals"><b class="sqcc-gc-vm" data-role="gcvm">50%</b><span data-role="gclab">EVEN</span><b class="sqcc-gc-vo" data-role="gcvo">50%</b></div></div>'
+    + '<div class="sqcc-gc"><div class="sqcc-gc-h">GAME CONTROL</div><div class="sqcc-gc-bar"><i class="sqcc-gc-my" data-role="gcmy" data-fs="width:50%"></i><i class="sqcc-gc-op" data-role="gcop" data-fs="width:50%"></i></div><div class="sqcc-gc-vals"><b class="sqcc-gc-vm" data-role="gcvm">50%</b><span data-role="gclab">EVEN</span><b class="sqcc-gc-vo" data-role="gcvo">50%</b></div></div>'
     + '<div class="sqcc-probs"><div class="sqcc-probs-h">TACTICAL PROBABILITIES</div><div class="sqcc-probs-row">' + chips + '</div></div>'
     + '</div>'
     + '<div class="sqcc-adv">' + adv + '</div>'
@@ -11540,7 +11551,7 @@ function _sqSimOAIPaint() {
   P('o-msgs', O.msgs.length ? O.msgs.map(function (e) { return '<li><b>' + e.min + '\'</b> ' + _sqEsc(e.txt) + '</li>'; }).join('') : '<li>No reactions yet.</li>');
   P('o-timeline', O.log.length ? O.log.map(function (e) { return '<li><b>' + e.min + '\'</b> ' + _sqEsc(e.txt) + '</li>'; }).join('') : '<li>Advance the simulation.</li>');
   var mo = O.momentum;
-  P('o-mom', '<div class="sqcc-omom-bar"><i class="sqcc-omom-my" style="width:' + mo + '%"></i><i class="sqcc-omom-op" style="width:' + (100 - mo) + '%"></i></div><div class="sqcc-omom-v"><b>Familista ' + mo + '%</b><span>' + (mo >= 55 ? 'we hold momentum' : mo <= 45 ? 'opponent holds momentum' : 'even battle') + '</span><b>Opponent ' + (100 - mo) + '%</b></div>');
+  P('o-mom', '<div class="sqcc-omom-bar"><i class="sqcc-omom-my" data-fs="width:' + mo + '%"></i><i class="sqcc-omom-op" data-fs="width:' + (100 - mo) + '%"></i></div><div class="sqcc-omom-v"><b>Familista ' + mo + '%</b><span>' + (mo >= 55 ? 'we hold momentum' : mo <= 45 ? 'opponent holds momentum' : 'even battle') + '</span><b>Opponent ' + (100 - mo) + '%</b></div>');
   var mods = [['chance', 'Chance'], ['control', 'Control'], ['counter', 'Counter'], ['press', 'Press'], ['compact', 'Compact'], ['tilt', 'Field tilt']];
   P('o-impact', mods.map(function (mk) { var v = Math.round(O.mod[mk[0]] || 0); var cls = mk[0] === 'counter' ? (v > 0 ? 'is-bad' : v < 0 ? 'is-good' : '') : (v > 0 ? 'is-good' : v < 0 ? 'is-bad' : ''); return '<span class="sqcc-oimp ' + cls + '">' + mk[1] + ' ' + (v > 0 ? '+' : '') + v + '</span>'; }).join(''));
   var hd = root.querySelector('[data-role="oai-min"]'); if (hd) hd.textContent = O.decisions + ' reactions · momentum ' + mo + '%';
@@ -11783,7 +11794,7 @@ function _sqSimPredPaint() {
   function cf(p) { return p >= 70 ? 'is-hi' : p >= 55 ? 'is-md' : p >= 45 ? 'is-lo' : 'is-exp'; }
   P('pr-live', D.live.map(function (l) { return '<li><span class="sqcc-pr-h">' + l.h + '</span> ' + _sqEsc(l.txt) + ' <em class="' + cf(l.conf) + '">' + l.conf + '%</em></li>'; }).join(''));
   P('pr-forecast', D.forecast.map(function (f) { return '<tr><td>' + f.label + '</td><td>' + (f.xg ? f.cur.toFixed(2) : f.cur + '%') + '</td><td class="' + (f.dir > 0 ? 'is-up' : f.dir < 0 ? 'is-down' : '') + '">' + (f.dir > 0 ? '↑' : f.dir < 0 ? '↓' : '→') + ' ' + (f.xg ? f.pred.toFixed(2) : f.pred + '%') + '</td><td class="' + cf(f.conf) + '">' + f.conf + '%</td></tr>'; }).join(''));
-  P('pr-events', D.events.slice(0, 6).map(function (e) { return '<div class="sqcc-pr-ev"><span>' + _sqEsc(e.t) + '</span><span class="sqcc-pr-bar"><i style="width:' + e.p + '%"></i></span><b class="' + cf(e.p) + '">' + e.p + '%</b></div>'; }).join(''));
+  P('pr-events', D.events.slice(0, 6).map(function (e) { return '<div class="sqcc-pr-ev"><span>' + _sqEsc(e.t) + '</span><span class="sqcc-pr-bar"><i data-fs="width:' + e.p + '%"></i></span><b class="' + cf(e.p) + '">' + e.p + '%</b></div>'; }).join(''));
   P('pr-danger', '<p><i>Now:</i> <b class="sqcc-pr-red">' + _sqEsc(D.curDanger) + '</b></p><p><i>Predicted:</i> <b class="sqcc-pr-red">' + _sqEsc(D.predDanger) + '</b> <em class="' + cf(D.dangerConf) + '">' + D.dangerConf + '%</em></p>');
   P('pr-oppo', '<p class="sqcc-pr-opp-t"><b>' + _sqEsc(D.oppo) + '</b></p><p>' + _sqEsc(D.oppoWhy) + '</p>');
   var s = D.score;
@@ -12036,7 +12047,7 @@ function _sqTcSimulation(my, op, ctx) {
   var myMent = ((C.tactics && C.tactics.mentality) || C.mentality) || 'Balanced', opMent = c.op.fw >= 2 ? 'Attacking' : (c.op.def >= 5 ? 'Defensive' : 'Balanced');
   function balLbl(v) { return v >= 80 ? 'GOOD' : v >= 60 ? 'AVERAGE' : 'RISK'; }
   function ini(n) { return (String(n || '').split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2) || 'FC').toUpperCase(); }
-  function ring(sd, v) { var col = sd === 'my' ? '#34d77a' : '#e85bd0'; return '<div class="sqcc-ring sqcc-ring--' + sd + '" style="background:conic-gradient(' + col + ' ' + (v * 3.6).toFixed(0) + 'deg,rgba(255,255,255,.07) 0)"><span class="sqcc-ring-in"><b>' + v + '%</b><i>' + balLbl(v) + '</i></span></div>'; }
+  function ring(sd, v) { var col = sd === 'my' ? '#34d77a' : '#e85bd0'; return '<div class="sqcc-ring sqcc-ring--' + sd + '" data-fs="background:conic-gradient(' + col + ' ' + (v * 3.6).toFixed(0) + 'deg,rgba(255,255,255,.07) 0)"><span class="sqcc-ring-in"><b>' + v + '%</b><i>' + balLbl(v) + '</i></span></div>'; }
   function panel(sd, name, bal, poss, thr, ment) {
     return '<aside class="sqcc-side sqcc-side--' + sd + '">'
       + '<div class="sqcc-sh">TEAM SHAPE</div><div class="sqcc-sname sqcc-sname--' + sd + '">' + _sqEsc(name) + '</div>'
@@ -12067,14 +12078,14 @@ function _sqTcSimulation(my, op, ctx) {
     + '</div>';
   var scenebar = '<div class="sqsim-scenebar" data-role="scenebar">' + _sqSim.scenes.map(function (s, i) { return '<i class="sqsim-seg' + (i === 0 ? ' is-on' : '') + '" title="' + _sqEsc(s.title) + '"></i>'; }).join('') + '</div>';
   var boot = '<div class="sqsim-boot" data-role="boot"><div class="sqsim-boot-in"><div class="sqsim-boot-hd">◈ TACTICAL INTELLIGENCE ENGINE</div><div class="sqsim-boot-lines">'
-    + '<p style="animation-delay:.05s">▸ Initializing tactical engine…</p>'
-    + '<p style="animation-delay:.40s">▸ Scanning formations <b>' + _sqEsc(M.my.f) + '</b> / <b>' + _sqEsc(M.opp.f) + '</b>…</p>'
-    + '<p style="animation-delay:.75s">▸ Modelling press &amp; cover shadows…</p>'
-    + '<p style="animation-delay:1.10s">▸ Searching weak side &amp; overloads…</p>'
-    + '<p style="animation-delay:1.45s">▸ Building passing network…</p>'
-    + '<p style="animation-delay:1.80s">▸ Generating live tactical model…</p>'
-    + '<p class="sqsim-boot-ok" style="animation-delay:2.10s">▸ Simulation ready</p></div>'
-    + (function () { var pv = _sqSimPreview(c); return '<div class="sqsim-preview" style="animation-delay:2.25s"><div class="sqsim-preview-h">◉ TACTICAL PREVIEW</div>'
+    + '<p data-fs="animation-delay:.05s">▸ Initializing tactical engine…</p>'
+    + '<p data-fs="animation-delay:.40s">▸ Scanning formations <b>' + _sqEsc(M.my.f) + '</b> / <b>' + _sqEsc(M.opp.f) + '</b>…</p>'
+    + '<p data-fs="animation-delay:.75s">▸ Modelling press &amp; cover shadows…</p>'
+    + '<p data-fs="animation-delay:1.10s">▸ Searching weak side &amp; overloads…</p>'
+    + '<p data-fs="animation-delay:1.45s">▸ Building passing network…</p>'
+    + '<p data-fs="animation-delay:1.80s">▸ Generating live tactical model…</p>'
+    + '<p class="sqsim-boot-ok" data-fs="animation-delay:2.10s">▸ Simulation ready</p></div>'
+    + (function () { var pv = _sqSimPreview(c); return '<div class="sqsim-preview" data-fs="animation-delay:2.25s"><div class="sqsim-preview-h">◉ TACTICAL PREVIEW</div>'
       + '<div class="sqsim-preview-row"><span>Edge</span><b>' + _sqEsc(pv.edge) + '</b></div>'
       + '<div class="sqsim-preview-row"><span>Key zone</span><b>' + _sqEsc(pv.keyZone) + '</b></div>'
       + '<div class="sqsim-preview-row"><span>Predicted xG</span><b>' + pv.predXg + '</b></div>'
@@ -12101,7 +12112,7 @@ function _sqTcSimulation(my, op, ctx) {
   var legend = '<div class="sqcc-legend"><span class="sqcc-lg sqcc-lg--my">' + _sqEsc(_sqCtxName(C)) + ' (' + _sqEsc(M.my.f) + ')</span><span class="sqcc-lg sqcc-lg--op">Opponent (' + _sqEsc(M.opp.f) + ')</span>'
     + '<span class="sqcc-lg2 sqcc-lg2--pass">Pass</span><span class="sqcc-lg2 sqcc-lg2--run">Movement</span><span class="sqcc-lg2 sqcc-lg2--press">Press</span><span class="sqcc-lg2 sqcc-lg2--def">Cover</span><span class="sqcc-lg2 sqcc-lg2--zone">Space</span></div>';
   var intel = _sqSimIntelHtml();
-  return '<div class="sqsim sqsim--holo sqcc" data-myf="' + _sqEsc(M.my.f) + '" data-oppf="' + _sqEsc(M.opp.f) + '" style="' + styleVars + '">'
+  return '<div class="sqsim sqsim--holo sqcc" data-myf="' + _sqEsc(M.my.f) + '" data-oppf="' + _sqEsc(M.opp.f) + '" data-fs="' + styleVars + '">'
     + top + '<div class="sqcc-body">' + panel('my', _sqCtxName(C), myBal, myPoss, myThr, myMent) + stage + panel('op', 'Opponent', opBal, opPoss, opThr, opMent) + '</div>'
     + intel + analysis + cards + legend + _sqSimBrainOverlayHtml() + _sqSimDOverlayHtml() + _sqSimOAIOverlayHtml() + _sqSimWIOverlayHtml() + _sqSimPredOverlayHtml() + _sqSimReportOverlayHtml() + '</div>';
 }
@@ -13631,7 +13642,7 @@ function _dePlay(id) {   // lazy (built only on Play): mp4 -> stream the pre-ren
   var useTL = demo && !!tl;
   var use3D = demo && !!tl && _DE_3D_ON && id === 'transition';   // genuine Babylon.js 3D prototype: Transition to Attack only
   frame.classList.add('is-playing');
-  frame.innerHTML = _dePlShell(d, ac, kind, useTL ? tl : null, use3D);
+  frame.innerHTML = _famInlineToData(_dePlShell(d, ac, kind, useTL ? tl : null, use3D));
   var root = frame.querySelector('.de-pl');
   if (use3D) { _deBuild3D(id, d, tl, ac, root, frame); return; }
   var api;
@@ -13687,7 +13698,10 @@ function _deLoad3D(cb) {
   (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok1) {
     if (!ok1) { flush(false); return; }
     inject('/vendor/babylonjs.loaders.min.js', function () {
-      inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
+      // the shared rendering standards the drill engine reads (FamTactical3D.standards); the drill still runs without them
+      _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function () {
+        inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
+      });
     });
   });
 }
@@ -13936,7 +13950,7 @@ function _deAddToSession(id) {
   _trnToast('New session for today — drill added');
 }
 function _deInner() { if (_DE_SEL) { for (var i = 0; i < DE_DRILLS.length; i++) if (DE_DRILLS[i].id === _DE_SEL) return _deDetail(DE_DRILLS[i]); _DE_SEL = null; } return _deIndex(); }
-function _deRender() { if (typeof document === 'undefined') return; _deStopActive(); var r = document.getElementById('de-root'); if (r) { r.innerHTML = _deInner(); r.scrollTop = 0; if (r.parentNode && r.parentNode.scrollTo) try { r.parentNode.scrollTo(0, 0); } catch (e) {} } }
+function _deRender() { if (typeof document === 'undefined') return; _deStopActive(); var r = document.getElementById('de-root'); if (r) { r.innerHTML = _famInlineToData(_deInner()); r.scrollTop = 0; if (r.parentNode && r.parentNode.scrollTo) try { r.parentNode.scrollTo(0, 0); } catch (e) {} } }
 function _deBind() {
   if (_deBound || typeof document === 'undefined' || !document.addEventListener) return; _deBound = true;
   document.addEventListener('click', function (e) {
@@ -16283,7 +16297,7 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; var d = _trnEl('trn-desk'); if (d) d.innerHTML = _trnDeskInner(); }
+function _trnDeskRender() { if (typeof document === 'undefined') return; var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }
 function _trnToolbar() {
   var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
@@ -52054,7 +52068,7 @@ function renderAcademyHTML() {
 }
 function renderAcademyPage() {
   var el = document.getElementById('ac-portal-slot'); if (!el) return;
-  el.innerHTML = _acPortal();
+  el.innerHTML = _famInlineToData(_acPortal());
   // Asked once, and repainted when it lands. A card drawn before the answer
   // arrives uses the local rule and is corrected in place.
   if (_TA.state === 'idle' || _TA.state === 'failed') { try { _taLoad(); } catch (_) {} }
