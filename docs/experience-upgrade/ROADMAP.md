@@ -148,10 +148,25 @@ component a tower (height = the room's link rank, colour = its health state; no-
 as empty plots, proven relationships as roads; a picked tower opens the existing inspector; the stage survives
 repaints. Verified on the compiled app: 54 towers for 54 components, picking opens the inspector, 0 CSP violations.
 
+Done: **AI Agents Operations Room → Registry in 3D**, a fourth view on the same one district engine (no second engine):
+each registered domain a plot, each agent a tower. Height is the number of tools its manifest grants — every agent in
+the registry today declares the same autonomy ceiling (Approve) and the same lifecycle (Running), so height drawn from
+either would say nothing; colour is the declared lifecycle, read from the room's stylesheet swatches (`--fam-*`
+tokens), never from the script. An agent the filters leave out stays in place, faint; a filter updates the one engine;
+a picked tower opens the room's own manifest inspector, and Escape returns focus to the stage; no road is drawn
+because the registry declares no agent-to-agent relationship. Verified on the compiled app at 1440 × 900 (English)
+and 390 × 844 (Arabic, RTL): 16 towers for 16 agents, picking opens the manifest, 0 CSP violations, 0 page errors,
+no sideways overflow.
+
+The shared district engine (`public/infrastructure-city/city-3d.js`) now takes a room's own label, palette and tower
+height, frames the whole city on any stage (on a portrait phone it turns so the long side runs into the screen; the
+distance is computed from the field of view and tilt), and draws an unlit grid table and smoked-glass plots instead of
+a lit ground (the sun's broad specular on a rough surface read as a grey sheet), with tower footprints, distance fog
+scaled to the framing distance, and glow on roofs at the high tier only.
+
 Blocked: **Architecture View** is not built — its proposal (`docs/ARCHITECTURE_VIEW_PROPOSAL.md`) records the Owner's
 decision that Phase 1 needs separate authorisation. Building it is a new evidence pipeline and graph, not an upgrade of
-an existing room, so it waits for that authorisation. Pending: Vision Control Plane, AI Agents Operations Room, Cyber
-Defense, Data Vault, System.
+an existing room, so it waits for that authorisation. Pending: Vision Control Plane, Cyber Defense, Data Vault, System.
 
 ### W6 · Match Centre — partial
 
@@ -249,12 +264,20 @@ simulation's existing inline `style=""` markup in `app.js`. The stage and Babylo
 
 ## 9 · Deployment status
 
-- #182 (W1, W2): approved by the Owner for merge and deployment on 2026-12-02; merges when CI is green, deploys through
-  the `deploy` workflow after CI on `main`. Its first CI run failed four Design Studio timing checks because the proof
-  harness had been switched to forced SwiftShader; reverted (opt-in `PROOF_SWIFTSHADER=1`), CI re-running.
-- #182 merged as `c8e1156` on 2026-12-03 (squash); production deploy runs from CI on `main`.
-- #183 (W5, W10, W11, W12, W13): CI running.
-- W6, W14: next branch, after #183.
+Each merge to `main` deploys through the `deploy` workflow after CI on `main`. "Verified" below means: every changed
+public file served by production is byte-identical (SHA-256) to the merged commit, the production CSP header is
+unchanged, and a browser on the production site mounts the 3D stage with 0 CSP violations and 0 page errors.
+
+| PR | Scope | Merged | Production |
+| --- | --- | --- | --- |
+| #182 | W1, W2 | `c8e1156`, 2026-12-03 | verified |
+| #183 | W5, W10, W11, W12, W13 | `3cb8f43`, 2026-12-03 | verified (login page CSP violations ≈ 160 → 0) |
+| #184 | W6, W14 | `30fba4f`, 2026-12-03 | verified (seven changed files match; CSP header unchanged) |
+| #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | deploy running |
+| next | W7 (AI Agents Operations Room 3D; district engine framing and look) | — | — |
+
+The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:
+the next authorised restore drill must confirm it independently.
 
 ## 10 · Known limitations
 

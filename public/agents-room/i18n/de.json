@@ -484,5 +484,10 @@
   "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Prüft einen Entwurf gegen die Druckregeln seiner Vorlage: Druckbereich, Sicherheitszone, Schriftgröße, Bildauflösung.",
   "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Ordnet die Kleidungsstücke einer Kollektion den Materialien und Druckverfahren des Katalogs und dem Angebot geprüfter Lieferanten zu. Kontaktiert keinen Lieferanten.",
   "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Schätzt die Kosten einer Kollektion aus ihrer Bestellliste und den hinterlegten Preisen, und wo sie günstiger sein könnte. Unverbindlich; bestellt nichts.",
-  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Fasst die Design-Aktivität des Vereins aus erfassten Ereignissen und eigenen Einträgen zusammen, und was noch aussteht."
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Fasst die Design-Aktivität des Vereins aus erfassten Ereignissen und eigenen Einträgen zusammen, und was noch aussteht.",
+  "Registry in 3D": "Register in 3D",
+  "Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.": "Höhe: wie viele Werkzeuge jedes Manifest gewährt. Farbe: der erklärte Lebenszyklus, keine Live-Aktivität.",
+  "The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.": "Das Agentenregister in 3D: jeder Bereich ein Grundstück, jeder Agent ein Turm. Ziehen zum Drehen, scrollen zum Zoomen, einen Turm wählen, um sein Manifest zu öffnen.",
+  "From the registry the server reads; nothing here is live activity": "Aus dem Register, das der Server liest; nichts hier ist Live-Aktivität",
+  "3D is not available on this device; the registry map shows the same agents.": "3D ist auf diesem Gerät nicht verfügbar; die Registerkarte zeigt dieselben Agenten."
 }

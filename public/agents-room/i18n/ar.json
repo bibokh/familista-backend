@@ -484,5 +484,10 @@
   "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "يتحقق من التصميم وفق قواعد الطباعة في قالبه: منطقة الطباعة، والمنطقة الآمنة، وحجم الكتابة، ودقة الصور.",
   "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "يطابق قطع المجموعة مع مواد الكتالوج وطرق الطباعة ومع ما يصنعه المورّدون المُتحقَّق منهم. لا يتواصل مع أي مورّد.",
   "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "يقدّر تكلفة المجموعة من ورقة الطلب والأسعار المُهيّأة، وأين يمكن خفضها. غير ملزم؛ ولا يطلب شيئًا.",
-  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "يلخّص نشاط التصميم في النادي من الأحداث المُسجَّلة وسجلاته الخاصة، وما ينتظر."
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "يلخّص نشاط التصميم في النادي من الأحداث المُسجَّلة وسجلاته الخاصة، وما ينتظر.",
+  "Registry in 3D": "السجل ثلاثي الأبعاد",
+  "Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.": "الارتفاع: عدد الأدوات التي يمنحها كل بيان. اللون: دورة حياته المعلنة، وليس نشاطًا مباشرًا.",
+  "The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.": "سجل الوكلاء ثلاثي الأبعاد: كل مجال قطعة أرض، وكل وكيل برج. اسحب للتدوير، ومرّر للتكبير، واختر برجًا لفتح بيانه.",
+  "From the registry the server reads; nothing here is live activity": "من السجل الذي يقرؤه الخادم؛ لا شيء هنا نشاط مباشر",
+  "3D is not available on this device; the registry map shows the same agents.": "العرض ثلاثي الأبعاد غير متاح على هذا الجهاز؛ تعرض خريطة السجل الوكلاء أنفسهم."
 }

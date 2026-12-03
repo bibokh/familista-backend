@@ -484,5 +484,10 @@
   "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Valide un design au regard des règles d’impression de son modèle : zone imprimable, zone de sécurité, taille du lettrage, résolution des images.",
   "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Associe les vêtements d’une collection aux matières et méthodes d’impression du catalogue et à ce que fabriquent les fournisseurs vérifiés. Ne contacte aucun fournisseur.",
   "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Estime le coût d’une collection à partir de sa feuille de commande et des prix configurés, et où il pourrait baisser. Sans engagement ; ne commande rien.",
-  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Résume l’activité de design du club à partir des événements enregistrés et de ses propres enregistrements, et ce qui est en attente."
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Résume l’activité de design du club à partir des événements enregistrés et de ses propres enregistrements, et ce qui est en attente.",
+  "Registry in 3D": "Registre en 3D",
+  "Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.": "Hauteur : le nombre d’outils que chaque manifeste accorde. Couleur : son cycle de vie déclaré, pas une activité en direct.",
+  "The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.": "Le registre des agents en 3D : chaque domaine une parcelle, chaque agent une tour. Faites glisser pour pivoter, faites défiler pour zoomer, sélectionnez une tour pour ouvrir son manifeste.",
+  "From the registry the server reads; nothing here is live activity": "Issu du registre que lit le serveur ; rien ici n’est une activité en direct",
+  "3D is not available on this device; the registry map shows the same agents.": "La 3D n’est pas disponible sur cet appareil ; la carte du registre montre les mêmes agents."
 }
