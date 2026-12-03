@@ -164,9 +164,10 @@ distance is computed from the field of view and tilt), and draws an unlit grid t
 a lit ground (the sun's broad specular on a rough surface read as a grey sheet), with tower footprints, distance fog
 scaled to the framing distance, and glow on roofs at the high tier only.
 
-Blocked: **Architecture View** is not built — its proposal (`docs/ARCHITECTURE_VIEW_PROPOSAL.md`) records the Owner's
-decision that Phase 1 needs separate authorisation. Building it is a new evidence pipeline and graph, not an upgrade of
-an existing room, so it waits for that authorisation. Pending: Vision Control Plane, Cyber Defense, Data Vault, System.
+In progress: **Architecture View** Phase 1 — the Owner authorised it on 2026-12-03 as part of this campaign (a separate,
+global Owner-only workspace, composed from the existing manifests and registries, distinct from Infrastructure City and
+the Owner Control Map; `docs/ARCHITECTURE_VIEW_PROPOSAL.md`). Pending: Vision Control Plane, Cyber Defense, Data Vault,
+System.
 
 ### W6 · Match Centre — partial
 
@@ -273,7 +274,7 @@ unchanged, and a browser on the production site mounts the 3D stage with 0 CSP v
 | #182 | W1, W2 | `c8e1156`, 2026-12-03 | verified |
 | #183 | W5, W10, W11, W12, W13 | `3cb8f43`, 2026-12-03 | verified (login page CSP violations ≈ 160 → 0) |
 | #184 | W6, W14 | `30fba4f`, 2026-12-03 | verified (seven changed files match; CSP header unchanged) |
-| #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | deploy running |
+| #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | verified (eight changed files match; CSP header unchanged; 3D stage mounts, 0 CSP violations) |
 | next | W7 (AI Agents Operations Room 3D; district engine framing and look) | — | — |
 
 The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:
