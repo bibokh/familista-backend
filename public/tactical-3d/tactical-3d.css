@@ -1,0 +1,114 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   Familista — Tactical 3D Stage: the layer and its controls.
+   Shared by every surface that mounts public/tactical-3d/tactical-3d.js. Like the
+   platform dialog (ui/fam-dialog.css) it reads the official design-system variables
+   of public/app.css (--card, --bd-2, --tx, --radius, …) and declares no colour of its
+   own; the Design Core namespace stays with the rooms admitted to it
+   (tools/tokens/scripts/verify.mjs).
+
+   Layout contract (CLAUDE.md, "Nothing may move that the reader did not move"):
+   the layer is absolutely positioned over its host and never changes the host's
+   size; it appears and leaves on opacity only.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* The host's 2D board stays in the DOM (it is the fallback and keeps its own measurements);
+   while 3D is on, the layers the host marks data-t3d-2d are hidden, not removed. */
+[data-t3d="on"] [data-t3d-2d] { visibility: hidden; }
+
+.t3d {
+  position: absolute; inset: 0; z-index: 3;
+  border-radius: inherit; overflow: hidden;
+  background: var(--bg);
+  animation: t3d-in 0.28s ease-out both;
+}
+@keyframes t3d-in { from { opacity: 0; } to { opacity: 1; } }
+
+.t3d-canvas {
+  display: block; width: 100%; height: 100%;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+  cursor: grab;
+}
+.t3d-canvas:active { cursor: grabbing; }
+.t3d-canvas:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+
+/* Glass captions and chips, drawn like the Training surfaces: gradient glass, blurred backdrop, hairline. */
+.t3d-model, .t3d-hint, .t3d-chip, .t3d-status {
+  position: absolute; pointer-events: none;
+  background: color-mix(in srgb, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--bd-2);
+  border-radius: var(--radius);
+  color: var(--tx-2);
+  font: 500 11px/1.35 var(--font);
+}
+.t3d-model { inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 8px; letter-spacing: 0.02em; }
+/* The host's scene bar sits along the bottom edge, so captions keep clear of it. */
+.t3d-hint { inset-block-end: 22px; inset-inline-end: 8px; padding: 4px 8px; }
+.t3d-chip {
+  inset-block-end: 22px; inset-inline-start: 8px;
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  color: var(--tx);
+}
+.t3d-chip[hidden], .t3d-status[hidden] { display: none; }
+.t3d-chip-n { font-weight: 700; font-variant-numeric: tabular-nums; }
+.t3d-chip-s { color: var(--tx-2); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; }
+.t3d-status {
+  inset-block-start: 50%; inset-inline-start: 50%; transform: translate(-50%, -50%);
+  padding: 10px 14px; color: var(--tx);
+}
+/* A host's one-line status (loading, fallback) under its dock. */
+.t3d-note {
+  position: absolute; z-index: 6; inset-block-start: 48px; inset-inline-end: 8px; max-width: min(360px, 70%);
+  padding: 6px 10px; background: color-mix(in srgb, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--bd-2); border-radius: var(--radius);
+  color: var(--tx); font: 500 11px/1.35 var(--font);
+}
+.t3d-note[hidden] { display: none; }
+.t3d-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Controls: a host renders .t3d-dock (its 2D / 3D switch); the stage adds camera presets into it. ── */
+.t3d-dock {
+  position: absolute; z-index: 6;
+  inset-block-start: 8px; inset-inline-end: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.t3d-seg {
+  display: inline-flex; padding: 2px; gap: 2px;
+  background: color-mix(in srgb, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--bd-2);
+  border-radius: var(--radius);
+}
+.t3d-seg[hidden] { display: none; }
+.t3d-btn {
+  min-width: 32px; min-height: 28px; padding: 0 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--tx-2);
+  border: 1px solid transparent; border-radius: calc(var(--radius) - 2px);
+  font: 600 11px/1 var(--font); letter-spacing: 0.03em;
+  cursor: pointer; transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.t3d-btn:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 6%, transparent); }
+.t3d-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.t3d-btn[aria-pressed="true"] {
+  color: var(--tx);
+  border-color: color-mix(in srgb, var(--purple) 70%, transparent);
+  background: color-mix(in srgb, var(--purple) 24%, transparent);
+}
+.t3d-btn[disabled] { opacity: 0.45; cursor: default; }
+/* The dock belongs to the pitch, which is data and never mirrored; its words still read in their own direction. */
+.t3d-btn, .t3d-note, .t3d-model, .t3d-hint, .t3d-chip-s { unicode-bidi: plaintext; }
+.t3d-btn svg { width: 16px; height: 16px; }
+
+@media (max-width: 640px) {
+  .t3d-hint { display: none; }
+  .t3d-cams .t3d-btn--text { padding: 0 6px; }
+}
+@media (pointer: coarse) {
+  .t3d-btn { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t3d { animation: none; }
+  .t3d-btn { transition: none; }
+}

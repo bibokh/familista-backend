@@ -1,0 +1,178 @@
+// The Tactical 3D Stage (public/tactical-3d/) — what can be pinned without a GPU.
+//
+// The browser half (rendering, input, picking, context loss, dispose) is P36,
+// tools/components/tactical-3d-proof.cjs. This half pins the geometry every view
+// depends on, the honesty rules (nothing drawn that the caller did not give), the
+// rendering standards table, and the contract with the Squad simulation that hosts it.
+
+import fs from 'fs';
+import path from 'path';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const T3D = require('../public/tactical-3d/tactical-3d.js');
+const P = T3D._pure;
+const ROOT = path.join(__dirname, '..');
+const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const ENGINE = read('public/tactical-3d/tactical-3d.js');
+const CSS = read('public/tactical-3d/tactical-3d.css');
+const APP = read('public/app.js');
+
+describe('board units map onto a 105 × 68 m pitch', () => {
+  it('puts the corners and the centre spot where a pitch has them', () => {
+    expect(P.toWorld(0, 0)).toEqual({ x: -52.5, z: 34 });
+    expect(P.toWorld(100, 100)).toEqual({ x: 52.5, z: -34 });
+    expect(P.toWorld(50, 50)).toEqual({ x: 0, z: 0 });
+  });
+  it('keeps a stray coordinate on the pitch rather than off into the stands', () => {
+    expect(P.toWorld(140, -20)).toEqual({ x: 52.5, z: 34 });
+  });
+});
+
+describe('arrows', () => {
+  it('a straight arrow is its two ends', () => {
+    expect(P.arrowPoints({ x1: 10, y1: 50, x2: 60, y2: 50, c: false }, 12)).toHaveLength(2);
+  });
+  it('a curved arrow starts and ends exactly where it was asked to, and bows off the straight line', () => {
+    const a = { x1: 10, y1: 50, x2: 60, y2: 50, c: true };
+    const pts = P.arrowPoints(a, 12);
+    const s = P.toWorld(10, 50), e = P.toWorld(60, 50);
+    expect(pts[0].x).toBeCloseTo(s.x); expect(pts[0].z).toBeCloseTo(s.z);
+    expect(pts[pts.length - 1].x).toBeCloseTo(e.x); expect(pts[pts.length - 1].z).toBeCloseTo(e.z);
+    expect(Math.max(...pts.map((p: { z: number }) => Math.abs(p.z)))).toBeGreaterThan(1);
+  });
+});
+
+describe('honesty: an invalid board draws nothing rather than a guess', () => {
+  it('drops players without finite coordinates or a known side', () => {
+    const b = P.sanitizeBoard({ players: [{ x: 'NaN', y: 1, side: 'home' }, { x: 5, y: 5, side: 'referee' }, { x: 5, y: 5, side: 'away', num: 9 }] });
+    expect(b.players).toEqual([{ x: 5, y: 5, side: 'away', num: '9', role: '', name: '', hl: false }]);
+  });
+  it('drops zones with no area and arrows with missing ends, and has no ball unless one is given', () => {
+    const b = P.sanitizeBoard({ zones: [{ x: 1, y: 1, w: 0, h: 4 }], arrows: [{ x1: 1, y1: 2 }], ball: { x: 'a', y: 2 } });
+    expect(b.zones).toEqual([]); expect(b.arrows).toEqual([]); expect(b.ball).toBeNull();
+  });
+  it('treats an unknown arrow or zone type as a neutral one, never as an alarming colour', () => {
+    const b = P.sanitizeBoard({ arrows: [{ x1: 1, y1: 1, x2: 2, y2: 2, t: 'made-up' }], zones: [{ x: 1, y: 1, w: 2, h: 2, kind: 'made-up' }] });
+    expect(b.arrows[0].t).toBe('line'); expect(b.zones[0].kind).toBe('weak');
+  });
+  it('accepts null without throwing', () => {
+    expect(P.sanitizeBoard(null)).toEqual({ players: [], arrows: [], zones: [], ball: null });
+  });
+});
+
+describe('the shape network links each player to the nearest team-mates', () => {
+  it('links two each without duplicates', () => {
+    const pts = [{ x: 0, z: 0 }, { x: 1, z: 0 }, { x: 10, z: 0 }, { x: 11, z: 0 }];
+    const links = P.nearestLinks(pts, 1);
+    expect(links).toEqual(expect.arrayContaining([[0, 1], [2, 3]]));
+    expect(new Set(links.map((l: number[]) => l.join(':'))).size).toBe(links.length);
+  });
+});
+
+describe('rendering standards', () => {
+  it('has a low, a medium and a high tier, each costing no less than the one below it', () => {
+    const Q = T3D.QUALITY;
+    expect(Object.keys(Q)).toEqual(['low', 'medium', 'high']);
+    expect(Q.low.tex).toBeLessThan(Q.medium.tex); expect(Q.medium.tex).toBeLessThan(Q.high.tex);
+    expect(Q.low.shadowMap).toBe(0); expect(Q.low.glow).toBe(false); expect(Q.low.stands).toBe(false);
+    expect(Q.low.maxDpr).toBeLessThanOrEqual(Q.medium.maxDpr); expect(Q.medium.maxDpr).toBeLessThanOrEqual(Q.high.maxDpr);
+  });
+  it('chooses a tier from what the device reports, and a saving-data or weak device gets the low one', () => {
+    expect(P.chooseQuality({ cores: 8, memory: 8 })).toBe('high');
+    expect(P.chooseQuality({ cores: 8, memory: 8, coarse: true })).toBe('medium');
+    expect(P.chooseQuality({ cores: 2, memory: 8 })).toBe('low');
+    expect(P.chooseQuality({ cores: 8, memory: 8, saveData: true })).toBe('low');
+    expect(P.chooseQuality({})).toBe('medium');
+  });
+  it('adaptive resolution renders fewer pixels below the frame budget, more above it, and holds between', () => {
+    expect(P.nextScale(20, 1, 0.5, 2.5)).toBe(1.25);
+    expect(P.nextScale(60, 1, 0.5, 2.5)).toBe(0.875);
+    expect(P.nextScale(52, 1, 0.5, 2.5)).toBe(1);
+    expect(P.nextScale(20, 2.5, 0.5, 2.5)).toBe(2.5);
+    expect(P.nextScale(60, 0.5, 0.5, 2.5)).toBe(0.5);
+    expect(P.nextScale(NaN, 1, 0.5, 2.5)).toBe(1);
+  });
+  it('fits the whole pitch: a narrow (phone) viewport puts the camera further back than a wide one', () => {
+    expect(P.fitRadius(0.6, 1)).toBeGreaterThan(P.fitRadius(1.8, 1));
+  });
+  it('draws arrows and zones in the 2D board’s own colours, so both views read alike', () => {
+    const appCss = read('public/app.css');
+    expect(appCss).toMatch(/\.sqsim-zone--press\{[^}]*rgba\(248,113,113/);
+    expect(P.ZONE_RGB.press).toEqual([248, 113, 113]);
+    expect(P.ARROW_RGB.pass).toEqual([56, 189, 248]);
+    expect(APP).toMatch(/\['pass', '#38bdf8'\]/);
+  });
+});
+
+describe('the engine owns the resilience every caller would otherwise re-solve', () => {
+  it('handles context loss and restore, and redraws what it drew into textures', () => {
+    expect(ENGINE).toMatch(/onContextLostObservable\.add/);
+    expect(ENGINE).toMatch(/onContextRestoredObservable\.add\(function \(\) \{[^}]*drawPitch\(\)/);
+  });
+  it('renders on demand, and keeps rendering until shaders have compiled', () => {
+    expect(ENGINE).toMatch(/if \(!\(dirty \|\| busy \|\| inertial\(\) \|\| now < activeUntil\)\)/);
+    expect(ENGINE).toMatch(/if \(!warm\) \{ if \(scene\.isReady\(\)\)/);
+  });
+  it('honours reduced motion', () => {
+    expect(ENGINE).toMatch(/prefers-reduced-motion: reduce/);
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.t3d \{ animation: none; \}/);
+  });
+  it('returns null (the caller keeps its 2D board) when WebGL or Babylon is missing', () => {
+    expect(ENGINE).toMatch(/if \(!host \|\| !B \|\| !supported\(\)\) return null;/);
+  });
+});
+
+describe('the layer never moves what the reader did not move', () => {
+  it('is absolutely positioned over its host and appears on opacity alone', () => {
+    expect(CSS).toMatch(/\.t3d \{[^}]*position: absolute; inset: 0;/);
+    expect(CSS).toMatch(/@keyframes t3d-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/);
+  });
+  it('hides the host’s 2D layers instead of removing them, so the fallback keeps its measurements', () => {
+    expect(CSS).toMatch(/\[data-t3d="on"\] \[data-t3d-2d\] \{ visibility: hidden; \}/);
+  });
+  it('mirrors its captions with logical properties and gives its controls 44 px targets on touch', () => {
+    expect(CSS).not.toMatch(/\.t3d[^{]*\{[^}]*\b(left|right):/);
+    expect(CSS).toMatch(/@media \(pointer: coarse\) \{\s*\.t3d-btn \{ min-width: 44px; min-height: 44px; \}/);
+  });
+  it('takes its colours from app.css’s official variables, as the platform dialog does: no literals, no Design Core namespace', () => {
+    const code = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(code).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    expect(code).not.toMatch(/--fam-/);
+    for (const v of ['--card', '--bd-2', '--tx', '--tx-2', '--radius', '--font']) expect(code).toContain('var(' + v + ')');
+  });
+});
+
+describe('the Squad simulation hosts the stage', () => {
+  const SIM = APP.slice(APP.indexOf('// ── Tactical 3D Stage on the simulation board'), APP.indexOf('function sqSimReplay()'));
+  it('feeds it the scene the 2D board enters, from the formation model, and says the positions are a model', () => {
+    expect(APP).toMatch(/_sq3dSync\(!!instant\);\n\}\nfunction _sqSimInit/);
+    expect(SIM).toMatch(/provenance: 'Formation model — not tracking data'/);
+    expect(SIM).toMatch(/M\.my\.players\.concat\(M\.opp\.players\)/);
+  });
+  it('disposes it whenever the board is torn down', () => {
+    expect(APP).toMatch(/function _sqSimStop\(\) \{[^\n]*_sq3dDispose\(\); \}/);
+  });
+  it('marks the 2D board and wires every control through the delegated action handler', () => {
+    expect(APP).toMatch(/<div class="sqsim-cam" data-role="cam" data-t3d-2d>/);
+    for (const a of ['sqSim3d', 'sqSim3dCam', 'sqSim3dFull']) {
+      expect(SIM).toMatch(new RegExp('data-action="' + a + '"'));
+      expect(APP).toMatch(new RegExp("case '" + a + "':"));
+    }
+  });
+  it('loads Babylon once, shared with the drill engine', () => {
+    expect(APP).toMatch(/\(window\.BABYLON \? function \(f\) \{ f\(true\); \} : function \(f\) \{ _famScript\('\/vendor\/babylon\.js', f\); \}\)/);
+    expect((APP.match(/'\/vendor\/babylon\.js'/g) || []).length).toBe(2);
+  });
+  it('names its controls by what they show (WCAG 2.5.3) and keeps state in aria-pressed', () => {
+    expect(SIM).toMatch(/data-mode="2d" aria-pressed="true" title="2D board">2D<\/button>/);
+    expect(SIM).toMatch(/aria-label="Reset view" title="Reset view"/);
+  });
+});
+
+describe('nothing runs on a disposed stage', () => {
+  it('stops the frame as soon as a finished camera move disposes the stage (the 2D hand-back)', () => {
+    expect(ENGINE).toMatch(/fin\(\); if \(disposed\) return false; \}/);
+    expect(ENGINE).toMatch(/busy = step\(now\);\s*if \(disposed\) return;/);
+    expect(ENGINE).toMatch(/if \(net && net\.isDisposed\(\)\) net = null;/);
+  });
+});
