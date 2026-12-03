@@ -484,5 +484,10 @@
   "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Valida un diseño según las reglas de impresión de su plantilla: área imprimible, zona de seguridad, tamaño de la rotulación, resolución de las imágenes.",
   "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Relaciona las prendas de una colección con los materiales y métodos de impresión del catálogo y con lo que fabrican los proveedores verificados. No contacta con ningún proveedor.",
   "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Estima el coste de una colección a partir de su hoja de pedido y los precios configurados, y dónde podría costar menos. No vinculante; no pide nada.",
-  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Resume la actividad de diseño del club a partir de los eventos registrados y de sus propios registros, y lo que está pendiente."
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Resume la actividad de diseño del club a partir de los eventos registrados y de sus propios registros, y lo que está pendiente.",
+  "Registry in 3D": "Registro en 3D",
+  "Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.": "Altura: cuántas herramientas concede cada manifiesto. Color: su ciclo de vida declarado, no actividad en vivo.",
+  "The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.": "El registro de agentes en 3D: cada dominio una parcela, cada agente una torre. Arrastra para orbitar, desplázate para hacer zoom, selecciona una torre para abrir su manifiesto.",
+  "From the registry the server reads; nothing here is live activity": "Del registro que lee el servidor; nada aquí es actividad en vivo",
+  "3D is not available on this device; the registry map shows the same agents.": "3D no está disponible en este dispositivo; el mapa del registro muestra los mismos agentes."
 }

@@ -615,7 +615,7 @@
         + ' aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="ar-view" tabindex="' + (on ? '0' : '-1') + '">' + esc(T(text)) + '</button>';
     };
     return '<div class="ar-toolbar"><div class="ar-tabs" role="tablist" aria-label="' + esc(T('Views')) + '">'
-      + tab('map', 'Registry map') + tab('catalogue', 'Catalogue') + tab('workflows', 'LAB workflows') + '</div>'
+      + tab('map', 'Registry map') + tab('ops3d', 'Registry in 3D') + tab('catalogue', 'Catalogue') + tab('workflows', 'LAB workflows') + '</div>'
       + '<div class="ar-filters' + (AR.view === 'workflows' ? ' is-idle' : '') + '"' + (AR.view === 'workflows' ? ' aria-hidden="true"' : '') + '>'
       + '<label class="ar-field ar-field--q"><span class="ar-sr">' + esc(T('Search agents')) + '</span>'
       + '<input class="ar-input" id="ar-q" type="search" autocomplete="off" spellcheck="false" value="' + esc(AR.q) + '" placeholder="' + esc(T('Search agents, ids, domains…')) + '"></label>'
@@ -774,6 +774,86 @@
     return '<div class="ar-map-wrap">' + mapSvg() + '</div>'
       + '<p class="ar-caption" id="ar-caption" aria-live="polite">' + esc(T('Choose an agent to inspect its manifest.')) + '</p>'
       + legendHtml() + domainListHtml();
+  }
+
+  // ── the registry in 3D (docs/experience-upgrade/ROADMAP.md, W7) ──────────
+  //
+  // The registry the map draws, handed to the owner rooms' one district engine
+  // (public/infrastructure-city/city-3d.js): a domain is a plot, an agent a tower
+  // on it. A tower's height is how many tools its manifest grants, its colour
+  // the lifecycle it declares (every agent today declares the same autonomy
+  // ceiling, so height would say nothing if it drew that), read
+  // from this stylesheet's swatches so the tokens stay the authority. An agent
+  // the filters leave out stays in place, faint. No road is drawn: the registry
+  // declares no relationship between agents. Without WebGL the map says the same.
+
+  var AR3D = { api: null, token: 0 };
+  /** Three units of plinth and two per granted tool; a summary without a count stands as the plinth alone. */
+  function ops3dHeight(a) { var n = typeof a.tools === 'number' ? a.tools : Array.isArray(a.tools) ? a.tools.length : 0; return 3 + Math.min(12, Math.max(0, n)) * 2; }
+  var AR3D_KINDS = ['domain', 'lc-running', 'lc-lab', 'lc-draft', 'lc-retired', 'lc-unknown', 'dim', 'unknown'];
+
+  function ops3dHtml() {
+    if (!agents().length) {
+      return emptyState('The registry describes no agent', T('An agent appears here once its manifest is added to the registry in a reviewed pull request.'));
+    }
+    return '<div class="ar3d-slot"></div>'
+      + '<p class="ar-caption" id="ar-caption" aria-live="polite">' + esc(T('Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.')) + '</p>'
+      + legend3dHtml() + domainListHtml();
+  }
+  function legend3dHtml() {
+    var items = lifecycles().map(function (lc) {
+      return '<li class="ar-legend-i"><i class="ar3d-key ar3d-sw--lc-' + lifecycleKind(lc) + '" aria-hidden="true"></i><span>' + esc(label(LIFECYCLE_LABEL, lc)) + '</span>'
+        + '<span class="ar-legend-n">' + esc(num(tally('byLifecycle', lc))) + '</span></li>';
+    }).join('');
+    return '<div class="ar-legend"><ul class="ar-legend-l" aria-label="' + esc(T('Lifecycle, as each manifest declares it')) + '">' + items + '</ul></div>';
+  }
+  function ops3dData() {
+    return {
+      districts: domains().map(function (dom) {
+        return { id: dom, name: label(DOMAIN_LABEL, dom), kind: tally('byDomain', dom) > 0 ? 'domain' : 'unknown', futures: [],
+          comps: agents().filter(function (a) { return a.domain === dom; }).map(function (a) {
+            return { id: a.id, name: T(a.title), kind: matches(a) ? 'lc-' + lifecycleKind(a.lifecycle) : 'dim', h: ops3dHeight(a) };
+          }) };
+      }),
+      roads: []
+    };
+  }
+  /** Each kind's colour as the stylesheet resolves it, a translucent one laid over the stage's own background. */
+  function ops3dPalette(holder) {
+    var out = {}, bg = [5, 8, 18];
+    AR3D_KINDS.forEach(function (k) {
+      var sw = document.createElement('i'); sw.className = 'ar3d-sw ar3d-sw--' + k; sw.setAttribute('aria-hidden', 'true'); holder.appendChild(sw);
+      var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?/.exec(window.getComputedStyle(sw).color || '');
+      holder.removeChild(sw);
+      if (!m) return;
+      var a = m[4] == null ? 1 : /%$/.test(m[4]) ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      out[k] = [1, 2, 3].map(function (i, j) { return Math.round(parseFloat(m[i]) * a + bg[j] * (1 - a)); });
+    });
+    return out;
+  }
+  function ops3dDispose() { AR3D.token++; if (AR3D.api) { try { AR3D.api.dispose(); } catch (_) { /* already gone */ } AR3D.api = null; } }
+  function ops3dPlace(host, keep) {
+    var slot = host.querySelector('.ar3d-slot');
+    if (!slot || AR.view !== 'ops3d' || !agents().length) { ops3dDispose(); return; }
+    var holder = keep || document.createElement('div'); holder.className = 'ar3d-host';
+    slot.parentNode.replaceChild(holder, slot);
+    if (AR3D.api && !AR3D.api.isDisposed() && holder.contains(AR3D.api.element)) { AR3D.api.setCity(ops3dData()); AR3D.api.select(AR.open); return; }
+    ops3dDispose();
+    var tok = AR3D.token;
+    function go(ok) {
+      if (tok !== AR3D.token || !document.body.contains(holder)) return;
+      var api = ok && window.FamCity3D ? window.FamCity3D.mount(holder, {
+        city: ops3dData(), palette: ops3dPalette(holder),
+        label: T('The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.'),
+        provenance: T('From the registry the server reads; nothing here is live activity'),
+        onPick: function (id) { if (summaryOf(id)) openAgent(host, id, holder.querySelector('canvas')); }
+      }) : null;
+      if (!api) { holder.innerHTML = '<p class="ar3d-none">' + esc(T('3D is not available on this device; the registry map shows the same agents.')) + '</p>'; return; }
+      AR3D.api = api; holder.__ar3d = api; api.select(AR.open);
+    }
+    var load = window._famLoad3DStage, script = window._famScript;
+    if (typeof load !== 'function' || typeof script !== 'function') { go(false); return; }
+    load(function (ok) { if (!ok) { go(false); return; } if (window.FamCity3D) { go(true); return; } script('/infrastructure-city/city-3d.js', function (ok2) { go(ok2); }); });
   }
 
   // ── the catalogue ─────────────────────────────────────────────────────────
@@ -1448,6 +1528,7 @@
     }
     if (!AR.data) return '<div class="ar-skel-map" role="status" aria-label="' + esc(T('Reading the registry…')) + '"></div>';
     if (AR.view === 'workflows') return workflowsHtml();
+    if (AR.view === 'ops3d') return ops3dHtml();
     return AR.view === 'catalogue' ? catalogueHtml() : mapViewHtml();
   }
 
@@ -1462,6 +1543,7 @@
       + '<aside class="ar-side" id="ar-side" tabindex="0" aria-label="' + esc(T('Governance')) + '">' + sideHtml() + '</aside></div>'
       + '<div class="ar-scrim' + (AR.open ? ' is-open' : '') + '" data-ar-close></div>'
       + '<aside class="ar-insp" id="ar-insp" aria-hidden="true" inert></aside></div>';
+    ops3dPlace(host, null);
   }
 
   /** A filter or a view changed: only the view and the count are replaced, so the search box keeps its focus and caret. */
@@ -1469,7 +1551,10 @@
     var view = host.querySelector('#ar-view');
     if (!view) return paint(host);
     var y = keepScroll ? view.scrollTop : 0;
+    var keep3d = view.querySelector ? view.querySelector('.ar3d-host') : null;   // the 3D registry survives a filter change
+    if (keep3d) keep3d.parentNode.removeChild(keep3d);
     view.innerHTML = viewHtml();
+    ops3dPlace(host, keep3d);
     view.setAttribute('aria-labelledby', 'ar-tab-' + AR.view);
     view.scrollTop = y;
     var count = host.querySelector('#ar-count');
@@ -1553,6 +1638,7 @@
   function markOpen(host) {
     var els = host.querySelectorAll('.ar-node, .ar-row');
     for (var i = 0; i < els.length; i++) els[i].classList.toggle('is-open', els[i].getAttribute('data-ar-agent') === AR.open);
+    if (AR3D.api && !AR3D.api.isDisposed()) AR3D.api.select(AR.open);
   }
   function focusables(box) {
     return Array.prototype.filter.call(box.querySelectorAll('button, [href], input, select, [tabindex]:not([tabindex="-1"])'), function (el) { return !el.disabled; });
@@ -1762,7 +1848,7 @@
       }
       var tab = t.closest('[data-ar-view]');
       if (tab && /^(ArrowRight|ArrowLeft|Home|End)$/.test(ev.key)) {
-        var order = ['map', 'catalogue', 'workflows'];
+        var order = ['map', 'ops3d', 'catalogue', 'workflows'];
         var rtl = AR_DIR === 'rtl';
         var at2 = order.indexOf(AR.view);
         var step = ev.key === 'ArrowRight' ? (rtl ? -1 : 1) : ev.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
@@ -1808,6 +1894,7 @@
   window.teardownFamilistaAgentsRoom = function () {
     // No stream or timer of its own. The inspector, filters and language menu are
     // dropped so the room opens clean next time; the read registry is kept.
+    ops3dDispose();
     AR.open = null; AR.opener = null; AR.view = 'map';
     AR.run = null; AR.task = null; AR.traceAll = true;
     AR.q = ''; AR.scope = 'all'; AR.domain = 'all'; AR.lifecycle = 'all';
