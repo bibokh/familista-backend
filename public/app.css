@@ -1932,7 +1932,8 @@ body.fos-neural-theme .topbar{
 }
 body.fos-neural-theme .card,
 body.fos-neural-theme .modal{
-  background: var(--fos-glass) !important;
+  /* readable glass (identity, W10): the reference's panels are near-opaque navy; at 55 % a busy page read through */
+  background: color-mix(in srgb, var(--bg-surface, var(--card)) 94%, transparent) !important;
   border: 1px solid var(--fos-glass-bd) !important;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
