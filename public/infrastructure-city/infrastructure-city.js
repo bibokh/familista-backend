@@ -704,7 +704,7 @@
   }
 
   function viewSwitchHtml() {
-    var views = [['city', 'City View'], ['map', 'Map View'], ['topology', 'Topology'], ['table', 'Table']];
+    var views = [['city', 'City View'], ['city3d', '3D City'], ['map', 'Map View'], ['topology', 'Topology'], ['table', 'Table']];
     return '<div class="ic-views">' + views.map(function (v) {
       return '<button class="ic-viewbtn' + (IC.view === v[0] ? ' is-on' : '') + '"'
         + ' type="button" data-ic-view="' + v[0] + '">' + esc(T(v[1])) + '</button>';
@@ -719,7 +719,8 @@
     if (IC.manifest.state === 'NOT_GENERATED') return notGeneratedHtml();
 
     var m = IC.manifest;
-    var body = IC.view === 'map' ? mapHtml()
+    var body = IC.view === 'city3d' ? '<div class="icx3d-slot"></div>'
+      : IC.view === 'map' ? mapHtml()
       : IC.view === 'topology' ? topologyHtml()
         : IC.view === 'table' ? tableHtml()
           : cityHtml();
@@ -1191,12 +1192,14 @@
     if (!host) return;
     host.setAttribute('dir', IC_DIR);
     host.setAttribute('lang', IC_LANG);
+    city3dDispose();   // a full paint replaces everything, the 3D city included
     host.innerHTML = '<div class="ic-shell">'
       + railHtml()
       + '<main class="ic-main">' + topHtml()
       + '<div class="ic-body" id="ic-body">' + contentHtml() + '</div></main>'
       + '</div>' + inspectorHtml();
     try { icTranslate(host); } catch (_) {}
+    city3dPlace(host, host.querySelector('#ic-body'), null);
     scheduleRoads(host);
     watchPlan(host);
   }
@@ -1205,7 +1208,9 @@
   function repaintBody(host) {
     var body = host.querySelector('#ic-body');
     if (!body) return paint(host);
+    var keep3d = body.querySelector('.icx3d-host'); if (keep3d) keep3d.parentNode.removeChild(keep3d);   // the 3D city survives a repaint
     body.innerHTML = contentHtml();
+    city3dPlace(host, body, keep3d);
     try { icTranslate(body); } catch (_) {}
 
     var old = host.querySelector('.ic-insp');
@@ -1223,6 +1228,46 @@
     host.__icPlanObserver = null;
     scheduleRoads(host);
     watchPlan(host);
+  }
+
+  // ── 3D CITY (docs/experience-upgrade/ROADMAP.md, W7) ─────────────────────────
+  // The same manifest the City, Map and Topology views draw, handed to public/infrastructure-city/city-3d.js: districts
+  // in the map's order, each component's live state and link rank, future plots, and the proven relationships as roads.
+  var IC3D = { api: null, token: 0 };
+  function city3dData() {
+    var order = ['frontend', 'realtime', 'backend', 'security', 'fabric', 'vault', 'database', 'cache', 'storage', 'ai',
+      'integrations', 'monitoring', 'cicd', 'testing', 'i18n', 'config', 'language', 'core'];
+    var known = {}; IC.manifest.districts.forEach(function (d) { known[d.id] = d; });
+    var ids = order.filter(function (id) { return known[id]; }).concat(IC.manifest.districts.map(function (d) { return d.id; }).filter(function (id) { return order.indexOf(id) < 0; }));
+    return {
+      districts: ids.map(function (id) {
+        return { id: id, name: known[id].name, kind: stateKind(districtState(id)),
+          comps: componentsIn(id).map(function (c) { return { id: c.id, name: c.name, kind: stateKind(componentState(c)), rank: towerRank(linkCount(c.id)) }; }),
+          futures: futureIn(id).map(function (f) { return { name: f.name }; }) };
+      }),
+      roads: (IC.manifest.relationships || []).map(function (e) { return { from: e.from, to: e.to }; })
+    };
+  }
+  function city3dDispose() { IC3D.token++; if (IC3D.api) { try { IC3D.api.dispose(); } catch (_) {} IC3D.api = null; } }
+  function city3dPlace(host, body, keep) {
+    var slot = body.querySelector('.icx3d-slot');
+    if (!slot || IC.view !== 'city3d' || !IC.manifest || !IC.manifest.districts) { if (keep) city3dDispose(); return; }
+    var holder = keep || document.createElement('div'); holder.className = 'icx3d-host';
+    slot.parentNode.replaceChild(holder, slot);
+    if (IC3D.api && !IC3D.api.isDisposed() && holder.contains(IC3D.api.element)) { IC3D.api.setCity(city3dData()); IC3D.api.select(IC.inspect); return; }
+    city3dDispose();
+    var tok = IC3D.token;
+    function go(ok) {
+      if (tok !== IC3D.token || !document.body.contains(holder)) return;
+      var api = ok && window.FamCity3D ? window.FamCity3D.mount(holder, { city: city3dData(), provenance: T('Built from the repository manifest; state from the live health stream'),
+        onPick: function (id) { IC.inspect = id; repaintBody(host); } }) : null;
+      if (!api) { holder.innerHTML = '<div class="ic-empty-inline">' + esc(T('3D is not available on this device; the City View shows the same components.')) + '</div>'; return; }
+      IC3D.api = api; holder.__icx3d = api; api.select(IC.inspect);
+      try { icTranslate(holder); } catch (_) {}
+    }
+    var load = window._famLoad3DStage, script = window._famScript;
+    if (typeof load !== 'function' || typeof script !== 'function') { go(false); return; }
+    load(function (ok) { if (!ok) { go(false); return; } if (window.FamCity3D) { go(true); return; } script('/infrastructure-city/city-3d.js', function (ok2) { go(ok2); }); });
   }
 
   /** The two places outside the body that carry live state. */

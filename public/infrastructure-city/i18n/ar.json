@@ -248,5 +248,9 @@
   "No ESLint configuration exists in the repository.": "لا يوجد إعداد ESLint في المستودع.",
   "jest.config.ts sets collectCoverage: false.": "يضبط jest.config.ts القيمة collectCoverage: false.",
   "Reserved integration point. Not implemented.": "نقطة تكامل محجوزة. غير مُنفَّذة.",
-  "Infrastructure City language": "لغة مدينة البنية التحتية"
+  "Infrastructure City language": "لغة مدينة البنية التحتية",
+  "3D City": "المدينة ثلاثية الأبعاد",
+  "Built from the repository manifest; state from the live health stream": "مبنية من بيان المستودع؛ والحالة من بثّ الصحة المباشر",
+  "3D is not available on this device; the City View shows the same components.": "العرض ثلاثي الأبعاد غير متاح على هذا الجهاز؛ عرض المدينة يُظهر المكوّنات نفسها.",
+  "3D city of the platform’s registered components. Drag to orbit, scroll to zoom, select a tower to inspect it.": "مدينة ثلاثية الأبعاد لمكوّنات المنصّة المسجّلة. اسحب للتدوير، ومرّر للتكبير، واختر برجًا لفحصه."
 }
