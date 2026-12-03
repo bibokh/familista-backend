@@ -10,6 +10,9 @@
  *                   prefers-reduced-motion rule of their own (the Design Core duration tokens already go to 0ms,
  *                   so a stylesheet that animates only with those is covered).
  *   outlineNone     `outline: none` / `outline: 0` declarations, which remove a focus ring unless replaced.
+ *   inlineHandlers  onclick="…" / oninput / onchange / onsubmit attributes in the markup the app writes. Production's
+ *                   CSP (script-src 'self') refuses every one, so the control does nothing; markup uses data-call="fn"
+ *                   (app.js, W14) instead. It stays at 0.
  *   inlineStyleAttrs  style="…" attributes in the markup the app writes (public/**.js and .html, not vendored or built
  *                   code). Production's CSP (style-src 'self') blocks every one and logs a violation; app.js rescues them
  *                   through the CSSOM. Markup carries data-fs="…" instead, applied the same way without a violation. When
@@ -117,12 +120,23 @@ function inlineStyleAttrs() {
   return { total, byFile };
 }
 
+function inlineHandlers() {
+  const files = walk(path.join(ROOT, 'public'), /\.(js|html)$/).filter((f) => !/^public\/(vendor|app)\//.test(f.split(path.sep).join('/')));
+  const byFile = {};
+  let total = 0;
+  for (const f of files) {
+    const n = (fs.readFileSync(path.join(ROOT, f), 'utf8').match(/\bon(click|dblclick|input|change|submit|keydown|keyup|keypress|focus|blur|mouseover|mouseout|mouseenter|mouseleave|load|error)="/g) || []).length;
+    if (n) { byFile[f] = n; total += n; }
+  }
+  return { total, byFile };
+}
+
 function audit() {
-  return { nativeDialogs: nativeDialogs(), reducedMotion: reducedMotion(), outlineNone: outlineNone(), inlineStyleAttrs: inlineStyleAttrs() };
+  return { nativeDialogs: nativeDialogs(), reducedMotion: reducedMotion(), outlineNone: outlineNone(), inlineStyleAttrs: inlineStyleAttrs(), inlineHandlers: inlineHandlers() };
 }
 
 /** The figures the ratchet holds: each may fall, none may rise. */
-const figures = (a) => ({ nativeDialogs: a.nativeDialogs.total, reducedMotionMissing: a.reducedMotion.missingCount, outlineNone: a.outlineNone.total, inlineStyleAttrs: a.inlineStyleAttrs.total });
+const figures = (a) => ({ nativeDialogs: a.nativeDialogs.total, reducedMotionMissing: a.reducedMotion.missingCount, outlineNone: a.outlineNone.total, inlineStyleAttrs: a.inlineStyleAttrs.total, inlineHandlers: a.inlineHandlers.total });
 
 if (require.main === module) {
   const a = audit();

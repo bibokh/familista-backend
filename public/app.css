@@ -19099,3 +19099,6 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
 
 /* Page transitions (ROADMAP W13): every page enters with the 200 ms fade-and-rise above; under reduced motion it simply appears. */
 @media (prefers-reduced-motion: reduce){ .page{ animation:none; } }
+
+/* Transfers targets: the hover tint was an inline onmouseover (refused by the CSP); it is a stylesheet rule now (W14). */
+.ti-target-row:hover{ background:var(--surface-2); }
