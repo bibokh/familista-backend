@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "اسحب للتدوير · اسحب بالزر الأيمن للتحريك · مرّر للتكبير",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "اسحب للتدوير · إصبعان للتحريك أو قرّب الإصبعين للتكبير",
   "Restoring the \u0000D pitch…": "جارٍ استعادة ملعب \u0000D…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "ملعب تكتيكي \u0000D. تدير مفاتيح الأسهم المنظور، ويكبّر الزائد والناقص، ويعيد \u0000 ضبط العرض، وتختار الأقواس المربعة لاعبًا."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "ملعب تكتيكي \u0000D. تدير مفاتيح الأسهم المنظور، ويكبّر الزائد والناقص، ويعيد \u0000 ضبط العرض، وتختار الأقواس المربعة لاعبًا.",
+  "No tactical snapshot recorded up to this point": "لم تُسجَّل أي لقطة تكتيكية حتى هذه اللحظة",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "لقطة تكتيكية مسجّلة — المواقع كما أُدخلت، وليست بيانات تتبّع",
+  "Home team": "الفريق المضيف",
+  "Away team": "الفريق الضيف"
 }

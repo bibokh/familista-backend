@@ -1778,5 +1778,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Kéo để xoay · Kéo chuột phải để di chuyển · Cuộn để thu phóng",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Kéo để xoay · Hai ngón để di chuyển hoặc chụm để thu phóng",
   "Restoring the \u0000D pitch…": "Đang khôi phục sân \u0000D…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Sân chiến thuật \u0000D. Phím mũi tên để xoay, cộng và trừ để thu phóng, \u0000 đặt lại góc nhìn, ngoặc vuông để chọn cầu thủ."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Sân chiến thuật \u0000D. Phím mũi tên để xoay, cộng và trừ để thu phóng, \u0000 đặt lại góc nhìn, ngoặc vuông để chọn cầu thủ.",
+  "No tactical snapshot recorded up to this point": "Chưa có ảnh chụp chiến thuật nào được ghi lại đến thời điểm này",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Ảnh chụp chiến thuật đã ghi — vị trí như đã nhập, không phải dữ liệu theo dõi",
+  "Home team": "Đội nhà",
+  "Away team": "Đội khách"
 }

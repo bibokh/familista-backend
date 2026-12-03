@@ -74,7 +74,8 @@ export function labelContrast(hex: string, bright = 1): number {
 // ── back arrows in code ───────────────────────────────────────────────────────
 const BACK = '←‹«◀';
 /** Time controls: they move through a recording, not back through the interface, and keep their direction. */
-const TIME_CONTROLS = ['replayScrub(-10)">«10<', 'replayScrub(-1)">‹<', 'tosTwinStep(-1000)">«1s<'];
+// (delegated calls since W14: an inline onclick is refused by the CSP)
+const TIME_CONTROLS = ['data-call="replayScrub" data-call-args="-10">«10<', 'data-call="replayScrub" data-call-args="-1">‹<', 'data-call="tosTwinStep" data-call-args="-1000">«1s<'];
 /** Every control whose label starts with a back-pointing arrow written as plain text, and every bare back-arrow span. */
 export function unmirroredBack(src: string): string[] {
   const out: string[] = [];
@@ -242,7 +243,7 @@ describe('the checks, watched working', () => {
     expect(unmirroredBack(`'<button class="x">‹ PREVIOUS</button>'`)).toHaveLength(1);
     expect(unmirroredBack('<button><span aria-hidden="true">←</span> Back</button>')).toEqual(['<span aria-hidden="true">←</span>']);
     expect(unmirroredBack(`'<button class="x">' + _dirArrow() + ' Back</button>'`)).toEqual([]);
-    expect(unmirroredBack('<button class="btn btn-outline btn-xs" onclick="replayScrub(-1)">‹</button>')).toEqual([]);
+    expect(unmirroredBack('<button class="btn btn-outline btn-xs" data-call="replayScrub" data-call-args="-1">‹</button>')).toEqual([]);
     expect(unmirroredBack('<button class="x">Next →</button>')).toEqual([]);
   });
 

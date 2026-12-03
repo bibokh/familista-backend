@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Arrastra para girar · Arrastra con el botón derecho para desplazar · Usa la rueda para hacer zoom",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Arrastra para girar · Dos dedos para desplazar o pellizca para hacer zoom",
   "Restoring the \u0000D pitch…": "Restaurando la cancha \u0000D…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Cancha táctica \u0000D. Las flechas giran, más y menos hacen zoom, \u0000 restablece la vista, los corchetes seleccionan un jugador."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Cancha táctica \u0000D. Las flechas giran, más y menos hacen zoom, \u0000 restablece la vista, los corchetes seleccionan un jugador.",
+  "No tactical snapshot recorded up to this point": "No se ha registrado ninguna instantánea táctica hasta este momento",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Instantánea táctica registrada: posiciones tal como se capturaron, no son datos de seguimiento",
+  "Home team": "Equipo local",
+  "Away team": "Equipo visitante"
 }

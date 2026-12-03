@@ -1778,5 +1778,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "拖曳旋轉 · 右鍵拖曳平移 · 捲動縮放",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "拖曳旋轉 · 雙指平移或捏合縮放",
   "Restoring the \u0000D pitch…": "正在還原 \u0000D 球場…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "\u0000D 戰術球場。方向鍵旋轉，加號和減號縮放，\u0000 重設視角，方括號選擇球員。"
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "\u0000D 戰術球場。方向鍵旋轉，加號和減號縮放，\u0000 重設視角，方括號選擇球員。",
+  "No tactical snapshot recorded up to this point": "到目前為止沒有記錄戰術快照",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "已記錄的戰術快照 — 位置依輸入顯示，非追蹤資料",
+  "Home team": "主隊",
+  "Away team": "客隊"
 }

@@ -12385,6 +12385,15 @@ function _famScript(src, cb) {
   e.onload = function () { end(true); }; e.onerror = function () { end(false); };
   document.head.appendChild(e);
 }
+// Babylon (shared with the drill engine) and then the stage: loaded once, for every surface that hosts it.
+function _famLoad3DStage(cb) {
+  var v = _deVerTag();
+  (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok) {
+    if (!ok) { cb(false); return; }
+    if (window.FamTactical3D) { cb(true); return; }
+    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function (ok2) { cb(ok2 && !!window.FamTactical3D); });
+  });
+}
 function _sq3dPref(v) {
   try { if (v) localStorage.setItem('fam.sim.board', v); return localStorage.getItem('fam.sim.board') === '2d' ? '2d' : '3d'; } catch (e) { return v === '2d' ? '2d' : '3d'; }
 }
@@ -12430,7 +12439,7 @@ function _sq3dNote(root, text) { var n = root && root.querySelector('[data-role=
 function _sq3dDispose() { _SQ3D.token++; if (_SQ3D.api) { try { _SQ3D.api.dispose(); } catch (e) {} _SQ3D.api = null; } }
 function _sq3dOpen(root) {
   var stage = root && root.querySelector('.sqsim-stage'); if (!stage || _SQ3D.api) return;
-  var tok = ++_SQ3D.token, v = _deVerTag();
+  var tok = ++_SQ3D.token;
   _sq3dNote(root, 'Loading 3D pitch…');
   function go(ok) {
     if (tok !== _SQ3D.token || !document.body.contains(stage)) return;
@@ -12444,11 +12453,7 @@ function _sq3dOpen(root) {
     if (!api) { _sq3dDock(root, '2d'); _sq3dNote(root, '3D is not available on this device — the 2D board stays on.'); return; }
     _SQ3D.api = api; _sq3dNote(root, ''); _sq3dSync(true); _sq3dDock(root, '3d');
   }
-  (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok) {
-    if (!ok) { go(false); return; }
-    if (window.FamTactical3D) { go(true); return; }
-    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), go);
-  });
+  _famLoad3DStage(go);
 }
 function sqSim3d(mode) {
   var root = _sqSim.el; if (!root) return;
@@ -39105,6 +39110,7 @@ async function openMatchDetail(id) {
 
 function closeMatchModal() {
   document.getElementById('match-modal').classList.remove('open');
+  _mr3dDispose();
   if (_matchModalWS)     { try { _matchModalWS.close(1000, 'closed by user'); } catch(_){} _matchModalWS = null; }
   if (_matchModalWSPing) { clearInterval(_matchModalWSPing); _matchModalWSPing = null; }
   if (_intelPollTimer)        { clearInterval(_intelPollTimer); _intelPollTimer = null; }
@@ -40542,7 +40548,8 @@ function renderReplayTab(c) {
       <div style="font-size:10px;color:var(--tx-3);">${new Date(e.atMs).toLocaleTimeString()}</div>
     </div>`).join('');
 
-  c.innerHTML = `
+  var keep = c.querySelector('.mr3d-host'); if (keep && keep.parentNode) keep.parentNode.removeChild(keep);   // the 3D pitch survives a re-render
+  c.innerHTML = _famInlineToData(`
     <div style="padding:14px 16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
         <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Replay Timeline</div><div style="font-size:11px;color:var(--tx-3);">${events.length} events</div></div>
@@ -40558,6 +40565,7 @@ function renderReplayTab(c) {
 
       <input type="range" min="0" max="${events.length}" value="${cur}" data-call="replaySeek" data-call-args="this.value" data-call-on="input" style="width:100%;margin-bottom:12px;" />
 
+      <div class="mr3d-slot"></div>
       <div class="card" style="padding:10px;margin-bottom:10px;">
         <div style="font-size:11px;color:var(--tx-3);">Cursor</div>
         <div style="font-size:14px;color:var(--tx);">${cur} / ${events.length} · ${now ? new Date(now.atMs).toLocaleString() : '—'}</div>
@@ -40567,7 +40575,57 @@ function renderReplayTab(c) {
         <div style="font-size:11px;color:var(--tx-3);margin-bottom:6px;">Recent events (most recent first)</div>
         ${eventList || '<div style="font-size:12px;color:var(--tx-3);">—</div>'}
       </div>
-    </div>`;
+    </div>`);
+  _mr3dPaint(c, keep, events, cur);
+}
+
+// ── Match replay on the Tactical 3D Stage (docs/experience-upgrade/ROADMAP.md, W6) ──────────────
+// The replay's recorded tactical snapshots (MatchTacticalSnapshot, via GET /matches/:id/replay) drawn on the shared 3D
+// pitch at the replay cursor: players exactly as recorded — a player with no recorded side is left out, never guessed —
+// and the ball at the last recorded timeline event that has pitch coordinates. Nothing is interpolated or invented.
+var _MR3D = { api: null, token: 0 };
+function _mr3dBoard(events, cur) {
+  var snap = null, ball = null;
+  for (var i = Math.min(cur, events.length) - 1; i >= 0 && (!snap || !ball); i--) {
+    var e = events[i], p = e && e.payload;
+    if (!snap && e.kind === 'SNAPSHOT' && p && Array.isArray(p.positions)) snap = e;
+    if (!ball && e.kind === 'TIMELINE' && p && p.pitchX != null && p.pitchY != null) ball = { x: +p.pitchX, y: +p.pitchY };
+  }
+  if (!snap) return null;
+  var players = snap.payload.positions.map(function (q) {
+    var side = String((q && q.side) || '').toUpperCase();
+    if (!q || (side !== 'HOME' && side !== 'AWAY') || q.x == null || q.y == null) return null;
+    var num = q.jerseyNumber != null ? q.jerseyNumber : (q.number != null ? q.number : '');
+    return { x: +q.x, y: +q.y, side: side === 'HOME' ? 'home' : 'away', num: num, role: q.role || q.position || '' };
+  }).filter(Boolean);
+  return { players: players, arrows: [], zones: [], ball: ball, minute: snap.matchMin };
+}
+function _mr3dDispose() { _MR3D.token++; if (_MR3D.api) { try { _MR3D.api.dispose(); } catch (e) {} _MR3D.api = null; } }
+function _mr3dPaint(c, keep, events, cur) {
+  var slot = c.querySelector('.mr3d-slot'); if (!slot) return;
+  var board = _mr3dBoard(events, cur);
+  if (!board || !board.players.length) {
+    _mr3dDispose();
+    slot.innerHTML = '<div class="mr3d-empty" role="status">No tactical snapshot recorded up to this point</div>';
+    return;
+  }
+  var host = keep || document.createElement('div');
+  host.className = 'mr3d-host';
+  slot.parentNode.replaceChild(host, slot);
+  if (_MR3D.api && !_MR3D.api.isDisposed() && host.contains(_MR3D.api.element)) { _MR3D.api.setBoard(board, { duration: 700 }); return; }
+  _mr3dDispose();
+  var tok = _MR3D.token;
+  function go(ok) {
+    if (tok !== _MR3D.token || !document.body.contains(host)) return;
+    var api = null;
+    if (ok && window.FamTactical3D) {
+      try { api = window.FamTactical3D.mount(host, { quality: _DE_Q, colors: { home: '#60a5fa', away: '#f87171', accent: '#a78bfa' }, labels: { home: 'Home team', away: 'Away team' },
+        provenance: 'Recorded tactical snapshot — positions as entered, not tracking data', startFrom: 'top', view: 'broadcast', board: board }); } catch (e) { api = null; }
+    }
+    if (!api) { host.innerHTML = '<div class="mr3d-empty" role="status">3D is not available on this device — the 2D board stays on.</div>'; return; }
+    _MR3D.api = api;
+  }
+  _famLoad3DStage(go);
 }
 
 function replaySeek(v) {
@@ -40598,6 +40656,7 @@ function replayToggle() {
 }
 
 function replayReset() {
+  _mr3dDispose();
   _replayState = { events: [], cursor: 0, playing: false, timer: null };
   if (_matchModalTab === 'replay') paintReplayTab(document.getElementById('match-modal-content'), State.activeMatch);
 }

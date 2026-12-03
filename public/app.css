@@ -19101,4 +19101,8 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
 @media (prefers-reduced-motion: reduce){ .page{ animation:none; } }
 
 /* Transfers targets: the hover tint was an inline onmouseover (refused by the CSP); it is a stylesheet rule now (W14). */
-.ti-target-row:hover{ background:var(--surface-2); }
+.ti-target-row:hover{ background:var(--card-2); }
+
+/* Match replay on the Tactical 3D Stage (W6): the pitch keeps its proportions; the layer inside never resizes it. */
+.mr3d-host{ position:relative; width:100%; aspect-ratio:105/68; max-height:52vh; border-radius:var(--radius-lg); overflow:hidden; margin-bottom:10px; background:var(--bg); }
+.mr3d-empty{ padding:14px 16px; margin-bottom:10px; border:1px dashed var(--bd-2); border-radius:var(--radius-lg); color:var(--tx-2); font-size:12px; }

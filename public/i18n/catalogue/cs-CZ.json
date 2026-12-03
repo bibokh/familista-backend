@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Tažením otáčíte · Tažením pravým tlačítkem posouváte · Kolečkem přibližujete",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Tažením otáčíte · Dvěma prsty posouváte nebo sevřením přibližujete",
   "Restoring the \u0000D pitch…": "Obnovování \u0000D hřiště…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Taktické \u0000D hřiště. Šipky otáčejí, plus a minus přibližují, \u0000 obnoví pohled, hranaté závorky vybírají hráče."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Taktické \u0000D hřiště. Šipky otáčejí, plus a minus přibližují, \u0000 obnoví pohled, hranaté závorky vybírají hráče.",
+  "No tactical snapshot recorded up to this point": "Do tohoto okamžiku nebyl zaznamenán žádný taktický snímek",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Zaznamenaný taktický snímek — pozice podle zadání, nejde o data ze sledování",
+  "Home team": "Domácí tým",
+  "Away team": "Hostující tým"
 }

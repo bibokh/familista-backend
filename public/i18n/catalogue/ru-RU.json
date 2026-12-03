@@ -1781,5 +1781,9 @@
   "Drag to orbit · Right-drag to pan · Scroll to zoom": "Перетащите для вращения · Правой кнопкой — сдвиг · Колесо — масштаб",
   "Drag to orbit · Two fingers to pan or pinch to zoom": "Перетащите для вращения · Двумя пальцами — сдвиг или масштаб",
   "Restoring the \u0000D pitch…": "Восстановление \u0000D-поля…",
-  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Тактическое \u0000D-поле. Стрелки вращают, плюс и минус масштабируют, \u0000 сбрасывает вид, квадратные скобки выбирают игрока."
+  "\u0000D tactical pitch. Arrow keys orbit, plus and minus zoom, \u0000 resets the view, square brackets select a player.": "Тактическое \u0000D-поле. Стрелки вращают, плюс и минус масштабируют, \u0000 сбрасывает вид, квадратные скобки выбирают игрока.",
+  "No tactical snapshot recorded up to this point": "До этого момента не записано ни одного тактического снимка",
+  "Recorded tactical snapshot — positions as entered, not tracking data": "Записанный тактический снимок — позиции как введены, не данные трекинга",
+  "Home team": "Хозяева",
+  "Away team": "Гости"
 }
