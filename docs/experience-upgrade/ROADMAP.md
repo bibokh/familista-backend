@@ -79,7 +79,7 @@ What the reference asks for, and how it is read here:
 | W4 | Shared floating, movable, resizable glass panels with saved layouts | **partial** | — |
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
-| W7 | Owner environments in 3D, bound to registered entities | pending | W1 |
+| W7 | Owner environments in 3D, bound to registered entities | **partial** | W1 |
 | W8 | Design Studio fabric, lighting presets, version comparison | pending | — |
 | W9 | Visual regression with pixel baselines | **partial** | W1 |
 | W10 | Platform-wide visual identity to the reference | **partial** | D1 |
@@ -140,6 +140,18 @@ and clamped into the viewport. The Squad simulation's six panels use it (their m
 compiled app: mouse, finger (CDP touch), keys, Alt-resize and grip all act; an outside click leaves the panel open; a
 reload restores the exact rectangle. Pending adopters: the Squad command windows (state in `SQ_FORM.cmdWins`, clamped to
 the workspace — needs an adapter) and the Training desk (has minimise, snap and its own persistence).
+
+### W7 · Owner environments — partial
+
+Done: **Infrastructure City → 3D City**, a fifth view over the room's one state: districts as plots, each registered
+component a tower (height = the room's link rank, colour = its health state; no-data states never green), future items
+as empty plots, proven relationships as roads; a picked tower opens the existing inspector; the stage survives
+repaints. Verified on the compiled app: 54 towers for 54 components, picking opens the inspector, 0 CSP violations.
+
+Blocked: **Architecture View** is not built — its proposal (`docs/ARCHITECTURE_VIEW_PROPOSAL.md`) records the Owner's
+decision that Phase 1 needs separate authorisation. Building it is a new evidence pipeline and graph, not an upgrade of
+an existing room, so it waits for that authorisation. Pending: Vision Control Plane, AI Agents Operations Room, Cyber
+Defense, Data Vault, System.
 
 ### W6 · Match Centre — partial
 
