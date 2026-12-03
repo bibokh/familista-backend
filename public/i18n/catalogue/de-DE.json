@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "Bis zu diesem Zeitpunkt wurde kein Taktik-Snapshot erfasst",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Erfasster Taktik-Snapshot — Positionen wie eingegeben, keine Trackingdaten",
   "Home team": "Heimteam",
-  "Away team": "Gastteam"
+  "Away team": "Gastteam",
+  "Drag or use the arrow keys to move": "Ziehen oder mit den Pfeiltasten verschieben"
 }

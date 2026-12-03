@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "Până în acest moment nu a fost înregistrat niciun instantaneu tactic",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Instantaneu tactic înregistrat — poziții așa cum au fost introduse, nu date de urmărire",
   "Home team": "Echipa gazdă",
-  "Away team": "Echipa oaspete"
+  "Away team": "Echipa oaspete",
+  "Drag or use the arrow keys to move": "Trage sau folosește săgețile pentru a muta"
 }

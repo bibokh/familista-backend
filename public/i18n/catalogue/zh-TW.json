@@ -1782,5 +1782,6 @@
   "No tactical snapshot recorded up to this point": "到目前為止沒有記錄戰術快照",
   "Recorded tactical snapshot — positions as entered, not tracking data": "已記錄的戰術快照 — 位置依輸入顯示，非追蹤資料",
   "Home team": "主隊",
-  "Away team": "客隊"
+  "Away team": "客隊",
+  "Drag or use the arrow keys to move": "拖曳或使用方向鍵移動"
 }

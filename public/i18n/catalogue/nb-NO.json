@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "Ingen taktisk øyeblikksbilde registrert frem til nå",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Registrert taktisk øyeblikksbilde — posisjoner som lagt inn, ikke sporingsdata",
   "Home team": "Hjemmelag",
-  "Away team": "Bortelag"
+  "Away team": "Bortelag",
+  "Drag or use the arrow keys to move": "Dra eller bruk piltastene for å flytte"
 }

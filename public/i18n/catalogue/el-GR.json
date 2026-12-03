@@ -1785,5 +1785,6 @@
   "No tactical snapshot recorded up to this point": "Δεν έχει καταγραφεί τακτικό στιγμιότυπο μέχρι αυτό το σημείο",
   "Recorded tactical snapshot — positions as entered, not tracking data": "Καταγεγραμμένο τακτικό στιγμιότυπο — θέσεις όπως καταχωρίστηκαν, όχι δεδομένα παρακολούθησης",
   "Home team": "Γηπεδούχος",
-  "Away team": "Φιλοξενούμενη"
+  "Away team": "Φιλοξενούμενη",
+  "Drag or use the arrow keys to move": "Σύρετε ή χρησιμοποιήστε τα βέλη για μετακίνηση"
 }
