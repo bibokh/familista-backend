@@ -1787,5 +1787,8 @@
   "Home team": "الفريق المضيف",
   "Away team": "الفريق الضيف",
   "Drag or use the arrow keys to move": "اسحب أو استخدم مفاتيح الأسهم للتحريك",
-  "Architecture View": "عرض البنية"
+  "Architecture View": "عرض البنية",
+  "Passes": "التمريرات",
+  "Passes and shots recorded in the five minutes to this point": "التمريرات والتسديدات المسجّلة في الدقائق الخمس حتى هذه اللحظة",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "لا توجد تمريرة أو تسديدة مسجّلة البداية والنهاية في الدقائق الخمس حتى هذه اللحظة"
 }

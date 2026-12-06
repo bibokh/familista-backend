@@ -19106,3 +19106,11 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
 /* Match replay on the Tactical 3D Stage (W6): the pitch keeps its proportions; the layer inside never resizes it. */
 .mr3d-host{ position:relative; width:100%; aspect-ratio:105/68; max-height:52vh; border-radius:var(--radius-lg); overflow:hidden; margin-bottom:10px; background:var(--bg); }
 .mr3d-empty{ padding:14px 16px; margin-bottom:10px; border:1px dashed var(--bd-2); border-radius:var(--radius-lg); color:var(--tx-2); font-size:12px; }
+/* The replay's key: the arrows' colours are the stage's own (pass sky, shot white), so the key reads as the pitch does. */
+.mr3d-key{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin:-2px 0 10px; font-size:11.5px; color:var(--tx-2); }
+.mr3d-key--none{ color:var(--tx-3); }
+.mr3d-key-t{ flex:1 1 100%; color:var(--tx-3); }
+.mr3d-key-i{ display:inline-flex; align-items:center; gap:6px; }
+.mr3d-key-i b{ color:var(--tx); font-variant-numeric:tabular-nums; font-weight:700; }
+.mr3d-sw{ width:16px; height:3px; border-radius:2px; background:rgb(56,189,248); }
+.mr3d-sw--shot{ background:rgb(226,232,240); }

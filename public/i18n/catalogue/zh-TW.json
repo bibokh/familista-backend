@@ -1784,5 +1784,8 @@
   "Home team": "主隊",
   "Away team": "客隊",
   "Drag or use the arrow keys to move": "拖曳或使用方向鍵移動",
-  "Architecture View": "架構檢視"
+  "Architecture View": "架構檢視",
+  "Passes": "傳球",
+  "Passes and shots recorded in the five minutes to this point": "截至此刻五分鐘內記錄的傳球與射門",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "截至此刻的五分鐘內，沒有記錄起點與終點的傳球或射門"
 }

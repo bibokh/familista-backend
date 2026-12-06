@@ -1787,5 +1787,8 @@
   "Home team": "Domácí tým",
   "Away team": "Hostující tým",
   "Drag or use the arrow keys to move": "Přetáhněte nebo přesuňte šipkami",
-  "Architecture View": "Pohled na architekturu"
+  "Architecture View": "Pohled na architekturu",
+  "Passes": "Přihrávky",
+  "Passes and shots recorded in the five minutes to this point": "Přihrávky a střely zaznamenané za pět minut do tohoto okamžiku",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Za pět minut do tohoto okamžiku není zaznamenána žádná přihrávka ani střela se začátkem a koncem"
 }

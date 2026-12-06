@@ -1787,5 +1787,8 @@
   "Home team": "Домаћи тим",
   "Away team": "Гостујући тим",
   "Drag or use the arrow keys to move": "Превуците или користите стрелице за померање",
-  "Architecture View": "Prikaz arhitekture"
+  "Architecture View": "Prikaz arhitekture",
+  "Passes": "Dodavanja",
+  "Passes and shots recorded in the five minutes to this point": "Dodavanja i šutevi zabeleženi u pet minuta do ovog trenutka",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Nema dodavanja ni šuta sa zabeleženim početkom i krajem u pet minuta do ovog trenutka"
 }

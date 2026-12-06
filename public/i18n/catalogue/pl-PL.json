@@ -1787,5 +1787,8 @@
   "Home team": "Gospodarze",
   "Away team": "Goście",
   "Drag or use the arrow keys to move": "Przeciągnij lub przesuń strzałkami",
-  "Architecture View": "Widok architektury"
+  "Architecture View": "Widok architektury",
+  "Passes": "Podania",
+  "Passes and shots recorded in the five minutes to this point": "Podania i strzały zarejestrowane w ciągu pięciu minut do tego momentu",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Brak podania lub strzału z zarejestrowanym początkiem i końcem w ciągu pięciu minut do tego momentu"
 }

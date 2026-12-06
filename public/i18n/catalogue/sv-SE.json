@@ -1787,5 +1787,8 @@
   "Home team": "Hemmalag",
   "Away team": "Bortalag",
   "Drag or use the arrow keys to move": "Dra eller använd piltangenterna för att flytta",
-  "Architecture View": "Arkitekturvy"
+  "Architecture View": "Arkitekturvy",
+  "Passes": "Passningar",
+  "Passes and shots recorded in the five minutes to this point": "Passningar och skott registrerade under de fem minuterna fram till denna punkt",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Ingen passning eller skott med registrerad start och slut under de fem minuterna fram till denna punkt"
 }

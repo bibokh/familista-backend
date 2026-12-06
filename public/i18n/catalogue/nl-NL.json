@@ -1787,5 +1787,8 @@
   "Home team": "Thuisteam",
   "Away team": "Uitteam",
   "Drag or use the arrow keys to move": "Sleep of gebruik de pijltjestoetsen om te verplaatsen",
-  "Architecture View": "Architectuurweergave"
+  "Architecture View": "Architectuurweergave",
+  "Passes": "Passes",
+  "Passes and shots recorded in the five minutes to this point": "Passes en schoten vastgelegd in de vijf minuten tot dit moment",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Geen pass of schot met een vastgelegd begin- en eindpunt in de vijf minuten tot dit moment"
 }

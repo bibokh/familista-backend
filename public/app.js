@@ -40464,7 +40464,7 @@ function escapeHTML(s) {
 // ════════════════════════════════════════════════════════════════════════
 
 let _matchBrain = null;
-let _replayState = { events: [], cursor: 0, playing: false, timer: null };
+let _replayState = { events: [], cursor: 0, playing: false, timer: null, moves: null };
 
 async function paintBrainTab(c, m) {
   c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Loading match brain…</div>`;
@@ -40558,6 +40558,13 @@ async function paintReplayTab(c, m) {
       return;
     }
   }
+  if (_replayState.moves === null) {
+    // the recorded passes and shots: the same club check as every match read; the replay stands without them
+    try {
+      const ev = await FamilistaAPI.get('/phase-q/events/match/' + encodeURIComponent(m.id) + '?limit=2000');
+      _replayState.moves = _mr3dMoves((ev && (ev.items || (ev.data && ev.data.items))) || [], m);
+    } catch (e) { _replayState.moves = []; }
+  }
   renderReplayTab(c);
 }
 
@@ -40596,6 +40603,7 @@ function renderReplayTab(c) {
       <input type="range" min="0" max="${events.length}" value="${cur}" data-call="replaySeek" data-call-args="this.value" data-call-on="input" style="width:100%;margin-bottom:12px;" />
 
       <div class="mr3d-slot"></div>
+      ${_mr3dKey(events, cur)}
       <div class="card" style="padding:10px;margin-bottom:10px;">
         <div style="font-size:11px;color:var(--tx-3);">Cursor</div>
         <div style="font-size:14px;color:var(--tx);">${cur} / ${events.length} · ${now ? new Date(now.atMs).toLocaleString() : '—'}</div>
@@ -40614,6 +40622,45 @@ function renderReplayTab(c) {
 // pitch at the replay cursor: players exactly as recorded — a player with no recorded side is left out, never guessed —
 // and the ball at the last recorded timeline event that has pitch coordinates. Nothing is interpolated or invented.
 var _MR3D = { api: null, token: 0 };
+// Passes and shots (MatchEvent, through the club-checked GET /phase-q/events/match/:id) drawn as arrows from where each
+// was recorded to where it ended — only when both ends and the side are recorded; nothing is inferred. Every team's
+// events are recorded attacking toward x = 120 on a 120 × 80 pitch (the xG model's GOAL_X); on the board the home side
+// attacks +x, so the away side's events are turned half a turn.
+var _MR3D_WINDOW = 5;   // minutes of recorded play the board shows up to the replay cursor
+function _mr3dMoves(items, m) {
+  var our = m && m.teamId, ourSide = m && m.isHome === false ? 'AWAY' : 'HOME', other = ourSide === 'HOME' ? 'AWAY' : 'HOME';
+  var at = function (x, y, side) { var bx = Math.max(0, Math.min(100, x / 120 * 100)), by = Math.max(0, Math.min(100, y / 80 * 100)); return side === 'HOME' ? { x: bx, y: by } : { x: 100 - bx, y: 100 - by }; };
+  return (items || []).map(function (e) {
+    var t = String((e && e.type) || '').toUpperCase(), kind = (t === 'PASS' || t === 'CROSS') ? 'pass' : (t === 'SHOT' || t === 'GOAL') ? 'shot' : null;
+    if (!kind || [e.x, e.y, e.endX, e.endY].some(function (v) { return v == null || !isFinite(+v); })) return null;
+    var side = (e.teamSide === 'HOME' || e.teamSide === 'AWAY') ? e.teamSide : (e.teamId && our ? (e.teamId === our ? ourSide : other) : null);
+    if (!side) return null;
+    return { kind: kind, min: (+e.minute || 0) + (+e.second || 0) / 60, a: at(+e.x, +e.y, side), b: at(+e.endX, +e.endY, side) };
+  }).filter(Boolean);
+}
+/** The replay cursor's match minute: the latest minute any event up to it carries; null when none does. */
+function _mr3dMinute(events, cur) {
+  var best = null;
+  for (var i = 0; i < Math.min(cur, events.length); i++) { var mm = events[i] && events[i].matchMin; if (mm != null && isFinite(+mm) && (best === null || +mm > best)) best = +mm; }
+  return best;
+}
+function _mr3dWindow(events, cur) {
+  var mm = _mr3dMinute(events, cur), moves = _replayState.moves || [];
+  if (mm === null) return { from: null, to: null, list: [] };
+  var list = moves.filter(function (v) { return v.min > mm - _MR3D_WINDOW && v.min < mm + 1; }).slice(-40);
+  return { from: Math.max(0, mm - _MR3D_WINDOW), to: mm, list: list };
+}
+/** The key under the pitch: what the arrows are, how many, over which minutes — or that none is recorded there. */
+function _mr3dKey(events, cur) {
+  if (!_replayState.moves || !_mr3dBoard(events, cur)) return '';
+  var w = _mr3dWindow(events, cur);
+  // no live region: during playback the key changes every step, and the cursor card already says where the replay is
+  if (!w.list.length) return '<p class="mr3d-key mr3d-key--none">No pass or shot with a recorded start and end in the five minutes to this point</p>';
+  var n = { pass: 0, shot: 0 }; w.list.forEach(function (v) { n[v.kind]++; });
+  return '<div class="mr3d-key"><span class="mr3d-key-t">Passes and shots recorded in the five minutes to this point</span>' +
+    '<span class="mr3d-key-i"><i class="mr3d-sw mr3d-sw--pass" aria-hidden="true"></i><span>Passes</span> <b>' + n.pass + '</b></span>' +
+    '<span class="mr3d-key-i"><i class="mr3d-sw mr3d-sw--shot" aria-hidden="true"></i><span>Shots</span> <b>' + n.shot + '</b></span></div>';
+}
 function _mr3dBoard(events, cur) {
   var snap = null, ball = null;
   for (var i = Math.min(cur, events.length) - 1; i >= 0 && (!snap || !ball); i--) {
@@ -40628,7 +40675,8 @@ function _mr3dBoard(events, cur) {
     var num = q.jerseyNumber != null ? q.jerseyNumber : (q.number != null ? q.number : '');
     return { x: +q.x, y: +q.y, side: side === 'HOME' ? 'home' : 'away', num: num, role: q.role || q.position || '' };
   }).filter(Boolean);
-  return { players: players, arrows: [], zones: [], ball: ball, minute: snap.matchMin };
+  var arrows = _mr3dWindow(events, cur).list.map(function (v) { return { x1: v.a.x, y1: v.a.y, x2: v.b.x, y2: v.b.y, t: v.kind === 'pass' ? 'pass' : 'switch' }; });
+  return { players: players, arrows: arrows, zones: [], ball: ball, minute: snap.matchMin };
 }
 function _mr3dDispose() { _MR3D.token++; if (_MR3D.api) { try { _MR3D.api.dispose(); } catch (e) {} _MR3D.api = null; } }
 function _mr3dPaint(c, keep, events, cur) {
@@ -40687,7 +40735,7 @@ function replayToggle() {
 
 function replayReset() {
   _mr3dDispose();
-  _replayState = { events: [], cursor: 0, playing: false, timer: null };
+  _replayState = { events: [], cursor: 0, playing: false, timer: null, moves: null };
   if (_matchModalTab === 'replay') paintReplayTab(document.getElementById('match-modal-content'), State.activeMatch);
 }
 

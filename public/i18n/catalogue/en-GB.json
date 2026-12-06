@@ -1787,5 +1787,8 @@
   "Home team": "Home team",
   "Away team": "Away team",
   "Drag or use the arrow keys to move": "Drag or use the arrow keys to move",
-  "Architecture View": "Architecture View"
+  "Architecture View": "Architecture View",
+  "Passes": "Passes",
+  "Passes and shots recorded in the five minutes to this point": "Passes and shots recorded in the five minutes to this point",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "No pass or shot with a recorded start and end in the five minutes to this point"
 }

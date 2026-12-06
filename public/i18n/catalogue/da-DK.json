@@ -1787,5 +1787,8 @@
   "Home team": "Hjemmehold",
   "Away team": "Udehold",
   "Drag or use the arrow keys to move": "Træk eller brug piletasterne for at flytte",
-  "Architecture View": "Arkitekturvisning"
+  "Architecture View": "Arkitekturvisning",
+  "Passes": "Afleveringer",
+  "Passes and shots recorded in the five minutes to this point": "Afleveringer og skud registreret i de fem minutter frem til dette tidspunkt",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Ingen aflevering eller skud med registreret start og slut i de fem minutter frem til dette tidspunkt"
 }

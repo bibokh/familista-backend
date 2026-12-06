@@ -194,9 +194,20 @@ tenant-checked `GET /matches/:id/replay`) on the shared stage at the replay curs
 position with no recorded side or no coordinates is left out), the ball at the last recorded timeline event with pitch
 coordinates, an empty state before the first snapshot, a provenance label, one engine across re-renders, disposed on
 close and reset. Verified on the compiled app with a dev-database match: 22 of 23 recorded positions drawn (the
-side-less one left out), stepping back redraws the earlier snapshot, the start shows the empty state. Pending: passes
-and shots as arrows from `MatchEvent` (x, y → endX, endY), Video Intelligence, and the other match-modal tabs' inline
-styles (they still report CSP violations — W11).
+side-less one left out), stepping back redraws the earlier snapshot, the start shows the empty state.
+
+Done since: recorded passes and shots (`MatchEvent`, through the existing club-checked
+`GET /phase-q/events/match/:matchId`) are arrows on the same stage, from where each was recorded to where it ended,
+for the five minutes up to the replay cursor. Only an event with both ends and a side (its `teamSide`, or its team
+against the match's) is drawn; nothing is inferred. Events are recorded on a 120 × 80 pitch with every team attacking
+toward x = 120 (the xG model's `GOAL_X`), so the away side's are turned half a turn. A key under the pitch names the
+arrows and counts them, or says that none is recorded there; it is not a live region. Pinned in
+`tests/match-replay-3d.unit.test.ts` (mapping, the away turn, exclusions, the window, the key). Verified on the
+compiled app with nine dev-database events: seven drawn (the side-less and end-less ones left out), four passes and two
+shots at the end, one pass two steps back, Arabic key translated, no page error, no overflow.
+
+Pending: Video Intelligence on the stage, and the other match-modal tabs' inline styles (they still report CSP
+violations — W11).
 
 ### W14 · Controls that work under the CSP — done
 

@@ -1787,5 +1787,8 @@
   "Home team": "Kotijoukkue",
   "Away team": "Vierasjoukkue",
   "Drag or use the arrow keys to move": "Vedä tai siirrä nuolinäppäimillä",
-  "Architecture View": "Arkkitehtuurinäkymä"
+  "Architecture View": "Arkkitehtuurinäkymä",
+  "Passes": "Syötöt",
+  "Passes and shots recorded in the five minutes to this point": "Syötöt ja laukaukset, jotka on kirjattu viiden minuutin aikana tähän hetkeen asti",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Viiden minuutin aikana tähän hetkeen asti ei ole kirjattu syöttöä tai laukausta, jolla on alku- ja loppupiste"
 }

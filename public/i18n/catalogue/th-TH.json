@@ -1784,5 +1784,8 @@
   "Home team": "ทีมเหย้า",
   "Away team": "ทีมเยือน",
   "Drag or use the arrow keys to move": "ลากหรือใช้ปุ่มลูกศรเพื่อย้าย",
-  "Architecture View": "มุมมองสถาปัตยกรรม"
+  "Architecture View": "มุมมองสถาปัตยกรรม",
+  "Passes": "การจ่ายบอล",
+  "Passes and shots recorded in the five minutes to this point": "การจ่ายบอลและการยิงประตูที่บันทึกไว้ในห้านาทีจนถึงจุดนี้",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "ไม่มีการจ่ายบอลหรือการยิงประตูที่บันทึกจุดเริ่มต้นและจุดสิ้นสุดไว้ในห้านาทีจนถึงจุดนี้"
 }

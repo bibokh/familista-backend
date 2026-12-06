@@ -1787,5 +1787,8 @@
   "Home team": "קבוצת הבית",
   "Away team": "קבוצת החוץ",
   "Drag or use the arrow keys to move": "גררו או השתמשו במקשי החצים כדי להזיז",
-  "Architecture View": "תצוגת ארכיטקטורה"
+  "Architecture View": "תצוגת ארכיטקטורה",
+  "Passes": "מסירות",
+  "Passes and shots recorded in the five minutes to this point": "מסירות ובעיטות שתועדו בחמש הדקות עד לנקודה זו",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "לא תועדה מסירה או בעיטה עם נקודת התחלה וסיום בחמש הדקות עד לנקודה זו"
 }

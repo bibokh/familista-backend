@@ -1784,5 +1784,8 @@
   "Home team": "홈 팀",
   "Away team": "원정 팀",
   "Drag or use the arrow keys to move": "드래그하거나 화살표 키로 이동",
-  "Architecture View": "아키텍처 뷰"
+  "Architecture View": "아키텍처 뷰",
+  "Passes": "패스",
+  "Passes and shots recorded in the five minutes to this point": "이 시점까지 5분 동안 기록된 패스와 슈팅",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "이 시점까지 5분 동안 시작과 끝이 기록된 패스나 슈팅이 없습니다"
 }

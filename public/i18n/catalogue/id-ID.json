@@ -1784,5 +1784,8 @@
   "Home team": "Tim tuan rumah",
   "Away team": "Tim tamu",
   "Drag or use the arrow keys to move": "Seret atau gunakan tombol panah untuk memindahkan",
-  "Architecture View": "Tampilan Arsitektur"
+  "Architecture View": "Tampilan Arsitektur",
+  "Passes": "Umpan",
+  "Passes and shots recorded in the five minutes to this point": "Umpan dan tembakan yang tercatat dalam lima menit hingga titik ini",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Tidak ada umpan atau tembakan dengan awal dan akhir yang tercatat dalam lima menit hingga titik ini"
 }

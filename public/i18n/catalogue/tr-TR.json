@@ -1787,5 +1787,8 @@
   "Home team": "Ev sahibi takım",
   "Away team": "Deplasman takımı",
   "Drag or use the arrow keys to move": "Taşımak için sürükleyin veya ok tuşlarını kullanın",
-  "Architecture View": "Mimari Görünümü"
+  "Architecture View": "Mimari Görünümü",
+  "Passes": "Paslar",
+  "Passes and shots recorded in the five minutes to this point": "Bu ana kadarki beş dakikada kaydedilen paslar ve şutlar",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Bu ana kadarki beş dakikada başlangıcı ve bitişi kaydedilmiş pas veya şut yok"
 }

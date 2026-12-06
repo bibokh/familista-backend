@@ -1784,5 +1784,8 @@
   "Home team": "Đội nhà",
   "Away team": "Đội khách",
   "Drag or use the arrow keys to move": "Kéo hoặc dùng phím mũi tên để di chuyển",
-  "Architecture View": "Chế độ xem kiến trúc"
+  "Architecture View": "Chế độ xem kiến trúc",
+  "Passes": "Đường chuyền",
+  "Passes and shots recorded in the five minutes to this point": "Đường chuyền và dứt điểm được ghi nhận trong năm phút tính đến thời điểm này",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Không có đường chuyền hay cú dứt điểm nào có điểm đầu và điểm cuối được ghi nhận trong năm phút tính đến thời điểm này"
 }

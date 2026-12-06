@@ -1787,5 +1787,8 @@
   "Home team": "Хозяева",
   "Away team": "Гости",
   "Drag or use the arrow keys to move": "Перетащите или используйте стрелки для перемещения",
-  "Architecture View": "Обзор архитектуры"
+  "Architecture View": "Обзор архитектуры",
+  "Passes": "Передачи",
+  "Passes and shots recorded in the five minutes to this point": "Передачи и удары, записанные за пять минут до этого момента",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "За пять минут до этого момента не записано ни одной передачи или удара с началом и концом"
 }

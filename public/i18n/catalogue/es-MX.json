@@ -1787,5 +1787,8 @@
   "Home team": "Equipo local",
   "Away team": "Equipo visitante",
   "Drag or use the arrow keys to move": "Arrastra o usa las flechas para mover",
-  "Architecture View": "Vista de arquitectura"
+  "Architecture View": "Vista de arquitectura",
+  "Passes": "Pases",
+  "Passes and shots recorded in the five minutes to this point": "Pases y tiros registrados en los cinco minutos hasta este punto",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Ningún pase ni tiro con inicio y final registrados en los cinco minutos hasta este punto"
 }

@@ -1784,5 +1784,8 @@
   "Home team": "ホームチーム",
   "Away team": "アウェーチーム",
   "Drag or use the arrow keys to move": "ドラッグするか矢印キーで移動",
-  "Architecture View": "アーキテクチャビュー"
+  "Architecture View": "アーキテクチャビュー",
+  "Passes": "パス",
+  "Passes and shots recorded in the five minutes to this point": "この時点までの5分間に記録されたパスとシュート",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "この時点までの5分間に、始点と終点が記録されたパスやシュートはありません"
 }

@@ -1787,5 +1787,8 @@
   "Home team": "Echipa gazdă",
   "Away team": "Echipa oaspete",
   "Drag or use the arrow keys to move": "Trage sau folosește săgețile pentru a muta",
-  "Architecture View": "Vizualizarea arhitecturii"
+  "Architecture View": "Vizualizarea arhitecturii",
+  "Passes": "Pase",
+  "Passes and shots recorded in the five minutes to this point": "Pase și șuturi înregistrate în cele cinci minute până în acest punct",
+  "No pass or shot with a recorded start and end in the five minutes to this point": "Nicio pasă sau șut cu început și sfârșit înregistrate în cele cinci minute până în acest punct"
 }
