@@ -1786,5 +1786,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "Забележен тактички снимак — позиције како су унете, нису подаци праћења",
   "Home team": "Домаћи тим",
   "Away team": "Гостујући тим",
-  "Drag or use the arrow keys to move": "Превуците или користите стрелице за померање"
+  "Drag or use the arrow keys to move": "Превуците или користите стрелице за померање",
+  "Architecture View": "Prikaz arhitekture"
 }

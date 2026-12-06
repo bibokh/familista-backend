@@ -164,10 +164,12 @@ distance is computed from the field of view and tilt), and draws an unlit grid t
 a lit ground (the sun's broad specular on a rough surface read as a grey sheet), with tower footprints, distance fog
 scaled to the framing distance, and glow on roofs at the high tier only.
 
-In progress: **Architecture View** Phase 1 — the Owner authorised it on 2026-12-03 as part of this campaign (a separate,
-global Owner-only workspace, composed from the existing manifests and registries, distinct from Infrastructure City and
-the Owner Control Map; `docs/ARCHITECTURE_VIEW_PROPOSAL.md`). Pending: Vision Control Plane, Cyber Defense, Data Vault,
-System.
+Implemented (not yet merged): **Architecture View** Phase 1, authorised by the Owner on 2026-12-03 — a separate,
+global Owner-only workspace at `#architecture`, a projection of the Neural Digital Twin's graph (no second composer),
+in 3D (six glass layers, parts by kind, maturity as the fill, summed flows) and as an outline, with a floating
+inspector that keeps maturity, runtime health and evidence apart; five languages and RTL; P32, P34 and P35 clean on
+the route. Delivered scope, evidence and what is not built: `docs/ARCHITECTURE_VIEW_PROPOSAL.md` §10. Pending:
+Vision Control Plane, Cyber Defense, Data Vault, System.
 
 ### W6 · Match Centre — partial
 

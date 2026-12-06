@@ -259,7 +259,7 @@ describe('3. the API: owner-only on the server, never cached, GET only', () => {
   it('is pinned owner-only in the posture policy, the coverage map and the control plane', () => {
     expect(json('src/cyber-defense/posture-policy.json').ownerRooms['system-updates.routes']).toEqual({ mount: '/system/updates' });
     expect(json('src/cyber-defense/coverage-map.json').components.routers['system-updates.routes']).toEqual([4, 5, 6, 7]);
-    expect(read('src/cyber-defense/control-plane/registry.ts')).toMatch(/routers: \['infrastructure\.routes', 'neural-twin\.routes', 'system-updates\.routes'\]/);
+    expect(read('src/cyber-defense/control-plane/registry.ts')).toMatch(/routers: \['infrastructure\.routes', 'neural-twin\.routes', 'system-updates\.routes'(, '[a-z-]+\.routes')*\]/);
     expect(read('src/routes/system-updates.routes.ts')).toMatch(/router\.use\(authenticate\);[\s\S]*assertPlatformOwner[\s\S]*no-store/);
     expect(read('src/routes/system-updates.routes.ts')).not.toMatch(/router\.(post|put|patch|delete)\(/);
   });
@@ -279,6 +279,9 @@ describe('4. the room keeps the owner-room rules', () => {
     const rooms = JS.slice(JS.indexOf('var ROOMS = ['));
     for (const m of rooms.slice(0, rooms.indexOf('];')).matchAll(/(?:name|says):\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1]);
     for (const m of JS.matchAll(/row\('([^']+)',[^,]+,\s*'([^']+)'/g)) { keys.add(m[1]); keys.add(m[2]); }
+    // the shared Platform Owner navigation the room draws in its head, worded by this catalogue: every label of it
+    const APP_SRC = read('public/app.js'), navAt = APP_SRC.indexOf('var OWNER_NAV = [');
+    for (const m of APP_SRC.slice(navAt, APP_SRC.indexOf('];', navAt)).matchAll(/label: '([^']+)'/g)) keys.add(m[1]);
     keys.delete('');
     return keys;
   };
@@ -345,9 +348,10 @@ describe('5. the Platform Owner navigation: one list, owner-only, marking the op
   const nav = sandbox.__nav as (a: string | null, T?: (s: string) => string, p?: string) => string;
 
   // The Product Design Studio left this list: Design System Control is its entry, and #product-design still opens it.
-  it('holds exactly the two destinations, in order, each an owner room the shell knows', () => {
-    expect((sandbox.__list as Array<{ page: string; label: string }>).map((i) => [i.page, i.label])).toEqual([['neural-twin', 'Neural Digital Twin'], ['system-updates', 'System Updates']]);
+  it('holds exactly the three destinations, in order, each an owner room the shell knows', () => {
+    expect((sandbox.__list as Array<{ page: string; label: string }>).map((i) => [i.page, i.label])).toEqual([['neural-twin', 'Neural Digital Twin'], ['architecture', 'Architecture View'], ['system-updates', 'System Updates']]);
     expect(APP).toMatch(/'neural-twin': 1,/);
+    expect(APP).toMatch(/'architecture': 1,/);
     expect(APP).toMatch(/'system-updates': 1,/);
     expect(APP).toMatch(/'product-design': 1,/);
   });

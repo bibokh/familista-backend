@@ -232,5 +232,6 @@
   "Dormant router": "Dormant router",
   "A router module the security manifest records as mounted nowhere.": "A router module the security manifest records as mounted nowhere.",
   "Listed as future work in the infrastructure manifest. Nothing is built.": "Listed as future work in the infrastructure manifest. Nothing is built.",
-  "No authority places or confirms it.": "No authority places or confirms it."
+  "No authority places or confirms it.": "No authority places or confirms it.",
+  "Architecture View": "Architecture View"
 }

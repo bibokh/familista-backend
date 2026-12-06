@@ -1786,5 +1786,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "Instantané tactique enregistré — positions telles que saisies, pas des données de suivi",
   "Home team": "Équipe à domicile",
   "Away team": "Équipe à l’extérieur",
-  "Drag or use the arrow keys to move": "Faites glisser ou utilisez les flèches pour déplacer"
+  "Drag or use the arrow keys to move": "Faites glisser ou utilisez les flèches pour déplacer",
+  "Architecture View": "Vue d’architecture"
 }

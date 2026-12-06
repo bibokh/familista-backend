@@ -128,8 +128,8 @@ describe('the UI quality ratchet (scripts/ui-quality-audit.js, tools/components/
   it('keeps a browser baseline for every audited route and view, and P32 runs with the design proof', () => {
     const b = JSON.parse(read('tools/components/ui-quality-baseline.json')).entries;
     const keys = Object.keys(b);
-    expect(keys.length).toBeGreaterThanOrEqual(57);
-    for (const v of ['desktop', 'mobile', 'desktop-ar']) expect(keys.filter((k) => k.endsWith('|' + v)).length).toBeGreaterThanOrEqual(19);
+    expect(keys.length).toBeGreaterThanOrEqual(60);
+    for (const v of ['desktop', 'mobile', 'desktop-ar']) expect(keys.filter((k) => k.endsWith('|' + v)).length).toBeGreaterThanOrEqual(20);
     expect(read('tools/components/product-design-browser-proof.cjs')).toContain("if (want('P32')) await proofUiAudit();");
   });
 });

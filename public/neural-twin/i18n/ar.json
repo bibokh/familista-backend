@@ -232,5 +232,6 @@
   "Dormant router": "موجِّه خامل",
   "A router module the security manifest records as mounted nowhere.": "وحدة موجِّه يسجّل بيان الأمان أنها غير مركّبة في أي مكان.",
   "Listed as future work in the infrastructure manifest. Nothing is built.": "مُدرَج كعمل مستقبلي في بيان البنية التحتية. لم يُنفَّذ شيء.",
-  "No authority places or confirms it.": "لا يوجد مصدر يحدد موضعه أو يؤكده."
+  "No authority places or confirms it.": "لا يوجد مصدر يحدد موضعه أو يؤكده.",
+  "Architecture View": "عرض البنية"
 }

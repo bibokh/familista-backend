@@ -2002,9 +2002,11 @@ export const OWNER_API_CONTRACTS: ApiContract[] = [
     reads: ['schemaVersion', 'source', 'bands', 'counts', 'nodes', 'edges', 'discrepancies', 'commit'],
   },
   {
+    // The room holds the whole view and derives a node's detail from it, so no screen calls this yet: its shape is
+    // pinned for the API's own callers, as Infrastructure City's component detail is.
     endpoint: '/system/architecture/nodes/component:postgres', module: 'Architecture View',
-    schema: ArchitectureNodeDetailSchema, consumer: 'public/architecture-view/architecture-view.js',
-    reads: ['node', 'children', 'outgoing', 'incoming'],
+    schema: ArchitectureNodeDetailSchema, consumer: null,
+    reads: [],
   },
   // ── Familista System Updates ──
   {

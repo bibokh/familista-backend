@@ -3119,6 +3119,8 @@ function _loadNeuralTwin(done) {
 var OWNER_NAV = [
   { page: 'neural-twin', label: 'Neural Digital Twin',
     icon: '<circle cx="10" cy="4.2" r="2.1"/><circle cx="4.2" cy="15.2" r="2.1"/><circle cx="15.8" cy="15.2" r="2.1"/><path d="M9 6.1 5.2 13.3M11 6.1l3.8 7.2M6.3 15.2h7.4"/>' },
+  { page: 'architecture', label: 'Architecture View',
+    icon: '<path d="M10 2.8 17.2 6.4 10 10 2.8 6.4Z"/><path d="M2.8 10 10 13.6 17.2 10"/><path d="M2.8 13.6 10 17.2 17.2 13.6"/>' },
   { page: 'system-updates', label: 'System Updates',
     icon: '<path d="M16.4 8.6A6.6 6.6 0 0 0 4.6 6.2"/><path d="M3.6 11.4a6.6 6.6 0 0 0 11.8 2.4"/><path d="M4.4 2.8v3.6H8"/><path d="M15.6 17.2v-3.6H12"/>' },
 ];
@@ -3225,6 +3227,14 @@ function _loadSystemUpdates(done) {
   _famLoadOwnerRoom(_SU_ROOM, '20261105-system-updates-1', '/system-updates/system-updates.css', ['/system-updates/system-updates.js'], done);
 }
 
+// FAMILISTA ARCHITECTURE VIEW (docs/ARCHITECTURE_VIEW_PROPOSAL.md, Phase 1) — how the
+// platform fits together, by band and system, and how sure we are of each part: a
+// projection of the Neural Digital Twin's graph, in 3D and as an outline. Read-only.
+var _AV_ROOM = { state: 'idle', waiting: [] };
+function _loadArchitectureView(done) {
+  _famLoadOwnerRoom(_AV_ROOM, '20261206-architecture-view-1', '/architecture-view/architecture-view.css', ['/architecture-view/architecture-3d.js', '/architecture-view/architecture-view.js'], done);
+}
+
 // FAMILISTA DESIGN STUDIO (DS-1a, DS-1b) — the product designer: one football-
 // jersey template, edited in millimetres; the draft is kept in this browser and
 // saved designs, with their versions, on the server. Loaded the same way and for
@@ -3291,6 +3301,14 @@ function navTo(page, el, _opts) {
   if (page === 'system-updates' && !(_SU_ROOM && _SU_ROOM.state === 'ready')) {
     if (!_SU_ROOM) return;
     _loadSystemUpdates(function (ok) {
+      try { navTo(ok ? page : 'owner-home', ok ? el : null, _opts); } catch (_) {}
+    });
+    return;
+  }
+  // Familista Architecture View: the same.
+  if (page === 'architecture' && !(_AV_ROOM && _AV_ROOM.state === 'ready')) {
+    if (!_AV_ROOM) return;
+    _loadArchitectureView(function (ok) {
       try { navTo(ok ? page : 'owner-home', ok ? el : null, _opts); } catch (_) {}
     });
     return;
@@ -3427,6 +3445,13 @@ function navTo(page, el, _opts) {
     if (_wasUpdates && page !== 'system-updates' && typeof window.teardownFamilistaSystemUpdates === 'function') {
       window.teardownFamilistaSystemUpdates();
     }
+    // FAMILISTA ARCHITECTURE VIEW takes the shell the same way. Its teardown releases the 3D stage's WebGL context and
+    // the floating panels' controller.
+    var _wasArch = document.body.classList.contains('av-room-open');
+    document.body.classList.toggle('av-room-open', page === 'architecture');
+    if (_wasArch && page !== 'architecture' && typeof window.teardownFamilistaArchitectureView === 'function') {
+      window.teardownFamilistaArchitectureView();
+    }
     // FAMILISTA DESIGN STUDIO takes the shell the same way. Its teardown saves the
     // open draft in this browser and removes every listener the editor added.
     var _wasProduct = document.body.classList.contains('pd-studio-open');
@@ -3533,6 +3558,10 @@ function navTo(page, el, _opts) {
     // Owner-only and read-only: its one endpoint is a GET guarded by
     // assertPlatformOwner on the server.
     'system-updates': 1,
+    // FAMILISTA ARCHITECTURE VIEW — the platform's architecture by band and system,
+    // reached from the Platform Owner navigation. Owner-only and read-only: its two
+    // endpoints are GETs guarded by assertPlatformOwner on the server.
+    'architecture': 1,
     // FAMILISTA DESIGN STUDIO (DS-1a, DS-1b) — the product designer, reached from
     // the Platform Owner navigation. Owner-only on screen, and its design routes
     // are guarded by assertPlatformOwner on the server.
@@ -3687,6 +3716,15 @@ function navTo(page, el, _opts) {
       window.renderFamilistaSystemUpdates(_suRoot);
     }
   } catch (_) {}
+  // The Architecture View reads no club data either: drawn on entry, by the same rule.
+  try {
+    var _avRoot = document.getElementById('av-root');
+    if (page === 'architecture' && typeof window.renderFamilistaArchitectureView === 'function'
+        && _avRoot && (_leaving !== 'pg-architecture' || !_avRoot.__famDrawn)) {
+      _avRoot.__famDrawn = true;
+      window.renderFamilistaArchitectureView(_avRoot);
+    }
+  } catch (_) {}
   // Familista Design Studio reads no club data either: drawn on entry, by the same rule.
   try {
     var _pdRoot = document.getElementById('pd-root');
@@ -3727,7 +3765,7 @@ function navTo(page, el, _opts) {
 
   const titles = {
     // ── Owner Control ──
-    'owner-home':'Owner Control', clubs:'Clubs', 'data-vault':'Data Vault', 'infrastructure-city':'Infrastructure City', 'neural-twin':'Neural Digital Twin', 'system-updates':'System Updates', 'source-core':'Source Core', 'familista-vision':'Familista Vision', 'cybersecurity':'Cybersecurity', 'algorithms':'Algorithms', 'design-system':'Design System', 'design-studio':'Design Studio', 'agents-room':'AI Agents Operations Room', 'product-design':'Design Studio',
+    'owner-home':'Owner Control', clubs:'Clubs', 'data-vault':'Data Vault', 'infrastructure-city':'Infrastructure City', 'neural-twin':'Neural Digital Twin', 'system-updates':'System Updates', 'architecture':'Architecture View', 'source-core':'Source Core', 'familista-vision':'Familista Vision', 'cybersecurity':'Cybersecurity', 'algorithms':'Algorithms', 'design-system':'Design System', 'design-studio':'Design Studio', 'agents-room':'AI Agents Operations Room', 'product-design':'Design Studio',
     // ── Club Workspace ──
     'club-home':'Club', 'squad':'Squad', 'training':'Training', 'academy':'Academy', 'academy-team':'Academy', 'video-intelligence':'Video Intelligence', 'transfers':'Transfers', 'coach-market':'Coach Market', 'coaches':'Coaches', 'familista-league':'Familista League', 'match-center':'Match Center', 'people-access':'People & Access',
     // ── Platform (Phase B labels) ──
@@ -4010,6 +4048,7 @@ function _buildPageTemplateMap() {
     'agents-room':                 renderAgentsRoomHTML,
     'neural-twin':                 renderNeuralTwinHTML,
     'system-updates':              renderSystemUpdatesHTML,
+    'architecture':                renderArchitectureViewHTML,
     'product-design':              renderProductDesignHTML,
     'club-design':                 renderClubDesignHTML,
     'club-home':                   renderClubHomeHTML,
@@ -30042,6 +30081,16 @@ function renderNeuralTwinHTML() {
 // boundary, in the owner context of the design tokens. Not in _EAGER_PAGES.
 function renderSystemUpdatesHTML() {
   return `<div class="page" id="pg-system-updates" data-no-i18n data-fam-context="owner"><div id="su-root"></div></div>`;
+}
+
+// FAMILISTA ARCHITECTURE VIEW — the platform owner's view of how the platform fits
+// together, outside every Club Workspace and distinct from Infrastructure City (live
+// components) and Owner Control (where to go). Its interface lives in
+// public/architecture-view/ with its own catalogue under /architecture-view/i18n/,
+// behind the same `data-no-i18n` boundary, in the owner context of the design
+// tokens. Not in _EAGER_PAGES.
+function renderArchitectureViewHTML() {
+  return `<div class="page" id="pg-architecture" data-no-i18n data-fam-context="owner"><div id="av-root"></div></div>`;
 }
 
 // FAMILISTA DESIGN STUDIO (DS-1a) — the product designer, outside every Club
