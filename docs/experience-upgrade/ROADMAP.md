@@ -254,6 +254,15 @@ a drill **100 → 0**. Ratchet: `inlineStyleAttrs` in `scripts/ui-quality-audit.
 it reaches 0 the raw-attribute rescue is removed and `style-src-attr` is enforced for real; until then a style
 attribute injected into markup would still be applied, exactly as before this work.
 
+Since: the match modal's Overview, Lineup, Timeline, Tactical and AI tabs are built from the competition's shared
+panel, metric tiles and empty state, with their layout in `app.css` (`.mm-*`). Measured on the dev app with a
+dev-database match: **62 → 0** `style-src-attr` violations across the five tabs (the committed code as the control),
+in English and Arabic at 1440 and 390, no overflow. Developer instructions that reached the screen ("PUT
+/matches/:id/lineups", "AIAgentJob") are empty states that say what would fill the tab; the timeline names a side by
+its team; notes and names are escaped and marked user content. The tab strip and these tabs are translated in every
+catalogue. Pinned in `tests/match-modal-tabs.unit.test.ts`. `inlineStyleAttrs` 5809 → 5764. Pending: the Live,
+Fusion, Brain and Predict tabs.
+
 ### W12 · Player realism — partial
 
 Done: an original footballer built in the engine from primitives (head and hair, shirt and sleeves, forearms, shorts,
@@ -326,7 +335,7 @@ unchanged, and a browser on the production site mounts the 3D stage with 0 CSP v
 | #183 | W5, W10, W11, W12, W13 | `3cb8f43`, 2026-12-03 | verified (login page CSP violations ≈ 160 → 0) |
 | #184 | W6, W14 | `30fba4f`, 2026-12-03 | verified (seven changed files match; CSP header unchanged) |
 | #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | verified (eight changed files match; CSP header unchanged; 3D stage mounts, 0 CSP violations) |
-| #186 | W7 (AI Agents Operations Room 3D; district engine framing and look; Vision touch targets) | `1c068dc`, 2026-12-06 | pending |
+| #186 | W7 (AI Agents Operations Room 3D; district engine framing and look; Vision touch targets) | `1c068dc`, 2026-12-06 | verified (live 20:49 UTC; ten changed files match; CSP header unchanged; production probe: no page error, no CSP violation) |
 | next | W7 (Architecture View Phase 1; Familista Vision in 3D) | — | — |
 
 The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:

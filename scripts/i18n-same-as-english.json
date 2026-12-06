@@ -664,7 +664,10 @@
       "★ FAMILISTA OPERATING SYSTEM · AUDIT & GOVERNANCE",
       "★ FAMILISTA OPERATING SYSTEM · OBSERVABILITY",
       "★ FAMILISTA OPERATING SYSTEM · SECURITY OPERATIONS CENTER",
-      "📋 TRAINING"
+      "📋 TRAINING",
+      "Snapshots",
+      "Phase",
+      "Fusion"
     ],
     "ar": [
       "Deep Space Neural",
@@ -753,7 +756,10 @@
       "→ War Room",
       "⚽ MATCH",
       "🔔 Notifications",
-      "🧑‍💼 STAFF"
+      "🧑‍💼 STAFF",
+      "Phase",
+      "Fusion",
+      "Spatial"
     ],
     "es-ES": [
       "ACTOR",
@@ -788,6 +794,18 @@
       "URG %d",
       "VIDEO INTELLIGENCE",
       "Video Intelligence"
+    ],
+    "da-DK": [
+      "Fusion"
+    ],
+    "it-IT": [
+      "Replay"
+    ],
+    "pt-BR": [
+      "Replay"
+    ],
+    "sv-SE": [
+      "Fusion"
     ]
   }
 }

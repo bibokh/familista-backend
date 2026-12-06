@@ -19114,3 +19114,38 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
 .mr3d-key-i b{ color:var(--tx); font-variant-numeric:tabular-nums; font-weight:700; }
 .mr3d-sw{ width:16px; height:3px; border-radius:2px; background:rgb(56,189,248); }
 .mr3d-sw--shot{ background:rgb(226,232,240); }
+
+/* The match modal's tabs (W11): the competition's panel, metric tiles and empty state, laid out here instead of in
+   inline style attributes (production's CSP refuses those: every redraw logged violations and leaned on the CSSOM
+   rescue). Amber is our side, slate theirs. */
+.mm-tab{ padding:16px 18px; display:flex; flex-direction:column; gap:var(--lg-gap); }
+.mm-cols{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); align-items:start; }
+.mm-metrics{ grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); }
+.mm-notes{ margin:0; font-size:13px; line-height:1.6; color:var(--tx-2); white-space:pre-wrap; overflow-wrap:anywhere; }
+.mm-h{ margin:12px 0 6px; font-size:9.5px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--tx-3); }
+.mm-h:first-child{ margin-top:0; }
+.mm-list, .mm-tl{ list-style:none; margin:0; padding:0; }
+.mm-li{ display:grid; grid-template-columns:28px 44px minmax(0,1fr) auto; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid var(--lg-bd-soft); font-size:12.5px; color:var(--tx-2); }
+.mm-li:last-child, .mm-tl-row:last-child{ border-bottom:0; }
+.mm-num{ font-variant-numeric:tabular-nums; color:var(--tx-3); text-align:end; direction:ltr; unicode-bidi:isolate; }
+.mm-pos, .mm-mono{ font-family:var(--mono); }
+.mm-pos{ font-size:11px; color:var(--tx-3); }
+.mm-name{ color:var(--tx); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mm-cap{ font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:6px; color:var(--lg-accent); border:1px solid rgba(251,191,36,.35); }
+.mm-none{ margin:0; font-size:12px; color:var(--tx-3); }
+.mm-tl-row{ display:grid; grid-template-columns:56px 24px minmax(0,1fr) auto; gap:12px; align-items:start; padding:8px 0; border-bottom:1px solid var(--lg-bd-soft); }
+.mm-tl-min{ font-family:var(--mono); font-size:12px; color:var(--tx-3); direction:ltr; unicode-bidi:isolate; }
+.mm-tl-ic{ font-size:16px; text-align:center; line-height:1.2; }
+.mm-tl-b{ font-size:13px; color:var(--tx); }
+.mm-tl-side, .mm-tl-per{ font-size:11px; color:var(--tx-3); }
+.mm-tl-who{ font-size:12px; color:var(--tx-2); }
+.mm-tl-note{ margin:2px 0 0; font-size:12px; color:var(--tx-3); overflow-wrap:anywhere; }
+.mm-tac-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin-bottom:12px; }
+.mm-tac-metrics{ flex:1 1 320px; }
+.mm-tac-toggle{ display:inline-flex; align-items:center; gap:6px; min-height:32px; font-size:12px; color:var(--tx-2); cursor:pointer; }
+.mm-pitch{ position:relative; aspect-ratio:5/3; border-radius:12px; overflow:hidden; border:1px solid var(--lg-bd); background:linear-gradient(180deg,rgba(22,163,74,.10),rgba(22,163,74,.04)); }
+.mm-pitch-svg{ position:absolute; inset:0; width:100%; height:100%; }
+.mm-foot{ margin:8px 0 0; font-size:11px; color:var(--tx-3); text-align:center; }
+.mm-ai-bar{ display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+.mm-ai-pre{ margin:0; padding:12px 14px; max-height:50vh; overflow:auto; border-radius:11px; background:var(--lg-tile); border:1px solid var(--lg-bd-soft); font-family:var(--mono); font-size:12px; color:var(--tx-2); white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (pointer: coarse){ .mm-tac-toggle{ min-height:44px; } }

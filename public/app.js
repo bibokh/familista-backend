@@ -39253,55 +39253,43 @@ function renderMatchModalTab() {
   if (tab === 'intelligence')  return paintIntelligenceTab(c, m);
 }
 
+// The match modal's tabs are drawn from the competition's shared pieces (W11): a panel, metric tiles, an empty state.
+// No inline style attribute — production's CSP refuses them — and no colour beyond what the system gives a value.
+// A measured zero is 0; a figure the match does not record is —.
 function paintOverviewTab(c, m) {
   const tiles = [
-    ['Possession',    m.possession != null ? Math.round(m.possession) + '%' : '—',  'var(--green-l)'],
-    ['Shots',         m.shots ?? '—',         'var(--blue)'],
-    ['On target',     m.shotsOnTarget ?? '—', 'var(--blue)'],
-    ['Corners',       m.corners ?? '—',       'var(--amber)'],
-    ['Fouls',         m.fouls ?? '—',         'var(--red)'],
-    ['Yellow cards',  m.yellowCards ?? '—',   'var(--amber)'],
-    ['Red cards',     m.redCards ?? '—',      'var(--red)'],
-    ['Timeline events', (m.timeline||[]).length, 'var(--tx)'],
+    ['Possession', m.possession != null ? Math.round(m.possession) + '%' : null],
+    ['Shots', m.shots], ['On target', m.shotsOnTarget], ['Corners', m.corners], ['Fouls', m.fouls],
+    ['Yellow cards', m.yellowCards], ['Red cards', m.redCards], ['Timeline events', (m.timeline || []).length],
   ];
-  c.innerHTML = `<div style="padding:18px;">
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
-      ${tiles.map(([l,v,col])=>`<div class="card" style="padding:14px;text-align:center;">
-        <div style="font-size:22px;font-weight:800;color:${col};font-family:var(--mono);">${v}</div>
-        <div style="font-size:10px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-top:4px;">${l}</div>
-      </div>`).join('')}
-    </div>
-    ${m.opponentNotes ? `<div class="card" style="margin-top:14px;padding:14px;">
-      <div style="font-size:11px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Opposition notes</div>
-      <div style="font-size:13px;color:var(--tx-2);line-height:1.6;">${_esc(m.opponentNotes||'')}</div>
-    </div>` : ''}
-  </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + _lgPanel('Match statistics', null, '<div class="lg-metrics mm-metrics">' + tiles.map(([l, v]) => _lgMetric(l, v == null ? null : _esc(String(v)))).join('') + '</div>')
+    + (m.opponentNotes ? _lgPanel('Opposition notes', null, '<p class="mm-notes" data-user-content>' + _esc(m.opponentNotes) + '</p>') : '')
+    + '</div>';
 }
 
+/** One player in a lineup: shirt, position, name; the captain marked. Names and positions are data, never translated. */
+function _mmLineupRow(p) {
+  return '<li class="mm-li"><span class="mm-num">' + (p.jerseyNumber != null ? _esc(String(p.jerseyNumber)) : '—') + '</span>'
+    + '<span class="mm-pos" data-user-content>' + _esc(p.position || '') + '</span>'
+    + '<span class="mm-name" data-user-content>' + _esc(p.name || p.playerId || '') + '</span>'
+    + (p.captainBand ? '<span class="mm-cap">C</span>' : '') + '</li>';
+}
 function paintLineupTab(c, m) {
   const lineups = m.lineups || [];
   if (lineups.length === 0) {
-    c.innerHTML = '<div class="empty"><div class="empty-ico">📋</div><div class="empty-ttl">No lineup yet</div><div style="font-size:12px;color:var(--tx-3);margin-top:6px;">Set the lineup via PUT /matches/:id/lineups (UI coming in Phase D)</div></div>';
+    c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No lineup yet', 'A lineup appears here once it is recorded for this match.') + '</div>';
     return;
   }
-  c.innerHTML = '<div style="padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px;">' +
-    lineups.map(l => {
-      const positions = Array.isArray(l.positions) ? l.positions : [];
-      const starters  = positions.filter(p => p.isStarter);
-      const bench     = positions.filter(p => !p.isStarter);
-      return `<div class="card" style="padding:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <div style="font-size:13px;font-weight:700;color:${l.side==='HOME'?'var(--green-l)':'var(--amber)'};">${l.side}</div>
-          <div style="font-size:11px;color:var(--tx-3);font-family:var(--mono);">${l.formation || '—'}</div>
-        </div>
-        <div style="font-size:10px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Starting XI (${starters.length})</div>
-        <div style="font-size:12px;color:var(--tx-2);line-height:1.6;">
-          ${starters.map(p => `${p.jerseyNumber ?? '?'} · ${_esc(p.position || '')} · ${_esc(p.playerId || p.name || '')}${p.captainBand?' (C)':''}`).join('<br>') || '<span style="color:var(--tx-3);">No starters listed</span>'}
-        </div>
-        ${bench.length ? `<div style="font-size:10px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px;">Bench (${bench.length})</div>
-        <div style="font-size:12px;color:var(--tx-2);line-height:1.6;">${bench.map(p => `${p.jerseyNumber ?? '?'} · ${_esc(p.position || '')} · ${_esc(p.playerId || p.name || '')}`).join('<br>')}</div>` : ''}
-      </div>`;
-    }).join('') + '</div>';
+  c.innerHTML = '<div class="mm-tab mm-cols">' + lineups.map((l) => {
+    const positions = Array.isArray(l.positions) ? l.positions : [];
+    const starters = positions.filter((p) => p.isStarter), bench = positions.filter((p) => !p.isStarter);
+    const team = l.side === 'HOME' ? m.homeTeam : l.side === 'AWAY' ? m.awayTeam : null;
+    return _lgPanel('<bdi data-user-content>' + _esc(team || l.side || '') + '</bdi>', l.formation ? '<bdi class="mm-mono" data-user-content>' + _esc(l.formation) + '</bdi>' : null,
+      '<h3 class="mm-h">Starting XI (' + starters.length + ')</h3>'
+      + (starters.length ? '<ol class="mm-list">' + starters.map(_mmLineupRow).join('') + '</ol>' : '<p class="mm-none">No starters listed</p>')
+      + (bench.length ? '<h3 class="mm-h">Bench (' + bench.length + ')</h3><ol class="mm-list">' + bench.map(_mmLineupRow).join('') + '</ol>' : ''));
+  }).join('') + '</div>';
 }
 
 const KIND_ICON = {
@@ -39317,60 +39305,50 @@ function paintTimelineTab(c, m) {
     (a.occurredAtMin - b.occurredAtMin) || ((a.occurredAtSec||0) - (b.occurredAtSec||0)) || (new Date(a.createdAt) - new Date(b.createdAt))
   );
   if (events.length === 0) {
-    c.innerHTML = '<div class="empty"><div class="empty-ico">⏱️</div><div class="empty-ttl">No events yet</div><div style="font-size:12px;color:var(--tx-3);margin-top:6px;">Add the first event from the toolbar above.</div></div>';
+    c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No events yet', 'Add the first event from the toolbar above.') + '</div>';
     return;
   }
-  c.innerHTML = '<div style="padding:18px 22px;">' +
-    events.map(e => `<div style="display:grid;grid-template-columns:60px 24px 1fr auto;gap:12px;padding:8px 0;border-bottom:1px dashed var(--bd);">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--tx-3);">${e.occurredAtMin}'${e.occurredAtSec ? ('+' + e.occurredAtSec) : ''}</div>
-      <div style="font-size:16px;text-align:center;">${KIND_ICON[e.kind] || '•'}</div>
-      <div style="font-size:13px;color:var(--tx);">
-        <strong>${e.kind}</strong> <span style="color:var(--tx-3);font-size:11px;">${e.side}</span>
-        ${e.primaryPlayerId ? `<span style="color:var(--tx-2);font-size:12px;margin-left:6px;">${e.primaryPlayerId}</span>` : ''}
-        ${e.notes ? `<div style="color:var(--tx-3);font-size:12px;margin-top:2px;">${_esc(e.notes||'')}</div>` : ''}
-      </div>
-      <div style="font-size:10px;color:var(--tx-3);">P${e.period || '?'}</div>
-    </div>`).join('') + '</div>';
+  c.innerHTML = '<div class="mm-tab">' + _lgPanel('Timeline', null, '<ol class="mm-tl">' + events.map((e) =>
+    '<li class="mm-tl-row"><span class="mm-tl-min">' + _esc(String(e.occurredAtMin)) + '\'' + (e.occurredAtSec ? '+' + _esc(String(e.occurredAtSec)) : '') + '</span>'
+    + '<span class="mm-tl-ic" aria-hidden="true">' + (KIND_ICON[e.kind] || '•') + '</span>'
+    + '<div class="mm-tl-b"><strong>' + _esc(String(e.kind || '')) + '</strong>'
+    // the side as the team's name (data, never translated): the bare token HOME read as the navigation's "Home"
+    + (e.side === 'HOME' || e.side === 'AWAY' ? ' <bdi class="mm-tl-side" data-user-content>' + _esc((e.side === 'HOME' ? m.homeTeam : m.awayTeam) || '') + '</bdi>' : '')
+    + (e.primaryPlayerId ? ' <span class="mm-tl-who" data-user-content>' + _esc(String(e.primaryPlayerId)) + '</span>' : '')
+    + (e.notes ? '<p class="mm-tl-note" data-user-content>' + _esc(e.notes) + '</p>' : '') + '</div>'
+    + '<span class="mm-tl-per">P' + _esc(String(e.period || '?')) + '</span></li>').join('') + '</ol>') + '</div>';
 }
 
 function paintTacticalTab(c, m) {
   const snapshots = m.tacticalSnapshots || [];
-  // SVG pitch with the latest snapshot's positions if available.
+  // The latest recorded snapshot's positions on the pitch; behind them, every snapshot's positions for our team
+  // aggregated into a 20 × 12 density grid (Phase F). Nothing is drawn that no snapshot recorded.
   const latest = snapshots[snapshots.length - 1];
   const positions = latest && Array.isArray(latest.positions) ? latest.positions : [];
-
-  // Phase F heatmap — aggregate ALL snapshot positions for our team into
-  // a 20×12 density grid. Renders behind the player chips.
   const heatmapCells = computeHeatmap(snapshots);
-
-  c.innerHTML = `<div style="padding:18px;">
-    <div style="display:flex;gap:14px;font-size:11px;color:var(--tx-3);margin-bottom:10px;align-items:center;">
-      <div>Snapshots: <strong style="color:var(--tx);">${snapshots.length}</strong></div>
-      <div>Phase: <strong style="color:var(--tx);">${latest && latest.phase ? latest.phase : '—'}</strong></div>
-      <div>Formation: <strong style="color:var(--tx);font-family:var(--mono);">${latest && latest.formation ? latest.formation : (m.formationHome || '—')}</strong></div>
-      <label style="margin-left:auto;font-size:11px;display:flex;align-items:center;gap:5px;color:var(--tx-2);">
-        <input type="checkbox" id="tactical-heat-toggle" ${heatmapCells.length > 0 ? 'checked' : ''} data-call="toggleHeatmapOverlay" data-call-args="this.checked" data-call-on="change" />
-        Heatmap overlay
-      </label>
-    </div>
-    <div style="position:relative;background:linear-gradient(180deg,rgba(22,163,74,.10),rgba(22,163,74,.04));border:1px solid var(--bd);border-radius:var(--radius-lg);aspect-ratio:5/3;overflow:hidden;">
-      <svg viewBox="0 0 100 60" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">
-        <g id="tactical-heatmap-layer" style="opacity:0.55;">
-          ${heatmapCells.map(c => `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="rgba(220,38,38,${c.alpha})"/>`).join('')}
-        </g>
-        <rect x="2" y="2" width="96" height="56" fill="none" stroke="rgba(255,255,255,.15)" stroke-width=".2"/>
-        <line x1="50" y1="2" x2="50" y2="58" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>
-        <circle cx="50" cy="30" r="7" fill="none" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>
-        ${positions.map(p => {
-          const x = (p.x ?? 50), y = (p.y ?? 30);
-          const isOpp = p.side === 'AWAY' || (!p.playerId && p.name);
-          return `<g><circle cx="${x}" cy="${y}" r="1.5" fill="${isOpp?'#FCA5A5':'#22C55E'}" stroke="rgba(0,0,0,.6)" stroke-width=".2"/>
-            <text x="${x}" y="${y+0.5}" font-size="1.5" text-anchor="middle" fill="#0a0a0a" font-weight="700">${p.jerseyNumber ?? '?'}</text></g>`;
-        }).join('')}
-      </svg>
-    </div>
-    <div style="font-size:11px;color:var(--tx-3);text-align:center;margin-top:8px;">Heatmap density built from ${snapshots.length} snapshot(s) · drag-drop formation arrives via /lineups PUT.</div>
-  </div>`;
+  if (!snapshots.length) {
+    c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No tactical snapshot yet', 'The pitch fills in once a tactical snapshot is recorded for this match.') + '</div>';
+    return;
+  }
+  const formation = latest && latest.formation ? latest.formation : m.formationHome;
+  c.innerHTML = '<div class="mm-tab">' + _lgPanel('Tactical', null,
+    '<div class="mm-tac-bar"><div class="lg-metrics mm-tac-metrics">'
+    + _lgMetric('Snapshots', String(snapshots.length))
+    + _lgMetric('Phase', latest && latest.phase ? '<bdi data-user-content>' + _esc(latest.phase) + '</bdi>' : null)
+    + _lgMetric('Formation', formation ? '<bdi data-user-content>' + _esc(formation) + '</bdi>' : null)
+    + '</div><label class="mm-tac-toggle"><input type="checkbox" id="tactical-heat-toggle" ' + (heatmapCells.length > 0 ? 'checked' : '') + ' data-call="toggleHeatmapOverlay" data-call-args="this.checked" data-call-on="change" /> <span>Heatmap overlay</span></label></div>'
+    + '<div class="mm-pitch"><svg viewBox="0 0 100 60" preserveAspectRatio="none" class="mm-pitch-svg" role="img" aria-label="Pitch">'
+    + '<g id="tactical-heatmap-layer" opacity="0.55">' + heatmapCells.map((h) => '<rect x="' + h.x + '" y="' + h.y + '" width="' + h.w + '" height="' + h.h + '" fill="rgba(251,191,36,' + h.alpha + ')"/>').join('') + '</g>'
+    + '<rect x="2" y="2" width="96" height="56" fill="none" stroke="rgba(255,255,255,.15)" stroke-width=".2"/>'
+    + '<line x1="50" y1="2" x2="50" y2="58" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>'
+    + '<circle cx="50" cy="30" r="7" fill="none" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>'
+    + positions.map((p) => {
+      const x = +(p.x ?? 50), y = +(p.y ?? 30), isOpp = p.side === 'AWAY' || (!p.playerId && p.name);
+      return '<g><circle cx="' + x + '" cy="' + y + '" r="1.5" fill="' + (isOpp ? '#8fa6c4' : '#fbbf24') + '" stroke="rgba(0,0,0,.6)" stroke-width=".2"/>'
+        + '<text x="' + x + '" y="' + (y + 0.5) + '" font-size="1.5" text-anchor="middle" fill="#0a0a0a" font-weight="700">' + (p.jerseyNumber != null ? _esc(String(p.jerseyNumber)) : '?') + '</text></g>';
+    }).join('')
+    + '</svg></div>'
+    + '<p class="mm-foot">The heatmap is the density of every position recorded across the snapshots.</p>') + '</div>';
 }
 
 function computeHeatmap(snapshots) {
@@ -39418,15 +39396,10 @@ function toggleHeatmapOverlay(on) {
 
 function paintAITab(c, m) {
   const ai = m.aiInsights || null;
-  c.innerHTML = `<div style="padding:18px;">
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
-      <span class="badge badge-purple" style="font-size:9px;">🤖 AI</span>
-      <button class="btn btn-primary btn-sm" data-call="enqueueTacticalAI">Generate match recap</button>
-    </div>
-    <div class="card" style="padding:14px;background:var(--green-bg);border:1px solid var(--green-bd);">
-      ${ai ? `<pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--tx-2);white-space:pre-wrap;">${JSON.stringify(ai, null, 2)}</pre>` : '<div style="font-size:13px;color:var(--tx-2);">No AI insights yet. Click <strong>Generate match recap</strong> to enqueue an AIAgentJob. The worker drains the queue every ~4s.</div>'}
-    </div>
-  </div>`;
+  c.innerHTML = '<div class="mm-tab">' + _lgPanel('AI Insights', null,
+    '<div class="mm-ai-bar"><button class="btn btn-primary btn-sm" data-call="enqueueTacticalAI">Generate match recap</button></div>'
+    + (ai ? '<pre class="mm-ai-pre" data-user-content>' + _esc(JSON.stringify(ai, null, 2)) + '</pre>'
+      : _lgEmpty('No AI insights yet', 'Generate a match recap to queue one; it appears here when the job has run.'))) + '</div>';
 }
 
 // ── Phase 15+16 — Live Match Intelligence tab ────────────────────────────
