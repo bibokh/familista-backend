@@ -51,7 +51,7 @@ const OFFICIAL = [...fs.readFileSync(path.join(ROOT, 'public/i18n/config.js'), '
 const roomWord = (room, code, en) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public', room, 'i18n', code + '.json'), 'utf8'))[en];
 /** The Platform Owner's destinations, in the order public/app.js (OWNER_NAV) draws them, in the English the shell writes. */
 // The Product Design Studio left it: Design System Control is its entry, and #product-design still opens it.
-const OWNER_DESTS = ['Neural Digital Twin', 'System Updates'];
+const OWNER_DESTS = ['Neural Digital Twin', 'Architecture View', 'System Updates'];
 /** Those destinations as the navigation names them, in a language's words (a catalogue), or in English without one. */
 const ownerIn = (words) => OWNER_DESTS.map((d) => (words ? words[d] : d)).join('|');
 const OUT = process.argv[2];
@@ -594,7 +594,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       await page.waitForTimeout(600);
       let n = await navState(page, '#owner-nav');
       const fits = await page.evaluate(() => { const h = document.querySelector('header.topbar'), nv = document.getElementById('owner-nav'), a = h.getBoundingClientRect(), b = nv.getBoundingClientRect(); return { inside: b.top >= a.top && b.bottom <= a.bottom && b.right <= a.right, headerOverflow: h.scrollWidth - h.clientWidth }; });
-      check('owner nav: Owner Control\'s top bar holds the two destinations, named, none current, inside the bar', n.shown && n.names.join('|') === ownerIn() && n.current.length === 0 && n.label === 'Platform owner' && fits.inside && fits.headerOverflow <= 0, { n, fits });
+      check('owner nav: Owner Control\'s top bar holds every destination, named, none current, inside the bar', n.shown && n.names.join('|') === ownerIn() && n.current.length === 0 && n.label === 'Platform owner' && fits.inside && fits.headerOverflow <= 0, { n, fits });
       // revealing it moves nothing: the page's name and the page beneath keep their place with the group hidden or shown
       const place = () => Promise.all([box(page, '.topbar-brand'), box(page, '#pages-container'), box(page, 'header.topbar')]);
       const shownAt = await place();
@@ -674,13 +674,13 @@ const PHASE1 = { nodes: 921, edges: 3656 };
     // C. in every official language but English: the top bar's words come from the platform catalogue, the room's from its
     // own; Arabic is right to left. German and Arabic are spelled out here; French and Spanish are read from their files.
     // The Product Design Studio is no longer one of these destinations: Design System Control is its entry.
-    const SPELLED = { 'de-DE': { twin: 'Neuronaler Digitaler Zwilling', updates: 'Systemaktualisierungen', label: 'Plattformeigentümer', dir: 'ltr', head: 'Läuft jetzt' },
-      ar: { twin: 'التوأم الرقمي العصبي', updates: 'تحديثات النظام', label: 'مالك المنصة', dir: 'rtl', head: 'قيد التشغيل الآن' } };
-    const fromFiles = (l) => ({ twin: roomWord('system-updates', l.code, 'Neural Digital Twin'), updates: roomWord('system-updates', l.code, 'System Updates'),
+    const SPELLED = { 'de-DE': { twin: 'Neuronaler Digitaler Zwilling', arch: 'Architekturansicht', updates: 'Systemaktualisierungen', label: 'Plattformeigentümer', dir: 'ltr', head: 'Läuft jetzt' },
+      ar: { twin: 'التوأم الرقمي العصبي', arch: 'عرض البنية', updates: 'تحديثات النظام', label: 'مالك المنصة', dir: 'rtl', head: 'قيد التشغيل الآن' } };
+    const fromFiles = (l) => ({ twin: roomWord('system-updates', l.code, 'Neural Digital Twin'), arch: roomWord('system-updates', l.code, 'Architecture View'), updates: roomWord('system-updates', l.code, 'System Updates'),
       label: roomWord('system-updates', l.code, 'Platform owner'), dir: l.dir, head: roomWord('system-updates', l.code, 'Running now') });
     for (const [loc, want] of OFFICIAL.filter((l) => l.code !== 'en').map((l) => [l.tag, SPELLED[l.tag] || fromFiles(l)])) {
       const { ctx, page, log } = await open({ width: 1440, height: 900 }, loc, { hash: '/#owner-home', wait: false });
-      const names = [want.twin, want.updates].join('|');
+      const names = [want.twin, want.arch, want.updates].join('|');
       await ownerHome(page);
       await page.waitForFunction((w) => [...document.querySelectorAll('#owner-nav [data-owner-nav]')].map((b) => b.textContent.trim()).join('|') === w, names, { timeout: 15000 }).catch(() => {});
       const top = await navState(page, '#owner-nav');
