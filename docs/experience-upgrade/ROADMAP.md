@@ -168,8 +168,15 @@ Implemented (not yet merged): **Architecture View** Phase 1, authorised by the O
 global Owner-only workspace at `#architecture`, a projection of the Neural Digital Twin's graph (no second composer),
 in 3D (six glass layers, parts by kind, maturity as the fill, summed flows) and as an outline, with a floating
 inspector that keeps maturity, runtime health and evidence apart; five languages and RTL; P32, P34 and P35 clean on
-the route. Delivered scope, evidence and what is not built: `docs/ARCHITECTURE_VIEW_PROPOSAL.md` §10. Pending:
-Vision Control Plane, Cyber Defense, Data Vault, System.
+the route. Delivered scope, evidence and what is not built: `docs/ARCHITECTURE_VIEW_PROPOSAL.md` §10.
+
+Implemented (not yet merged): **Familista Vision** (the Vision Control Plane) — Live Analysis gains a 3D mode on the
+shared stage: calibrated ground positions only (a track with no metric position is not placed), a picked player opens
+the existing track panel, and its controls survive a page rebuild. Every Vision control is 44 × 44 on a touch layout
+(P35; merged in #186). Known gap, older than this campaign: the module is marked `data-no-i18n`, so its interface is
+English in every language until its strings move into a room catalogue.
+
+Pending: Cyber Defense, Data Vault, System.
 
 ### W6 · Match Centre — partial
 
@@ -277,7 +284,8 @@ unchanged, and a browser on the production site mounts the 3D stage with 0 CSP v
 | #183 | W5, W10, W11, W12, W13 | `3cb8f43`, 2026-12-03 | verified (login page CSP violations ≈ 160 → 0) |
 | #184 | W6, W14 | `30fba4f`, 2026-12-03 | verified (seven changed files match; CSP header unchanged) |
 | #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | verified (eight changed files match; CSP header unchanged; 3D stage mounts, 0 CSP violations) |
-| next | W7 (AI Agents Operations Room 3D; district engine framing and look) | — | — |
+| #186 | W7 (AI Agents Operations Room 3D; district engine framing and look; Vision touch targets) | `1c068dc`, 2026-12-06 | pending |
+| next | W7 (Architecture View Phase 1; Familista Vision in 3D) | — | — |
 
 The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:
 the next authorised restore drill must confirm it independently.
