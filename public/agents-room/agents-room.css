@@ -359,6 +359,30 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-node.is-dim { opacity: .25; }
 .ar-map .ar-node.is-dim:focus-visible { opacity: 1; }
 
+/* The registry in 3D (docs/experience-upgrade/ROADMAP.md, W7): the shared district stage, its caption, and the swatches
+   the stage reads its colours from, so the tokens stay the authority over what a tower is painted. */
+.ar3d-host {
+  position: relative; width: 100%; height: min(60vh, 600px); min-height: 320px; overflow: hidden;
+  border-radius: var(--fam-radius-panel); border: var(--fam-border-width-hairline) solid var(--fam-border-subtle);
+  background: var(--fam-surface-canvas);
+}
+.ar3d-host .icx3d { position: absolute; inset: 0; }
+.ar3d-host .icx3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.ar3d-host .icx3d-canvas:focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: -2px; }
+.ar3d-host .icx3d-cap {
+  position: absolute; inset-block-start: var(--fam-space-2); inset-inline-start: var(--fam-space-2); padding: var(--fam-space-1) var(--fam-space-2);
+  border-radius: var(--fam-radius-sm); font-size: var(--fam-font-size-xs); color: var(--fam-text-secondary);
+  background: var(--fam-surface-panel-muted); pointer-events: none; unicode-bidi: plaintext;
+}
+.ar3d-none { margin: 0; padding: var(--fam-space-4); text-align: center; color: var(--fam-text-secondary); font-size: var(--fam-font-size-sm); }
+.ar3d-sw { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ar3d-key { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: var(--fam-radius-sm); background: currentColor; }
+.ar3d-sw--domain { color: var(--fam-module-accent); }
+.ar3d-sw--lc-running { color: var(--fam-status-info); }
+.ar3d-sw--lc-lab { color: var(--fam-status-unverified); }
+.ar3d-sw--lc-draft { color: var(--fam-status-neutral); }
+.ar3d-sw--lc-retired, .ar3d-sw--lc-unknown, .ar3d-sw--unknown { color: var(--fam-border-strong); }
+.ar3d-sw--dim { color: var(--fam-border-subtle); }
 .ar-caption {
   margin: var(--fam-space-3) 0 0; min-height: 1.5em; text-align: center; font-size: var(--fam-font-size-md);
   color: var(--fam-text-secondary); overflow-wrap: anywhere;

@@ -484,5 +484,10 @@
   "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.": "Validates a design against its template's print rules: print area, safe zone, lettering size, image resolution.",
   "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.": "Matches a collection's garments to the catalogue's materials and print methods and to what verified suppliers make. Contacts no supplier.",
   "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.": "Estimates a collection's cost from its order sheet and the configured prices, and where it could cost less. Non-binding; orders nothing.",
-  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Summarises the club's design activity from recorded events and its own records, and what is waiting."
+  "Summarises the club's design activity from recorded events and its own records, and what is waiting.": "Summarises the club's design activity from recorded events and its own records, and what is waiting.",
+  "Registry in 3D": "Registry in 3D",
+  "Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.": "Height: how many tools each manifest grants. Colour: its declared lifecycle, not live activity.",
+  "The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.": "The agent registry in 3D: each domain a plot, each agent a tower. Drag to orbit, scroll to zoom, select a tower to open its manifest.",
+  "From the registry the server reads; nothing here is live activity": "From the registry the server reads; nothing here is live activity",
+  "3D is not available on this device; the registry map shows the same agents.": "3D is not available on this device; the registry map shows the same agents."
 }
