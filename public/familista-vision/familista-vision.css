@@ -982,6 +982,23 @@ body.fv-vision-open { overflow: hidden; }
 /* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
    proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
-  .vx-back, .vx-btn { min-height: 44px; }
-  .vx-iconbtn { min-width: 44px; min-height: 44px; }
+  /* Rows and fields: full width already, so only the height grows. */
+  .vx-back, .vx-item, .vx-layer, .vx-pick, .vx-select, .vx-input, .vx-node { min-height: 44px; }
+  /* Buttons that can be narrower than a fingertip: an icon-only action on a phone, a stage mode, the transport. */
+  .vx-btn, .vx-iconbtn, .vx-mode, .vx-tp-btn, .vx-chipid { min-width: 44px; min-height: 44px; }
+  /* The scrubber's track stays 4 px to the eye; the control is the 44 px band around it, on a line of its own under
+     the transport buttons (four 44 px buttons leave a phone no width beside them). The frame readout is text, not a
+     control, so it may sit up beside the buttons without changing the order a keyboard meets the controls in. */
+  .vx-transport { flex-wrap: wrap; }
+  .vx-scrub {
+    order: 1; flex: 1 1 100%; min-height: 44px;
+    background-size: 100% 4px; background-position: center; background-repeat: no-repeat; background-color: transparent;
+  }
+  /* A timeline mark is drawn as the same 2 px line, centred in a 44 × 44 box that a finger can hit. */
+  .vx-tl-mark {
+    top: 50%; bottom: auto; width: 44px; min-height: 44px; margin: -22px 0 0 -22px;
+    color: var(--v-cyan); background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+  }
+  .vx-tl-mark--cut { color: var(--v-violet); }
+  .vx-tl-mark--event { color: #fff; }
 }
