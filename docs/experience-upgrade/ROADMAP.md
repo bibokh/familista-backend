@@ -80,7 +80,7 @@ What the reference asks for, and how it is read here:
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
 | W7 | Owner environments in 3D, bound to registered entities | **partial** | W1 |
-| W8 | Design Studio fabric, lighting presets, version comparison | pending | — |
+| W8 | Design Studio fabric, lighting presets, version comparison | **done** (before this campaign, #164) | — |
 | W9 | Visual regression with pixel baselines | **partial** | W1 |
 | W10 | Platform-wide visual identity to the reference | **partial** | D1 |
 | W11 | Inline styles without CSP violations, then style-src-attr enforced | **partial** | D4 |
@@ -177,6 +177,15 @@ the existing track panel, and its controls survive a page rebuild. Every Vision 
 English in every language until its strings move into a room catalogue.
 
 Pending: Cyber Defense, Data Vault, System.
+
+### W8 · Design Studio — done (found delivered)
+
+The audit for this workstream found it already built in the Design Studio's 3D view (`public/product-design/pd-3d.js`,
+DS-1c, merged in #164): lighting presets (studio, daylight, stadium), fabrics (smooth, mesh), and comparison with a
+saved version side by side (reads it, writes nothing). P16 (`tools/components/product-design-3d-proof.cjs`) proves
+each in Chromium under the production CSP, and CI runs it on every pull request (the isolation shard's Design Studio
+proof), so it passed on #186's tree. Nothing was rebuilt. What a viewer sees remains a visual simulation, as the room
+says: not measured materials, inks or a colour proof.
 
 ### W6 · Match Centre — partial
 
