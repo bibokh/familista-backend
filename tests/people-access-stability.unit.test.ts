@@ -235,8 +235,8 @@ describe('3b · and the panel arrives in one movement', () => {
     // `both` fills the starting state, so the box is laid out once and the
     // animation only composites. A panel that grows into place is a panel that
     // reflows on every frame of its own arrival.
-    expect(rule('.pa-panel{')).toContain('animation:paRise .18s cubic-bezier(.2,.8,.2,1) both');
-    expect(rule('.pa-scrim{')).toContain('animation:paFade .16s ease-out both');
+    expect(rule('.pa-panel{')).toContain('animation:paRise var(--trans) both');
+    expect(rule('.pa-scrim{')).toContain('animation:paFade var(--trans) both');
   });
 
   it('and opening it locks no scroll, pads no body and moves no sidebar', () => {

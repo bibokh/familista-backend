@@ -7,7 +7,7 @@
 #fam-dialog-host { position: relative; z-index: 2147483000; }
 .fam-dlg-backdrop {
   position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 62%, transparent);
-  animation: fam-dlg-fade .16s ease-out both;
+  animation: fam-dlg-fade var(--trans, .15s cubic-bezier(.4,0,.2,1)) both;
 }
 .fam-dlg {
   position: fixed; inset-block-start: 50%; inset-inline-start: 50%; transform: translate(-50%, -50%);
@@ -16,7 +16,7 @@
   border: 1px solid var(--bd-2); border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   font-family: var(--font); text-align: start;
-  animation: fam-dlg-in .18s ease-out both;
+  animation: fam-dlg-in var(--trans, .15s cubic-bezier(.4,0,.2,1)) both;
 }
 [dir="rtl"] .fam-dlg { transform: translate(50%, -50%); }
 [data-theme="light"] .fam-dlg-backdrop { background: color-mix(in srgb, var(--tx) 62%, transparent); }

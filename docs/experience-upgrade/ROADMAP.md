@@ -85,7 +85,7 @@ What the reference asks for, and how it is read here:
 | W10 | Platform-wide visual identity to the reference | **partial** | D1 |
 | W11 | Inline styles without CSP violations, then style-src-attr enforced | **partial** | D4 |
 | W12 | Player realism (D3) | **partial** | W1 |
-| W13 | Page transitions | **partial** | — |
+| W13 | Page transitions | **partial** (shell and floating panels done; room stylesheets pending) | — |
 | W14 | Controls that work under the CSP (no inline event handlers) | **done** | — |
 
 ### W1 · Tactical 3D Stage — done
@@ -255,8 +255,18 @@ figure.
 
 ### W13 · Page transitions — partial
 
-Every page switch already enters with a 200 ms fade-and-rise; it now turns off under reduced motion. Pending: panel
-and workspace transitions sharing one motion token set.
+Done: **one duration for every entrance.** Pages, modals, toasts, overlays, the shared dialog and every floating panel
+and workspace window (League, Match Centre, People, Transfers, the Training desk, the Squad panels) enter on `--trans`,
+the club stylesheet's one motion variable, which the token legacy map already binds to the canonical
+`semantic.duration.base` (150 ms, standard easing); owner rooms read the canonical `--fam-duration-*` tokens directly.
+No new token system: one existing variable, now zero under reduced motion, so every transition and entrance that
+reads it is instant for a reader who asked for less motion.
+
+Fixed: the page fade still played under reduced motion — a stability rule set `animation-name` with `!important`,
+which beat the reduced-motion `animation: none`. Measured in Chromium before the fix (reduced motion): page fade
+150 ms, modal 220 ms, toast 250 ms; after: page none, modal, toast and dialog 0 s; without the preference, all 150 ms.
+Pending: room stylesheets outside the club shell that still carry their own literal durations (each already has its
+own reduced-motion rule).
 
 ## 7 · Acceptance criteria (per module)
 
