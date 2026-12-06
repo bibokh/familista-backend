@@ -238,8 +238,20 @@ attribute injected into markup would still be applied, exactly as before this wo
 
 Done: an original footballer built in the engine from primitives (head and hair, shirt and sleeves, forearms, shorts,
 legs, socks, boots), vertex-coloured into one mesh per kit, goalkeepers in their own kit, facing the goal they attack in
-a three-quarter stance; every player is an instance (one draw call per kit instead of two per player). Pending: a rig,
-running and passing animations, per-player kit numbers on the shirt.
+a three-quarter stance; every player is an instance (one draw call per kit instead of two per player).
+
+Done: **the figure is rigged and animated** — eleven rigid bones, an original running stride and an original strike,
+computed in `tactical-3d.js` (no captured or third-party motion) and baked once into a vertex-animation texture, so
+every player is still an instance of their kit's one mesh and each plays at their own phase and cadence. A player
+runs only when the board moves them further than a step (cadence from the distance, turned toward the run and back
+to their set facing on arrival); the player nearest the ball strikes it only when the board sends it on a pass from
+their feet. Nothing moves that the caller did not move: a figure stands as modelled between moves, so render on
+demand still draws nothing while the board is still. Reduced motion, and a GPU without vertex float textures, keep
+every figure standing. Proven: the frames in Jest (rest is identity, the stride closes, legs in counter-phase, feet
+above the ground, the strike starts and ends at rest) and in Chromium (P36 44/44; 11 runners and 1 striker on the
+fixture's move; 0 page errors). Pending: per-player kit numbers on the shirt (the figures are instances of one kit
+mesh, so this needs a number atlas read per instance), and realistic, licensed models (D3) in place of the stylised
+figure.
 
 ### W13 · Page transitions — partial
 
@@ -293,7 +305,7 @@ the next authorised restore drill must confirm it independently.
 ## 10 · Known limitations
 
 - Frame rate on real hardware is unmeasured (see §8).
-- Player figures are stylised, not realistic models (D3).
+- Player figures are stylised (animated since W12), not realistic models (D3).
 - In the first, video-recorded desktop context of P36 a 2 px focus-coloured edge appears around the canvas although no
   element matches `:focus-visible`; it does not appear in any other context or in a reproduction. Unexplained; the
   reference screenshots are taken from a clean context.
