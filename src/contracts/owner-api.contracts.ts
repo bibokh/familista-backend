@@ -52,6 +52,7 @@ import {
   AUTHORITIES as TWIN_AUTHORITIES, EDGE_KINDS as TWIN_EDGE_KINDS, MATURITIES as TWIN_MATURITIES, NODE_KINDS as TWIN_NODE_KINDS,
 } from '../platform/neural-twin/model';
 import { DEPLOY_FACTS, UPDATE_REASONS } from '../platform/system-updates/model';
+import { BANDS as ARCH_BANDS, EVIDENCE_STATES as ARCH_EVIDENCE, KEPT_KINDS as ARCH_KINDS } from '../platform/architecture/view';
 import { AIAgent } from '@prisma/client';
 import { CONFIG_VALUES } from '../cyber-defense/control-plane/registry';
 import {
@@ -1461,6 +1462,36 @@ export const NeuralTwinGraphSchema = z.object({
   commit: z.string().min(1).nullable(),
 }).strict();
 
+// ── Familista Architecture View (src/platform/architecture/view.ts): a projection of the twin's graph ──
+const ArchNodeSchema = z.object({
+  id: z.string().min(1), kind: z.enum(ARCH_KINDS), label: z.string().min(1), parent: z.string().min(1).nullable(),
+  band: z.enum(ARCH_BANDS), maturity: z.enum(TWIN_MATURITIES), evidence: z.enum(ARCH_EVIDENCE), refs: z.array(TwinEvidenceSchema),
+  summary: z.string().min(1).optional(), facts: z.record(z.string(), TwinFactSchema).optional(),
+  unknown: z.array(z.string().min(1)).optional(), room: z.string().min(1).optional(),
+  rolled: z.object({ modules: Count, files: Count }).strict().optional(), bandBasis: z.enum(['category', 'none']).optional(),
+}).strict();
+const ArchEdgeSchema = z.object({
+  from: z.string().min(1), to: z.string().min(1), kind: z.enum(TWIN_EDGE_KINDS), sub: z.string().min(1).optional(),
+  weight: z.number().int().min(1), via: z.number().int().min(1), evidence: z.array(TwinEvidenceSchema).min(1),
+}).strict();
+export const ArchitectureViewSchema = z.object({
+  schemaVersion: z.literal(1),
+  source: z.object({ graph: z.literal('neural-twin'), nodes: Count, edges: Count }).strict(),
+  provenance: z.array(z.object({ authority: z.enum(TWIN_AUTHORITIES), path: z.string().min(1), sha256: Sha256 }).strict()).min(1),
+  bands: z.array(z.object({ id: z.enum(ARCH_BANDS), label: z.string().min(1), systems: z.array(z.string().min(1)) }).strict()).length(ARCH_BANDS.length),
+  counts: z.object({
+    nodes: z.record(z.string(), Count), edges: z.record(z.string(), Count),
+    maturity: z.record(z.string(), Count), evidence: z.record(z.string(), Count),
+  }).strict(),
+  nodes: z.array(ArchNodeSchema).min(1),
+  edges: z.array(ArchEdgeSchema),
+  discrepancies: z.array(z.object({ id: z.string().min(1), subject: z.string().min(1), detail: z.string().min(1), evidence: z.array(TwinEvidenceSchema) }).strict()),
+  commit: z.string().min(1).nullable(),
+}).strict();
+export const ArchitectureNodeDetailSchema = z.object({
+  node: ArchNodeSchema, children: z.array(z.string().min(1)), outgoing: z.array(ArchEdgeSchema), incoming: z.array(ArchEdgeSchema),
+}).strict();
+
 // ── Familista System Updates (src/platform/system-updates/model.ts) ──
 const Sha40 = z.string().regex(/^[0-9a-f]{40}$/);
 const IsoTime = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'an ISO 8601 time');
@@ -1964,6 +1995,17 @@ export const OWNER_API_CONTRACTS: ApiContract[] = [
     schema: NeuralTwinGraphSchema, consumer: 'public/neural-twin/neural-twin.js',
     reads: ['schemaVersion', 'provenance', 'counts', 'nodes', 'edges', 'discrepancies', 'commit'],
   },
+  // ── Familista Architecture View ──
+  {
+    endpoint: '/system/architecture', module: 'Architecture View',
+    schema: ArchitectureViewSchema, consumer: 'public/architecture-view/architecture-view.js',
+    reads: ['schemaVersion', 'source', 'bands', 'counts', 'nodes', 'edges', 'discrepancies', 'commit'],
+  },
+  {
+    endpoint: '/system/architecture/nodes/component:postgres', module: 'Architecture View',
+    schema: ArchitectureNodeDetailSchema, consumer: 'public/architecture-view/architecture-view.js',
+    reads: ['node', 'children', 'outgoing', 'incoming'],
+  },
   // ── Familista System Updates ──
   {
     endpoint: '/system/updates', module: 'System Updates',
@@ -2118,3 +2160,8 @@ void [_component, _district, _relationship, _technology, _signal, _incident, _ru
 import type { SystemUpdatesView } from '../platform/system-updates/model';
 const _systemUpdates: Exact<z.infer<typeof SystemUpdatesViewSchema>, SystemUpdatesView> = true;
 void _systemUpdates;
+import type { ArchitectureView, ArchNode, ArchEdge } from '../platform/architecture/view';
+const _archView: Exact<z.infer<typeof ArchitectureViewSchema>, ArchitectureView & { commit: string | null }> = true;
+const _archNode: Exact<z.infer<typeof ArchNodeSchema>, ArchNode> = true;
+const _archEdge: Exact<z.infer<typeof ArchEdgeSchema>, ArchEdge> = true;
+void [_archView, _archNode, _archEdge];

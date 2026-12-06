@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-01T20:27:26.183Z",
+  "generatedAt": "2026-12-06T19:26:51.813Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -282,7 +282,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "src/routes/index.ts",
-      "sourceEvidence": "src/routes/index.ts — 62 mounted routers",
+      "sourceEvidence": "src/routes/index.ts — 63 mounted routers",
       "dependencies": [
         "platform-core"
       ],
@@ -324,7 +324,7 @@
       "sourceEvidence": "prisma/schema.prisma — datasource provider",
       "dependencies": [],
       "healthKey": "database",
-      "note": "370 models, 229 enums, 65 migrations."
+      "note": "370 models, 229 enums, 66 migrations."
     },
     {
       "id": "prisma-orm",
@@ -829,7 +829,7 @@
       "district": "realtime",
       "category": "realtime",
       "type": "TRANSPORT",
-      "version": "8.21.3",
+      "version": "8.23.1",
       "status": "ACTIVE",
       "runtime": null,
       "provider": null,
@@ -1101,7 +1101,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 260 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 271 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1161,7 +1161,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "684 TypeScript modules under src/."
+      "note": "686 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1429,7 +1429,7 @@
       "id": "ws",
       "name": "WebSocket (ws)",
       "category": "realtime",
-      "version": "8.21.3",
+      "version": "8.23.1",
       "usedBy": [
         "realtime"
       ],
@@ -1625,13 +1625,13 @@
     }
   ],
   "surface": {
-    "routeModules": 72,
+    "routeModules": 73,
     "serviceModules": 102,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 684,
-    "testSuites": 260,
-    "migrations": 65,
+    "totalTypeScript": 686,
+    "testSuites": 271,
+    "migrations": 66,
     "prismaModels": 370,
     "prismaEnums": 229
   },
@@ -1639,8 +1639,8 @@
     "provider": "postgresql",
     "models": 370,
     "enums": 229,
-    "migrations": 65,
-    "latestMigration": "20261201200000_design_studio_catalogue_agents"
+    "migrations": 66,
+    "latestMigration": "20261201300000_restore_algorithm_telemetry_checks"
   },
   "typescript": {
     "target": "ES2020",
@@ -1931,6 +1931,13 @@
       "file": "src/routes/neural-twin.routes.ts",
       "writes": 0,
       "reads": 1
+    },
+    {
+      "path": "/system/architecture",
+      "router": "architectureRoutes",
+      "file": "src/routes/architecture.routes.ts",
+      "writes": 0,
+      "reads": 2
     },
     {
       "path": "/system/updates",
@@ -2545,8 +2552,8 @@
     },
     {
       "name": "ws",
-      "declared": "^8.16.0",
-      "resolved": "8.21.3",
+      "declared": "^8.23.1",
+      "resolved": "8.23.1",
       "classification": "RUNTIME",
       "technology": "WebSocket (ws)"
     },

@@ -802,6 +802,13 @@
         "GET /system/algorithms/candidates/:id"
       ]
     },
+    "architecture.routes :id": {
+      "basis": "platform-only",
+      "reason": "The Architecture View is behind assertPlatformOwner; a node id is a graph id from the Neural Digital Twin's composition of the repository (src/platform/architecture/view.ts), not a club row.",
+      "routes": [
+        "GET /system/architecture/nodes/:id"
+      ]
+    },
     "agents-room.routes :agentId": {
       "basis": "platform-only",
       "reason": "The AI Agents Operations Room is behind assertPlatformOwner; an agent id is a manifest id in the agent registry (src/platform/agents/catalog.ts), not a club row.",
@@ -1008,6 +1015,9 @@
     },
     "neural-twin.routes": {
       "mount": "/system/neural-twin"
+    },
+    "architecture.routes": {
+      "mount": "/system/architecture"
     },
     "system-updates.routes": {
       "mount": "/system/updates"
