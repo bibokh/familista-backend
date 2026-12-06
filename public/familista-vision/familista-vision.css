@@ -594,7 +594,7 @@ body.fv-vision-open { overflow: hidden; }
 
 /* ── transport ── */
 .vx-transport {
-  flex: 0 0 auto; display: flex; align-items: center; gap: var(--v-2);
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-2);
   padding: var(--v-2) var(--v-3); border-top: 1px solid var(--v-line);
   background: rgba(8, 13, 24, .8);
 }
@@ -606,9 +606,11 @@ body.fv-vision-open { overflow: hidden; }
 .vx-tp-btn:hover { background: rgba(255, 255, 255, .09); color: var(--v-tx); }
 .vx-tp-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8;
   stroke-linecap: round; stroke-linejoin: round; }
+/* The track is a 4 px band drawn centred in the control, so a taller control (a touch layout) keeps the same line. Below
+   160 px beside the buttons it takes a line of its own rather than being squeezed to nothing. */
 .vx-scrub {
-  flex: 1 1 auto; min-width: 0; height: 4px; appearance: none; border-radius: 2px; cursor: pointer;
-  background: linear-gradient(90deg, var(--v-cyan) var(--v-pos, 0%), rgba(255, 255, 255, .09) var(--v-pos, 0%));
+  flex: 1 1 160px; min-width: 0; height: 4px; appearance: none; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(90deg, var(--v-cyan) var(--v-pos, 0%), rgba(255, 255, 255, .09) var(--v-pos, 0%)) center / 100% 4px no-repeat;
 }
 .vx-scrub::-webkit-slider-thumb {
   appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff;
@@ -744,14 +746,17 @@ body.fv-vision-open { overflow: hidden; }
 .vx-tl-span--obs   { background: #cbd5e1; }
 .vx-tl-span--gap   { background: repeating-linear-gradient(135deg, rgba(93,107,136,.38) 0 2px, transparent 2px 6px); }
 .vx-tl-span--src   { background: linear-gradient(90deg, rgba(34,211,238,.5), rgba(59,130,246,.5)); }
+/* A mark is a 2 px line drawn centred in its box, and the box is centred on the mark's frame, so a bigger box (a touch
+   layout's 44 × 44) is a bigger target and the same line. */
 .vx-tl-mark {
-  position: absolute; top: -2px; bottom: -2px; width: 2px; padding: 0; border: 0; border-radius: 1px;
-  cursor: pointer; background: var(--v-cyan);
+  position: absolute; top: 50%; width: 8px; height: 20px; padding: 0; border: 0; cursor: pointer;
+  transform: translate(-50%, -50%); color: var(--v-cyan);
+  background: linear-gradient(currentColor, currentColor) center / 2px 20px no-repeat;
 }
-.vx-tl-mark--anchor { background: var(--v-cyan); }
-.vx-tl-mark--cut { background: var(--v-violet); }
-.vx-tl-mark--event { background: #fff; }
-.vx-tl-mark:hover, .vx-tl-mark:focus-visible { transform: scaleX(2.6); }
+.vx-tl-mark--anchor { color: var(--v-cyan); }
+.vx-tl-mark--cut { color: var(--v-violet); }
+.vx-tl-mark--event { color: #fff; }
+.vx-tl-mark:hover, .vx-tl-mark:focus-visible { background-size: 5px 20px; }
 .vx-tl-cursor {
   position: absolute; top: -3px; bottom: -3px; width: 1px; background: #fff;
   box-shadow: 0 0 0 1px rgba(5, 9, 15, .8), 0 0 9px rgba(255, 255, 255, .6); pointer-events: none;
@@ -982,19 +987,7 @@ body.fv-vision-open { overflow: hidden; }
   .vx-back, .vx-item, .vx-layer, .vx-pick, .vx-select, .vx-input, .vx-node { min-height: 44px; }
   /* Buttons that can be narrower than a fingertip: an icon-only action on a phone, a stage mode, the transport. */
   .vx-btn, .vx-iconbtn, .vx-mode, .vx-tp-btn, .vx-chipid { min-width: 44px; min-height: 44px; }
-  /* The scrubber's track stays 4 px to the eye; the control is the 44 px band around it, on a line of its own under
-     the transport buttons (four 44 px buttons leave a phone no width beside them). The frame readout is text, not a
-     control, so it may sit up beside the buttons without changing the order a keyboard meets the controls in. */
-  .vx-transport { flex-wrap: wrap; }
-  .vx-scrub {
-    order: 1; flex: 1 1 100%; min-height: 44px;
-    background-size: 100% 4px; background-position: center; background-repeat: no-repeat; background-color: transparent;
-  }
-  /* A timeline mark is drawn as the same 2 px line, centred in a 44 × 44 box that a finger can hit. */
-  .vx-tl-mark {
-    top: 50%; bottom: auto; width: 44px; min-height: 44px; margin: -22px 0 0 -22px;
-    color: var(--v-cyan); background: linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
-  }
-  .vx-tl-mark--cut { color: var(--v-violet); }
-  .vx-tl-mark--event { color: #fff; }
+  /* The scrubber and a timeline mark draw the same line at any size (their base rules): only the target grows. */
+  .vx-scrub { min-height: 44px; }
+  .vx-tl-mark { min-width: 44px; min-height: 44px; }
 }
