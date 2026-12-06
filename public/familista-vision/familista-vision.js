@@ -103,7 +103,7 @@
        has already navigated away from must not overwrite a newer one.
        `sessionGone` records that a REMEMBERED session no longer exists, which
        is a different empty state from never having chosen one. */
-    booted: false, loading: false, loadToken: 0, sessionGone: null, bound: false,
+    booted: false, loading: false, loadToken: 0, sessionGone: null, boundRoot: null,
     inflightRef: null,
   };
 
@@ -695,8 +695,59 @@
 
   function body(html) {
     var el = document.getElementById('vx-body');
-    if (el) { el.innerHTML = html; el.scrollTop = 0; }
+    if (el) {
+      var keep3d = el.querySelector('.vx3d-host');   // the 3D surface survives a repaint (a frame step redraws the section)
+      if (keep3d) keep3d.parentNode.removeChild(keep3d);
+      el.innerHTML = html; el.scrollTop = 0;
+      vx3dPlace(el, keep3d);
+    }
     reachableScrollers();
+  }
+
+  /* ── the 3D surface (docs/experience-upgrade/ROADMAP.md, W7/W6) ─────────────
+     The frame's calibrated positions on the platform's one 3D stage (public/tactical-3d/tactical-3d.js). A position
+     with no metric coordinate is not drawn, exactly as on the 2D surface. Team A and team B wear the module's own
+     team tones; a referee, an unknown role and a track with no team are one neutral figure outside both shapes.
+     The ball is drawn only where it was OBSERVED, as a mark on the grass: the calibration gives no height, and a
+     propagated position is a second finding this surface does not merge with the first. Frames are not blended:
+     a step shows the next recorded frame, never a movement between frames nobody saw. */
+  var VX3D = { api: null, token: 0, board: null };
+  function vx3dBoard(s, frame) {
+    var unit = function (m, span) { return m / span * 100; };
+    var rows = s.tracks.filter(function (t) { return t.frameNumber === frame && t.pitchXM !== null; });
+    var b = s.ball.filter(function (x) { return x.frameNumber === frame; })[0] || null;
+    return {
+      players: rows.map(function (t) {
+        var team = t.role !== 'REFEREE' && t.role !== 'UNKNOWN' ? t.teamId : null;
+        return { x: unit(t.pitchXM, 105), y: unit(t.pitchYM, 68), side: team === 'team_a' ? 'home' : team === 'team_b' ? 'away' : 'other',
+          num: String(t.identity), role: t.role === 'GOALKEEPER' ? 'GK' : t.role === 'REFEREE' ? 'REF' : '' };
+      }),
+      ball: b && b.state === 'OBSERVED' && b.pitchXM !== null ? { x: unit(b.pitchXM, 105), y: unit(b.pitchYM, 68), ground: true } : null
+    };
+  }
+  function vx3dDispose() { VX3D.token++; if (VX3D.api) { try { VX3D.api.dispose(); } catch (_) { /* already gone */ } VX3D.api = null; } }
+  function vx3dPlace(root, keep) {
+    var slot = root.querySelector('.vx3d-slot');
+    if (!slot || !VX3D.board) { vx3dDispose(); return; }
+    var holder = keep || document.createElement('div'); holder.className = 'vx3d-host';
+    slot.appendChild(holder);
+    if (VX3D.api && !VX3D.api.isDisposed() && holder.contains(VX3D.api.element)) { VX3D.api.setBoard(VX3D.board, { animate: false }); return; }
+    vx3dDispose();
+    var tok = VX3D.token;
+    function go(ok) {
+      if (tok !== VX3D.token || !document.body.contains(holder)) return;
+      var tone = window.getComputedStyle(holder);
+      var api = ok && window.FamTactical3D ? window.FamTactical3D.mount(holder, {
+        board: VX3D.board, view: 'broadcast',
+        colors: { home: tone.getPropertyValue('--v-cyan').trim(), away: tone.getPropertyValue('--v-green').trim() },
+        labels: { home: 'Team A', away: 'Team B', other: 'No team or official' }
+      }) : null;
+      if (!api) { holder.innerHTML = '<p class="vx3d-none">3D is not available on this device. The 2D surface shows the same positions.</p>'; return; }
+      VX3D.api = api; holder.__vx3d = api;
+    }
+    var load = window._famLoad3DStage;
+    if (typeof load !== 'function') { go(false); return; }
+    load(function (ok) { go(ok); });
   }
 
   // A panel body or the readings strip that scrolls, and holds nothing a keyboard can stop on, takes a tab stop of its
@@ -745,13 +796,15 @@
     // the shell repaints on every mount. After three visits a single click ran
     // `openSession` three times and a single keypress stepped the frame three
     // frames. The listeners are delegated from the root, so one set is all
-    // there ever needed to be.
-    if (!FV.bound) {
+    // there ever needed to be — one set per root ELEMENT: the app rebuilds the
+    // page template (a locale change, a remount), and a fresh `#fv-root` with
+    // a boolean still set had no listener at all, so every control was dead.
+    if (FV.boundRoot !== root) {
       root.addEventListener('click', onClick);
       root.addEventListener('input', onInput);
       root.addEventListener('change', onInput);
       root.addEventListener('keydown', onKey);
-      FV.bound = true;
+      FV.boundRoot = root;
     }
     renderSection();
   }
@@ -930,14 +983,16 @@
     { id: 'tracks', ico: 'lines',  label: 'PATHS' },
     { id: 'zones',  ico: 'zones',  label: 'ZONES',
       off: 'zone occupancy needs a possession attribution the engine does not produce' },
-    { id: 'three',  ico: 'cube3d', label: '3D',
-      off: 'a third dimension needs a camera height the calibration does not solve for' },
+    // The calibration places a person's ground contact on the pitch; it solves for no height. So the 3D surface draws
+    // ground positions only: people standing where the calibration put them, the ball as a mark on the grass where
+    // it was observed, and nothing in the air.
+    { id: 'three',  ico: 'cube3d', label: '3D' },
   ];
 
   function modeRail(caps) {
     return '<div class="vx-stage-modes" role="group" aria-label="Analysis surface">'
       + MODES.map(function (m) {
-        var off = m.off || (m.id === 'pitch' && !caps.metricCoordinates
+        var off = m.off || ((m.id === 'pitch' || m.id === 'three') && !caps.metricCoordinates
           ? 'this session published no metric coordinate' : null);
         return '<button class="vx-mode" type="button"'
           + (off ? ' disabled aria-disabled="true" title="' + esc(sentence(off)) + '"'
@@ -1110,7 +1165,9 @@
     var cal = s.calibration.filter(function (c) { return c.frameNumber === frame; })[0] || null;
 
     /* ── the stage ───────────────────────────────────────────────────────── */
-    var view = FV.mode === 'pitch' ? '<div class="vx-surface">' + stagePitch(s, frame) + '</div>'
+    VX3D.board = FV.mode === 'three' ? vx3dBoard(s, frame) : null;
+    var view = FV.mode === 'three' ? '<div class="vx-surface vx3d-slot"></div>'
+      : FV.mode === 'pitch' ? '<div class="vx-surface">' + stagePitch(s, frame) + '</div>'
       : FV.mode === 'tracks' ? '<div class="vx-surface">' + stageTracks(s) + '</div>'
         : f.svg;
 
@@ -1135,7 +1192,8 @@
       + (FV.mode === 'frame'
         ? 'ANNOTATION LAYER · SOURCE VIDEO NOT SERVED BY THIS DEPLOYMENT'
         : FV.mode === 'pitch' ? 'METRIC PROJECTION · CALIBRATED POSITIONS ONLY'
-          : 'EVERY PATH · BROKEN WHERE THE RECORD BREAKS')
+          : FV.mode === 'three' ? 'GROUND POSITIONS FROM THE PITCH CALIBRATION · NO HEIGHT IS MEASURED · BALL WHERE OBSERVED'
+            : 'EVERY PATH · BROKEN WHERE THE RECORD BREAKS')
       + '</div></div>'
       + '<div class="vx-transport">'
       + '<button class="vx-tp-btn" data-vx-step="-10" type="button" aria-label="Back ten frames">' + ico('back10') + '</button>'
@@ -3219,6 +3277,7 @@
    * The reference stays, in memory and in storage. The observations go.
    */
   window.teardownFamilistaVision = function () {
+    vx3dDispose();
     FV.session = null; FV.timeline = null;
     FV.selection.track = null; FV.selection.event = null; FV.selection.node = null;
   };

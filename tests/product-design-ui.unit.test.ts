@@ -149,7 +149,7 @@ describe('wiring: an owner room of its own, its design routes guarded on the ser
     vm.createContext(sandbox);
     vm.runInContext(code + '\n;this.__nav = famOwnerNav; this.__list = OWNER_NAV;', sandbox);
     const list = sandbox.__list as Array<{ page: string; label: string }>;
-    expect(list.map((i) => i.page)).toEqual(['neural-twin', 'system-updates']);
+    expect(list.map((i) => i.page)).toEqual(['neural-twin', 'architecture', 'system-updates']);
     // The room still draws the shared navigation in its head; it marks no button, since it is not one of them.
     const html = (sandbox.__nav as (a: string, T?: unknown, p?: string) => string)('product-design', undefined, 'pd-ownernav');
     expect(html).not.toMatch(/aria-current/);
@@ -374,7 +374,7 @@ describe('the official languages', () => {
   NAV_LABELS.forEach((l) => literals.add(l));
 
   it('every label of the shared Owner navigation is worded by the room, so no language sees one in English by accident', () => {
-    expect(NAV_LABELS).toEqual(['Neural Digital Twin', 'System Updates']);
+    expect(NAV_LABELS).toEqual(['Neural Digital Twin', 'Architecture View', 'System Updates']);
     for (const code of OFFICIAL) for (const l of NAV_LABELS) expect([code, l, typeof (json(`public/product-design/i18n/${code}.json`) as Record<string, string>)[l]]).toEqual([code, l, 'string']);
   });
 

@@ -1786,5 +1786,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "Tallennettu taktinen tilannekuva — sijainnit syötetyn mukaan, ei seurantadataa",
   "Home team": "Kotijoukkue",
   "Away team": "Vierasjoukkue",
-  "Drag or use the arrow keys to move": "Vedä tai siirrä nuolinäppäimillä"
+  "Drag or use the arrow keys to move": "Vedä tai siirrä nuolinäppäimillä",
+  "Architecture View": "Arkkitehtuurinäkymä"
 }

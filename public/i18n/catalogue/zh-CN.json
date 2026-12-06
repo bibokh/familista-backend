@@ -1783,5 +1783,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "已记录的战术快照 — 位置按录入显示，非追踪数据",
   "Home team": "主队",
   "Away team": "客队",
-  "Drag or use the arrow keys to move": "拖动或使用方向键移动"
+  "Drag or use the arrow keys to move": "拖动或使用方向键移动",
+  "Architecture View": "架构视图"
 }

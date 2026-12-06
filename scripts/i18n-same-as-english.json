@@ -45,6 +45,20 @@
       "LAB",
       "Supervisor"
     ],
+    "architecture-view/de": [
+      "Details",
+      "Explorer",
+      "Owner Control",
+      "System"
+    ],
+    "architecture-view/fr": [
+      "Application",
+      "Intelligence",
+      "Owner Control"
+    ],
+    "architecture-view/es": [
+      "Owner Control"
+    ],
     "algorithms/de": [
       "Brier",
       "Code",

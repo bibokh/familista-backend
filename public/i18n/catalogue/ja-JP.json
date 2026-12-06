@@ -1783,5 +1783,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "記録された戦術スナップショット — 入力どおりの位置で、トラッキングデータではありません",
   "Home team": "ホームチーム",
   "Away team": "アウェーチーム",
-  "Drag or use the arrow keys to move": "ドラッグするか矢印キーで移動"
+  "Drag or use the arrow keys to move": "ドラッグするか矢印キーで移動",
+  "Architecture View": "アーキテクチャビュー"
 }

@@ -76,6 +76,10 @@
     "people-access": {
       "invisible": [],
       "pointerOnly": []
+    },
+    "architecture": {
+      "invisible": [],
+      "pointerOnly": []
     }
   }
 }

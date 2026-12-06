@@ -119,8 +119,9 @@ describe('the authorization inventory (posture)', () => {
     // Control joined as the ninth, and the AI Agents Operations Room as the tenth,
     // on the same terms. Familista Neural Digital Twin joined as the eleventh: one read, the platform owner's, no write.
     // Familista System Updates joined as the twelfth, on the same terms: one read, the platform owner's, no write.
+    // Familista Architecture View joined as the thirteenth: two reads of the twin's graph by band, no write.
     expect(Object.keys(policy.ownerRooms).sort()).toEqual(
-      ['agents-room.routes', 'algorithms.routes', 'cybersecurity.routes', 'data-pulse.routes', 'design-system.routes', 'fabric.routes', 'infrastructure.routes', 'neural-twin.routes', 'owner-trace.routes', 'sources.routes', 'system-updates.routes', 'system.routes']);
+      ['agents-room.routes', 'algorithms.routes', 'architecture.routes', 'cybersecurity.routes', 'data-pulse.routes', 'design-system.routes', 'fabric.routes', 'infrastructure.routes', 'neural-twin.routes', 'owner-trace.routes', 'sources.routes', 'system-updates.routes', 'system.routes']);
     expect(a.ownerRoomViolations).toEqual([]);
     const sys = Object.entries(a.perHandler).filter(([r]) => / \/system(\/|$)/.test(r));
     expect(sys.length).toBeGreaterThan(60);
