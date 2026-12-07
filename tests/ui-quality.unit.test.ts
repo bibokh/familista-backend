@@ -199,11 +199,13 @@ describe('transitions read one duration, and reduced motion makes them instant (
     expect(CSS).toMatch(/@media \(prefers-reduced-motion: no-preference\)\{\s*\.page\{ animation: fosPageFadeIn var\(--trans\) both !important; \}\s*\}/);
     expect(CSS).not.toMatch(/animation-name: fosPageFadeIn !important/);
   });
-  it('enters pages, modals, toasts, overlays, floating panels and the shared dialog on --trans, not a literal duration', () => {
+  it('enters pages, modals, toasts, overlays and floating panels on --trans, not a literal duration; the dialog stops its own', () => {
     for (const rule of [/\.page\{[^}]*animation:fadeIn var\(--trans\) both/, /\.modal\{[^}]*animation:fadeIn var\(--trans\) both/,
       /animation:toastIn var\(--trans\) both/, /\.sqtc-ov\{[^}]*animation:sqtcPop var\(--trans\) both/, /\.sqtc-ov-back\{[^}]*animation:sqtcFade var\(--trans\) both/,
       /\.trn-chatpanel\{[^}]*animation:trnBodyIn var\(--trans\) both/, /\.trn-anim\{ animation:trnBodyIn var\(--trans\) both; \}/]) expect(CSS).toMatch(rule);
-    expect(DIALOG).toMatch(/animation: fam-dlg-in var\(--trans, \.15s cubic-bezier\(\.4,0,\.2,1\)\) both/);
+    // The shared dialog keeps its own short durations: it is also loaded by the client app and the admin console, whose
+    // token sets do not declare --trans (tests/fam-dialog.unit.test.ts), so it stops them itself under reduced motion.
+    expect(DIALOG).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.fam-dlg-backdrop, \.fam-dlg \{ animation: none; \}/);
     // and every floating panel and workspace window: League, Match Centre, People, Transfers, the Training desk, the Squad panels
     expect(CSS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/animation:\s*(fadeIn|toastIn|sqtcPop|sqtcFade|trnBodyIn|sqccFade|trnWinIn|tfxDr|lgFade|lgRise|mcxFade|mcxRise|paFade|paRise) \.\d+s/);
   });
