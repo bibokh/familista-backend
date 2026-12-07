@@ -70,7 +70,8 @@ module.exports = async function p30(H) {
   try {
     await page.waitForFunction(() => { const n = document.getElementById('owner-nav'); return n && !n.hidden && n.querySelectorAll('[data-owner-nav]').length > 0; }, null, { timeout: 30000 });
     const dests = await page.$$eval('#owner-nav [data-owner-nav]', (b) => b.map((x) => x.getAttribute('data-owner-nav')));
-    check('P30 Owner Control’s top bar no longer holds a Design Studio button', dests.join() === 'neural-twin,system-updates', dests);
+    // what the bar holds is OWNER_NAV in public/app.js; the point here is only that the studio is not one of them
+    check('P30 Owner Control’s top bar no longer holds a Design Studio button', !dests.includes('product-design') && dests.join() === 'neural-twin,architecture,system-updates', dests);
     await shot(page, 'owner-topbar');
 
     await page.evaluate(() => window.navTo('design-system'));
