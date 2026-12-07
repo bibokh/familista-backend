@@ -202,7 +202,7 @@ describe('the footballer runs on an original rig, baked once (W12)', () => {
   it('stands exactly as modelled in frame 0: every bone at rest', () => {
     const data = P.bakeRig();
     expect(data.length).toBe(per * P.TOTAL_FRAMES);
-    expect(Array.from(data.slice(0, per)).every((v, i) => Math.abs(v - I[i % 16]) < 1e-6)).toBe(true);
+    expect(Array.from(data.slice(0, per) as ArrayLike<number>).every((v, i) => Math.abs(v - I[i % 16]) < 1e-6)).toBe(true);
     expect(Array.from(data).every(Number.isFinite)).toBe(true);
   });
   it('closes the stride: the frame after the last is the first again', () => {
