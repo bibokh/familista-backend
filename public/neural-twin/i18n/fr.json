@@ -232,5 +232,6 @@
   "Dormant router": "Routeur inactif",
   "A router module the security manifest records as mounted nowhere.": "Un module de routeur que le manifeste de sécurité indique comme monté nulle part.",
   "Listed as future work in the infrastructure manifest. Nothing is built.": "Inscrit comme travail futur dans le manifeste d'infrastructure. Rien n'est construit.",
-  "No authority places or confirms it.": "Aucune source ne le situe ni ne le confirme."
+  "No authority places or confirms it.": "Aucune source ne le situe ni ne le confirme.",
+  "Architecture View": "Vue d’architecture"
 }

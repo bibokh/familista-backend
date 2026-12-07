@@ -21,7 +21,7 @@
 
 const ROUTES = [
   ['owner', 'owner-home'], ['owner', 'design-system'], ['owner', 'agents-room'], ['owner', 'infrastructure-city'],
-  ['owner', 'algorithms'], ['owner', 'neural-twin'], ['owner', 'system'], ['owner', 'familista-vision'], ['owner', 'product-design'],
+  ['owner', 'algorithms'], ['owner', 'neural-twin'], ['owner', 'architecture'], ['owner', 'system'], ['owner', 'familista-vision'], ['owner', 'product-design'],
   ['clubAdmin', 'club-home'], ['clubAdmin', 'squad'], ['clubAdmin', 'training'], ['clubAdmin', 'academy'],
   ['clubAdmin', 'video-intelligence'], ['clubAdmin', 'match-center'], ['clubAdmin', 'familista-league'], ['clubAdmin', 'transfers'],
   ['clubAdmin', 'club-design'], ['clubAdmin', 'people-access'],

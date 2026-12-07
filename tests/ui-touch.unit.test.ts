@@ -51,6 +51,7 @@ const ROOMS: Record<string, { both?: string[]; height: string[] }> = {
   'public/neural-twin/neural-twin.css': { both: ['.nt-lang', '.nt-ownernav-btn', '.nt-tool', '.nt-twist'], height: ['.nt-back', '.nt-btn', '.nt-chip', '.nt-input', '.nt-range', '.nt-row'] },
   'public/system/system.css': { both: ['.sy-icon-btn'], height: ['.sy-back', '.sy-btn', '.sy-lang-pick', '.sy-nav-item', '.sy-search input'] },
   'public/familista-vision/familista-vision.css': { both: ['.vx-iconbtn'], height: ['.vx-back', '.vx-btn'] },
+  'public/architecture-view/architecture-view.css': { both: ['.av-lang', '.av-ownernav-btn', '.av-iconbtn', '.av-seg', '.av-camb', '.av-twist'], height: ['.av-back', '.av-btn', '.av-chip', '.av-input', '.av-node', '.av-band', '.av-link'] },
   'public/product-design/product-design.css': { both: ['.pd-icbtn', '.pd-lang', '.pd-ownernav-btn', '.pd-seg-btn', '.pd-tool'], height: ['.pd-docname', '.pd-swatch'] },
 };
 
@@ -89,12 +90,12 @@ describe('P35 proves it in a browser', () => {
     expect(proof).toContain("check('P35 no route scrolls sideways on a touch layout");
     const routes = (src: string) => (src.match(/\['(owner|clubAdmin)', '[a-z-]+'\]/g) || []).sort();
     expect(routes(proof)).toEqual(routes(read('tools/components/ui-focus-proof.cjs')));
-    expect(routes(proof)).toHaveLength(19);
+    expect(routes(proof)).toHaveLength(20);
   });
 
   it('holds one exception, with its reason: the Agents Room map nodes, whose agents also open from a 44px row button', () => {
     const base = JSON.parse(read('tools/components/ui-touch-baseline.json'));
-    expect(Object.keys(base.entries)).toHaveLength(19);
+    expect(Object.keys(base.entries)).toHaveLength(20);
     const accepted = Object.entries(base.entries as Record<string, Record<string, number[]>>).flatMap(([r, v]) => Object.keys(v).map((k) => `${r}: ${k}`));
     expect(accepted).toEqual(['agents-room: g[button].ar-node']);
     expect(Object.keys(base.reasons)).toEqual(accepted);

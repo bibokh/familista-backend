@@ -21,6 +21,7 @@ import algorithmsRoutes from './algorithms.routes';
 import designSystemRoutes from './design-system.routes';
 import agentsRoomRoutes from './agents-room.routes';
 import neuralTwinRoutes from './neural-twin.routes';
+import architectureRoutes from './architecture.routes';
 import systemUpdatesRoutes from './system-updates.routes';
 import productDesignRoutes from './product-design.routes';
 import manufacturingRoutes from './manufacturing.routes';
@@ -138,6 +139,8 @@ router.use('/system/design-system', designSystemRoutes);
 router.use('/system/agents', agentsRoomRoutes);
 // Familista Neural Digital Twin: the platform's architecture as an explorable graph. Owner-only, read-only.
 router.use('/system/neural-twin', neuralTwinRoutes);
+// Familista Architecture View: the same graph by band and system (a projection, not a second composition). Owner-only, read-only.
+router.use('/system/architecture', architectureRoutes);
 // Familista System Updates: what is running, how a change reaches production, what waits for the owner. Owner-only, read-only.
 router.use('/system/updates', systemUpdatesRoutes);
 // Familista Design Studio: the platform owner's saved designs and their revisions. Owner-only, enforced on the server.

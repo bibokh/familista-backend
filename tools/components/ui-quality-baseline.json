@@ -228,6 +228,18 @@
     "people-access|desktop-ar": {
       "axe": {},
       "overflow": 0
+    },
+    "architecture|desktop": {
+      "axe": {},
+      "overflow": 0
+    },
+    "architecture|mobile": {
+      "axe": {},
+      "overflow": 0
+    },
+    "architecture|desktop-ar": {
+      "axe": {},
+      "overflow": 0
     }
   }
 }

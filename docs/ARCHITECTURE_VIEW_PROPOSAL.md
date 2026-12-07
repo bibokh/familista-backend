@@ -1,8 +1,8 @@
 # Familista Architecture View — Proposal
 
-Status: **DIRECTION APPROVED WITH REVISIONS (owner reviews, 2026-11-02). Phase 0 authorised and
-implemented for review; nothing else implemented.** The Architecture View UI is not built.
-Phase 1 needs separate authorisation. PR #146 is untouched.
+Status: **Phase 1 authorised by the Owner on 2026-12-03 and implemented (2026-12-06), with an interactive 3D view
+the same authorisation asked for; see §10.** Phase 0 was authorised and implemented earlier. Phases 3–6 (lenses,
+deeper evidence, runtime health, history) are not built and need their own authorisation. PR #146 is untouched.
 
 Every count and path below was read from the repository at commit `83bb52e` (main) on
 2026-11-02. Where a figure comes from a generated manifest, the generator and its
@@ -490,3 +490,53 @@ has not been checked.
 3. ~~Phase 0 start~~ — authorised (decision 11); its PR waits for review.
 4. **Phase 1.** Needs separate authorisation.
 5. **Owner Control map entry** after PR #146 merges, as a separate proposal.
+
+---
+
+## 10. Phase 1 as delivered — 2026-12-06
+
+**Authorisation.** On 2026-12-03 the Owner authorised Phase 1 as a separate, global, Owner-only workspace that
+represents the real platform architecture with "an interactive 3D engineering visualization" (zoom, rotation,
+navigation, selection, contextual inspection), reusing the existing manifests and shared rendering, distinct from
+Infrastructure City and the Owner Control map, and showing nothing invented. That supersedes decision 2 of §0, which
+had placed 3D in a later phase: the 3D view is now part of Phase 1. What decision 2 protected is kept: the outline
+view is the same graph as text, it is the keyboard and screen-reader path, and it is the whole room where WebGL is
+not available.
+
+**One graph, not two.** §3.1 planned a composer and an `architecture-graph.json`. The Neural Digital Twin
+(`src/platform/neural-twin/`) has since been built on the same authorities (the infrastructure, security and agent
+manifests, the Prisma schema, the router mounts, the SYSTEM registry), with the same evidence and maturity rules.
+A second composer would be a second source of truth for the same facts. The Architecture View is therefore a
+projection of the Twin's graph (`src/platform/architecture/view.ts`): it keeps the architectural kinds (system,
+component, API router, data model, AI agent, SYSTEM module, trust boundary, planned), rolls code modules and files up
+into their system as counts, lifts every relationship to the nearest kept node (dropping ones that become internal),
+places each system in one of six bands by its district category, and states evidence as Verified source, Source
+reference or Missing. It carries no runtime health. Invariant checks with negative controls fail the request rather
+than serve a view that breaks them.
+
+| Delivered | Where |
+|---|---|
+| `GET /system/architecture`, `GET /system/architecture/nodes/:id`: authenticate, then `assertPlatformOwner`, `no-store`, GET only; 503 `ARCHITECTURE_GRAPH_UNAVAILABLE` when the graph is not there | `src/routes/architecture.routes.ts` |
+| Posture: owner room, tenancy exemption for the graph-id parameter (platform-only), coverage rows 4–7, control-plane registry | `src/cyber-defense/` |
+| Response contracts (exact type pins); the node endpoint is recorded as served with no screen consuming it, since the room derives detail from the view it holds | `src/contracts/owner-api.contracts.ts` |
+| The room: explorer (search, band and maturity filters, systems tree), 3D stack and outline, camera controls, floating inspector and discrepancies on the shared glass workspace, provenance and legend | `public/architecture-view/` |
+| 3D: six glass layers, Experience on top; systems as plates; parts by kind (shape and colour, colours read from the design tokens) with maturity as the fill; summed system-to-system flows; selection lines and dimming; render on demand; shared quality tiers; context loss; dispose | `public/architecture-view/architecture-3d.js` |
+| Platform Owner navigation entry, `#architecture`, loaded only for the owner | `public/app.js` |
+| English, German, Spanish, French, Arabic (RTL); the navigation label in every catalogue | `public/architecture-view/i18n/`, `public/i18n/catalogue/` |
+
+**Evidence.** `tests/architecture-view.unit.test.ts` (projection invariants, determinism, negative controls, exposure
+scan with injected URL and env name, route access 401/403/200), `tests/architecture-view-room.unit.test.ts` (the
+renderer's layout, flows and framing on the real projection, catalogue parity, stylesheet and script rules, shell
+wiring). In a browser on the development server at 1440 and 390, in English and Arabic: the stage drew 271 parts
+on 20 plates in 6 layers; a click on a part opened its inspector and moved focus to it; zoom, rotation, layer focus
+and reset changed the camera as asked; Escape closed the inspector with nothing moved; search, list selection,
+discrepancies and the outline worked; no sideways overflow, 0 CSP violations, 0 page errors. A club administrator
+loaded none of the room's scripts and received 403 from both endpoints. P32 (axe, three views), P34 (keyboard and
+focus, 80 controls reached) and P35 (71 touch targets at 44 px) passed on the route with nothing baselined.
+
+**Not verified.** Frame rate and memory on a real GPU: the browser runs here used software rendering, which says
+nothing about GPU performance. Production, until it is deployed and observed there.
+
+**Not built.** Lenses (Phase 3), deeper evidence (Phase 4), runtime health and drill-through on the live stream
+(Phase 5; components already link to Infrastructure City, where health is measured), history (Phase 6).
+

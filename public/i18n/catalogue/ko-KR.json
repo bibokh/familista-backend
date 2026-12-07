@@ -1783,5 +1783,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "기록된 전술 스냅샷 — 입력된 위치이며 트래킹 데이터가 아닙니다",
   "Home team": "홈 팀",
   "Away team": "원정 팀",
-  "Drag or use the arrow keys to move": "드래그하거나 화살표 키로 이동"
+  "Drag or use the arrow keys to move": "드래그하거나 화살표 키로 이동",
+  "Architecture View": "아키텍처 뷰"
 }

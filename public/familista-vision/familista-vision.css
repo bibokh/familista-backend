@@ -849,6 +849,10 @@ body.fv-vision-open { overflow: hidden; }
   padding: var(--v-3); min-height: 0;
 }
 .vx-surface > .vx-pitch { max-height: 100%; width: auto; max-width: 100%; }
+/* The 3D surface: the shared stage fills the surface; the source plate and the mode rail stay above it. */
+.vx-surface.vx3d-slot { padding: 0; }
+.vx3d-host { position: absolute; inset: 0; }
+.vx3d-none { margin: 0; padding: var(--v-5); text-align: center; color: var(--v-tx-2); font-size: 12px; letter-spacing: .08em; }
 .vx-surface { min-height: 0; }
 .vx-surface-over {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;

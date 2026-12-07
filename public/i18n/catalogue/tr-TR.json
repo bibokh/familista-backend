@@ -1786,5 +1786,6 @@
   "Recorded tactical snapshot — positions as entered, not tracking data": "Kaydedilmiş taktik anlık görüntü — konumlar girildiği gibi, takip verisi değildir",
   "Home team": "Ev sahibi takım",
   "Away team": "Deplasman takımı",
-  "Drag or use the arrow keys to move": "Taşımak için sürükleyin veya ok tuşlarını kullanın"
+  "Drag or use the arrow keys to move": "Taşımak için sürükleyin veya ok tuşlarını kullanın",
+  "Architecture View": "Mimari Görünümü"
 }
