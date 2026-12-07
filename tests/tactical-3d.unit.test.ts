@@ -194,6 +194,8 @@ describe('the drill engine (Training) follows the same rendering standards', () 
     expect(DE).not.toMatch(/SceneLoader|player\.glb|CesiumMan|instantiateModelsToScene/);
     expect(APP).not.toMatch(/babylonjs\.loaders/);
     expect(typeof T3D.figures).toBe('function');
+    // and the test figure and its loader are gone from the vendor directory, not merely unreferenced
+    for (const f of ['player.glb', 'babylonjs.loaders.min.js']) expect(fs.existsSync(path.join(__dirname, '..', 'public', 'vendor', f))).toBe(false);
     // a paused drill stands as modelled; a run's cadence moves in steps so the stride does not stutter
     expect(DE).toMatch(/var cps = !playing \|\| !\(speed > 0\.6\) \? 0 :/);
   });

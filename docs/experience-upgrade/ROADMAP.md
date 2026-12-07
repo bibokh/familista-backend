@@ -311,7 +311,8 @@ its rig and its vertex-animation bake); the drill builds one kit mesh per team f
 so the CesiumMan test figure, its glTF and the loaders bundle are no longer loaded. A player runs while the drill moves
 them (cadence from their speed, turned along their path) and stands when the drill is paused; reduced motion keeps
 every figure standing. Pinned by `tests/tactical-3d.unit.test.ts`; screenshots `w5-drill-figure-playing.png` and
-`-paused.png`. Not removed: `public/vendor/player.glb` and `babylonjs.loaders.min.js`, now unreferenced.
+`-paused.png`. The test figure (`public/vendor/player.glb`) and the glTF loaders (`babylonjs.loaders.min.js`), no
+longer referenced, are removed (726 KB).
 
 ### W10 · Global identity — done (chrome)
 
