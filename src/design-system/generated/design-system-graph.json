@@ -15,15 +15,15 @@
    "id": "legacy-map",
    "path": "tools/tokens/legacy-map.json",
    "label": "Every custom property production declares, mapped to a token",
-   "sha256": "217d661cc36a82f24745e0f047df86626a66119f3f33893f7dfc7ec8abaa7185",
-   "bytes": 356207,
+   "sha256": "a0e6cf36b60e2687db8615c64997d68eeecbce5bd7855b93e6f63bcb40e3ffa2",
+   "bytes": 356703,
    "basis": "file"
   },
   {
    "id": "surface-loads",
    "path": "tools/tokens/lib/production.mjs",
    "label": "The stylesheets each production page loads (its link tags, the built assets and the on-demand list)",
-   "sha256": "fddec78816fabf7b8aa767968d3b6c45c68ae208a95c12ad31f450ca18c1262f",
+   "sha256": "a464c70dd5f7a2a32d540750216130dd940e7123f5e0e646bd43d4af0d605e76",
    "bytes": 4144,
    "basis": "derived"
   }
@@ -511,7 +511,7 @@
     {"id":"legacy:--radius-xl","kind":"legacy","label":"--radius-xl","group":"radius","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--radius-xl"},"props":{"declarations":3,"files":3,"verdicts":"separate-surface ×2, equal ×1","surfaces":"admin, main, react","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":1152},
     {"id":"legacy:--shadow","kind":"legacy","label":"--shadow","group":"elevation","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--shadow"},"props":{"declarations":2,"files":1,"verdicts":"diverges ×1, light-theme ×1","surfaces":"main","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":1684},
     {"id":"legacy:--shadow-lg","kind":"legacy","label":"--shadow-lg","group":"elevation","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--shadow-lg"},"props":{"declarations":3,"files":3,"verdicts":"separate-surface ×2, diverges ×1","surfaces":"admin, main, react","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":1880},
-    {"id":"legacy:--trans","kind":"legacy","label":"--trans","group":"motion","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--trans"},"props":{"declarations":1,"files":1,"verdicts":"diverges ×1","surfaces":"main","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":2216},
+    {"id":"legacy:--trans","kind":"legacy","label":"--trans","group":"motion","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--trans"},"props":{"declarations":2,"files":1,"verdicts":"diverges ×2","surfaces":"main","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":2216},
     {"id":"legacy:--font","kind":"legacy","label":"--font","group":"typography","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--font"},"props":{"declarations":3,"files":3,"verdicts":"separate-surface ×2, diverges ×1","surfaces":"admin, main, react","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":1446},
     {"id":"legacy:--mono","kind":"legacy","label":"--mono","group":"typography","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--mono"},"props":{"declarations":2,"files":2,"verdicts":"diverges ×1, separate-surface ×1","surfaces":"main, react","mapped":true},"w":188,"h":22,"isolated":false,"x":2216,"y":1530},
     {"id":"legacy:--nav-w","kind":"legacy","label":"--nav-w","group":"layout","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--nav-w"},"props":{"declarations":2,"files":1,"verdicts":"diverges ×1, equal ×1","surfaces":"main","mapped":true},"w":188,"h":22,"isolated":false,"x":2760,"y":893},
@@ -1040,7 +1040,7 @@
     {"id":"legacy:--radius-xl > semantic.radius.xl : maps-to","kind":"maps-to","from":"legacy:--radius-xl","to":"semantic.radius.xl","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--radius-xl → semantic.radius.xl"},"count":3,"props":{"declarations":3,"verdicts":"separate-surface ×2, equal ×1","variants":"base ×3"}},
     {"id":"legacy:--shadow > semantic.shadow.1 : maps-to","kind":"maps-to","from":"legacy:--shadow","to":"semantic.shadow.1","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--shadow → semantic.shadow.1"},"count":2,"props":{"declarations":2,"verdicts":"diverges ×1, light-theme ×1","variants":"base ×2"}},
     {"id":"legacy:--shadow-lg > semantic.shadow.3 : maps-to","kind":"maps-to","from":"legacy:--shadow-lg","to":"semantic.shadow.3","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--shadow-lg → semantic.shadow.3"},"count":3,"props":{"declarations":3,"verdicts":"separate-surface ×2, diverges ×1","variants":"base ×3"}},
-    {"id":"legacy:--trans > semantic.duration.base : maps-to","kind":"maps-to","from":"legacy:--trans","to":"semantic.duration.base","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--trans → semantic.duration.base"},"count":1,"props":{"declarations":1,"verdicts":"diverges ×1","variants":"transition ×1"}},
+    {"id":"legacy:--trans > semantic.duration.base : maps-to","kind":"maps-to","from":"legacy:--trans","to":"semantic.duration.base","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--trans → semantic.duration.base"},"count":2,"props":{"declarations":2,"verdicts":"diverges ×2","variants":"transition ×2"}},
     {"id":"legacy:--font > semantic.font.family.sans : maps-to","kind":"maps-to","from":"legacy:--font","to":"semantic.font.family.sans","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--font → semantic.font.family.sans"},"count":3,"props":{"declarations":3,"verdicts":"separate-surface ×2, diverges ×1","variants":"base ×3"}},
     {"id":"legacy:--mono > semantic.font.family.mono : maps-to","kind":"maps-to","from":"legacy:--mono","to":"semantic.font.family.mono","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--mono → semantic.font.family.mono"},"count":2,"props":{"declarations":2,"verdicts":"diverges ×1, separate-surface ×1","variants":"base ×2"}},
     {"id":"legacy:--nav-w > semantic.layout.nav-width : maps-to","kind":"maps-to","from":"legacy:--nav-w","to":"semantic.layout.nav-width","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--nav-w → semantic.layout.nav-width"},"count":2,"props":{"declarations":2,"verdicts":"diverges ×1, equal ×1","variants":"base ×2"}},
@@ -1469,7 +1469,7 @@
    },
    "nodes": [
     {"id":"css:public/tokens/familista-tokens.css","kind":"stylesheet","label":"tokens/familista-tokens.css","group":"tokens","evidence":"MEASURED","source":{"id":"surface-loads","locator":"public/tokens/familista-tokens.css"},"props":{"customProperties":282,"canonicalTokenCss":true},"w":188,"h":22,"isolated":false,"x":40,"y":74},
-    {"id":"css:public/app.css","kind":"stylesheet","label":"app.css","group":"public","evidence":"MEASURED","source":{"id":"surface-loads","locator":"public/app.css"},"props":{"customProperties":508,"canonicalTokenCss":false},"w":188,"h":22,"isolated":false,"x":40,"y":522},
+    {"id":"css:public/app.css","kind":"stylesheet","label":"app.css","group":"public","evidence":"MEASURED","source":{"id":"surface-loads","locator":"public/app.css"},"props":{"customProperties":509,"canonicalTokenCss":false},"w":188,"h":22,"isolated":false,"x":40,"y":522},
     {"id":"css:public/ui/fam-dialog.css","kind":"stylesheet","label":"ui/fam-dialog.css","group":"ui","evidence":"MEASURED","source":{"id":"surface-loads","locator":"public/ui/fam-dialog.css"},"props":{"customProperties":0,"canonicalTokenCss":false},"w":188,"h":22,"isolated":false,"x":40,"y":480},
     {"id":"css:public/tactical-3d/tactical-3d.css","kind":"stylesheet","label":"tactical-3d/tactical-3d.css","group":"tactical-3d","evidence":"MEASURED","source":{"id":"surface-loads","locator":"public/tactical-3d/tactical-3d.css"},"props":{"customProperties":0,"canonicalTokenCss":false},"w":188,"h":22,"isolated":false,"x":40,"y":116},
     {"id":"css:public/ui/glass-workspace.css","kind":"stylesheet","label":"ui/glass-workspace.css","group":"ui","evidence":"MEASURED","source":{"id":"surface-loads","locator":"public/ui/glass-workspace.css"},"props":{"customProperties":0,"canonicalTokenCss":false},"w":188,"h":22,"isolated":false,"x":40,"y":452},

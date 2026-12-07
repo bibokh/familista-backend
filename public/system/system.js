@@ -24,6 +24,9 @@
 
   var SY = {
     module: 'overview',
+    /** The capability registry in 3D: off until the owner asks, and the capability it has selected. */
+    cap3d: false,
+    cap3dPick: null,
     loading: false,
     who: null,
     overview: null,
@@ -728,6 +731,8 @@
       + '<section class="sy-panel"><div class="sy-panel-h"><h2>What\'s happening now?</h2><span>' + capStrip + '</span></div>'
       + signalsHtml() + '</section>'
 
+      + cap3dPanelHtml()
+
       + '<div class="sy-cards">'
       + cardHtml('clubs', '⬢', 'Clubs', 'Inspect every club', 'rgba(59,130,246,.16)')
       + cardHtml('people', '⚇', 'People & Access', 'Identity, memberships, invitations', 'rgba(167,139,250,.16)')
@@ -736,6 +741,133 @@
       + cardHtml('lab', '⚛', 'Innovation Lab', 'Test privately', 'rgba(34,211,238,.14)')
       + cardHtml('audit', '☰', 'Audit Center', 'Who changed what', 'rgba(52,211,153,.14)')
       + '</div>';
+  }
+
+  // ── THE CAPABILITY REGISTRY in 3D (docs/experience-upgrade/ROADMAP.md, W7) ─
+  //
+  // What SYSTEM can do, as the capability registry the server serves declares it
+  // (GET /system/capabilities), handed to the owner rooms' one district engine
+  // (public/infrastructure-city/city-3d.js): a group of the rail is a plot, a
+  // registered capability a tower on it. Colour is whether it is live, partial
+  // or not available; height is the risk the registry declares (safe, sensitive,
+  // critical, protected). Nothing is measured here and nothing is drawn that the
+  // registry does not hold. No road: it declares no relationship between
+  // capabilities. Off until the owner asks, so the Overview runs no canvas by
+  // default; without WebGL the module pages' Controls tables say the same.
+
+  var SY3D = { api: null, gen: 0 };
+  var SY3D_KINDS = ['group', 'live', 'partial', 'none'];
+  var RISK_RANK = { SAFE: 1, SENSITIVE: 2, CRITICAL: 3, PROTECTED: 4 };
+
+  function moduleOf(key) { return MODULES.filter(function (m) { return m[0] === key; })[0] || null; }
+  function cap3dKind(c) { return c.status === 'LIVE' ? 'live' : c.status === 'PARTIAL' ? 'partial' : 'none'; }
+  /** Three units of plinth and four per declared risk tier; a tier the registry does not name is the plinth alone. */
+  function cap3dHeight(c) { return 3 + (RISK_RANK[c && c.risk] || 0) * 4; }
+
+  function cap3dData(list) {
+    var by = {};
+    list.forEach(function (c) { var m = moduleOf(c.module), g = m ? m[3] : 'OTHER'; (by[g] = by[g] || []).push(c); });
+    return {
+      districts: GROUP_ORDER.concat(['OTHER']).filter(function (g) { return by[g]; }).map(function (g) {
+        return { id: 'group:' + g, name: T(GROUP_LABEL[g] || 'Other'), kind: 'group', futures: [],
+          comps: by[g].map(function (c) { return { id: c.key, name: T(c.label), kind: cap3dKind(c), h: cap3dHeight(c) }; }) };
+      }),
+      roads: []
+    };
+  }
+
+  function cap3dPanelHtml() {
+    var caps = SY.capabilities;
+    var list = caps && caps.capabilities || [];
+    var head = '<div class="sy-panel-h"><h2>Capability registry</h2><span>what SYSTEM can do, as the registry declares it</span></div>';
+    if (!caps) return '<section class="sy-panel">' + head + skeleton(90) + '</section>';
+    if (!list.length) return '<section class="sy-panel">' + head + emptyState('No capability is registered', 'A capability appears here once the registry declares it.') + '</section>';
+    var toggle = '<button class="sy-btn sy-btn--ghost" type="button" data-sy-cap3d aria-pressed="' + SY.cap3d + '">'
+      + (SY.cap3d ? 'Hide the 3D view' : 'Show in 3D') + '</button>';
+    if (!SY.cap3d) {
+      return '<section class="sy-panel sy-cap3d">' + head
+        + '<p class="sy-cap3d-intro">Each registered capability as a tower: colour for whether it is live, height for the risk the registry declares.</p>'
+        + toggle + '</section>';
+    }
+    var tally = { live: 0, partial: 0, none: 0 };
+    list.forEach(function (c) { tally[cap3dKind(c)]++; });
+    var keys = [['live', 'LIVE'], ['partial', 'PARTIAL'], ['none', 'NOT AVAILABLE']].map(function (k) {
+      return '<li class="sy-3d-legend-i"><i class="sy-3d-key sy-3d-sw--' + k[0] + '" aria-hidden="true"></i><span>' + k[1] + '</span>'
+        + '<b data-no-i18n>' + num(tally[k[0]]) + '</b></li>';
+    }).join('');
+    return '<section class="sy-panel sy-cap3d">' + head + toggle
+      + '<div class="sy-3d-slot"></div>'
+      + '<p class="sy-3d-caption">Height: the risk the registry declares, from safe to protected. Colour: whether the capability is live. Each plot is a group of the rail.</p>'
+      + '<ul class="sy-3d-legend" aria-label="What a tower’s colour means">' + keys + '</ul>'
+      + '<div class="sy-3d-pick" aria-live="polite">' + cap3dPickHtml(list) + '</div>'
+      + '</section>';
+  }
+
+  function cap3dPickHtml(list) {
+    var c = (list || []).filter(function (x) { return x.key === SY.cap3dPick; })[0];
+    if (!c) return emptyState('No capability selected', 'Select a tower to read what the registry says about that capability.');
+    var m = moduleOf(c.module);
+    return '<div class="sy-3d-card">'
+      + '<div class="sy-3d-card-h"><b>' + esc(c.label) + '</b>'
+      + '<span class="sy-chip sy-chip--' + cap3dKind(c) + '">' + esc(c.status.replace('_', ' ')) + '</span>'
+      + '<span class="sy-chip sy-chip--' + esc(String(c.risk).toLowerCase()) + '">' + esc(c.risk) + '</span></div>'
+      + '<p>' + esc(c.note || '') + '</p>'
+      + (c.endpoint ? '<code class="sy-3d-ep" data-no-i18n>' + esc(c.endpoint) + '</code>' : '')
+      + (m ? '<button class="sy-btn" type="button" data-sy-go="' + esc(m[0]) + '">Open this module</button>' : '')
+      + '</div>';
+  }
+
+  /** Each kind's colour as this stylesheet resolves it, laid over the stage's own background. */
+  function cap3dPalette(holder) {
+    var out = {}, bg = [7, 11, 20];
+    SY3D_KINDS.forEach(function (k) {
+      var sw = document.createElement('i'); sw.className = 'sy-3d-sw sy-3d-sw--' + k; sw.setAttribute('aria-hidden', 'true'); holder.appendChild(sw);
+      var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?/.exec(window.getComputedStyle(sw).color || '');
+      holder.removeChild(sw);
+      if (!m) return;
+      var a = m[4] == null ? 1 : /%$/.test(m[4]) ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      out[k] = [1, 2, 3].map(function (i, j) { return Math.round(parseFloat(m[i]) * a + bg[j] * (1 - a)); });
+    });
+    return out;
+  }
+
+  function cap3dDispose() { SY3D.gen++; if (SY3D.api) { try { SY3D.api.dispose(); } catch (_) { /* already gone */ } SY3D.api = null; } }
+
+  /** Put the stage in the slot the page just drew, keeping the one already running when the paint lifted it out. */
+  function cap3dPlace(host, keep) {
+    var slot = host.querySelector('.sy-3d-slot');
+    var list = SY.capabilities && SY.capabilities.capabilities || [];
+    if (!slot || SY.module !== 'overview' || !SY.cap3d || !list.length) { cap3dDispose(); return; }
+    var holder = keep || document.createElement('div'); holder.className = 'sy-3d-host';
+    slot.parentNode.replaceChild(holder, slot);
+    if (SY3D.api && !SY3D.api.isDisposed() && holder.contains(SY3D.api.element)) { SY3D.api.setCity(cap3dData(list)); SY3D.api.select(SY.cap3dPick); return; }
+    cap3dDispose();
+    var tok = SY3D.gen;
+    function go3(ok) {
+      if (tok !== SY3D.gen || !document.body.contains(holder)) return;
+      var api = ok && window.FamCity3D ? window.FamCity3D.mount(holder, {
+        city: cap3dData(list), palette: cap3dPalette(holder),
+        label: T('The capability registry in 3D: each group of the rail a plot, each capability a tower. Drag to orbit, scroll to zoom, select a tower to read what the registry says.'),
+        provenance: T('From the capability registry the server serves; nothing here is measured'),
+        onPick: function (id) { cap3dPick(host, id); }
+      }) : null;
+      if (!api) { holder.innerHTML = '<p class="sy-3d-none">' + esc(T('3D is not available on this device; each module’s Controls table lists the same capabilities.')) + '</p>'; return; }
+      SY3D.api = api; holder.__sy3d = api; api.select(SY.cap3dPick);
+    }
+    var load = window._famLoad3DStage, script = window._famScript;
+    if (typeof load !== 'function' || typeof script !== 'function') { go3(false); return; }
+    load(function (ok) { if (!ok) { go3(false); return; } if (window.FamCity3D) { go3(true); return; } script('/infrastructure-city/city-3d.js', function (ok2) { go3(ok2); }); });
+  }
+
+  /** A tower was selected: the one region that changed is the card under the stage. */
+  function cap3dPick(host, id) {
+    var list = SY.capabilities && SY.capabilities.capabilities || [];
+    if (!list.some(function (x) { return x.key === id; })) return;
+    SY.cap3dPick = id;
+    var region = host.querySelector('.sy-3d-pick');
+    if (!region) return;
+    region.innerHTML = cap3dPickHtml(list);
+    try { syTranslate(region); } catch (_) {}
   }
 
   function cardHtml(key, icon, title, sub, bg) {
@@ -1544,6 +1676,8 @@
       try { document.documentElement.setAttribute('data-sy-dir', SY_DIR); } catch (_) {}
       return;
     }
+    var keep3d = host.querySelector('.sy-3d-host');
+    if (keep3d && keep3d.parentNode) keep3d.parentNode.removeChild(keep3d);
     host.innerHTML = '<div class="sy-shell" dir="' + SY_DIR + '" lang="' + SY_LANG + '">' + railHtml()
       + '<div class="sy-main">' + topHtml()
       + '<div class="sy-body' + (SY.module === 'data-pulse' ? ' sy-body--flow' : '')
@@ -1559,6 +1693,7 @@
     // from measured node geometry, and measuring before layout reads a stale
     // box. Also what takes the stream down when the owner navigates away.
     try { syncDataPulse(); } catch (_) {}
+    cap3dPlace(host, keep3d);
   }
 
   function go(host, module) {
@@ -1619,6 +1754,8 @@
 
       var go_ = ev.target.closest('[data-sy-go]');
       if (go_) { ev.preventDefault(); go(host, go_.getAttribute('data-sy-go')); return; }
+
+      if (ev.target.closest('[data-sy-cap3d]')) { SY.cap3d = !SY.cap3d; paint(host); return; }
 
       // Quick actions. "go:<module>" is navigation, which is a real action;
       // anything else is a handler that performs a real change below.
@@ -1900,6 +2037,10 @@
     }).then(function () { paint(host); });
   };
 
+  /** Torn down when the reader leaves SYSTEM, so no 3D stage outlives the page. */
+  window.teardownFamilistaSystem = function () { cap3dDispose(); };
+
   // One catalogue, two mount points.
   try { window.sySyncTranslate = syTranslate; } catch (_) {}
+  try { window.__familistaSystem3d = { data: cap3dData, height: cap3dHeight }; } catch (_) {}
 }());

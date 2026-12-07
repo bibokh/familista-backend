@@ -289,5 +289,22 @@
   "Registered Data Fabric sources": "مصادر Data Fabric المسجّلة",
   "Access": "الوصول",
   "Durable Outbox": "صندوق الصادر الدائم",
-  "Writer": "كاتب السجلات"
+  "Writer": "كاتب السجلات",
+  "3D is not available on this device; the cards show the same sources.": "العرض ثلاثي الأبعاد غير متاح على هذا الجهاز؛ تعرض البطاقات المصادر نفسها.",
+  "Cards": "بطاقات",
+  "Core": "الأساس",
+  "Counted by the database from the historical store; nothing here is estimated": "تعدّها قاعدة البيانات من المخزن التاريخي؛ لا شيء هنا تقديري",
+  "Height: historical events recorded, on a logarithmic scale. Colour: whether the source recorded anything today. Each plot is a registry category.": "الارتفاع: الأحداث التاريخية المسجّلة، على مقياس لوغاريتمي. اللون: هل سجّل المصدر شيئًا اليوم. كل قطعة فئة من فئات السجل.",
+  "How the sources are drawn": "طريقة عرض المصادر",
+  "In 3D": "ثلاثي الأبعاد",
+  "Intelligence": "الذكاء",
+  "No source selected": "لم يُحدَّد مصدر",
+  "Operations": "العمليات",
+  "Platform": "المنصة",
+  "Recorded before today": "سُجّل قبل اليوم",
+  "Recorded today": "سُجّل اليوم",
+  "Select a tower to read what that source has recorded.": "اختر برجًا لقراءة ما سجّله ذلك المصدر.",
+  "The registered sources in 3D: each registry category a plot, each source a tower. Drag to orbit, scroll to zoom, select a tower to read its figures.": "المصادر المسجّلة بثلاثة أبعاد: كل فئة من السجل قطعة، وكل مصدر برج. اسحب للدوران، ومرّر للتكبير، واختر برجًا لقراءة أرقامه.",
+  "Uncategorised": "بلا فئة",
+  "What a tower’s colour means": "معنى لون البرج"
 }

@@ -60,6 +60,102 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
   function smoother(u) { u = clamp(u, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); }
+
+  // ── the footballer's rig: eleven rigid bones, each part of the figure bound whole to one. The poses are original and
+  //    computed here (no captured or third-party motion); they are baked once into a vertex-animation texture, so every
+  //    player stays an instance of their kit's one mesh and each runs at their own phase and cadence. Frame 0 is the
+  //    standing figure exactly as modelled (every bone at rest); frames 1..RUN_FRAMES are one running stride. ──
+  var RIG = [   // [name, parent, pivot x, y, z] in the figure's own metres (1.8 m tall, facing +z)
+    ['pelvis', -1, 0, 0.88, 0], ['spine', 0, 0, 0.95, 0], ['head', 1, 0, 1.5, 0],
+    ['upperArmL', 1, -0.24, 1.45, 0], ['foreArmL', 3, -0.29, 1.2, 0.02], ['upperArmR', 1, 0.24, 1.45, 0], ['foreArmR', 5, 0.29, 1.2, 0.02],
+    ['thighL', 0, -0.1, 0.84, 0], ['shinL', 7, -0.11, 0.43, 0], ['thighR', 0, 0.1, 0.84, 0], ['shinR', 9, 0.11, 0.43, 0]
+  ];
+  var RUN_FRAMES = 24, KICK_FRAMES = 12;
+  // The baked frames. The shader never shows the first frame of a looping range once its clock passes one loop, so
+  // each range opens with a lead-in copy of its first pose: 0 rest · 1 lead-in, 2..25 the stride · 26 lead-in,
+  // 27..38 the strike.
+  var RUN_RANGE = [1, RUN_FRAMES + 1], KICK_RANGE = [RUN_FRAMES + 2, RUN_FRAMES + 2 + KICK_FRAMES], TOTAL_FRAMES = KICK_RANGE[1] + 1;
+  /** A keyed track: [u, value] pairs, eased between keys. */
+  function track(keys, u) {
+    for (var i = 1; i < keys.length; i++) if (u <= keys[i][0]) { var a = keys[i - 1], b = keys[i]; return a[1] + (b[1] - a[1]) * smoother((u - a[0]) / ((b[0] - a[0]) || 1)); }
+    return keys[keys.length - 1][1];
+  }
+  /** The strike, u 0..1: the right leg lifts back, swings through the ball and follows through; the left arm opens for balance. */
+  function kickPose(u) {
+    var r = RIG.map(function () { return [0, 0, 0]; });
+    var elbow = track([[0, 0], [0.3, -0.6], [0.8, -0.5], [1, 0]], u);
+    r[1] = [track([[0, 0], [0.3, 0.12], [0.5, -0.08], [1, 0]], u), track([[0, 0], [0.3, -0.22], [0.55, 0.2], [1, 0]], u), 0];
+    r[3] = [track([[0, 0], [0.35, 0.15], [1, 0]], u), 0, track([[0, 0], [0.35, -0.85], [0.75, -0.6], [1, 0]], u)];
+    r[5] = [track([[0, 0], [0.3, -0.4], [0.55, 0.45], [1, 0]], u), 0, track([[0, 0], [0.35, 0.35], [1, 0]], u)];
+    r[4] = [elbow, 0, 0]; r[6] = [elbow, 0, 0];
+    r[7] = [track([[0, 0], [0.4, -0.12], [1, 0]], u), 0, 0]; r[8] = [track([[0, 0], [0.4, 0.3], [1, 0]], u), 0, 0];
+    r[9] = [track([[0, 0], [0.25, 0.7], [0.45, -0.85], [0.7, -0.6], [1, 0]], u), 0, 0];
+    r[10] = [track([[0, 0], [0.25, 1.25], [0.42, 0.15], [0.7, 0.25], [1, 0]], u), 0, 0];
+    return { rot: r, rise: 0 };
+  }
+  /** One pose: per bone [pitch, yaw, roll] in radians, plus the pelvis rise. Positive pitch tips a hanging limb backwards. */
+  function runPose(phase) {
+    var s = Math.sin(phase), c = Math.cos(phase), flex = function (v) { return 0.28 + 1.05 * Math.max(0, v); };
+    var r = RIG.map(function () { return [0, 0, 0]; });
+    r[0] = [0, -0.08 * s, 0];                            // the hips turn against the shoulders
+    r[1] = [0.2, 0.11 * s, 0];                           // the trunk leans into the run
+    r[2] = [-0.16, -0.05 * s, 0];                        // the head stays level, eyes forward
+    r[3] = [0.6 * s, 0, 0]; r[5] = [-0.6 * s, 0, 0];      // arms swing against the legs
+    r[4] = [-1.2 - 0.18 * s, 0, 0]; r[6] = [-1.2 + 0.18 * s, 0, 0];   // elbows bent near a right angle
+    r[7] = [-0.72 * s - 0.08, 0, 0]; r[9] = [0.72 * s - 0.08, 0, 0];  // thighs: left forward while sin > 0
+    r[8] = [flex(c + 0.15), 0, 0]; r[10] = [flex(-c + 0.15), 0, 0];   // the knee folds as its leg swings through
+    return { rot: r, rise: 0.035 * Math.cos(2 * phase) };
+  }
+  // 4 × 4 matrices in Babylon's layout (row vectors, translation in [12..14], left-handed rotations)
+  function mMul(a, b) { var o = new Array(16); for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { var v = 0; for (var k = 0; k < 4; k++) v += a[i * 4 + k] * b[k * 4 + j]; o[i * 4 + j] = v; } return o; }
+  function mT(x, y, z) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]; }
+  function mRot(p, y, r) {
+    var a = Math.cos(p), b = Math.sin(p), cy = Math.cos(y), sy = Math.sin(y), cr = Math.cos(r), sr = Math.sin(r);
+    var X = [1, 0, 0, 0, 0, a, b, 0, 0, -b, a, 0, 0, 0, 0, 1], Y = [cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1], Z = [cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    return mMul(mMul(X, Y), Z);
+  }
+  /** Each bone's skinning matrix for a pose: model space at rest → model space posed. Identity at rest. */
+  function poseMatrices(pose) {
+    var out = [];
+    RIG.forEach(function (b, i) {
+      var q = pose ? pose.rot[i] : [0, 0, 0], local = mMul(mMul(mT(-b[2], -b[3], -b[4]), mRot(q[0], q[1], q[2])), mT(b[2], b[3], b[4]));
+      if (i === 0 && pose) local = mMul(local, mT(0, pose.rise, 0));
+      out.push(b[1] < 0 ? local : mMul(local, out[b[1]]));
+    });
+    return out;
+  }
+  /** The baked texture's data: frame-major, (bones + 1) matrices a frame (the last is identity, as Babylon lays it out). */
+  function poseAt(f) {
+    if (f === 0) return null;
+    if (f <= RUN_RANGE[1]) return runPose(2 * Math.PI * Math.max(0, f - RUN_RANGE[0] - 1) / RUN_FRAMES);
+    return kickPose(Math.max(0, f - KICK_RANGE[0] - 1) / (KICK_FRAMES - 1));
+  }
+  function bakeRig() {
+    var per = (RIG.length + 1) * 16, data = new Float32Array(per * TOTAL_FRAMES), I = mT(0, 0, 0);
+    for (var f = 0; f < TOTAL_FRAMES; f++) poseMatrices(poseAt(f)).concat([I]).forEach(function (m, b) { data.set(m, f * per + b * 16); });
+    return data;
+  }
+  /** The VAT offset that makes a range start on its first shown frame now (the shader's clock is global). */
+  function startOffset(range, fps, time) {
+    var total = range[1] - range[0] + 1, T = time * fps / total, n = T < 1 ? total : total - 1;
+    return (n - (T - Math.floor(T)) * n) % n;
+  }
+  /** Who strikes the ball in a move: the nearest player within reach of where it starts, when it travels a pass. */
+  function striker(players, from, to) {
+    if (!from || !to || Math.hypot(to.x - from.x, to.z - from.z) < 5) return -1;
+    var best = -1, bd = 3;
+    players.forEach(function (p, i) { var d = Math.hypot(p.x - from.x, p.z - from.z); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  /** The run a move asks for: none for a step, otherwise a cadence that keeps the stride honest over the distance. */
+  function runFor(distance, ms) {
+    if (!(distance > 1.5) || !(ms > 0)) return null;
+    var cps = clamp(distance / (ms / 1000) / 6.5, 1.1, 2.4);   // stride cycles a second (≈ 6.5 board-metres a cycle at the figure's scale)
+    return { fps: cps * RUN_FRAMES };
+  }
+  /** How far a runner has turned toward their heading at a point of the move: in early, out late, so they arrive facing as set. */
+  function turnWeight(u) { return clamp(Math.min(u / 0.18, (1 - u) / 0.22), 0, 1); }
+  function lerpAngle(a, b, w) { var d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * w; }
   /** Board units → world metres: x along the length, z across (top of the 2D board is +z, far from the default camera). */
   function toWorld(x, y) { return { x: (clamp(num(x, 50), 0, 100) / 100 - 0.5) * PITCH.L, z: (0.5 - clamp(num(y, 50), 0, 100) / 100) * PITCH.W }; }
   /** Points along an arrow: two for straight, a quadratic Bézier bowed to the left of travel for curved (the 2D board's bend). */
@@ -299,33 +395,66 @@
     //    sleeves, forearms, shorts, legs, socks and boots, vertex-coloured into ONE mesh per kit. Every player is an
     //    instance of their kit's figure, so 22 players cost one draw call per kit rather than two per player. ──
     function shade(rgb, k) { return [Math.round(rgb[0] * k), Math.round(rgb[1] * k), Math.round(rgb[2] * k)]; }
-    function part(mesh, rgb, x, y, z, rx, rz) {
+    function part(mesh, rgb, x, y, z, rx, rz, bone) {
       mesh.position.set(x || 0, y, z || 0); if (rx) mesh.rotation.x = rx; if (rz) mesh.rotation.z = rz;
-      var n = mesh.getTotalVertices(), col = [], r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
-      for (var k = 0; k < n; k++) col.push(r, g, b, 1);
-      mesh.setVerticesData(B.VertexBuffer.ColorKind, col); return mesh;
+      var n = mesh.getTotalVertices(), col = [], idx = [], wt = [], r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+      for (var k = 0; k < n; k++) { col.push(r, g, b, 1); idx.push(bone, 0, 0, 0); wt.push(1, 0, 0, 0); }
+      mesh.setVerticesData(B.VertexBuffer.ColorKind, col);
+      // the part moves whole with its bone (rigid skinning); the indices are read only when the rig is attached
+      mesh.setVerticesData(B.VertexBuffer.MatricesIndicesKind, idx); mesh.setVerticesData(B.VertexBuffer.MatricesWeightsKind, wt);
+      return mesh;
     }
     var SKIN = [205, 160, 128], HAIR = [38, 30, 26], BOOT = [24, 26, 32], seg = Math.max(8, Q.segs - 4);
     function footballer(name, shirt, shorts, socks) {
       var M = B.MeshBuilder, parts = [], cyl = function (h, dt, db) { return M.CreateCylinder(name + 'p', { height: h, diameterTop: dt, diameterBottom: db, tessellation: seg }, scene); };
-      parts.push(part(M.CreateSphere(name + 'h', { diameter: 0.25, segments: seg }, scene), SKIN, 0, 1.66));
-      var hair = part(M.CreateSphere(name + 'hr', { diameter: 0.262, segments: seg, slice: 0.55 }, scene), HAIR, 0, 1.675); parts.push(hair);
-      parts.push(part(cyl(0.1, 0.1, 0.11), SKIN, 0, 1.52));
-      var torso = part(cyl(0.56, 0.44, 0.34), shirt, 0, 1.22); torso.scaling.z = 0.78; parts.push(torso);
+      // bones (RIG): 0 pelvis, 1 spine, 2 head, 3/4 left upper arm and forearm, 5/6 right, 7/8 left thigh and shin, 9/10 right
+      parts.push(part(M.CreateSphere(name + 'h', { diameter: 0.25, segments: seg }, scene), SKIN, 0, 1.66, 0, 0, 0, 2));
+      var hair = part(M.CreateSphere(name + 'hr', { diameter: 0.262, segments: seg, slice: 0.55 }, scene), HAIR, 0, 1.675, 0, 0, 0, 2); parts.push(hair);
+      parts.push(part(cyl(0.1, 0.1, 0.11), SKIN, 0, 1.52, 0, 0, 0, 1));
+      var torso = part(cyl(0.56, 0.44, 0.34), shirt, 0, 1.22, 0, 0, 0, 1); torso.scaling.z = 0.78; parts.push(torso);
       [-1, 1].forEach(function (sd) {
-        parts.push(part(cyl(0.3, 0.13, 0.11), shirt, sd * 0.25, 1.33, 0, 0, sd * 0.2));          // sleeve
-        parts.push(part(cyl(0.3, 0.095, 0.075), SKIN, sd * 0.3, 1.06, 0.03, -0.15, sd * 0.1));  // forearm
-        parts.push(part(cyl(0.4, 0.17, 0.12), SKIN, sd * 0.1, 0.62, 0, 0, sd * 0.05));          // thigh / knee
-        parts.push(part(cyl(0.34, 0.12, 0.09), socks, sd * 0.115, 0.27, 0));                    // sock over the shin
-        var boot = part(M.CreateBox(name + 'b', { width: 0.11, height: 0.08, depth: 0.25 }, scene), BOOT, sd * 0.115, 0.04, 0.04); parts.push(boot);
+        var arm = sd < 0 ? 3 : 5, leg = sd < 0 ? 7 : 9;
+        parts.push(part(cyl(0.3, 0.13, 0.11), shirt, sd * 0.25, 1.33, 0, 0, sd * 0.2, arm));          // sleeve
+        parts.push(part(cyl(0.3, 0.095, 0.075), SKIN, sd * 0.3, 1.06, 0.03, -0.15, sd * 0.1, arm + 1));  // forearm
+        parts.push(part(cyl(0.4, 0.17, 0.12), SKIN, sd * 0.1, 0.62, 0, 0, sd * 0.05, leg));          // thigh / knee
+        parts.push(part(cyl(0.34, 0.12, 0.09), socks, sd * 0.115, 0.27, 0, 0, 0, leg + 1));          // sock over the shin
+        var boot = part(M.CreateBox(name + 'b', { width: 0.11, height: 0.08, depth: 0.25 }, scene), BOOT, sd * 0.115, 0.04, 0.04, 0, 0, leg + 1); parts.push(boot);
       });
-      parts.push(part(cyl(0.24, 0.36, 0.4), shorts, 0, 0.86));
+      parts.push(part(cyl(0.24, 0.36, 0.4), shorts, 0, 0.86, 0, 0, 0, 0));
       var m = B.Mesh.MergeMeshes(parts, true, true); m.name = name;
       var mat = new B.PBRMaterial(name + 'M', scene); mat.albedoColor = new B.Color3(1, 1, 1); mat.metallic = 0; mat.roughness = 0.68;
       m.material = mat; m.isPickable = false; m.position.y = -50; m.isVisible = false;   // the template; instances are drawn
+      if (vat) {
+        m.skeleton = rig; m.numBoneInfluencers = 1; m.bakedVertexAnimationManager = vat;
+        m.registerInstancedBuffer('bakedVertexAnimationSettingsInstanced', 4);
+        m.instancedBuffers.bakedVertexAnimationSettingsInstanced = new B.Vector4(0, 0, 0, 0);
+      }
       if (shadowGen) shadowGen.addShadowCaster(m);
       return m;
     }
+    // The rig is attached only where the GPU can sample a float texture in the vertex stage; elsewhere every figure
+    // stands as modelled, which is also what reduced motion shows.
+    var rig = null, vat = null, vatBorn = performance.now();
+    if (!reduced && engine.getCaps().textureFloat && engine.getCaps().maxVertexTextureImageUnits > 0) {
+      try {
+        rig = new B.Skeleton('t3dRig', 't3dRig', scene);
+        RIG.forEach(function (b) { new B.Bone('t3dBone-' + b[0], rig, null, B.Matrix.Identity()); });
+        vat = new B.BakedVertexAnimationManager(scene);
+        vat.texture = B.RawTexture.CreateRGBATexture(bakeRig(), (RIG.length + 1) * 4, TOTAL_FRAMES, scene, false, false,
+          B.Texture.NEAREST_SAMPLINGMODE, B.Constants.TEXTURETYPE_FLOAT);
+      } catch (e) { if (rig) rig.dispose(); rig = null; vat = null; }
+    }
+    var IDLE = function () { return new B.Vector4(0, 0, 0, 0); };
+    function vatNow() { return (performance.now() - vatBorn) / 1000; }
+    /** What a figure plays: the strike while it lasts, then the run if it has one, else it stands. */
+    function setMotion(o) {
+      if (!vat) return;
+      var k = o.kick, r = o.run, v = IDLE();
+      if (k) v = new B.Vector4(KICK_RANGE[0], KICK_RANGE[1], startOffset(KICK_RANGE, k.fps, vatNow()), k.fps);
+      else if (r) v = new B.Vector4(RUN_RANGE[0], RUN_RANGE[1], o.phase, r.fps);
+      o.body.instancedBuffers.bakedVertexAnimationSettingsInstanced = v;
+    }
+    function setRun(o, run) { o.run = run || null; setMotion(o); }
     var KITS = {
       home: footballer('t3dKitH', HOME, shade(HOME, 0.32), HOME),
       away: footballer('t3dKitA', AWAY, shade(AWAY, 0.32), AWAY),
@@ -344,6 +473,7 @@
       root.rotation.y = p.side === 'home' ? Math.PI / 2 + 0.55 : p.side === 'away' ? -Math.PI / 2 - 0.55 : 0.55;
       var body = KITS[p.side + (p.role === 'GK' && p.side !== 'other' ? 'GK' : '')].createInstance('t3dBody' + i);
       body.parent = root; body.position.y = 0; body.isVisible = true;
+      if (vat) body.instancedBuffers.bakedVertexAnimationSettingsInstanced = IDLE();
       var head = body;
       var ring = B.MeshBuilder.CreateTorus('t3dRing' + i, { diameter: 1.25, thickness: 0.07, tessellation: 40 }, scene);
       ring.position.y = 0.04; ring.parent = root; ring.material = ringMat[p.side]; glowOn(ring);
@@ -355,7 +485,9 @@
       label.position.y = 2.35; label.parent = root; label.material = lm; label.billboardMode = B.Mesh.BILLBOARDMODE_ALL; label.isPickable = false;
       [body, ring].forEach(function (m) { m.metadata = { t3dPlayer: i }; m.isPickable = true; });
       halo.isPickable = false;
-      return { root: root, body: body, head: head, ring: ring, halo: halo, label: label, tex: tex, lm: lm, data: p, from: null, to: null };
+      // phase: each player's stride starts at its own point, so a line running together does not march in step
+      return { root: root, body: body, head: head, ring: ring, halo: halo, label: label, tex: tex, lm: lm, data: p, from: null, to: null,
+        yaw: root.rotation.y, phase: (i * 7) % RUN_FRAMES, run: null, kick: null };
     }
     function drawLabel(o) {
       var c = o.tex.getContext(); c.clearRect(0, 0, 128, 64);
@@ -457,7 +589,32 @@
       var e = smoother(u);
       return P.map(function (o) { var f = o.from || o.to; return { x: f.x + (o.to.x - f.x) * e, z: f.z + (o.to.z - f.z) * e }; });
     }
-    function placeAll(pos) { P.forEach(function (o, i) { o.root.position.x = pos[i].x; o.root.position.z = pos[i].z; }); updateNet(pos); }
+    var lastPlace = 0;
+    function placeAll(pos, u) {
+      var now = performance.now(), dt = clamp(now - (lastPlace || now), 0, 50), ease = 1 - Math.exp(-dt / 70); lastPlace = now;
+      P.forEach(function (o, i) {
+        o.root.position.x = pos[i].x; o.root.position.z = pos[i].z;
+        if (o.kick && now >= o.kick.until) { o.kick = null; setMotion(o); }
+        // a figure turns toward what it is doing — the pass, then the run — and back to its set facing as it arrives
+        var want = o.kick ? o.kick.heading : o.run ? lerpAngle(o.yaw, o.run.heading, turnWeight(u)) : o.yaw;
+        o.root.rotation.y = u >= 1 ? o.yaw : lerpAngle(o.root.rotation.y, want, ease);
+      });
+      updateNet(pos);
+    }
+    /** Who moves in a move: a runner goes further than a step, at a cadence for the distance; the striker plays the
+     *  ball first when the board sends it on a pass from their feet. */
+    function startRuns(ms) {
+      lastPlace = 0;
+      var hit = ballFrom && !ballGround ? striker(P.map(function (o) { return o.from || o.to; }), ballFrom, ballTo) : -1;
+      P.forEach(function (o, i) {
+        var run = o.from && runFor(Math.hypot(o.to.x - o.from.x, o.to.z - o.from.z), ms);
+        if (run) run.heading = Math.atan2(o.to.x - o.from.x, o.to.z - o.from.z);
+        var kms = Math.min(460, ms * 0.6);
+        o.kick = i === hit && vat ? { until: performance.now() + kms, fps: (KICK_FRAMES + 1) / (kms / 1000), heading: Math.atan2(ballTo.x - ballFrom.x, ballTo.z - ballFrom.z) } : null;
+        setRun(o, run);
+      });
+    }
+    function stopRuns() { P.forEach(function (o) { var was = o.run || o.kick; o.run = null; o.kick = null; if (was) setMotion(o); o.root.rotation.y = o.yaw; }); }
     function placeBall(u) {
       if (!ballTo) { ball.setEnabled(false); ballMark.setEnabled(false); return; }
       if (ballGround) { ball.setEnabled(false); ballMark.setEnabled(true); ballMark.position.x = ballTo.x; ballMark.position.z = ballTo.z; return; }   // no height, so no flight either
@@ -480,8 +637,8 @@
       ballTo = nb.ball ? toWorld(nb.ball.x, nb.ball.y) : null; ballGround = !!(nb.ball && nb.ball.ground);
       disposeOverlay(); nb.zones.forEach(buildZone); nb.arrows.forEach(buildArrow);
       board = nb;
-      if (animate) { buildTrail(); anim = { t0: performance.now(), dur: num(o.duration, 900) }; }
-      else { anim = null; placeAll(positions(1)); placeBall(1); if (trail) { trail.dispose(); trail = null; } }
+      if (animate) { buildTrail(); anim = { t0: performance.now(), dur: num(o.duration, 900) }; startRuns(anim.dur); }
+      else { anim = null; stopRuns(); placeAll(positions(1), 1); placeBall(1); if (trail) { trail.dispose(); trail = null; } }
       applySelection(); dirty = true; warm = false;
     }
 
@@ -598,7 +755,8 @@
         cam.target.x = f.tx + (t.tx - f.tx) * e; cam.target.z = f.tz + (t.tz - f.tz) * e;
         if (u >= 1) { var fin = camAnim.finish; camAnim = null; fin(); if (disposed) return false; } busy = true;   // a finished move may dispose the stage (2D hand-back)
       }
-      if (anim) { var ua = clamp((now - anim.t0) / anim.dur, 0, 1); placeAll(positions(ua)); placeBall(ua); if (ua >= 1) anim = null; busy = true; }
+      if (anim) { var ua = clamp((now - anim.t0) / anim.dur, 0, 1); placeAll(positions(ua), ua); placeBall(ua); if (ua >= 1) { anim = null; stopRuns(); } busy = true; }
+      if (vat) vat.time = (now - vatBorn) / 1000;
       if (trail) { var age = (now - trailBorn) / 1800; if (age >= 1) { trail.dispose(); trail = null; } else { trail.alpha = 1 - age; busy = true; } }
       if (cam.mode === B.Camera.ORTHOGRAPHIC_CAMERA) orthoFrom(cam.radius);
       // Shaders compile asynchronously and a mesh whose material is not ready is skipped, so render-on-demand keeps
@@ -655,7 +813,8 @@
       getView: function () { return viewName; }, selected: function () { return selected; },
       isDisposed: function () { return disposed; },
       stats: function () { return { quality: tierName, scale: scale, fps: Math.round(fpsNow * 10) / 10, frames: frames, meshes: scene.meshes.length, lost: lost, view: viewName, players: P.length, overlays: overlay.length,
-        alpha: cam.alpha, beta: cam.beta, radius: cam.radius, tx: cam.target.x, tz: cam.target.z, ready: warm, ortho: cam.mode === B.Camera.ORTHOGRAPHIC_CAMERA, ball: ballTo ? (ballGround ? 'ground' : 'sphere') : null }; },
+        alpha: cam.alpha, beta: cam.beta, radius: cam.radius, tx: cam.target.x, tz: cam.target.z, ready: warm, ortho: cam.mode === B.Camera.ORTHOGRAPHIC_CAMERA, ball: ballTo ? (ballGround ? 'ground' : 'sphere') : null,
+        rig: !!vat, running: P.filter(function (o) { return !!o.run; }).length, striking: P.filter(function (o) { return !!o.kick; }).length }; },
       /** Where player i stands on the canvas, in CSS pixels — for anchoring a panel or a test's tap; null when off-board. */
       project: function (i) {
         var o = P[i]; if (!o || disposed) return null;
@@ -678,6 +837,8 @@
     standards: { QUALITY: QUALITY, nextScale: nextScale, chooseQuality: chooseQuality, FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, SCALE_MAX: SCALE_MAX },
     _pure: { toWorld: toWorld, arrowPoints: arrowPoints, chooseQuality: chooseQuality, nextScale: nextScale, fitRadius: fitRadius,
       nearestLinks: nearestLinks, sanitizeBoard: sanitizeBoard, smoother: smoother, hexRgb: hexRgb, ARROW_RGB: ARROW_RGB, ZONE_RGB: ZONE_RGB,
-      FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH }
+      FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, RIG: RIG, RUN_FRAMES: RUN_FRAMES, KICK_FRAMES: KICK_FRAMES, RUN_RANGE: RUN_RANGE,
+      KICK_RANGE: KICK_RANGE, TOTAL_FRAMES: TOTAL_FRAMES, runPose: runPose, kickPose: kickPose, poseAt: poseAt, poseMatrices: poseMatrices,
+      bakeRig: bakeRig, runFor: runFor, turnWeight: turnWeight, lerpAngle: lerpAngle, startOffset: startOffset, striker: striker }
   };
 });

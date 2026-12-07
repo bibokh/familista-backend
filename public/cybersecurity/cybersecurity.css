@@ -411,7 +411,7 @@ body.cs-cyber-open { overflow: hidden; }
   display: grid; grid-template-columns: 8px minmax(0, 1fr) 10px; align-items: center; gap: 10px;
   padding: 7px 10px; border-radius: 9px; cursor: pointer; font-family: inherit; text-align: start;
   background: rgba(14, 20, 36, .92); border: 1px solid var(--cs-line); color: var(--cs-tx);
-  transition: opacity .14s ease, border-color .14s ease, background-color .14s ease;
+  transition: opacity var(--trans), border-color var(--trans), background-color var(--trans);
 }
 .cs-mdom:hover { border-color: var(--cs-line-2); }
 .cs-mdom--ok .cs-dot { color: var(--cs-ok); }
@@ -424,6 +424,49 @@ body.cs-cyber-open { overflow: hidden; }
 .cs-mdom.is-locked { box-shadow: inset 2px 0 0 var(--cs-accent); }
 #cs-root[dir="rtl"] .cs-mdom.is-locked { box-shadow: inset -2px 0 0 var(--cs-accent); }
 .cs-mdom.is-dim { opacity: .42; }
+
+/* The map in 3D (docs/experience-upgrade/ROADMAP.md, W7): a Map / In 3D switch, the domain buttons in a row above the
+   owner rooms' shared district stage, its caption and legend, and the swatches the stage reads its colours from, so
+   this stylesheet stays the authority over a tower's paint. */
+.cs-mapview { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 10px; border-radius: 10px; border: 1px solid var(--cs-line); background: var(--cs-panel-2); }
+.cs-mapview-b {
+  padding: 5px 14px; border-radius: 7px; border: 1px solid transparent; background: none; cursor: pointer;
+  font-family: inherit; font-size: 11.8px; font-weight: 700; color: var(--cs-tx-2);
+  transition: border-color var(--trans), background-color var(--trans), color var(--trans);
+}
+.cs-mapview-b:hover { color: var(--cs-tx); }
+.cs-mapview-b.is-on { color: var(--cs-tx); border-color: var(--cs-line-2); background: var(--cs-panel); }
+.cs-mapview-b:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: 1px; }
+.cs3d-doms { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; margin: 10px 0 12px; }
+.cs3d-host {
+  position: relative; width: 100%; height: min(58vh, 580px); min-height: 320px; overflow: hidden;
+  border-radius: var(--cs-radius); border: 1px solid var(--cs-line); background: var(--cs-bg);
+}
+.cs3d-host .icx3d { position: absolute; inset: 0; }
+.cs3d-host .icx3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.cs3d-host .icx3d-canvas:focus-visible { outline: 2px solid var(--cs-accent); outline-offset: -2px; }
+.cs3d-host .icx3d-cap {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 8px; border-radius: 6px;
+  font-size: 11px; color: var(--cs-tx-2); background: var(--cs-panel); pointer-events: none; unicode-bidi: plaintext;
+}
+.cs3d-none { margin: 0; padding: 18px; text-align: center; color: var(--cs-tx-2); font-size: 12.5px; }
+.cs3d-caption { margin: 10px 0 8px; color: var(--cs-tx-3); font-size: 12px; line-height: 1.5; }
+.cs3d-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.cs3d-legend-i { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--cs-tx-2); }
+.cs3d-legend-i b { font-family: var(--cs-mono); font-size: 12px; color: var(--cs-tx); }
+.cs3d-key { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.cs3d-sw { position: absolute; width: 0; height: 0; overflow: hidden; }
+.cs3d-sw--group { color: var(--cs-accent); }
+.cs3d-sw--ok { color: var(--cs-ok); }
+.cs3d-sw--warn { color: var(--cs-warn); }
+.cs3d-sw--crit { color: var(--cs-crit); }
+.cs3d-sw--obs { color: var(--cs-obs); }
+.cs3d-sw--unknown { color: var(--cs-off); }
+.cs3d-sw--dim { color: var(--cs-line-2); }
+@media (pointer: coarse) {
+  .cs-mapview-b { min-width: 44px; min-height: 44px; }
+  .cs3d-doms .cs-mdom { min-height: 44px; }
+}
 
 /* The live-layer marker: a filled ring when measured, a dotted one when not,
    a dashed one when there is nothing to measure. Border style, not hue. */
@@ -438,7 +481,7 @@ body.cs-cyber-open { overflow: hidden; }
   display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 12px; align-items: start;
   padding: 10px 12px; border-radius: 12px;
   background: rgba(14, 20, 36, .92); border: 1px solid var(--cs-line);
-  transition: opacity .14s ease, border-color .14s ease;
+  transition: opacity var(--trans), border-color var(--trans);
 }
 .cs-district.is-lit { border-color: rgba(184, 196, 255, .30); }
 .cs-district.is-dim { opacity: .5; }
@@ -453,7 +496,7 @@ body.cs-cyber-open { overflow: hidden; }
   padding: 5px 10px; border-radius: 8px; cursor: pointer; font-family: inherit;
   background: rgba(255, 255, 255, .03); border: 1px solid var(--cs-line); color: var(--cs-tx);
   font-size: 11.6px; font-weight: 600;
-  transition: opacity .14s ease, border-color .14s ease, background-color .14s ease;
+  transition: opacity var(--trans), border-color var(--trans), background-color var(--trans);
 }
 .cs-area:hover { border-color: var(--cs-line-2); background: rgba(255, 255, 255, .05); }
 .cs-area--ok .cs-dot { color: var(--cs-ok); }
@@ -791,7 +834,7 @@ body.cs-cyber-open { overflow: hidden; }
 
 .cs-insp-scrim {
   position: fixed; inset: 0; z-index: 900;
-  background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px); animation: cs-fade .16s ease-out;
+  background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px); animation: cs-fade var(--trans);
 }
 .cs-insp {
   position: fixed; top: 0; inset-inline-end: 0; z-index: 901;
@@ -800,7 +843,7 @@ body.cs-cyber-open { overflow: hidden; }
   background: linear-gradient(180deg, #0a1020, #060a14);
   border-inline-start: 1px solid var(--cs-line-2); color: var(--cs-tx);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  animation: cs-slide .18s cubic-bezier(.22, .8, .3, 1);
+  animation: cs-slide var(--trans);
 }
 @keyframes cs-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cs-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
@@ -897,7 +940,7 @@ body.cs-cyber-open { overflow: hidden; }
    only, and they go too. */
 @media (prefers-reduced-motion: reduce) {
   .cs-insp, .cs-insp-scrim { animation: none; }
-  .cs-mdom, .cs-area, .cs-district { transition: none; }
+  .cs-mdom, .cs-area, .cs-district, .cs-mapview-b { transition: none; }
 }
 
 /* ── responsive ───────────────────────────────────────────────────────── */
@@ -951,6 +994,7 @@ body.cs-cyber-open { overflow: hidden; }
   .cs-map-plane { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .cs-map-cp, .cs-map-areas { grid-column: 1; }
   .cs-wires { display: none; }
+  .cs3d-doms { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .cs-lens { height: auto; min-height: 40px; flex-wrap: wrap; white-space: normal; padding: 8px 12px; }
   .cs-lens-actions { margin-inline-start: 0; }
   .cs-switches, .cs-covsum, .cs-track, .cs-life, .cs-figs--4 { grid-template-columns: minmax(0, 1fr); }
