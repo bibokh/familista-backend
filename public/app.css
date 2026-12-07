@@ -8846,8 +8846,7 @@ body.club-theme .pm2-vid-meta{ font-size: 10px; color: var(--t-tertiary); }
 .trnw-body::-webkit-scrollbar{ width:9px; } .trnw-body::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.12); border-radius:6px; } .trnw-body::-webkit-scrollbar-track{ background:transparent; }
 /* section panels inside a window: drop their own heavy chrome (already in a window) */
 .trnw-body > .trn-an,.trnw-body > .trn-reports{ }
-.trnw-resize{ position:absolute; right:0; bottom:0; width:18px; height:18px; cursor:nwse-resize; z-index:2; }
-.trnw-resize::after{ content:''; position:absolute; right:4px; bottom:4px; width:8px; height:8px; border-right:2px solid rgba(255,255,255,.28); border-bottom:2px solid rgba(255,255,255,.28); border-radius:0 0 3px 0; }
+@media (pointer: coarse){ .trnw-btn{ min-width:44px; min-height:44px; } }   /* sized by the shared glass grip (W4); P35 touch targets */
 /* minimized tray */
 .trn-mintray{ position:absolute; left:12px; bottom:12px; display:flex; gap:8px; flex-wrap:wrap; z-index:9999; }
 .trn-minchip{ appearance:none; border:1px solid rgba(255,255,255,.14); background:rgba(20,28,50,.9); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); color:#dbe3ee; font-size:11.5px; font-weight:800; padding:7px 13px; border-radius:10px; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.35); transition:transform .14s; }

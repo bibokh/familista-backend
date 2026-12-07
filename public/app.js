@@ -16342,7 +16342,12 @@ function _trnWinTitle(key) { var g = _trnGroup(key); if (g) return g.label; for 
 function _trnWinDefault(key) {
   var open = 0, k; for (k in (_TRN.win || {})) if (_TRN.win[k].open) open++;
   var vw = (typeof window !== 'undefined' && window.innerWidth) || 1280, off = (open % 8) * 30;
-  return { open: false, min: false, max: false, x: 34 + off, y: 16 + off, w: Math.min(700, Math.max(320, vw - 90)), h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
+  // placed inside the desk when it is drawn (it decides the room there is); before the first draw, a phone gets the
+  // minimum width at the desk's edge, so a window never opens with its controls cut off by the desk
+  var desk = typeof document !== 'undefined' ? _trnEl('trn-desk') : null, dw = desk && desk.clientWidth ? desk.clientWidth : 0;
+  var w = dw ? Math.min(700, Math.max(300, dw)) : vw < 600 ? 300 : Math.min(700, Math.max(320, vw - 90));
+  var x = dw ? Math.max(0, Math.min(34 + off, dw - w)) : vw < 600 ? 0 : 34 + off;
+  return { open: false, min: false, max: false, x: x, y: 16 + off, w: w, h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
 }
 function _trnWinOpen(key, silent) {
   _TRN.win = _TRN.win || {}; _TRN.winZ = _TRN.winZ || 10;
@@ -16365,13 +16370,14 @@ function _trnWinFront(key) {
 function _trnWinHtml(key) {
   var st = _TRN.win[key]; if (!st || !st.open || st.min) return '';
   var style = st.max ? 'left:0;top:0;width:100%;height:100%;z-index:' + st.z + ';' : 'left:' + Math.round(st.x) + 'px;top:' + Math.round(st.y) + 'px;width:' + Math.round(st.w) + 'px;height:' + Math.round(st.h) + 'px;z-index:' + st.z + ';';
-  return '<section class="trnw' + (st.max ? ' is-max' : '') + '" data-trnw="' + key + '" style="' + style + '">'
-    + '<header class="trnw-bar" data-trnw-drag="' + key + '"><span class="trnw-dot"></span><span class="trnw-title">' + _trnWinTitle(key) + '</span>'
+  // a data-fs declaration, not a style attribute (W11); header and grip in the shared glass workspace's form (W4)
+  return '<section class="trnw' + (st.max ? ' is-max' : '') + '" data-trnw="' + key + '" data-fs="' + style + '">'
+    + '<header class="trnw-bar' + (st.max ? '' : ' glass-handle" tabindex="0" title="Drag or use the arrow keys to move') + '" data-trnw-drag="' + key + '"><span class="trnw-dot"></span><span class="trnw-title">' + _trnWinTitle(key) + '</span>'
     + '<span class="trnw-ctrls"><button class="trnw-btn" data-trn-act="winmin" data-trn-v="' + key + '" type="button" aria-label="Minimize">&#8211;</button>'
     + '<button class="trnw-btn" data-trn-act="winmax" data-trn-v="' + key + '" type="button" aria-label="Maximize">&#9633;</button>'
     + '<button class="trnw-btn trnw-btn--x" data-trn-act="winclose" data-trn-v="' + key + '" type="button" aria-label="Close">&#10005;</button></span></header>'
     + '<div class="trnw-body trn-anim" id="trnw-body-' + key + '">' + _trnWinContent(key) + '</div>'
-    + (st.max ? '' : '<span class="trnw-resize" data-trnw-resize="' + key + '"></span>') + '</section>';
+    + (st.max ? '' : '<span class="glass-resize" data-glass-resize aria-hidden="true"></span>') + '</section>';
 }
 function _trnMinTray() {
   var mins = []; for (var k in (_TRN.win || {})) if (_TRN.win[k].open && _TRN.win[k].min) mins.push(k);
@@ -16385,34 +16391,31 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }
+function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
 function _trnToolbar() {
   var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
   return '<div class="trn-toolbar"><div class="trn-qawrap">' + btns + extra + '</div></div>';
 }
+// The shared glass workspace (public/ui/glass-workspace.js, W4) moves and sizes the desk's windows: mouse, finger, pen
+// and keyboard, a 44 px grip on touch, inside the desk, in the desk's own coordinates (_TRN.win stays the one state).
+// A maximised window fills the desk and does not move; its double-click and its magnetic edges are kept.
 function _trnWinBind() {
-  if (_trnWinBound || typeof document === 'undefined' || !document.addEventListener) return; _trnWinBound = true;
-  var drag = null;
-  document.addEventListener('mousedown', function (e) {
-    var win = e.target.closest && e.target.closest('.trnw'); if (!win) return; var key = win.getAttribute('data-trnw');
-    _trnWinFront(key);
-    if (e.target.closest('.trnw-ctrls')) return;
-    var st = _TRN.win && _TRN.win[key]; if (!st || st.max) return;
-    var rs = e.target.closest('[data-trnw-resize]'), bar = e.target.closest('[data-trnw-drag]');
-    if (rs) { drag = { key: key, mode: 'resize', sx: e.clientX, sy: e.clientY, w: st.w, h: st.h }; e.preventDefault(); }
-    else if (bar) { drag = { key: key, mode: 'move', sx: e.clientX, sy: e.clientY, x: st.x, y: st.y }; e.preventDefault(); }
-  });
-  document.addEventListener('mousemove', function (e) {
-    if (!drag) return; var st = _TRN.win[drag.key], el = _trnSel('.trnw[data-trnw="' + drag.key + '"]'); if (!st || !el) return;
-    if (drag.mode === 'move') { st.x = Math.max(0, drag.x + (e.clientX - drag.sx)); st.y = Math.max(0, drag.y + (e.clientY - drag.sy)); el.style.left = st.x + 'px'; el.style.top = st.y + 'px'; }
-    else { st.w = Math.max(300, drag.w + (e.clientX - drag.sx)); st.h = Math.max(190, drag.h + (e.clientY - drag.sy)); el.style.width = st.w + 'px'; el.style.height = st.h + 'px'; }
-  });
-  document.addEventListener('mouseup', function () {
-    if (!drag) return; var st = _TRN.win[drag.key], desk = _trnEl('trn-desk'), el = _trnSel('.trnw[data-trnw="' + drag.key + '"]');
-    if (st && el && drag.mode === 'move' && desk) { var dw = desk.clientWidth, dh = desk.clientHeight; if (st.x < 14) st.x = 0; if (st.y < 14) st.y = 0; if (st.w < dw && st.x + st.w > dw - 14) st.x = Math.max(0, dw - st.w); if (st.h < dh && st.y + st.h > dh - 14) st.y = Math.max(0, dh - st.h); el.style.left = st.x + 'px'; el.style.top = st.y + 'px'; }
-    drag = null;
-  });
+  if (_trnWinBound || typeof document === 'undefined' || !window.FamGlassWorkspace) return; _trnWinBound = true;
+  var desk = function () { return _trnEl('trn-desk'); };
+  window.FamGlassWorkspace.bind({ panel: '.trnw:not(.is-max)', handle: '[data-trnw-drag]', idAttr: 'data-trnw', minW: 300, minH: 190,
+    origin: function () { var d = desk(), r = d.getBoundingClientRect(); return { x: r.left + d.clientLeft - d.scrollLeft, y: r.top + d.clientTop - d.scrollTop }; },
+    bounds: function () { var d = desk(), r = d.getBoundingClientRect(), x = r.left + d.clientLeft, y = r.top + d.clientTop; return { left: x, top: y, right: x + d.clientWidth, bottom: y + d.clientHeight }; },
+    front: function (p) { _trnWinFront(p.getAttribute('data-trnw')); },
+    onChange: function (p, r) {
+      var st = _TRN.win && _TRN.win[p.getAttribute('data-trnw')], d = desk(); if (!st || st.max || !d) return;
+      st.x = r.x; st.y = r.y; st.w = r.w; st.h = r.h;
+      var dw = d.clientWidth, dh = d.clientHeight;                       // magnetic edges: within 14 px a window settles flush
+      if (st.x < 14) st.x = 0; if (st.y < 14) st.y = 0;
+      if (st.w < dw && st.x + st.w > dw - 14) st.x = Math.max(0, dw - st.w); if (st.h < dh && st.y + st.h > dh - 14) st.y = Math.max(0, dh - st.h);
+      p.style.left = st.x + 'px'; p.style.top = st.y + 'px';
+    } });
+  document.addEventListener('pointerdown', function (e) { var w = e.target.closest && e.target.closest('.trnw.is-max'); if (w) _trnWinFront(w.getAttribute('data-trnw')); });
   document.addEventListener('dblclick', function (e) { var bar = e.target.closest && e.target.closest('[data-trnw-drag]'); if (!bar) return; var win = e.target.closest('.trnw'); if (win) _trnWinMax(win.getAttribute('data-trnw')); });
 }
 function _trnInner() {

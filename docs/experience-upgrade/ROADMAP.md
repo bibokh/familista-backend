@@ -150,8 +150,17 @@ Squad content column: dragged left they used to slide under the sidebar, which p
 screenshot). Formation re-renders enter by the W11 shim: **16–36 → 0** CSP violations per window. Proven on the dev
 app in English and German at 1440 and Arabic at 1440 and 390 (mouse, CDP touch, arrows, Shift, Alt-resize, grip, clamp,
 re-render, outside click, minimise and restore; state equals the drawn rectangle after every step; no page error, no
-overflow), recorded as `w4-cmdwin-1440en-interaction.webm`. Pending adopter: the Training desk (has minimise, snap and
-its own persistence). Pending translation inside the windows' content: the Heatmap's thirds and its summary sentence.
+overflow), recorded as `w4-cmdwin-1440en-interaction.webm`. Pending translation inside the windows' content: the
+Heatmap's thirds and its summary sentence.
+
+Then the **Training desk** windows, the third host. They sit `absolute` inside the desk, so the controller gained a
+third optional hook, `origin(panel)`: it moves panels in viewport space and tells the host the rectangle in the
+container's own coordinates. `_TRN.win` stays the state; the desk's magnetic edges and double-click maximise are kept;
+a maximised window fills the desk, has no grip and does not move under a drag. Their mouse-only drag and corner are
+gone (finger, pen and keyboard work; 44 px controls on touch). On a phone the first window opened 16 px past the desk
+with its controls cut off; a window now opens inside the desk. Proven on the dev app in English and German at 1440 and
+Arabic at 390: every step's state equals the drawn rectangle in desk coordinates, re-render keeps it, maximise fills
+and holds, 0 CSP violations, no page error, no overflow. All three hosts that grew their own drag code now share one.
 
 ### W7 · Owner environments — partial
 

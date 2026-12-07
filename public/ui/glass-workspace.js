@@ -3,8 +3,8 @@
 
    One controller for the floating glass panels a workspace opens beside its main
    view, so each surface does not keep its own drag code (the Squad simulation,
-   the Squad command windows and the Training desk each grew one; the simulation
-   adopts this first — docs/experience-upgrade/ROADMAP.md, W4).
+   the Squad command windows and the Training desk each grew one; all three use
+   this now — docs/experience-upgrade/ROADMAP.md, W4).
 
    What a bound panel gets:
      · move by its header with a mouse, a finger or a pen (pointer events, with
@@ -41,16 +41,21 @@
    * o: { panel: selector, handle: selector (inside a panel), idAttr: the panel's id attribute,
    *      storage: localStorage key (omit to remember nothing), minW, minH, front(panel),
    *      bounds(): the box panels stay in, { left, top, right, bottom } (omit for the viewport),
-   *      onChange(panel, rect): told each settled rectangle, for a host that keeps its own layout state }
+   *      onChange(panel, rect): told each settled rectangle, for a host that keeps its own layout state,
+   *      origin(panel): the viewport point { x, y } a panel's left / top count from, for panels positioned
+   *        absolute inside a container (omit for position: fixed); bounds() stays in viewport coordinates and
+   *        onChange is told the rectangle in the container's own }
    */
   function bind(o) {
     var doc = root.document, minW = o.minW || 280, minH = o.minH || 180, all = o.storage ? load(o.storage) : {}, act = null;
     function box() { if (o.bounds) return o.bounds(); var v = viewport(); return { left: 6, top: 6, right: v.w - 6, bottom: v.h - 6 }; }
     function fitB(r) { return fitIn(r, box(), minW, minH); }
+    function local(p, r) { var g = o.origin ? o.origin(p) : null; return g ? { x: r.x - g.x, y: r.y - g.y, w: r.w, h: r.h } : r; }
+    function put(p, r) { apply(p, local(p, r)); }
     function idOf(p) { return p.getAttribute(o.idAttr) || ''; }
     function remember(p) {
       var r = fitB(rectOf(p));
-      if (o.onChange) o.onChange(p, r);
+      if (o.onChange) o.onChange(p, local(p, r));
       if (!o.storage || !idOf(p)) return; all[idOf(p)] = r; store(o.storage, all);
     }
     function decorate(p) {
@@ -77,7 +82,7 @@
     function onMove(e) {
       if (!act || e.pointerId !== act.id) return;
       var dx = e.clientX - act.sx, dy = e.clientY - act.sy, r = act.r;
-      apply(act.p, fitB(act.resize ? { x: r.x, y: r.y, w: r.w + dx, h: r.h + dy } : { x: r.x + dx, y: r.y + dy, w: r.w, h: r.h }));
+      put(act.p, fitB(act.resize ? { x: r.x, y: r.y, w: r.w + dx, h: r.h + dy } : { x: r.x + dx, y: r.y + dy, w: r.w, h: r.h }));
     }
     function onUp(e) { if (!act || (e.pointerId != null && e.pointerId !== act.id)) return; remember(act.p); act = null; }
     function onKey(e) {
@@ -87,12 +92,12 @@
       if (!m) return;
       e.preventDefault();
       var r = rectOf(p);
-      apply(p, fitB(e.altKey ? { x: r.x, y: r.y, w: r.w + m[0], h: r.h + m[1] } : { x: r.x + m[0], y: r.y + m[1], w: r.w, h: r.h }));
+      put(p, fitB(e.altKey ? { x: r.x, y: r.y, w: r.w + m[0], h: r.h + m[1] } : { x: r.x + m[0], y: r.y + m[1], w: r.w, h: r.h }));
       remember(p);
     }
     function onResize() {
       var ps = doc.querySelectorAll(o.panel);
-      for (var i = 0; i < ps.length; i++) if (!ps[i].hidden && ps[i].getClientRects().length) { var r = fitB(rectOf(ps[i])); apply(ps[i], r); if (o.onChange) o.onChange(ps[i], r); }
+      for (var i = 0; i < ps.length; i++) if (!ps[i].hidden && ps[i].getClientRects().length) { var r = fitB(rectOf(ps[i])); put(ps[i], r); if (o.onChange) o.onChange(ps[i], local(ps[i], r)); }
     }
     doc.addEventListener('pointerdown', onDown);
     doc.addEventListener('pointermove', onMove);
@@ -105,7 +110,7 @@
       place: function (p, fallback) {
         decorate(p);
         var s = all[idOf(p)];
-        if (valid(s)) apply(p, fitB(s)); else if (fallback) fallback(p);
+        if (valid(s)) put(p, fitB(s)); else if (fallback) fallback(p);
       },
       /** Forget every remembered rectangle (a reset of the workspace's layout). */
       forget: function () { all = {}; if (o.storage) store(o.storage, all); },

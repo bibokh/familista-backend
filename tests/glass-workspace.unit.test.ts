@@ -58,8 +58,8 @@ describe('a host can keep panels inside its own workspace and its own state', ()
       expect(GW.fit(r, V, 280, 180)).toEqual(GW.fitIn(r, { left: 6, top: 6, right: V.w - 6, bottom: V.h - 6 }, 280, 180));
   });
   it('tells the host each settled rectangle: after a drag, a key, a viewport resize', () => {
-    expect(SRC).toMatch(/function remember\(p\) \{\s*var r = fitB\(rectOf\(p\)\);\s*if \(o\.onChange\) o\.onChange\(p, r\);/);
-    expect(SRC).toMatch(/apply\(ps\[i\], r\); if \(o\.onChange\) o\.onChange\(ps\[i\], r\);/);
+    expect(SRC).toMatch(/function remember\(p\) \{\s*var r = fitB\(rectOf\(p\)\);\s*if \(o\.onChange\) o\.onChange\(p, local\(p, r\)\);/);
+    expect(SRC).toMatch(/put\(ps\[i\], r\); if \(o\.onChange\) o\.onChange\(ps\[i\], local\(ps\[i\], r\)\);/);
   });
 });
 
@@ -92,5 +92,39 @@ describe('the Squad command windows are its second host', () => {
     expect(css.slice(css.indexOf('.sqcw{'), css.indexOf('}', css.indexOf('.sqcw{')))).not.toMatch(/resize:\s*both/);
     expect(css).toContain('.sqcw.is-min > .glass-resize{ display:none; }');
     expect(css).toMatch(/@media \(pointer: coarse\)\{ \.sqcw-btn\{ min-width:44px; min-height:44px; \} \}/);
+  });
+});
+
+describe('panels positioned inside a container count from its origin', () => {
+  it('moves and reports in the container’s own coordinates', () => {
+    expect(SRC).toMatch(/function local\(p, r\) \{ var g = o\.origin \? o\.origin\(p\) : null;/);
+    expect(SRC).toMatch(/function put\(p, r\) \{ apply\(p, local\(p, r\)\); \}/);
+    expect(SRC).toMatch(/if \(o\.onChange\) o\.onChange\(p, local\(p, r\)\);/);
+    expect(SRC).not.toMatch(/\bapply\(act\.p|\bapply\(p, fitB/);
+  });
+});
+
+describe('the Training desk windows are its third host', () => {
+  const bind = APP.slice(APP.indexOf('function _trnWinBind()'), APP.indexOf('\nfunction _trnInner('));
+  const html = APP.slice(APP.indexOf('function _trnWinHtml('), APP.indexOf('\n}\n', APP.indexOf('function _trnWinHtml(')));
+  it('bind to it in desk coordinates; a maximised window does not move', () => {
+    expect(bind).toMatch(/window\.FamGlassWorkspace\.bind\(\{ panel: '\.trnw:not\(\.is-max\)', handle: '\[data-trnw-drag\]', idAttr: 'data-trnw'/);
+    expect(bind).toMatch(/origin: function \(\) \{ var d = desk\(\), r = d\.getBoundingClientRect\(\); return \{ x: r\.left \+ d\.clientLeft - d\.scrollLeft/);
+    expect(bind).toMatch(/st\.x = r\.x; st\.y = r\.y; st\.w = r\.w; st\.h = r\.h;/);
+    expect(bind).not.toMatch(/mousedown|mousemove|mouseup/);
+  });
+  it('keeps its magnetic edges and double-click maximise', () => {
+    expect(bind).toContain('if (st.x < 14) st.x = 0; if (st.y < 14) st.y = 0;');
+    expect(bind).toMatch(/addEventListener\('dblclick'/);
+  });
+  it('arrive keyboard-ready with the shared grip (none when maximised), placed without a style attribute', () => {
+    expect(html).toContain("(st.max ? '' : ' glass-handle\" tabindex=\"0\" title=\"Drag or use the arrow keys to move')");
+    expect(html).toContain("(st.max ? '' : '<span class=\"glass-resize\" data-glass-resize aria-hidden=\"true\"></span>')");
+    expect(html).toContain('data-fs="\' + style + \'"');
+    expect(html).not.toMatch(/style="/);
+  });
+  it('open inside the desk, never with their controls cut off', () => {
+    const def = APP.slice(APP.indexOf('function _trnWinDefault('), APP.indexOf('\nfunction _trnWinOpen('));
+    expect(def).toMatch(/var x = dw \? Math\.max\(0, Math\.min\(34 \+ off, dw - w\)\)/);
   });
 });
