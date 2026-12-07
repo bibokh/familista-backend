@@ -1562,7 +1562,8 @@
    },
    "referencedIn": [
     "public/algorithms/algorithms.js",
-    "public/design-system/design-system.js"
+    "public/design-system/design-system.js",
+    "public/system/system.js"
    ],
    "sections": {
     "overview": "RECORDED",
@@ -1841,7 +1842,8 @@
     "public/data-vault/data-vault.js",
     "public/design-system/components.js",
     "public/design-system/design-system.js",
-    "public/design-system/explorer.js"
+    "public/design-system/explorer.js",
+    "public/system/system.js"
    ],
    "sections": {
     "overview": "RECORDED",

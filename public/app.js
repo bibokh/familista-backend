@@ -3359,7 +3359,11 @@ function navTo(page, el, _opts) {
   // one path every navigation takes, so a click, a deep link and a back button
   // cannot disagree about which product is on screen.
   try {
+    var _wasSystem = document.body.classList.contains('sy-system-open');
     document.body.classList.toggle('sy-system-open', page === 'system');
+    if (_wasSystem && page !== 'system' && typeof window.teardownFamilistaSystem === 'function') {
+      window.teardownFamilistaSystem();
+    }
     // DATA VAULT is the third product and takes the shell the same way. Its
     // replay transport owns a timer, so leaving the page tears it down rather
     // than leaving it ticking behind a screen nobody is looking at.

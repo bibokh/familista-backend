@@ -355,6 +355,41 @@ body.sy-system-open { overflow: hidden; }
 .sy-chip--critical { background: rgba(251, 146, 60, .16); color: #fdba74; }
 .sy-chip--protected { background: rgba(248, 113, 113, .16); color: #fca5a5; }
 
+/* The capability registry in 3D (the experience-upgrade roadmap, W7): the owner rooms' shared district stage, its
+   caption, legend and selected card, and the swatches the stage reads its colours from, so this stylesheet stays the
+   authority over a tower's paint. The engine's own wrapper, canvas and caption are reached by element, so this
+   stylesheet still names only SYSTEM's classes. */
+.sy-cap3d-intro { margin: 0 0 12px; color: var(--sy-tx-2); font-size: 12.5px; line-height: 1.5; }
+.sy-3d-host {
+  position: relative; width: 100%; height: min(56vh, 560px); min-height: 320px; margin-block-start: 12px; overflow: hidden;
+  border-radius: var(--sy-radius); border: 1px solid var(--sy-line); background: var(--sy-bg);
+}
+.sy-3d-host > div { position: absolute; inset: 0; }
+.sy-3d-host canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.sy-3d-host canvas:focus-visible { outline: 2px solid var(--sy-accent-2); outline-offset: -2px; }
+.sy-3d-host > div > div {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 8px; border-radius: 6px;
+  font-size: 11px; color: var(--sy-tx-2); background: var(--sy-panel); pointer-events: none; unicode-bidi: plaintext;
+}
+.sy-3d-none { margin: 0; padding: 18px; text-align: center; color: var(--sy-tx-2); font-size: 12.5px; }
+.sy-3d-caption { margin: 10px 0 8px; color: var(--sy-tx-3); font-size: 12px; line-height: 1.5; }
+.sy-3d-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 14px; padding: 0; list-style: none; }
+.sy-3d-legend-i { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--sy-tx-2); }
+.sy-3d-legend-i b { font-size: 12px; color: var(--sy-tx); }
+.sy-3d-key { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.sy-3d-sw { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sy-3d-sw--group { color: var(--sy-accent); }
+.sy-3d-sw--live { color: var(--sy-ok); }
+.sy-3d-sw--partial { color: var(--sy-warn); }
+.sy-3d-sw--none { color: var(--sy-tx-3); }
+.sy-3d-pick { max-width: 520px; }
+.sy-3d-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--sy-line); background: var(--sy-panel-2); }
+.sy-3d-card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sy-3d-card-h b { font-size: 13.5px; margin-inline-end: auto; }
+.sy-3d-card p { margin: 0; color: var(--sy-tx-2); font-size: 12.5px; line-height: 1.5; }
+.sy-3d-ep { font-size: 11.5px; color: var(--sy-tx-3); unicode-bidi: plaintext; }
+.sy-3d-card .sy-btn { align-self: flex-start; }
+
 .sy-empty {
   padding: 26px 20px; text-align: center; border-radius: 13px;
   border: 1px dashed var(--sy-line-2); background: rgba(255, 255, 255, .015);
