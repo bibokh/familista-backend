@@ -149,13 +149,13 @@
       });
       if (!framed) { var fr = frame(L, canvas.clientWidth / Math.max(1, canvas.clientHeight)); cam.alpha = fr.alpha; cam.radius = fr.radius; scene.fogDensity = 0.32 / fr.radius; framed = true; }   // the centre ~90% clear, the far edge fading   // frame once; a live update keeps the reader's camera
       if (selected && towerMesh[selected]) towerMesh[selected].material = selMat;
-      dirty = true;
+      dirty = true; warm = false;   // new meshes and materials compile asynchronously: render until the scene is ready, not once
     }
     function select(id) {
       if (selected && towerMesh[selected]) towerMesh[selected].material = mat(towerMesh[selected].metadata.kind);
       selected = id || null;
       if (selected && towerMesh[selected]) towerMesh[selected].material = selMat;
-      dirty = true;
+      dirty = true; warm = false;
     }
     scene.onPointerObservable.add(function (pi) {
       var m = pi.pickInfo && pi.pickInfo.hit ? pi.pickInfo.pickedMesh : null, id = m && m.metadata ? m.metadata.icx : null;

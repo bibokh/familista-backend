@@ -47,6 +47,7 @@
     inspect: null,
     inspectFrom: null,
     rowFilter: 'all',
+    mapView: 'map',
     langOpen: false,
     refreshing: false,
   };
@@ -636,8 +637,16 @@
         + '</button>';
     }).join('');
 
+    if (CS.mapView === '3d') {
+      return panel('Platform security map',
+        mapViewSwitchHtml() + lensBarHtml()
+        + '<div class="cs-mdoms cs3d-doms" role="group" aria-label="' + esc(T('Security domains')) + '">' + doms + '</div>'
+        + cs3dHtml(),
+        T('Select a domain to light the areas it protects; select a tower to inspect that area.'));
+    }
+
     return panel('Platform security map',
-      lensBarHtml()
+      mapViewSwitchHtml() + lensBarHtml()
       + '<div class="cs-map" data-cs-map>'
       + '<svg class="cs-wires" aria-hidden="true" focusable="false"></svg>'
       + '<div class="cs-map-plane">'
@@ -691,6 +700,7 @@
 
   /** Light what the reader points at. Classes only: nothing is re-laid out. */
   function applyFocus(host) {
+    cs3dSync(host);
     var map = host.querySelector('[data-cs-map]');
     if (!map) return;
     var f = focusOf();
@@ -805,6 +815,110 @@
   function cssId(id) { return String(id).replace(/["\\]/g, '\\$&'); }
 
   // ── DOMAINS — eighteen drill-down cards ───────────────────────────────────
+
+  function mapViewSwitchHtml() {
+    return '<div class="cs-mapview" role="group" aria-label="' + esc(T('How the map is drawn')) + '">'
+      + [['map', 'Map'], ['3d', 'In 3D']].map(function (v) {
+        return '<button class="cs-mapview-b' + (CS.mapView === v[0] ? ' is-on' : '') + '" type="button" data-cs-mapview="' + v[0] + '"'
+          + ' aria-pressed="' + (CS.mapView === v[0]) + '">' + esc(T(v[1])) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  // ── THE MAP in 3D (docs/experience-upgrade/ROADMAP.md, W7) ───────────────
+  //
+  // The groups and areas the map draws, handed to the owner rooms' one district
+  // engine (public/infrastructure-city/city-3d.js): a group is a plot, a platform
+  // area a tower on it. Height is the number of trust boundaries the area answers
+  // for in the coverage map; colour is its protection state, the same word the
+  // map shows, so an unknown state is never painted as protected. A locked domain
+  // leaves the areas it does not protect in place, faint. No road is drawn: the
+  // evidence declares no area-to-area relationship. Without WebGL the map says
+  // the same.
+
+  var CS3D = { api: null, gen: 0, lens: null };
+  var CS3D_KINDS = ['group', 'ok', 'warn', 'crit', 'obs', 'unknown', 'dim'];
+
+  /** Three units of plinth and two and a half per trust boundary, so an area with none is the plinth alone. */
+  function cs3dHeight(a) { var n = a && Array.isArray(a.rows) ? a.rows.length : 0; return 3 + Math.min(12, n) * 2.5; }
+  function cs3dKind(a) { var k = stateKind(a.state); return k === 'ok' || k === 'warn' || k === 'crit' || k === 'obs' ? k : 'unknown'; }
+
+  function cs3dData() {
+    var dm = CS.lens ? domainOf(CS.lens) : null;
+    var groups = (CS.data && CS.data.groups) || [];
+    return {
+      districts: groups.map(function (g) {
+        var list = areas().filter(function (a) { return a.group === g.id; });
+        return { id: 'group:' + g.id, name: T(g.title), kind: 'group', futures: [],
+          comps: list.map(function (a) { return { id: a.id, name: T(a.title), kind: dm && dm.areas.indexOf(a.id) < 0 ? 'dim' : cs3dKind(a), h: cs3dHeight(a) }; }) };
+      }).filter(function (d) { return d.comps.length; }),
+      roads: []
+    };
+  }
+
+  function cs3dHtml() {
+    var tally = {};
+    areas().forEach(function (a) { var k = cs3dKind(a); tally[k] = (tally[k] || 0) + 1; });
+    var keys = [['ok', 'PROTECTED'], ['warn', 'PARTIAL'], ['obs', 'OBSERVING'], ['crit', 'AT_RISK'], ['unknown', 'UNKNOWN']].map(function (k) {
+      return '<li class="cs3d-legend-i"><i class="cs3d-key cs3d-sw--' + k[0] + '" aria-hidden="true"></i><span>' + esc(stateLabel(k[1])) + '</span>'
+        + '<b data-no-i18n>' + esc(num(tally[k[0]] || 0)) + '</b></li>';
+    }).join('');
+    return '<div class="cs3d-slot"></div>'
+      + '<p class="cs3d-caption">' + esc(T('Height: how many trust boundaries the area answers for. Colour: its protection state, from the evidence. Each plot is a group of the map.')) + '</p>'
+      + '<ul class="cs3d-legend" aria-label="' + esc(T('What a tower’s colour means')) + '">' + keys + '</ul>';
+  }
+
+  /** Each kind's colour as this stylesheet resolves it, laid over the stage's own background. */
+  function cs3dPalette(holder) {
+    var out = {}, bg = [5, 8, 15];
+    CS3D_KINDS.forEach(function (k) {
+      var sw = document.createElement('i'); sw.className = 'cs3d-sw cs3d-sw--' + k; sw.setAttribute('aria-hidden', 'true'); holder.appendChild(sw);
+      var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?/.exec(window.getComputedStyle(sw).color || '');
+      holder.removeChild(sw);
+      if (!m) return;
+      var a = m[4] == null ? 1 : /%$/.test(m[4]) ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      out[k] = [1, 2, 3].map(function (i, j) { return Math.round(parseFloat(m[i]) * a + bg[j] * (1 - a)); });
+    });
+    return out;
+  }
+
+  function cs3dDispose() { CS3D.gen++; CS3D.lens = null; if (CS3D.api) { try { CS3D.api.dispose(); } catch (_) { /* already gone */ } CS3D.api = null; } }
+
+  /** Put the stage in the slot the body just drew, keeping the one already running when the repaint lifted it out. */
+  function cs3dPlace(host, keep) {
+    var slot = host.querySelector('.cs3d-slot');
+    if (!slot || CS.section !== 'overview' || CS.mapView !== '3d' || !areas().length) { cs3dDispose(); return; }
+    var holder = keep || document.createElement('div'); holder.className = 'cs3d-host';
+    slot.parentNode.replaceChild(holder, slot);
+    if (CS3D.api && !CS3D.api.isDisposed() && holder.contains(CS3D.api.element)) { CS3D.lens = CS.lens; CS3D.api.setCity(cs3dData()); CS3D.api.select(CS.inspect); return; }
+    cs3dDispose();
+    var tok = CS3D.gen;
+    function go(ok) {
+      if (tok !== CS3D.gen || !document.body.contains(holder)) return;
+      var api = ok && window.FamCity3D ? window.FamCity3D.mount(holder, {
+        city: cs3dData(), palette: cs3dPalette(holder),
+        label: T('The platform security map in 3D: each group a plot, each platform area a tower. Drag to orbit, scroll to zoom, select a tower to inspect that area.'),
+        provenance: T('From the coverage map and the security manifest; nothing here is a live measurement'),
+        onPick: function (id) { if (areaOf(id)) openInspector(host, id, null); }
+      }) : null;
+      if (!api) { holder.innerHTML = '<p class="cs3d-none">' + esc(T('3D is not available on this device; the map shows the same areas.')) + '</p>'; return; }
+      CS3D.api = api; CS3D.lens = CS.lens; holder.__cs3d = api; api.select(CS.inspect);
+    }
+    var load = window._famLoad3DStage, script = window._famScript;
+    if (typeof load !== 'function' || typeof script !== 'function') { go(false); return; }
+    load(function (ok) { if (!ok) { go(false); return; } if (window.FamCity3D) { go(true); return; } script('/infrastructure-city/city-3d.js', function (ok2) { go(ok2); }); });
+  }
+
+  /** The lens changed: the domain buttons say which is locked, and the one stage dims what that domain does not protect. */
+  function cs3dSync(host) {
+    var doms = host.querySelectorAll('.cs3d-doms [data-cs-dom]');
+    for (var i = 0; i < doms.length; i++) {
+      var on = CS.lens === doms[i].getAttribute('data-cs-dom');
+      doms[i].classList.toggle('is-locked', on); doms[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (!CS3D.api || CS3D.api.isDisposed() || CS3D.lens === CS.lens) return;
+    CS3D.lens = CS.lens;
+    CS3D.api.setCity(cs3dData());
+  }
 
   function domainsHtml() {
     var cards = domains().map(function (dm) {
@@ -1423,6 +1537,7 @@
       + '</div>';
     try { csTranslate(host); } catch (_) {}
     syncInspector(host);
+    cs3dPlace(host, null);
     afterPaint(host);
   }
 
@@ -1431,6 +1546,8 @@
     var body = host.querySelector('#cs-body');
     if (!body) return paint(host);
     var y = keepScroll ? body.scrollTop : 0;
+    var keep3d = body.querySelector('.cs3d-host');
+    if (keep3d && keep3d.parentNode) keep3d.parentNode.removeChild(keep3d);
     body.innerHTML = contentHtml();
     body.scrollTop = y;
     try { csTranslate(body); } catch (_) {}
@@ -1439,6 +1556,7 @@
     var rail = host.querySelector('.cs-rail');
     if (rail) { rail.outerHTML = railHtml(); try { csTranslate(host.querySelector('.cs-rail')); } catch (_) {} }
     syncInspector(host);
+    cs3dPlace(host, keep3d);
     afterPaint(host);
   }
 
@@ -1464,6 +1582,7 @@
     CS.inspect = id;
     CS.inspectFrom = from || null;
     syncInspector(host);
+    if (CS3D.api && !CS3D.api.isDisposed()) CS3D.api.select(id);
     var x = host.querySelector('.cs-insp-x');
     if (x) try { x.focus(); } catch (_) {}
   }
@@ -1471,9 +1590,14 @@
     var back = CS.inspectFrom;
     CS.inspect = null; CS.inspectFrom = null;
     syncInspector(host);
+    if (CS3D.api && !CS3D.api.isDisposed()) CS3D.api.select(null);
     if (back) {
       var el = host.querySelector('[data-cs-area="' + cssId(back) + '"]');
       if (el) try { el.focus(); } catch (_) {}
+    } else {
+      // opened from the 3D stage: focus returns to the stage it came from
+      var stage = host.querySelector('.cs3d-host canvas');
+      if (stage) try { stage.focus(); } catch (_) {}
     }
   }
 
@@ -1553,6 +1677,9 @@
       if (nav) { go(host, nav.getAttribute('data-cs-nav')); return; }
 
       if (t.closest('[data-cs-refresh]')) { refresh(host); return; }
+
+      var mv = t.closest('[data-cs-mapview]');
+      if (mv) { CS.mapView = mv.getAttribute('data-cs-mapview') === '3d' ? '3d' : 'map'; repaintBody(host, true); return; }
 
       var dom = t.closest('[data-cs-dom]');
       if (dom) {
@@ -1643,8 +1770,10 @@
     // No stream or timer of its own. The open inspector and the pointing state
     // are dropped so the room opens clean next time.
     CS.inspect = null; CS.inspectFrom = null; CS.preview = null; CS.langOpen = false;
+    cs3dDispose();
   };
 
   // Exposed for the test suite, which asserts the vocabulary rather than a render.
   window.__familistaCybersecurityStateKind = stateKind;
+  window.__familistaCybersecurity3d = { data: function (d, lens) { var was = [CS.data, CS.lens]; CS.data = d; CS.lens = lens || null; try { return cs3dData(); } finally { CS.data = was[0]; CS.lens = was[1]; } }, height: cs3dHeight };
 }());

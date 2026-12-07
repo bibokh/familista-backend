@@ -522,5 +522,14 @@
   "the response did not carry:": "la respuesta no incluía:",
   "Not read from the database just now.": "No se ha leído de la base de datos en este momento.",
   "%d held to RLS by the database, read live": "%d sometidas a RLS por la base de datos, leído en directo",
-  "Algorithm runtime telemetry": "Telemetría de ejecución de algoritmos"
+  "Algorithm runtime telemetry": "Telemetría de ejecución de algoritmos",
+  "How the map is drawn": "Cómo se dibuja el mapa",
+  "Map": "Mapa",
+  "In 3D": "En 3D",
+  "What a tower’s colour means": "Qué significa el color de una torre",
+  "Select a domain to light the areas it protects; select a tower to inspect that area.": "Selecciona un dominio para iluminar las áreas que protege; selecciona una torre para inspeccionar esa área.",
+  "Height: how many trust boundaries the area answers for. Colour: its protection state, from the evidence. Each plot is a group of the map.": "Altura: cuántos límites de confianza cubre el área. Color: su estado de protección, según la evidencia. Cada parcela es un grupo del mapa.",
+  "The platform security map in 3D: each group a plot, each platform area a tower. Drag to orbit, scroll to zoom, select a tower to inspect that area.": "El mapa de seguridad de la plataforma en 3D: cada grupo una parcela, cada área de la plataforma una torre. Arrastra para orbitar, desplaza para ampliar, selecciona una torre para inspeccionar esa área.",
+  "From the coverage map and the security manifest; nothing here is a live measurement": "Del mapa de cobertura y el manifiesto de seguridad; nada aquí es una medición en vivo",
+  "3D is not available on this device; the map shows the same areas.": "El 3D no está disponible en este dispositivo; el mapa muestra las mismas áreas."
 }

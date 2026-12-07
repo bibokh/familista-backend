@@ -522,5 +522,14 @@
   "the response did not carry:": "لم تتضمّن الاستجابة:",
   "Not read from the database just now.": "لم تتم القراءة من قاعدة البيانات الآن.",
   "%d held to RLS by the database, read live": "%d تُخضعها قاعدة البيانات لـ RLS، قراءة مباشرة",
-  "Algorithm runtime telemetry": "قياسات تشغيل الخوارزميات"
+  "Algorithm runtime telemetry": "قياسات تشغيل الخوارزميات",
+  "How the map is drawn": "طريقة عرض الخريطة",
+  "Map": "خريطة",
+  "In 3D": "ثلاثي الأبعاد",
+  "What a tower’s colour means": "معنى لون البرج",
+  "Select a domain to light the areas it protects; select a tower to inspect that area.": "اختر نطاقًا لإبراز المناطق التي يحميها؛ واختر برجًا لفحص تلك المنطقة.",
+  "Height: how many trust boundaries the area answers for. Colour: its protection state, from the evidence. Each plot is a group of the map.": "الارتفاع: عدد حدود الثقة التي تُسأل عنها المنطقة. اللون: حالة حمايتها، من الأدلة. كل قطعة مجموعة من مجموعات الخريطة.",
+  "The platform security map in 3D: each group a plot, each platform area a tower. Drag to orbit, scroll to zoom, select a tower to inspect that area.": "خريطة أمن المنصة بثلاثة أبعاد: كل مجموعة قطعة، وكل منطقة من المنصة برج. اسحب للدوران، ومرّر للتكبير، واختر برجًا لفحص تلك المنطقة.",
+  "From the coverage map and the security manifest; nothing here is a live measurement": "من خريطة التغطية وبيان الأمن؛ لا شيء هنا قياس حيّ",
+  "3D is not available on this device; the map shows the same areas.": "العرض ثلاثي الأبعاد غير متاح على هذا الجهاز؛ تعرض الخريطة المناطق نفسها."
 }

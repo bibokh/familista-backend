@@ -522,5 +522,14 @@
   "the response did not carry:": "the response did not carry:",
   "Not read from the database just now.": "Not read from the database just now.",
   "%d held to RLS by the database, read live": "%d held to RLS by the database, read live",
-  "Algorithm runtime telemetry": "Algorithm runtime telemetry"
+  "Algorithm runtime telemetry": "Algorithm runtime telemetry",
+  "How the map is drawn": "How the map is drawn",
+  "Map": "Map",
+  "In 3D": "In 3D",
+  "What a tower’s colour means": "What a tower’s colour means",
+  "Select a domain to light the areas it protects; select a tower to inspect that area.": "Select a domain to light the areas it protects; select a tower to inspect that area.",
+  "Height: how many trust boundaries the area answers for. Colour: its protection state, from the evidence. Each plot is a group of the map.": "Height: how many trust boundaries the area answers for. Colour: its protection state, from the evidence. Each plot is a group of the map.",
+  "The platform security map in 3D: each group a plot, each platform area a tower. Drag to orbit, scroll to zoom, select a tower to inspect that area.": "The platform security map in 3D: each group a plot, each platform area a tower. Drag to orbit, scroll to zoom, select a tower to inspect that area.",
+  "From the coverage map and the security manifest; nothing here is a live measurement": "From the coverage map and the security manifest; nothing here is a live measurement",
+  "3D is not available on this device; the map shows the same areas.": "3D is not available on this device; the map shows the same areas."
 }
