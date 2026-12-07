@@ -53,7 +53,7 @@ What the reference asks for, and how it is read here:
 | Drill presentation engine (Training) | `public/de3d.js`, `app.js` `_de*` | Babylon.js + 2.5D canvas fallback | pending (W5): shares the Babylon load already |
 | Design Studio product 3D | `public/product-design/pd-3d.js` | Babylon.js | pending (W8) |
 | Neural Digital Twin (Owner) | `public/neural-twin/` | Babylon.js | pending (W7) |
-| Infrastructure City, Agents Room, Architecture View, Cyber Defense, Data Vault, System (Owner) | `public/infrastructure-city/` … | DOM/SVG | pending (W7) |
+| Infrastructure City, Agents Room, Architecture View, Cyber Defense, Data Vault, System (Owner) | `public/infrastructure-city/` … | DOM/SVG + the shared district engine | **done** (W7): each has a 3D view of its own registered entities; Architecture View is its own room |
 | Formation / lineup boards, Match Centre, Video Intelligence | `public/app.js` | DOM/SVG/video | pending (W6) |
 
 ## 5 · Owner decisions (2026-12-02)
@@ -79,7 +79,7 @@ What the reference asks for, and how it is read here:
 | W4 | Shared floating, movable, resizable glass panels with saved layouts | **partial** | — |
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
-| W7 | Owner environments in 3D, bound to registered entities | **partial** | W1 |
+| W7 | Owner environments in 3D, bound to registered entities | **partial**: six owner rooms done; the Neural Digital Twin's own stage pending | W1 |
 | W8 | Design Studio fabric, lighting presets, version comparison | **done** (before this campaign, #164) | — |
 | W9 | Visual regression with pixel baselines | **partial** | W1 |
 | W10 | Platform-wide visual identity to the reference | **partial** | D1 |
@@ -197,7 +197,39 @@ the existing track panel, and its controls survive a page rebuild. Every Vision 
 (P35; merged in #186). Known gap, older than this campaign: the module is marked `data-no-i18n`, so its interface is
 English in every language until its strings move into a room catalogue.
 
-Pending: Cyber Defense, Data Vault, System.
+Done: **Data Vault → Sources in 3D**, a Cards / In 3D switch on Registered sources: each registry category a plot, each
+registered source a tower. Height is the database's historical row count on a log scale (a measured zero is the plinth
+alone), colour whether it recorded today, only before today, or never; no road (the registry declares no relationship
+between sources). A pick repaints only the card under the stage; colours from the Vault's own `--dv-*` tokens. Its
+distribution bars moved from inline `style` (blocked by the policy) to `data-fs`. Verified on the dev server at
+1440 × 900 (English, German) and 390 × 844 (Arabic, RTL, touch): 13 towers for 13 registered sources, the pick shows
+the database's figures, the canvas survives the pick, 0 CSP violations, 0 page errors, no sideways overflow, 44 px
+switch targets on touch.
+
+Done: **Cybersecurity → the security map in 3D**, a Map / In 3D switch on the Command Center's Platform security map:
+each group a plot, each platform area a tower. Height is the number of trust boundaries the area answers for in the
+coverage map, colour its protection state (a state the evidence does not prove is never painted as protected). The
+domain buttons sit above the stage and the room's own lens drives it: a locked domain leaves the areas it does not
+protect in place, faint. A pick opens the existing area inspector and Escape returns focus to the stage. Verified at
+1440 × 900 (English) and 390 × 844 (Arabic, RTL, touch): 33 towers for 33 areas, the lens dims 4 of 33 for tenant
+isolation, 0 CSP violations, 0 page errors, no overflow.
+
+Done: **SYSTEM → the capability registry in 3D**, an Overview panel that runs no canvas until the owner asks: each group
+of the rail a plot, each capability the server's registry declares a tower. Colour is live, partial or not available,
+height the declared risk (safe to protected). A pick shows the registry's own entry and opens its module. A full SYSTEM
+paint keeps the canvas, and leaving SYSTEM tears it down (`teardownFamilistaSystem`, new). Verified at 1440 × 900
+(English) and 390 × 844 (Arabic, RTL, touch): 43 towers for 43 capabilities, no canvas before asked, 0 CSP violations,
+0 page errors, no overflow. Known gap, older than this campaign: the registry's capability labels and notes are
+server English, untranslated in every language (the module Controls tables show the same text).
+
+Engine fix (every owner room): `setCity` and `select` rendered one frame, and a mesh whose new material was still
+compiling was skipped in it, so a filter or lens showed towers without plots and roofs until the stage was touched. A
+live update now renders until the scene is ready. Pinned in `tests/infrastructure-city-3d.unit.test.ts`.
+
+Evidence (scratchpad, attached to the campaign report): `dv3d-*`, `cs3d-*`, `sy3d-*` screenshots and
+`w7-dv3d-1440en-interaction.webm`, `w7-cs3d-1440en-interaction.webm`, `w7-sy3d-1440en-interaction.webm`.
+
+Pending: the Neural Digital Twin's own 3D stage is unchanged by W7 (it already draws on Babylon.js).
 
 ### W8 · Design Studio — done (found delivered)
 
