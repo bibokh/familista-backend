@@ -190,6 +190,77 @@
 
   function words(s) { return String(s || '').replace(/_/g, ' '); }
 
+  /* ── language ──────────────────────────────────────────────────────────────
+     The house mechanism, as every owner room has it (public/system/system.js): the English on screen IS the key, a
+     run of digits is a %d slot, and a key with no translation falls through to the English — a gap, not a break.
+     The catalogue is this room's own, public/familista-vision/i18n/<code>.json, because the page is `data-no-i18n`:
+     NOT IMPLEMENTED and NOT AVAILABLE are two different findings, and each has its own entry here. The language is
+     the platform's (I18N.roomLocale); a locale change rebuilds the page and boots this module again. What the
+     reader's data says (a session, a source, a player's identity) is marked data-user-content and never passes
+     through here. */
+  var FV_I18N = { lang: 'en', dir: 'ltr', dict: {}, cache: {} };
+  var FV_LOCALES = window.I18N && typeof window.I18N.roomLocales === 'function' ? window.I18N.roomLocales() : [['en', 'English (UK)', 'ltr', 'en-GB']];
+  function visionLocale() {
+    var code = window.I18N && typeof window.I18N.roomLocale === 'function' ? window.I18N.roomLocale() : 'en';
+    var list = FV_LOCALES;
+    for (var i = 0; i < list.length; i++) if (list[i][0] === code) return list[i];
+    return list[0];
+  }
+  /** The platform's language, its catalogue fetched once and kept for the session. Resolves when T() can use it. */
+  function loadVisionLanguage() {
+    var loc = visionLocale();
+    FV_I18N.lang = loc[0]; FV_I18N.dir = loc[2] === 'rtl' ? 'rtl' : 'ltr';
+    if (FV_I18N.lang === 'en') { FV_I18N.dict = {}; return Promise.resolve(false); }
+    if (FV_I18N.cache[FV_I18N.lang]) { FV_I18N.dict = FV_I18N.cache[FV_I18N.lang]; return Promise.resolve(false); }
+    var want = FV_I18N.lang;
+    return fetch('/familista-vision/i18n/' + want + '.json', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (d) { FV_I18N.cache[want] = d || {}; if (FV_I18N.lang === want) FV_I18N.dict = FV_I18N.cache[want]; return true; });
+  }
+  /** One string, translated. */
+  function T(text) {
+    var key = String(text == null ? '' : text);
+    if (FV_I18N.lang === 'en') return key;
+    if (Object.prototype.hasOwnProperty.call(FV_I18N.dict, key)) return FV_I18N.dict[key];
+    var digits = [];
+    var slotted = key.replace(/\d[\d,.]*/g, function (m) { digits.push(m); return '%d'; });
+    if (!Object.prototype.hasOwnProperty.call(FV_I18N.dict, slotted)) return key;
+    var i = 0;
+    return FV_I18N.dict[slotted].replace(/%d/g, function () { var d = digits[i++]; return d != null ? d : '%d'; });
+  }
+  /** Translate what has just been painted under `root`, and nothing a person or the data wrote. */
+  function fvTranslate(root) {
+    if (!root || FV_I18N.lang === 'en' || !root.ownerDocument) return;
+    var stop = root.parentNode;
+    function skip(el) {
+      for (var n = el; n && n !== stop; n = n.parentNode) {
+        if (n.nodeType !== 1) continue;
+        if (n.hasAttribute('data-user-content')) return true;
+        if (n.nodeName === 'SCRIPT' || n.nodeName === 'STYLE' || n.nodeName === 'CODE') return true;
+      }
+      return false;
+    }
+    var walker = root.ownerDocument.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */, null, false);
+    var nodes = [], node;
+    while ((node = walker.nextNode())) nodes.push(node);
+    for (var i = 0; i < nodes.length; i++) {
+      var raw = nodes[i].nodeValue;
+      if (!raw || !/[A-Za-z]/.test(raw) || !nodes[i].parentNode || skip(nodes[i].parentNode)) continue;
+      var trimmed = raw.trim(), out = T(trimmed);
+      if (out !== trimmed) nodes[i].nodeValue = raw.replace(trimmed, out);
+    }
+    var attrs = ['title', 'aria-label', 'placeholder'];
+    var els = root.querySelectorAll('[title],[aria-label],[placeholder]');
+    for (var j = 0; j < els.length; j++) {
+      if (skip(els[j])) continue;
+      for (var k = 0; k < attrs.length; k++) {
+        var v = els[j].getAttribute(attrs[k]);
+        if (v && /[A-Za-z]/.test(v)) { var tv = T(v.trim()); if (tv !== v.trim()) els[j].setAttribute(attrs[k], tv); }
+      }
+    }
+  }
+
   /* ── icons: one set, stroked, 24-grid ────────────────────────────────────── */
 
   var ICONS = {
@@ -253,6 +324,11 @@
 
   function Tag(text, kind) {
     return '<span class="vx-tag' + (kind ? ' vx-tag--' + kind : '') + '">' + esc(text) + '</span>';
+  }
+  /** The same marker around a figure `n()` already wrote: its em dash is markup and must not be escaped twice
+      (the tracking list and the track drawer printed `<span class="vx-none" …>` as text). */
+  function TagFig(html, kind) {
+    return '<span class="vx-tag' + (kind ? ' vx-tag--' + kind : '') + '">' + html + '</span>';
   }
 
   /** A status marker: a dot, a word, and never colour alone. */
@@ -689,7 +765,7 @@
 
   function setWorkbar(title, actions) {
     var el = document.getElementById('vx-workbar');
-    if (el) el.innerHTML = workbar(title, actions);
+    if (el) { el.innerHTML = workbar(title, actions); fvTranslate(el); }
     reachableScrollers();
   }
 
@@ -699,6 +775,7 @@
       var keep3d = el.querySelector('.vx3d-host');   // the 3D surface survives a repaint (a frame step redraws the section)
       if (keep3d) keep3d.parentNode.removeChild(keep3d);
       el.innerHTML = html; el.scrollTop = 0;
+      fvTranslate(el);
       vx3dPlace(el, keep3d);
     }
     reachableScrollers();
@@ -740,10 +817,11 @@
       var api = ok && window.FamTactical3D ? window.FamTactical3D.mount(holder, {
         board: VX3D.board, view: 'broadcast',
         colors: { home: tone.getPropertyValue('--v-cyan').trim(), away: tone.getPropertyValue('--v-green').trim() },
-        labels: { home: 'Team A', away: 'Team B', other: 'No team or official' }
+        labels: { home: T('Team A'), away: T('Team B'), other: T('No team or official') }
       }) : null;
-      if (!api) { holder.innerHTML = '<p class="vx3d-none">3D is not available on this device. The 2D surface shows the same positions.</p>'; return; }
+      if (!api) { holder.innerHTML = '<p class="vx3d-none">' + esc(T('3D is not available on this device. The 2D surface shows the same positions.')) + '</p>'; return; }
       VX3D.api = api; holder.__vx3d = api;
+      fvTranslate(holder);   // the stage's own label and hint: this page is data-no-i18n, so the platform pass skips them
     }
     var load = window._famLoad3DStage;
     if (typeof load !== 'function') { go(false); return; }
@@ -790,6 +868,9 @@
       + '<button class="vx-iconbtn" data-vx-drawer-close type="button" aria-label="Close evidence">'
       + '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
       + '<div class="vx-drawer-b" id="vx-drawer-b"></div></aside>';
+    var loc = visionLocale();
+    root.setAttribute('dir', FV_I18N.dir); root.setAttribute('lang', loc[3] || loc[0]);
+    fvTranslate(root);
 
     // ONCE. `renderShell` replaces the root's CONTENTS, not the root itself, so
     // binding here bound another full set of handlers on every repaint — and
@@ -843,9 +924,10 @@
     var d = document.getElementById('vx-drawer');
     var s = document.querySelector('.vx-scrim');
     if (!d) return;
-    document.getElementById('vx-drawer-t').textContent = title;
-    document.getElementById('vx-drawer-s').textContent = sub || '';
+    document.getElementById('vx-drawer-t').textContent = T(title);
+    document.getElementById('vx-drawer-s').textContent = T(sub || '');
     document.getElementById('vx-drawer-b').innerHTML = html;
+    fvTranslate(document.getElementById('vx-drawer-b'));
     d.classList.add('is-open'); d.setAttribute('aria-hidden', 'false');
     if (s) s.classList.add('is-open');
     var close = d.querySelector('[data-vx-drawer-close]');
@@ -1270,7 +1352,7 @@
         + ' · ' + esc(words(t.role).toLowerCase()) + '</b>'
         + '<span>' + (t.pitchXM === null ? 'no metric position'
           : n(t.pitchXM, 1) + ', ' + n(t.pitchYM, 1) + ' m · ' + esc(t.calibrationChain)) + '</span></span>'
-        + '<span class="vx-pick-e">' + Tag(n(t.classificationConfidence, 2),
+        + '<span class="vx-pick-e">' + TagFig(n(t.classificationConfidence, 2),
           t.classificationConfidence >= 0.8 ? 'measured' : 'propagated') + '</span></button>';
     }).join('');
 
@@ -1474,7 +1556,7 @@
         + '<span class="vx-pick-m"><b>' + esc(r.team ? words(r.team).toUpperCase() : 'NO TEAM')
         + ' · ' + esc(words(r.role).toLowerCase()) + '</b>'
         + '<span>' + esc(r.withCoords) + ' of ' + esc(r.obs) + ' with metric position</span></span>'
-        + '<span class="vx-pick-e">' + Tag(n(r.conf || null, 2),
+        + '<span class="vx-pick-e">' + TagFig(n(r.conf || null, 2),
           r.conf >= 0.8 ? 'measured' : r.conf > 0 ? 'propagated' : 'withheld') + '</span></button>';
     }).join('');
 
@@ -1895,7 +1977,7 @@
         + '<span class="vx-pick-m"><b>' + esc(e.type) + '</b>'
         + '<span>frame ' + esc(e.frameNumber) + ' · track #'
         + esc(e.trackIds.join(', ') || '—') + '</span></span>'
-        + '<span class="vx-pick-e">' + Tag(n(e.confidence, 2), 'withheld') + '</span></button>';
+        + '<span class="vx-pick-e">' + TagFig(n(e.confidence, 2), 'withheld') + '</span></button>';
     }).join('');
 
     var left = Panel('Timeline', '<div class="vx-list" data-fs="max-height:62vh;overflow:auto">'
@@ -3239,6 +3321,13 @@
       if (savedSection && sectionDef(savedSection)) FV.section = savedSection;
     }
 
+    // The catalogue arrives after the first paint on a cold start; what was painted in English is translated then.
+    loadVisionLanguage().then(function (fetched) {
+      var r = document.getElementById('fv-root');
+      if (!r) return;
+      if (r.getAttribute('dir') !== FV_I18N.dir) r.setAttribute('dir', FV_I18N.dir);
+      if (fetched) fvTranslate(r);
+    });
     renderShell();
     if (FV.booted) {
       // Already have the catalogue. Restore what was open if the payload was

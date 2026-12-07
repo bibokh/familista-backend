@@ -158,7 +158,8 @@
       impact: { dir: 'up', depth: 3, scene: 'off', key: '', result: null, ms: null, why: {} },
       gl: { engine: null, scene: null, camera: null, meshes: {}, mats: {}, templates: {}, edgeMeshes: [], hiMeshes: [], arrows: [], platforms: [], inst: null,
         far: false, cw: 0, ch: 0,
-        layoutKey: '', anim: null, tween: null, dirty: true, ok: false, failed: false, reason: '', awakeUntil: 0, frames: 0 },
+        layoutKey: '', anim: null, tween: null, dirty: true, ok: false, failed: false, reason: '', awakeUntil: 0, frames: 0,
+        tier: 'medium', dpr: 1, lost: false },
       cleanup: [], firstFrameMs: null, t0: 0, babylonMs: null,
     };
   }
@@ -329,7 +330,17 @@
   function startScene() {
     var canvas = S.root.querySelector('#nt-canvas');
     var B = window.BABYLON, gl = S.gl;
-    var engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true, powerPreference: 'high-performance' }, true);
+    // The rendering standards every Familista 3D view shares (FamTactical3D.standards, when the stage is loaded): the
+    // device's tier caps the pixel ratio, so a 3x phone does not draw nine pixels for every one it shows.
+    var STD = window.FamTactical3D && window.FamTactical3D.standards;
+    var coarse = false; try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch (_) {}
+    gl.tier = STD ? STD.chooseQuality({ cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, coarse: coarse, saveData: !!(navigator.connection && navigator.connection.saveData) }) : 'medium';
+    gl.dpr = Math.min(window.devicePixelRatio || 1, STD ? STD.QUALITY[gl.tier].maxDpr : 1.5);
+    var engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true, powerPreference: 'high-performance' }, false);
+    engine.setHardwareScalingLevel(1 / gl.dpr);
+    // A lost WebGL context stops drawing until the browser restores it; the explorer and the inspector keep working.
+    engine.onContextLostObservable.add(function () { gl.lost = true; });
+    engine.onContextRestoredObservable.add(function () { gl.lost = false; gl.dirty = true; wake(); });
     var scene = new B.Scene(engine);
     var bg = tokenRGB('--fam-surface-sunken');
     scene.clearColor = new B.Color4(bg[0], bg[1], bg[2], 1);
@@ -365,7 +376,7 @@
     engine.runRenderLoop(function () {
       // Nothing on this map is live, so an idle scene is not drawn again: frames run while the reader
       // moves the camera, while it settles, while a change unfolds, and then stop.
-      if (document.hidden || (!gl.anim && !gl.tween && performance.now() > gl.awakeUntil)) return;
+      if (document.hidden || gl.lost || (!gl.anim && !gl.tween && performance.now() > gl.awakeUntil)) return;
       stepAnimation();
       stepTween();
       chooseDetail();
@@ -1469,6 +1480,7 @@
       vertices: Object.keys(gl.meshes).reduce(function (n, k) { return n + (gl.meshes[k].isEnabled() ? gl.meshes[k].getTotalVertices() : 0); }, 0),
       enabledMeshes: Object.keys(gl.meshes).filter(function (k) { return gl.meshes[k].isEnabled(); }).length,
       fps: gl.engine ? Math.round(gl.engine.getFps()) : null, frames: gl.frames, firstFrameMs: S.firstFrameMs, babylonMs: S.babylonMs,
+      tier: gl.tier, dpr: gl.dpr, scaling: gl.engine ? gl.engine.getHardwareScalingLevel() : null, lost: !!gl.lost,
       kinds: Object.keys(S.kinds).filter(function (k) { return S.kinds[k]; }).sort(), edgeKinds: Object.keys(S.edges).filter(function (k) { return S.edges[k]; }).sort(),
       layoutMs: S.layoutMs, extent: S.layout ? Math.round(S.layout.extent) : null, platforms: S.layout ? S.layout.platforms.length : 0, zones: S.layout ? S.layout.zones.map(function (z) { return z.zone || 'unplaced'; }) : [],
       drawnEdges: S.drawn.length, cut: S.cut, highlighted: { out: S.hiCount.out, inc: S.hiCount.inc, inside: S.hiCount.inside, path: S.hiCount.path }, near: Object.keys(S.near).length,

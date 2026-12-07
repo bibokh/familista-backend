@@ -225,6 +225,66 @@
   }
   function el(tag, cls, attrs) { var e = document.createElement(tag); if (cls) e.className = cls; for (var k in (attrs || {})) e.setAttribute(k, attrs[k]); return e; }
 
+  // ── the footballer (W12), for any Babylon scene: the tactical stage and the drill scene draw this one figure, so a
+  //    drill's players are the same original, rigged and baked footballer as the board's (no second figure, no asset). ──
+  function figures(B, scene, engine, o) {
+    o = o || {};
+    // ── footballer: an original, procedurally built figure (no third-party asset) — head and hair, shirt torso and
+    //    sleeves, forearms, shorts, legs, socks and boots, vertex-coloured into ONE mesh per kit. Every player is an
+    //    instance of their kit's figure, so 22 players cost one draw call per kit rather than two per player. ──
+    function shade(rgb, k) { return [Math.round(rgb[0] * k), Math.round(rgb[1] * k), Math.round(rgb[2] * k)]; }
+    function part(mesh, rgb, x, y, z, rx, rz, bone) {
+      mesh.position.set(x || 0, y, z || 0); if (rx) mesh.rotation.x = rx; if (rz) mesh.rotation.z = rz;
+      var n = mesh.getTotalVertices(), col = [], idx = [], wt = [], r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+      for (var k = 0; k < n; k++) { col.push(r, g, b, 1); idx.push(bone, 0, 0, 0); wt.push(1, 0, 0, 0); }
+      mesh.setVerticesData(B.VertexBuffer.ColorKind, col);
+      // the part moves whole with its bone (rigid skinning); the indices are read only when the rig is attached
+      mesh.setVerticesData(B.VertexBuffer.MatricesIndicesKind, idx); mesh.setVerticesData(B.VertexBuffer.MatricesWeightsKind, wt);
+      return mesh;
+    }
+    var SKIN = [205, 160, 128], HAIR = [38, 30, 26], BOOT = [24, 26, 32], seg = Math.max(8, (o.segs || 16) - 4);
+    function footballer(name, shirt, shorts, socks) {
+      var M = B.MeshBuilder, parts = [], cyl = function (h, dt, db) { return M.CreateCylinder(name + 'p', { height: h, diameterTop: dt, diameterBottom: db, tessellation: seg }, scene); };
+      // bones (RIG): 0 pelvis, 1 spine, 2 head, 3/4 left upper arm and forearm, 5/6 right, 7/8 left thigh and shin, 9/10 right
+      parts.push(part(M.CreateSphere(name + 'h', { diameter: 0.25, segments: seg }, scene), SKIN, 0, 1.66, 0, 0, 0, 2));
+      var hair = part(M.CreateSphere(name + 'hr', { diameter: 0.262, segments: seg, slice: 0.55 }, scene), HAIR, 0, 1.675, 0, 0, 0, 2); parts.push(hair);
+      parts.push(part(cyl(0.1, 0.1, 0.11), SKIN, 0, 1.52, 0, 0, 0, 1));
+      var torso = part(cyl(0.56, 0.44, 0.34), shirt, 0, 1.22, 0, 0, 0, 1); torso.scaling.z = 0.78; parts.push(torso);
+      [-1, 1].forEach(function (sd) {
+        var arm = sd < 0 ? 3 : 5, leg = sd < 0 ? 7 : 9;
+        parts.push(part(cyl(0.3, 0.13, 0.11), shirt, sd * 0.25, 1.33, 0, 0, sd * 0.2, arm));          // sleeve
+        parts.push(part(cyl(0.3, 0.095, 0.075), SKIN, sd * 0.3, 1.06, 0.03, -0.15, sd * 0.1, arm + 1));  // forearm
+        parts.push(part(cyl(0.4, 0.17, 0.12), SKIN, sd * 0.1, 0.62, 0, 0, sd * 0.05, leg));          // thigh / knee
+        parts.push(part(cyl(0.34, 0.12, 0.09), socks, sd * 0.115, 0.27, 0, 0, 0, leg + 1));          // sock over the shin
+        var boot = part(M.CreateBox(name + 'b', { width: 0.11, height: 0.08, depth: 0.25 }, scene), BOOT, sd * 0.115, 0.04, 0.04, 0, 0, leg + 1); parts.push(boot);
+      });
+      parts.push(part(cyl(0.24, 0.36, 0.4), shorts, 0, 0.86, 0, 0, 0, 0));
+      var m = B.Mesh.MergeMeshes(parts, true, true); m.name = name;
+      var mat = new B.PBRMaterial(name + 'M', scene); mat.albedoColor = new B.Color3(1, 1, 1); mat.metallic = 0; mat.roughness = 0.68;
+      m.material = mat; m.isPickable = false; m.position.y = -50; m.isVisible = false;   // the template; instances are drawn
+      if (vat) {
+        m.skeleton = rig; m.numBoneInfluencers = 1; m.bakedVertexAnimationManager = vat;
+        m.registerInstancedBuffer('bakedVertexAnimationSettingsInstanced', 4);
+        m.instancedBuffers.bakedVertexAnimationSettingsInstanced = new B.Vector4(0, 0, 0, 0);
+      }
+      if (shadowGen) shadowGen.addShadowCaster(m);
+      return m;
+    }
+    // The rig is attached only where the GPU can sample a float texture in the vertex stage; elsewhere every figure
+    // stands as modelled, which is also what reduced motion shows.
+    var rig = null, vat = null, vatBorn = performance.now(), reduced = !!o.reduced, shadowGen = o.shadowGen || null;
+    if (!reduced && engine.getCaps().textureFloat && engine.getCaps().maxVertexTextureImageUnits > 0) {
+      try {
+        rig = new B.Skeleton('t3dRig', 't3dRig', scene);
+        RIG.forEach(function (b) { new B.Bone('t3dBone-' + b[0], rig, null, B.Matrix.Identity()); });
+        vat = new B.BakedVertexAnimationManager(scene);
+        vat.texture = B.RawTexture.CreateRGBATexture(bakeRig(), (RIG.length + 1) * 4, TOTAL_FRAMES, scene, false, false,
+          B.Texture.NEAREST_SAMPLINGMODE, B.Constants.TEXTURETYPE_FLOAT);
+      } catch (e) { if (rig) rig.dispose(); rig = null; vat = null; }
+    }
+    return { make: footballer, shade: shade, rig: rig, vat: vat, born: vatBorn };
+  }
+
   // ── the stage ─────────────────────────────────────────────────────────────
   function mount(host, opts) {
     opts = opts || {};
@@ -391,59 +451,9 @@
     }
 
     // ── players ──
-    // ── footballer: an original, procedurally built figure (no third-party asset) — head and hair, shirt torso and
-    //    sleeves, forearms, shorts, legs, socks and boots, vertex-coloured into ONE mesh per kit. Every player is an
-    //    instance of their kit's figure, so 22 players cost one draw call per kit rather than two per player. ──
-    function shade(rgb, k) { return [Math.round(rgb[0] * k), Math.round(rgb[1] * k), Math.round(rgb[2] * k)]; }
-    function part(mesh, rgb, x, y, z, rx, rz, bone) {
-      mesh.position.set(x || 0, y, z || 0); if (rx) mesh.rotation.x = rx; if (rz) mesh.rotation.z = rz;
-      var n = mesh.getTotalVertices(), col = [], idx = [], wt = [], r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
-      for (var k = 0; k < n; k++) { col.push(r, g, b, 1); idx.push(bone, 0, 0, 0); wt.push(1, 0, 0, 0); }
-      mesh.setVerticesData(B.VertexBuffer.ColorKind, col);
-      // the part moves whole with its bone (rigid skinning); the indices are read only when the rig is attached
-      mesh.setVerticesData(B.VertexBuffer.MatricesIndicesKind, idx); mesh.setVerticesData(B.VertexBuffer.MatricesWeightsKind, wt);
-      return mesh;
-    }
-    var SKIN = [205, 160, 128], HAIR = [38, 30, 26], BOOT = [24, 26, 32], seg = Math.max(8, Q.segs - 4);
-    function footballer(name, shirt, shorts, socks) {
-      var M = B.MeshBuilder, parts = [], cyl = function (h, dt, db) { return M.CreateCylinder(name + 'p', { height: h, diameterTop: dt, diameterBottom: db, tessellation: seg }, scene); };
-      // bones (RIG): 0 pelvis, 1 spine, 2 head, 3/4 left upper arm and forearm, 5/6 right, 7/8 left thigh and shin, 9/10 right
-      parts.push(part(M.CreateSphere(name + 'h', { diameter: 0.25, segments: seg }, scene), SKIN, 0, 1.66, 0, 0, 0, 2));
-      var hair = part(M.CreateSphere(name + 'hr', { diameter: 0.262, segments: seg, slice: 0.55 }, scene), HAIR, 0, 1.675, 0, 0, 0, 2); parts.push(hair);
-      parts.push(part(cyl(0.1, 0.1, 0.11), SKIN, 0, 1.52, 0, 0, 0, 1));
-      var torso = part(cyl(0.56, 0.44, 0.34), shirt, 0, 1.22, 0, 0, 0, 1); torso.scaling.z = 0.78; parts.push(torso);
-      [-1, 1].forEach(function (sd) {
-        var arm = sd < 0 ? 3 : 5, leg = sd < 0 ? 7 : 9;
-        parts.push(part(cyl(0.3, 0.13, 0.11), shirt, sd * 0.25, 1.33, 0, 0, sd * 0.2, arm));          // sleeve
-        parts.push(part(cyl(0.3, 0.095, 0.075), SKIN, sd * 0.3, 1.06, 0.03, -0.15, sd * 0.1, arm + 1));  // forearm
-        parts.push(part(cyl(0.4, 0.17, 0.12), SKIN, sd * 0.1, 0.62, 0, 0, sd * 0.05, leg));          // thigh / knee
-        parts.push(part(cyl(0.34, 0.12, 0.09), socks, sd * 0.115, 0.27, 0, 0, 0, leg + 1));          // sock over the shin
-        var boot = part(M.CreateBox(name + 'b', { width: 0.11, height: 0.08, depth: 0.25 }, scene), BOOT, sd * 0.115, 0.04, 0.04, 0, 0, leg + 1); parts.push(boot);
-      });
-      parts.push(part(cyl(0.24, 0.36, 0.4), shorts, 0, 0.86, 0, 0, 0, 0));
-      var m = B.Mesh.MergeMeshes(parts, true, true); m.name = name;
-      var mat = new B.PBRMaterial(name + 'M', scene); mat.albedoColor = new B.Color3(1, 1, 1); mat.metallic = 0; mat.roughness = 0.68;
-      m.material = mat; m.isPickable = false; m.position.y = -50; m.isVisible = false;   // the template; instances are drawn
-      if (vat) {
-        m.skeleton = rig; m.numBoneInfluencers = 1; m.bakedVertexAnimationManager = vat;
-        m.registerInstancedBuffer('bakedVertexAnimationSettingsInstanced', 4);
-        m.instancedBuffers.bakedVertexAnimationSettingsInstanced = new B.Vector4(0, 0, 0, 0);
-      }
-      if (shadowGen) shadowGen.addShadowCaster(m);
-      return m;
-    }
-    // The rig is attached only where the GPU can sample a float texture in the vertex stage; elsewhere every figure
-    // stands as modelled, which is also what reduced motion shows.
-    var rig = null, vat = null, vatBorn = performance.now();
-    if (!reduced && engine.getCaps().textureFloat && engine.getCaps().maxVertexTextureImageUnits > 0) {
-      try {
-        rig = new B.Skeleton('t3dRig', 't3dRig', scene);
-        RIG.forEach(function (b) { new B.Bone('t3dBone-' + b[0], rig, null, B.Matrix.Identity()); });
-        vat = new B.BakedVertexAnimationManager(scene);
-        vat.texture = B.RawTexture.CreateRGBATexture(bakeRig(), (RIG.length + 1) * 4, TOTAL_FRAMES, scene, false, false,
-          B.Texture.NEAREST_SAMPLINGMODE, B.Constants.TEXTURETYPE_FLOAT);
-      } catch (e) { if (rig) rig.dispose(); rig = null; vat = null; }
-    }
+    // ── footballers: one mesh per kit from the shared builder (figures, above) ──
+    var FIG = figures(B, scene, engine, { segs: Q.segs, reduced: reduced, shadowGen: shadowGen });
+    var rig = FIG.rig, vat = FIG.vat, vatBorn = FIG.born, shade = FIG.shade, footballer = FIG.make;
     var IDLE = function () { return new B.Vector4(0, 0, 0, 0); };
     function vatNow() { return (performance.now() - vatBorn) / 1000; }
     /** What a figure plays: the strike while it lasts, then the run if it has one, else it stands. */
@@ -453,6 +463,7 @@
       if (k) v = new B.Vector4(KICK_RANGE[0], KICK_RANGE[1], startOffset(KICK_RANGE, k.fps, vatNow()), k.fps);
       else if (r) v = new B.Vector4(RUN_RANGE[0], RUN_RANGE[1], o.phase, r.fps);
       o.body.instancedBuffers.bakedVertexAnimationSettingsInstanced = v;
+      if (o.shirt && o.shirt.mgr) o.shirt.mgr.setAnimationParameters(v.x, v.y, v.z, v.w);
     }
     function setRun(o, run) { o.run = run || null; setMotion(o); }
     var KITS = {
@@ -483,11 +494,39 @@
       var lm = new B.StandardMaterial('t3dNumM' + i, scene); lm.diffuseTexture = tex; lm.emissiveColor = new B.Color3(1, 1, 1); lm.disableLighting = true; lm.useAlphaFromDiffuseTexture = true; lm.backFaceCulling = false;
       var label = B.MeshBuilder.CreatePlane('t3dLbl' + i, { width: 2.0, height: 1.0 }, scene);
       label.position.y = 2.35; label.parent = root; label.material = lm; label.billboardMode = B.Mesh.BILLBOARDMODE_ALL; label.isPickable = false;
+      var shirt = shirtNumber(i, p, root);
       [body, ring].forEach(function (m) { m.metadata = { t3dPlayer: i }; m.isPickable = true; });
       halo.isPickable = false;
       // phase: each player's stride starts at its own point, so a line running together does not march in step
-      return { root: root, body: body, head: head, ring: ring, halo: halo, label: label, tex: tex, lm: lm, data: p, from: null, to: null,
+      return { root: root, body: body, head: head, ring: ring, halo: halo, label: label, tex: tex, lm: lm, shirt: shirt, data: p, from: null, to: null,
         yaw: root.rotation.y, phase: (i * 7) % RUN_FRAMES, run: null, kick: null };
+    }
+    // The shirt number, printed on the back (W12): a plate skinned to the spine, so it leans and turns with the trunk
+    // through the stride and the strike, playing the same baked frames as the figure it is printed on. The figures are
+    // instances of one mesh per kit, so the number cannot live in the kit; it is this plate's own texture. A player
+    // with no number on the board, and an official, wear none: nothing is invented.
+    function shirtNumber(i, p, root) {
+      if (!p.num || p.side === 'other') return null;
+      var tex = new B.DynamicTexture('t3dShirtT' + i, { width: 64, height: 64 }, scene, true); tex.hasAlpha = true;
+      var c = tex.getContext(); c.clearRect(0, 0, 64, 64);
+      c.font = '800 ' + (p.num.length > 2 ? 24 : 38) + 'px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      // printed in the ink that reads on this kit: dark on a light shirt, white on a dark one
+      var gk = p.role === 'GK', kit = p.side === 'home' ? (gk ? [244, 192, 78] : HOME) : (gk ? [94, 234, 212] : AWAY);
+      var light = (0.2126 * kit[0] + 0.7152 * kit[1] + 0.0722 * kit[2]) / 255 > 0.55;
+      c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = light ? 'rgba(255,255,255,0.35)' : 'rgba(6,10,22,0.55)'; c.strokeText(p.num, 32, 34);
+      c.fillStyle = light ? '#0b1226' : '#ffffff'; c.fillText(p.num, 32, 34); tex.update();
+      var mat = new B.StandardMaterial('t3dShirtM' + i, scene); mat.diffuseTexture = tex; mat.useAlphaFromDiffuseTexture = true;
+      mat.specularColor = new B.Color3(0, 0, 0); mat.emissiveColor = new B.Color3(0.45, 0.45, 0.45); mat.zOffset = -2;
+      // on the back of the trunk (the figure faces +z), in the figure's own metres, then bound whole to the spine
+      var m = B.MeshBuilder.CreatePlane('t3dShirt' + i, { size: 0.27 }, scene);
+      m.position.set(0, 1.25, -0.172); m.bakeCurrentTransformIntoVertices();
+      var n = m.getTotalVertices(), idx = [], wt = [];
+      for (var k = 0; k < n; k++) { idx.push(1, 0, 0, 0); wt.push(1, 0, 0, 0); }
+      m.setVerticesData(B.VertexBuffer.MatricesIndicesKind, idx); m.setVerticesData(B.VertexBuffer.MatricesWeightsKind, wt);
+      m.material = mat; m.parent = root; m.isPickable = false;
+      var mgr = null;
+      if (vat) { mgr = new B.BakedVertexAnimationManager(scene); mgr.texture = vat.texture; m.skeleton = rig; m.numBoneInfluencers = 1; m.bakedVertexAnimationManager = mgr; }
+      return { mesh: m, mat: mat, tex: tex, mgr: mgr };
     }
     function drawLabel(o) {
       var c = o.tex.getContext(); c.clearRect(0, 0, 128, 64);
@@ -497,7 +536,14 @@
       c.fillStyle = '#fff'; c.font = '800 38px Inter, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(o.data.num || '·', 64, 33); o.tex.update();
     }
-    function disposePlayers() { P.forEach(function (o) { o.tex.dispose(); o.lm.dispose(); o.root.dispose(false, false); }); P = []; }
+    function disposePlayers() {
+      P.forEach(function (o) {
+        o.tex.dispose(); o.lm.dispose();
+        if (o.shirt) { o.shirt.tex.dispose(); o.shirt.mat.dispose(); if (o.shirt.mgr) o.shirt.mgr.dispose(); }   // the bake is shared: not its texture
+        o.root.dispose(false, false);
+      });
+      P = [];
+    }
     function rebuildPlayers(list) { disposePlayers(); list.forEach(function (p, i) { var o = makePlayer(i, p); drawLabel(o); P.push(o); }); }
 
     var ball = B.MeshBuilder.CreateSphere('t3dBall', { diameter: 0.9, segments: Q.segs }, scene);
@@ -756,7 +802,7 @@
         if (u >= 1) { var fin = camAnim.finish; camAnim = null; fin(); if (disposed) return false; } busy = true;   // a finished move may dispose the stage (2D hand-back)
       }
       if (anim) { var ua = clamp((now - anim.t0) / anim.dur, 0, 1); placeAll(positions(ua), ua); placeBall(ua); if (ua >= 1) { anim = null; stopRuns(); } busy = true; }
-      if (vat) vat.time = (now - vatBorn) / 1000;
+      if (vat) { vat.time = (now - vatBorn) / 1000; for (var si = 0; si < P.length; si++) if (P[si].shirt && P[si].shirt.mgr) P[si].shirt.mgr.time = vat.time; }
       if (trail) { var age = (now - trailBorn) / 1800; if (age >= 1) { trail.dispose(); trail = null; } else { trail.alpha = 1 - age; busy = true; } }
       if (cam.mode === B.Camera.ORTHOGRAPHIC_CAMERA) orthoFrom(cam.radius);
       // Shaders compile asynchronously and a mesh whose material is not ready is skipped, so render-on-demand keeps
@@ -835,6 +881,8 @@
     QUALITY: QUALITY, VIEWS: Object.keys(VIEWS), PITCH: PITCH,
     /** The rendering standards every Familista 3D view shares (the drill engine reads them too). */
     standards: { QUALITY: QUALITY, nextScale: nextScale, chooseQuality: chooseQuality, FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, SCALE_MAX: SCALE_MAX },
+    /** The original footballer for another Babylon scene (the drill engine): { make(name, shirt, shorts, socks), rig, vat, born }. */
+    figures: figures, RUN_RANGE: RUN_RANGE, RUN_FRAMES: RUN_FRAMES, runFor: runFor,
     _pure: { toWorld: toWorld, arrowPoints: arrowPoints, chooseQuality: chooseQuality, nextScale: nextScale, fitRadius: fitRadius,
       nearestLinks: nearestLinks, sanitizeBoard: sanitizeBoard, smoother: smoother, hexRgb: hexRgb, ARROW_RGB: ARROW_RGB, ZONE_RGB: ZONE_RGB,
       FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, RIG: RIG, RUN_FRAMES: RUN_FRAMES, KICK_FRAMES: KICK_FRAMES, RUN_RANGE: RUN_RANGE,

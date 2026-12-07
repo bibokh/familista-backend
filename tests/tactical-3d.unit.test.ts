@@ -188,6 +188,15 @@ describe('the drill engine (Training) follows the same rendering standards', () 
     expect(DE).toMatch(/if \(!playing && performance\.now\(\) > activeUntil && scene\.isReady\(\)\) return;/);
     expect(DE).toMatch(/function updateFrame\(snap\) \{\s*poke\(\);/);
   });
+  it('draws the stage’s own original footballer, never a second figure or a third-party file (W5)', () => {
+    expect(DE).toContain('FIG = window.FamTactical3D.figures(B, scene, engine,');
+    expect(DE).toMatch(/kitFor\(pl\.team\)\.createInstance\('de_body' \+ idx\)/);
+    expect(DE).not.toMatch(/SceneLoader|player\.glb|CesiumMan|instantiateModelsToScene/);
+    expect(APP).not.toMatch(/babylonjs\.loaders/);
+    expect(typeof T3D.figures).toBe('function');
+    // a paused drill stands as modelled; a run's cadence moves in steps so the stride does not stutter
+    expect(DE).toMatch(/var cps = !playing \|\| !\(speed > 0\.6\) \? 0 :/);
+  });
   it('caps the pixel ratio per tier, steers resolution while playing, and survives a lost context', () => {
     expect(DE).toMatch(/1 \/ Math\.min\(window\.devicePixelRatio \|\| 1, tier\.maxDpr\)/);
     expect(DE).toMatch(/STD\.nextScale\(engine\.getFps\(\), scaleNow, scaleMin, STD\.SCALE_MAX\)/);
@@ -274,5 +283,38 @@ describe('the footballer runs on an original rig, baked once (W12)', () => {
     expect(ENGINE).toMatch(/if \(!reduced && engine\.getCaps\(\)\.textureFloat/);
     expect(ENGINE).toMatch(/\.createInstance\('t3dBody' \+ i\)/);
     expect(ENGINE).not.toMatch(/\.clone\('t3dBody/);
+  });
+});
+
+describe('the shirt number is printed on the back and moves with the trunk (W12)', () => {
+  const fn = ENGINE.slice(ENGINE.indexOf('function shirtNumber('), ENGINE.indexOf('function drawLabel('));
+  it('a player with no number, and an official, wear none: nothing is invented', () => {
+    expect(fn).toContain("if (!p.num || p.side === 'other') return null;");
+  });
+  it('is bound whole to the spine and plays the figure’s own baked frames, never a second bake', () => {
+    expect(fn).toContain('idx.push(1, 0, 0, 0); wt.push(1, 0, 0, 0);');
+    expect(fn).toContain('mgr.texture = vat.texture;');
+    expect(fn).not.toMatch(/bakeRig\(|CreateRGBATexture/);
+    expect(ENGINE).toContain('if (o.shirt && o.shirt.mgr) o.shirt.mgr.setAnimationParameters(v.x, v.y, v.z, v.w);');
+    expect(ENGINE).toMatch(/vat\.time = \(now - vatBorn\) \/ 1000; for \(var si = 0; si < P\.length; si\+\+\) if \(P\[si\]\.shirt && P\[si\]\.shirt\.mgr\) P\[si\]\.shirt\.mgr\.time = vat\.time;/);
+  });
+  it('reads on every kit, and leaving disposes the plate but not the shared bake', () => {
+    expect(fn).toMatch(/c\.fillStyle = light \? '#0b1226' : '#ffffff';/);
+    expect(ENGINE).toContain('if (o.shirt) { o.shirt.tex.dispose(); o.shirt.mat.dispose(); if (o.shirt.mgr) o.shirt.mgr.dispose(); }');
+    expect(ENGINE).not.toMatch(/shirt\.mgr\.dispose\(true\)/);
+  });
+});
+
+describe('the Neural Digital Twin draws on the same rendering standards (W7)', () => {
+  const NT = fs.readFileSync(path.join(__dirname, '..', 'public', 'neural-twin', 'neural-twin.js'), 'utf8');
+  it('caps the pixel ratio by the device tier, as the district engine does, and does not let Babylon adapt past it', () => {
+    expect(NT).toContain('var STD = window.FamTactical3D && window.FamTactical3D.standards;');
+    expect(NT).toMatch(/gl\.dpr = Math\.min\(window\.devicePixelRatio \|\| 1, STD \? STD\.QUALITY\[gl\.tier\]\.maxDpr : 1\.5\);/);
+    expect(NT).toMatch(/new B\.Engine\(canvas, true, \{[^}]*\}, false\);\s*engine\.setHardwareScalingLevel\(1 \/ gl\.dpr\);/);
+  });
+  it('stops drawing on a lost context and draws again when it is restored', () => {
+    expect(NT).toContain('engine.onContextLostObservable.add(function () { gl.lost = true; });');
+    expect(NT).toContain('engine.onContextRestoredObservable.add(function () { gl.lost = false; gl.dirty = true; wake(); });');
+    expect(NT).toMatch(/if \(document\.hidden \|\| gl\.lost \|\|/);
   });
 });

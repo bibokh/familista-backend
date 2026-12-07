@@ -60,7 +60,8 @@ describe('the 3D surface draws what the calibration placed, and only that', () =
     expect(by).toEqual({ 1: 'home/', 2: 'away/', 3: 'home/GK', 4: 'other/REF', 5: 'other/', 6: 'other/', 7: 'other/' });
     // The stage is told which tone each team wears, from the module's own variables, and that neither is "home".
     expect(JS).toContain("colors: { home: tone.getPropertyValue('--v-cyan').trim(), away: tone.getPropertyValue('--v-green').trim() }");
-    expect(JS).toContain("labels: { home: 'Team A', away: 'Team B', other: 'No team or official' }");
+    // …and names them in the reader's language, through the room's own catalogue (the page is data-no-i18n).
+    expect(JS).toContain("labels: { home: T('Team A'), away: T('Team B'), other: T('No team or official') }");
   });
 
   it('draws the ball only where it was observed, on the grass; a propagated or uncalibrated ball is not drawn', () => {

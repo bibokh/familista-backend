@@ -13789,11 +13789,10 @@ function _deLoad3D(cb) {
   var v = _deVerTag();
   (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok1) {
     if (!ok1) { flush(false); return; }
-    inject('/vendor/babylonjs.loaders.min.js', function () {
-      // the shared rendering standards the drill engine reads (FamTactical3D.standards); the drill still runs without them
-      _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function () {
-        inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
-      });
+    // the shared rendering standards and the footballer the drill engine draws (FamTactical3D); without them the
+    // drill falls back to its 2.5D view. No glTF loader: the drill no longer loads a figure from a file.
+    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function () {
+      inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
     });
   });
 }

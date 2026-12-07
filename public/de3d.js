@@ -6,7 +6,8 @@
    cameras and tactical overlays — driven entirely by the shared _DE_TL timeline.
    Exposes the SAME api surface as the 2.5D engine (+ ready/dispose/fps/info) so
    _dePlay can wire the existing controls and fall back on any failure.
-   Assets: Babylon.js (Apache-2.0), player.glb = Khronos "CesiumMan" (CC-BY 4.0).
+   Assets: Babylon.js (Apache-2.0). The players are the tactical stage's original footballer (FamTactical3D.figures,
+   public/tactical-3d/tactical-3d.js): rigged, baked once, no third-party figure.
    ════════════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -46,9 +47,10 @@
     var activeUntil = 0, lost = false, scaleNow = 1, scaleMin = 1, fpsFrames = 0, renderedFrames = 0;
     function poke(ms) { activeUntil = Math.max(activeUntil, performance.now() + (ms || 1500)); }
     var camOverride = null, MODE_LB = { tactical: 'TACTICAL', broadcast: 'BROADCAST', top: 'TOP VIEW', side: 'SIDE VIEW', focus: 'FOCUS' }, MODES = ['broadcast', 'tactical', 'top', 'side', 'focus'];
-    var engine = null, scene = null, cam = null, shadow = null, cb = null, playerNodes = [], ballMesh = null, container = null;
+    var engine = null, scene = null, cam = null, shadow = null, cb = null, playerNodes = [], ballMesh = null;
     var camPos = null, camTgt = null, zonePlane = null, zoneLabel = null, passLine = null, runLine = null, engType = 'webgl';
-    var walkH = 1.8, footY = 0, MODEL_YAW = Math.PI; // CesiumMan forward calibration
+    var walkH = 1.8, footY = 0;   // the figure is 1.8 m tall in its own metres and faces +z
+    var FIG = null, KIT = {}, RUN = (window.FamTactical3D && window.FamTactical3D.RUN_RANGE) || [1, 24], RUN_N = (window.FamTactical3D && window.FamTactical3D.RUN_FRAMES) || 24, lastT = 0;
 
     function col3(a) { return new B.Color3(a[0] / 255, a[1] / 255, a[2] / 255); }
 
@@ -78,20 +80,29 @@
       dt.hasAlpha = true; dt.update(); return dt;
     }
 
-    // ── build one player from the shared GLB (genuine skinned mesh + skeleton + walk anim) ──
-    function makePlayer(pl, idx) {
-      var inst = container.instantiateModelsToScene(function (n) { return n + '_p' + idx; }, false, { doNotInstantiate: false });
-      var root = inst.rootNodes[0];
-      root.scaling = new B.Vector3(scaleUnit, scaleUnit, scaleUnit);
-      var t3 = TEAM[pl.team] || [150, 160, 180];
-      var mat = new B.PBRMaterial('kit_p' + idx, scene); mat.albedoColor = col3(t3); mat.metallic = 0.0; mat.roughness = 0.75;
-      inst.rootNodes.forEach(function (rn) { (rn.getChildMeshes ? rn.getChildMeshes() : []).forEach(function (me) { me.material = mat; me.receiveShadows = true; if (shadow) shadow.addShadowCaster(me); }); });
-      var ag = inst.animationGroups && inst.animationGroups[0]; if (ag) { ag.play(true); ag.speedRatio = 0.0001; }
-      // number billboard above head
-      var lbl = B.MeshBuilder.CreatePlane('lbl_p' + idx, { size: 1.15 }, scene); var lm = new B.StandardMaterial('lm' + idx, scene); lm.diffuseTexture = numberTexture(pl.team, pl.n); lm.opacityTexture = lm.diffuseTexture; lm.emissiveColor = new B.Color3(1, 1, 1); lm.disableLighting = true; lm.backFaceCulling = false; lbl.material = lm; lbl.billboardMode = B.Mesh.BILLBOARDMODE_ALL; lbl.parent = root; lbl.position = new B.Vector3(0, (walkH + 0.7) / scaleUnit, 0);
-      return { pl: pl, root: root, ag: ag, prev: posAt(pl, 0, 0) };
+    // ── one player: an instance of their team's kit of the shared footballer, with the number above the head ──
+    function kitFor(team) {
+      if (KIT[team]) return KIT[team];
+      var t3 = TEAM[team] || [150, 160, 180];
+      KIT[team] = FIG.make('de_kit_' + team, t3, team === 'gk' ? [40, 40, 48] : FIG.shade(t3, 0.32), t3);
+      return KIT[team];
     }
-    var scaleUnit = 1;
+    function makePlayer(pl, idx) {
+      var root = new B.TransformNode('de_p' + idx, scene);
+      var body = kitFor(pl.team).createInstance('de_body' + idx); body.parent = root; body.position.set(0, 0, 0); body.isVisible = true; body.receiveShadows = true;   // the template is parked below the pitch
+      if (FIG.vat) body.instancedBuffers.bakedVertexAnimationSettingsInstanced = new B.Vector4(0, 0, 0, 0);
+      var lbl = B.MeshBuilder.CreatePlane('lbl_p' + idx, { size: 1.15 }, scene); var lm = new B.StandardMaterial('lm' + idx, scene); lm.diffuseTexture = numberTexture(pl.team, pl.n); lm.opacityTexture = lm.diffuseTexture; lm.emissiveColor = new B.Color3(1, 1, 1); lm.disableLighting = true; lm.backFaceCulling = false; lbl.material = lm; lbl.billboardMode = B.Mesh.BILLBOARDMODE_ALL; lbl.parent = root; lbl.position = new B.Vector3(0, walkH + 0.7, 0);
+      // each player's stride starts at its own point, so a line running together does not march in step
+      return { pl: pl, root: root, body: body, phase: (idx * 7) % RUN_N, cps: 0, prev: posAt(pl, 0, 0) };
+    }
+    /** Stand, or run at a cadence the speed asks for (stride cycles a second, in a few steps so a run does not stutter). */
+    function setStride(pn, speed) {
+      if (!FIG.vat) return;
+      var cps = !playing || !(speed > 0.6) ? 0 : Math.min(2.4, Math.max(1.2, Math.round(speed / 3.1 / 0.4) * 0.4));
+      if (cps === pn.cps) return;
+      pn.cps = cps;
+      pn.body.instancedBuffers.bakedVertexAnimationSettingsInstanced = cps ? new B.Vector4(RUN[0], RUN[1], pn.phase, cps * RUN_N) : new B.Vector4(0, 0, 0, 0);
+    }
 
     // ── overlays (3D, ground-projected so they read from every camera) ──
     function ensureOverlays() {
@@ -125,7 +136,13 @@
     function updateFrame(snap) {
       poke();
       if (disposed || !scene) return; var st = stepAt(), lo = frac(st), b = ballAt(st, lo);
-      for (var m = 0; m < playerNodes.length; m++) { var pn = playerNodes[m], p = posAt(pn.pl, st, lo); pn.root.position.x = WX(p[0]); pn.root.position.z = WZ(p[1]); pn.root.position.y = footY; var vx = p[0] - pn.prev[0], vz = p[1] - pn.prev[1], sp = Math.hypot(vx, vz); if (sp > 0.006) { pn.root.rotation.y = Math.atan2(vx, vz) + MODEL_YAW; } if (pn.ag) pn.ag.speedRatio = playing ? Math.min(2.4, 0.15 + sp * 34) : Math.max(0.0001, Math.min(2.4, sp * 34)); pn.prev = p; }
+      var dts = t - lastT; lastT = t;   // drill seconds since the last frame (0 or negative on a seek)
+      for (var m = 0; m < playerNodes.length; m++) {
+        var pn = playerNodes[m], p = posAt(pn.pl, st, lo); pn.root.position.x = WX(p[0]); pn.root.position.z = WZ(p[1]); pn.root.position.y = footY;
+        var vx = p[0] - pn.prev[0], vz = p[1] - pn.prev[1], sp = Math.hypot(vx, vz);   // metres: the drill's pitch is 105 × 68
+        if (sp > 0.006) pn.root.rotation.y = Math.atan2(vx, vz);                         // the figure faces +z; WX and WZ only shift
+        setStride(pn, dts > 0 ? sp / dts : 0); pn.prev = p;
+      }
       if (ballMesh) { ballMesh.position.x = WX(b[0]); ballMesh.position.y = 0.32 + b[1]; ballMesh.position.z = WZ(b[2]); }
       updateOverlays(st, lo);
       applyCam(camOverride || steps[st].cam || 'broadcast', b, snap);
@@ -154,15 +171,12 @@
         if (sm) { shadow = new B.ShadowGenerator(sm, sun); shadow.useBlurExponentialShadowMap = true; shadow.blurKernel = 16; shadow.darkness = 0.55; }
         buildPitch(); ensureOverlays();
         ballMesh = B.MeshBuilder.CreateSphere('ball', { diameter: 0.7, segments: 12 }, scene); var bm = new B.PBRMaterial('bm', scene); bm.albedoColor = new B.Color3(0.98, 0.98, 0.98); bm.metallic = 0; bm.roughness = 0.35; ballMesh.material = bm; if (shadow) shadow.addShadowCaster(ballMesh);
-        var glbName = 'player.glb' + (opts.ver ? '?v=' + opts.ver : '');
-        B.SceneLoader.LoadAssetContainerAsync('/vendor/', glbName, scene, null, '.glb').then(function (cont) {
+        // the players are the tactical stage's footballer; without it the drill falls back to its 2.5D view
+        if (!window.FamTactical3D || typeof window.FamTactical3D.figures !== 'function') { fail('the shared footballer is not loaded'); return; }
+        var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        FIG = window.FamTactical3D.figures(B, scene, engine, { segs: q === 'low' ? 10 : 16, reduced: reducedMotion, shadowGen: shadow });
+        (function () {
           try {
-            if (disposed) { try { cont.dispose(); } catch (e) {} return; }
-            container = cont;
-            // measure model height once from a temporary instance for foot placement + scale
-            var probe = cont.instantiateModelsToScene(function (n) { return n + '_probe'; }, false, { doNotInstantiate: false });
-            var pr = probe.rootNodes[0]; pr.computeWorldMatrix(true); var bb = pr.getHierarchyBoundingVectors(true); var hRaw = (bb.max.y - bb.min.y) || 1; scaleUnit = walkH / hRaw; footY = 0; MODEL_YAW = Math.PI;
-            probe.rootNodes.forEach(function (n) { n.dispose(); }); (probe.animationGroups || []).forEach(function (a) { a.dispose(); });
             for (var i = 0; i < players.length; i++) playerNodes.push(makePlayer(players[i], i));
             updateFrame(true);
             var tier = (STD && STD.QUALITY[q]) || null;
@@ -176,6 +190,7 @@
               if (disposed || lost) return;
               // a paused drill draws nothing once its last change has settled; shaders still compiling keep it drawing
               if (!playing && performance.now() > activeUntil && scene.isReady()) return;
+              if (FIG && FIG.vat) FIG.vat.time = (performance.now() - FIG.born) / 1000;
               scene.render(); renderedFrames++;
               if (playing && STD && engType === 'webgl' && ++fpsFrames % 60 === 0) {
                 var ns = STD.nextScale(engine.getFps(), scaleNow, scaleMin, STD.SCALE_MAX); if (ns !== scaleNow) { scaleNow = ns; engine.setHardwareScalingLevel(scaleNow); }
@@ -184,7 +199,7 @@
             var ro; try { ro = new ResizeObserver(function () { try { engine.resize(); poke(); } catch (e) {} }); ro.observe(canvas); disposeRO = ro; } catch (e) {}
             fireReady(true);
           } catch (e) { fail(e); }
-        }).catch(fail);
+        })();
       } catch (e) { fail(e); }
     }
     var disposeRO = null;
@@ -211,7 +226,7 @@
       try { if (disposeRO) disposeRO.disconnect(); } catch (e) {}
       try { if (scene) { scene.dispose(); } } catch (e) {}
       try { if (engine) { engine.stopRenderLoop(); engine.dispose(); } } catch (e) {}
-      scene = null; engine = null; container = null; playerNodes = [];
+      scene = null; engine = null; playerNodes = []; FIG = null; KIT = {};
     }
 
     boot();
@@ -228,7 +243,7 @@
       setCam: function (md) { if (MODE_LB[md]) { camOverride = md; lastCam = ''; updateFrame(false); emit(); } return MODE_LB[camOverride || steps[stepAt()].cam]; },
       on: function (f) { cb = f; },
       dispose: dispose,
-      info: function () { return { engine: engType, players: playerNodes.length, skeletons: playerNodes.filter(function (p) { return p.root; }).length, anims: playerNodes.filter(function (p) { return p.ag; }).length, fps: engine ? Math.round(engine.getFps()) : 0, disposed: disposed }; },
+      info: function () { return { engine: engType, players: playerNodes.length, skeletons: playerNodes.filter(function (p) { return p.root; }).length, anims: FIG && FIG.vat ? playerNodes.length : 0, fps: engine ? Math.round(engine.getFps()) : 0, disposed: disposed }; },
       fps: function () { return engine ? Math.round(engine.getFps()) : 0; },
       renderState: function () { return { scale: scaleNow, lost: lost, frames: renderedFrames, idle: !playing && performance.now() > activeUntil }; },
       engineType: function () { return engType; }
