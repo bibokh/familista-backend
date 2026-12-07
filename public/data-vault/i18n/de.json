@@ -289,5 +289,22 @@
   "Registered Data Fabric sources": "Registrierte Data-Fabric-Quellen",
   "Access": "Zugriff",
   "Durable Outbox": "Dauerhafter Outbox-Speicher",
-  "Writer": "Schreiber"
+  "Writer": "Schreiber",
+  "3D is not available on this device; the cards show the same sources.": "3D ist auf diesem Gerät nicht verfügbar; die Karten zeigen dieselben Quellen.",
+  "Cards": "Karten",
+  "Core": "Kern",
+  "Counted by the database from the historical store; nothing here is estimated": "Von der Datenbank aus dem historischen Speicher gezählt; nichts hier ist geschätzt",
+  "Height: historical events recorded, on a logarithmic scale. Colour: whether the source recorded anything today. Each plot is a registry category.": "Höhe: aufgezeichnete historische Ereignisse, logarithmisch skaliert. Farbe: ob die Quelle heute etwas aufgezeichnet hat. Jede Parzelle ist eine Kategorie des Registers.",
+  "How the sources are drawn": "Darstellung der Quellen",
+  "In 3D": "In 3D",
+  "Intelligence": "Intelligenz",
+  "No source selected": "Keine Quelle ausgewählt",
+  "Operations": "Betrieb",
+  "Platform": "Plattform",
+  "Recorded before today": "Vor heute aufgezeichnet",
+  "Recorded today": "Heute aufgezeichnet",
+  "Select a tower to read what that source has recorded.": "Wählen Sie einen Turm, um zu lesen, was diese Quelle aufgezeichnet hat.",
+  "The registered sources in 3D: each registry category a plot, each source a tower. Drag to orbit, scroll to zoom, select a tower to read its figures.": "Die registrierten Quellen in 3D: jede Kategorie des Registers eine Parzelle, jede Quelle ein Turm. Ziehen zum Drehen, scrollen zum Zoomen, einen Turm auswählen, um seine Zahlen zu lesen.",
+  "Uncategorised": "Ohne Kategorie",
+  "What a tower’s colour means": "Was die Farbe eines Turms bedeutet"
 }
