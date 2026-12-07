@@ -48,3 +48,16 @@ describe('the room hands over its own data and keeps its rules', () => {
     expect(ROOM).toMatch(/onPick: function \(id\) \{ IC\.inspect = id; repaintBody\(host\); \}/);
   });
 });
+
+describe('a live update is drawn whole', () => {
+  // The regression this pins: setCity and select marked one frame dirty, and a mesh whose new material had not finished
+  // compiling was skipped in that frame; render on demand then went idle, so a filter or a lens showed towers without
+  // their plots and roofs until the reader touched the stage.
+  it('renders after setCity and select until the scene is ready, not once', () => {
+    const set = SRC.slice(SRC.indexOf('function setCity'), SRC.indexOf('function select'));
+    const sel = SRC.slice(SRC.indexOf('function select'), SRC.indexOf('scene.onPointerObservable'));
+    expect(set).toMatch(/dirty = true; warm = false;/);
+    expect(sel).toMatch(/dirty = true; warm = false;/);
+    expect(SRC).toMatch(/if \(!warm\) \{ if \(scene\.isReady\(\)\) warm = true; dirty = true; \}/);
+  });
+});

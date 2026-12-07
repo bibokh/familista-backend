@@ -3359,7 +3359,11 @@ function navTo(page, el, _opts) {
   // one path every navigation takes, so a click, a deep link and a back button
   // cannot disagree about which product is on screen.
   try {
+    var _wasSystem = document.body.classList.contains('sy-system-open');
     document.body.classList.toggle('sy-system-open', page === 'system');
+    if (_wasSystem && page !== 'system' && typeof window.teardownFamilistaSystem === 'function') {
+      window.teardownFamilistaSystem();
+    }
     // DATA VAULT is the third product and takes the shell the same way. Its
     // replay transport owns a timer, so leaving the page tears it down rather
     // than leaving it ticking behind a screen nobody is looking at.
@@ -7651,7 +7655,8 @@ function _sqRenderFormationBody() {
   var act = document.querySelector('.page.active');
   if (act && act.querySelector('.at-formation-cmd') && typeof renderAcademyTeamPage === 'function') { _sqSimStop(); renderAcademyTeamPage(); return; }
   var b = (act && act.querySelector('#sqfp-body')) || document.getElementById('sqfp-body');
-  if (b) { b.innerHTML = _sqFormationBody(null); if (SQ_FORM.cmdSim) _sqSimBoot(); else _sqSimStop(); }
+  // re-renders enter by the same W11 shim as the first paint did, so the tool windows' content logs no CSP violation
+  if (b) { b.innerHTML = _famInlineToData(_sqFormationBody(null)); if (SQ_FORM.cmdSim) _sqSimBoot(); else _sqSimStop(); }
 }
 
 // ══════════ Squad · Tactics — coach configuration center (config only, no AI) ══════════
@@ -10345,7 +10350,7 @@ function _sqCmdOverlayHtml(tab, my, op) {
 // windows stay open at once; each is draggable, resizable, minimizable, closable and
 // brought-to-front on click. One source of truth (SQ_FORM.cmdWins); reuses existing
 // section content + the proven multi-panel pattern. Overview is the background (no window).
-var _SQ_CMD_WZ = 60, _SQ_CMD_WBOUND = false, _sqCmdWDrag = null;
+var _SQ_CMD_WZ = 60, _SQ_CMD_WBOUND = false;
 var _SQ_CMD_WINMETA = {
   matchup: { title: 'Matchup', w: 1060, h: 494 }, heatmap: { title: 'Heatmap', w: 700, h: 412 },
   stats: { title: 'Stats', w: 720, h: 430 }, zones: { title: 'Zones', w: 660, h: 374 },
@@ -10372,12 +10377,14 @@ function _sqCmdSectionContent(key, my, op, ctx) {
 function _sqCmdWindowHtml(key, my, op, ctx) {
   var w = SQ_FORM.cmdWins[key]; if (!w) return '';
   var meta = _SQ_CMD_WINMETA[key] || { title: key, w: 560, h: 440 };
+  // geometry as a data-fs declaration (the CSP refuses style attributes, W11); the header and the grip arrive in the
+  // shared glass workspace's form, so a window is movable by keyboard and finger from its first paint (W4)
   var st = 'left:' + Math.round(w.x) + 'px;top:' + Math.round(w.y) + 'px;width:' + Math.round(w.w) + 'px;' + (w.min ? '' : 'height:' + Math.round(w.h) + 'px;') + 'z-index:' + w.z + ';';
-  return '<div class="sqcw sqcw--' + key + (w.min ? ' is-min' : '') + '" data-cmdwin="' + key + '" style="' + st + '">'
-    + '<div class="sqcw-hd" data-cwdrag="1"><span class="sqcw-ttl">' + meta.title + '</span>'
+  return '<div class="sqcw sqcw--' + key + (w.min ? ' is-min' : '') + '" data-cmdwin="' + key + '" data-fs="' + st + '">'
+    + '<div class="sqcw-hd glass-handle" data-cwdrag="1" tabindex="0" title="Drag or use the arrow keys to move"><span class="sqcw-ttl">' + meta.title + '</span>'
     +   '<button class="sqcw-btn" data-action="sqCmdWinMin" data-win="' + key + '" type="button" aria-label="' + (w.min ? 'Restore' : 'Minimize') + '">' + (w.min ? '&#9633;' : '&#8211;') + '</button>'
     +   '<button class="sqcw-btn sqcw-btn--x" data-action="sqCmdWinClose" data-win="' + key + '" type="button" aria-label="Close">&#10005;</button></div>'
-    + (w.min ? '' : '<div class="sqcw-bd">' + _sqCmdSectionContent(key, my, op, ctx) + '</div><span class="sqcw-grip" aria-hidden="true"></span>')
+    + (w.min ? '' : '<div class="sqcw-bd">' + _sqCmdSectionContent(key, my, op, ctx) + '</div><span class="glass-resize" data-glass-resize aria-hidden="true"></span>')
     + '</div>';
 }
 // Visible application workspace = the area BELOW the top nav/section tabs and inside the viewport.
@@ -10387,8 +10394,15 @@ function _sqCmdWorkspace() {
   var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
   var top = 100;
   try { var nav = document.querySelector('.sqtc-nav') || document.querySelector('#sqfp-body') || document.querySelector('.sq-sub-header'); if (nav) { var r = nav.getBoundingClientRect(); if (r.bottom) top = Math.max(top, Math.round(r.bottom + 8)); } } catch (e) {}
-  var m = 12;
-  return { top: top, left: m, right: vw - m, bottom: vh - m, w: (vw - m) - m, h: (vh - m) - top };
+  var m = 12, left = m, right = vw - m;
+  // and across, the Squad content's own column: a window dragged left must stop at the content, not slide under the
+  // sidebar, which paints above it (W4). Without the host (the Academy's command centre) the viewport is the box.
+  try {
+    var act = document.querySelector('.page.active'), host = (act && act.querySelector('#sqfp-body')) || document.getElementById('sqfp-body');
+    var hr = host && host.getBoundingClientRect();
+    if (hr && hr.width >= 320) { left = Math.max(left, Math.round(hr.left)); right = Math.min(right, Math.round(hr.right)); }
+  } catch (e) {}
+  return { top: top, left: left, right: right, bottom: vh - m, w: right - left, h: (vh - m) - top };
 }
 function _sqCmdClamp(x, y, w, h, b) {
   b = b || _sqCmdWorkspace();
@@ -10418,37 +10432,19 @@ function sqCmdWin(key) {
 function sqCmdWinClose(key) { if (key && SQ_FORM.cmdWins && SQ_FORM.cmdWins[key]) { delete SQ_FORM.cmdWins[key]; _sqRenderFormationBody(); } }
 function sqCmdWinMin(key) { if (key && SQ_FORM.cmdWins && SQ_FORM.cmdWins[key]) { SQ_FORM.cmdWins[key].min = !SQ_FORM.cmdWins[key].min; _sqRenderFormationBody(); } }
 function _sqCmdWinFront(key) { if (SQ_FORM.cmdWins && SQ_FORM.cmdWins[key]) SQ_FORM.cmdWins[key].z = (++_SQ_CMD_WZ); }
-// drag by header + bring-to-front + sync pos/size (drag AND native CSS resize) + viewport clamp — bound once
+// The shared glass workspace (public/ui/glass-workspace.js, W4) moves and sizes the windows: mouse, finger, pen and
+// keyboard, a 44 px grip on touch, front on press, kept inside the workspace below the Squad nav. SQ_FORM.cmdWins stays
+// the one source of truth: each settled rectangle is written back, so a re-render puts a window where it was left.
 function _sqCmdWinBind() {
-  if (_SQ_CMD_WBOUND || typeof document === 'undefined' || !document.addEventListener) return;
+  if (_SQ_CMD_WBOUND || typeof document === 'undefined' || !window.FamGlassWorkspace) return;
   _SQ_CMD_WBOUND = true;
-  document.addEventListener('mousedown', function (e) {
-    var t = e.target; if (!t || !t.closest) return;
-    var win = t.closest('.sqcw'); if (!win) return;
-    var wk = win.getAttribute('data-cmdwin'); _sqCmdWinFront(wk); if (SQ_FORM.cmdWins && SQ_FORM.cmdWins[wk]) win.style.zIndex = SQ_FORM.cmdWins[wk].z;
-    if (t.closest('button')) return;
-    var h = t.closest('[data-cwdrag]'); if (!h) return;
-    var r = win.getBoundingClientRect();
-    _sqCmdWDrag = { win: win, key: wk, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    e.preventDefault();
-  });
-  document.addEventListener('mousemove', function (e) {
-    if (!_sqCmdWDrag) return;
-    var win = _sqCmdWDrag.win, b = _sqCmdWorkspace(), w = win.offsetWidth;
-    var x = Math.max(b.left, Math.min(e.clientX - _sqCmdWDrag.dx, b.right - Math.min(w, b.w)));
-    var y = Math.max(b.top, Math.min(e.clientY - _sqCmdWDrag.dy, b.bottom - 44));   // keep the header inside the workspace
-    win.style.left = x + 'px'; win.style.top = y + 'px';
-    var p = SQ_FORM.cmdWins && SQ_FORM.cmdWins[_sqCmdWDrag.key]; if (p) { p.x = x; p.y = y; }
-  });
-  document.addEventListener('mouseup', function () {
-    _sqCmdWDrag = null;
-    var b = _sqCmdWorkspace(), els = document.querySelectorAll('.sqcw');
-    for (var i = 0; i < els.length; i++) { var el = els[i], p = SQ_FORM.cmdWins && SQ_FORM.cmdWins[el.getAttribute('data-cmdwin')]; if (p && !p.min) { var r = el.getBoundingClientRect(); p.w = Math.min(el.offsetWidth, b.w); p.h = Math.min(el.offsetHeight, b.h); var c = _sqCmdClamp(r.left, r.top, p.w, p.h, b); p.x = c.x; p.y = c.y; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.width = p.w + 'px'; el.style.height = p.h + 'px'; } }
-  });
-  window.addEventListener('resize', function () {
-    var b = _sqCmdWorkspace(), els = document.querySelectorAll('.sqcw');
-    for (var i = 0; i < els.length; i++) { var el = els[i], p = SQ_FORM.cmdWins && SQ_FORM.cmdWins[el.getAttribute('data-cmdwin')]; if (!p) continue; p.w = Math.min(p.w, b.w); p.h = Math.min(p.h, b.h); var c = _sqCmdClamp(p.x, p.y, p.w, p.h, b); p.x = c.x; p.y = c.y; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
-  });
+  window.FamGlassWorkspace.bind({ panel: '.sqcw', handle: '[data-cwdrag]', idAttr: 'data-cmdwin', minW: 320, minH: 200,
+    bounds: function () { var b = _sqCmdWorkspace(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; },
+    front: function (p) { var k = p.getAttribute('data-cmdwin'), s = SQ_FORM.cmdWins && SQ_FORM.cmdWins[k]; _sqCmdWinFront(k); if (s) p.style.zIndex = s.z; },
+    onChange: function (p, r) {
+      var s = SQ_FORM.cmdWins && SQ_FORM.cmdWins[p.getAttribute('data-cmdwin')]; if (!s) return;
+      s.x = r.x; s.y = r.y; if (!s.min) { s.w = r.w; s.h = r.h; }     // a minimised window keeps the size it reopens at
+    } });
 }
 function _sqCmdInner(ctx) {
   var C = _sqCtx(ctx);
@@ -10481,6 +10477,7 @@ function _sqCmdInner(ctx) {
   // Simulation glass panels). No ancestor of #sqfp-body sets transform/filter/contain, so a fixed
   // element resolves against the viewport and the centre/clamp maths stays true. Multiple stay open.
   var wins = '';
+  _sqCmdWinBind();                                                   // windows restored from state are live too, not only newly opened ones
   for (var wk in SQ_FORM.cmdWins) { if (wk === 'simulation') continue; wins += _sqCmdWindowHtml(wk, my, op, C); }
   if (wins) _sqCmdWinBind();
   return '<div class="sqtc">' + heads + nav + '<div class="sqtc-content sqtc-content--overview">' + content + '</div>' + wins + '</div>';
@@ -16349,7 +16346,12 @@ function _trnWinTitle(key) { var g = _trnGroup(key); if (g) return g.label; for 
 function _trnWinDefault(key) {
   var open = 0, k; for (k in (_TRN.win || {})) if (_TRN.win[k].open) open++;
   var vw = (typeof window !== 'undefined' && window.innerWidth) || 1280, off = (open % 8) * 30;
-  return { open: false, min: false, max: false, x: 34 + off, y: 16 + off, w: Math.min(700, Math.max(320, vw - 90)), h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
+  // placed inside the desk when it is drawn (it decides the room there is); before the first draw, a phone gets the
+  // minimum width at the desk's edge, so a window never opens with its controls cut off by the desk
+  var desk = typeof document !== 'undefined' ? _trnEl('trn-desk') : null, dw = desk && desk.clientWidth ? desk.clientWidth : 0;
+  var w = dw ? Math.min(700, Math.max(300, dw)) : vw < 600 ? 300 : Math.min(700, Math.max(320, vw - 90));
+  var x = dw ? Math.max(0, Math.min(34 + off, dw - w)) : vw < 600 ? 0 : 34 + off;
+  return { open: false, min: false, max: false, x: x, y: 16 + off, w: w, h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
 }
 function _trnWinOpen(key, silent) {
   _TRN.win = _TRN.win || {}; _TRN.winZ = _TRN.winZ || 10;
@@ -16372,13 +16374,14 @@ function _trnWinFront(key) {
 function _trnWinHtml(key) {
   var st = _TRN.win[key]; if (!st || !st.open || st.min) return '';
   var style = st.max ? 'left:0;top:0;width:100%;height:100%;z-index:' + st.z + ';' : 'left:' + Math.round(st.x) + 'px;top:' + Math.round(st.y) + 'px;width:' + Math.round(st.w) + 'px;height:' + Math.round(st.h) + 'px;z-index:' + st.z + ';';
-  return '<section class="trnw' + (st.max ? ' is-max' : '') + '" data-trnw="' + key + '" style="' + style + '">'
-    + '<header class="trnw-bar" data-trnw-drag="' + key + '"><span class="trnw-dot"></span><span class="trnw-title">' + _trnWinTitle(key) + '</span>'
+  // a data-fs declaration, not a style attribute (W11); header and grip in the shared glass workspace's form (W4)
+  return '<section class="trnw' + (st.max ? ' is-max' : '') + '" data-trnw="' + key + '" data-fs="' + style + '">'
+    + '<header class="trnw-bar' + (st.max ? '' : ' glass-handle" tabindex="0" title="Drag or use the arrow keys to move') + '" data-trnw-drag="' + key + '"><span class="trnw-dot"></span><span class="trnw-title">' + _trnWinTitle(key) + '</span>'
     + '<span class="trnw-ctrls"><button class="trnw-btn" data-trn-act="winmin" data-trn-v="' + key + '" type="button" aria-label="Minimize">&#8211;</button>'
     + '<button class="trnw-btn" data-trn-act="winmax" data-trn-v="' + key + '" type="button" aria-label="Maximize">&#9633;</button>'
     + '<button class="trnw-btn trnw-btn--x" data-trn-act="winclose" data-trn-v="' + key + '" type="button" aria-label="Close">&#10005;</button></span></header>'
     + '<div class="trnw-body trn-anim" id="trnw-body-' + key + '">' + _trnWinContent(key) + '</div>'
-    + (st.max ? '' : '<span class="trnw-resize" data-trnw-resize="' + key + '"></span>') + '</section>';
+    + (st.max ? '' : '<span class="glass-resize" data-glass-resize aria-hidden="true"></span>') + '</section>';
 }
 function _trnMinTray() {
   var mins = []; for (var k in (_TRN.win || {})) if (_TRN.win[k].open && _TRN.win[k].min) mins.push(k);
@@ -16392,34 +16395,31 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }
+function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
 function _trnToolbar() {
   var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
   return '<div class="trn-toolbar"><div class="trn-qawrap">' + btns + extra + '</div></div>';
 }
+// The shared glass workspace (public/ui/glass-workspace.js, W4) moves and sizes the desk's windows: mouse, finger, pen
+// and keyboard, a 44 px grip on touch, inside the desk, in the desk's own coordinates (_TRN.win stays the one state).
+// A maximised window fills the desk and does not move; its double-click and its magnetic edges are kept.
 function _trnWinBind() {
-  if (_trnWinBound || typeof document === 'undefined' || !document.addEventListener) return; _trnWinBound = true;
-  var drag = null;
-  document.addEventListener('mousedown', function (e) {
-    var win = e.target.closest && e.target.closest('.trnw'); if (!win) return; var key = win.getAttribute('data-trnw');
-    _trnWinFront(key);
-    if (e.target.closest('.trnw-ctrls')) return;
-    var st = _TRN.win && _TRN.win[key]; if (!st || st.max) return;
-    var rs = e.target.closest('[data-trnw-resize]'), bar = e.target.closest('[data-trnw-drag]');
-    if (rs) { drag = { key: key, mode: 'resize', sx: e.clientX, sy: e.clientY, w: st.w, h: st.h }; e.preventDefault(); }
-    else if (bar) { drag = { key: key, mode: 'move', sx: e.clientX, sy: e.clientY, x: st.x, y: st.y }; e.preventDefault(); }
-  });
-  document.addEventListener('mousemove', function (e) {
-    if (!drag) return; var st = _TRN.win[drag.key], el = _trnSel('.trnw[data-trnw="' + drag.key + '"]'); if (!st || !el) return;
-    if (drag.mode === 'move') { st.x = Math.max(0, drag.x + (e.clientX - drag.sx)); st.y = Math.max(0, drag.y + (e.clientY - drag.sy)); el.style.left = st.x + 'px'; el.style.top = st.y + 'px'; }
-    else { st.w = Math.max(300, drag.w + (e.clientX - drag.sx)); st.h = Math.max(190, drag.h + (e.clientY - drag.sy)); el.style.width = st.w + 'px'; el.style.height = st.h + 'px'; }
-  });
-  document.addEventListener('mouseup', function () {
-    if (!drag) return; var st = _TRN.win[drag.key], desk = _trnEl('trn-desk'), el = _trnSel('.trnw[data-trnw="' + drag.key + '"]');
-    if (st && el && drag.mode === 'move' && desk) { var dw = desk.clientWidth, dh = desk.clientHeight; if (st.x < 14) st.x = 0; if (st.y < 14) st.y = 0; if (st.w < dw && st.x + st.w > dw - 14) st.x = Math.max(0, dw - st.w); if (st.h < dh && st.y + st.h > dh - 14) st.y = Math.max(0, dh - st.h); el.style.left = st.x + 'px'; el.style.top = st.y + 'px'; }
-    drag = null;
-  });
+  if (_trnWinBound || typeof document === 'undefined' || !window.FamGlassWorkspace) return; _trnWinBound = true;
+  var desk = function () { return _trnEl('trn-desk'); };
+  window.FamGlassWorkspace.bind({ panel: '.trnw:not(.is-max)', handle: '[data-trnw-drag]', idAttr: 'data-trnw', minW: 300, minH: 190,
+    origin: function () { var d = desk(), r = d.getBoundingClientRect(); return { x: r.left + d.clientLeft - d.scrollLeft, y: r.top + d.clientTop - d.scrollTop }; },
+    bounds: function () { var d = desk(), r = d.getBoundingClientRect(), x = r.left + d.clientLeft, y = r.top + d.clientTop; return { left: x, top: y, right: x + d.clientWidth, bottom: y + d.clientHeight }; },
+    front: function (p) { _trnWinFront(p.getAttribute('data-trnw')); },
+    onChange: function (p, r) {
+      var st = _TRN.win && _TRN.win[p.getAttribute('data-trnw')], d = desk(); if (!st || st.max || !d) return;
+      st.x = r.x; st.y = r.y; st.w = r.w; st.h = r.h;
+      var dw = d.clientWidth, dh = d.clientHeight;                       // magnetic edges: within 14 px a window settles flush
+      if (st.x < 14) st.x = 0; if (st.y < 14) st.y = 0;
+      if (st.w < dw && st.x + st.w > dw - 14) st.x = Math.max(0, dw - st.w); if (st.h < dh && st.y + st.h > dh - 14) st.y = Math.max(0, dh - st.h);
+      p.style.left = st.x + 'px'; p.style.top = st.y + 'px';
+    } });
+  document.addEventListener('pointerdown', function (e) { var w = e.target.closest && e.target.closest('.trnw.is-max'); if (w) _trnWinFront(w.getAttribute('data-trnw')); });
   document.addEventListener('dblclick', function (e) { var bar = e.target.closest && e.target.closest('[data-trnw-drag]'); if (!bar) return; var win = e.target.closest('.trnw'); if (win) _trnWinMax(win.getAttribute('data-trnw')); });
 }
 function _trnInner() {
@@ -39253,55 +39253,43 @@ function renderMatchModalTab() {
   if (tab === 'intelligence')  return paintIntelligenceTab(c, m);
 }
 
+// The match modal's tabs are drawn from the competition's shared pieces (W11): a panel, metric tiles, an empty state.
+// No inline style attribute — production's CSP refuses them — and no colour beyond what the system gives a value.
+// A measured zero is 0; a figure the match does not record is —.
 function paintOverviewTab(c, m) {
   const tiles = [
-    ['Possession',    m.possession != null ? Math.round(m.possession) + '%' : '—',  'var(--green-l)'],
-    ['Shots',         m.shots ?? '—',         'var(--blue)'],
-    ['On target',     m.shotsOnTarget ?? '—', 'var(--blue)'],
-    ['Corners',       m.corners ?? '—',       'var(--amber)'],
-    ['Fouls',         m.fouls ?? '—',         'var(--red)'],
-    ['Yellow cards',  m.yellowCards ?? '—',   'var(--amber)'],
-    ['Red cards',     m.redCards ?? '—',      'var(--red)'],
-    ['Timeline events', (m.timeline||[]).length, 'var(--tx)'],
+    ['Possession', m.possession != null ? Math.round(m.possession) + '%' : null],
+    ['Shots', m.shots], ['On target', m.shotsOnTarget], ['Corners', m.corners], ['Fouls', m.fouls],
+    ['Yellow cards', m.yellowCards], ['Red cards', m.redCards], ['Timeline events', (m.timeline || []).length],
   ];
-  c.innerHTML = `<div style="padding:18px;">
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
-      ${tiles.map(([l,v,col])=>`<div class="card" style="padding:14px;text-align:center;">
-        <div style="font-size:22px;font-weight:800;color:${col};font-family:var(--mono);">${v}</div>
-        <div style="font-size:10px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-top:4px;">${l}</div>
-      </div>`).join('')}
-    </div>
-    ${m.opponentNotes ? `<div class="card" style="margin-top:14px;padding:14px;">
-      <div style="font-size:11px;font-weight:700;color:var(--amber);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Opposition notes</div>
-      <div style="font-size:13px;color:var(--tx-2);line-height:1.6;">${_esc(m.opponentNotes||'')}</div>
-    </div>` : ''}
-  </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + _lgPanel('Match statistics', null, '<div class="lg-metrics mm-metrics">' + tiles.map(([l, v]) => _lgMetric(l, v == null ? null : _esc(String(v)))).join('') + '</div>')
+    + (m.opponentNotes ? _lgPanel('Opposition notes', null, '<p class="mm-notes" data-user-content>' + _esc(m.opponentNotes) + '</p>') : '')
+    + '</div>';
 }
 
+/** One player in a lineup: shirt, position, name; the captain marked. Names and positions are data, never translated. */
+function _mmLineupRow(p) {
+  return '<li class="mm-li"><span class="mm-num">' + (p.jerseyNumber != null ? _esc(String(p.jerseyNumber)) : '—') + '</span>'
+    + '<span class="mm-pos" data-user-content>' + _esc(p.position || '') + '</span>'
+    + '<span class="mm-name" data-user-content>' + _esc(p.name || p.playerId || '') + '</span>'
+    + (p.captainBand ? '<span class="mm-cap">C</span>' : '') + '</li>';
+}
 function paintLineupTab(c, m) {
   const lineups = m.lineups || [];
   if (lineups.length === 0) {
-    c.innerHTML = '<div class="empty"><div class="empty-ico">📋</div><div class="empty-ttl">No lineup yet</div><div style="font-size:12px;color:var(--tx-3);margin-top:6px;">Set the lineup via PUT /matches/:id/lineups (UI coming in Phase D)</div></div>';
+    c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No lineup yet', 'A lineup appears here once it is recorded for this match.') + '</div>';
     return;
   }
-  c.innerHTML = '<div style="padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:14px;">' +
-    lineups.map(l => {
-      const positions = Array.isArray(l.positions) ? l.positions : [];
-      const starters  = positions.filter(p => p.isStarter);
-      const bench     = positions.filter(p => !p.isStarter);
-      return `<div class="card" style="padding:14px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-          <div style="font-size:13px;font-weight:700;color:${l.side==='HOME'?'var(--green-l)':'var(--amber)'};">${l.side}</div>
-          <div style="font-size:11px;color:var(--tx-3);font-family:var(--mono);">${l.formation || '—'}</div>
-        </div>
-        <div style="font-size:10px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Starting XI (${starters.length})</div>
-        <div style="font-size:12px;color:var(--tx-2);line-height:1.6;">
-          ${starters.map(p => `${p.jerseyNumber ?? '?'} · ${_esc(p.position || '')} · ${_esc(p.playerId || p.name || '')}${p.captainBand?' (C)':''}`).join('<br>') || '<span style="color:var(--tx-3);">No starters listed</span>'}
-        </div>
-        ${bench.length ? `<div style="font-size:10px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 4px;">Bench (${bench.length})</div>
-        <div style="font-size:12px;color:var(--tx-2);line-height:1.6;">${bench.map(p => `${p.jerseyNumber ?? '?'} · ${_esc(p.position || '')} · ${_esc(p.playerId || p.name || '')}`).join('<br>')}</div>` : ''}
-      </div>`;
-    }).join('') + '</div>';
+  c.innerHTML = '<div class="mm-tab mm-cols">' + lineups.map((l) => {
+    const positions = Array.isArray(l.positions) ? l.positions : [];
+    const starters = positions.filter((p) => p.isStarter), bench = positions.filter((p) => !p.isStarter);
+    const team = l.side === 'HOME' ? m.homeTeam : l.side === 'AWAY' ? m.awayTeam : null;
+    return _lgPanel('<bdi data-user-content>' + _esc(team || l.side || '') + '</bdi>', l.formation ? '<bdi class="mm-mono" data-user-content>' + _esc(l.formation) + '</bdi>' : null,
+      '<h3 class="mm-h">Starting XI (' + starters.length + ')</h3>'
+      + (starters.length ? '<ol class="mm-list">' + starters.map(_mmLineupRow).join('') + '</ol>' : '<p class="mm-none">No starters listed</p>')
+      + (bench.length ? '<h3 class="mm-h">Bench (' + bench.length + ')</h3><ol class="mm-list">' + bench.map(_mmLineupRow).join('') + '</ol>' : ''));
+  }).join('') + '</div>';
 }
 
 const KIND_ICON = {
@@ -39317,60 +39305,50 @@ function paintTimelineTab(c, m) {
     (a.occurredAtMin - b.occurredAtMin) || ((a.occurredAtSec||0) - (b.occurredAtSec||0)) || (new Date(a.createdAt) - new Date(b.createdAt))
   );
   if (events.length === 0) {
-    c.innerHTML = '<div class="empty"><div class="empty-ico">⏱️</div><div class="empty-ttl">No events yet</div><div style="font-size:12px;color:var(--tx-3);margin-top:6px;">Add the first event from the toolbar above.</div></div>';
+    c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No events yet', 'Add the first event from the toolbar above.') + '</div>';
     return;
   }
-  c.innerHTML = '<div style="padding:18px 22px;">' +
-    events.map(e => `<div style="display:grid;grid-template-columns:60px 24px 1fr auto;gap:12px;padding:8px 0;border-bottom:1px dashed var(--bd);">
-      <div style="font-family:var(--mono);font-size:12px;color:var(--tx-3);">${e.occurredAtMin}'${e.occurredAtSec ? ('+' + e.occurredAtSec) : ''}</div>
-      <div style="font-size:16px;text-align:center;">${KIND_ICON[e.kind] || '•'}</div>
-      <div style="font-size:13px;color:var(--tx);">
-        <strong>${e.kind}</strong> <span style="color:var(--tx-3);font-size:11px;">${e.side}</span>
-        ${e.primaryPlayerId ? `<span style="color:var(--tx-2);font-size:12px;margin-left:6px;">${e.primaryPlayerId}</span>` : ''}
-        ${e.notes ? `<div style="color:var(--tx-3);font-size:12px;margin-top:2px;">${_esc(e.notes||'')}</div>` : ''}
-      </div>
-      <div style="font-size:10px;color:var(--tx-3);">P${e.period || '?'}</div>
-    </div>`).join('') + '</div>';
+  c.innerHTML = '<div class="mm-tab">' + _lgPanel('Timeline', null, '<ol class="mm-tl">' + events.map((e) =>
+    '<li class="mm-tl-row"><span class="mm-tl-min">' + _esc(String(e.occurredAtMin)) + '\'' + (e.occurredAtSec ? '+' + _esc(String(e.occurredAtSec)) : '') + '</span>'
+    + '<span class="mm-tl-ic" aria-hidden="true">' + (KIND_ICON[e.kind] || '•') + '</span>'
+    + '<div class="mm-tl-b"><strong>' + _esc(String(e.kind || '')) + '</strong>'
+    // the side as the team's name (data, never translated): the bare token HOME read as the navigation's "Home"
+    + (e.side === 'HOME' || e.side === 'AWAY' ? ' <bdi class="mm-tl-side" data-user-content>' + _esc((e.side === 'HOME' ? m.homeTeam : m.awayTeam) || '') + '</bdi>' : '')
+    + (e.primaryPlayerId ? ' <span class="mm-tl-who" data-user-content>' + _esc(String(e.primaryPlayerId)) + '</span>' : '')
+    + (e.notes ? '<p class="mm-tl-note" data-user-content>' + _esc(e.notes) + '</p>' : '') + '</div>'
+    + '<span class="mm-tl-per">P' + _esc(String(e.period || '?')) + '</span></li>').join('') + '</ol>') + '</div>';
 }
 
 function paintTacticalTab(c, m) {
   const snapshots = m.tacticalSnapshots || [];
-  // SVG pitch with the latest snapshot's positions if available.
+  // The latest recorded snapshot's positions on the pitch; behind them, every snapshot's positions for our team
+  // aggregated into a 20 × 12 density grid (Phase F). Nothing is drawn that no snapshot recorded.
   const latest = snapshots[snapshots.length - 1];
   const positions = latest && Array.isArray(latest.positions) ? latest.positions : [];
-
-  // Phase F heatmap — aggregate ALL snapshot positions for our team into
-  // a 20×12 density grid. Renders behind the player chips.
   const heatmapCells = computeHeatmap(snapshots);
-
-  c.innerHTML = `<div style="padding:18px;">
-    <div style="display:flex;gap:14px;font-size:11px;color:var(--tx-3);margin-bottom:10px;align-items:center;">
-      <div>Snapshots: <strong style="color:var(--tx);">${snapshots.length}</strong></div>
-      <div>Phase: <strong style="color:var(--tx);">${latest && latest.phase ? latest.phase : '—'}</strong></div>
-      <div>Formation: <strong style="color:var(--tx);font-family:var(--mono);">${latest && latest.formation ? latest.formation : (m.formationHome || '—')}</strong></div>
-      <label style="margin-left:auto;font-size:11px;display:flex;align-items:center;gap:5px;color:var(--tx-2);">
-        <input type="checkbox" id="tactical-heat-toggle" ${heatmapCells.length > 0 ? 'checked' : ''} data-call="toggleHeatmapOverlay" data-call-args="this.checked" data-call-on="change" />
-        Heatmap overlay
-      </label>
-    </div>
-    <div style="position:relative;background:linear-gradient(180deg,rgba(22,163,74,.10),rgba(22,163,74,.04));border:1px solid var(--bd);border-radius:var(--radius-lg);aspect-ratio:5/3;overflow:hidden;">
-      <svg viewBox="0 0 100 60" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">
-        <g id="tactical-heatmap-layer" style="opacity:0.55;">
-          ${heatmapCells.map(c => `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="rgba(220,38,38,${c.alpha})"/>`).join('')}
-        </g>
-        <rect x="2" y="2" width="96" height="56" fill="none" stroke="rgba(255,255,255,.15)" stroke-width=".2"/>
-        <line x1="50" y1="2" x2="50" y2="58" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>
-        <circle cx="50" cy="30" r="7" fill="none" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>
-        ${positions.map(p => {
-          const x = (p.x ?? 50), y = (p.y ?? 30);
-          const isOpp = p.side === 'AWAY' || (!p.playerId && p.name);
-          return `<g><circle cx="${x}" cy="${y}" r="1.5" fill="${isOpp?'#FCA5A5':'#22C55E'}" stroke="rgba(0,0,0,.6)" stroke-width=".2"/>
-            <text x="${x}" y="${y+0.5}" font-size="1.5" text-anchor="middle" fill="#0a0a0a" font-weight="700">${p.jerseyNumber ?? '?'}</text></g>`;
-        }).join('')}
-      </svg>
-    </div>
-    <div style="font-size:11px;color:var(--tx-3);text-align:center;margin-top:8px;">Heatmap density built from ${snapshots.length} snapshot(s) · drag-drop formation arrives via /lineups PUT.</div>
-  </div>`;
+  if (!snapshots.length) {
+    c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No tactical snapshot yet', 'The pitch fills in once a tactical snapshot is recorded for this match.') + '</div>';
+    return;
+  }
+  const formation = latest && latest.formation ? latest.formation : m.formationHome;
+  c.innerHTML = '<div class="mm-tab">' + _lgPanel('Tactical', null,
+    '<div class="mm-tac-bar"><div class="lg-metrics mm-tac-metrics">'
+    + _lgMetric('Snapshots', String(snapshots.length))
+    + _lgMetric('Phase', latest && latest.phase ? '<bdi data-user-content>' + _esc(latest.phase) + '</bdi>' : null)
+    + _lgMetric('Formation', formation ? '<bdi data-user-content>' + _esc(formation) + '</bdi>' : null)
+    + '</div><label class="mm-tac-toggle"><input type="checkbox" id="tactical-heat-toggle" ' + (heatmapCells.length > 0 ? 'checked' : '') + ' data-call="toggleHeatmapOverlay" data-call-args="this.checked" data-call-on="change" /> <span>Heatmap overlay</span></label></div>'
+    + '<div class="mm-pitch"><svg viewBox="0 0 100 60" preserveAspectRatio="none" class="mm-pitch-svg" role="img" aria-label="Pitch">'
+    + '<g id="tactical-heatmap-layer" opacity="0.55">' + heatmapCells.map((h) => '<rect x="' + h.x + '" y="' + h.y + '" width="' + h.w + '" height="' + h.h + '" fill="rgba(251,191,36,' + h.alpha + ')"/>').join('') + '</g>'
+    + '<rect x="2" y="2" width="96" height="56" fill="none" stroke="rgba(255,255,255,.15)" stroke-width=".2"/>'
+    + '<line x1="50" y1="2" x2="50" y2="58" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>'
+    + '<circle cx="50" cy="30" r="7" fill="none" stroke="rgba(255,255,255,.10)" stroke-width=".15"/>'
+    + positions.map((p) => {
+      const x = +(p.x ?? 50), y = +(p.y ?? 30), isOpp = p.side === 'AWAY' || (!p.playerId && p.name);
+      return '<g><circle cx="' + x + '" cy="' + y + '" r="1.5" fill="' + (isOpp ? '#8fa6c4' : '#fbbf24') + '" stroke="rgba(0,0,0,.6)" stroke-width=".2"/>'
+        + '<text x="' + x + '" y="' + (y + 0.5) + '" font-size="1.5" text-anchor="middle" fill="#0a0a0a" font-weight="700">' + (p.jerseyNumber != null ? _esc(String(p.jerseyNumber)) : '?') + '</text></g>';
+    }).join('')
+    + '</svg></div>'
+    + '<p class="mm-foot">The heatmap is the density of every position recorded across the snapshots.</p>') + '</div>';
 }
 
 function computeHeatmap(snapshots) {
@@ -39418,15 +39396,10 @@ function toggleHeatmapOverlay(on) {
 
 function paintAITab(c, m) {
   const ai = m.aiInsights || null;
-  c.innerHTML = `<div style="padding:18px;">
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:14px;">
-      <span class="badge badge-purple" style="font-size:9px;">🤖 AI</span>
-      <button class="btn btn-primary btn-sm" data-call="enqueueTacticalAI">Generate match recap</button>
-    </div>
-    <div class="card" style="padding:14px;background:var(--green-bg);border:1px solid var(--green-bd);">
-      ${ai ? `<pre style="margin:0;font-family:var(--mono);font-size:12px;color:var(--tx-2);white-space:pre-wrap;">${JSON.stringify(ai, null, 2)}</pre>` : '<div style="font-size:13px;color:var(--tx-2);">No AI insights yet. Click <strong>Generate match recap</strong> to enqueue an AIAgentJob. The worker drains the queue every ~4s.</div>'}
-    </div>
-  </div>`;
+  c.innerHTML = '<div class="mm-tab">' + _lgPanel('AI Insights', null,
+    '<div class="mm-ai-bar"><button class="btn btn-primary btn-sm" data-call="enqueueTacticalAI">Generate match recap</button></div>'
+    + (ai ? '<pre class="mm-ai-pre" data-user-content>' + _esc(JSON.stringify(ai, null, 2)) + '</pre>'
+      : _lgEmpty('No AI insights yet', 'Generate a match recap to queue one; it appears here when the job has run.'))) + '</div>';
 }
 
 // ── Phase 15+16 — Live Match Intelligence tab ────────────────────────────
@@ -40312,98 +40285,55 @@ function repaintLivePanelsIfVisible() {
 }
 
 // ── Live tab ────────────────────────────────────────────────────────────
+/** A state dot: crit / warn / ok / info — an alert or availability state, the only place green and red appear. */
+function _mmDot(level) { return '<span class="mm-dot mm-dot--' + level + '" aria-hidden="true"></span>'; }
+function _mmNote(text) { return '<p class="mm-none">' + text + '</p>'; }
 function paintLiveTab(c, m) {
   const s = _matchLive.state;
-  const conn = _matchLive.connected ? '🟢 Streaming' : '🔴 Disconnected';
+  const conn = _matchLive.connected ? _mmDot('ok') + '<span>Streaming</span>' : _mmDot('crit') + '<span>Disconnected</span>';
   const lastAge = _matchLive.lastEventAt ? Math.round((Date.now() - _matchLive.lastEventAt) / 1000) + 's ago' : '—';
   const phaseLine = s
-    ? `<b>${escapeHTML(s.phase.phase)}</b> · ${escapeHTML(s.phase.formation || '—')} · possession ${s.phase.possession ?? '—'}%`
+    ? '<b data-user-content>' + escapeHTML(s.phase.phase) + '</b> · <bdi data-user-content>' + escapeHTML(s.phase.formation || '—') + '</bdi> · <span>possession</span> <bdi>' + escapeHTML(String(s.phase.possession ?? '—')) + '%</bdi>'
     : '—';
+  const level = (a) => a === 'CRITICAL' ? 'crit' : a === 'CAUTION' || a === 'WARN' || a === 'STALE' ? 'warn' : a === 'OK' ? 'ok' : 'info';
 
   const players = (s && s.players) ? s.players : [];
   const playersHTML = players.length === 0
-    ? `<div class="empty"><div class="empty-ico">📡</div><div class="empty-ttl">No live player data yet</div><div style="font-size:12px;color:var(--tx-3);margin-top:6px;">Open a device session to start streaming.</div></div>`
-    : players.slice(0, 16).map(p => {
-        const color = p.alert === 'CRITICAL' ? 'var(--red)' : p.alert === 'CAUTION' ? 'var(--amber)' : 'var(--green-l)';
-        const tai = p.tai != null ? p.tai.toFixed(2) : '—';
-        const hr  = p.hr ?? '—';
-        const sp  = p.sprint ? '🏃' : '·';
-        return `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--bd);">
-          <div style="width:24px;height:24px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600;">${p.number ?? '?'}</div>
-          <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--tx);">${escapeHTML(p.name)}</div><div style="font-size:11px;color:var(--tx-3);">${escapeHTML(p.position || '—')}</div></div>
-          <div style="font-size:11px;color:var(--tx-2);text-align:right;">HR ${hr} · TAI ${tai} ${sp}</div>
-        </div>`;
-      }).join('');
+    ? _lgEmpty('No live player data yet', 'Open a device session to start streaming.')
+    : '<ul class="mm-list">' + players.slice(0, 16).map((p) =>
+      '<li class="mm-live-p"><span class="mm-badge mm-badge--' + (p.alert ? level(p.alert) : 'ok') + '">' + escapeHTML(String(p.number ?? '?')) + '</span>'
+      + '<span class="mm-live-who"><b data-user-content>' + escapeHTML(p.name) + '</b><span data-user-content>' + escapeHTML(p.position || '—') + '</span></span>'
+      + '<span class="mm-live-v">HR ' + escapeHTML(String(p.hr ?? '—')) + ' · TAI ' + (p.tai != null ? p.tai.toFixed(2) : '—') + (p.sprint ? ' 🏃' : '') + '</span></li>').join('') + '</ul>';
 
   const alerts = (s && s.openAlerts) ? s.openAlerts : _matchLive.alerts;
-  const alertsHTML = alerts.length === 0
-    ? '<div style="font-size:12px;color:var(--tx-3);padding:6px 0;">No open alerts.</div>'
-    : alerts.slice(0, 5).map(a => {
-        const sev   = a.severity || 'INFO';
-        const color = sev === 'CRITICAL' ? 'var(--red)' : sev === 'WARN' ? 'var(--amber)' : 'var(--blue)';
-        return `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd);">
-          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};"></span>
-          <div style="flex:1;font-size:12px;color:var(--tx);">${escapeHTML(a.title || a.kind)}</div>
-          <div style="font-size:10px;color:var(--tx-3);">${sev}</div>
-        </div>`;
-      }).join('');
+  const alertsHTML = alerts.length === 0 ? _mmNote('No open alerts.')
+    : '<ul class="mm-list">' + alerts.slice(0, 5).map((a) => { const sev = a.severity || 'INFO';
+      return '<li class="mm-row">' + _mmDot(level(sev)) + '<span class="mm-row-t" data-user-content>' + escapeHTML(a.title || a.kind) + '</span><span class="mm-row-s">' + escapeHTML(sev) + '</span></li>'; }).join('') + '</ul>';
 
   const devices = (s && s.devices) ? s.devices : [];
-  const devicesHTML = devices.length === 0
-    ? '<div style="font-size:12px;color:var(--tx-3);padding:6px 0;">No device sessions.</div>'
-    : devices.map(d => {
-        const color = d.health === 'OK' ? 'var(--green-l)' : d.health === 'STALE' ? 'var(--amber)' : 'var(--red)';
-        return `<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--bd);">
-          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${color};"></span>
-          <div style="flex:1;font-size:12px;color:var(--tx);">${escapeHTML(d.deviceModel)}</div>
-          <div style="font-size:11px;color:var(--tx-3);">${d.health}</div>
-        </div>`;
-      }).join('');
+  const devicesHTML = devices.length === 0 ? _mmNote('No device sessions.')
+    : '<ul class="mm-list">' + devices.map((d) => '<li class="mm-row">' + _mmDot(d.health === 'OK' ? 'ok' : d.health === 'STALE' ? 'warn' : 'crit')
+      + '<span class="mm-row-t" data-user-content>' + escapeHTML(d.deviceModel) + '</span><span class="mm-row-s">' + escapeHTML(String(d.health)) + '</span></li>').join('') + '</ul>';
 
   const shape = (s && s.teamShape) ? s.teamShape : {};
-  const shapeHTML = `
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:var(--tx-2);">
-      <div><div style="color:var(--tx-3);font-size:10px;">Centroid</div><div>${shape.centroidX != null ? `${shape.centroidX}, ${shape.centroidY}` : '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Defensive line X</div><div>${shape.defensiveLineX ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Pressing index</div><div>${shape.pressingIndex ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Spread X</div><div>${shape.spreadX ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Spread Y</div><div>${shape.spreadY ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Players w/ pos</div><div>${players.filter(p => p.x != null).length}</div></div>
-    </div>`;
+  const v = (x) => x == null ? null : escapeHTML(String(x));
+  const shapeHTML = '<div class="lg-metrics mm-metrics">'
+    + _lgMetric('Centroid', shape.centroidX != null ? v(shape.centroidX) + ', ' + v(shape.centroidY) : null)
+    + _lgMetric('Defensive line X', v(shape.defensiveLineX)) + _lgMetric('Pressing index', v(shape.pressingIndex))
+    + _lgMetric('Spread X', v(shape.spreadX)) + _lgMetric('Spread Y', v(shape.spreadY))
+    + _lgMetric('Players w/ pos', String(players.filter((p) => p.x != null).length)) + '</div>';
 
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
-        <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Live Tactical State</div><div style="font-size:11px;color:var(--tx-3);">${phaseLine}</div></div>
-        <div style="text-align:right;"><div style="font-size:11px;color:var(--tx-2);">${conn}</div><div style="font-size:10px;color:var(--tx-3);">last event ${lastAge}</div></div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:14px;">
-        <div class="card" style="padding:10px;">
-          <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">Players</div>
-          ${playersHTML}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div class="card" style="padding:10px;">
-            <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">AI Alerts</div>
-            ${alertsHTML}
-          </div>
-          <div class="card" style="padding:10px;">
-            <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">Team Shape</div>
-            ${shapeHTML}
-          </div>
-          <div class="card" style="padding:10px;">
-            <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">Devices</div>
-            ${devicesHTML}
-          </div>
-        </div>
-      </div>
-    </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + '<div class="mm-head"><div><h3 class="mm-head-t">Live Tactical State</h3><p class="mm-head-s">' + phaseLine + '</p></div>'
+    + '<div class="mm-head-r"><span class="mm-conn">' + conn + '</span><span class="mm-head-s"><span>last event</span> <bdi>' + lastAge + '</bdi></span></div></div>'
+    + '<div class="mm-live-grid">' + _lgPanel('Players', null, playersHTML)
+    + '<div class="mm-stack">' + _lgPanel('AI Alerts', null, alertsHTML) + _lgPanel('Team Shape', null, shapeHTML) + _lgPanel('Devices', null, devicesHTML) + '</div></div>'
+    + '</div>';
 }
 
 // ── Fusion tab ─────────────────────────────────────────────────────────
 async function paintFusionTab(c, m) {
-  c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Loading fusion frame…</div>`;
+  c.innerHTML = '<div class="mm-tab"><p class="mm-loading">Loading fusion frame…</p></div>';
   let frame = _matchLive.fusion;
   try {
     if (!frame) {
@@ -40412,47 +40342,33 @@ async function paintFusionTab(c, m) {
       _matchLive.fusion = frame;
     }
   } catch (e) {
-    c.innerHTML = `<div style="padding:16px;color:var(--red);">Fusion frame unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
+    c.innerHTML = '<div class="mm-tab"><p class="mm-err" role="alert">Fusion frame unavailable: ' + escapeHTML(e && e.userMessage || 'error') + '</p></div>';
     return;
   }
-  if (!frame) {
-    c.innerHTML = `<div class="empty"><div class="empty-ico">🧬</div><div class="empty-ttl">No fusion data</div></div>`;
-    return;
-  }
+  if (!frame) { c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No fusion data', 'Fusion rows appear once device sessions stream packets for this match.') + '</div>'; return; }
 
   const counts = frame.packetCounts || {};
-  const countLine = Object.keys(counts).length === 0
-    ? '<span style="color:var(--tx-3);">No packets ingested</span>'
-    : Object.keys(counts).map(k => `<span style="margin-right:10px;"><b>${escapeHTML(k)}</b>: ${counts[k]}</span>`).join('');
+  const countLine = Object.keys(counts).length === 0 ? _mmNote('No packets ingested')
+    : '<div class="mm-kvs">' + Object.keys(counts).map((k) => '<span class="mm-kv"><b>' + escapeHTML(k) + '</b> ' + escapeHTML(String(counts[k])) + '</span>').join('') + '</div>';
 
   const rows = (frame.rows || []).slice(0, 30);
-  const rowsHTML = rows.length === 0
-    ? '<div style="font-size:12px;color:var(--tx-3);padding:6px 0;">No per-player rows yet.</div>'
-    : rows.map(r => {
-        const tai = (r.tai && typeof r.tai.value === 'number') ? r.tai.value.toFixed(3) : '—';
-        const bli = (r.bli && typeof r.bli.value === 'number') ? r.bli.value.toFixed(3) : '—';
-        const speed = (r.state && typeof r.state.distM === 'number') ? r.state.distM.toFixed(0) + ' m' : '—';
-        return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--bd);font-size:12px;">
-          <div style="flex:1;color:var(--tx);">#${r.player.number ?? '?'} ${escapeHTML(r.player.firstName)} ${escapeHTML(r.player.lastName)}</div>
-          <div style="color:var(--tx-2);">BLI ${bli}</div>
-          <div style="color:var(--tx-2);">TAI ${tai}</div>
-          <div style="color:var(--tx-3);min-width:60px;text-align:right;">${speed}</div>
-        </div>`;
-      }).join('');
+  const rowsHTML = rows.length === 0 ? _mmNote('No per-player rows yet.')
+    : '<ul class="mm-list">' + rows.map((r) => {
+      const tai = (r.tai && typeof r.tai.value === 'number') ? r.tai.value.toFixed(3) : '—';
+      const bli = (r.bli && typeof r.bli.value === 'number') ? r.bli.value.toFixed(3) : '—';
+      const dist = (r.state && typeof r.state.distM === 'number') ? r.state.distM.toFixed(0) + ' m' : '—';
+      return '<li class="mm-row mm-fu-row"><span class="mm-row-t"><bdi>#' + escapeHTML(String(r.player.number ?? '?')) + '</bdi> <span data-user-content>' + escapeHTML(r.player.firstName) + ' ' + escapeHTML(r.player.lastName) + '</span></span>'
+        + '<span class="mm-row-v">BLI ' + bli + '</span><span class="mm-row-v">TAI ' + tai + '</span><span class="mm-row-v mm-row-v--w">' + dist + '</span></li>';
+    }).join('') + '</ul>';
 
   const notes = (frame.diagnostics && frame.diagnostics.notes) || [];
-  const notesHTML = notes.length === 0 ? '' : `<details style="margin-top:10px;"><summary style="font-size:11px;color:var(--tx-3);cursor:pointer;">Diagnostics (${notes.length})</summary><ul style="font-size:11px;color:var(--tx-2);padding-left:18px;margin-top:6px;">${notes.map(n => `<li>${escapeHTML(n)}</li>`).join('')}</ul></details>`;
+  const notesHTML = notes.length === 0 ? '' : '<details class="mm-diag"><summary>Diagnostics (' + notes.length + ')</summary><ul>' + notes.map((n) => '<li data-user-content>' + escapeHTML(n) + '</li>').join('') + '</ul></details>';
+  const tm = frame.teamMetrics || {};
 
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
-        <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Fusion Frame</div><div style="font-size:11px;color:var(--tx-3);">${frame.teamMetrics?.players ?? 0} players · ${frame.teamMetrics?.sessions ?? 0} sessions · ${frame.teamMetrics?.totalPackets ?? 0} packets</div></div>
-        <button class="btn btn-outline btn-xs" data-call="_famFusionRefresh">↻ Refresh</button>
-      </div>
-      <div class="card" style="padding:10px;margin-bottom:10px;font-size:11px;color:var(--tx-2);">${countLine}</div>
-      <div class="card" style="padding:10px;">${rowsHTML}</div>
-      ${notesHTML}
-    </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + '<div class="mm-head"><div><h3 class="mm-head-t">Fusion Frame</h3><p class="mm-head-s">' + (tm.players ?? 0) + ' players · ' + (tm.sessions ?? 0) + ' sessions · ' + (tm.totalPackets ?? 0) + ' packets</p></div>'
+    + '<button class="btn btn-outline btn-xs" data-call="_famFusionRefresh"><span aria-hidden="true">↻</span> <span>Refresh</span></button></div>'
+    + _lgPanel('Packets', null, countLine) + _lgPanel('Players', null, rowsHTML + notesHTML) + '</div>';
 }
 
 function escapeHTML(s) {
@@ -40464,85 +40380,56 @@ function escapeHTML(s) {
 // ════════════════════════════════════════════════════════════════════════
 
 let _matchBrain = null;
-let _replayState = { events: [], cursor: 0, playing: false, timer: null };
+let _replayState = { events: [], cursor: 0, playing: false, timer: null, moves: null };
 
 async function paintBrainTab(c, m) {
-  c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Loading match brain…</div>`;
+  c.innerHTML = '<div class="mm-tab"><p class="mm-loading">Loading match brain…</p></div>';
   let b;
   try {
     const res = await FamilistaAPI.get('/matches/' + encodeURIComponent(m.id) + '/brain');
     b = (res && res.data) || null;
     _matchBrain = b;
   } catch (e) {
-    c.innerHTML = `<div style="padding:16px;color:var(--red);">Match brain unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
+    c.innerHTML = '<div class="mm-tab"><p class="mm-err" role="alert">Match brain unavailable: ' + escapeHTML(e && e.userMessage || 'error') + '</p></div>';
     return;
   }
-  if (!b) { c.innerHTML = `<div class="empty"><div class="empty-ico">🧠</div><div class="empty-ttl">No brain state</div></div>`; return; }
+  if (!b) { c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No brain state', 'The match brain fills in as events are recorded for this match.') + '</div>'; return; }
 
-  const momentumPct = Math.round((b.momentum.index + 1) * 50);    // -1..1 → 0..100
-  const momentumColor = b.momentum.index > 0.2 ? 'var(--green-l)' : b.momentum.index < -0.2 ? 'var(--red)' : 'var(--amber)';
+  // Momentum runs -1..1: ours above +0.2 (amber), theirs below -0.2 (slate), even between.
+  const mi = b.momentum.index, momentumPct = Math.round((mi + 1) * 50);
+  const side = mi > 0.2 ? 'us' : mi < -0.2 ? 'them' : 'even';
   const possOurs = b.possession.ourPct ?? 50;
+  const lastChain = (b.graph.lastChain || []).map((id) => {
+    const node = (b.graph.nodes || []).find((n) => n.id === id);
+    return node ? '<span class="mm-chip">' + escapeHTML(String(node.minute)) + '\' ' + escapeHTML(node.kind) + '</span>' : '';
+  }).filter(Boolean).join('<span class="mm-chain-ar" aria-hidden="true">→</span>');
 
-  const lastChain = (b.graph.lastChain || []).map(id => {
-    const node = (b.graph.nodes || []).find(n => n.id === id);
-    return node ? `<span style="font-size:11px;padding:3px 7px;border-radius:10px;background:var(--bg);border:1px solid var(--bd);">${node.minute}' ${escapeHTML(node.kind)}</span>` : '';
-  }).join('<span style="color:var(--tx-3);">→</span>');
-
-  const zones = b.pressureZones || [];
-  const zonesHTML = renderPressureZones(zones);
-
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
-        <div class="card" style="padding:12px;">
-          <div style="font-size:11px;color:var(--tx-3);">Tactical Momentum</div>
-          <div style="font-size:22px;font-weight:700;color:${momentumColor};">${(b.momentum.index >= 0 ? '+' : '') + b.momentum.index.toFixed(2)}</div>
-          <div style="height:6px;background:var(--bg);border-radius:3px;margin-top:6px;overflow:hidden;">
-            <div style="height:100%;width:${momentumPct}%;background:${momentumColor};transition:width 0.3s;"></div>
-          </div>
-          <div style="font-size:11px;color:var(--tx-2);margin-top:6px;">${(b.momentum.notes || []).map(escapeHTML).join(' · ')}</div>
-        </div>
-        <div class="card" style="padding:12px;">
-          <div style="font-size:11px;color:var(--tx-3);">Possession (window ${Math.round(b.possession.windowSec/60)}m)</div>
-          <div style="font-size:22px;font-weight:700;color:var(--tx);">${possOurs}% : ${100 - possOurs}%</div>
-          <div style="height:6px;background:var(--red);border-radius:3px;margin-top:6px;overflow:hidden;display:flex;">
-            <div style="height:100%;width:${possOurs}%;background:var(--green-l);"></div>
-          </div>
-          <div style="font-size:11px;color:var(--tx-2);margin-top:6px;">${b.possession.transitions} possession transitions</div>
-        </div>
-        <div class="card" style="padding:12px;">
-          <div style="font-size:11px;color:var(--tx-3);">Recent Chain of Play</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px;">${lastChain || '<span style="font-size:11px;color:var(--tx-3);">—</span>'}</div>
-        </div>
-      </div>
-
-      <div class="card" style="padding:12px;margin-bottom:12px;">
-        <div style="font-size:12px;color:var(--tx-3);margin-bottom:8px;">Opposition Pressure Zones</div>
-        ${zonesHTML}
-      </div>
-    </div>`;
+  c.innerHTML = '<div class="mm-tab"><div class="mm-brain">'
+    + _lgPanel('Tactical Momentum', null, '<div class="mm-big mm-big--' + side + '">' + (mi >= 0 ? '+' : '') + mi.toFixed(2) + '</div>'
+      + '<div class="mm-bar"><i class="mm-bar-f mm-bar-f--' + side + '" data-fs="width:' + Math.max(0, Math.min(100, momentumPct)) + '%"></i></div>'
+      + '<p class="mm-sub">' + (b.momentum.notes || []).map((n) => '<span>' + escapeHTML(n) + '</span>').join(' · ') + '</p>')
+    + _lgPanel('Possession (window ' + Math.round(b.possession.windowSec / 60) + 'm)', null, '<div class="mm-big"><bdi>' + possOurs + '% : ' + (100 - possOurs) + '%</bdi></div>'
+      + '<div class="mm-bar mm-bar--them"><i class="mm-bar-f mm-bar-f--us" data-fs="width:' + Math.max(0, Math.min(100, possOurs)) + '%"></i></div>'
+      + '<p class="mm-sub">' + escapeHTML(String(b.possession.transitions)) + ' possession transitions</p>')
+    + _lgPanel('Recent Chain of Play', null, '<div class="mm-chain">' + (lastChain || '<span class="lg-na">—</span>') + '</div>')
+    + '</div>' + _lgPanel('Opposition Pressure Zones', null, renderPressureZones(b.pressureZones || [])) + '</div>';
 }
 
 function renderPressureZones(zones) {
-  if (!zones || zones.length === 0) {
-    return '<div style="font-size:12px;color:var(--tx-3);">No opposition events in window.</div>';
-  }
-  const maxDensity = Math.max(...zones.map(z => z.density), 1);
-  // 100x68 pitch SVG with zone circles.
-  const circles = zones.map(z => {
+  if (!zones || zones.length === 0) return _mmNote('No opposition events in window.');
+  const maxDensity = Math.max(...zones.map((z) => z.density), 1);
+  // 100 × 68 pitch with the opposition's pressure cells in their slate; brighter is more recent.
+  const circles = zones.map((z) => {
     const r = 4 + (z.density / maxDensity) * 18;
     const opacity = Math.min(1, 0.3 + (z.density / maxDensity) * 0.7);
     const fresh = Math.max(0.3, 1 - z.recencyS / 300);
-    return `<circle cx="${z.x}" cy="${(z.y / 100) * 68}" r="${r}" fill="rgba(220,38,38,${opacity * fresh})" stroke="rgba(220,38,38,0.7)" stroke-width="0.4"/>`;
+    return '<circle cx="' + (+z.x) + '" cy="' + ((+z.y / 100) * 68) + '" r="' + r + '" fill="rgba(143,166,196,' + (opacity * fresh) + ')" stroke="rgba(143,166,196,0.75)" stroke-width="0.4"/>';
   }).join('');
-  return `
-    <svg viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" style="width:100%;max-height:280px;background:#1d2b1d;border-radius:6px;">
-      <rect x="0" y="0" width="100" height="68" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
-      <line x1="50" y1="0" x2="50" y2="68" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
-      <circle cx="50" cy="34" r="6" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
-      ${circles}
-    </svg>
-    <div style="font-size:11px;color:var(--tx-3);margin-top:6px;">${zones.length} cells · max density ${maxDensity} · brighter = more recent</div>`;
+  return '<svg viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" class="mm-zones" role="img" aria-label="Pitch">'
+    + '<rect x="0" y="0" width="100" height="68" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>'
+    + '<line x1="50" y1="0" x2="50" y2="68" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>'
+    + '<circle cx="50" cy="34" r="6" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>' + circles + '</svg>'
+    + '<p class="mm-foot">' + zones.length + ' cells · max density ' + maxDensity + ' · brighter = more recent</p>';
 }
 
 // ── Replay tab ──────────────────────────────────────────────────────────
@@ -40557,6 +40444,13 @@ async function paintReplayTab(c, m) {
       c.innerHTML = `<div style="padding:16px;color:var(--red);">Replay unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
       return;
     }
+  }
+  if (_replayState.moves === null) {
+    // the recorded passes and shots: the same club check as every match read; the replay stands without them
+    try {
+      const ev = await FamilistaAPI.get('/phase-q/events/match/' + encodeURIComponent(m.id) + '?limit=2000');
+      _replayState.moves = _mr3dMoves((ev && (ev.items || (ev.data && ev.data.items))) || [], m);
+    } catch (e) { _replayState.moves = []; }
   }
   renderReplayTab(c);
 }
@@ -40596,6 +40490,7 @@ function renderReplayTab(c) {
       <input type="range" min="0" max="${events.length}" value="${cur}" data-call="replaySeek" data-call-args="this.value" data-call-on="input" style="width:100%;margin-bottom:12px;" />
 
       <div class="mr3d-slot"></div>
+      ${_mr3dKey(events, cur)}
       <div class="card" style="padding:10px;margin-bottom:10px;">
         <div style="font-size:11px;color:var(--tx-3);">Cursor</div>
         <div style="font-size:14px;color:var(--tx);">${cur} / ${events.length} · ${now ? new Date(now.atMs).toLocaleString() : '—'}</div>
@@ -40614,6 +40509,45 @@ function renderReplayTab(c) {
 // pitch at the replay cursor: players exactly as recorded — a player with no recorded side is left out, never guessed —
 // and the ball at the last recorded timeline event that has pitch coordinates. Nothing is interpolated or invented.
 var _MR3D = { api: null, token: 0 };
+// Passes and shots (MatchEvent, through the club-checked GET /phase-q/events/match/:id) drawn as arrows from where each
+// was recorded to where it ended — only when both ends and the side are recorded; nothing is inferred. Every team's
+// events are recorded attacking toward x = 120 on a 120 × 80 pitch (the xG model's GOAL_X); on the board the home side
+// attacks +x, so the away side's events are turned half a turn.
+var _MR3D_WINDOW = 5;   // minutes of recorded play the board shows up to the replay cursor
+function _mr3dMoves(items, m) {
+  var our = m && m.teamId, ourSide = m && m.isHome === false ? 'AWAY' : 'HOME', other = ourSide === 'HOME' ? 'AWAY' : 'HOME';
+  var at = function (x, y, side) { var bx = Math.max(0, Math.min(100, x / 120 * 100)), by = Math.max(0, Math.min(100, y / 80 * 100)); return side === 'HOME' ? { x: bx, y: by } : { x: 100 - bx, y: 100 - by }; };
+  return (items || []).map(function (e) {
+    var t = String((e && e.type) || '').toUpperCase(), kind = (t === 'PASS' || t === 'CROSS') ? 'pass' : (t === 'SHOT' || t === 'GOAL') ? 'shot' : null;
+    if (!kind || [e.x, e.y, e.endX, e.endY].some(function (v) { return v == null || !isFinite(+v); })) return null;
+    var side = (e.teamSide === 'HOME' || e.teamSide === 'AWAY') ? e.teamSide : (e.teamId && our ? (e.teamId === our ? ourSide : other) : null);
+    if (!side) return null;
+    return { kind: kind, min: (+e.minute || 0) + (+e.second || 0) / 60, a: at(+e.x, +e.y, side), b: at(+e.endX, +e.endY, side) };
+  }).filter(Boolean);
+}
+/** The replay cursor's match minute: the latest minute any event up to it carries; null when none does. */
+function _mr3dMinute(events, cur) {
+  var best = null;
+  for (var i = 0; i < Math.min(cur, events.length); i++) { var mm = events[i] && events[i].matchMin; if (mm != null && isFinite(+mm) && (best === null || +mm > best)) best = +mm; }
+  return best;
+}
+function _mr3dWindow(events, cur) {
+  var mm = _mr3dMinute(events, cur), moves = _replayState.moves || [];
+  if (mm === null) return { from: null, to: null, list: [] };
+  var list = moves.filter(function (v) { return v.min > mm - _MR3D_WINDOW && v.min < mm + 1; }).slice(-40);
+  return { from: Math.max(0, mm - _MR3D_WINDOW), to: mm, list: list };
+}
+/** The key under the pitch: what the arrows are, how many, over which minutes — or that none is recorded there. */
+function _mr3dKey(events, cur) {
+  if (!_replayState.moves || !_mr3dBoard(events, cur)) return '';
+  var w = _mr3dWindow(events, cur);
+  // no live region: during playback the key changes every step, and the cursor card already says where the replay is
+  if (!w.list.length) return '<p class="mr3d-key mr3d-key--none">No pass or shot with a recorded start and end in the five minutes to this point</p>';
+  var n = { pass: 0, shot: 0 }; w.list.forEach(function (v) { n[v.kind]++; });
+  return '<div class="mr3d-key"><span class="mr3d-key-t">Passes and shots recorded in the five minutes to this point</span>' +
+    '<span class="mr3d-key-i"><i class="mr3d-sw mr3d-sw--pass" aria-hidden="true"></i><span>Passes</span> <b>' + n.pass + '</b></span>' +
+    '<span class="mr3d-key-i"><i class="mr3d-sw mr3d-sw--shot" aria-hidden="true"></i><span>Shots</span> <b>' + n.shot + '</b></span></div>';
+}
 function _mr3dBoard(events, cur) {
   var snap = null, ball = null;
   for (var i = Math.min(cur, events.length) - 1; i >= 0 && (!snap || !ball); i--) {
@@ -40628,7 +40562,8 @@ function _mr3dBoard(events, cur) {
     var num = q.jerseyNumber != null ? q.jerseyNumber : (q.number != null ? q.number : '');
     return { x: +q.x, y: +q.y, side: side === 'HOME' ? 'home' : 'away', num: num, role: q.role || q.position || '' };
   }).filter(Boolean);
-  return { players: players, arrows: [], zones: [], ball: ball, minute: snap.matchMin };
+  var arrows = _mr3dWindow(events, cur).list.map(function (v) { return { x1: v.a.x, y1: v.a.y, x2: v.b.x, y2: v.b.y, t: v.kind === 'pass' ? 'pass' : 'switch' }; });
+  return { players: players, arrows: arrows, zones: [], ball: ball, minute: snap.matchMin };
 }
 function _mr3dDispose() { _MR3D.token++; if (_MR3D.api) { try { _MR3D.api.dispose(); } catch (e) {} _MR3D.api = null; } }
 function _mr3dPaint(c, keep, events, cur) {
@@ -40687,7 +40622,7 @@ function replayToggle() {
 
 function replayReset() {
   _mr3dDispose();
-  _replayState = { events: [], cursor: 0, playing: false, timer: null };
+  _replayState = { events: [], cursor: 0, playing: false, timer: null, moves: null };
   if (_matchModalTab === 'replay') paintReplayTab(document.getElementById('match-modal-content'), State.activeMatch);
 }
 
@@ -40761,14 +40696,14 @@ function renderSpatialFrame(c, frame) {
 }
 
 async function paintPredictTab(c, m) {
-  c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Running deterministic predictors…</div>`;
+  c.innerHTML = '<div class="mm-tab"><p class="mm-loading">Running deterministic predictors…</p></div>';
   let predictions;
   try {
     const res = await FamilistaAPI.post('/predictive/matches/' + encodeURIComponent(m.id) + '/run', { dryRun: true });
     predictions = (res && res.data) || [];
     _predictions = predictions;
   } catch (e) {
-    c.innerHTML = `<div style="padding:16px;color:var(--red);">Predictive layer unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
+    c.innerHTML = '<div class="mm-tab"><p class="mm-err" role="alert">Predictive layer unavailable: ' + escapeHTML(e && e.userMessage || 'error') + '</p></div>';
     return;
   }
 
@@ -40776,48 +40711,32 @@ async function paintPredictTab(c, m) {
   const groups = {};
   for (const p of predictions) { (groups[p.kind] ?? (groups[p.kind] = [])).push(p); }
   const order = ['TACTICAL_COLLAPSE','POSITIONING_DEGRADATION','INJURY_RISK','FATIGUE_TRAJECTORY','MOMENTUM_SHIFT','SUBSTITUTION_WINDOW'];
-
-  const scoreColor = (s) => s >= 0.75 ? 'var(--red)' : s >= 0.50 ? 'var(--amber)' : 'var(--green-l)';
-  const scoreLabel = (s) => s >= 0.75 ? 'CRITICAL'   : s >= 0.50 ? 'CAUTION'      : 'OK';
+  const level = (s) => s >= 0.75 ? 'crit' : s >= 0.50 ? 'warn' : 'ok';
+  const label = (s) => s >= 0.75 ? 'CRITICAL' : s >= 0.50 ? 'CAUTION' : 'OK';
+  const pct = (s) => (s * 100).toFixed(0) + '%';
+  // The engine's kind is a token; the panel names it in words, and a kind not listed here keeps its token rather than vanish.
+  const KIND_NAME = { TACTICAL_COLLAPSE: 'Tactical collapse', POSITIONING_DEGRADATION: 'Positioning degradation', INJURY_RISK: 'Injury risk', FATIGUE_TRAJECTORY: 'Fatigue trajectory', MOMENTUM_SHIFT: 'Momentum shift', SUBSTITUTION_WINDOW: 'Substitution window' };
+  const kindName = (k) => KIND_NAME[k] || escapeHTML(k);
 
   const renderGroup = (kind) => {
     const items = groups[kind] || [];
     if (items.length === 0) return '';
     if (items.length === 1 && items[0].playerId === null) {
       const p = items[0];
-      return `<div class="card" style="padding:12px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <div style="font-size:12px;color:var(--tx-3);">${escapeHTML(kind)}</div>
-          <span style="font-size:10px;padding:2px 8px;border-radius:10px;background:${scoreColor(p.score)};color:#fff;">${scoreLabel(p.score)} · ${(p.score * 100).toFixed(0)}%</span>
-        </div>
-        <div style="font-size:13px;color:var(--tx);margin-top:6px;">${escapeHTML(p.rationale)}</div>
-      </div>`;
+      return _lgPanel(kindName(kind), '<span class="mm-sev mm-sev--' + level(p.score) + '"><span>' + label(p.score) + '</span> · <bdi>' + pct(p.score) + '</bdi></span>', '<p class="mm-pred">' + escapeHTML(p.rationale) + '</p>');
     }
     // Per-player rows — sort by score descending and cap at 8.
-    const top = items.sort((a,b) => b.score - a.score).slice(0, 8);
-    return `<div class="card" style="padding:12px;">
-      <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">${escapeHTML(kind)} — top ${top.length}</div>
-      ${top.map(p => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--bd);font-size:12px;">
-        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${scoreColor(p.score)};"></span>
-        <div style="flex:1;color:var(--tx);">${escapeHTML(p.rationale)}</div>
-        <div style="font-size:11px;color:var(--tx-2);">${(p.score * 100).toFixed(0)}%</div>
-      </div>`).join('')}
-    </div>`;
+    const top = items.sort((a, b) => b.score - a.score).slice(0, 8);
+    return _lgPanel(kindName(kind), '<span class="mm-sub">' + top.length + ' players</span>', '<ul class="mm-list">' + top.map((p) =>
+      '<li class="mm-row">' + _mmDot(level(p.score)) + '<span class="mm-row-t">' + escapeHTML(p.rationale) + '</span><span class="mm-row-v">' + pct(p.score) + '</span></li>').join('') + '</ul>');
   };
+  // A kind the list above does not know yet still shows, after the known ones: a prediction is never dropped silently.
+  const body = order.concat(Object.keys(groups).filter((k) => !order.includes(k))).map(renderGroup).join('');
 
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:13px;font-weight:700;color:var(--tx);">Predictive Intelligence</div>
-          <div style="font-size:11px;color:var(--tx-3);">${predictions.length} predictions · deterministic v1 · dry-run (won't persist)</div>
-        </div>
-        <button class="btn btn-primary btn-xs" data-call="paintPredictTab" data-call-args="document.getElementById('match-modal-content'), State.activeMatch">↻ Re-run</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr;gap:10px;">
-        ${order.map(renderGroup).join('')}
-      </div>
-    </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + '<div class="mm-head"><div><h3 class="mm-head-t">Predictive Intelligence</h3><p class="mm-head-s">' + predictions.length + ' predictions · deterministic v1 · dry-run (won\'t persist)</p></div>'
+    + '<button class="btn btn-primary btn-xs" data-call="paintPredictTab" data-call-args="document.getElementById(\'match-modal-content\'), State.activeMatch"><span aria-hidden="true">↻</span> <span>Re-run</span></button></div>'
+    + (body || _lgEmpty('No predictions', 'The predictors found nothing to flag for this match.')) + '</div>';
 }
 
 // Back-compat shim — older code may still call filterMatches('UPCOMING', el).

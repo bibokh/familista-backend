@@ -194,3 +194,85 @@ describe('the drill engine (Training) follows the same rendering standards', () 
     expect(DE).toMatch(/onContextLostObservable\.add\(function \(\) \{ lost = true; \}\)/);
   });
 });
+
+describe('the footballer runs on an original rig, baked once (W12)', () => {
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const per = (P.RIG.length + 1) * 16;
+  const apply = (m: number[], v: number[]) => [0, 1, 2].map((j) => v[0] * m[j] + v[1] * m[4 + j] + v[2] * m[8 + j] + m[12 + j]);
+  it('stands exactly as modelled in frame 0: every bone at rest', () => {
+    const data = P.bakeRig();
+    expect(data.length).toBe(per * P.TOTAL_FRAMES);
+    expect(Array.from(data.slice(0, per)).every((v, i) => Math.abs(v - I[i % 16]) < 1e-6)).toBe(true);
+    expect(Array.from(data).every(Number.isFinite)).toBe(true);
+  });
+  it('closes the stride: the frame after the last is the first again', () => {
+    const a = P.poseMatrices(P.runPose(0)), b = P.poseMatrices(P.runPose(2 * Math.PI));
+    a.forEach((m: number[], i: number) => m.forEach((v, k) => expect(v).toBeCloseTo(b[i][k], 6)));
+  });
+  it('swings the legs in counter-phase and the arms against the legs', () => {
+    const at = (phase: number) => P.poseMatrices(P.runPose(phase));
+    const foot = (ms: number[][], side: 'L' | 'R') => apply(ms[side === 'L' ? 8 : 10], [side === 'L' ? -0.115 : 0.115, 0.04, 0.04]);
+    const hand = (ms: number[][], side: 'L' | 'R') => apply(ms[side === 'L' ? 4 : 6], [side === 'L' ? -0.3 : 0.3, 0.92, 0.03]);
+    const q = at(Math.PI / 2);   // left thigh forward
+    expect(foot(q, 'L')[2]).toBeGreaterThan(0.3);
+    expect(foot(q, 'R')[2]).toBeLessThan(-0.3);
+    expect(hand(q, 'L')[2]).toBeLessThan(hand(q, 'R')[2]);
+    const r = at(3 * Math.PI / 2);   // right thigh forward
+    expect(foot(r, 'R')[2]).toBeGreaterThan(0.3);
+    expect(foot(r, 'L')[2]).toBeLessThan(-0.3);
+  });
+  it('keeps every foot above the ground through the stride', () => {
+    for (let f = 0; f < P.RUN_FRAMES; f++) {
+      const ms = P.poseMatrices(P.runPose(2 * Math.PI * f / P.RUN_FRAMES));
+      [[8, -0.115], [10, 0.115]].forEach(([b, x]) => expect(apply(ms[b], [x, 0, 0.04])[1]).toBeGreaterThan(-0.05));
+    }
+  });
+  it('opens each looping range with a lead-in copy of its first pose (the shader skips it after one loop)', () => {
+    const at = (f: number) => Array.from(P.bakeRig().slice(f * per, (f + 1) * per));
+    expect(at(P.RUN_RANGE[0])).toEqual(at(P.RUN_RANGE[0] + 1));
+    expect(at(P.KICK_RANGE[0])).toEqual(at(P.KICK_RANGE[0] + 1));
+    expect(P.KICK_RANGE[0]).toBe(P.RUN_RANGE[1] + 1);
+    expect(P.TOTAL_FRAMES).toBe(P.KICK_RANGE[1] + 1);
+  });
+  it('strikes from rest and returns to rest, the right foot swinging through to the front', () => {
+    const rest = P.poseMatrices(null);
+    [0, 1].forEach((u) => P.poseMatrices(P.kickPose(u)).forEach((m: number[], i: number) => m.forEach((v, k) => expect(v).toBeCloseTo(rest[i][k], 6))));
+    const lift = P.poseMatrices(P.kickPose(0.25)), through = P.poseMatrices(P.kickPose(0.45));
+    const toe = (ms: number[][]) => apply(ms[10], [0.115, 0.04, 0.16]);
+    expect(toe(lift)[2]).toBeLessThan(-0.2);      // back-lift: the foot behind the body
+    expect(toe(through)[2]).toBeGreaterThan(0.3); // through the ball: in front
+  });
+  it('starts the strike on its first frame whatever the shared clock reads', () => {
+    [0.3, 5.7, 123.45].forEach((t) => {
+      const fps = 20, total = P.KICK_RANGE[1] - P.KICK_RANGE[0] + 1, T = t * fps / total, n = T < 1 ? total : total - 1;
+      const off = P.startOffset(P.KICK_RANGE, fps, t), frame = Math.floor(((T - Math.floor(T)) * n + off) % n);
+      expect(frame).toBe(0);
+    });
+  });
+  it('gives the ball to the nearest player within reach, and only for a pass', () => {
+    const players = [{ x: 0, z: 0 }, { x: 2, z: 0 }, { x: 10, z: 0 }];
+    expect(P.striker(players, { x: 1.6, z: 0 }, { x: 20, z: 0 })).toBe(1);
+    expect(P.striker(players, { x: 30, z: 0 }, { x: 50, z: 0 })).toBe(-1);   // nobody within reach
+    expect(P.striker(players, { x: 0, z: 0 }, { x: 3, z: 0 })).toBe(-1);    // a touch, not a pass
+    expect(P.striker(players, null, { x: 3, z: 0 })).toBe(-1);
+  });
+  it('runs only for a move longer than a step, at a cadence bounded either way', () => {
+    expect(P.runFor(1, 900)).toBeNull();
+    expect(P.runFor(10, 0)).toBeNull();
+    const slow = P.runFor(3, 6000), fast = P.runFor(60, 400);
+    expect(slow.fps).toBeCloseTo(1.1 * P.RUN_FRAMES, 6);
+    expect(fast.fps).toBeCloseTo(2.4 * P.RUN_FRAMES, 6);
+  });
+  it('turns toward the run early and back to the set facing on arrival', () => {
+    expect(P.turnWeight(0)).toBe(0);
+    expect(P.turnWeight(0.5)).toBe(1);
+    expect(P.turnWeight(1)).toBe(0);
+    expect(P.lerpAngle(3, -3, 1)).toBeCloseTo(-3 + 2 * Math.PI, 6);   // the short way round, never a full spin
+  });
+  it('keeps every kit one mesh and one draw call: the rig rides the instances, reduced motion stands still', () => {
+    expect(ENGINE).toMatch(/registerInstancedBuffer\('bakedVertexAnimationSettingsInstanced', 4\)/);
+    expect(ENGINE).toMatch(/if \(!reduced && engine\.getCaps\(\)\.textureFloat/);
+    expect(ENGINE).toMatch(/\.createInstance\('t3dBody' \+ i\)/);
+    expect(ENGINE).not.toMatch(/\.clone\('t3dBody/);
+  });
+});

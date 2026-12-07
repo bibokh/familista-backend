@@ -579,7 +579,7 @@ body.dv-vault-open { overflow: hidden; }
 .dv-insp-scrim {
   position: fixed; inset: 0; z-index: 900;
   background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px);
-  animation: dv-fade .16s ease-out;
+  animation: dv-fade var(--trans);
 }
 .dv-insp {
   position: fixed; top: 0; inset-inline-end: 0; z-index: 901;
@@ -588,7 +588,7 @@ body.dv-vault-open { overflow: hidden; }
   background: linear-gradient(180deg, #0a1120, #070c16);
   border-inline-start: 1px solid var(--dv-line-2);
   color: var(--dv-tx);
-  animation: dv-slide .18s cubic-bezier(.22, .8, .3, 1);
+  animation: dv-slide var(--trans);
 }
 @keyframes dv-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dv-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
@@ -670,6 +670,36 @@ body.dv-vault-open { overflow: hidden; }
 .dv-srccard-grid b { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 15px; }
 .dv-srccard-times { display: grid; gap: 7px; padding-top: 10px; border-top: 1px solid var(--dv-line); }
 .dv-srccard-times b { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; color: var(--dv-tx-2); }
+
+/* The sources in 3D (docs/experience-upgrade/ROADMAP.md, W7): the owner rooms' shared district stage, its caption and
+   legend, and the swatches the stage reads its colours from, so this stylesheet stays the authority over a tower's paint. */
+.dv-srcview { margin-bottom: 12px; }
+.dv3d-host {
+  position: relative; width: 100%; height: min(56vh, 560px); min-height: 320px; overflow: hidden;
+  border-radius: var(--dv-radius); border: 1px solid var(--dv-line); background: var(--dv-bg);
+}
+.dv3d-host .icx3d { position: absolute; inset: 0; }
+.dv3d-host .icx3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.dv3d-host .icx3d-canvas:focus-visible { outline: 2px solid var(--dv-accent); outline-offset: -2px; }
+.dv3d-host .icx3d-cap {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 8px; border-radius: 6px;
+  font-size: 11px; color: var(--dv-tx-2); background: var(--dv-panel); pointer-events: none; unicode-bidi: plaintext;
+}
+.dv3d-none { margin: 0; padding: 18px; text-align: center; color: var(--dv-tx-2); font-size: 12.5px; }
+.dv3d-caption { margin: 10px 0 8px; color: var(--dv-tx-3); font-size: 12px; line-height: 1.5; }
+.dv3d-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 14px; padding: 0; list-style: none; }
+.dv3d-legend-i { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dv-tx-2); }
+.dv3d-legend-i b { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; color: var(--dv-tx); }
+.dv3d-key { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.dv3d-sw { position: absolute; width: 0; height: 0; overflow: hidden; }
+.dv3d-sw--category { color: var(--dv-accent); }
+.dv3d-sw--today { color: var(--dv-ok); }
+.dv3d-sw--recorded { color: var(--dv-accent-2); }
+.dv3d-sw--none { color: var(--dv-off); }
+.dv3d-pick { max-width: 420px; }
+@media (pointer: coarse) {
+  .dv-srcview .dv-preset { min-width: 44px; min-height: 44px; }
+}
 
 .dv-dist { display: flex; flex-direction: column; gap: 8px; }
 .dv-dist-row { display: grid; grid-template-columns: 160px 1fr 72px; gap: 12px; align-items: center; }
@@ -831,4 +861,5 @@ body.dv-vault-open { overflow: hidden; }
   .dv-dist-row { grid-template-columns: 110px 1fr 60px; }
   .dv-etype { grid-template-columns: 1fr auto; }
   .dv-etype-flag { grid-column: 1 / -1; text-align: start; }
+  .dv3d-pick { max-width: none; }
 }

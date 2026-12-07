@@ -79,8 +79,10 @@
     clubId: '',
     entityQuery: null,
     entityPage: null,
-    /** Sources */
+    /** Sources: drawn as cards or in 3D, and the source the 3D view has selected */
     sourceFocus: null,
+    sourceView: 'cards',
+    sourcePick: null,
     langOpen: false,
   };
 
@@ -1006,7 +1008,7 @@
         var pct = sum.total > 0 ? Math.round((s.total / sum.total) * 100) : 0;
         return '<div class="dv-dist-row">'
           + '<span class="dv-dist-name" data-user-content>' + esc(sourceLabel(s.source)) + '</span>'
-          + '<span class="dv-dist-bar"><span style="width:' + pct + '%"></span></span>'
+          + '<span class="dv-dist-bar"><span data-fs="width:' + pct + '%"></span></span>'
           + '<span class="dv-dist-n" data-no-i18n>' + esc(num(s.total)) + '</span></div>';
       }).join('') + '</div>'
       : emptyState(T('No source activity'), T('This club has no recorded history yet.'));
@@ -1066,50 +1068,168 @@
 
   // ── SOURCES ───────────────────────────────────────────────────────────────
 
+  function sourceCardHtml(src) {
+    var e = fmtInstant(src.earliest);
+    var l = fmtInstant(src.latest);
+    return '<div class="dv-srccard' + (src.total > 0 ? ' is-live' : '') + '">'
+      + '<div class="dv-srccard-head">'
+      + '<span class="dv-srccard-name" data-user-content>' + esc(src.name) + '</span>'
+      + (src.total > 0
+        ? '<span class="dv-chip dv-chip--ok">' + esc(T('Recording')) + '</span>'
+        : '<span class="dv-chip dv-chip--idle">' + esc(T('Nothing recorded')) + '</span>')
+      + '</div>'
+      + '<div class="dv-srccard-grid">'
+      + '<div><span>' + esc(T('Historical events')) + '</span><b data-no-i18n>' + esc(num(src.total)) + '</b></div>'
+      + '<div><span>' + esc(T('Today')) + '</span><b data-no-i18n>' + esc(num(src.today)) + '</b></div>'
+      + '<div><span>' + esc(T('Registered types')) + '</span><b data-no-i18n>' + esc(num(src.registeredEventTypes)) + '</b></div>'
+      + '<div><span>' + esc(T('Produced types')) + '</span><b data-no-i18n>' + esc(num(src.producedEventTypes)) + '</b></div>'
+      + '</div>'
+      + '<div class="dv-srccard-times">'
+      + '<div><span>' + esc(T('First')) + '</span>' + (e ? '<b data-no-i18n>' + esc(e.utc) + '</b>' : absent(T('Nothing recorded yet.'))) + '</div>'
+      + '<div><span>' + esc(T('Latest')) + '</span>' + (l ? '<b data-no-i18n>' + esc(l.utc) + '</b>' : absent(T('Nothing recorded yet.'))) + '</div>'
+      + '</div>'
+      + '<button class="dv-btn dv-btn--ghost" type="button" data-dv-source="' + esc(src.source) + '">'
+      + esc(T('Open timeline')) + '</button>'
+      + '</div>';
+  }
+
+  function sourceViewSwitchHtml() {
+    return '<div class="dv-presets dv-srcview" role="group" aria-label="' + esc(T('How the sources are drawn')) + '">'
+      + [['cards', 'Cards'], ['3d', 'In 3D']].map(function (v) {
+        return '<button class="dv-preset' + (DV.sourceView === v[0] ? ' is-on' : '') + '" type="button" data-dv-srcview="' + v[0] + '"'
+          + ' aria-pressed="' + (DV.sourceView === v[0]) + '">' + esc(T(v[1])) + '</button>';
+      }).join('') + '</div>';
+  }
+
   function sourcesHtml() {
     var s = DV.stats;
     if (!s) return panel(T('Sources'), skeleton(6));
     var list = s.sources || [];
     if (!list.length) return panel(T('Sources'), emptyState(T('No sources registered'), ''));
 
-    var cards = list.map(function (src) {
-      var e = fmtInstant(src.earliest);
-      var l = fmtInstant(src.latest);
-      return '<div class="dv-srccard' + (src.total > 0 ? ' is-live' : '') + '">'
-        + '<div class="dv-srccard-head">'
-        + '<span class="dv-srccard-name" data-user-content>' + esc(src.name) + '</span>'
-        + (src.total > 0
-          ? '<span class="dv-chip dv-chip--ok">' + esc(T('Recording')) + '</span>'
-          : '<span class="dv-chip dv-chip--idle">' + esc(T('Nothing recorded')) + '</span>')
-        + '</div>'
-        + '<div class="dv-srccard-grid">'
-        + '<div><span>' + esc(T('Historical events')) + '</span><b data-no-i18n>' + esc(num(src.total)) + '</b></div>'
-        + '<div><span>' + esc(T('Today')) + '</span><b data-no-i18n>' + esc(num(src.today)) + '</b></div>'
-        + '<div><span>' + esc(T('Registered types')) + '</span><b data-no-i18n>' + esc(num(src.registeredEventTypes)) + '</b></div>'
-        + '<div><span>' + esc(T('Produced types')) + '</span><b data-no-i18n>' + esc(num(src.producedEventTypes)) + '</b></div>'
-        + '</div>'
-        + '<div class="dv-srccard-times">'
-        + '<div><span>' + esc(T('First')) + '</span>' + (e ? '<b data-no-i18n>' + esc(e.utc) + '</b>' : absent(T('Nothing recorded yet.'))) + '</div>'
-        + '<div><span>' + esc(T('Latest')) + '</span>' + (l ? '<b data-no-i18n>' + esc(l.utc) + '</b>' : absent(T('Nothing recorded yet.'))) + '</div>'
-        + '</div>'
-        + '<button class="dv-btn dv-btn--ghost" type="button" data-dv-source="' + esc(src.source) + '">'
-        + esc(T('Open timeline')) + '</button>'
-        + '</div>';
-    }).join('');
+    var drawn = DV.sourceView === '3d'
+      ? src3dHtml(list)
+      : '<div class="dv-srcgrid">' + list.map(sourceCardHtml).join('') + '</div>';
 
     var orphans = (s.unregisteredSources || []).length
       ? panel(T('History from sources no longer registered'),
         '<div class="dv-dist">' + s.unregisteredSources.map(function (o) {
           return '<div class="dv-dist-row"><span class="dv-dist-name" data-no-i18n>' + esc(o.source) + '</span>'
-            + '<span class="dv-dist-bar"><span style="width:100%"></span></span>'
+            + '<span class="dv-dist-bar"><span data-fs="width:100%"></span></span>'
             + '<span class="dv-dist-n" data-no-i18n>' + esc(num(o.total)) + '</span></div>';
         }).join('') + '</div>',
         T('These rows are real history whose source the registry no longer declares.'))
       : '';
 
-    return panel(T('Registered sources'), '<div class="dv-srcgrid">' + cards + '</div>',
+    return panel(T('Registered sources'), sourceViewSwitchHtml() + drawn,
       T('From the Data Fabric registry. A source registered tomorrow appears here with no code change.'))
       + orphans;
+  }
+
+  // ── SOURCES in 3D (docs/experience-upgrade/ROADMAP.md, W7) ────────────────
+  //
+  // The same registered sources and recorded counts the cards show, handed to
+  // the owner rooms' one district engine (public/infrastructure-city/city-3d.js):
+  // a registry category is a plot, a registered source a tower on it. Height is
+  // the source's historical row count on a logarithmic scale (the database's
+  // count, never an estimate); colour says whether it recorded anything today,
+  // only before today, or never. No road is drawn: the registry declares no
+  // relationship between sources. Without WebGL the cards say the same.
+
+  var DV3D = { api: null, gen: 0 };
+  var DV3D_KINDS = ['category', 'today', 'recorded', 'none'];
+  var CATEGORY_LABEL = { core: 'Core', operations: 'Operations', intelligence: 'Intelligence', platform: 'Platform' };
+
+  /** Three units of plinth, then five per power of ten of recorded rows. A source with nothing recorded is the plinth alone. */
+  function src3dHeight(total) { var n = typeof total === 'number' && total > 0 ? total : 0; return 3 + Math.min(9, Math.log10(n + 1)) * 5; }
+  function src3dKind(src) { return src.today > 0 ? 'today' : src.total > 0 ? 'recorded' : 'none'; }
+  function categoryLabel(c) { return c ? T(CATEGORY_LABEL[c] || c) : T('Uncategorised'); }
+
+  function src3dData(list) {
+    var order = [], by = {};
+    list.forEach(function (src) {
+      var c = src.category || '';
+      if (!by[c]) { by[c] = []; order.push(c); }
+      by[c].push(src);
+    });
+    return {
+      districts: order.map(function (c) {
+        return { id: 'cat:' + (c || '-'), name: categoryLabel(c), kind: 'category', futures: [],
+          comps: by[c].map(function (src) { return { id: src.source, name: src.name, kind: src3dKind(src), h: src3dHeight(src.total) }; }) };
+      }),
+      roads: []
+    };
+  }
+
+  function src3dHtml(list) {
+    var tally = { today: 0, recorded: 0, none: 0 };
+    list.forEach(function (src) { tally[src3dKind(src)]++; });
+    var keys = [['today', 'Recorded today'], ['recorded', 'Recorded before today'], ['none', 'Nothing recorded']].map(function (k) {
+      return '<li class="dv3d-legend-i"><i class="dv3d-key dv3d-sw--' + k[0] + '" aria-hidden="true"></i><span>' + esc(T(k[1])) + '</span>'
+        + '<b data-no-i18n>' + esc(num(tally[k[0]])) + '</b></li>';
+    }).join('');
+    return '<div class="dv3d-slot"></div>'
+      + '<p class="dv3d-caption">' + esc(T('Height: historical events recorded, on a logarithmic scale. Colour: whether the source recorded anything today. Each plot is a registry category.')) + '</p>'
+      + '<ul class="dv3d-legend" aria-label="' + esc(T('What a tower’s colour means')) + '">' + keys + '</ul>'
+      + '<div class="dv3d-pick" aria-live="polite">' + src3dPickHtml(list) + '</div>';
+  }
+
+  function src3dPickHtml(list) {
+    var src = (list || []).filter(function (x) { return x.source === DV.sourcePick; })[0];
+    return src ? sourceCardHtml(src) : emptyState(T('No source selected'), T('Select a tower to read what that source has recorded.'));
+  }
+
+  /** Each kind's colour as this stylesheet resolves it, laid over the stage's own background. */
+  function src3dPalette(holder) {
+    var out = {}, bg = [6, 10, 18];
+    DV3D_KINDS.forEach(function (k) {
+      var sw = document.createElement('i'); sw.className = 'dv3d-sw dv3d-sw--' + k; sw.setAttribute('aria-hidden', 'true'); holder.appendChild(sw);
+      var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?/.exec(window.getComputedStyle(sw).color || '');
+      holder.removeChild(sw);
+      if (!m) return;
+      var a = m[4] == null ? 1 : /%$/.test(m[4]) ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      out[k] = [1, 2, 3].map(function (i, j) { return Math.round(parseFloat(m[i]) * a + bg[j] * (1 - a)); });
+    });
+    return out;
+  }
+
+  function src3dDispose() { DV3D.gen++; if (DV3D.api) { try { DV3D.api.dispose(); } catch (_) { /* already gone */ } DV3D.api = null; } }
+
+  /** Put the stage in the slot the body just drew, keeping the one already running when the repaint lifted it out. */
+  function src3dPlace(host, keep) {
+    var slot = host.querySelector('.dv3d-slot');
+    var list = DV.stats && DV.stats.sources || [];
+    if (!slot || DV.module !== 'sources' || DV.sourceView !== '3d' || !list.length) { src3dDispose(); return; }
+    var holder = keep || document.createElement('div'); holder.className = 'dv3d-host';
+    slot.parentNode.replaceChild(holder, slot);
+    if (DV3D.api && !DV3D.api.isDisposed() && holder.contains(DV3D.api.element)) { DV3D.api.setCity(src3dData(list)); DV3D.api.select(DV.sourcePick); return; }
+    src3dDispose();
+    var tok = DV3D.gen;
+    function go(ok) {
+      if (tok !== DV3D.gen || !document.body.contains(holder)) return;
+      var api = ok && window.FamCity3D ? window.FamCity3D.mount(holder, {
+        city: src3dData(list), palette: src3dPalette(holder),
+        label: T('The registered sources in 3D: each registry category a plot, each source a tower. Drag to orbit, scroll to zoom, select a tower to read its figures.'),
+        provenance: T('Counted by the database from the historical store; nothing here is estimated'),
+        onPick: function (id) { src3dPick(host, id); }
+      }) : null;
+      if (!api) { holder.innerHTML = '<p class="dv3d-none">' + esc(T('3D is not available on this device; the cards show the same sources.')) + '</p>'; return; }
+      DV3D.api = api; holder.__dv3d = api; api.select(DV.sourcePick);
+    }
+    var load = window._famLoad3DStage, script = window._famScript;
+    if (typeof load !== 'function' || typeof script !== 'function') { go(false); return; }
+    load(function (ok) { if (!ok) { go(false); return; } if (window.FamCity3D) { go(true); return; } script('/infrastructure-city/city-3d.js', function (ok2) { go(ok2); }); });
+  }
+
+  /** A tower was selected: the one region that changed is the card under the stage. */
+  function src3dPick(host, id) {
+    var list = DV.stats && DV.stats.sources || [];
+    if (!list.some(function (x) { return x.source === id; })) return;
+    DV.sourcePick = id;
+    var region = host.querySelector('.dv3d-pick');
+    if (!region) return;
+    region.innerHTML = src3dPickHtml(list);
+    try { dvTranslate(region); } catch (_) {}
   }
 
   // ── STORAGE (hot store + snapshots) ───────────────────────────────────────
@@ -1349,14 +1469,18 @@
       + '<div class="dv-body" id="dv-body">' + contentHtml() + '</div></main>'
       + '</div>' + inspectorHtml();
     try { dvTranslate(host); } catch (_) {}
+    src3dPlace(host, null);
   }
 
   /** Repaint only the body, so the rail keeps its scroll and nothing jumps. */
   function repaintBody(host) {
     var body = host.querySelector('#dv-body');
     if (!body) return paint(host);
+    var keep3d = body.querySelector('.dv3d-host');
+    if (keep3d && keep3d.parentNode) keep3d.parentNode.removeChild(keep3d);
     body.innerHTML = contentHtml();
     try { dvTranslate(body); } catch (_) {}
+    src3dPlace(host, keep3d);
     // The inspector lives outside the body; redraw it separately.
     var old = host.querySelector('.dv-insp');
     var scrim = host.querySelector('.dv-insp-scrim');
@@ -1573,6 +1697,13 @@
         return;
       }
 
+      var view = t.closest('[data-dv-srcview]');
+      if (view) {
+        DV.sourceView = view.getAttribute('data-dv-srcview') === '3d' ? '3d' : 'cards';
+        repaintBody(host);
+        return;
+      }
+
       var src = t.closest('[data-dv-source]');
       if (src) {
         DV.filters = DV.filters || defaultFilters();
@@ -1746,14 +1877,14 @@
   };
 
   /** Torn down when the reader leaves, so no timer survives the page. */
-  window.teardownFamilistaDataVault = function () { stopPlayback(); };
+  window.teardownFamilistaDataVault = function () { stopPlayback(); src3dDispose(); };
 
   // Exposed for the test suite, which asserts the field allow-list and the
   // UTC bounds rather than trusting a comment about them.
   try {
     window.__DV_TEST__ = {
       VISIBLE_FIELDS: VISIBLE_FIELDS, utcBounds: utcBounds, drillBounds: drillBounds,
-      queryFrom: queryFrom, MODULES: MODULES,
+      queryFrom: queryFrom, MODULES: MODULES, src3dData: src3dData, src3dHeight: src3dHeight,
     };
   } catch (_) {}
 }());

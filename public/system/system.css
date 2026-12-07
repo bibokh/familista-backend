@@ -98,7 +98,7 @@ body.sy-system-open { overflow: hidden; }
   padding: 10px 12px; border-radius: 11px; cursor: pointer;
   background: rgba(255, 255, 255, .03); border: 1px solid var(--sy-line);
   color: var(--sy-tx-2); font-size: 12px; font-weight: 600; text-align: left;
-  transition: background .15s ease, color .15s ease;
+  transition: background var(--trans), color var(--trans);
 }
 .sy-back:hover { background: rgba(255, 255, 255, .06); color: var(--sy-tx); }
 
@@ -133,7 +133,7 @@ body.sy-system-open { overflow: hidden; }
   padding: 8px 12px; border-radius: 10px; cursor: pointer;
   background: transparent; border: 1px solid transparent;
   color: var(--sy-tx-2); font-size: 12.5px; font-weight: 600; text-align: left;
-  transition: background .14s ease, color .14s ease, border-color .14s ease;
+  transition: background var(--trans), color var(--trans), border-color var(--trans);
 }
 .sy-nav-item:hover { background: rgba(255, 255, 255, .045); color: var(--sy-tx); }
 .sy-nav-item.is-on {
@@ -254,7 +254,7 @@ body.sy-system-open { overflow: hidden; }
   padding: 9px 15px; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 700;
   border: 1px solid rgba(59, 130, 246, .4); color: #dbeafe;
   background: linear-gradient(135deg, rgba(59, 130, 246, .3), rgba(59, 130, 246, .14));
-  transition: filter .15s ease;
+  transition: filter var(--trans);
 }
 .sy-btn:hover { filter: brightness(1.18); }
 .sy-btn--ghost { background: rgba(255, 255, 255, .04); border-color: var(--sy-line); color: var(--sy-tx-2); }
@@ -308,7 +308,7 @@ body.sy-system-open { overflow: hidden; }
 .sy-signal {
   padding: 14px 15px; border-radius: 13px; border: 1px solid var(--sy-line);
   background: var(--sy-panel-2); display: flex; flex-direction: column; gap: 7px; cursor: pointer;
-  text-align: left; transition: border-color .15s ease, transform .15s ease;
+  text-align: left; transition: border-color var(--trans), transform var(--trans);
 }
 .sy-signal:hover { border-color: var(--sy-line-2); transform: translateY(-1px); }
 .sy-signal-h { display: flex; align-items: center; gap: 9px; }
@@ -325,7 +325,7 @@ body.sy-system-open { overflow: hidden; }
   padding: 16px; border-radius: var(--sy-radius); border: 1px solid var(--sy-line);
   background: var(--sy-panel); cursor: pointer; text-align: left;
   display: flex; flex-direction: column; gap: 9px;
-  transition: border-color .15s ease, transform .15s ease;
+  transition: border-color var(--trans), transform var(--trans);
 }
 .sy-card:hover { border-color: rgba(59, 130, 246, .38); transform: translateY(-2px); }
 .sy-card-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; }
@@ -354,6 +354,41 @@ body.sy-system-open { overflow: hidden; }
 .sy-chip--sensitive { background: rgba(59, 130, 246, .16); color: #93c5fd; }
 .sy-chip--critical { background: rgba(251, 146, 60, .16); color: #fdba74; }
 .sy-chip--protected { background: rgba(248, 113, 113, .16); color: #fca5a5; }
+
+/* The capability registry in 3D (the experience-upgrade roadmap, W7): the owner rooms' shared district stage, its
+   caption, legend and selected card, and the swatches the stage reads its colours from, so this stylesheet stays the
+   authority over a tower's paint. The engine's own wrapper, canvas and caption are reached by element, so this
+   stylesheet still names only SYSTEM's classes. */
+.sy-cap3d-intro { margin: 0 0 12px; color: var(--sy-tx-2); font-size: 12.5px; line-height: 1.5; }
+.sy-3d-host {
+  position: relative; width: 100%; height: min(56vh, 560px); min-height: 320px; margin-block-start: 12px; overflow: hidden;
+  border-radius: var(--sy-radius); border: 1px solid var(--sy-line); background: var(--sy-bg);
+}
+.sy-3d-host > div { position: absolute; inset: 0; }
+.sy-3d-host canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.sy-3d-host canvas:focus-visible { outline: 2px solid var(--sy-accent-2); outline-offset: -2px; }
+.sy-3d-host > div > div {
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 4px 8px; border-radius: 6px;
+  font-size: 11px; color: var(--sy-tx-2); background: var(--sy-panel); pointer-events: none; unicode-bidi: plaintext;
+}
+.sy-3d-none { margin: 0; padding: 18px; text-align: center; color: var(--sy-tx-2); font-size: 12.5px; }
+.sy-3d-caption { margin: 10px 0 8px; color: var(--sy-tx-3); font-size: 12px; line-height: 1.5; }
+.sy-3d-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 14px; padding: 0; list-style: none; }
+.sy-3d-legend-i { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--sy-tx-2); }
+.sy-3d-legend-i b { font-size: 12px; color: var(--sy-tx); }
+.sy-3d-key { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.sy-3d-sw { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sy-3d-sw--group { color: var(--sy-accent); }
+.sy-3d-sw--live { color: var(--sy-ok); }
+.sy-3d-sw--partial { color: var(--sy-warn); }
+.sy-3d-sw--none { color: var(--sy-tx-3); }
+.sy-3d-pick { max-width: 520px; }
+.sy-3d-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--sy-line); background: var(--sy-panel-2); }
+.sy-3d-card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sy-3d-card-h b { font-size: 13.5px; margin-inline-end: auto; }
+.sy-3d-card p { margin: 0; color: var(--sy-tx-2); font-size: 12.5px; line-height: 1.5; }
+.sy-3d-ep { font-size: 11.5px; color: var(--sy-tx-3); unicode-bidi: plaintext; }
+.sy-3d-card .sy-btn { align-self: flex-start; }
 
 .sy-empty {
   padding: 26px 20px; text-align: center; border-radius: 13px;
@@ -400,13 +435,13 @@ body.sy-system-open { overflow: hidden; }
    hover. One that has nowhere to go stays a plain card rather than pretending. */
 button.sy-kpi {
   cursor: pointer; text-align: start; font: inherit; color: inherit; position: relative;
-  transition: border-color .15s ease, transform .15s ease, background .15s ease;
+  transition: border-color var(--trans), transform var(--trans), background var(--trans);
 }
 button.sy-kpi:hover { border-color: var(--sy-line-2); transform: translateY(-1px); background: var(--sy-panel-2); }
 button.sy-kpi:focus-visible { outline: 2px solid var(--sy-accent); outline-offset: 2px; }
 .sy-kpi-go {
   position: absolute; inset-block-start: 13px; inset-inline-end: 13px;
-  font-size: 12px; color: var(--sy-tx-3); opacity: 0; transition: opacity .15s ease;
+  font-size: 12px; color: var(--sy-tx-3); opacity: 0; transition: opacity var(--trans);
 }
 button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
 
@@ -420,7 +455,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   display: flex; align-items: center; gap: 11px; padding: 12px 13px; min-width: 0;
   border-radius: 12px; border: 1px solid var(--sy-line); background: var(--sy-panel-2);
   color: var(--sy-tx); font: inherit; cursor: pointer; text-align: start;
-  transition: border-color .15s ease, transform .15s ease, background .15s ease;
+  transition: border-color var(--trans), transform var(--trans), background var(--trans);
 }
 .sy-qa-btn:hover:not([disabled]) { border-color: var(--sy-accent); transform: translateY(-1px); }
 .sy-qa-btn:focus-visible { outline: 2px solid var(--sy-accent); outline-offset: 2px; }
@@ -502,7 +537,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   padding: 7px 9px 7px 11px; border-radius: 10px;
   border: 1px solid var(--sy-line); background: rgba(255, 255, 255, .04);
   font: inherit; font-size: 11.5px; font-weight: 700; color: var(--sy-tx-2); white-space: nowrap;
-  transition: color .15s ease, border-color .15s ease;
+  transition: color var(--trans), border-color var(--trans);
 }
 .sy-lang-pick:hover { color: var(--sy-tx); border-color: var(--sy-line-2); }
 .sy-lang-pick > .sy-ic { font-size: 15px; }
@@ -564,14 +599,14 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
 .sy-scrim {
   position: fixed; inset: 0; z-index: 60;
   background: rgba(3, 6, 14, .62); backdrop-filter: blur(2px);
-  animation: sy-fade .16s ease both;
+  animation: sy-fade var(--trans) both;
 }
 .sy-drawer {
   position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 61;
   width: min(460px, 100vw); display: flex; flex-direction: column;
   background: #0b1220; border-inline-start: 1px solid var(--sy-line-2);
   box-shadow: -24px 0 60px rgba(0, 0, 0, .5);
-  animation: sy-slide .18s cubic-bezier(.22, .8, .3, 1) both;
+  animation: sy-slide var(--trans) both;
 }
 .sy-shell[dir="rtl"] ~ .sy-drawer, [dir="rtl"] .sy-drawer { box-shadow: 24px 0 60px rgba(0, 0, 0, .5); }
 @keyframes sy-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -821,7 +856,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   font: inherit; font-size: 11.5px; font-weight: 700; color: var(--sy-tx-2);
   border-radius: 9px; padding: 6px 12px; cursor: pointer;
   border: 1px solid transparent; background: transparent;
-  transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+  transition: color var(--trans), border-color var(--trans), background-color var(--trans);
 }
 .sy-dp-mode .sy-dp-i, .sy-dp-ghost .sy-dp-i, .sy-dp-select .sy-dp-i { font-size: 14px; }
 .sy-dp-mode:hover, .sy-dp-ghost:hover { color: var(--sy-tx); background: rgba(255, 255, 255, .05); }
@@ -1210,7 +1245,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   padding: 4px 9px; cursor: pointer; z-index: 2;
   font: inherit; font-size: 10px; font-weight: 600; color: var(--sy-tx-2);
   /* Border, shadow and colour only, so lighting a pad cannot move it. */
-  transition: border-color .2s ease, box-shadow .3s ease, color .2s ease, background-color .2s ease;
+  transition: border-color var(--trans), box-shadow var(--trans), color var(--trans), background-color var(--trans);
 }
 .sy-dp-node .sy-dp-node-ic { font-size: 13px; color: var(--sy-accent-2); opacity: .85; flex: none; display: flex; }
 .sy-dp-node-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1232,7 +1267,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
 .sy-dp-led {
   flex: none; width: 6px; height: 6px; border-radius: 50%;
   background: var(--sy-line-2);
-  transition: background-color .2s ease, box-shadow .3s ease;
+  transition: background-color var(--trans), box-shadow var(--trans);
 }
 .sy-dp-hot { border-color: var(--sy-accent-2); color: var(--sy-tx); box-shadow: 0 0 0 1px rgba(34, 211, 238, .25); }
 .sy-dp-hot > .sy-dp-led,
@@ -1291,7 +1326,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   background: linear-gradient(180deg, rgba(26, 42, 72, .95), rgba(11, 18, 34, .88));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 4px 14px -8px rgba(0, 0, 0, .9);
   font: inherit; color: var(--sy-tx-2); text-align: center; z-index: 2;
-  transition: border-color .16s ease, color .16s ease, box-shadow .3s ease, background-color .16s ease;
+  transition: border-color var(--trans), color var(--trans), box-shadow var(--trans), background-color var(--trans);
 }
 .sy-dp-svc:hover {
   color: var(--sy-tx); border-color: rgba(56, 189, 248, .55);
@@ -1407,7 +1442,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
 .sy-dp-fabric-ring {
   position: absolute; inset: -3px; border-radius: 19px;
   border: 1px solid var(--sy-accent-2); opacity: 0;
-  transition: opacity .18s ease;
+  transition: opacity var(--trans);
 }
 /* One acknowledgement per arrival. Opacity only — nothing resizes. */
 .sy-dp-fabric-hit .sy-dp-fabric-ring { opacity: .85; }
@@ -1419,7 +1454,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   text-transform: uppercase; color: rgba(233, 238, 251, .72);
   padding: 4px 10px; border-radius: 7px; border: 1px solid rgba(125, 211, 252, .32);
   background: rgba(8, 16, 34, .55);
-  transition: color .2s ease, border-color .2s ease, box-shadow .3s ease;
+  transition: color var(--trans), border-color var(--trans), box-shadow var(--trans);
 }
 
 /* The stage the packets live on. Over the board, hit-testing nothing, so a
@@ -1521,7 +1556,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   width: 100%; font: inherit; text-align: start; cursor: pointer;
   border: 1px solid transparent; border-radius: 7px; padding: 5px 4px;
   color: var(--sy-tx-2); background: transparent;
-  transition: border-color .15s ease, background-color .15s ease;
+  transition: border-color var(--trans), background-color var(--trans);
 }
 .sy-dp-tr:hover { border-color: rgba(125, 211, 252, .35); background: rgba(56, 189, 248, .07); }
 .sy-dp-tr-unknown { border-style: dashed; border-color: rgba(251, 191, 36, .3); }
@@ -1563,7 +1598,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   font: inherit; font-size: 9.5px; font-weight: 800; cursor: pointer;
   color: var(--sy-tx-3); background: rgba(255, 255, 255, .035);
   border: 1px solid var(--sy-line); border-radius: 7px; padding: 3px 8px;
-  transition: color .15s ease, border-color .15s ease;
+  transition: color var(--trans), border-color var(--trans);
 }
 .sy-dp-mini:first-of-type { margin-inline-start: auto; }
 .sy-dp-mini .sy-dp-i { font-size: 12px; }
@@ -1607,7 +1642,7 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   font: inherit; font-size: 8.5px; font-weight: 800; letter-spacing: .04em; cursor: pointer;
   color: var(--sy-tx-3); background: rgba(255, 255, 255, .035);
   border: 1px solid var(--sy-line); border-radius: 6px; padding: 2px 7px;
-  transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+  transition: color var(--trans), border-color var(--trans), background-color var(--trans);
 }
 .sy-dp-chip:hover { color: var(--sy-tx); border-color: var(--sy-line-2); }
 .sy-dp-chip-on { color: var(--sy-bg); background: var(--sy-accent-2); border-color: transparent; }
@@ -1633,14 +1668,14 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
   display: flex; position: fixed; inset: 0; z-index: 4000;
   align-items: center; justify-content: center; padding: 20px;
   background: rgba(3, 6, 14, .66);
-  animation: dp-fade .16s ease both;
+  animation: dp-fade var(--trans) both;
 }
 @keyframes dp-fade { from { opacity: 0; } to { opacity: 1; } }
 .sy-dp-i-card {
   width: min(520px, 100%); max-height: min(78vh, 680px); display: flex; flex-direction: column;
   border-radius: var(--sy-radius); border: 1px solid var(--sy-line-2);
   background: #0d1424; color: var(--sy-tx);
-  animation: dp-rise .18s cubic-bezier(.4,0,.2,1) both;
+  animation: dp-rise var(--trans) both;
 }
 .sy-dp-i-card--wide { width: min(680px, 100%); }
 @keyframes dp-rise { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }

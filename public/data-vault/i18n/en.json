@@ -289,5 +289,22 @@
   "Registered Data Fabric sources": "Registered Data Fabric sources",
   "Access": "Access",
   "Durable Outbox": "Durable Outbox",
-  "Writer": "Writer"
+  "Writer": "Writer",
+  "3D is not available on this device; the cards show the same sources.": "3D is not available on this device; the cards show the same sources.",
+  "Cards": "Cards",
+  "Core": "Core",
+  "Counted by the database from the historical store; nothing here is estimated": "Counted by the database from the historical store; nothing here is estimated",
+  "Height: historical events recorded, on a logarithmic scale. Colour: whether the source recorded anything today. Each plot is a registry category.": "Height: historical events recorded, on a logarithmic scale. Colour: whether the source recorded anything today. Each plot is a registry category.",
+  "How the sources are drawn": "How the sources are drawn",
+  "In 3D": "In 3D",
+  "Intelligence": "Intelligence",
+  "No source selected": "No source selected",
+  "Operations": "Operations",
+  "Platform": "Platform",
+  "Recorded before today": "Recorded before today",
+  "Recorded today": "Recorded today",
+  "Select a tower to read what that source has recorded.": "Select a tower to read what that source has recorded.",
+  "The registered sources in 3D: each registry category a plot, each source a tower. Drag to orbit, scroll to zoom, select a tower to read its figures.": "The registered sources in 3D: each registry category a plot, each source a tower. Drag to orbit, scroll to zoom, select a tower to read its figures.",
+  "Uncategorised": "Uncategorised",
+  "What a tower’s colour means": "What a tower’s colour means"
 }

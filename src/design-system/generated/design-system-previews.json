@@ -465,7 +465,7 @@
    "symbol": "_lgFloat",
    "source": {
     "js": {"file":"public/app.js","symbol":"_lgFloat","sha256":"4e01b049f1c77bb8bf2586a1af663d4261180d7f99439e55241e3c1e957f6259","bytes":637},
-    "css": [{"file":"public/app.css","rules":18,"sha256":"0382a19fe72568ed33806adf02123708c0f157c23d11b164a1d253505c3d7f84","bytes":2353}]
+    "css": [{"file":"public/app.css","rules":18,"sha256":"4e3a7f0e281e323d4f3a0dc3bd40abca97a599d5db16264c9bb61e2fe2519c0c","bytes":2336}]
    },
    "mediaQueries": [],
    "variants": [

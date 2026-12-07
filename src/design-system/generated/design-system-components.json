@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "5feb34492370bd1e62a4b1b3612e43215e89d141a9eab8c1824bfdb41fe9bd48",
+   "sha256": "24a796f987303f9ab9b2adbc43870c72beafd72a4583e95e482930dd0b437dc0",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1111,7 +1111,7 @@
    "depth": "full",
    "source": {
     "js": {"file":"public/app.js","symbol":"_lgFloat","sha256":"4e01b049f1c77bb8bf2586a1af663d4261180d7f99439e55241e3c1e957f6259","bytes":637},
-    "css": [{"file":"public/app.css","rules":18,"sha256":"0382a19fe72568ed33806adf02123708c0f157c23d11b164a1d253505c3d7f84","bytes":2353}],
+    "css": [{"file":"public/app.css","rules":18,"sha256":"4e3a7f0e281e323d4f3a0dc3bd40abca97a599d5db16264c9bb61e2fe2519c0c","bytes":2336}],
     "presence": []
    },
    "styling": {
@@ -1120,8 +1120,8 @@
     "rules": 18,
     "states": [":hover"],
     "mediaQueries": [],
-    "customProperties": ["--lg-bd","--tx-1","--tx-2"],
-    "customPropertiesTotal": 3,
+    "customProperties": ["--lg-bd","--trans","--tx-1","--tx-2"],
+    "customPropertiesTotal": 4,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": false
@@ -1300,13 +1300,13 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":17,"sha256":"e09c90d65dae643ca3b946873b207d6cb7e08a2561898c52d9cd57ede2aef916","bytes":2842}],
+    "css": [{"file":"public/app.css","rules":18,"sha256":"71457420ce5fbedabe711d1d3e956bc82750f8c4cc8e862b96eb53aff22fb41d","bytes":2931}],
     "presence": []
    },
    "styling": {
-    "selectors": [".modal",".modal-bg",".modal-bg.open",".modal-bg.open, .modal-bg.open .modal, .modal-bg.open *",".modal-body",".modal-body > div",".modal-close",".modal-close:hover",".modal-hdr",".modal-title","body.fos-neural-theme .card, body.fos-neural-theme .modal","body.fos-neural-theme .card, body.fos-neural-theme .modal, body.fos-neural-theme .fos-holo-card, body.fos-neural-theme [class*=\"-card\"]","body:has(.modal-bg.open) .card, body:has(.modal-bg.open) .pc, body:has(.modal-bg.open) .player-card, body:has(.modal-bg.open) .q-card, body:has(.modal-bg.open) .quantum-card","body:has(.modal-bg.open) .page, body:has(.modal-bg.open) #pages-container, body:has(.modal-bg.open) .content","body:has(.sq-plm.is-open)::before, body:has(.sq-plm.is-open)::after, body:has(.tf-modal)::before, body:has(.tf-modal)::after, body:has(.modal-bg.open)::before, body:has(.modal-bg.open)::after, body:has(.pa-scrim)::before, body:has(.pa-scrim)::after"],
-    "selectorsTotal": 15,
-    "rules": 17,
+    "selectors": [".modal",".modal-bg",".modal-bg.open",".modal-bg.open, .modal-bg.open .modal, .modal-bg.open *",".modal-body",".modal-body > div",".modal-close",".modal-close:hover",".modal-hdr",".modal-title","body.fos-neural-theme .card, body.fos-neural-theme .modal","body.fos-neural-theme .card, body.fos-neural-theme .modal, body.fos-neural-theme .fos-holo-card, body.fos-neural-theme [class*=\"-card\"]","body.fos-neural-theme .modal","body:has(.modal-bg.open) .card, body:has(.modal-bg.open) .pc, body:has(.modal-bg.open) .player-card, body:has(.modal-bg.open) .q-card, body:has(.modal-bg.open) .quantum-card","body:has(.modal-bg.open) .page, body:has(.modal-bg.open) #pages-container, body:has(.modal-bg.open) .content","body:has(.sq-plm.is-open)::before, body:has(.sq-plm.is-open)::after, body:has(.tf-modal)::before, body:has(.tf-modal)::after, body:has(.modal-bg.open)::before, body:has(.modal-bg.open)::after, body:has(.pa-scrim)::before, body:has(.pa-scrim)::after"],
+    "selectorsTotal": 16,
+    "rules": 18,
     "states": [".open",":hover"],
     "mediaQueries": ["@media (max-width: 768px)"],
     "customProperties": ["--bd","--bd-2","--bg-surface","--card","--fos-glass-bd","--radius-xl","--red","--red-bg","--trans","--tx"],
@@ -1418,7 +1418,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":6,"sha256":"4ba469bce9da1fb4e39a1d31300118d94cefc3e7fddf79f6313b4d0abc1e6a06","bytes":526}],
+    "css": [{"file":"public/app.css","rules":6,"sha256":"980704fd9ac64fe606fd5f737390b8f63d440522e26e26d663c0e194029155e7","bytes":529}],
     "presence": []
    },
    "styling": {
@@ -1427,8 +1427,8 @@
     "rules": 6,
     "states": [],
     "mediaQueries": [],
-    "customProperties": ["--radius","--shadow-lg"],
-    "customPropertiesTotal": 2,
+    "customProperties": ["--radius","--shadow-lg","--trans"],
+    "customPropertiesTotal": 3,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": false
@@ -1562,7 +1562,8 @@
    },
    "referencedIn": [
     "public/algorithms/algorithms.js",
-    "public/design-system/design-system.js"
+    "public/design-system/design-system.js",
+    "public/system/system.js"
    ],
    "sections": {
     "overview": "RECORDED",
@@ -1841,7 +1842,8 @@
     "public/data-vault/data-vault.js",
     "public/design-system/components.js",
     "public/design-system/design-system.js",
-    "public/design-system/explorer.js"
+    "public/design-system/explorer.js",
+    "public/system/system.js"
    ],
    "sections": {
     "overview": "RECORDED",
@@ -2045,7 +2047,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":8,"sha256":"548d83fc71b912f5f23aebb97c2b66abbe8d90f4bae3db118d7e83bd8bf824bc","bytes":1088}],
+    "css": [{"file":"public/app.css","rules":8,"sha256":"2d26e2d4dfcc2cad8014ae36e79ba844bbdee0519066f6e7b742afcec042fe3b","bytes":1033}],
     "presence": []
    },
    "styling": {
@@ -2053,9 +2055,9 @@
     "selectorsTotal": 6,
     "rules": 8,
     "states": [".active"],
-    "mediaQueries": ["@media (prefers-reduced-motion: reduce)"],
-    "customProperties": [],
-    "customPropertiesTotal": 0,
+    "mediaQueries": ["@media (prefers-reduced-motion: no-preference)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--trans"],
+    "customPropertiesTotal": 1,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": true
@@ -2085,7 +2087,7 @@
     "variants": "NONE",
     "stories": "NONE",
     "accessibility": "MEASURED",
-    "dependencies": "NONE"
+    "dependencies": "MEASURED"
    }
   },
   {
