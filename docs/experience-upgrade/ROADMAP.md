@@ -75,7 +75,7 @@ What the reference asks for, and how it is read here:
 | --- | --- | --- | --- |
 | W1 | Shared Tactical 3D Stage | **done** | — |
 | W2 | Squad simulation on the 3D stage (2D/3D switch, presets, fullscreen, scene sync, persistence) | **done** | W1 |
-| W3 | Design System Control governs 3D standards | **partial** | W1, D2 |
+| W3 | Design System Control governs 3D standards | **done** for the standards; the stage's Storybook case pending | W1, D2 |
 | W4 | Shared floating, movable, resizable glass panels with saved layouts | **partial** | — |
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **done** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
@@ -117,12 +117,20 @@ camera presets, reset and fullscreen. The 3D board follows every scene the 2D bo
 2D flies the camera down to the top view and hands back to the 2D board; the choice is kept per browser
 (`fam.sim.board`). With no WebGL the 2D board stays and says why.
 
-### W3 · Design System Control — partial
+### W3 · Design System Control — done (Storybook case pending)
 
 Done: the stage's stylesheet is registered in the Design System graph (`src/design-system/generated/design-system-graph.json`,
 37 stylesheets); its colours come from `app.css`'s official variables; the rendering standards are one table in the
-engine, pinned by `tests/tactical-3d.unit.test.ts`. Pending: surfacing the 3D standards (tiers, budgets) in the Design
-System Control room and registering the stage in `tools/components/registry.json` (needs a Storybook case).
+engine, pinned by `tests/tactical-3d.unit.test.ts`.
+
+Done: **Design Tokens → 3D rendering**, a fourth tab in Design System Control. It loads the engine once (no WebGL needed
+to read it) and draws its table: the three quality tiers (pixel-ratio cap, pitch texture, shadow map, antialiasing, glow,
+stands, figure segments), the adaptive-resolution budget (45 / 58 fps, coarsest scale 1 / 2.5), the tier this device
+gets, and the four views that draw to it. No figure is written into the room; a test proves each listed view really reads
+the standards. Read-only, like the room. Measured in Chromium at 1440 in English and German and 390 in Arabic: values
+equal the engine's table, keyboard focus kept across the load, 0 CSP violations, 0 page errors, no overflow
+(`ds3d-1440en.png`, `ds3d-390ar.png`). Pending: registering the stage in `tools/components/registry.json`, which needs
+a Storybook case.
 
 ### W9 · Visual regression — partial
 
@@ -441,7 +449,7 @@ unchanged, and a browser on the production site mounts the 3D stage with 0 CSP v
 | #186 | W7 (AI Agents Operations Room 3D; district engine framing and look; Vision touch targets) | `1c068dc`, 2026-12-06 | verified (live 20:49 UTC; ten changed files match; CSP header unchanged; production probe: no page error, no CSP violation) |
 | #187 | W7 (Architecture View Phase 1, Owner-only; Familista Vision in 3D) | `d89fb84`, 2026-12-07 | verified (58 changed files match; CSP header unchanged; Architecture View API answers 401 anonymously) |
 | #188 | W7 (Data Vault, Cybersecurity, SYSTEM in 3D), W11, W4, W13 | `d8dbd9b`, 2026-12-07 | see the final report |
-| next | W5 (drill footballer), W7 (Neural Digital Twin standards), W10 (club chrome, Vision languages), W12 (shirt numbers) | — | — |
+| #191 | W3 (3D standards in Design System Control), W5 (drill footballer), W7 (Neural Digital Twin standards), W10 (club chrome, Vision languages), W12 (shirt numbers) | — | — |
 
 The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:
 the next authorised restore drill must confirm it independently.

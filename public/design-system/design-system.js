@@ -37,7 +37,8 @@
 
   var DS = {
     section: 'overview',   // overview | tokens | explorer | components
-    tab: 'tokens',         // tokens | layers | contrast  (inside Design Tokens)
+    tab: 'tokens',         // tokens | layers | contrast | 3d  (inside Design Tokens)
+    std3d: null,           // the 3D rendering standards' script: null | 'loading' | 'failed' (FamTactical3D, loaded once)
     data: null,            // GET /system/design-system
     error: null,
     tk: null,              // GET /system/design-system/tokens
@@ -387,8 +388,10 @@
 
   // ── Design Tokens ─────────────────────────────────────────────────────────
 
+  var TAB_ORDER = ['tokens', 'layers', 'contrast', '3d'];
+  var TAB_LABEL = { tokens: 'Tokens', layers: 'Layers', contrast: 'Contrast', '3d': '3D rendering' };
   function tabsHtml() {
-    var tabs = [['tokens', 'Tokens'], ['layers', 'Layers'], ['contrast', 'Contrast']];
+    var tabs = TAB_ORDER.map(function (k) { return [k, TAB_LABEL[k]]; });
     return '<div class="ds-tabs" role="tablist" aria-label="' + esc(T('Design Tokens views')) + '">'
       + tabs.map(function (t) {
         var on = DS.tab === t[0];
@@ -532,11 +535,84 @@
       + '<div class="ds-note">' + evChip('MEASURED') + ' ' + esc(T('Ratios are computed from the token values; a translucent surface is measured over its context’s canvas.')) + '</div>';
   }
 
+  // ── 3D rendering standards ────────────────────────────────────────────────
+  //
+  // Every Familista 3D view draws to one table of standards, kept in the engine itself
+  // (public/tactical-3d/tactical-3d.js, FamTactical3D.standards) and pinned by tests/tactical-3d.unit.test.ts.
+  // This tab reads that table, never a copy of it: the script is loaded once (it needs no WebGL to be read).
+
+  /** The views that read the standards. tests/tactical-3d.unit.test.ts proves each file really reads them. */
+  var STD_VIEWS = [
+    ['The tactical stage, and every view that mounts it', 'public/tactical-3d/tactical-3d.js'],
+    ['Training drills', 'public/de3d.js'],
+    ['Owner rooms in 3D', 'public/infrastructure-city/city-3d.js'],
+    ['Neural Digital Twin', 'public/neural-twin/neural-twin.js'],
+  ];
+  function standards() { return window.FamTactical3D && window.FamTactical3D.standards ? window.FamTactical3D.standards : null; }
+  function ensureStandards(host) {
+    if (DS.section !== 'tokens' || DS.tab !== '3d' || standards() || DS.std3d) return;
+    DS.std3d = 'loading';
+    var s = document.createElement('script');
+    s.src = '/tactical-3d/tactical-3d.js'; s.async = true;
+    // The repaint that follows replaces the tabs too: a reader who arrived by keyboard keeps their place on the tab.
+    function done(state) {
+      DS.std3d = state;
+      if (DS.section !== 'tokens' || DS.tab !== '3d') return;
+      var onTab = document.activeElement && document.activeElement.id === 'ds-tab-3d';
+      repaintBody(host, true);
+      var t = onTab && host.querySelector('#ds-tab-3d'); if (t) t.focus();
+    }
+    s.onload = function () { done(standards() ? null : 'failed'); };
+    s.onerror = function () { done('failed'); };
+    document.head.appendChild(s);
+  }
+  function yesNo(v) { return v ? esc(T('On')) : esc(T('Off')); }
+  function px(n) { return n ? ltr(num(n) + ' px') : esc(T('Off')); }
+  function renderingTabHtml() {
+    var S3 = standards();
+    if (!S3) {
+      if (DS.std3d === 'failed') return emptyState('The 3D standards could not be read', T('The engine that holds them did not load. Reload the page to try again.'));
+      return skeleton(4, 'row');
+    }
+    var Q = S3.QUALITY, tiers = ['low', 'medium', 'high'].filter(function (k) { return Q[k]; });
+    var coarse = false; try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch (_) { /* no media queries */ }
+    var here = S3.chooseQuality({ cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, coarse: coarse, saveData: !!(navigator.connection && navigator.connection.saveData) });
+    var TIER = { low: 'Low', medium: 'Medium', high: 'High' };
+    var rows = tiers.map(function (k) {
+      var q = Q[k], aa = q.msaa && q.fxaa ? 'MSAA + FXAA' : q.msaa ? 'MSAA' : q.fxaa ? 'FXAA' : null;
+      return '<tr' + (k === here ? ' class="is-here"' : '') + '><th scope="row" class="ds-c-name">' + esc(T(TIER[k])) + (k === here ? ' <span class="ds-tag">' + esc(T('This device')) + '</span>' : '') + '</th>'
+        + '<td class="ds-num" data-l="' + esc(T('Pixel ratio, at most')) + '">' + ltr('× ' + num(q.maxDpr)) + '</td>'
+        + '<td class="ds-num" data-l="' + esc(T('Pitch texture')) + '">' + px(q.tex) + '</td>'
+        + '<td class="ds-num" data-l="' + esc(T('Shadow map')) + '">' + px(q.shadowMap) + '</td>'
+        + '<td data-l="' + esc(T('Antialiasing')) + '">' + (aa ? code(aa) : esc(T('Off'))) + '</td>'
+        + '<td data-l="' + esc(T('Glow')) + '">' + yesNo(q.glow) + '</td>'
+        + '<td data-l="' + esc(T('Stands')) + '">' + yesNo(q.stands) + '</td>'
+        + '<td class="ds-num" data-l="' + esc(T('Figure segments')) + '">' + esc(num(q.segs)) + '</td></tr>';
+    }).join('');
+    return '<div class="ds-note">' + esc(T('Every Familista 3D view draws to one table of standards. It is read here from the engine itself, not from a copy.')) + ' ' + code('FamTactical3D.standards') + '</div>'
+      + '<div class="ds-tablewrap" tabindex="0" role="region" aria-label="' + esc(T('Quality tiers')) + '"><table class="ds-table ds-table--r3d">'
+      + '<caption class="ds-sr">' + esc(T('Quality tiers')) + '</caption>'
+      + '<thead><tr><th scope="col">' + esc(T('Tier')) + '</th><th scope="col" class="ds-num">' + esc(T('Pixel ratio, at most')) + '</th>'
+      + '<th scope="col" class="ds-num">' + esc(T('Pitch texture')) + '</th><th scope="col" class="ds-num">' + esc(T('Shadow map')) + '</th>'
+      + '<th scope="col">' + esc(T('Antialiasing')) + '</th><th scope="col">' + esc(T('Glow')) + '</th><th scope="col">' + esc(T('Stands')) + '</th>'
+      + '<th scope="col" class="ds-num">' + esc(T('Figure segments')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + '<div class="ds-r3d-cols">'
+      + '<div><h3 class="ds-r3d-h">' + esc(T('Adaptive resolution')) + '</h3><div class="ds-kv-list">'
+      + kv('Steps the resolution down below', ltr(num(S3.FPS_LOW) + ' fps'))
+      + kv('Steps it back up above', ltr(num(S3.FPS_HIGH) + ' fps'))
+      + kv('Coarsest render scale', ltr('1 / ' + num(S3.SCALE_MAX)))
+      + kv('Tier chosen for this device', esc(T(TIER[here] || here)))
+      + '</div><div class="ds-note">' + esc(T('The tier comes from the device: its cores, its memory, a touch screen and a data-saver setting. Reduced motion keeps every figure standing in every tier.')) + '</div></div>'
+      + '<div><h3 class="ds-r3d-h">' + esc(T('Views that draw to these standards')) + '</h3><div class="ds-kv-list">'
+      + STD_VIEWS.map(function (v) { return kv(v[0], code(v[1])); }).join('')
+      + '</div></div></div>';
+  }
+
   function tokensHtml() {
     if (DS.tkError && !DS.tk) return panel('', emptyState('The tokens could not be read', DS.tkError));
     if (!DS.tk) return panel('', skeleton(8, 'row'));
     if (DS.tk.state === 'NOT_GENERATED') return panel('', notGenerated(DS.tk.reason));
-    var inner = DS.tab === 'layers' ? layersTabHtml() : DS.tab === 'contrast' ? contrastTabHtml() : tokensTabHtml();
+    var inner = DS.tab === 'layers' ? layersTabHtml() : DS.tab === 'contrast' ? contrastTabHtml() : DS.tab === '3d' ? renderingTabHtml() : tokensTabHtml();
     return tabsHtml() + '<div class="ds-tabpanel" id="ds-tabpanel" role="tabpanel" aria-labelledby="ds-tab-' + DS.tab + '">' + panel('', inner) + '</div>';
   }
 
@@ -774,6 +850,7 @@
     if (DS.section === 'tokens' && !DS.tk && !DS.tkLoading) {
       loadTokens().then(function () { if (DS.section === 'tokens') repaintBody(host, true); });
     }
+    ensureStandards(host);
   }
   function go(host, section) {
     if (LAZY[section] && DS.section === section) return;
@@ -837,7 +914,7 @@
       if (nav) { go(host, nav.getAttribute('data-ds-nav')); return; }
 
       var tab = t.closest('[data-ds-tab]');
-      if (tab) { DS.tab = tab.getAttribute('data-ds-tab'); repaintBody(host, false); var again2 = host.querySelector('#ds-tab-' + DS.tab); if (again2) again2.focus(); return; }
+      if (tab) { DS.tab = tab.getAttribute('data-ds-tab'); repaintBody(host, false); ensureStandards(host); var again2 = host.querySelector('#ds-tab-' + DS.tab); if (again2) again2.focus(); return; }
 
       var cf = t.closest('[data-ds-cf]');
       if (cf) {
@@ -870,7 +947,7 @@
       // Arrow keys move between the tabs of a tablist and activate the one they land on.
       var tab = ev.target && ev.target.closest ? ev.target.closest('[data-ds-tab]') : null;
       if (tab && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft' || ev.key === 'Home' || ev.key === 'End')) {
-        var order = ['tokens', 'layers', 'contrast'];
+        var order = TAB_ORDER;
         var at = order.indexOf(DS.tab);
         var rtl = DS_DIR === 'rtl';
         var step = ev.key === 'ArrowRight' ? (rtl ? -1 : 1) : ev.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
@@ -878,6 +955,7 @@
         ev.preventDefault();
         DS.tab = order[next];
         repaintBody(host, false);
+        ensureStandards(host);
         var f = host.querySelector('#ds-tab-' + DS.tab);
         if (f) f.focus();
       }

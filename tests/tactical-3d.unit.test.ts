@@ -318,3 +318,38 @@ describe('the Neural Digital Twin draws on the same rendering standards (W7)', (
     expect(NT).toMatch(/if \(document\.hidden \|\| gl\.lost \|\|/);
   });
 });
+
+describe('Design System Control shows the 3D standards it does not own (W3)', () => {
+  const DSJ = fs.readFileSync(path.join(__dirname, '..', 'public', 'design-system', 'design-system.js'), 'utf8');
+  const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  it('reads the engine\'s own table, never a copy of its numbers', () => {
+    expect(DSJ).toContain("function standards() { return window.FamTactical3D && window.FamTactical3D.standards ? window.FamTactical3D.standards : null; }");
+    expect(DSJ).toContain("s.src = '/tactical-3d/tactical-3d.js';");
+    const tab = DSJ.slice(DSJ.indexOf('function renderingTabHtml('), DSJ.indexOf('function tokensHtml('));
+    expect(tab).toMatch(/var Q = S3\.QUALITY/);
+    expect(tab).toContain('S3.FPS_LOW'); expect(tab).toContain('S3.FPS_HIGH'); expect(tab).toContain('S3.SCALE_MAX');
+    // no tier figure is written into the room: every number on the tab comes from the table
+    expect(tab).not.toMatch(/\b(1024|1536|2048|45|58|2\.5)\b/);
+    expect(tab).toContain("emptyState('The 3D standards could not be read'");
+  });
+  it('is a fourth tab of Design Tokens, reachable by the arrow keys like the others', () => {
+    expect(DSJ).toContain("var TAB_ORDER = ['tokens', 'layers', 'contrast', '3d'];");
+    expect(DSJ).toContain('var order = TAB_ORDER;');
+  });
+  it('lists only views that really draw to the standards', () => {
+    const list = DSJ.slice(DSJ.indexOf('var STD_VIEWS = ['), DSJ.indexOf('];', DSJ.indexOf('var STD_VIEWS = [')));
+    const files = [...list.matchAll(/'(public\/[^']+\.js)'/g)].map((m) => m[1]);
+    expect(files.length).toBe(4);
+    for (const f of files) {
+      const src = read(f);
+      const reads = /FamTactical3D(?:\.standards|\.mount\()|chooseQuality\(\{ cores: navigator\.hardwareConcurrency/.test(src);
+      expect(`${f}: ${reads}`).toBe(`${f}: true`);
+    }
+  });
+  it('is in the room\'s catalogue in every official language', () => {
+    for (const c of ['en', 'de', 'ar', 'es', 'fr']) {
+      const d = JSON.parse(read(`public/design-system/i18n/${c}.json`));
+      for (const k of ['3D rendering', 'Quality tiers', 'Adaptive resolution', 'Views that draw to these standards', 'The 3D standards could not be read']) expect(typeof d[k]).toBe('string');
+    }
+  });
+});
