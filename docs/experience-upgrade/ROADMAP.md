@@ -320,7 +320,7 @@ figure.
 
 ### W13 · Page transitions — partial
 
-Done: **one duration for every entrance.** Pages, modals, toasts, overlays, the shared dialog and every floating panel
+Done: **one duration for every entrance.** Pages, modals, toasts, overlays and every floating panel
 and workspace window (League, Match Centre, People, Transfers, the Training desk, the Squad panels) enter on `--trans`,
 the club stylesheet's one motion variable, which the token legacy map already binds to the canonical
 `semantic.duration.base` (150 ms, standard easing); owner rooms read the canonical `--fam-duration-*` tokens directly.
@@ -330,8 +330,14 @@ reads it is instant for a reader who asked for less motion.
 Fixed: the page fade still played under reduced motion — a stability rule set `animation-name` with `!important`,
 which beat the reduced-motion `animation: none`. Measured in Chromium before the fix (reduced motion): page fade
 150 ms, modal 220 ms, toast 250 ms; after: page none, modal, toast and dialog 0 s; without the preference, all 150 ms.
-Pending: room stylesheets outside the club shell that still carry their own literal durations (each already has its
-own reduced-motion rule).
+Then the room stylesheets: 98 literal entrance and feedback durations in System, Familista Vision, Cybersecurity,
+Source Core, Data Vault, Infrastructure City, the Tactical 3D stage and the product designer now read the same motion.
+The Design Core allows its `--fam-*` names only in its seven consumer rooms (`tools/tokens/scripts/verify.mjs`), so the
+product designer reads `--fam-duration-*` and the others read `--trans`; widening that list is a Design Core decision,
+not a side effect. Ambient loops (shimmer, breathe, spin) keep their periods, as do delays and anything over 400 ms.
+The shared dialog keeps its own 160/180 ms: the admin console and the client app load it too and declare no `--trans`,
+and a fallback inside it is refused by its own test; moving it needs the client app rebuilt, which this environment
+cannot do (its lockfile resolves from a registry the network refuses). Its own reduced-motion rule turns it off.
 
 ## 7 · Acceptance criteria (per module)
 

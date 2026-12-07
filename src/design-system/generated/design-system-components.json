@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "48eda60c2ce8ec49ebf28b9dfd9e6f7a331b338e96ad7a98669e951dec189aa6",
+   "sha256": "24a796f987303f9ab9b2adbc43870c72beafd72a4583e95e482930dd0b437dc0",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1300,13 +1300,13 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":17,"sha256":"5dc980ab5861d5e2c85243bb82526c20891c8b8f4c8443f73760901e3f159c58","bytes":2845}],
+    "css": [{"file":"public/app.css","rules":18,"sha256":"71457420ce5fbedabe711d1d3e956bc82750f8c4cc8e862b96eb53aff22fb41d","bytes":2931}],
     "presence": []
    },
    "styling": {
-    "selectors": [".modal",".modal-bg",".modal-bg.open",".modal-bg.open, .modal-bg.open .modal, .modal-bg.open *",".modal-body",".modal-body > div",".modal-close",".modal-close:hover",".modal-hdr",".modal-title","body.fos-neural-theme .card, body.fos-neural-theme .modal","body.fos-neural-theme .card, body.fos-neural-theme .modal, body.fos-neural-theme .fos-holo-card, body.fos-neural-theme [class*=\"-card\"]","body:has(.modal-bg.open) .card, body:has(.modal-bg.open) .pc, body:has(.modal-bg.open) .player-card, body:has(.modal-bg.open) .q-card, body:has(.modal-bg.open) .quantum-card","body:has(.modal-bg.open) .page, body:has(.modal-bg.open) #pages-container, body:has(.modal-bg.open) .content","body:has(.sq-plm.is-open)::before, body:has(.sq-plm.is-open)::after, body:has(.tf-modal)::before, body:has(.tf-modal)::after, body:has(.modal-bg.open)::before, body:has(.modal-bg.open)::after, body:has(.pa-scrim)::before, body:has(.pa-scrim)::after"],
-    "selectorsTotal": 15,
-    "rules": 17,
+    "selectors": [".modal",".modal-bg",".modal-bg.open",".modal-bg.open, .modal-bg.open .modal, .modal-bg.open *",".modal-body",".modal-body > div",".modal-close",".modal-close:hover",".modal-hdr",".modal-title","body.fos-neural-theme .card, body.fos-neural-theme .modal","body.fos-neural-theme .card, body.fos-neural-theme .modal, body.fos-neural-theme .fos-holo-card, body.fos-neural-theme [class*=\"-card\"]","body.fos-neural-theme .modal","body:has(.modal-bg.open) .card, body:has(.modal-bg.open) .pc, body:has(.modal-bg.open) .player-card, body:has(.modal-bg.open) .q-card, body:has(.modal-bg.open) .quantum-card","body:has(.modal-bg.open) .page, body:has(.modal-bg.open) #pages-container, body:has(.modal-bg.open) .content","body:has(.sq-plm.is-open)::before, body:has(.sq-plm.is-open)::after, body:has(.tf-modal)::before, body:has(.tf-modal)::after, body:has(.modal-bg.open)::before, body:has(.modal-bg.open)::after, body:has(.pa-scrim)::before, body:has(.pa-scrim)::after"],
+    "selectorsTotal": 16,
+    "rules": 18,
     "states": [".open",":hover"],
     "mediaQueries": ["@media (max-width: 768px)"],
     "customProperties": ["--bd","--bd-2","--bg-surface","--card","--fos-glass-bd","--radius-xl","--red","--red-bg","--trans","--tx"],
@@ -1358,7 +1358,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/ui/fam-dialog.css","rules":26,"sha256":"6e8d7ee801bfdb7b2d07c01b51615f2d25a7ab0720a934dceae3447b2b246a3f","bytes":3129}],
+    "css": [{"file":"public/ui/fam-dialog.css","rules":26,"sha256":"c41fa640e7e7b84338db4fd3c2cae56695422bf105eb55a8fa96a6fc251b1c90","bytes":3071}],
     "presence": []
    },
    "styling": {
@@ -1367,8 +1367,8 @@
     "rules": 26,
     "states": [":focus-visible"],
     "mediaQueries": ["@media (max-width: 480px)","@media (prefers-reduced-motion: reduce)"],
-    "customProperties": ["--bd","--bd-2","--bd-3","--bg","--bg-2","--bg-3","--card","--font","--green","--green-700","--radius","--radius-xl","--red","--red-bg","--shadow-lg","--trans","--tx","--tx-2"],
-    "customPropertiesTotal": 18,
+    "customProperties": ["--bd","--bd-2","--bd-3","--bg","--bg-2","--bg-3","--card","--font","--green","--green-700","--radius","--radius-xl","--red","--red-bg","--shadow-lg","--tx","--tx-2"],
+    "customPropertiesTotal": 17,
     "focusVisible": true,
     "rtl": true,
     "reducedMotion": true

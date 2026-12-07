@@ -19,7 +19,7 @@
   position: absolute; inset: 0; z-index: 3;
   border-radius: inherit; overflow: hidden;
   background: var(--bg);
-  animation: t3d-in 0.28s ease-out both;
+  animation: t3d-in var(--trans) both;
 }
 @keyframes t3d-in { from { opacity: 0; } to { opacity: 1; } }
 
@@ -87,7 +87,7 @@
   background: transparent; color: var(--tx-2);
   border: 1px solid transparent; border-radius: calc(var(--radius) - 2px);
   font: 600 11px/1 var(--font); letter-spacing: 0.03em;
-  cursor: pointer; transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer; transition: color var(--trans), background-color var(--trans), border-color var(--trans);
 }
 .t3d-btn:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 6%, transparent); }
 .t3d-btn:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }

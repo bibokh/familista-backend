@@ -614,7 +614,7 @@ body.sc-core-open { overflow: hidden; }
 
 .sc-insp-scrim {
   position: fixed; inset: 0; z-index: 900;
-  background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px); animation: sc-fade .16s ease-out;
+  background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px); animation: sc-fade var(--trans);
 }
 .sc-insp {
   position: fixed; top: 0; inset-inline-end: 0; z-index: 901;
@@ -622,7 +622,7 @@ body.sc-core-open { overflow: hidden; }
   display: flex; flex-direction: column;
   background: linear-gradient(180deg, #0a1120, #070c16);
   border-inline-start: 1px solid var(--sc-line-2); color: var(--sc-tx);
-  animation: sc-slide .18s cubic-bezier(.22, .8, .3, 1);
+  animation: sc-slide var(--trans);
 }
 @keyframes sc-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sc-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }

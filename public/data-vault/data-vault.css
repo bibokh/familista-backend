@@ -579,7 +579,7 @@ body.dv-vault-open { overflow: hidden; }
 .dv-insp-scrim {
   position: fixed; inset: 0; z-index: 900;
   background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px);
-  animation: dv-fade .16s ease-out;
+  animation: dv-fade var(--trans);
 }
 .dv-insp {
   position: fixed; top: 0; inset-inline-end: 0; z-index: 901;
@@ -588,7 +588,7 @@ body.dv-vault-open { overflow: hidden; }
   background: linear-gradient(180deg, #0a1120, #070c16);
   border-inline-start: 1px solid var(--dv-line-2);
   color: var(--dv-tx);
-  animation: dv-slide .18s cubic-bezier(.22, .8, .3, 1);
+  animation: dv-slide var(--trans);
 }
 @keyframes dv-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dv-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }

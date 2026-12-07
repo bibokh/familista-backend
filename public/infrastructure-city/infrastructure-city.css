@@ -624,7 +624,7 @@ button.ic-tr:hover { background: rgba(34, 211, 238, .05); color: var(--ic-tx); }
 
 .ic-insp-scrim {
   position: fixed; inset: 0; z-index: 900;
-  background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px); animation: ic-fade .16s ease-out;
+  background: rgba(3, 6, 12, .55); backdrop-filter: blur(2px); animation: ic-fade var(--trans);
 }
 .ic-insp {
   position: fixed; top: 0; inset-inline-end: 0; z-index: 901;
@@ -632,7 +632,7 @@ button.ic-tr:hover { background: rgba(34, 211, 238, .05); color: var(--ic-tx); }
   display: flex; flex-direction: column;
   background: linear-gradient(180deg, #0a1120, #070c16);
   border-inline-start: 1px solid var(--ic-line-2); color: var(--ic-tx);
-  animation: ic-slide .18s cubic-bezier(.22, .8, .3, 1);
+  animation: ic-slide var(--trans);
 }
 @keyframes ic-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ic-slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: translateX(0); } }
