@@ -76,7 +76,7 @@ What the reference asks for, and how it is read here:
 | W1 | Shared Tactical 3D Stage | **done** | — |
 | W2 | Squad simulation on the 3D stage (2D/3D switch, presets, fullscreen, scene sync, persistence) | **done** | W1 |
 | W3 | Design System Control governs 3D standards | **done** for the standards; the stage's Storybook case pending | W1, D2 |
-| W4 | Shared floating, movable, resizable glass panels with saved layouts | **partial** | — |
+| W4 | Shared floating, movable, resizable glass panels with saved layouts | **done** | — |
 | W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **done** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
 | W7 | Owner environments in 3D, bound to registered entities | **done**: six owner rooms; the Neural Digital Twin's own stage on the shared standards | W1 |
@@ -139,7 +139,7 @@ Squad simulation in English, Arabic and German, desktop and phone, and records a
 baselines that fail on drift (the screenshots are deterministic — adaptive resolution is pinned for them — but no
 image is compared yet).
 
-### W4 · Glass workspace — partial
+### W4 · Glass workspace — done
 
 Done: `public/ui/glass-workspace.js` — one controller for floating glass panels: pointer events with capture (mouse,
 touch, pen), keyboard moving from a focusable header (arrows, Shift for larger steps, Alt + arrows to resize), a corner
@@ -158,8 +158,15 @@ Squad content column: dragged left they used to slide under the sidebar, which p
 screenshot). Formation re-renders enter by the W11 shim: **16–36 → 0** CSP violations per window. Proven on the dev
 app in English and German at 1440 and Arabic at 1440 and 390 (mouse, CDP touch, arrows, Shift, Alt-resize, grip, clamp,
 re-render, outside click, minimise and restore; state equals the drawn rectangle after every step; no page error, no
-overflow), recorded as `w4-cmdwin-1440en-interaction.webm`. Pending translation inside the windows' content: the
-Heatmap's thirds and its summary sentence.
+overflow), recorded as `w4-cmdwin-1440en-interaction.webm`.
+
+Done: **the windows' content in the official languages.** 74 catalogue entries (thirds, zone states and actions, the
+Heatmap's three summary sentences, stats rows, set-piece roles, instructions and role labels) in German, Arabic,
+French and Spanish, and Dutch; the other locales carry them as recorded English placeholders
+(`public/i18n/_pending-translation.json`). Lists and names composed into one line were split so each part is its own
+entry, and club and player names are marked `data-user-content`. ATT, MID and DEF stay as codes, as every two- and
+three-letter capital does in the catalogue. Measured in Chromium (German 1440, Arabic 390): no English left in the
+six windows apart from names and codes; 0 CSP violations, 0 page errors, no overflow. Backlog 4135 → 4102.
 
 Then the **Training desk** windows, the third host. They sit `absolute` inside the desk, so the controller gained a
 third optional hook, `origin(panel)`: it moves panels in viewport space and tells the host the rectangle in the

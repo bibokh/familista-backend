@@ -864,7 +864,9 @@
       "Fusion",
       "Spatial",
       "Diagnostics (\u0000)",
-      "possession"
+      "possession",
+      "Centre",
+      "Box-to-box"
     ],
     "es-ES": [
       "ACTOR",
@@ -898,7 +900,8 @@
       "SUPER ADMIN",
       "URG %d",
       "VIDEO INTELLIGENCE",
-      "Video Intelligence"
+      "Video Intelligence",
+      "Control"
     ],
     "da-DK": [
       "Fusion"

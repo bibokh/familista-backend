@@ -73,7 +73,8 @@ describe('every offered language has a complete catalogue', () => {
   it('en-US differs from en-GB only where usage differs', () => {
     const us = cat('en-US');
     expect(Object.keys(us).length).toBeGreaterThan(0);
-    expect(Object.keys(us).length).toBeLessThan(20);
+    // an overlay of usage differences only (Centre → Center, Defence → Defense), never a copy of the catalogue
+    expect(Object.keys(us).length).toBeLessThan(25);
     expect(us['Training Centre']).toBe('Training Center');
     expect(us['Defence']).toBe('Defense');
   });
