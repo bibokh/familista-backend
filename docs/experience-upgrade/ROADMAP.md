@@ -138,8 +138,20 @@ touch, pen), keyboard moving from a focusable header (arrows, Shift for larger s
 grip (44 × 44 on touch), front on press, never closed by an outside click, each panel's rectangle remembered per browser
 and clamped into the viewport. The Squad simulation's six panels use it (their mouse-only drag is gone). Proven on the
 compiled app: mouse, finger (CDP touch), keys, Alt-resize and grip all act; an outside click leaves the panel open; a
-reload restores the exact rectangle. Pending adopters: the Squad command windows (state in `SQ_FORM.cmdWins`, clamped to
-the workspace — needs an adapter) and the Training desk (has minimise, snap and its own persistence).
+reload restores the exact rectangle.
+
+Done since: the **Squad command windows** (Matchup, Heatmap, Stats, Zones, Set Pieces, Instructions) are its second
+host. The controller gained two optional hooks, `bounds()` and `onChange(panel, rect)`, so a host can keep panels in its
+own box and keep its own state; `fit` is `fitIn` on the viewport, so the simulation is unchanged (pinned). The windows'
+mouse-only drag and native CSS resize are gone: they move by mouse, finger, pen and keyboard, size by the shared grip
+(44 × 44 and 44 px header buttons on touch), and every settled rectangle is written back to `SQ_FORM.cmdWins`, so a
+re-render puts a window exactly where it was left and a minimised one reopens at its size. They now stay inside the
+Squad content column: dragged left they used to slide under the sidebar, which paints above them (seen in the
+screenshot). Formation re-renders enter by the W11 shim: **16–36 → 0** CSP violations per window. Proven on the dev
+app in English and German at 1440 and Arabic at 1440 and 390 (mouse, CDP touch, arrows, Shift, Alt-resize, grip, clamp,
+re-render, outside click, minimise and restore; state equals the drawn rectangle after every step; no page error, no
+overflow), recorded as `w4-cmdwin-1440en-interaction.webm`. Pending adopter: the Training desk (has minimise, snap and
+its own persistence). Pending translation inside the windows' content: the Heatmap's thirds and its summary sentence.
 
 ### W7 · Owner environments — partial
 

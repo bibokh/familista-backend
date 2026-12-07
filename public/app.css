@@ -4769,13 +4769,14 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sqmx-sub::after{ content:''; position:absolute; right:3px; bottom:3px; width:14px; height:14px; pointer-events:none; opacity:.5;
   background:linear-gradient(135deg,transparent 46%,rgba(255,255,255,.85) 46% 58%,transparent 58% 66%,rgba(255,255,255,.85) 66% 78%,transparent 78%); }
 /* ══ Formation command-centre — shared floating glass WINDOWS (one per section, multiple open at once) ══ */
-.sqcw{ position:fixed; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden; resize:both;
+.sqcw{ position:fixed; box-sizing:border-box; display:flex; flex-direction:column; overflow:hidden;   /* sized by the shared glass workspace's grip, not native resize (W4) */
   min-width:320px; min-height:200px; max-width:96vw; max-height:90vh;
   background:linear-gradient(168deg,rgba(18,28,52,.82),rgba(9,14,26,.8));
   -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2);
   border:1px solid rgba(255,255,255,.16); border-radius:16px; box-shadow:0 26px 80px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.04) inset;
   animation:sqccFade var(--trans) both; }   /* opacity-only, like the Simulation panels — NOT sqtcPop (its translate(-50%,-50%) shifted windows off-screen) */
-.sqcw.is-min{ height:auto !important; min-height:0; resize:none; }
+.sqcw.is-min{ height:auto !important; min-height:0; }
+.sqcw.is-min > .glass-resize{ display:none; }
 .sqcw-hd{ flex:0 0 auto; display:flex; align-items:center; gap:8px; padding:10px 12px; cursor:move; user-select:none; border-bottom:1px solid rgba(255,255,255,.09); background:linear-gradient(180deg,rgba(255,255,255,.05),transparent); border-radius:16px 16px 0 0; }
 .sqcw.is-min .sqcw-hd{ border-bottom:none; border-radius:16px; }
 .sqcw-ttl{ flex:1 1 auto; min-width:0; font-size:13.5px; font-weight:800; color:#f1f5f9; letter-spacing:-.2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -4783,8 +4784,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sqcw-btn:hover{ background:rgba(255,255,255,.14); color:#fff; }
 .sqcw-btn--x:hover{ background:rgba(239,68,68,.22); border-color:rgba(239,68,68,.5); color:#fff; }
 .sqcw-bd{ flex:1 1 auto; min-height:0; overflow:hidden; padding:12px 13px; display:flex; flex-direction:column; }   /* content fits the window — no internal scrolling */
-.sqcw-grip{ position:absolute; right:3px; bottom:3px; width:14px; height:14px; pointer-events:none; opacity:.5;
-  background:linear-gradient(135deg,transparent 46%,rgba(255,255,255,.85) 46% 58%,transparent 58% 66%,rgba(255,255,255,.85) 66% 78%,transparent 78%); }
+@media (pointer: coarse){ .sqcw-btn{ min-width:44px; min-height:44px; } }   /* P35: header controls are touch-sized */
 /* per-category accent (distinctive colour per section) + premium accent strip / title dot */
 .sqcw--matchup{ --acc:#f4b740; } .sqcw--heatmap{ --acc:#4ade80; } .sqcw--stats{ --acc:#60a5fa; }
 .sqcw--zones{ --acc:#a78bfa; } .sqcw--setpieces{ --acc:#fb7185; } .sqcw--instructions{ --acc:#38bdf8; }

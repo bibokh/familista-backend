@@ -7651,7 +7651,8 @@ function _sqRenderFormationBody() {
   var act = document.querySelector('.page.active');
   if (act && act.querySelector('.at-formation-cmd') && typeof renderAcademyTeamPage === 'function') { _sqSimStop(); renderAcademyTeamPage(); return; }
   var b = (act && act.querySelector('#sqfp-body')) || document.getElementById('sqfp-body');
-  if (b) { b.innerHTML = _sqFormationBody(null); if (SQ_FORM.cmdSim) _sqSimBoot(); else _sqSimStop(); }
+  // re-renders enter by the same W11 shim as the first paint did, so the tool windows' content logs no CSP violation
+  if (b) { b.innerHTML = _famInlineToData(_sqFormationBody(null)); if (SQ_FORM.cmdSim) _sqSimBoot(); else _sqSimStop(); }
 }
 
 // ══════════ Squad · Tactics — coach configuration center (config only, no AI) ══════════
@@ -10345,7 +10346,7 @@ function _sqCmdOverlayHtml(tab, my, op) {
 // windows stay open at once; each is draggable, resizable, minimizable, closable and
 // brought-to-front on click. One source of truth (SQ_FORM.cmdWins); reuses existing
 // section content + the proven multi-panel pattern. Overview is the background (no window).
-var _SQ_CMD_WZ = 60, _SQ_CMD_WBOUND = false, _sqCmdWDrag = null;
+var _SQ_CMD_WZ = 60, _SQ_CMD_WBOUND = false;
 var _SQ_CMD_WINMETA = {
   matchup: { title: 'Matchup', w: 1060, h: 494 }, heatmap: { title: 'Heatmap', w: 700, h: 412 },
   stats: { title: 'Stats', w: 720, h: 430 }, zones: { title: 'Zones', w: 660, h: 374 },
@@ -10372,12 +10373,14 @@ function _sqCmdSectionContent(key, my, op, ctx) {
 function _sqCmdWindowHtml(key, my, op, ctx) {
   var w = SQ_FORM.cmdWins[key]; if (!w) return '';
   var meta = _SQ_CMD_WINMETA[key] || { title: key, w: 560, h: 440 };
+  // geometry as a data-fs declaration (the CSP refuses style attributes, W11); the header and the grip arrive in the
+  // shared glass workspace's form, so a window is movable by keyboard and finger from its first paint (W4)
   var st = 'left:' + Math.round(w.x) + 'px;top:' + Math.round(w.y) + 'px;width:' + Math.round(w.w) + 'px;' + (w.min ? '' : 'height:' + Math.round(w.h) + 'px;') + 'z-index:' + w.z + ';';
-  return '<div class="sqcw sqcw--' + key + (w.min ? ' is-min' : '') + '" data-cmdwin="' + key + '" style="' + st + '">'
-    + '<div class="sqcw-hd" data-cwdrag="1"><span class="sqcw-ttl">' + meta.title + '</span>'
+  return '<div class="sqcw sqcw--' + key + (w.min ? ' is-min' : '') + '" data-cmdwin="' + key + '" data-fs="' + st + '">'
+    + '<div class="sqcw-hd glass-handle" data-cwdrag="1" tabindex="0" title="Drag or use the arrow keys to move"><span class="sqcw-ttl">' + meta.title + '</span>'
     +   '<button class="sqcw-btn" data-action="sqCmdWinMin" data-win="' + key + '" type="button" aria-label="' + (w.min ? 'Restore' : 'Minimize') + '">' + (w.min ? '&#9633;' : '&#8211;') + '</button>'
     +   '<button class="sqcw-btn sqcw-btn--x" data-action="sqCmdWinClose" data-win="' + key + '" type="button" aria-label="Close">&#10005;</button></div>'
-    + (w.min ? '' : '<div class="sqcw-bd">' + _sqCmdSectionContent(key, my, op, ctx) + '</div><span class="sqcw-grip" aria-hidden="true"></span>')
+    + (w.min ? '' : '<div class="sqcw-bd">' + _sqCmdSectionContent(key, my, op, ctx) + '</div><span class="glass-resize" data-glass-resize aria-hidden="true"></span>')
     + '</div>';
 }
 // Visible application workspace = the area BELOW the top nav/section tabs and inside the viewport.
@@ -10387,8 +10390,15 @@ function _sqCmdWorkspace() {
   var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
   var top = 100;
   try { var nav = document.querySelector('.sqtc-nav') || document.querySelector('#sqfp-body') || document.querySelector('.sq-sub-header'); if (nav) { var r = nav.getBoundingClientRect(); if (r.bottom) top = Math.max(top, Math.round(r.bottom + 8)); } } catch (e) {}
-  var m = 12;
-  return { top: top, left: m, right: vw - m, bottom: vh - m, w: (vw - m) - m, h: (vh - m) - top };
+  var m = 12, left = m, right = vw - m;
+  // and across, the Squad content's own column: a window dragged left must stop at the content, not slide under the
+  // sidebar, which paints above it (W4). Without the host (the Academy's command centre) the viewport is the box.
+  try {
+    var act = document.querySelector('.page.active'), host = (act && act.querySelector('#sqfp-body')) || document.getElementById('sqfp-body');
+    var hr = host && host.getBoundingClientRect();
+    if (hr && hr.width >= 320) { left = Math.max(left, Math.round(hr.left)); right = Math.min(right, Math.round(hr.right)); }
+  } catch (e) {}
+  return { top: top, left: left, right: right, bottom: vh - m, w: right - left, h: (vh - m) - top };
 }
 function _sqCmdClamp(x, y, w, h, b) {
   b = b || _sqCmdWorkspace();
@@ -10418,37 +10428,19 @@ function sqCmdWin(key) {
 function sqCmdWinClose(key) { if (key && SQ_FORM.cmdWins && SQ_FORM.cmdWins[key]) { delete SQ_FORM.cmdWins[key]; _sqRenderFormationBody(); } }
 function sqCmdWinMin(key) { if (key && SQ_FORM.cmdWins && SQ_FORM.cmdWins[key]) { SQ_FORM.cmdWins[key].min = !SQ_FORM.cmdWins[key].min; _sqRenderFormationBody(); } }
 function _sqCmdWinFront(key) { if (SQ_FORM.cmdWins && SQ_FORM.cmdWins[key]) SQ_FORM.cmdWins[key].z = (++_SQ_CMD_WZ); }
-// drag by header + bring-to-front + sync pos/size (drag AND native CSS resize) + viewport clamp — bound once
+// The shared glass workspace (public/ui/glass-workspace.js, W4) moves and sizes the windows: mouse, finger, pen and
+// keyboard, a 44 px grip on touch, front on press, kept inside the workspace below the Squad nav. SQ_FORM.cmdWins stays
+// the one source of truth: each settled rectangle is written back, so a re-render puts a window where it was left.
 function _sqCmdWinBind() {
-  if (_SQ_CMD_WBOUND || typeof document === 'undefined' || !document.addEventListener) return;
+  if (_SQ_CMD_WBOUND || typeof document === 'undefined' || !window.FamGlassWorkspace) return;
   _SQ_CMD_WBOUND = true;
-  document.addEventListener('mousedown', function (e) {
-    var t = e.target; if (!t || !t.closest) return;
-    var win = t.closest('.sqcw'); if (!win) return;
-    var wk = win.getAttribute('data-cmdwin'); _sqCmdWinFront(wk); if (SQ_FORM.cmdWins && SQ_FORM.cmdWins[wk]) win.style.zIndex = SQ_FORM.cmdWins[wk].z;
-    if (t.closest('button')) return;
-    var h = t.closest('[data-cwdrag]'); if (!h) return;
-    var r = win.getBoundingClientRect();
-    _sqCmdWDrag = { win: win, key: wk, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    e.preventDefault();
-  });
-  document.addEventListener('mousemove', function (e) {
-    if (!_sqCmdWDrag) return;
-    var win = _sqCmdWDrag.win, b = _sqCmdWorkspace(), w = win.offsetWidth;
-    var x = Math.max(b.left, Math.min(e.clientX - _sqCmdWDrag.dx, b.right - Math.min(w, b.w)));
-    var y = Math.max(b.top, Math.min(e.clientY - _sqCmdWDrag.dy, b.bottom - 44));   // keep the header inside the workspace
-    win.style.left = x + 'px'; win.style.top = y + 'px';
-    var p = SQ_FORM.cmdWins && SQ_FORM.cmdWins[_sqCmdWDrag.key]; if (p) { p.x = x; p.y = y; }
-  });
-  document.addEventListener('mouseup', function () {
-    _sqCmdWDrag = null;
-    var b = _sqCmdWorkspace(), els = document.querySelectorAll('.sqcw');
-    for (var i = 0; i < els.length; i++) { var el = els[i], p = SQ_FORM.cmdWins && SQ_FORM.cmdWins[el.getAttribute('data-cmdwin')]; if (p && !p.min) { var r = el.getBoundingClientRect(); p.w = Math.min(el.offsetWidth, b.w); p.h = Math.min(el.offsetHeight, b.h); var c = _sqCmdClamp(r.left, r.top, p.w, p.h, b); p.x = c.x; p.y = c.y; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.width = p.w + 'px'; el.style.height = p.h + 'px'; } }
-  });
-  window.addEventListener('resize', function () {
-    var b = _sqCmdWorkspace(), els = document.querySelectorAll('.sqcw');
-    for (var i = 0; i < els.length; i++) { var el = els[i], p = SQ_FORM.cmdWins && SQ_FORM.cmdWins[el.getAttribute('data-cmdwin')]; if (!p) continue; p.w = Math.min(p.w, b.w); p.h = Math.min(p.h, b.h); var c = _sqCmdClamp(p.x, p.y, p.w, p.h, b); p.x = c.x; p.y = c.y; el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
-  });
+  window.FamGlassWorkspace.bind({ panel: '.sqcw', handle: '[data-cwdrag]', idAttr: 'data-cmdwin', minW: 320, minH: 200,
+    bounds: function () { var b = _sqCmdWorkspace(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; },
+    front: function (p) { var k = p.getAttribute('data-cmdwin'), s = SQ_FORM.cmdWins && SQ_FORM.cmdWins[k]; _sqCmdWinFront(k); if (s) p.style.zIndex = s.z; },
+    onChange: function (p, r) {
+      var s = SQ_FORM.cmdWins && SQ_FORM.cmdWins[p.getAttribute('data-cmdwin')]; if (!s) return;
+      s.x = r.x; s.y = r.y; if (!s.min) { s.w = r.w; s.h = r.h; }     // a minimised window keeps the size it reopens at
+    } });
 }
 function _sqCmdInner(ctx) {
   var C = _sqCtx(ctx);
@@ -10481,6 +10473,7 @@ function _sqCmdInner(ctx) {
   // Simulation glass panels). No ancestor of #sqfp-body sets transform/filter/contain, so a fixed
   // element resolves against the viewport and the centre/clamp maths stays true. Multiple stay open.
   var wins = '';
+  _sqCmdWinBind();                                                   // windows restored from state are live too, not only newly opened ones
   for (var wk in SQ_FORM.cmdWins) { if (wk === 'simulation') continue; wins += _sqCmdWindowHtml(wk, my, op, C); }
   if (wins) _sqCmdWinBind();
   return '<div class="sqtc">' + heads + nav + '<div class="sqtc-content sqtc-content--overview">' + content + '</div>' + wins + '</div>';

@@ -45,3 +45,52 @@ describe('the Squad simulation is its first host', () => {
     expect(APP).not.toMatch(/_sqSimDrag/);
   });
 });
+
+describe('a host can keep panels inside its own workspace and its own state', () => {
+  const B = { left: 12, top: 140, right: 1268, bottom: 788 };
+  it('fitIn keeps a panel inside the box, header below the host nav', () => {
+    expect(GW.fitIn({ x: -50, y: 0, w: 400, h: 300 }, B, 320, 200)).toEqual({ x: 12, y: 140, w: 400, h: 300 });
+    expect(GW.fitIn({ x: 5000, y: 5000, w: 400, h: 300 }, B, 320, 200)).toEqual({ x: 868, y: 750, w: 400, h: 300 });
+    expect(GW.fitIn({ x: 0, y: 0, w: 9000, h: 9000 }, B, 320, 200)).toMatchObject({ w: 1256, h: 648 });
+  });
+  it('fit is fitIn on the viewport with its 6 px margin, so the first host is unchanged', () => {
+    for (const r of [{ x: -9, y: -9, w: 10, h: 10 }, { x: 300, y: 200, w: 500, h: 400 }, { x: 9e3, y: 9e3, w: 9e3, h: 9e3 }])
+      expect(GW.fit(r, V, 280, 180)).toEqual(GW.fitIn(r, { left: 6, top: 6, right: V.w - 6, bottom: V.h - 6 }, 280, 180));
+  });
+  it('tells the host each settled rectangle: after a drag, a key, a viewport resize', () => {
+    expect(SRC).toMatch(/function remember\(p\) \{\s*var r = fitB\(rectOf\(p\)\);\s*if \(o\.onChange\) o\.onChange\(p, r\);/);
+    expect(SRC).toMatch(/apply\(ps\[i\], r\); if \(o\.onChange\) o\.onChange\(ps\[i\], r\);/);
+  });
+});
+
+describe('the Squad command windows are its second host', () => {
+  const bind = APP.slice(APP.indexOf('function _sqCmdWinBind()'), APP.indexOf('\nfunction _sqCmdInner('));
+  const html = APP.slice(APP.indexOf('function _sqCmdWindowHtml('), APP.indexOf('\n}\n', APP.indexOf('function _sqCmdWindowHtml(')));
+  it('bind to it inside the Squad workspace and write each rectangle back to SQ_FORM.cmdWins', () => {
+    expect(bind).toMatch(/window\.FamGlassWorkspace\.bind\(\{ panel: '\.sqcw', handle: '\[data-cwdrag\]', idAttr: 'data-cmdwin'/);
+    expect(bind).toMatch(/bounds: function \(\) \{ var b = _sqCmdWorkspace\(\);/);
+    expect(bind).toMatch(/s\.x = r\.x; s\.y = r\.y; if \(!s\.min\) \{ s\.w = r\.w; s\.h = r\.h; \}/);
+    expect(bind).not.toMatch(/mousedown|mousemove|mouseup/);
+    expect(APP).not.toMatch(/_sqCmdWDrag/);
+  });
+  it('arrive keyboard-ready with the shared grip, and place themselves without a style attribute', () => {
+    expect(html).toContain('class="sqcw-hd glass-handle" data-cwdrag="1" tabindex="0"');
+    expect(html).toContain('<span class="glass-resize" data-glass-resize aria-hidden="true"></span>');
+    expect(html).toContain('" data-fs="\' + st + \'">');
+    expect(html).not.toMatch(/style="/);
+  });
+  it('stay inside the Squad content column, never under the sidebar that paints above them', () => {
+    const ws = APP.slice(APP.indexOf('function _sqCmdWorkspace()'), APP.indexOf('\nfunction _sqCmdClamp('));
+    expect(ws).toMatch(/if \(hr && hr\.width >= 320\) \{ left = Math\.max\(left, Math\.round\(hr\.left\)\); right = Math\.min\(right, Math\.round\(hr\.right\)\); \}/);
+    expect(ws).toMatch(/return \{ top: top, left: left, right: right, bottom: vh - m, w: right - left,/);
+  });
+  it('re-render through the W11 shim, so their content logs no CSP violation', () => {
+    expect(APP).toContain('if (b) { b.innerHTML = _famInlineToData(_sqFormationBody(null));');
+  });
+  it('size with the grip, not native resize, and keep touch-sized header controls', () => {
+    const css = read('public/app.css');
+    expect(css.slice(css.indexOf('.sqcw{'), css.indexOf('}', css.indexOf('.sqcw{')))).not.toMatch(/resize:\s*both/);
+    expect(css).toContain('.sqcw.is-min > .glass-resize{ display:none; }');
+    expect(css).toMatch(/@media \(pointer: coarse\)\{ \.sqcw-btn\{ min-width:44px; min-height:44px; \} \}/);
+  });
+});
