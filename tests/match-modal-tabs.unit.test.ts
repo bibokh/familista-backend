@@ -153,3 +153,11 @@ describe('in the four tabs, what a club or a device wrote is data: escaped, and 
     expect(html.indexOf('mm-dot--warn')).toBeLessThan(html.indexOf('mm-dot--ok'));
   });
 });
+
+describe('a modal is a surface to read, not glass over the page', () => {
+  it('in the neural theme the modal is opaque, after the 94 % glass that cards keep', () => {
+    const glass = CSS.indexOf('body.fos-neural-theme .modal{\n  /* readable glass');
+    const opaque = CSS.indexOf('body.fos-neural-theme .modal{ background: var(--bg-surface, var(--card)) !important; }');
+    expect(glass).toBeGreaterThan(-1); expect(opaque).toBeGreaterThan(glass);
+  });
+});

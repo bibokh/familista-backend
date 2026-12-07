@@ -274,8 +274,9 @@ key held a literal `v1` the runtime slots (re-keyed with two slots); a measured 
 
 Still English in these tabs, because the engine writes it: the predictors' rationale sentences and event kinds in
 the chain of play (`GOAL`). Localising them means the engine emitting a key and parameters, not the screen guessing.
-Seen in the screenshots, outside W11: page text bleeds faintly through the shared modal surface (backdrop blur is
-off for performance by design, the surface is 94% opaque); to be fixed in the shared modal, not per tab.
+Seen in the screenshots and fixed in the shared modal, not per tab: the neural theme drew `.modal` as 94 % glass
+while its backdrop blur is off for performance, so the page's text read through it, sharp. A modal is opaque now;
+cards keep their glass.
 
 ### W12 · Player realism — partial
 
