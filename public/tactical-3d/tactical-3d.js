@@ -285,6 +285,48 @@
     return { make: footballer, shade: shade, rig: rig, vat: vat, born: vatBorn };
   }
 
+  // ── the stadium, for any Babylon scene on the 105 × 68 pitch: tiered stands with a lit rim and four floodlights, kept
+  //    low-poly. The tactical stage and the drill scene draw this one bowl; each skips it on a tier without stands.
+  //    o.accent is the rim's colour, o.glowOn(mesh) lets a glow layer take the rim and lamps. Returns its meshes. ──
+  function stadium(B, scene, o) {
+    o = o || {};
+    var out = [], glowOn = typeof o.glowOn === 'function' ? o.glowOn : function (m) { return m; };
+    function c3(a, k) { k = k || 1; return new B.Color3(a[0] / 255 * k, a[1] / 255 * k, a[2] / 255 * k); }
+    function pbr(name, rgb, rough) { var m = new B.PBRMaterial(name, scene); m.albedoColor = c3(rgb); m.metallic = 0; m.roughness = rough; return m; }
+    function flat(name, rgb, alpha) {
+      var m = new B.StandardMaterial(name, scene); m.disableLighting = true; m.emissiveColor = c3(rgb); m.alpha = alpha == null ? 1 : alpha;
+      m.backFaceCulling = false; return m;
+    }
+    var standMat = pbr('t3dStand', [40, 52, 86], 0.85);
+    var crowd = new B.DynamicTexture('t3dCrowd', { width: 512, height: 128 }, scene, true), cc = crowd.getContext(), cs = 11;
+    function crnd() { cs = (cs * 16807) % 2147483647; return cs / 2147483647; }
+    cc.fillStyle = '#0c1326'; cc.fillRect(0, 0, 512, 128);
+    var tones = ['#2b3a66', '#3a4a7a', '#5b6aa0', '#8a95c0', '#c9cfe6', '#6d5aa8', '#2f6b8f'];
+    for (var dI = 0; dI < 5200; dI++) { cc.fillStyle = tones[(crnd() * tones.length) | 0]; cc.fillRect(crnd() * 512, crnd() * 128, 2, 2); }
+    crowd.update(); crowd.wrapU = crowd.wrapV = B.Texture.WRAP_ADDRESSMODE; crowd.uScale = 6; crowd.vScale = 1;
+    standMat.albedoTexture = crowd; standMat.emissiveTexture = crowd; standMat.emissiveColor = new B.Color3(0.35, 0.38, 0.5);
+    var rimMat = flat('t3dRim', o.accent || [167, 139, 250], 1);
+    [[0, 1, PITCH.L + 30, 'z'], [0, -1, PITCH.L + 30, 'z'], [1, 0, PITCH.W + 30, 'x'], [-1, 0, PITCH.W + 30, 'x']].forEach(function (s) {
+      var len = s[2], alongZ = s[3] === 'x';
+      for (var tier = 0; tier < 3; tier++) {
+        var box = B.MeshBuilder.CreateBox('t3dTier', { width: alongZ ? 6 : len + tier * 12, height: 3 + tier * 3.2, depth: alongZ ? len + tier * 12 : 6 }, scene);
+        var off = (alongZ ? PITCH.L / 2 : PITCH.W / 2) + 9 + tier * 6;
+        box.position.set(s[0] * off, (3 + tier * 3.2) / 2, s[1] * off); box.material = standMat; box.isPickable = false; out.push(box);
+      }
+      var rim = B.MeshBuilder.CreateBox('t3dRimStrip', { width: alongZ ? 0.5 : len + 24, height: 0.35, depth: alongZ ? len + 24 : 0.5 }, scene);
+      var ro = (alongZ ? PITCH.L / 2 : PITCH.W / 2) + 9 + 12 + 3.2;
+      rim.position.set(s[0] * ro, 9.6, s[1] * ro); rim.material = rimMat; rim.isPickable = false; glowOn(rim); out.push(rim);
+    });
+    var lampMat = flat('t3dLamp', [235, 240, 255], 1), poleMat = pbr('t3dPole', [40, 48, 66], 0.6);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) {
+      var pole = B.MeshBuilder.CreateCylinder('t3dPoleM', { height: 30, diameter: 0.7, tessellation: 8 }, scene);
+      pole.position.set(q[0] * (PITCH.L / 2 + 22), 15, q[1] * (PITCH.W / 2 + 22)); pole.material = poleMat; pole.isPickable = false; out.push(pole);
+      var lamp = B.MeshBuilder.CreateBox('t3dLampM', { width: 5, height: 2.2, depth: 0.6 }, scene);
+      lamp.position.set(pole.position.x, 30.5, pole.position.z); lamp.rotation.y = Math.atan2(q[0], q[1]); lamp.material = lampMat; lamp.isPickable = false; glowOn(lamp); out.push(lamp);
+    });
+    return out;
+  }
+
   // ── the stage ─────────────────────────────────────────────────────────────
   function mount(host, opts) {
     opts = opts || {};
@@ -414,36 +456,8 @@
       var nm = flat('t3dNetMat', [230, 236, 245], 0.14); nm.wireframe = true; net.material = nm;
     });
 
-    // stadium: tiered stands with a lit rim, kept low-poly; skipped on the low tier
-    if (Q.stands) {
-      var standMat = pbr('t3dStand', [40, 52, 86], 0.85);
-      var crowd = new B.DynamicTexture('t3dCrowd', { width: 512, height: 128 }, scene, true), cc = crowd.getContext(), cs = 11;
-      function crnd() { cs = (cs * 16807) % 2147483647; return cs / 2147483647; }
-      cc.fillStyle = '#0c1326'; cc.fillRect(0, 0, 512, 128);
-      var tones = ['#2b3a66', '#3a4a7a', '#5b6aa0', '#8a95c0', '#c9cfe6', '#6d5aa8', '#2f6b8f'];
-      for (var dI = 0; dI < 5200; dI++) { cc.fillStyle = tones[(crnd() * tones.length) | 0]; cc.fillRect(crnd() * 512, crnd() * 128, 2, 2); }
-      crowd.update(); crowd.wrapU = crowd.wrapV = B.Texture.WRAP_ADDRESSMODE; crowd.uScale = 6; crowd.vScale = 1;
-      standMat.albedoTexture = crowd; standMat.emissiveTexture = crowd; standMat.emissiveColor = new B.Color3(0.35, 0.38, 0.5);
-      var rimMat = flat('t3dRim', ACCENT, 1);
-      [[0, 1, PITCH.L + 30, 'z'], [0, -1, PITCH.L + 30, 'z'], [1, 0, PITCH.W + 30, 'x'], [-1, 0, PITCH.W + 30, 'x']].forEach(function (s) {
-        var len = s[2], alongZ = s[3] === 'x';
-        for (var tier = 0; tier < 3; tier++) {
-          var box = B.MeshBuilder.CreateBox('t3dTier', { width: alongZ ? 6 : len + tier * 12, height: 3 + tier * 3.2, depth: alongZ ? len + tier * 12 : 6 }, scene);
-          var off = (alongZ ? PITCH.L / 2 : PITCH.W / 2) + 9 + tier * 6;
-          box.position.set(s[0] * off, (3 + tier * 3.2) / 2, s[1] * off); box.material = standMat; box.isPickable = false;
-        }
-        var rim = B.MeshBuilder.CreateBox('t3dRimStrip', { width: alongZ ? 0.5 : len + 24, height: 0.35, depth: alongZ ? len + 24 : 0.5 }, scene);
-        var ro = (alongZ ? PITCH.L / 2 : PITCH.W / 2) + 9 + 12 + 3.2;
-        rim.position.set(s[0] * ro, 9.6, s[1] * ro); rim.material = rimMat; rim.isPickable = false; glowOn(rim);
-      });
-      var lampMat = flat('t3dLamp', [235, 240, 255], 1), poleMat = pbr('t3dPole', [40, 48, 66], 0.6);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) {
-        var pole = B.MeshBuilder.CreateCylinder('t3dPoleM', { height: 30, diameter: 0.7, tessellation: 8 }, scene);
-        pole.position.set(q[0] * (PITCH.L / 2 + 22), 15, q[1] * (PITCH.W / 2 + 22)); pole.material = poleMat; pole.isPickable = false;
-        var lamp = B.MeshBuilder.CreateBox('t3dLampM', { width: 5, height: 2.2, depth: 0.6 }, scene);
-        lamp.position.set(pole.position.x, 30.5, pole.position.z); lamp.rotation.y = Math.atan2(q[0], q[1]); lamp.material = lampMat; lamp.isPickable = false; glowOn(lamp);
-      });
-    }
+    // stadium: the shared bowl (stadium, above); skipped on the low tier
+    if (Q.stands) stadium(B, scene, { accent: ACCENT, glowOn: glowOn });
     if (Q.fxaa) {
       try { pipeline = new B.DefaultRenderingPipeline('t3dPost', false, scene, [cam]); pipeline.fxaaEnabled = true; pipeline.samples = Q.msaa ? 4 : 1;
         pipeline.imageProcessingEnabled = true; pipeline.imageProcessing.contrast = 1.12; pipeline.imageProcessing.exposure = 1.02;
@@ -882,7 +896,9 @@
     /** The rendering standards every Familista 3D view shares (the drill engine reads them too). */
     standards: { QUALITY: QUALITY, nextScale: nextScale, chooseQuality: chooseQuality, FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, SCALE_MAX: SCALE_MAX },
     /** The original footballer for another Babylon scene (the drill engine): { make(name, shirt, shorts, socks), rig, vat, born }. */
-    figures: figures, RUN_RANGE: RUN_RANGE, RUN_FRAMES: RUN_FRAMES, runFor: runFor,
+    figures: figures,
+    /** The stadium bowl for another Babylon scene on the same pitch (the drill engine): stadium(B, scene, { accent, glowOn }). */
+    stadium: stadium, RUN_RANGE: RUN_RANGE, RUN_FRAMES: RUN_FRAMES, runFor: runFor,
     _pure: { toWorld: toWorld, arrowPoints: arrowPoints, chooseQuality: chooseQuality, nextScale: nextScale, fitRadius: fitRadius,
       nearestLinks: nearestLinks, sanitizeBoard: sanitizeBoard, smoother: smoother, hexRgb: hexRgb, ARROW_RGB: ARROW_RGB, ZONE_RGB: ZONE_RGB,
       FPS_LOW: FPS_LOW, FPS_HIGH: FPS_HIGH, RIG: RIG, RUN_FRAMES: RUN_FRAMES, KICK_FRAMES: KICK_FRAMES, RUN_RANGE: RUN_RANGE,

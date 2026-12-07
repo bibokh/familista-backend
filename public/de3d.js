@@ -50,6 +50,7 @@
     var engine = null, scene = null, cam = null, shadow = null, cb = null, playerNodes = [], ballMesh = null;
     var camPos = null, camTgt = null, zonePlane = null, zoneLabel = null, passLine = null, runLine = null, engType = 'webgl';
     var walkH = 1.8, footY = 0;   // the figure is 1.8 m tall in its own metres and faces +z
+    var standMeshes = 0;   // meshes of the shared stadium bowl, 0 on the low tier
     var FIG = null, KIT = {}, RUN = (window.FamTactical3D && window.FamTactical3D.RUN_RANGE) || [1, 24], RUN_N = (window.FamTactical3D && window.FamTactical3D.RUN_FRAMES) || 24, lastT = 0;
 
     function col3(a) { return new B.Color3(a[0] / 255, a[1] / 255, a[2] / 255); }
@@ -175,6 +176,9 @@
         if (!window.FamTactical3D || typeof window.FamTactical3D.figures !== 'function') { fail('the shared footballer is not loaded'); return; }
         var reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         FIG = window.FamTactical3D.figures(B, scene, engine, { segs: q === 'low' ? 10 : 16, reduced: reducedMotion, shadowGen: shadow });
+        // the tactical stage's stadium around the drill, on the tiers the shared standards give stands (not low)
+        var tierQ = (STD && STD.QUALITY[q]) || null;
+        if (tierQ && tierQ.stands && typeof window.FamTactical3D.stadium === 'function') standMeshes = window.FamTactical3D.stadium(B, scene, {}).length;   // rim in the identity violet, not the drill's colour
         (function () {
           try {
             for (var i = 0; i < players.length; i++) playerNodes.push(makePlayer(players[i], i));
@@ -226,7 +230,7 @@
       try { if (disposeRO) disposeRO.disconnect(); } catch (e) {}
       try { if (scene) { scene.dispose(); } } catch (e) {}
       try { if (engine) { engine.stopRenderLoop(); engine.dispose(); } } catch (e) {}
-      scene = null; engine = null; playerNodes = []; FIG = null; KIT = {};
+      scene = null; engine = null; playerNodes = []; FIG = null; KIT = {}; standMeshes = 0;
     }
 
     boot();
@@ -245,7 +249,7 @@
       dispose: dispose,
       info: function () { return { engine: engType, players: playerNodes.length, skeletons: playerNodes.filter(function (p) { return p.root; }).length, anims: FIG && FIG.vat ? playerNodes.length : 0, fps: engine ? Math.round(engine.getFps()) : 0, disposed: disposed }; },
       fps: function () { return engine ? Math.round(engine.getFps()) : 0; },
-      renderState: function () { return { scale: scaleNow, lost: lost, frames: renderedFrames, idle: !playing && performance.now() > activeUntil }; },
+      renderState: function () { return { scale: scaleNow, lost: lost, frames: renderedFrames, idle: !playing && performance.now() > activeUntil, stands: standMeshes }; },
       engineType: function () { return engType; }
     };
   };

@@ -355,3 +355,52 @@ describe('Design System Control shows the 3D standards it does not own (W3)', ()
     }
   });
 });
+
+describe('one stadium for every pitch scene: the stage and the drill draw the same bowl', () => {
+  // A stand-in for the few Babylon calls the bowl makes: it records meshes, glow and the rim colour, nothing else.
+  function fakeBabylon() {
+    const made: any[] = [];
+    const ctx = { fillStyle: '', fillRect() { /* drawn into nothing */ } };
+    const mesh = (name: string) => { const m: any = { name, rotation: {}, position: { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; } } }; made.push(m); return m; };
+    function Color3(this: any, r: number, g: number, b: number) { this.r = r; this.g = g; this.b = b; }
+    function Material(this: any, name: string) { this.name = name; }
+    function DynamicTexture(this: any) { this.getContext = () => ctx; this.update = () => undefined; }
+    const B = { Color3, PBRMaterial: Material, StandardMaterial: Material, DynamicTexture, Texture: { WRAP_ADDRESSMODE: 1 },
+      MeshBuilder: { CreateBox: (n: string) => mesh(n), CreateCylinder: (n: string) => mesh(n) } };
+    return { B, made };
+  }
+
+  it('builds three tiers and a lit rim on each side, and four floodlights, and hands the lit parts to the glow', () => {
+    const { B, made } = fakeBabylon();
+    const glowed: any[] = [];
+    const out = T3D.stadium(B, {}, { accent: [167, 139, 250], glowOn: (m: any) => { glowed.push(m); return m; } });
+    expect(out.length).toBe(4 * 3 + 4 + 4 * 2);
+    expect(out).toEqual(made);
+    expect(glowed.map((m) => m.name).sort()).toEqual([...Array(4).fill('t3dLampM'), ...Array(4).fill('t3dRimStrip')]);
+    for (const m of out) expect(m.isPickable).toBe(false);
+    // every tier stands outside the 105 × 68 pitch: nothing of the bowl is on the field of play
+    for (const m of out.filter((x: any) => x.name === 't3dTier')) expect(Math.abs(m.position.x) > 52.5 || Math.abs(m.position.z) > 34).toBe(true);
+    const rim = out.find((m: any) => m.name === 't3dRimStrip');
+    expect([rim.material.emissiveColor.r, rim.material.emissiveColor.g, rim.material.emissiveColor.b].map((v: number) => Math.round(v * 255))).toEqual([167, 139, 250]);
+  });
+
+  it('works without a glow layer', () => {
+    const { B } = fakeBabylon();
+    expect(T3D.stadium(B, {}, {}).length).toBe(24);
+  });
+
+  it('is the only bowl: the stage mounts it on a tier with stands, and builds no second one inline', () => {
+    expect(ENGINE).toMatch(/if \(Q\.stands\) stadium\(B, scene, \{ accent: ACCENT, glowOn: glowOn \}\);/);
+    expect((ENGINE.match(/CreateBox\('t3dTier'/g) || []).length).toBe(1);
+    expect(T3D.QUALITY.low.stands).toBe(false);
+  });
+
+  it('the drill scene draws it on the tiers the shared standards give stands, and reports how many meshes it drew', () => {
+    const DE = read('public/de3d.js');
+    expect(DE).toMatch(/tierQ && tierQ\.stands && typeof window\.FamTactical3D\.stadium === 'function'/);
+    // the rim keeps the identity violet: a drill's own colour can be red or green, which mean a state, not a place
+    expect(DE).toMatch(/window\.FamTactical3D\.stadium\(B, scene, \{\}\)/);
+    expect(DE).toMatch(/stands: standMeshes \}/);
+    expect(DE).not.toMatch(/CreateBox\('t3dTier'/);
+  });
+});
