@@ -19149,3 +19149,51 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
 .mm-ai-bar{ display:flex; gap:8px; align-items:center; margin-bottom:12px; }
 .mm-ai-pre{ margin:0; padding:12px 14px; max-height:50vh; overflow:auto; border-radius:11px; background:var(--lg-tile); border:1px solid var(--lg-bd-soft); font-family:var(--mono); font-size:12px; color:var(--tx-2); white-space:pre-wrap; overflow-wrap:anywhere; }
 @media (pointer: coarse){ .mm-tac-toggle{ min-height:44px; } }
+/* Live, Fusion, Brain and Predict: a head row, then panels. A state dot or badge carries an alert or availability state
+   (the only green and red here); momentum and possession are ours in amber and theirs in slate. */
+.mm-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.mm-head-t{ margin:0; font-size:13px; font-weight:700; color:var(--tx); }
+.mm-head-s{ margin:2px 0 0; font-size:11px; color:var(--tx-3); }
+.mm-head-r{ display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+.mm-conn{ display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--tx-2); }
+.mm-live-grid{ display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:var(--lg-gap); align-items:start; }
+.mm-stack, .mm-brain{ display:flex; flex-direction:column; gap:var(--lg-gap); min-width:0; }
+.mm-brain{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+.mm-loading, .mm-err{ margin:0; font-size:12px; color:var(--tx-3); }
+.mm-err{ color:#fca5a5; }
+.mm-dot{ flex:0 0 auto; width:8px; height:8px; border-radius:50%; background:var(--blue); }
+.mm-dot--crit{ background:var(--red); } .mm-dot--warn{ background:var(--amber); } .mm-dot--ok{ background:var(--green-l); }
+.mm-badge{ flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; font-size:11px; font-weight:700; color:var(--tx); background:var(--lg-tile-2); border:1.5px solid var(--green-l); font-variant-numeric:tabular-nums; }
+.mm-badge--crit{ border-color:var(--red); } .mm-badge--warn{ border-color:var(--amber); } .mm-badge--info{ border-color:var(--blue); }
+.mm-live-p, .mm-row{ display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--lg-bd-soft); font-size:12px; }
+.mm-live-p:last-child, .mm-row:last-child{ border-bottom:0; }
+.mm-live-who{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; }
+.mm-live-who b{ font-size:13px; font-weight:600; color:var(--tx); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mm-live-who span{ font-size:11px; color:var(--tx-3); }
+.mm-live-v, .mm-row-v{ font-size:11px; color:var(--tx-2); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.mm-row-t{ flex:1 1 auto; min-width:0; color:var(--tx); overflow-wrap:anywhere; }
+.mm-row-s{ font-size:10px; color:var(--tx-3); }
+.mm-row-v--w{ min-width:60px; text-align:end; color:var(--tx-3); }
+.mm-kvs{ display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11px; color:var(--tx-2); }
+.mm-kv b{ color:var(--tx); font-weight:700; }
+.mm-diag{ margin-top:10px; font-size:11px; color:var(--tx-2); }
+.mm-diag summary{ cursor:pointer; color:var(--tx-3); min-height:24px; }
+.mm-diag ul{ margin:6px 0 0; padding-inline-start:18px; }
+.mm-big{ font-size:22px; font-weight:800; color:var(--tx); font-variant-numeric:tabular-nums; }
+.mm-big--us{ color:var(--lg-accent); } .mm-big--them{ color:var(--lg-them); }
+.mm-bar{ height:6px; margin-top:6px; border-radius:3px; overflow:hidden; background:var(--lg-tile-2); display:flex; direction:ltr; }
+.mm-bar--them{ background:var(--lg-them-soft); }
+.mm-bar-f{ display:block; height:100%; background:var(--tx-3); transition:width var(--trans); }
+.mm-bar-f--us{ background:var(--lg-accent); } .mm-bar-f--them{ background:var(--lg-them); }
+.mm-sub{ margin:6px 0 0; font-size:11px; color:var(--tx-2); }
+/* a chain of play is a sequence: it reads left to right in every language, as its arrows do */
+.mm-chain{ display:flex; flex-wrap:wrap; align-items:center; gap:5px; direction:ltr; }
+.mm-chip{ font-size:11px; padding:3px 8px; border-radius:10px; background:var(--lg-tile); border:1px solid var(--lg-bd); color:var(--tx-2); }
+.mm-chain-ar{ color:var(--tx-3); }
+.mm-zones{ display:block; width:100%; max-height:280px; border-radius:8px; background:#14201a; }
+.mm-sev{ font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; color:var(--tx); border:1px solid var(--lg-bd); background:var(--lg-tile); }
+.mm-sev--crit{ border-color:var(--red); background:rgba(239,68,68,.10); }
+.mm-sev--warn{ border-color:var(--amber); background:rgba(245,158,11,.10); }
+.mm-sev--ok{ border-color:var(--green-l); background:rgba(34,197,94,.08); }
+.mm-pred{ margin:0; font-size:13px; color:var(--tx); line-height:1.5; }
+@media (max-width:760px){ .mm-live-grid{ grid-template-columns:minmax(0,1fr); } }

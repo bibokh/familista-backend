@@ -40285,98 +40285,55 @@ function repaintLivePanelsIfVisible() {
 }
 
 // ── Live tab ────────────────────────────────────────────────────────────
+/** A state dot: crit / warn / ok / info — an alert or availability state, the only place green and red appear. */
+function _mmDot(level) { return '<span class="mm-dot mm-dot--' + level + '" aria-hidden="true"></span>'; }
+function _mmNote(text) { return '<p class="mm-none">' + text + '</p>'; }
 function paintLiveTab(c, m) {
   const s = _matchLive.state;
-  const conn = _matchLive.connected ? '🟢 Streaming' : '🔴 Disconnected';
+  const conn = _matchLive.connected ? _mmDot('ok') + '<span>Streaming</span>' : _mmDot('crit') + '<span>Disconnected</span>';
   const lastAge = _matchLive.lastEventAt ? Math.round((Date.now() - _matchLive.lastEventAt) / 1000) + 's ago' : '—';
   const phaseLine = s
-    ? `<b>${escapeHTML(s.phase.phase)}</b> · ${escapeHTML(s.phase.formation || '—')} · possession ${s.phase.possession ?? '—'}%`
+    ? '<b data-user-content>' + escapeHTML(s.phase.phase) + '</b> · <bdi data-user-content>' + escapeHTML(s.phase.formation || '—') + '</bdi> · <span>possession</span> <bdi>' + escapeHTML(String(s.phase.possession ?? '—')) + '%</bdi>'
     : '—';
+  const level = (a) => a === 'CRITICAL' ? 'crit' : a === 'CAUTION' || a === 'WARN' || a === 'STALE' ? 'warn' : a === 'OK' ? 'ok' : 'info';
 
   const players = (s && s.players) ? s.players : [];
   const playersHTML = players.length === 0
-    ? `<div class="empty"><div class="empty-ico">📡</div><div class="empty-ttl">No live player data yet</div><div style="font-size:12px;color:var(--tx-3);margin-top:6px;">Open a device session to start streaming.</div></div>`
-    : players.slice(0, 16).map(p => {
-        const color = p.alert === 'CRITICAL' ? 'var(--red)' : p.alert === 'CAUTION' ? 'var(--amber)' : 'var(--green-l)';
-        const tai = p.tai != null ? p.tai.toFixed(2) : '—';
-        const hr  = p.hr ?? '—';
-        const sp  = p.sprint ? '🏃' : '·';
-        return `<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--bd);">
-          <div style="width:24px;height:24px;border-radius:50%;background:${color};display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600;">${p.number ?? '?'}</div>
-          <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--tx);">${escapeHTML(p.name)}</div><div style="font-size:11px;color:var(--tx-3);">${escapeHTML(p.position || '—')}</div></div>
-          <div style="font-size:11px;color:var(--tx-2);text-align:right;">HR ${hr} · TAI ${tai} ${sp}</div>
-        </div>`;
-      }).join('');
+    ? _lgEmpty('No live player data yet', 'Open a device session to start streaming.')
+    : '<ul class="mm-list">' + players.slice(0, 16).map((p) =>
+      '<li class="mm-live-p"><span class="mm-badge mm-badge--' + (p.alert ? level(p.alert) : 'ok') + '">' + escapeHTML(String(p.number ?? '?')) + '</span>'
+      + '<span class="mm-live-who"><b data-user-content>' + escapeHTML(p.name) + '</b><span data-user-content>' + escapeHTML(p.position || '—') + '</span></span>'
+      + '<span class="mm-live-v">HR ' + escapeHTML(String(p.hr ?? '—')) + ' · TAI ' + (p.tai != null ? p.tai.toFixed(2) : '—') + (p.sprint ? ' 🏃' : '') + '</span></li>').join('') + '</ul>';
 
   const alerts = (s && s.openAlerts) ? s.openAlerts : _matchLive.alerts;
-  const alertsHTML = alerts.length === 0
-    ? '<div style="font-size:12px;color:var(--tx-3);padding:6px 0;">No open alerts.</div>'
-    : alerts.slice(0, 5).map(a => {
-        const sev   = a.severity || 'INFO';
-        const color = sev === 'CRITICAL' ? 'var(--red)' : sev === 'WARN' ? 'var(--amber)' : 'var(--blue)';
-        return `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd);">
-          <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};"></span>
-          <div style="flex:1;font-size:12px;color:var(--tx);">${escapeHTML(a.title || a.kind)}</div>
-          <div style="font-size:10px;color:var(--tx-3);">${sev}</div>
-        </div>`;
-      }).join('');
+  const alertsHTML = alerts.length === 0 ? _mmNote('No open alerts.')
+    : '<ul class="mm-list">' + alerts.slice(0, 5).map((a) => { const sev = a.severity || 'INFO';
+      return '<li class="mm-row">' + _mmDot(level(sev)) + '<span class="mm-row-t" data-user-content>' + escapeHTML(a.title || a.kind) + '</span><span class="mm-row-s">' + escapeHTML(sev) + '</span></li>'; }).join('') + '</ul>';
 
   const devices = (s && s.devices) ? s.devices : [];
-  const devicesHTML = devices.length === 0
-    ? '<div style="font-size:12px;color:var(--tx-3);padding:6px 0;">No device sessions.</div>'
-    : devices.map(d => {
-        const color = d.health === 'OK' ? 'var(--green-l)' : d.health === 'STALE' ? 'var(--amber)' : 'var(--red)';
-        return `<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--bd);">
-          <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${color};"></span>
-          <div style="flex:1;font-size:12px;color:var(--tx);">${escapeHTML(d.deviceModel)}</div>
-          <div style="font-size:11px;color:var(--tx-3);">${d.health}</div>
-        </div>`;
-      }).join('');
+  const devicesHTML = devices.length === 0 ? _mmNote('No device sessions.')
+    : '<ul class="mm-list">' + devices.map((d) => '<li class="mm-row">' + _mmDot(d.health === 'OK' ? 'ok' : d.health === 'STALE' ? 'warn' : 'crit')
+      + '<span class="mm-row-t" data-user-content>' + escapeHTML(d.deviceModel) + '</span><span class="mm-row-s">' + escapeHTML(String(d.health)) + '</span></li>').join('') + '</ul>';
 
   const shape = (s && s.teamShape) ? s.teamShape : {};
-  const shapeHTML = `
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:var(--tx-2);">
-      <div><div style="color:var(--tx-3);font-size:10px;">Centroid</div><div>${shape.centroidX != null ? `${shape.centroidX}, ${shape.centroidY}` : '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Defensive line X</div><div>${shape.defensiveLineX ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Pressing index</div><div>${shape.pressingIndex ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Spread X</div><div>${shape.spreadX ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Spread Y</div><div>${shape.spreadY ?? '—'}</div></div>
-      <div><div style="color:var(--tx-3);font-size:10px;">Players w/ pos</div><div>${players.filter(p => p.x != null).length}</div></div>
-    </div>`;
+  const v = (x) => x == null ? null : escapeHTML(String(x));
+  const shapeHTML = '<div class="lg-metrics mm-metrics">'
+    + _lgMetric('Centroid', shape.centroidX != null ? v(shape.centroidX) + ', ' + v(shape.centroidY) : null)
+    + _lgMetric('Defensive line X', v(shape.defensiveLineX)) + _lgMetric('Pressing index', v(shape.pressingIndex))
+    + _lgMetric('Spread X', v(shape.spreadX)) + _lgMetric('Spread Y', v(shape.spreadY))
+    + _lgMetric('Players w/ pos', String(players.filter((p) => p.x != null).length)) + '</div>';
 
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
-        <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Live Tactical State</div><div style="font-size:11px;color:var(--tx-3);">${phaseLine}</div></div>
-        <div style="text-align:right;"><div style="font-size:11px;color:var(--tx-2);">${conn}</div><div style="font-size:10px;color:var(--tx-3);">last event ${lastAge}</div></div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:14px;">
-        <div class="card" style="padding:10px;">
-          <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">Players</div>
-          ${playersHTML}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div class="card" style="padding:10px;">
-            <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">AI Alerts</div>
-            ${alertsHTML}
-          </div>
-          <div class="card" style="padding:10px;">
-            <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">Team Shape</div>
-            ${shapeHTML}
-          </div>
-          <div class="card" style="padding:10px;">
-            <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">Devices</div>
-            ${devicesHTML}
-          </div>
-        </div>
-      </div>
-    </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + '<div class="mm-head"><div><h3 class="mm-head-t">Live Tactical State</h3><p class="mm-head-s">' + phaseLine + '</p></div>'
+    + '<div class="mm-head-r"><span class="mm-conn">' + conn + '</span><span class="mm-head-s"><span>last event</span> <bdi>' + lastAge + '</bdi></span></div></div>'
+    + '<div class="mm-live-grid">' + _lgPanel('Players', null, playersHTML)
+    + '<div class="mm-stack">' + _lgPanel('AI Alerts', null, alertsHTML) + _lgPanel('Team Shape', null, shapeHTML) + _lgPanel('Devices', null, devicesHTML) + '</div></div>'
+    + '</div>';
 }
 
 // ── Fusion tab ─────────────────────────────────────────────────────────
 async function paintFusionTab(c, m) {
-  c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Loading fusion frame…</div>`;
+  c.innerHTML = '<div class="mm-tab"><p class="mm-loading">Loading fusion frame…</p></div>';
   let frame = _matchLive.fusion;
   try {
     if (!frame) {
@@ -40385,47 +40342,33 @@ async function paintFusionTab(c, m) {
       _matchLive.fusion = frame;
     }
   } catch (e) {
-    c.innerHTML = `<div style="padding:16px;color:var(--red);">Fusion frame unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
+    c.innerHTML = '<div class="mm-tab"><p class="mm-err" role="alert">Fusion frame unavailable: ' + escapeHTML(e && e.userMessage || 'error') + '</p></div>';
     return;
   }
-  if (!frame) {
-    c.innerHTML = `<div class="empty"><div class="empty-ico">🧬</div><div class="empty-ttl">No fusion data</div></div>`;
-    return;
-  }
+  if (!frame) { c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No fusion data', 'Fusion rows appear once device sessions stream packets for this match.') + '</div>'; return; }
 
   const counts = frame.packetCounts || {};
-  const countLine = Object.keys(counts).length === 0
-    ? '<span style="color:var(--tx-3);">No packets ingested</span>'
-    : Object.keys(counts).map(k => `<span style="margin-right:10px;"><b>${escapeHTML(k)}</b>: ${counts[k]}</span>`).join('');
+  const countLine = Object.keys(counts).length === 0 ? _mmNote('No packets ingested')
+    : '<div class="mm-kvs">' + Object.keys(counts).map((k) => '<span class="mm-kv"><b>' + escapeHTML(k) + '</b> ' + escapeHTML(String(counts[k])) + '</span>').join('') + '</div>';
 
   const rows = (frame.rows || []).slice(0, 30);
-  const rowsHTML = rows.length === 0
-    ? '<div style="font-size:12px;color:var(--tx-3);padding:6px 0;">No per-player rows yet.</div>'
-    : rows.map(r => {
-        const tai = (r.tai && typeof r.tai.value === 'number') ? r.tai.value.toFixed(3) : '—';
-        const bli = (r.bli && typeof r.bli.value === 'number') ? r.bli.value.toFixed(3) : '—';
-        const speed = (r.state && typeof r.state.distM === 'number') ? r.state.distM.toFixed(0) + ' m' : '—';
-        return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--bd);font-size:12px;">
-          <div style="flex:1;color:var(--tx);">#${r.player.number ?? '?'} ${escapeHTML(r.player.firstName)} ${escapeHTML(r.player.lastName)}</div>
-          <div style="color:var(--tx-2);">BLI ${bli}</div>
-          <div style="color:var(--tx-2);">TAI ${tai}</div>
-          <div style="color:var(--tx-3);min-width:60px;text-align:right;">${speed}</div>
-        </div>`;
-      }).join('');
+  const rowsHTML = rows.length === 0 ? _mmNote('No per-player rows yet.')
+    : '<ul class="mm-list">' + rows.map((r) => {
+      const tai = (r.tai && typeof r.tai.value === 'number') ? r.tai.value.toFixed(3) : '—';
+      const bli = (r.bli && typeof r.bli.value === 'number') ? r.bli.value.toFixed(3) : '—';
+      const dist = (r.state && typeof r.state.distM === 'number') ? r.state.distM.toFixed(0) + ' m' : '—';
+      return '<li class="mm-row mm-fu-row"><span class="mm-row-t"><bdi>#' + escapeHTML(String(r.player.number ?? '?')) + '</bdi> <span data-user-content>' + escapeHTML(r.player.firstName) + ' ' + escapeHTML(r.player.lastName) + '</span></span>'
+        + '<span class="mm-row-v">BLI ' + bli + '</span><span class="mm-row-v">TAI ' + tai + '</span><span class="mm-row-v mm-row-v--w">' + dist + '</span></li>';
+    }).join('') + '</ul>';
 
   const notes = (frame.diagnostics && frame.diagnostics.notes) || [];
-  const notesHTML = notes.length === 0 ? '' : `<details style="margin-top:10px;"><summary style="font-size:11px;color:var(--tx-3);cursor:pointer;">Diagnostics (${notes.length})</summary><ul style="font-size:11px;color:var(--tx-2);padding-left:18px;margin-top:6px;">${notes.map(n => `<li>${escapeHTML(n)}</li>`).join('')}</ul></details>`;
+  const notesHTML = notes.length === 0 ? '' : '<details class="mm-diag"><summary>Diagnostics (' + notes.length + ')</summary><ul>' + notes.map((n) => '<li data-user-content>' + escapeHTML(n) + '</li>').join('') + '</ul></details>';
+  const tm = frame.teamMetrics || {};
 
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
-        <div><div style="font-size:13px;font-weight:700;color:var(--tx);">Fusion Frame</div><div style="font-size:11px;color:var(--tx-3);">${frame.teamMetrics?.players ?? 0} players · ${frame.teamMetrics?.sessions ?? 0} sessions · ${frame.teamMetrics?.totalPackets ?? 0} packets</div></div>
-        <button class="btn btn-outline btn-xs" data-call="_famFusionRefresh">↻ Refresh</button>
-      </div>
-      <div class="card" style="padding:10px;margin-bottom:10px;font-size:11px;color:var(--tx-2);">${countLine}</div>
-      <div class="card" style="padding:10px;">${rowsHTML}</div>
-      ${notesHTML}
-    </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + '<div class="mm-head"><div><h3 class="mm-head-t">Fusion Frame</h3><p class="mm-head-s">' + (tm.players ?? 0) + ' players · ' + (tm.sessions ?? 0) + ' sessions · ' + (tm.totalPackets ?? 0) + ' packets</p></div>'
+    + '<button class="btn btn-outline btn-xs" data-call="_famFusionRefresh"><span aria-hidden="true">↻</span> <span>Refresh</span></button></div>'
+    + _lgPanel('Packets', null, countLine) + _lgPanel('Players', null, rowsHTML + notesHTML) + '</div>';
 }
 
 function escapeHTML(s) {
@@ -40440,82 +40383,53 @@ let _matchBrain = null;
 let _replayState = { events: [], cursor: 0, playing: false, timer: null, moves: null };
 
 async function paintBrainTab(c, m) {
-  c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Loading match brain…</div>`;
+  c.innerHTML = '<div class="mm-tab"><p class="mm-loading">Loading match brain…</p></div>';
   let b;
   try {
     const res = await FamilistaAPI.get('/matches/' + encodeURIComponent(m.id) + '/brain');
     b = (res && res.data) || null;
     _matchBrain = b;
   } catch (e) {
-    c.innerHTML = `<div style="padding:16px;color:var(--red);">Match brain unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
+    c.innerHTML = '<div class="mm-tab"><p class="mm-err" role="alert">Match brain unavailable: ' + escapeHTML(e && e.userMessage || 'error') + '</p></div>';
     return;
   }
-  if (!b) { c.innerHTML = `<div class="empty"><div class="empty-ico">🧠</div><div class="empty-ttl">No brain state</div></div>`; return; }
+  if (!b) { c.innerHTML = '<div class="mm-tab">' + _lgEmpty('No brain state', 'The match brain fills in as events are recorded for this match.') + '</div>'; return; }
 
-  const momentumPct = Math.round((b.momentum.index + 1) * 50);    // -1..1 → 0..100
-  const momentumColor = b.momentum.index > 0.2 ? 'var(--green-l)' : b.momentum.index < -0.2 ? 'var(--red)' : 'var(--amber)';
+  // Momentum runs -1..1: ours above +0.2 (amber), theirs below -0.2 (slate), even between.
+  const mi = b.momentum.index, momentumPct = Math.round((mi + 1) * 50);
+  const side = mi > 0.2 ? 'us' : mi < -0.2 ? 'them' : 'even';
   const possOurs = b.possession.ourPct ?? 50;
+  const lastChain = (b.graph.lastChain || []).map((id) => {
+    const node = (b.graph.nodes || []).find((n) => n.id === id);
+    return node ? '<span class="mm-chip">' + escapeHTML(String(node.minute)) + '\' ' + escapeHTML(node.kind) + '</span>' : '';
+  }).filter(Boolean).join('<span class="mm-chain-ar" aria-hidden="true">→</span>');
 
-  const lastChain = (b.graph.lastChain || []).map(id => {
-    const node = (b.graph.nodes || []).find(n => n.id === id);
-    return node ? `<span style="font-size:11px;padding:3px 7px;border-radius:10px;background:var(--bg);border:1px solid var(--bd);">${node.minute}' ${escapeHTML(node.kind)}</span>` : '';
-  }).join('<span style="color:var(--tx-3);">→</span>');
-
-  const zones = b.pressureZones || [];
-  const zonesHTML = renderPressureZones(zones);
-
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
-        <div class="card" style="padding:12px;">
-          <div style="font-size:11px;color:var(--tx-3);">Tactical Momentum</div>
-          <div style="font-size:22px;font-weight:700;color:${momentumColor};">${(b.momentum.index >= 0 ? '+' : '') + b.momentum.index.toFixed(2)}</div>
-          <div style="height:6px;background:var(--bg);border-radius:3px;margin-top:6px;overflow:hidden;">
-            <div style="height:100%;width:${momentumPct}%;background:${momentumColor};transition:width 0.3s;"></div>
-          </div>
-          <div style="font-size:11px;color:var(--tx-2);margin-top:6px;">${(b.momentum.notes || []).map(escapeHTML).join(' · ')}</div>
-        </div>
-        <div class="card" style="padding:12px;">
-          <div style="font-size:11px;color:var(--tx-3);">Possession (window ${Math.round(b.possession.windowSec/60)}m)</div>
-          <div style="font-size:22px;font-weight:700;color:var(--tx);">${possOurs}% : ${100 - possOurs}%</div>
-          <div style="height:6px;background:var(--red);border-radius:3px;margin-top:6px;overflow:hidden;display:flex;">
-            <div style="height:100%;width:${possOurs}%;background:var(--green-l);"></div>
-          </div>
-          <div style="font-size:11px;color:var(--tx-2);margin-top:6px;">${b.possession.transitions} possession transitions</div>
-        </div>
-        <div class="card" style="padding:12px;">
-          <div style="font-size:11px;color:var(--tx-3);">Recent Chain of Play</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px;">${lastChain || '<span style="font-size:11px;color:var(--tx-3);">—</span>'}</div>
-        </div>
-      </div>
-
-      <div class="card" style="padding:12px;margin-bottom:12px;">
-        <div style="font-size:12px;color:var(--tx-3);margin-bottom:8px;">Opposition Pressure Zones</div>
-        ${zonesHTML}
-      </div>
-    </div>`;
+  c.innerHTML = '<div class="mm-tab"><div class="mm-brain">'
+    + _lgPanel('Tactical Momentum', null, '<div class="mm-big mm-big--' + side + '">' + (mi >= 0 ? '+' : '') + mi.toFixed(2) + '</div>'
+      + '<div class="mm-bar"><i class="mm-bar-f mm-bar-f--' + side + '" data-fs="width:' + Math.max(0, Math.min(100, momentumPct)) + '%"></i></div>'
+      + '<p class="mm-sub">' + (b.momentum.notes || []).map((n) => '<span>' + escapeHTML(n) + '</span>').join(' · ') + '</p>')
+    + _lgPanel('Possession (window ' + Math.round(b.possession.windowSec / 60) + 'm)', null, '<div class="mm-big"><bdi>' + possOurs + '% : ' + (100 - possOurs) + '%</bdi></div>'
+      + '<div class="mm-bar mm-bar--them"><i class="mm-bar-f mm-bar-f--us" data-fs="width:' + Math.max(0, Math.min(100, possOurs)) + '%"></i></div>'
+      + '<p class="mm-sub">' + escapeHTML(String(b.possession.transitions)) + ' possession transitions</p>')
+    + _lgPanel('Recent Chain of Play', null, '<div class="mm-chain">' + (lastChain || '<span class="lg-na">—</span>') + '</div>')
+    + '</div>' + _lgPanel('Opposition Pressure Zones', null, renderPressureZones(b.pressureZones || [])) + '</div>';
 }
 
 function renderPressureZones(zones) {
-  if (!zones || zones.length === 0) {
-    return '<div style="font-size:12px;color:var(--tx-3);">No opposition events in window.</div>';
-  }
-  const maxDensity = Math.max(...zones.map(z => z.density), 1);
-  // 100x68 pitch SVG with zone circles.
-  const circles = zones.map(z => {
+  if (!zones || zones.length === 0) return _mmNote('No opposition events in window.');
+  const maxDensity = Math.max(...zones.map((z) => z.density), 1);
+  // 100 × 68 pitch with the opposition's pressure cells in their slate; brighter is more recent.
+  const circles = zones.map((z) => {
     const r = 4 + (z.density / maxDensity) * 18;
     const opacity = Math.min(1, 0.3 + (z.density / maxDensity) * 0.7);
     const fresh = Math.max(0.3, 1 - z.recencyS / 300);
-    return `<circle cx="${z.x}" cy="${(z.y / 100) * 68}" r="${r}" fill="rgba(220,38,38,${opacity * fresh})" stroke="rgba(220,38,38,0.7)" stroke-width="0.4"/>`;
+    return '<circle cx="' + (+z.x) + '" cy="' + ((+z.y / 100) * 68) + '" r="' + r + '" fill="rgba(143,166,196,' + (opacity * fresh) + ')" stroke="rgba(143,166,196,0.75)" stroke-width="0.4"/>';
   }).join('');
-  return `
-    <svg viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" style="width:100%;max-height:280px;background:#1d2b1d;border-radius:6px;">
-      <rect x="0" y="0" width="100" height="68" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
-      <line x1="50" y1="0" x2="50" y2="68" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
-      <circle cx="50" cy="34" r="6" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
-      ${circles}
-    </svg>
-    <div style="font-size:11px;color:var(--tx-3);margin-top:6px;">${zones.length} cells · max density ${maxDensity} · brighter = more recent</div>`;
+  return '<svg viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" class="mm-zones" role="img" aria-label="Pitch">'
+    + '<rect x="0" y="0" width="100" height="68" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>'
+    + '<line x1="50" y1="0" x2="50" y2="68" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>'
+    + '<circle cx="50" cy="34" r="6" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>' + circles + '</svg>'
+    + '<p class="mm-foot">' + zones.length + ' cells · max density ' + maxDensity + ' · brighter = more recent</p>';
 }
 
 // ── Replay tab ──────────────────────────────────────────────────────────
@@ -40782,14 +40696,14 @@ function renderSpatialFrame(c, frame) {
 }
 
 async function paintPredictTab(c, m) {
-  c.innerHTML = `<div style="padding:16px;font-size:12px;color:var(--tx-3);">Running deterministic predictors…</div>`;
+  c.innerHTML = '<div class="mm-tab"><p class="mm-loading">Running deterministic predictors…</p></div>';
   let predictions;
   try {
     const res = await FamilistaAPI.post('/predictive/matches/' + encodeURIComponent(m.id) + '/run', { dryRun: true });
     predictions = (res && res.data) || [];
     _predictions = predictions;
   } catch (e) {
-    c.innerHTML = `<div style="padding:16px;color:var(--red);">Predictive layer unavailable: ${escapeHTML(e && e.userMessage || 'error')}</div>`;
+    c.innerHTML = '<div class="mm-tab"><p class="mm-err" role="alert">Predictive layer unavailable: ' + escapeHTML(e && e.userMessage || 'error') + '</p></div>';
     return;
   }
 
@@ -40797,48 +40711,32 @@ async function paintPredictTab(c, m) {
   const groups = {};
   for (const p of predictions) { (groups[p.kind] ?? (groups[p.kind] = [])).push(p); }
   const order = ['TACTICAL_COLLAPSE','POSITIONING_DEGRADATION','INJURY_RISK','FATIGUE_TRAJECTORY','MOMENTUM_SHIFT','SUBSTITUTION_WINDOW'];
-
-  const scoreColor = (s) => s >= 0.75 ? 'var(--red)' : s >= 0.50 ? 'var(--amber)' : 'var(--green-l)';
-  const scoreLabel = (s) => s >= 0.75 ? 'CRITICAL'   : s >= 0.50 ? 'CAUTION'      : 'OK';
+  const level = (s) => s >= 0.75 ? 'crit' : s >= 0.50 ? 'warn' : 'ok';
+  const label = (s) => s >= 0.75 ? 'CRITICAL' : s >= 0.50 ? 'CAUTION' : 'OK';
+  const pct = (s) => (s * 100).toFixed(0) + '%';
+  // The engine's kind is a token; the panel names it in words, and a kind not listed here keeps its token rather than vanish.
+  const KIND_NAME = { TACTICAL_COLLAPSE: 'Tactical collapse', POSITIONING_DEGRADATION: 'Positioning degradation', INJURY_RISK: 'Injury risk', FATIGUE_TRAJECTORY: 'Fatigue trajectory', MOMENTUM_SHIFT: 'Momentum shift', SUBSTITUTION_WINDOW: 'Substitution window' };
+  const kindName = (k) => KIND_NAME[k] || escapeHTML(k);
 
   const renderGroup = (kind) => {
     const items = groups[kind] || [];
     if (items.length === 0) return '';
     if (items.length === 1 && items[0].playerId === null) {
       const p = items[0];
-      return `<div class="card" style="padding:12px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <div style="font-size:12px;color:var(--tx-3);">${escapeHTML(kind)}</div>
-          <span style="font-size:10px;padding:2px 8px;border-radius:10px;background:${scoreColor(p.score)};color:#fff;">${scoreLabel(p.score)} · ${(p.score * 100).toFixed(0)}%</span>
-        </div>
-        <div style="font-size:13px;color:var(--tx);margin-top:6px;">${escapeHTML(p.rationale)}</div>
-      </div>`;
+      return _lgPanel(kindName(kind), '<span class="mm-sev mm-sev--' + level(p.score) + '"><span>' + label(p.score) + '</span> · <bdi>' + pct(p.score) + '</bdi></span>', '<p class="mm-pred">' + escapeHTML(p.rationale) + '</p>');
     }
     // Per-player rows — sort by score descending and cap at 8.
-    const top = items.sort((a,b) => b.score - a.score).slice(0, 8);
-    return `<div class="card" style="padding:12px;">
-      <div style="font-size:12px;color:var(--tx-3);margin-bottom:6px;">${escapeHTML(kind)} — top ${top.length}</div>
-      ${top.map(p => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--bd);font-size:12px;">
-        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${scoreColor(p.score)};"></span>
-        <div style="flex:1;color:var(--tx);">${escapeHTML(p.rationale)}</div>
-        <div style="font-size:11px;color:var(--tx-2);">${(p.score * 100).toFixed(0)}%</div>
-      </div>`).join('')}
-    </div>`;
+    const top = items.sort((a, b) => b.score - a.score).slice(0, 8);
+    return _lgPanel(kindName(kind), '<span class="mm-sub">' + top.length + ' players</span>', '<ul class="mm-list">' + top.map((p) =>
+      '<li class="mm-row">' + _mmDot(level(p.score)) + '<span class="mm-row-t">' + escapeHTML(p.rationale) + '</span><span class="mm-row-v">' + pct(p.score) + '</span></li>').join('') + '</ul>');
   };
+  // A kind the list above does not know yet still shows, after the known ones: a prediction is never dropped silently.
+  const body = order.concat(Object.keys(groups).filter((k) => !order.includes(k))).map(renderGroup).join('');
 
-  c.innerHTML = `
-    <div style="padding:14px 16px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:13px;font-weight:700;color:var(--tx);">Predictive Intelligence</div>
-          <div style="font-size:11px;color:var(--tx-3);">${predictions.length} predictions · deterministic v1 · dry-run (won't persist)</div>
-        </div>
-        <button class="btn btn-primary btn-xs" data-call="paintPredictTab" data-call-args="document.getElementById('match-modal-content'), State.activeMatch">↻ Re-run</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr;gap:10px;">
-        ${order.map(renderGroup).join('')}
-      </div>
-    </div>`;
+  c.innerHTML = '<div class="mm-tab">'
+    + '<div class="mm-head"><div><h3 class="mm-head-t">Predictive Intelligence</h3><p class="mm-head-s">' + predictions.length + ' predictions · deterministic v1 · dry-run (won\'t persist)</p></div>'
+    + '<button class="btn btn-primary btn-xs" data-call="paintPredictTab" data-call-args="document.getElementById(\'match-modal-content\'), State.activeMatch"><span aria-hidden="true">↻</span> <span>Re-run</span></button></div>'
+    + (body || _lgEmpty('No predictions', 'The predictors found nothing to flag for this match.')) + '</div>';
 }
 
 // Back-compat shim — older code may still call filterMatches('UPCOMING', el).

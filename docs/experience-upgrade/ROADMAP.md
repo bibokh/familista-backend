@@ -260,8 +260,22 @@ dev-database match: **62 → 0** `style-src-attr` violations across the five tab
 in English and Arabic at 1440 and 390, no overflow. Developer instructions that reached the screen ("PUT
 /matches/:id/lineups", "AIAgentJob") are empty states that say what would fill the tab; the timeline names a side by
 its team; notes and names are escaped and marked user content. The tab strip and these tabs are translated in every
-catalogue. Pinned in `tests/match-modal-tabs.unit.test.ts`. `inlineStyleAttrs` 5809 → 5764. Pending: the Live,
-Fusion, Brain and Predict tabs.
+catalogue. Pinned in `tests/match-modal-tabs.unit.test.ts`. `inlineStyleAttrs` 5809 → 5764.
+
+Then the Live, Fusion, Brain and Predict tabs, on the same pieces: a header row (`.mm-head`), the shared panel, metric
+tiles for team shape, status dots that mean an alert or a device's health and nothing else, and bars whose width is a
+`data-fs` declaration. Measured the same way: **451 → 0** violations (live 27, fusion 318, brain 22, predict 84), in
+English, German and Arabic at 1440 and Arabic at 390, no overflow, no page error. On the way: a prediction of a kind
+the tab did not list was dropped without a word (now shown after the known ones; reproduced in a test before the
+fix); the kinds are named in words instead of their engine token; the Predict header never translated because its
+key held a literal `v1` the runtime slots (re-keyed with two slots); a measured 0 shows 0 and an unrecorded figure
+`—`. 345 catalogue entries in every locale, backlog 4164 → 4135. 30 tests pin the nine tabs. `inlineStyleAttrs`
+5764 → 5659.
+
+Still English in these tabs, because the engine writes it: the predictors' rationale sentences and event kinds in
+the chain of play (`GOAL`). Localising them means the engine emitting a key and parameters, not the screen guessing.
+Seen in the screenshots, outside W11: page text bleeds faintly through the shared modal surface (backdrop blur is
+off for performance by design, the surface is 94% opaque); to be fixed in the shared modal, not per tab.
 
 ### W12 · Player realism — partial
 
