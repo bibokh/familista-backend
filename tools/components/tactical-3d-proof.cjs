@@ -198,6 +198,12 @@ async function centre(page) { const b = await page.locator('.t3d-canvas').boundi
     await page.evaluate(() => window.t3d.setView('top', { animate: false })); await sleep(300);
     const before = await page.evaluate(() => [window.t3d.project(0), window.t3d.project(11)]);
     await page.evaluate(() => window.t3d.setBoard(window.MOVED, { duration: 600 })); await sleep(1000);
+    // the move ends on time, but in software rendering a frame can take most of a second: wait until the board has
+    // settled (the moved player stands still across two polls and nobody is still running), then measure
+    await page.waitForFunction(() => {
+      const a = window.t3d.project(0), w = window.__p36settle; window.__p36settle = a;
+      return !!(a && w && Math.abs(a.x - w.x) < 0.01 && Math.abs(a.y - w.y) < 0.01 && window.t3d.stats().running === 0);
+    }, null, { polling: 300, timeout: 15000 }).catch(() => {});
     const after = await page.evaluate(() => [window.t3d.project(0), window.t3d.project(11)]);
     check('a new board moves the players it moved, and only those', after[0].x - before[0].x > 20 && Math.abs(after[1].x - before[1].x) < 1,
       'home GK ' + before[0].x.toFixed(0) + ' → ' + after[0].x.toFixed(0) + ' px, away GK ' + before[1].x.toFixed(0) + ' → ' + after[1].x.toFixed(0) + ' px');
