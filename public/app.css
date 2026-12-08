@@ -7300,7 +7300,7 @@ body.club-theme.area-club .nav-item--platform{
 /* ── Subtitle colour follows the area ─────────────────────────── */
 body.club-theme.area-system #page-subtitle{ color: var(--royal-500) !important; }
 body.club-theme.area-club   #page-subtitle{ color: var(--sel-ink) !important; } /* club identity is the violet (W10); green means a result */
-body.club-theme.area-home   #page-subtitle{ color: var(--gold-500) !important; }
+body.club-theme.area-home   #page-subtitle{ color: var(--sel-ink) !important; } /* the Owner identity is the violet (W10) */
 
 /* ════════════════════════════════════════════════════════════════════
    PHASE B.4 · OWNER HOME — two-card landing
