@@ -11448,22 +11448,36 @@ function _sqSimPanelBind() {                 // bound once: the shared glass wor
   _sqSim._ws = window.FamGlassWorkspace.bind({ panel: '[data-simpanel]', handle: '[data-simdrag]', idAttr: 'data-simpanel', storage: 'fam.sim.panels',
     minW: 320, minH: 220, front: function (p) { p.style.zIndex = (++_sqSimZ); } });
 }
+// The AI Tactical Brain, drawn as the approved reference draws it (docs/experience-upgrade/approved-reference-*):
+// an AI chip, sentence-case sections that each carry a drawn icon, one violet family. Same engine, same roles.
+var SQ_BRAIN_IC = {
+  chip: 'M14 6H6v8h8V6zM9.25 3V1.75a.75.75 0 011.5 0V3h1.5V1.75a.75.75 0 011.5 0V3h.5A2.75 2.75 0 0117 5.75v.5h1.25a.75.75 0 010 1.5H17v1.5h1.25a.75.75 0 010 1.5H17v1.5h1.25a.75.75 0 010 1.5H17v.5A2.75 2.75 0 0114.25 17h-.5v1.25a.75.75 0 01-1.5 0V17h-1.5v1.25a.75.75 0 01-1.5 0V17h-1.5v1.25a.75.75 0 01-1.5 0V17h-.5A2.75 2.75 0 013 14.25v-.5H1.75a.75.75 0 010-1.5H3v-1.5H1.75a.75.75 0 010-1.5H3v-1.5H1.75a.75.75 0 010-1.5H3v-.5A2.75 2.75 0 015.75 3h.5V1.75a.75.75 0 011.5 0V3h1.5zM4.5 5.75c0-.69.56-1.25 1.25-1.25h8.5c.69 0 1.25.56 1.25 1.25v8.5c0 .69-.56 1.25-1.25 1.25h-8.5c-.69 0-1.25-.56-1.25-1.25v-8.5z',
+  read: 'M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z',
+  diag: 'M11.983 1.907a.75.75 0 00-1.292-.657l-8.5 9.5A.75.75 0 002.75 12h6.572l-1.305 6.093a.75.75 0 001.292.657l8.5-9.5A.75.75 0 0017.25 8h-6.572l1.305-6.093z',
+  rec: 'M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z',
+  alt: 'M13.2 2.24a.75.75 0 00.04 1.06l2.1 1.95H6.75a.75.75 0 000 1.5h8.59l-2.1 1.95a.75.75 0 101.02 1.1l3.5-3.25a.75.75 0 000-1.1l-3.5-3.25a.75.75 0 00-1.06.04zm-6.4 8a.75.75 0 00-1.06-.04l-3.5 3.25a.75.75 0 000 1.1l3.5 3.25a.75.75 0 101.02-1.1l-2.1-1.95h8.59a.75.75 0 000-1.5H4.66l2.1-1.95a.75.75 0 00.04-1.06z',
+  n5: 'M10 18a8 8 0 100-16 8 8 0 000 16zm.75-13a.75.75 0 00-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 000-1.5h-3.25V5z',
+  ce: 'M2 10a.75.75 0 01.75-.75h12.59l-2.1-1.95a.75.75 0 111.02-1.1l3.5 3.25a.75.75 0 010 1.1l-3.5 3.25a.75.75 0 11-1.02-1.1l2.1-1.95H2.75A.75.75 0 012 10z',
+  x: 'M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z'
+};
+function _sqBrainSvg(k) { return '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="' + SQ_BRAIN_IC[k] + '"/></svg>'; }
+function _sqBrainH(k, t) { return '<h5><span class="sqcc-bh-ic" aria-hidden="true">' + _sqBrainSvg(k) + '</span><span>' + t + '</span></h5>'; }
 function _sqSimBrainOverlayHtml() {
   return '<div class="sqcc-brain sqcc-flp" data-simpanel="brain" data-role="brain" hidden><div class="sqcc-brain-in sqcc-flp-in">'
-    + '<div class="sqcc-brain-hd" data-simdrag="1"><span>🧠 AI TACTICAL BRAIN</span><span class="sqcc-brain-ctrl" data-role="brain-ctrl">control 50%</span><button class="sqcc-brain-x" data-action="sqSimPanelClose" data-panel="brain" type="button">✕ Close</button></div>'
+    + '<div class="sqcc-brain-hd" data-simdrag="1"><span class="sqcc-brain-ai" aria-hidden="true">' + _sqBrainSvg('chip') + '</span><span class="sqcc-brain-ttl">AI Tactical Brain</span><span class="sqcc-brain-ctrl" data-role="brain-ctrl">Control 50%</span><button class="sqcc-brain-x" data-action="sqSimPanelClose" data-panel="brain" type="button">' + _sqBrainSvg('x') + '<span>Close</span></button></div>'
     + '<div class="sqcc-brain-grid">'
-    + '<div class="sqcc-bcard sqcc-bcard--core"><h5>◈ TACTICAL READ</h5><ul class="sqcc-bcore">'
-    + '<li><b>Why</b><span data-role="b-situation"></span></li>'
-    + '<li><b>Control</b><span data-role="b-control"></span></li>'
-    + '<li><b>Advantage</b><span data-role="b-adv"></span></li>'
-    + '<li><b>Risk</b><span data-role="b-risk"></span></li>'
-    + '<li><b>Adjust</b><span data-role="b-adjust"></span></li>'
-    + '<li><b>Next</b><span data-role="b-next"></span></li></ul></div>'
-    + '<div class="sqcc-bcard sqcc-bcard--diag"><h5>⚡ LIVE DIAGNOSIS</h5><ul data-role="b-diag"></ul></div>'
-    + '<div class="sqcc-bcard sqcc-bcard--rec"><h5>✔ RECOMMENDED ADJUSTMENT</h5><p class="sqcc-brec-t"><b data-role="b-rec-t"></b> <span class="sqcc-brec-c" data-role="b-rec-c"></span></p><p><i>Reason:</i> <span data-role="b-rec-r"></span></p><p><i>Expected:</i> <span data-role="b-rec-i"></span></p><p class="sqcc-brec-w" data-role="b-rec-w"></p></div>'
-    + '<div class="sqcc-bcard sqcc-bcard--alt"><h5>⚖ DECISION OPTIONS</h5><div data-role="b-alt"></div></div>'
-    + '<div class="sqcc-bcard sqcc-bcard--n5"><h5>⏱ NEXT 5 MINUTES</h5><p><i>Most likely:</i> <span data-role="b-n5-l"></span></p><p><i>Danger zone:</i> <span data-role="b-n5-d"></span></p><p><i>Best chance:</i> <span data-role="b-n5-o"></span></p><p><i>Prevention:</i> <span data-role="b-n5-p"></span></p><p class="sqcc-bn5-c"><i>Confidence</i> <b data-role="b-n5-c"></b></p></div>'
-    + '<div class="sqcc-bcard sqcc-bcard--ce"><h5>↳ CAUSE → EFFECT</h5><span class="sqcc-bce-h">Because</span><ul data-role="b-ce-because"></ul><span class="sqcc-bce-h">Therefore</span><p class="sqcc-bce-t" data-role="b-ce-therefore"></p><span class="sqcc-bce-h">Expected result</span><p class="sqcc-bce-e" data-role="b-ce-expected"></p></div>'
+    + '<div class="sqcc-bcard sqcc-bcard--core">' + _sqBrainH('read', 'Tactical read') + '<ul class="sqcc-bcore">'
+    + '<li><b>Why</b><span dir="auto" data-role="b-situation"></span></li>'
+    + '<li><b>Control</b><span dir="auto" data-role="b-control"></span></li>'
+    + '<li><b>Advantage</b><span dir="auto" data-role="b-adv"></span></li>'
+    + '<li><b>Risk</b><span dir="auto" data-role="b-risk"></span></li>'
+    + '<li><b>Adjust</b><span dir="auto" data-role="b-adjust"></span></li>'
+    + '<li><b>Next</b><span dir="auto" data-role="b-next"></span></li></ul></div>'
+    + '<div class="sqcc-bcard sqcc-bcard--diag">' + _sqBrainH('diag', 'Live diagnosis') + '<ul data-role="b-diag"></ul></div>'
+    + '<div class="sqcc-bcard sqcc-bcard--rec">' + _sqBrainH('rec', 'Recommended adjustment') + '<p class="sqcc-brec-t"><b dir="auto" data-role="b-rec-t"></b> <span class="sqcc-brec-c" dir="auto" data-role="b-rec-c"></span></p><p><i>Reason:</i> <span dir="auto" data-role="b-rec-r"></span></p><p><i>Expected:</i> <span dir="auto" data-role="b-rec-i"></span></p><p class="sqcc-brec-w" dir="auto" data-role="b-rec-w"></p></div>'
+    + '<div class="sqcc-bcard sqcc-bcard--alt">' + _sqBrainH('alt', 'Decision options') + '<div data-role="b-alt"></div></div>'
+    + '<div class="sqcc-bcard sqcc-bcard--n5">' + _sqBrainH('n5', 'Next 5 minutes') + '<p><i>Most likely:</i> <span dir="auto" data-role="b-n5-l"></span></p><p><i>Danger zone:</i> <span dir="auto" data-role="b-n5-d"></span></p><p><i>Best chance:</i> <span dir="auto" data-role="b-n5-o"></span></p><p><i>Prevention:</i> <span dir="auto" data-role="b-n5-p"></span></p><p class="sqcc-bn5-c"><i>Confidence</i> <b dir="auto" data-role="b-n5-c"></b></p></div>'
+    + '<div class="sqcc-bcard sqcc-bcard--ce">' + _sqBrainH('ce', 'Cause and effect') + '<span class="sqcc-bce-h">Because</span><ul data-role="b-ce-because"></ul><span class="sqcc-bce-h">Therefore</span><p class="sqcc-bce-t" dir="auto" data-role="b-ce-therefore"></p><span class="sqcc-bce-h">Expected result</span><p class="sqcc-bce-e" dir="auto" data-role="b-ce-expected"></p></div>'
     + '</div></div></div>';
 }
 function _sqSimBrainPaint() {
@@ -11473,15 +11487,15 @@ function _sqSimBrainPaint() {
   var B = (_sqSim.brainMemo && _sqSim.brainMemo.k === memoKey) ? _sqSim.brainMemo.v : _sqSimBrain(_sqSim.ctx, _sqSim.ctxOpp || _sqSim.ctx, sc.key);
   _sqSim.brainMemo = { k: memoKey, v: B };
   function P(r, t) { var e = root.querySelector('[data-role="' + r + '"]'); if (e) e.textContent = t; }
-  function LI(r, arr) { var e = root.querySelector('[data-role="' + r + '"]'); if (e) e.innerHTML = (arr || []).map(function (x) { return '<li>' + _sqEsc(x) + '</li>'; }).join(''); }
+  function LI(r, arr) { var e = root.querySelector('[data-role="' + r + '"]'); if (e) e.innerHTML = (arr || []).map(function (x) { return '<li dir="auto">' + _sqEsc(x) + '</li>'; }).join(''); }
   P('b-situation', B.core.situation); P('b-control', B.core.control); P('b-adv', B.core.advantage); P('b-risk', B.core.risk); P('b-adjust', B.core.adjust); P('b-next', B.core.next);
   LI('b-diag', B.diagnosis);
-  P('b-rec-t', B.rec.title); P('b-rec-c', 'CONF ' + B.rec.confidence + '%'); P('b-rec-r', B.rec.reason); P('b-rec-i', B.rec.impact);
+  P('b-rec-t', B.rec.title); P('b-rec-c', 'Confidence ' + B.rec.confidence + '%'); P('b-rec-r', B.rec.reason); P('b-rec-i', B.rec.impact);
   var w = root.querySelector('[data-role="b-rec-w"]'); if (w) { w.textContent = B.rec.risk ? ('⚠ ' + B.rec.risk) : ''; w.style.display = B.rec.risk ? '' : 'none'; }
   var altEl = root.querySelector('[data-role="b-alt"]'); if (altEl) altEl.innerHTML = B.alternatives.map(function (o, i) { return '<div class="sqcc-balt' + (o.best ? ' is-best' : '') + '"><span class="sqcc-balt-l">' + String.fromCharCode(65 + i) + '. ' + _sqEsc(o.label) + (o.best ? ' ★ best' : '') + '</span><span class="sqcc-balt-b">' + _sqEsc(o.benefit) + '</span><span class="sqcc-balt-r">Risk: ' + _sqEsc(o.risk) + '</span></div>'; }).join('');
   P('b-n5-l', B.next5.likely); P('b-n5-d', B.next5.danger); P('b-n5-o', B.next5.opportunity); P('b-n5-p', B.next5.prevention); P('b-n5-c', B.next5.confidence + '%');
   LI('b-ce-because', B.cause.because); P('b-ce-therefore', B.cause.therefore); P('b-ce-expected', B.cause.expected);
-  var cc = root.querySelector('[data-role="brain-ctrl"]'); if (cc) cc.textContent = 'control ' + B.ctrl + '%';
+  var cc = root.querySelector('[data-role="brain-ctrl"]'); if (cc) cc.textContent = 'Control ' + B.ctrl + '%';
 }
 function sqSimBrain() {
   if (!_sqSim.el) return;
