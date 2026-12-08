@@ -16351,7 +16351,11 @@ function _trnWinDefault(key) {
   var desk = typeof document !== 'undefined' ? _trnEl('trn-desk') : null, dw = desk && desk.clientWidth ? desk.clientWidth : 0;
   var w = dw ? Math.min(700, Math.max(300, dw)) : vw < 600 ? 300 : Math.min(700, Math.max(320, vw - 90));
   var x = dw ? Math.max(0, Math.min(34 + off, dw - w)) : vw < 600 ? 0 : 34 + off;
-  return { open: false, min: false, max: false, x: x, y: 16 + off, w: w, h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
+  // The first window on a wide desk fills it, so the desk never opens as a small card in an empty room; it stays a
+  // window (moved, sized and maximised as before), and every later one cascades over it at the usual size.
+  var dh = desk && desk.clientHeight ? desk.clientHeight : 0;
+  if (!open && dw >= 900 && dh >= 420) return { open: false, min: false, max: false, x: 0, y: 0, w: dw, h: dh, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
+  return { open: false, min: false, max: false, x: x, y: 16 + off, w: w, h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0, fit: !open && !dw };   // fit: dock at the first desk draw
 }
 function _trnWinOpen(key, silent) {
   _TRN.win = _TRN.win || {}; _TRN.winZ = _TRN.winZ || 10;
@@ -16395,7 +16399,11 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
+function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (!d) return; d.innerHTML = _famInlineToData(_trnDeskInner());
+  // A first window made before the desk could be measured docks to it now, once (see _trnWinDefault).
+  var docked = false, k, st; for (k in (_TRN.win || {})) { st = _TRN.win[k]; if (!st.fit) continue; st.fit = false;
+    if (st.open && !st.max && d.clientWidth >= 900 && d.clientHeight >= 420) { st.x = 0; st.y = 0; st.w = d.clientWidth; st.h = d.clientHeight; docked = true; } }
+  if (docked) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
 function _trnToolbar() {
   var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
@@ -16424,6 +16432,7 @@ function _trnWinBind() {
 }
 function _trnInner() {
   if (!_TRN.win) { _TRN.win = {}; _TRN.winZ = 10; _trnWinOpen('dashboard', true); }
+  if (_TRN.win.dashboard && _TRN.win.dashboard.fit && typeof requestAnimationFrame === 'function') requestAnimationFrame(_trnDeskRender);   // dock before the first paint
   return _trnHead() + _trnToolbar() + '<div class="trn-desk" id="trn-desk">' + _trnDeskInner() + '</div>' + '<div id="trn-modal" class="trn-modal"' + (_TRN.modal ? '' : ' hidden') + '>' + _trnModalHtml() + '</div>' + _trnChatPanelHtml();
 }
 // Re-render only the OPEN window bodies (light path for in-window actions/filters).
