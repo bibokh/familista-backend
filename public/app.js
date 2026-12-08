@@ -51912,6 +51912,7 @@ function renderVideoIntelligenceHTML() {
     + _famBackBtn()
     + '<div class="vi-notice-wrap">'
     +   '<div class="vi-notice">'
+    +     '<div class="vi-notice-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="currentColor" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="M2 5.5A2.5 2.5 0 014.5 3h7A2.5 2.5 0 0114 5.5v2.086l3.243-1.802A1 1 0 0118.5 6.66v6.68a1 1 0 01-1.257.876L14 12.414V14.5A2.5 2.5 0 0111.5 17h-7A2.5 2.5 0 012 14.5v-9zM6 8.25a.75.75 0 011.166-.624l2.5 1.75a.75.75 0 010 1.248l-2.5 1.75A.75.75 0 016 11.75v-3.5z"/></svg></div>'
     +     '<div class="vi-notice-badge">VIDEO INTELLIGENCE</div>'
     +     '<div class="vi-notice-status"><span class="vi-notice-dot"></span><b>Currently being updated</b></div>'
     +     '<p class="vi-notice-sub">A new professional version is under development.</p>'
