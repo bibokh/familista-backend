@@ -76,14 +76,6 @@
     ]
    },
    {
-    "name": "--pitch-300",
-    "references": 1,
-    "withFallback": 1,
-    "files": [
-     "public/app.css"
-    ]
-   },
-   {
     "name": "--pitch-900",
     "references": 1,
     "withFallback": 1,
@@ -3071,13 +3063,13 @@
    "referenced": false
   },
   {
-   "key": "public/app.css |  | body.club-theme .oh-wrap--map | --oh-amber | 0",
+   "key": "public/app.css |  | body.club-theme .oh-wrap--map | --oh-hub | 0",
    "surface": "main",
    "file": "public/app.css",
    "selector": "body.club-theme .oh-wrap--map",
    "atRules": [],
-   "name": "--oh-amber",
-   "liveValue": "#fcd34d",
+   "name": "--oh-hub",
+   "liveValue": "#c4b5fd",
    "context": "owner",
    "module": "owner-home",
    "theme": "dark",
@@ -3085,7 +3077,7 @@
    "target": null,
    "variant": null,
    "status": "component-param",
-   "note": "Owner Control map: hub accent: the Operations Room's amber",
+   "note": "Owner Control map: hub accent: the Owner identity violet",
    "referenced": true
   },
   {
@@ -3167,7 +3159,7 @@
    "selector": "body.club-theme .oh-wrap--map",
    "atRules": [],
    "name": "--oh-ds",
-   "liveValue": "#fbbf24",
+   "liveValue": "#a78bfa",
    "context": "owner",
    "module": "owner-home",
    "theme": "dark",
@@ -10487,10 +10479,10 @@
    "context": "owner",
    "module": "vision",
    "theme": "dark",
-   "category": "brand/accent",
-   "target": "semantic.brand.accent",
+   "category": "status/warning",
+   "target": "semantic.status.warning",
    "variant": null,
-   "status": "equal",
+   "status": "diverges",
    "referenced": true
   },
   {

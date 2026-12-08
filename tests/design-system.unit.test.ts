@@ -54,7 +54,7 @@ import { signToken } from '../src/security/jwt-tokens';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
 import { resetDesignSystemCache } from '../src/design-system/design-system.service';
 import { DesignSystemOverviewSchema, DesignSystemTokensSchema } from '../src/contracts/owner-api.contracts';
-import { i18nBeyondRoomApi, officialCodes, officialRoomLocales } from './helpers/platform-i18n';
+import { i18nBeyondRoomApi, officialCodes, officialRoomLocales, roomCatalogueProblems } from './helpers/platform-i18n';
 
 const ROOT = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -690,8 +690,8 @@ describe('the official languages — one catalogue each, in step', () => {
     expect(js).toContain("var DS_LOCALES = window.I18N && typeof window.I18N.roomLocales === 'function' ? window.I18N.roomLocales()");
     expect(js).not.toMatch(/DS_LOCALES = \[\['en'/);
     expect(read('public/app.js')).toContain('id="pg-design-system" data-no-i18n');
-    expect(fs.readdirSync(path.join(ROOT, 'public/design-system/i18n')).sort()).toEqual(officialCodes().map((c) => `${c}.json`).sort());
-    expect(officialRoomLocales().map((l) => `${l[0]}:${l[2]}`)).toEqual(['en:ltr', 'de:ltr', 'ar:rtl', 'fr:ltr', 'es:ltr']);
+    expect(roomCatalogueProblems(path.join(ROOT, 'public/design-system/i18n'))).toEqual([]);
+    expect(officialRoomLocales().map((l) => `${l[0]}:${l[2]}`)).toEqual(['en:ltr', 'de:ltr', 'ar:rtl']);
   });
 
   it('follows the platform’s language and leaves its registry, bundles and validation alone', () => {
@@ -838,8 +838,8 @@ describe('Owner Home: the ninth card, DESIGN SYSTEM CONTROL', () => {
       const block = appCss.slice(appCss.indexOf('body.club-theme .oh-cards--core .oh-card--ds{'), appCss.indexOf('body.club-theme .oh-card--ds .oh-card-cta{'));
       expect(block).toContain('body.club-theme .oh-cards--core .oh-card--ds::before{');
       expect(block).toContain('body.club-theme .oh-cards--core .oh-card--ds:hover{');
-      expect(block).toContain('linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24)');
-      expect(block).toMatch(/border-color: rgba\(251,191,36,0\.26\)/);
+      expect(block).toContain('linear-gradient(90deg, #a78bfa, #ddd6fe, #a78bfa)');   // the Owner identity violet (Owner decision 2026-12-07)
+      expect(block).toMatch(/border-color: rgba\(167,139,250,0\.26\)/);
       expect(block).not.toMatch(/background:\s*#|background-color:\s*#/);
       // The new card's detail line meets 4.5:1 on #131826 (#7a889e is 4.93:1); the shared tertiary colour is not touched.
       expect(appCss).toContain('body.club-theme .oh-card--ds .oh-card-list{ color: #7a889e; }');

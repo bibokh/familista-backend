@@ -2603,7 +2603,12 @@
       },
       "brand": {
         "accent": {
-          "$value": "{ref.color.amber.400}"
+          "$value": "{ref.color.violet.400}",
+          "$extensions": {
+            "com.familista": {
+              "source": "Owner decision 2026-12-07: the Owner identity is blue-violet; amber stays where it means competition, the current club or a warning"
+            }
+          }
         }
       },
       "status": {

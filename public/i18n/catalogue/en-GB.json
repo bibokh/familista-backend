@@ -88,7 +88,7 @@
   ". Y = full · R = read-only · N = none.": ". Y = full · R = read-only · N = none.",
   "; protect": "; protect",
   "A balanced identity with no strong bias between possession and directness.": "A balanced identity with no strong bias between possession and directness.",
-  "A coach appears here when his status in Coaches becomes open to offers, actively looking or free agent.": "A coach appears here when his status in Coaches becomes open to offers, actively looking or free agent.",
+  "A coach appears here when their status in Coaches becomes open to offers, actively looking or free agent.": "A coach appears here when their status in Coaches becomes open to offers, actively looking or free agent.",
   "A first and last name are required.": "A first and last name are required.",
   "A fixture opens in the Match Center once the match behind it exists.": "A fixture opens in the Match Center once the match behind it exists.",
   "A kickoff must be in the future.": "A kickoff must be in the future.",
@@ -1945,5 +1945,18 @@
   "Winger": "Winger",
   "Striker": "Striker",
   "Forward": "Forward",
-  "Target man": "Target man"
+  "Target man": "Target man",
+  "Players, availability and the matchday plan": "Players, availability and the matchday plan",
+  "Sessions, drills and the training load": "Sessions, drills and the training load",
+  "Age groups and player development": "Age groups and player development",
+  "Match video, clips and tagged events": "Match video, clips and tagged events",
+  "Targets, offers and the transfer pipeline": "Targets, offers and the transfer pipeline",
+  "Coaches open to a new club": "Coaches open to a new club",
+  "Who is coaching where, right now": "Who is coaching where, right now",
+  "Fixtures, standings and results": "Fixtures, standings and results",
+  "The match calendar and match preparation": "The match calendar and match preparation",
+  "Kits and the club’s visual identity": "Kits and the club’s visual identity",
+  "Who can open this club and what they reach": "Who can open this club and what they reach",
+  "No modules are open to your role in this club yet. A club administrator grants them in People & Access.": "No modules are open to your role in this club yet. A club administrator grants them in People & Access.",
+  "Welcome back,": "Welcome back,"
 }

@@ -18,7 +18,7 @@
   "🔍 Search": "🔍 Pesquisar",
   "🔔 Notifications": "🔔 Notificações",
   "A balanced identity with no strong bias between possession and directness.": "Uma identidade equilibrada, sem inclinação clara para posse ou jogo direto.",
-  "A coach appears here when his status in Coaches becomes open to offers, actively looking or free agent.": "Um treinador aparece aqui quando o status dele em Treinadores passa a aberto a propostas, procurando ativamente ou sem clube.",
+  "A coach appears here when their status in Coaches becomes open to offers, actively looking or free agent.": "Um treinador aparece aqui quando o status dele em Treinadores passa a aberto a propostas, procurando ativamente ou sem clube.",
   "A new professional version is under development.": "Uma nova versão profissional está em desenvolvimento.",
   "about": "Sobre",
   "Academy": "Formação",
@@ -1945,5 +1945,18 @@
   "Winger": "Winger",
   "Striker": "Striker",
   "Forward": "Forward",
-  "Target man": "Target man"
+  "Target man": "Target man",
+  "Players, availability and the matchday plan": "Players, availability and the matchday plan",
+  "Sessions, drills and the training load": "Sessions, drills and the training load",
+  "Age groups and player development": "Age groups and player development",
+  "Match video, clips and tagged events": "Match video, clips and tagged events",
+  "Targets, offers and the transfer pipeline": "Targets, offers and the transfer pipeline",
+  "Coaches open to a new club": "Coaches open to a new club",
+  "Who is coaching where, right now": "Who is coaching where, right now",
+  "Fixtures, standings and results": "Fixtures, standings and results",
+  "The match calendar and match preparation": "The match calendar and match preparation",
+  "Kits and the club’s visual identity": "Kits and the club’s visual identity",
+  "Who can open this club and what they reach": "Who can open this club and what they reach",
+  "No modules are open to your role in this club yet. A club administrator grants them in People & Access.": "No modules are open to your role in this club yet. A club administrator grants them in People & Access.",
+  "Welcome back,": "Welcome back,"
 }

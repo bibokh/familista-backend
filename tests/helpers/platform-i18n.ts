@@ -86,3 +86,24 @@ export function i18nBeyondRoomApi(src: string): string[] {
   return lines.filter((line) => /\/i18n\/(?:locales|catalogue)\/|familista\.locale|setItem\([^)]*locale|\.setLocale\(/i.test(line)
     || /\bI18N\b/.test(line.replace(allowed, ''))).map((l) => l.trim());
 }
+
+/**
+ * What is wrong with a room's catalogue folder, or [] when nothing is.
+ *
+ * A room ships one catalogue per official language. It may also keep the catalogue of a language the registry still
+ * supports but no longer marks official: that language's translations are kept, and are neither offered by the room
+ * nor demanded of it. A file for a language the registry does not know is stray.
+ */
+export function roomCatalogueProblems(dir: string): string[] {
+  const ctx: any = { console };
+  ctx.window = ctx;
+  vm.runInNewContext(read('public/i18n/config.js'), ctx);
+  const known = new Set<string>(((ctx.FAMILISTA_I18N_CONFIG || {}).LOCALES || []).map((l: any) => String(l.tag).toLowerCase().split('-')[0]));
+  const files = fs.readdirSync(path.isAbsolute(dir) ? dir : path.join(ROOT, dir)).filter((f) => f.endsWith('.json'));
+  const have = new Set(files.map((f) => f.slice(0, -5)));
+  const out: string[] = [];
+  for (const c of officialCodes()) if (!have.has(c)) out.push(`missing ${c}.json`);
+  if (!known.size) out.push('the registry mirror could not be read');
+  for (const c of have) if (known.size && !known.has(c)) out.push(`stray ${c}.json`);
+  return out;
+}

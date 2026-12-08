@@ -119,7 +119,7 @@ describe('Familista Design Core — production inventory ratchet', () => {
     const map = JSON.parse(readFileSync(join(TOKENS, 'legacy-map.json'), 'utf8'));
     const css = map.undefinedNames.css.map((u: { name: string }) => u.name);
     expect(css).toEqual(expect.arrayContaining(['--tx-1', '--lg-line', '--ac2', '--tf-ink1', '--v-tx-1']));
-    expect(css.length).toBe(18);
+    expect(css.length).toBe(17); // --pitch-300 left with the Club Home hero's green (W10: club identity is the violet)
   });
 });
 

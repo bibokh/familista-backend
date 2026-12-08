@@ -7,8 +7,8 @@
    "id": "tokens",
    "path": "tools/tokens/familista.tokens.json",
    "label": "The canonical token source (W3C DTCG)",
-   "sha256": "fae92bd9af89dfea246b878585aef3e6cc3cc2b2396bc35d572054339cc97c28",
-   "bytes": 63022
+   "sha256": "84617214a4daf32e9030dfb1fef816b4d7357670e900f27f8ceb5f61ed22740a",
+   "bytes": 63266
   },
   {
    "id": "web-target",
@@ -21,22 +21,22 @@
    "id": "token-css",
    "path": "tools/tokens/dist/familista-tokens.css",
    "label": "Generated token CSS (dist)",
-   "sha256": "ce7e86e045ad06d6c9532a54aed7d3f46242b0474bba1a5eef22eee1ebdb7491",
-   "bytes": 14871
+   "sha256": "4027f9a03704593de12d22adf18a9a3cdebb9d63b3b2de8baa803fbb07dec255",
+   "bytes": 14872
   },
   {
    "id": "token-css-published",
    "path": "public/tokens/familista-tokens.css",
    "label": "The copy production serves",
-   "sha256": "ce7e86e045ad06d6c9532a54aed7d3f46242b0474bba1a5eef22eee1ebdb7491",
-   "bytes": 14871
+   "sha256": "4027f9a03704593de12d22adf18a9a3cdebb9d63b3b2de8baa803fbb07dec255",
+   "bytes": 14872
   },
   {
    "id": "legacy-map",
    "path": "tools/tokens/legacy-map.json",
    "label": "Every custom property production declares, mapped to a token",
-   "sha256": "a0e6cf36b60e2687db8615c64997d68eeecbce5bd7855b93e6f63bcb40e3ffa2",
-   "bytes": 356703
+   "sha256": "a0dffeff3cb7a39c74ec2d48d5cc87a832ec055ca71b795d4b09d29cce605cc0",
+   "bytes": 356579
   },
   {
    "id": "contrast-baseline",
@@ -92,7 +92,7 @@
    },
    "bytes": {
     "state": "MEASURED",
-    "value": 14871,
+    "value": 14872,
     "source": "token-css"
    },
    "publishedIdentical": {
@@ -123,8 +123,8 @@
      "component-param": 50,
      "dead-overridden": 53,
      "dead-redeclared": 20,
-     "diverges": 263,
-     "equal": 212,
+     "diverges": 264,
+     "equal": 211,
      "light-theme": 25,
      "no-canonical-role": 20,
      "separate-surface": 121
@@ -134,7 +134,7 @@
    "undefinedNames": {
     "state": "RECORDED",
     "value": {
-     "css": 18,
+     "css": 17,
      "appJs": 6
     },
     "source": "legacy-map"
@@ -2975,11 +2975,11 @@
    "cssName": "--fam-brand-accent",
    "layer": "context",
    "type": "color",
-   "declared": "var(--fam-ref-amber-400)",
-   "resolved": "#f5a524",
-   "aliasOf": "ref.color.amber.400",
+   "declared": "var(--fam-ref-violet-400)",
+   "resolved": "#a78bfa",
+   "aliasOf": "ref.color.violet.400",
    "description": null,
-   "source": null
+   "source": "Owner decision 2026-12-07: the Owner identity is blue-violet; amber stays where it means competition, the current club or a warning"
   },
   {
    "path": "context.owner.status.success",
@@ -5068,7 +5068,7 @@
    "fg": "brand.accent",
    "bg": "surface.canvas",
    "role": "ui",
-   "ratio": 9.82,
+   "ratio": 7.36,
    "required": 3,
    "pass": true,
    "baseline": false
@@ -5080,7 +5080,7 @@
    "fg": "brand.accent",
    "bg": "surface.base",
    "role": "ui",
-   "ratio": 9.17,
+   "ratio": 6.88,
    "required": 3,
    "pass": true,
    "baseline": false
@@ -5092,7 +5092,7 @@
    "fg": "brand.accent",
    "bg": "surface.raised",
    "role": "ui",
-   "ratio": 8.53,
+   "ratio": 6.4,
    "required": 3,
    "pass": true,
    "baseline": false
@@ -5416,7 +5416,7 @@
    "fg": "team.us",
    "bg": "surface.canvas",
    "role": "ui",
-   "ratio": 9.82,
+   "ratio": 7.36,
    "required": 3,
    "pass": true,
    "baseline": false

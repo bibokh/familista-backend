@@ -25,7 +25,7 @@ import { OWNER_API_CONTRACTS } from '../src/contracts/owner-api.contracts';
 import { orchestrationRoomView, ORCHESTRATION_EVIDENCE_NOTICE } from '../src/platform/agents/orchestration-evidence';
 import { publicationsRoomView, APPROVAL_RULE, EXECUTION_EVIDENCE_NOTICE } from '../src/platform/agents/execution-evidence';
 import { RUNTIME_AGENTS, runtimeRegistryState } from '../src/platform/intelligence/agent-jobs';
-import { officialRoomLocales, platformI18n } from './helpers/platform-i18n';
+import { officialRoomLocales, platformI18n, roomCatalogueProblems } from './helpers/platform-i18n';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -553,8 +553,7 @@ describe('English, German and Arabic — one catalogue each, in step', () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
     for (const [k, v] of Object.entries(en)) expect(v).toBe(k);
     // One catalogue per official language, and the room's list is the registry's — never a list of its own.
-    expect(fs.readdirSync(path.join(ROOT, 'public/agents-room/i18n')).sort())
-      .toEqual(officialRoomLocales().map((l) => `${l[0]}.json`).sort());
+    expect(roomCatalogueProblems(path.join(ROOT, 'public/agents-room/i18n'))).toEqual([]);
     expect(JS).toContain('var AR_LOCALES = window.I18N && typeof window.I18N.roomLocales === \'function\' ? window.I18N.roomLocales()');
     expect(JS).not.toMatch(/AR_LOCALES = \[\['en'/);
   });

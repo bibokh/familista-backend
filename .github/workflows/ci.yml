@@ -452,7 +452,10 @@ jobs:
             axe: '--axe'
             min: '84'
             twin: 'T1,T3,T4,T5,T6,T7,T8'
-            twin_floor: '267'
+            # 267 → 205, approved by the owner on PR #192: French and Spanish stopped being official (AR, DE, EN), the twin
+            # proof asks for the languages the registry declares, and the 62 checks it no longer runs are exactly the French
+            # and Spanish copies of checks that still run in en-GB, de-DE and ar, compared name by name against main.
+            twin_floor: '205'
 
     # Only the Design Studio proof uses it (the Lab and the twin stub their data); it is the validate job's PostgreSQL 16.
     services:

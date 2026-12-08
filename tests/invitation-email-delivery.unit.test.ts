@@ -131,6 +131,7 @@ import {
 } from '../src/platform/email/service';
 import { renderInvitationEmail, resolveEmailLocale, isRtl, EMAIL_LOCALES } from '../src/platform/email/templates';
 import { OFFICIAL_LOCALES } from '../src/i18n/locales';
+import { roomCatalogueProblems } from './helpers/platform-i18n';
 import { UnconfiguredProvider } from '../src/platform/email/providers/unconfigured';
 import { classifyHttpStatus, RETRYABLE, type EmailMessage, type EmailProvider } from '../src/platform/email/types';
 
@@ -491,13 +492,13 @@ describe('three languages, and Arabic reads right to left', () => {
     // The registry's list, not a second one: an official language added there
     // without copy in the templates fails here rather than mailing English.
     expect(EMAIL_LOCALES).toEqual(OFFICIAL_LOCALES.map((l) => l.tag.toLowerCase().split('-')[0]));
-    expect(EMAIL_LOCALES).toEqual(['en', 'de', 'ar', 'fr', 'es']);
+    expect(EMAIL_LOCALES).toEqual(['en', 'de', 'ar']);
   });
 
   it.each([
     ['fr', 'Président', /Invitation à diriger HARTA BERLIN/, 'Accepter l’invitation', /novembre|septembre/],
     ['es', 'Presidente', /invitado a dirigir HARTA BERLIN/, 'Aceptar la invitación', /septiembre/],
-  ] as const)('renders %s, left to right, with a local date', (locale, role, subject, cta, month) => {
+  ] as const)('keeps its %s copy, which still renders left to right with a local date, though no recipient is now sent it', (locale, role, subject, cta, month) => {
     const mail = renderInvitationEmail('PRESIDENT', { ...ctx, locale, roleLabel: role });
     expect(mail.subject).toMatch(subject);
     expect(mail.html).toContain(`lang="${locale}"`);
@@ -551,8 +552,9 @@ describe('three languages, and Arabic reads right to left', () => {
     // A language Familista's email does not speak falls through to English
     // rather than rendering a template that does not exist.
     expect(resolveEmailLocale('ja-JP', 'pt-BR')).toBe('en');
-    expect(resolveEmailLocale('fr-BE', 'de')).toBe('fr');
-    expect(resolveEmailLocale(null, 'es-AR')).toBe('es');
+    // French and Spanish are no longer official (Owner decision, 2026-12-07): their copy is kept, not chosen.
+    expect(resolveEmailLocale('fr-BE', 'de')).toBe('de');
+    expect(resolveEmailLocale(null, 'es-AR')).toBe('en');
   });
 
   it('escapes what a club typed into its own name', () => {
@@ -566,9 +568,8 @@ describe('three languages, and Arabic reads right to left', () => {
     // Thirty-one of them would be thirty-one things to keep correct.
     const catalogue = JSON.parse(read('public/system/i18n/en.json')) as Record<string, string>;
     expect(catalogue['You have been invited to lead %d on Familista']).toBeUndefined();
-    // SYSTEM carries one file per official language and nothing else.
-    expect(fs.readdirSync(path.join(ROOT, 'public/system/i18n')).sort())
-      .toEqual(OFFICIAL_LOCALES.map((l) => `${l.tag.toLowerCase().split('-')[0]}.json`).sort());
+    // SYSTEM carries one file per official language, and keeps a former official language's file without offering it.
+    expect(roomCatalogueProblems(path.join(ROOT, 'public/system/i18n'))).toEqual([]);
   });
 });
 

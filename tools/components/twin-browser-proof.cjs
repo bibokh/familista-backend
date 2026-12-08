@@ -672,7 +672,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
     }
 
     // C. in every official language but English: the top bar's words come from the platform catalogue, the room's from its
-    // own; Arabic is right to left. German and Arabic are spelled out here; French and Spanish are read from their files.
+    // own; Arabic is right to left. German and Arabic are spelled out here; any other official language is read from its files.
     // The Product Design Studio is no longer one of these destinations: Design System Control is its entry.
     const SPELLED = { 'de-DE': { twin: 'Neuronaler Digitaler Zwilling', arch: 'Architekturansicht', updates: 'Systemaktualisierungen', label: 'Plattformeigentümer', dir: 'ltr', head: 'Läuft jetzt' },
       ar: { twin: 'التوأم الرقمي العصبي', arch: 'عرض البنية', updates: 'تحديثات النظام', label: 'مالك المنصة', dir: 'rtl', head: 'قيد التشغيل الآن' } };
@@ -790,7 +790,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
   // Enter or Space; the page changes language in place (no reload: a marker set on the window survives), keeps it across
   // navigation and a reload, turns right to left for Arabic and back, and the rooms follow it — including when a room's own
   // button is the one pressed. At every width from a desktop to a phone the five buttons fit, inside the top bar, with no
-  // sideways scroll. Screenshots of Owner Control, the twin and System Updates are taken in French and Spanish.
+  // sideways scroll. Screenshots of Owner Control, the twin and System Updates are taken in the walk's left-to-right languages.
   if (want('T5')) {
     const CAT = (tag) => JSON.parse(fs.readFileSync(path.join(ROOT, 'public/i18n/catalogue', tag + '.json'), 'utf8'));
     const LABEL = Object.fromEntries([...fs.readFileSync(path.join(ROOT, 'public/i18n/config.js'), 'utf8').matchAll(/\{ tag: '([^']+)',\s*label: '([^']+)'/g)].map((m) => [m[1], m[2]]));
@@ -807,7 +807,11 @@ const PHASE1 = { nodes: 921, edges: 3656 };
     const ownerNames = (pg) => pg.evaluate(() => [...document.querySelectorAll('#owner-nav [data-owner-nav]')].map((b) => b.textContent.trim()).join('|'));
     const inForce = (pg, tag) => pg.waitForFunction((t) => document.documentElement.getAttribute('lang') === t, tag, { timeout: 15000 }).then(() => true, () => false);
     const OFF = OFFICIAL.map((l) => l.tag);
-    const fr = OFFICIAL.find((l) => l.code === 'fr'), es = OFFICIAL.find((l) => l.code === 'es'), ar = OFFICIAL.find((l) => l.code === 'ar');
+    // The walk needs two left-to-right languages besides the one it starts in, and Arabic: the registry decides which.
+    // `fr` is the first official non-English left-to-right language, `es` is English, the one the walk returns to.
+    const fr = OFFICIAL.find((l) => l.dir !== 'rtl' && l.code !== 'en'), es = OFFICIAL.find((l) => l.code === 'en'), ar = OFFICIAL.find((l) => l.code === 'ar');
+    const FR = fr.code.toUpperCase(), ES = es.code.toUpperCase();
+    const ownerWords = (l) => (l.code === 'en' ? ownerIn() : ownerIn(CAT(l.tag)));
 
     {
       const { ctx, page, log } = await open({ width: 1440, height: 900 }, 'en-GB', { hash: '/#owner-home', wait: false });
@@ -827,7 +831,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       st = await sw(page);
       const frWords = CAT(fr.tag);
       const names = await ownerNames(page);
-      check('languages: Enter on FR puts French in force in place — no reload, left to right, the choice remembered, the focus kept, the top bar in French',
+      check('languages: Enter on ' + FR + ' puts ' + fr.tag + ' in force in place — no reload, left to right, the choice remembered, the focus kept, the top bar in it',
         frOn && st.marker && st.html.dir === 'ltr' && st.pressed.join() === fr.tag && st.stored === fr.tag && st.focus === fr.tag
           && names === ownerIn(frWords) && log.errors.length === 0, { st, names });
       await shot(page, 'languages-owner-control-fr');
@@ -838,14 +842,14 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       await page.evaluate(() => window.navTo('owner-home', null));
       await ownerHome(page);
       st = await sw(page);
-      check('languages: French stays in force through Clubs and back to Owner Control, without a reload', st.marker && st.html.lang === fr.tag && st.pressed.join() === fr.tag, st);
+      check('languages: ' + fr.tag + ' stays in force through Clubs and back to Owner Control, without a reload', st.marker && st.html.lang === fr.tag && st.pressed.join() === fr.tag, st);
       await page.reload({ waitUntil: 'load' });
       await ownerHome(page);
       const reloaded = await inForce(page, fr.tag);
       st = await sw(page);
-      check('languages: and after a reload the page opens in French, its button pressed', reloaded && st.html.lang === fr.tag && st.pressed.join() === fr.tag, st);
+      check('languages: and after a reload the page opens in ' + fr.tag + ', its button pressed', reloaded && st.html.lang === fr.tag && st.pressed.join() === fr.tag, st);
 
-      // Arabic turns the page right to left; Space on ES turns it back
+      // Arabic turns the page right to left; Space on the next left-to-right language turns it back
       await page.click('#lang-switch [data-locale="' + ar.tag + '"]');
       const arOn = await inForce(page, ar.tag);
       st = await sw(page);
@@ -856,9 +860,8 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       const esOn = await inForce(page, es.tag);
       await page.waitForTimeout(500);
       st = await sw(page);
-      const esWords = CAT(es.tag);
-      check('languages: Space on ES puts Spanish in force, left to right again, the top bar in Spanish',
-        esOn && st.html.dir === 'ltr' && st.pressed.join() === es.tag && (await ownerNames(page)) === ownerIn(esWords), st);
+      check('languages: Space on ' + ES + ' puts ' + es.tag + ' in force, left to right again, the top bar in it',
+        esOn && st.html.dir === 'ltr' && st.pressed.join() === es.tag && (await ownerNames(page)) === ownerWords(es), st);
       await shot(page, 'languages-owner-control-es');
 
       // the rooms follow the platform, and a room's own button moves the platform
@@ -866,18 +869,18 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       await page.waitForFunction(() => window.__familistaUpdatesMetrics && window.__familistaUpdatesMetrics().state === 'ready', null, { timeout: 30000 });
       await page.waitForTimeout(400);
       let room = await page.evaluate(() => { const r = document.getElementById('su-root'); return { lang: r.getAttribute('lang'), dir: r.getAttribute('dir'), title: r.querySelector('.su-title').textContent.trim() }; });
-      check('languages: System Updates opens in the platform\'s Spanish', room.lang === 'es' && room.dir === 'ltr' && room.title === roomWord('system-updates', 'es', 'System Updates'), room);
+      check('languages: System Updates opens in the platform\'s ' + es.tag, room.lang === es.code && room.dir === 'ltr' && room.title === roomWord('system-updates', es.code, 'System Updates'), room);
       await shot(page, 'languages-system-updates-es');
-      await page.click('[data-su-lang="fr"]');
+      await page.click('[data-su-lang="' + fr.code + '"]');
       const moved = await inForce(page, fr.tag);
       await page.waitForTimeout(400);
       room = await page.evaluate(() => { const r = document.getElementById('su-root'); return { lang: r.getAttribute('lang'), title: r.querySelector('.su-title').textContent.trim(), stored: localStorage.getItem('familista.locale') }; });
-      check('languages: the room\'s own FR moves the platform to French, and the room follows', moved && room.lang === 'fr' && room.stored === fr.tag && room.title === roomWord('system-updates', 'fr', 'System Updates'), room);
+      check('languages: the room\'s own ' + FR + ' moves the platform to ' + fr.tag + ', and the room follows', moved && room.lang === fr.code && room.stored === fr.tag && room.title === roomWord('system-updates', fr.code, 'System Updates'), room);
       await shot(page, 'languages-system-updates-fr');
       await page.evaluate(() => window.navTo('owner-home', null));
       await ownerHome(page);
       st = await sw(page);
-      check('languages: back on Owner Control the top bar says French is in force', st.pressed.join() === fr.tag && st.html.lang === fr.tag, st);
+      check('languages: back on Owner Control the top bar says ' + fr.tag + ' is in force', st.pressed.join() === fr.tag && st.html.lang === fr.tag, st);
       check('languages: no page error through every change', log.errors.length === 0, log.errors.slice(0, 3));
       await ctx.close();
     }
@@ -913,7 +916,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       await ctx.close();
     }
 
-    // the twin, in French and Spanish
+    // the twin, in the two left-to-right languages of the walk
     for (const l of [fr, es]) {
       const { ctx, page, log } = await open({ width: 1440, height: 900 }, l.tag);
       const m = await M(page);
@@ -923,7 +926,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
       await ctx.close();
     }
 
-    // every width: the five buttons fit, inside the top bar, large enough to press, with no sideways scroll
+    // every width: the buttons fit, inside the top bar, large enough to press, with no sideways scroll
     for (const [w, h, mobile] of [[1440, 900, false], [1280, 800, false], [1024, 768, false], [768, 1024, true], [390, 844, true]]) {
       for (const l of [fr, ar]) {
         const { ctx, page, log } = await open({ width: w, height: h }, l.tag, { hash: '/#owner-home', wait: false, mobile, dpr: mobile ? 2 : 1 });
@@ -947,10 +950,10 @@ const PHASE1 = { nodes: 921, edges: 3656 };
         });
         const fit = await measure();
         if (w > 560) {
-          check('languages ' + w + '×' + h + ' ' + l.tag + ': five buttons in view, at least 24px, none overlapping, inside the top bar, no sideways scroll',
+          check('languages ' + w + '×' + h + ' ' + l.tag + ': every button in view, at least 24px, none overlapping, inside the top bar, no sideways scroll',
             fit.n === OFFICIAL.length && !fit.toggle && fit.inView && fit.inBar && !fit.overlap && fit.pageX <= 0 && fit.barX <= 0 && log.errors.length === 0, fit);
         } else {
-          // the phone: one button, showing the language in force, which opens the five as a floating row
+          // the phone: one button, showing the language in force, which opens them all as a floating row
           const titleRoom = await page.evaluate(() => { const e = document.querySelector('.topbar-brand'); const g = document.getElementById('lang-switch'); const a = e ? e.getBoundingClientRect().width : 0; g.hidden = true; const b = e ? e.getBoundingClientRect().width : 0; g.hidden = false; return { shown: Math.round(a), hidden: Math.round(b) }; });
           check('languages ' + w + '×' + h + ' ' + l.tag + ': on a phone one button stands for the row, showing the language in force, and leaves the page\'s name its room',
             fit.n === 0 && fit.toggle && fit.toggle.text === l.code.toUpperCase() && fit.toggle.expanded === 'false' && fit.inBar && fit.pageX <= 0 && fit.barX <= 0 && titleRoom.shown >= titleRoom.hidden - 64, { fit, titleRoom });
@@ -960,7 +963,7 @@ const PHASE1 = { nodes: 921, edges: 3656 };
           await page.keyboard.press('Enter');
           await menuIs(true);
           const open = await measure();
-          check('languages ' + w + '×' + h + ' ' + l.tag + ': Enter opens the five in a floating row, in view, at least 24px, none overlapping, the focus on the language in force — and nothing beneath moves',
+          check('languages ' + w + '×' + h + ' ' + l.tag + ': Enter opens them all in a floating row, in view, at least 24px, none overlapping, the focus on the language in force — and nothing beneath moves',
             open.n === OFFICIAL.length && open.inView && !open.overlap && open.toggle.expanded === 'true' && open.focus === l.tag && open.boxes === fit.boxes && open.pageX <= 0, { open, before: fit.boxes });
           await shot(page, 'languages-phone-open-' + l.code);
           await page.keyboard.press('Escape');
@@ -974,14 +977,14 @@ const PHASE1 = { nodes: 921, edges: 3656 };
             const esPhone = await inForce(page, es.tag);
             await menuIs(false);
             const after = await measure();
-            check('languages ' + w + '×' + h + ': choosing ES in the floating row puts Spanish in force and closes the row', esPhone && after.n === 0 && after.toggle && after.toggle.text === 'ES' && after.toggle.expanded === 'false', after);
+            check('languages ' + w + '×' + h + ': choosing ' + ES + ' in the floating row puts ' + es.tag + ' in force and closes the row', esPhone && after.n === 0 && after.toggle && after.toggle.text === ES && after.toggle.expanded === 'false', after);
           }
         }
         await ctx.close();
       }
     }
 
-    // accessibility: axe on the switch in French and Arabic, with a control
+    // accessibility: axe on the switch in a left-to-right language and in Arabic, with a control
     if (WANT_AXE) {
       const axePath = process.env.AXE_CORE || path.join(ROOT, 'tools/components/node_modules/axe-core/axe.min.js');
       if (!fs.existsSync(axePath)) skip('languages accessibility: axe on the switch', 'axe-core is not installed (' + axePath + ')');

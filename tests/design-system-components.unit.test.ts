@@ -1262,15 +1262,21 @@ describe('M3/S3.1 L1c — no new raw colour in a catalogued component, nor anywh
   // Controls: real app.css with one edit, through the same measure and the same baseline.
   const APP = 'public/app.css';
   const withApp = (edit: (t: string) => string) => measure({ ...real, [APP]: edit(real[APP]) });
-  // The first hex in a rule naming one of toast's own registered classes (its variants carry its colours), found in the
-  // comment-free text: comments are not counted, so removing them changes no count.
-  const toast = registry.components.find((x: any) => x.id === 'toast');
-  const toastClasses = [...toast.css.classes, ...(toast.variants || []).map((v: any) => v.class)].join('|');
-  const firstToastHex = new RegExp(`(\\.(?:${toastClasses})(?![\\w-])[^{}]*\\{[^{}]*?)(#[0-9a-fA-F]{3,8})(?![\\w-])`);
   const uncommented = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '');
+  // The toast reads the theme's own colours and holds no raw one, so the removal control takes a hex out of the button:
+  // the first hex in a rule naming one of its registered classes (its variants carry its colours), found in the
+  // comment-free text: comments are not counted, so removing them changes no count.
+  it('control: a raw colour removed from the component', () => {
+    const btn = registry.components.find((x: any) => x.id === 'button');
+    const cls = [...btn.css.classes, ...(btn.variants || []).map((v: any) => v.class)].join('|');
+    const firstHex = new RegExp(`(\\.(?:${cls})(?![\\w-])[^{}]*\\{[^{}]*?)(#[0-9a-fA-F]{3,8})(?![\\w-])`);
+    const m = withApp((t) => uncommented(t).replace(firstHex, '$1var(--s31-removed)'));
+    expect(m.slices.button[APP] - now.slices.button[APP]).toBe(-1);
+    expect(m.files[APP] - now.files[APP]).toBe(-1);
+    expect(over(m)).toEqual([]);
+  });
   it.each([
     ['a new hex in the component’s own rule', (t: string) => t + '\n.toast{border-color:#123456}', 1, 1, true],
-    ['a raw colour removed from the component', (t: string) => uncommented(t).replace(firstToastHex, '$1var(--s31-removed)'), -1, -1, false],
     ['colour-like text in a comment', (t: string) => t + '\n/* .toast{color:#123456} */', 0, 0, false],
     ['a token read through var()', (t: string) => t + '\n.toast{color:var(--fam-module-accent)}', 0, 0, false],
     ['a colour moved to a helper class beside the component', (t: string) => t + '\n.toast-s31-helper{color:#123456}', 0, 1, true],

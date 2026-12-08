@@ -176,7 +176,7 @@ describe('a back arrow follows the reading direction', () => {
     expect(roomFiles('data-vault', '.css')).not.toMatch(/\[dir="rtl"\][^{]*\.dv-tbtn/);
     // and the class is only ever inside a control
     const calls = APP.split('\n').map((l, i) => [l, i] as const).filter(([l]) => /_dirArrow\(/.test(l) && !/function _dirArrow|window\.famDirArrow/.test(l));
-    expect(calls.length).toBe(16);
+    expect(calls.length).toBe(17);   // + the drill encyclopedia's back button
     for (const [l, i] of calls) expect([i + 1, /<button|data-at-back|data-co-back|data-tf-dpage|class="fl-rnav-btn"|class="mcx-back"/.test(l + APP.split('\n')[i - 1] + APP.split('\n')[i - 2])]).toEqual([i + 1, true]);
   });
 

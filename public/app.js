@@ -993,7 +993,6 @@ async function bootApp() {
     // First paint, before /me/context has answered. _paintUserRole runs again
     // when it does — this is the placeholder, not the answer.
     _paintUserRole();
-    const metaEl = document.getElementById('nav-club-meta'); if (metaEl) metaEl.textContent = State.user.clubId ? 'Berlin · Manager' : '';
   }
 
   // Render all pages
@@ -1053,7 +1052,7 @@ async function bootApp() {
 
   // GPS simulator removed — startLiveGPS / startLiveInterval decommissioned.
 
-  showToast(`Welcome back, ${State.user?.firstName}! ✅`, 'success');
+  showToast({ text: 'Welcome back,', user: State.user?.firstName || '' }, 'success');
 
   // Phase 12 — show Admin Center nav item only for CLUB_ADMIN / SUPER_ADMIN
   var role = State.user?.role;
@@ -2142,6 +2141,7 @@ function buildWorkspaceSidebar() {
       + '<span class="nav-label"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + text + '</span>'
       + '</div>';
   }).join('');
+  if (typeof _chdModulesRefresh === 'function') _chdModulesRefresh();
 }
 
 // A control drawn as a div, or as an anchor without href (the sidebar items, the top-bar brand, the Squad cards), opts in to
@@ -2346,6 +2346,9 @@ function _langSwitchListen() {
 //
 var HOME_WIDGETS = [
   { id:'club-header',       title:'Club Header',        svgPath:'M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944z',                                                                                                                                                                                                                                                                                                                color:'var(--pitch-400,#4ade80)',  enabled:true, order:1, cols:12, hideHeader:true },
+  // The club's modules, drawn from CLUB_NAV_ITEMS through the same capability filter as the sidebar, so a tile can
+  // never offer a module the sidebar withholds, and nothing of the platform owner's appears here.
+  { id:'club-modules',      title:'Club Workspace',     svgPath:'M4.25 2A2.25 2.25 0 002 4.25v2.5A2.25 2.25 0 004.25 9h2.5A2.25 2.25 0 009 6.75v-2.5A2.25 2.25 0 006.75 2h-2.5zm0 9A2.25 2.25 0 002 13.25v2.5A2.25 2.25 0 004.25 18h2.5A2.25 2.25 0 009 15.75v-2.5A2.25 2.25 0 006.75 11h-2.5zm9-9A2.25 2.25 0 0011 4.25v2.5A2.25 2.25 0 0013.25 9h2.5A2.25 2.25 0 0018 6.75v-2.5A2.25 2.25 0 0015.75 2h-2.5zm0 9A2.25 2.25 0 0011 13.25v2.5A2.25 2.25 0 0013.25 18h2.5A2.25 2.25 0 0018 15.75v-2.5A2.25 2.25 0 0015.75 11h-2.5z', color:'var(--sel-ink)', enabled:true, order:2, cols:12 },
 ];
 
 
@@ -2365,6 +2368,8 @@ function renderWidget_clubHeader(ctx) {
   var short  = (d && d.shortName) || club.shortName  || '';
   var owner  = (d && d.ownerName) || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || 'Owner';
   var season = (info && info.season) || '';
+  var role   = '';
+  try { role = _displayRole() || ''; } catch (_) { role = ''; }
   // The club's own crest, by id, through the shared primitive — so this hero
   // and the topbar above it can never disagree about what the club looks like.
   var crest  = '<span class="chd-hero-crest">'
@@ -2373,20 +2378,67 @@ function renderWidget_clubHeader(ctx) {
   return '<div class="chd-hero-inner">'
     + crest
     + '<div class="chd-hero-text">'
-    +   '<h1 class="chd-hero-name">' + _esc(name) + '</h1>'
+    +   '<h1 class="chd-hero-name" data-user-content>' + _esc(name) + '</h1>'
     +   (short ? '<span class="chd-hero-short">' + _esc(short) + '</span>' : '')
     +   '<div class="chd-hero-meta">'
-    +     '<span class="chd-hero-meta-item">👤 ' + _esc(owner) + '</span>'
-    +     (season ? '<span class="chd-hero-meta-sep">·</span><span class="chd-hero-meta-item">📅 ' + _esc(season) + '</span>' : '')
+    +     '<span class="chd-hero-meta-item"><svg class="chd-hero-meta-ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 8a3 3 0 100-6 3 3 0 000 6zM3.465 14.493a1.23 1.23 0 00.41 1.412A9.957 9.957 0 0010 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 00-13.074.003z"/></svg><span data-user-content>' + _esc(owner) + '</span></span>'
+    +     (role ? '<span class="chd-hero-meta-sep" aria-hidden="true">·</span><span class="chd-hero-meta-item">' + _esc(role) + '</span>' : '')
+    +     (season ? '<span class="chd-hero-meta-sep" aria-hidden="true">·</span><span class="chd-hero-meta-item">' + _esc(season) + '</span>' : '')
     +   '</div>'
     + '</div>'
     + '</div>';
+}
+
+// One line under each module tile: what the module holds, never a figure.
+var CHD_MODULE_NOTES = {
+  'squad':              'Players, availability and the matchday plan',
+  'training':           'Sessions, drills and the training load',
+  'academy':            'Age groups and player development',
+  'video-intelligence': 'Match video, clips and tagged events',
+  'transfers':          'Targets, offers and the transfer pipeline',
+  'coach-market':       'Coaches open to a new club',
+  'coaches':            'Who is coaching where, right now',
+  'familista-league':   'Fixtures, standings and results',
+  'match-center':       'The match calendar and match preparation',
+  'club-design':        'Kits and the club’s visual identity',
+  'people-access':      'Who can open this club and what they reach',
+};
+
+// The module tiles. The list, its order and its gate are the sidebar's own (CLUB_NAV_ITEMS through _access), so the two
+// cannot drift; Home itself is the page being read and is left out.
+function renderWidget_clubModules() {
+  var items = CLUB_NAV_ITEMS
+    .filter(function (n) { return n.enabled !== false && n.slug !== 'club-home'; })
+    .filter(function (n) { return !n.requires || _access(n.requires); })
+    .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  if (!items.length) {
+    return '<div class="chd-tiles-empty">No modules are open to your role in this club yet. A club administrator grants them in People &amp; Access.</div>';
+  }
+  return '<div class="chd-tiles">' + items.map(function (n) {
+    var key  = n.i18nKey || '';
+    var text = key ? t(key) : n.label;
+    var note = (typeof CHD_MODULE_NOTES === 'object' && CHD_MODULE_NOTES[n.slug]) || '';
+    return '<button class="chd-tile" type="button" data-action="navTo" data-page="' + _esc(n.slug) + '">'
+      + '<span class="chd-tile-ic"' + (n.color ? ' data-fs="color:' + n.color + '"' : '') + ' aria-hidden="true">'
+      +   '<svg viewBox="0 0 20 20" fill="currentColor"><path d="' + n.svgPath + '"/></svg></span>'
+      + '<span class="chd-tile-tx">'
+      +   '<span class="chd-tile-nm"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + _esc(text) + '</span>'
+      +   (note ? '<span class="chd-tile-note">' + _esc(note) + '</span>' : '')
+      + '</span>'
+      + '</button>';
+  }).join('') + '</div>';
+}
+// The sidebar is rebuilt when the club's capabilities arrive or the language changes; the tiles follow it.
+function _chdModulesRefresh() {
+  var b = typeof document !== 'undefined' && document.getElementById('chd-wb-club-modules');
+  if (b) b.innerHTML = renderWidget_clubModules();
 }
 
 // Registry: widget id → render function
 // ▶ Register new renderers here after adding to HOME_WIDGETS above.
 var HOME_WIDGET_RENDERERS = {
   'club-header': renderWidget_clubHeader,
+  'club-modules': renderWidget_clubModules,
 };
 
 // ── Phase B · Area separation (Owner / System / Club) ────────────
@@ -2764,6 +2816,10 @@ function hydrateTopbarBrand(page) {
         emblemEl.setAttribute('data-club-stamp', stamp);
         emblemEl.setAttribute('aria-hidden', 'true');
         emblemEl.innerHTML = clubLogoHtml(clubId, { size: 26, cls: 'club-logo--plain', title: false });
+        // The sidebar club card shows the same club: its real name and crest (data, never translated).
+        var navEmblem = document.getElementById('nav-club-emblem'), navName = document.getElementById('nav-club-name');
+        if (navEmblem) navEmblem.innerHTML = clubLogoHtml(clubId, { size: 26, cls: 'club-logo--plain', title: false });
+        if (navName) navName.textContent = clubName;
       }
     }
     // Document title — reflects active page + tenant.
@@ -2922,7 +2978,7 @@ function _loadDesignSystemRoom(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -2972,7 +3028,7 @@ function _loadDesignStudio(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -3029,7 +3085,7 @@ function _loadAgentsRoom(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -3076,7 +3132,7 @@ function _loadNeuralTwin(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -3172,7 +3228,7 @@ function _famLoadOwnerRoom(room, v, css, scripts, done) {
   _famLoadRoom(room, v, css, scripts, done, function () {
     return _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   });
@@ -3784,6 +3840,13 @@ function navTo(page, el, _opts) {
     'tactical-os':'Tactical OS', admin:'Admin Center', 'tactical-ai':'Tactical AI'
   };
   document.getElementById('page-title').textContent = titles[page] || page;
+  document.getElementById('page-title').setAttribute('data-title-page', page);
+  // The landing is Owner Control only for the platform owner; a club sees its Home. Owner naming never reaches a
+  // club workspace. Unknown until /system/whoami answers (cached after the first answer): no title rather than a wrong one.
+  if (page === 'owner-home') {
+    document.getElementById('page-title').textContent = '';
+    _ownerHomeTitle();
+  }
   // Phase B.1 — keep the topbar subtitle, document title, and emblem
   // synchronised with the active page + tenant.
   try { hydrateTopbarBrand(page); } catch (_) {}
@@ -3986,7 +4049,16 @@ function showToast(msg, type = 'info', duration = 3000) {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
-  toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span> ${_esc(msg)}`;
+  // The state is an icon, not an emoji. A message may carry a name ({ text, user }): the name is data and is marked so
+  // the catalogue translates the sentence around it, never the name itself.
+  const ic = type === 'success' ? 'M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z'
+    : type === 'error' ? 'M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z'
+    : 'M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z';
+  const body = (msg && typeof msg === 'object')
+    ? `<span>${_esc(msg.text || '')}</span>${msg.user ? ` <span data-user-content>${_esc(msg.user)}</span>` : ''}`
+    : `<span>${_esc(msg)}</span>`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.innerHTML = `<svg class="toast-ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="${ic}"/></svg><span class="toast-msg">${body}</span>`;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.animation = 'none';
@@ -4328,8 +4400,13 @@ function _isPlatformOwner() {
   }).then(r => (r.ok ? r.json() : null))
     .then(b => !!(b && b.data && b.data.isPlatformOwner))
     .catch(() => false)
-    .then(function (yes) { if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });
+    .then(function (yes) { _platformOwnerKnown = yes; _ownerHomeTitle(); if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });
   return _platformAuthority;
+}
+var _platformOwnerKnown = null;   // the last whoami answer, for a title drawn before the promise settles
+function _ownerHomeTitle() {     // the landing's title once the answer is known (see the page-title code)
+  var t = document.getElementById('page-title');
+  if (t && t.getAttribute('data-title-page') === 'owner-home' && _platformOwnerKnown !== null) t.textContent = _platformOwnerKnown ? 'Owner Control' : 'Home';
 }
 
 /**
@@ -4457,6 +4534,9 @@ function _paintUserRole() {
   try {
     const el = document.getElementById('user-email');
     if (el) el.textContent = _displayRole();
+    // The sidebar club card names the role actually held here, never a placeholder.
+    const meta = document.getElementById('nav-club-meta');
+    if (meta) meta.textContent = (window.State && State.user && State.user.clubId) ? _displayRole() : '';
   } catch (_) {}
 }
 
@@ -9446,7 +9526,7 @@ function _sqTcHead(side, rep, ctx) {
   if (side === 'opp' && cur && opts.indexOf(cur) < 0) opts = [cur].concat(opts);
   var sel = '<select class="sqtc-form-sel" data-side="' + side + '"' + (C.formSelAttr || '') + ' aria-label="Formation">' + opts.map(function (n) { return '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>';
   return '<div class="sqtc-head sqtc-head--' + side + '"><span class="sqtc-badge sqtc-badge--' + side + '">' + ini + '</span>'
-    + '<div class="sqtc-head-id"><span class="sqtc-head-nm">' + _sqEsc(name) + '</span>' + sel + '</div>'
+    + '<div class="sqtc-head-id"><span class="sqtc-head-nm"' + (side === 'opp' ? '' : ' data-user-content') + '>' + _sqEsc(name) + '</span>' + sel + '</div>'   // a club name is data, 'Opponent' is interface
     + '<div class="sqtc-chips">' + chip('OVR', rep.ovr, '') + chip('Bal', rep.balance, '%') + chip('XI', rep.xiOvr, '') + chip('XI bal', rep.xiBalance, '%') + chip('Bench', rep.benchOvr, '') + chip('Bench bal', rep.benchBalance, '%') + '</div></div>';
 }
 // The same five readings for an age group, from its own stored values only:
@@ -13991,7 +14071,7 @@ function _deDetail(d) {
   var ai = '<div class="de-ai-row"><span class="de-ai-k de-ai-k--y">Why use it</span><p>' + _deEsc(d.aiWhy) + '</p></div><div class="de-ai-row"><span class="de-ai-k de-ai-k--n">When to avoid</span><p>' + _deEsc(d.aiAvoid) + '</p></div><div class="de-ai-row"><span class="de-ai-k de-ai-k--c">Combines with</span><p>' + _deEsc(d.aiCombos) + '</p></div>';
   var combos = '<div class="de-combo">' + d.comboDrills.map(function (c, i) { return (i ? '<span class="de-combo-plus">+</span>' : '') + '<span class="de-combo-b">' + _deEsc(c) + '</span>'; }).join('') + '</div><div class="de-combo-out"><b>Produces:</b> ' + _deEsc(d.comboProduces) + '</div>';
   var tips = '<ul class="de-tips">' + d.tips.map(function (t) { return '<li><span class="de-tip-ic">&#9998;</span>' + _deEsc(t) + '</li>'; }).join('') + '</ul>';
-  return '<button class="de-back" data-de-action="back" type="button">&#8249; Back to Encyclopedia</button>'
+  return '<button class="de-back" data-de-action="back" type="button">' + _dirArrow('&#8249;') + ' Back to Encyclopedia</button>'
     + '<div class="de-hero" style="--c:' + ac + '"><span class="de-hero-img">' + _deScene(d.kind, ac) + '</span>'
     + '<div class="de-hero-info"><span class="de-hero-cat" style="--c:' + ac + '">' + d.cat + '</span><h1 class="de-hero-nm">' + _deEsc(d.name) + '</h1>'
     + '<div class="de-hero-meta"><span class="de-mchip"><i>Intensity</i><b class="i-' + _deIntKey(d.intensity) + '">' + d.intensity + '</b></span><span class="de-mchip"><i>Condition Cost</i><b>' + d.cost + '</b></span><span class="de-mchip"><i>Availability</i><b>Lv ' + d.avail + '</b></span><span class="de-mchip"><i>Overall</i><b>' + _deStars(d.ratings.ov) + '</b></span></div>'
@@ -16351,7 +16431,11 @@ function _trnWinDefault(key) {
   var desk = typeof document !== 'undefined' ? _trnEl('trn-desk') : null, dw = desk && desk.clientWidth ? desk.clientWidth : 0;
   var w = dw ? Math.min(700, Math.max(300, dw)) : vw < 600 ? 300 : Math.min(700, Math.max(320, vw - 90));
   var x = dw ? Math.max(0, Math.min(34 + off, dw - w)) : vw < 600 ? 0 : 34 + off;
-  return { open: false, min: false, max: false, x: x, y: 16 + off, w: w, h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
+  // The first window on a wide desk fills it, so the desk never opens as a small card in an empty room; it stays a
+  // window (moved, sized and maximised as before), and every later one cascades over it at the usual size.
+  var dh = desk && desk.clientHeight ? desk.clientHeight : 0;
+  if (!open && dw >= 900 && dh >= 420) return { open: false, min: false, max: false, x: 0, y: 0, w: dw, h: dh, z: 0, px: 0, py: 0, pw: 0, ph: 0 };
+  return { open: false, min: false, max: false, x: x, y: 16 + off, w: w, h: 470, z: 0, px: 0, py: 0, pw: 0, ph: 0, fit: !open && !dw };   // fit: dock at the first desk draw
 }
 function _trnWinOpen(key, silent) {
   _TRN.win = _TRN.win || {}; _TRN.winZ = _TRN.winZ || 10;
@@ -16395,7 +16479,11 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (d) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
+function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (!d) return; d.innerHTML = _famInlineToData(_trnDeskInner());
+  // A first window made before the desk could be measured docks to it now, once (see _trnWinDefault).
+  var docked = false, k, st; for (k in (_TRN.win || {})) { st = _TRN.win[k]; if (!st.fit) continue; st.fit = false;
+    if (st.open && !st.max && d.clientWidth >= 900 && d.clientHeight >= 420) { st.x = 0; st.y = 0; st.w = d.clientWidth; st.h = d.clientHeight; docked = true; } }
+  if (docked) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
 function _trnToolbar() {
   var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
@@ -16424,6 +16512,7 @@ function _trnWinBind() {
 }
 function _trnInner() {
   if (!_TRN.win) { _TRN.win = {}; _TRN.winZ = 10; _trnWinOpen('dashboard', true); }
+  if (_TRN.win.dashboard && _TRN.win.dashboard.fit && typeof requestAnimationFrame === 'function') requestAnimationFrame(_trnDeskRender);   // dock before the first paint
   return _trnHead() + _trnToolbar() + '<div class="trn-desk" id="trn-desk">' + _trnDeskInner() + '</div>' + '<div id="trn-modal" class="trn-modal"' + (_TRN.modal ? '' : ' hidden') + '>' + _trnModalHtml() + '</div>' + _trnChatPanelHtml();
 }
 // Re-render only the OPEN window bodies (light path for in-window actions/filters).
@@ -61744,7 +61833,7 @@ function _stDockIntelHtml() {
     return '<header class="cx-dk-hd"><h3>Market intelligence</h3></header>'
       + '<div class="cx-dk-empty"><span class="cx-dk-ei">\u25ce</span>'
       + '<b>Nobody is on the market</b>'
-      + '<span>A coach appears here when his status in Coaches becomes open to offers, '
+      + '<span>A coach appears here when their status in Coaches becomes open to offers, '
       + 'actively looking or free agent.</span></div>';
   }
   var value = d.listed.slice().sort(function (a, b) {
@@ -62111,7 +62200,7 @@ function _stMarketHtml() {
   var d = _stDerived();
   if (!d.listed.length) {
     return _stFiltersHtml() + _stEmpty('\u25ce', 'Nobody is on the market',
-      'A coach appears here when his status in Coaches becomes open to offers, actively looking or free agent.',
+      'A coach appears here when their status in Coaches becomes open to offers, actively looking or free agent.',
       '<button type="button" class="cx-btn cx-btn--primary" data-st-view="needs">Plan our staff</button>');
   }
 
@@ -63898,7 +63987,8 @@ function renderCoachesHTML() {
 // Painting first, reading after — entering the directory is a navigation.
 function renderCoachesPage() {
   var host = document.getElementById('co-shell'); if (!host) return;
-  host.innerHTML = _coHeaderHtml() + '<div class="tf-body" id="co-body">' + _coHtml() + '</div>';
+  // through the W11 shim: the club cards carry their coverage as a custom property, never a style attribute
+  host.innerHTML = _famInlineToData(_coHeaderHtml() + '<div class="tf-body" id="co-body">' + _coHtml() + '</div>');
   // Entering always lands on the clubs. A directory opens at the top of its
   // own hierarchy, not wherever it happened to be left.
   _CO.level = 'clubs'; _CO.clubId = null; _CO.teamId = null; _CO.teamGroup = null;
@@ -63907,7 +63997,7 @@ function renderCoachesPage() {
 
 function _coRepaint() {
   var b = document.getElementById('co-body');
-  if (b) b.innerHTML = _coHtml();
+  if (b) b.innerHTML = _famInlineToData(_coHtml());
   var ov = document.getElementById('co-overlay');
   if (ov) {
     // The record it opens is the canonical one — the same _TF_ST.detail the

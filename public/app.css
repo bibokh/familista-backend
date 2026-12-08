@@ -494,20 +494,30 @@ body.club-theme .nav-item:focus-visible{outline-color:var(--gold-400);}
 
 /* ── TOAST NOTIFICATIONS ── */
 #toast-container{
-  position:fixed;bottom:20px;right:20px;
+  position:fixed;bottom:20px;inset-inline-end:20px;
   display:flex;flex-direction:column;gap:8px;z-index:99999;
 }
+/* A toast is a glass card: the theme's own surface and ink, a hairline, and the state on its leading edge and icon —
+   green a success, red a failure, the club violet for information. Never a filled block of colour. */
 .toast{
-  padding:12px 16px;border-radius:var(--radius);
-  font-size:13px;font-weight:500;
+  padding:11px 16px 11px 13px;border-radius:var(--radius-lg);
+  font-size:13px;font-weight:500;line-height:1.4;
+  color:var(--tx);
+  background:color-mix(in srgb, var(--card-2) 88%, transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);
+  border:1px solid var(--bd-2);
+  border-inline-start:3px solid var(--sel-ink);
   box-shadow:var(--shadow-lg);
   animation:toastIn var(--trans) both;
-  max-width:320px;
-  display:flex;align-items:center;gap:8px;
+  max-width:340px;
+  display:flex;align-items:center;gap:10px;
 }
-.toast-success{background:#166534;color:#BBF7D0;border:1px solid #16A34A;}
-.toast-error{background:#7F1D1D;color:#FECACA;border:1px solid #DC2626;}
-.toast-info{background:#1E3A5F;color:#BFDBFE;border:1px solid #2563EB;}
+.toast-ic{ width:18px;height:18px;flex-shrink:0;color:var(--sel-ink); }
+.toast-info{ border-inline-start-color:var(--sel-ink); }
+.toast-success{ border-inline-start-color:var(--green-l); }
+.toast-success .toast-ic{ color:var(--green-l); }
+.toast-error{ border-inline-start-color:var(--red); }
+.toast-error .toast-ic{ color:var(--red); }
 
 /* ── Backend health / cold-start banner ───────────────────────────── */
 .backend-banner{
@@ -2592,7 +2602,7 @@ body.club-theme .chd-widget-error{
 /* ── Widget: Club Header (hero) ── */
 body.club-theme #chd-w-club-header{
   background:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(34,197,94,0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 70% 60% at 50% 0%, color-mix(in srgb, var(--sel-a) 16%, transparent) 0%, transparent 72%),
     linear-gradient(180deg, var(--bg-elevated, #131A2D) 0%, var(--bg-canvas, #0C1120) 100%);
   border-bottom: 1px solid var(--b-default, #1E293B);
   position: relative;
@@ -2601,11 +2611,11 @@ body.club-theme #chd-w-club-header::before{
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent 0%, var(--pitch-500, #22C55E) 50%, transparent 100%);
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--sel-a) 80%, transparent) 50%, transparent 100%);
 }
 body.club-theme #chd-wb-club-header{
-  padding: 44px 32px 36px;
+  padding: 36px 32px 30px;
 }
 body.club-theme .chd-hero-inner{
   display: flex;
@@ -2618,8 +2628,8 @@ body.club-theme .chd-hero-crest{
   width: 88px; height: 88px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(34,197,94,0.35);
-  box-shadow: 0 0 0 4px rgba(34,197,94,0.08), 0 8px 32px rgba(0,0,0,0.5);
+  border: 1px solid color-mix(in srgb, var(--sel-a) 55%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--sel-a) 9%, transparent), 0 10px 36px rgba(0,0,0,0.5);
 }
 body.club-theme .chd-hero-crest--text{
   display: inline-flex;
@@ -2650,9 +2660,9 @@ body.club-theme .chd-hero-short{
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--pitch-300, #86efac);
-  background: rgba(34,197,94,0.07);
-  border: 1px solid rgba(34,197,94,0.2);
+  color: var(--sel-ink);
+  background: color-mix(in srgb, var(--sel-a) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sel-a) 28%, transparent);
   border-radius: 999px;
 }
 
@@ -2784,6 +2794,62 @@ body.club-theme .chd-hero-meta{
   justify-content: center;
 }
 body.club-theme .chd-hero-meta-sep{ opacity: 0.4; }
+body.club-theme .chd-hero-meta-item{ display: inline-flex; align-items: center; gap: 6px; }
+body.club-theme .chd-hero-meta-ic{ width: 14px; height: 14px; color: var(--sel-ink); opacity: .8; flex-shrink: 0; }
+
+/* ── Widget: Club Workspace — the club's modules as tiles. Glass card, hairline edge, the module's own icon tint; the
+   hover is a hairline of the club violet and a 2px lift (transform only), nothing that moves the grid. ── */
+body.club-theme #chd-wb-club-modules{ padding: 16px; }
+body.club-theme .chd-tiles{
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 12px;
+}
+body.club-theme .chd-tile{
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 14px 16px;
+  text-align: start;
+  font: inherit;
+  color: var(--t-primary, #F1F5F9);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-surface) 70%, transparent), color-mix(in srgb, var(--bg-canvas, #0C1120) 60%, transparent));
+  border: 1px solid var(--b-default, #1E293B);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+body.club-theme .chd-tile:hover{
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--sel-a) 45%, transparent);
+  box-shadow: 0 10px 28px rgba(0,0,0,.35), 0 0 0 1px color-mix(in srgb, var(--sel-a) 14%, transparent) inset;
+}
+body.club-theme .chd-tile:active{ transform: translateY(0); }
+body.club-theme .chd-tile:focus-visible{ outline: 2px solid var(--sel-a); outline-offset: 2px; }
+body.club-theme .chd-tile-ic{
+  width: 42px; height: 42px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 24%, transparent) inset;
+}
+body.club-theme .chd-tile-ic svg{ width: 20px; height: 20px; }
+body.club-theme .chd-tile-tx{ display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+body.club-theme .chd-tile-nm{ font-size: 14.5px; font-weight: 650; letter-spacing: -.005em; line-height: 1.25; }
+body.club-theme .chd-tile-note{ font-size: 12.5px; line-height: 1.4; color: var(--t-secondary, #94A3B8); }
+body.club-theme .chd-tiles-empty{ padding: 18px 4px; font-size: 13px; color: var(--t-secondary, #94A3B8); }
+@media (max-width: 640px){
+  body.club-theme .chd-tiles{ grid-template-columns: 1fr; gap: 8px; }
+  body.club-theme .chd-tile{ min-height: 64px; padding: 12px 14px; }
+}
+@media (prefers-reduced-motion: reduce){
+  body.club-theme .chd-tile{ transition: none; }
+  body.club-theme .chd-tile:hover{ transform: none; }
+}
 
 /* ── Widget: Next Match ── */
 body.club-theme .chd-match{
@@ -2966,14 +3032,17 @@ body.club-theme .chd-qa-btn:not([disabled]):hover{
   background: rgba(74,222,128,0.06);
   border-color: rgba(74,222,128,0.28);
 }
+/* The current club's crest: a glass tile with the club identity's hairline (W10 blue-violet, as the sidebar
+   club card), never a green fill (green means a result or availability). An empty crest shows its shield. */
 body.club-theme .topbar-emblem{
-  width: 36px; height: 36px; border-radius: 50%;
-  background: linear-gradient(135deg, var(--pitch-600), var(--pitch-800));
-  color: #fff; font-weight: 900; font-size: 18px;
+  width: 36px; height: 36px; border-radius: 11px;
+  background: var(--bg-elevated);
+  color: var(--sel-ink); font-weight: 900; font-size: 18px;
   display: inline-flex; align-items: center; justify-content: center;
-  flex-shrink: 0; box-shadow: 0 0 0 1px var(--pitch-700) inset, var(--sh-1);
+  flex-shrink: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sel-a) 45%, transparent) inset, var(--sh-1);
   object-fit: cover; overflow: hidden;
 }
+body.club-theme .topbar-emblem .club-logo{ background: transparent; color: var(--sel-ink); }
 body.club-theme img.topbar-emblem{ background: var(--bg-elevated); }
 body.club-theme .topbar-titles{
   display: flex; flex-direction: column; min-width: 0; line-height: 1.15;
@@ -3009,13 +3078,13 @@ body.club-theme .header-search input::placeholder{ color: var(--t-tertiary); }
 /* Action chips + buttons */
 body.club-theme .status-chip{
   background: var(--bg-elevated) !important; border: 1px solid var(--b-default) !important;
-  color: var(--t-secondary) !important; border-radius: 999px !important;
+  color: var(--t-secondary) !important; border-radius: 999px !important; font-family: inherit !important; letter-spacing: .01em;
   padding: 4px var(--sp-3) !important; font-size: 11px !important; font-weight: 600 !important;
   height: 28px !important; line-height: 1 !important; display: inline-flex !important;
   align-items: center !important; gap: 6px !important;
 }
-body.club-theme .status-chip.chip-live{ border-color: rgba(239,68,68,0.35) !important; color: #FCA5A5 !important; }
-body.club-theme .status-chip.chip-ai{   border-color: rgba(34,197,94,0.30) !important; color: var(--pitch-400) !important; }
+/* The state is the dot and the words; the chip itself stays neutral glass. */
+body.club-theme .status-chip.chip-live, body.club-theme .status-chip.chip-ai{ border-color: var(--b-default) !important; color: var(--t-secondary) !important; box-shadow: none; }
 body.club-theme .hdr-btn{
   background: var(--bg-elevated) !important; border: 1px solid var(--b-default) !important;
   color: var(--t-secondary) !important; width: 36px !important; height: 36px !important;
@@ -3027,7 +3096,7 @@ body.club-theme .hdr-btn:hover{ background: var(--b-default) !important; color: 
 }
 
 /* Owner Control · the language switch. The official languages, each named in its own script's
-   letters; the one in force carries the owner context's amber as a hairline and a whisper of
+   letters; the one in force carries the Owner identity violet as a hairline and a whisper of
    tint, never a filled block. Hidden until the Platform Owner is confirmed (the hidden
    attribute must win over the display below). On a phone it folds into one button (below). */
 body.club-theme .lang-switch{
@@ -3046,7 +3115,7 @@ body.club-theme .lang-switch-btn[aria-pressed="true"]{
   color: var(--sel-ink); background: color-mix(in srgb, var(--sel-a) 13%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-a) 46%, transparent);
 }
-body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }
+body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }
 @media (max-width: 720px){
   body.club-theme .lang-switch-btn{ min-width: 30px; height: 30px; padding: 0 6px; }
 }
@@ -3062,13 +3131,13 @@ body.club-theme .lang-switch-menu{ display: contents; }
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
     min-width: 40px; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; cursor: pointer;
     font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; line-height: 1;
-    color: var(--gold-400); background: color-mix(in srgb, var(--gold-500) 13%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-500) 46%, transparent);
+    color: var(--sel-ink); background: color-mix(in srgb, var(--sel-a) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-a) 46%, transparent);
   }
   body.club-theme .lang-switch-toggle::after{
     content: ''; width: 0; height: 0; border-inline: 3.5px solid transparent; border-top: 4px solid currentColor; opacity: .8;
   }
-  body.club-theme .lang-switch-toggle:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }
+  body.club-theme .lang-switch-toggle:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }
   body.club-theme .lang-switch-menu{
     display: inline-flex; gap: 2px; padding: 3px; position: fixed; z-index: 1200;
     border-radius: var(--r-md); background: var(--bg-elevated); border: 1px solid var(--b-default);
@@ -3092,7 +3161,7 @@ body.club-theme .lang-switch-menu{ display: contents; }
 @media (prefers-reduced-motion: reduce){ body.club-theme .lang-switch-btn{ transition: none; } }
 /* Platform Owner navigation · the Neural Digital Twin, System Updates and the Design Studio, beside
    the language switch and built like it: one hairline group, each destination an icon and its name. The open
-   one carries the owner context's amber as a hairline and a whisper of tint (aria-current), never
+   one carries the Owner identity violet as a hairline and a whisper of tint (aria-current), never
    a filled block. Drawn only for the confirmed Platform Owner (the hidden attribute must win over
    the display below), and never inside a Club Workspace. Labels give way to icons before they
    crowd the bar; the name stays the button's accessible name and its tooltip. */
@@ -3110,10 +3179,10 @@ body.club-theme .owner-nav-btn{
 body.club-theme .owner-nav-ico{ flex: none; width: 16px; height: 16px; }
 body.club-theme .owner-nav-btn:hover{ color: var(--t-primary); background: color-mix(in srgb, var(--t-primary) 6%, transparent); }
 body.club-theme .owner-nav-btn[aria-current="page"]{
-  color: var(--gold-400); background: color-mix(in srgb, var(--gold-500) 13%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-500) 46%, transparent);
+  color: var(--sel-ink); background: color-mix(in srgb, var(--sel-a) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-a) 46%, transparent);
 }
-body.club-theme .owner-nav-btn:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }
+body.club-theme .owner-nav-btn:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }
 @media (max-width: 1279px){
   body.club-theme .header-actions:has(> .owner-nav:not([hidden])) > .status-chip{ display: none !important; }
 }
@@ -3183,12 +3252,15 @@ body.club-theme .club-card{
 }
 body.club-theme .club-card:hover{ background: var(--b-default) !important; }
 body.club-theme .club-row{ display: flex; gap: var(--sp-3) !important; align-items: center; }
+/* The club's crest on a glass tile with the identity's hairline (W10); an empty crest shows its shield. */
 body.club-theme .club-emblem{
-  width: 36px !important; height: 36px !important; border-radius: 50% !important;
-  background: linear-gradient(135deg, var(--sel-a), var(--sel-b)) !important;
-  font-size: 18px !important;
+  width: 36px !important; height: 36px !important; border-radius: 11px !important;
+  background: color-mix(in srgb, var(--sel-a) 10%, var(--bg-surface)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sel-a) 45%, transparent) inset;
+  color: var(--sel-ink); font-size: 18px !important; overflow: hidden;
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
 }
+body.club-theme .club-emblem .club-logo{ background: transparent; color: var(--sel-ink); }
 body.club-theme .club-name{
   font-size: 13px !important; font-weight: 700 !important; color: var(--t-primary) !important;
 }
@@ -3259,10 +3331,17 @@ body.club-theme .nav-item--platform.active .nav-icon{ color: var(--royal-500) !i
 
 /* CLUB WORKSPACE items — the experience identity (blue-violet, approved 2026-12-02); green stays results and availability */
 body.club-theme .nav-item--workspace:hover{ border-color: color-mix(in srgb, var(--sel-a) 30%, transparent) !important; }
+/* A highlight is an edge and a whisper of tint, not a filled block (CLAUDE.md). The edge sits on the
+   reading side: left in LTR, right in RTL. */
 body.club-theme .nav-item--workspace.active{
-  background: linear-gradient(90deg, color-mix(in srgb, var(--sel-b) 34%, transparent), color-mix(in srgb, var(--sel-a) 10%, transparent) 75%) !important;
-  border-color: color-mix(in srgb, var(--sel-a) 45%, transparent) !important;
-  box-shadow: inset 2px 0 0 var(--sel-a) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sel-a) 16%, transparent), transparent 88%) !important;
+  border-color: color-mix(in srgb, var(--sel-a) 24%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--sel-a) !important;
+  font-weight: 650;
+}
+[dir="rtl"] body.club-theme .nav-item--workspace.active, body.club-theme[dir="rtl"] .nav-item--workspace.active{
+  background: linear-gradient(270deg, color-mix(in srgb, var(--sel-a) 16%, transparent), transparent 88%) !important;
+  box-shadow: inset -3px 0 0 var(--sel-a) !important;
 }
 body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !important; }
 
@@ -5830,7 +5909,7 @@ select.trn-input{ appearance:none; cursor:pointer; }
 .sqtc-head-nm{ font-size:14px; font-weight:800; color:#f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sqtc-form-sel{ background:#0e1626; border:1px solid rgba(255,255,255,.16); border-radius:7px; color:#eef2f8; font-size:11px; font-weight:700; padding:3px 6px; outline:none; cursor:pointer; max-width:104px; }
 .sqtc-form-sel:focus{ border-color:#f4b740; }
-.sqtc-chips{ display:flex; flex-wrap:wrap; gap:5px; margin-left:auto; justify-content:flex-end; }
+.sqtc-chips{ display:flex; flex-wrap:wrap; gap:5px; margin-inline-start:auto; justify-content:flex-end; }
 .sqtc-chip{ display:flex; flex-direction:column; align-items:center; background:rgba(0,0,0,.25); border-radius:7px; padding:4px 8px; min-width:42px; }
 .sqtc-chip i{ font-style:normal; font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:#8a94a6; }
 .sqtc-chip b{ font-size:14px; font-weight:800; color:#f1f5f9; }
@@ -5918,6 +5997,10 @@ select.trn-input{ appearance:none; cursor:pointer; }
 .sqtc-stats-hd{ display:flex; justify-content:space-between; font-size:11px; font-weight:800; text-transform:uppercase; padding:0 4px 8px; }
 .sqtc-stats-hd span:first-child{ color:#86efac; } .sqtc-stats-hd span:last-child{ color:#93c5fd; }
 @media (max-width:1024px){ .sqtc{ height:auto; overflow:visible; } .sqtc-content{ overflow:visible; } .sqtc-pitches{ grid-template-columns:1fr; } .sqtc-mgrid{ grid-template-columns:1fr; grid-template-rows:auto; } .sqtc-acard--tall{ grid-column:auto; grid-row:auto; } .sqtc-summary{ grid-template-columns:repeat(2,1fr); } .sqtc-setpieces{ grid-template-columns:repeat(2,1fr); } .sqtc-heatwrap{ grid-template-columns:1fr; } .sqtc-instrs{ grid-template-columns:1fr; } .sqtc-overview{ flex-direction:column; overflow:visible; } }
+/* Phone: the two team headers stack and each one wraps, so the club name and the whole formation stay
+   readable (Arabic included); the reading tiles take their own row below them. Desktop is unchanged. */
+@media (max-width:560px){ .sqtc-heads{ grid-template-columns:minmax(0,1fr); } .sqtc-head{ flex-wrap:wrap; } .sqtc-head-id{ flex:1 1 0; } .sqtc-form-sel{ max-width:none; align-self:flex-start; } .sqtc-chips{ flex:1 1 100%; margin-inline-start:0; justify-content:flex-start; } }
+@media (pointer: coarse){ .sqtc-form-sel{ min-width:44px; min-height:44px; } }   /* P35: the formation select is touch-sized */
 
 /* Tactical Command Center — coaching interactions (subs, zones, instructions, comparison) */
 .sqtc-side{ position:relative; }
@@ -7216,7 +7299,7 @@ body.club-theme.area-club .nav-item--platform{
 
 /* ── Subtitle colour follows the area ─────────────────────────── */
 body.club-theme.area-system #page-subtitle{ color: var(--royal-500) !important; }
-body.club-theme.area-club   #page-subtitle{ color: var(--pitch-400) !important; }
+body.club-theme.area-club   #page-subtitle{ color: var(--sel-ink) !important; } /* club identity is the violet (W10); green means a result */
 body.club-theme.area-home   #page-subtitle{ color: var(--gold-500) !important; }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -7242,13 +7325,13 @@ body.club-theme .oh-wrap{
 }
 body.club-theme .oh-hero{ text-align: center; }
 body.club-theme .oh-eyebrow{
-  font-size: 11px; font-weight: 800; color: var(--gold-500);
+  font-size: 11px; font-weight: 800; color: var(--sel-ink);
   letter-spacing: 0.30em; text-transform: uppercase; margin-bottom: var(--sp-3);
 }
 body.club-theme .oh-title{
   font-size: 44px; font-weight: 900; letter-spacing: -0.025em;
   margin: 0; line-height: 1.05;
-  background: linear-gradient(135deg, #F1F5F9 0%, var(--pitch-400) 50%, var(--gold-400) 100%);
+  background: linear-gradient(135deg, #F1F5F9 0%, var(--sel-ink-2) 50%, var(--sel-ink) 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 @media (max-width: 720px){ body.club-theme .oh-title{ font-size: 30px; } }
@@ -7317,15 +7400,16 @@ body.club-theme .oh-wrap--core{ max-width: 1680px; }
    where the cards already are (_ohDrawLinks), and the agents arrive into slots
    that already have their size, so loading the page moves nothing. */
 body.club-theme .oh-wrap--map{
-  /* The map's colours, each written once: the Operations Room's amber, and each room's own accent
-     (the ones app.css already names are read, not repeated). Every tint is mixed from these. */
-  --oh-amber: #fcd34d;
+  /* The map's colours, each written once: the Operations Room's own (the Owner identity violet, Owner decision
+     2026-12-07), and each room's own accent (the ones app.css already names are read, not repeated). Every tint is
+     mixed from these. */
+  --oh-hub: #c4b5fd;
   --oh-system: var(--royal-500); --oh-clubs: var(--pitch-400);
-  --oh-cyber: #c7d2fe; --oh-algo: #e8a8ff; --oh-ds: #fbbf24;
+  --oh-cyber: #c7d2fe; --oh-algo: #e8a8ff; --oh-ds: #a78bfa;
   --oh-vault: #22d3ee; --oh-city: #60a5fa; --oh-core: #38bdf8; --oh-vision: #a78bfa;
   max-width: 1760px; padding: 14px 24px 10px; gap: 6px;
   background:
-    radial-gradient(560px 420px at 50% 52%, color-mix(in srgb, var(--oh-amber) 9%, transparent), transparent 70%),
+    radial-gradient(560px 420px at 50% 52%, color-mix(in srgb, var(--oh-hub) 9%, transparent), transparent 70%),
     radial-gradient(900px 640px at 50% 50%, color-mix(in srgb, var(--oh-system) 7%, transparent), transparent 72%),
     radial-gradient(1400px 820px at 50% 50%, color-mix(in srgb, var(--oh-core) 5%, transparent), transparent 74%);
 }
@@ -7547,7 +7631,7 @@ body.club-theme .oh-hub-slot::before,
 body.club-theme .oh-hub-slot::after{ content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
 body.club-theme .oh-hub-slot::before{
   inset: calc(22% - 12px); opacity: 0.85; filter: blur(18px);
-  background: conic-gradient(var(--oh-amber) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-amber) 360deg);
+  background: conic-gradient(var(--oh-hub) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-hub) 360deg);
 }
 html[dir="rtl"] body.club-theme .oh-hub-slot::before{ transform: scaleX(-1); }
 /* The orbit: the track the agents stand on, and a dashed outer ring the rooms' lines leave from. */
@@ -7556,7 +7640,7 @@ body.club-theme .oh-hub-slot::after{
   border: 1px solid color-mix(in srgb, var(--oh-clubs) 26%, transparent);
   box-shadow: 0 0 24px -8px color-mix(in srgb, var(--oh-clubs) 40%, transparent), inset 0 0 30px -16px color-mix(in srgb, var(--oh-clubs) 45%, transparent);
   background: radial-gradient(circle, transparent 66%, color-mix(in srgb, var(--oh-clubs) 5%, transparent) 70%, transparent 74%);
-  outline: 1px dashed color-mix(in srgb, var(--oh-amber) 22%, transparent); outline-offset: 10px;
+  outline: 1px dashed color-mix(in srgb, var(--oh-hub) 22%, transparent); outline-offset: 10px;
 }
 body.club-theme .oh-hub{
   position: relative; z-index: 1; flex: none;
@@ -7564,15 +7648,15 @@ body.club-theme .oh-hub{
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;
   padding: 18px 22px; cursor: pointer; color: var(--t-primary);
   background:
-    radial-gradient(80% 60% at 50% 8%, color-mix(in srgb, var(--oh-amber) 20%, transparent), transparent 62%),
+    radial-gradient(80% 60% at 50% 8%, color-mix(in srgb, var(--oh-hub) 20%, transparent), transparent 62%),
     radial-gradient(70% 55% at 50% 100%, color-mix(in srgb, var(--oh-core) 16%, transparent), transparent 70%),
     radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg-surface) 96%, transparent), color-mix(in srgb, var(--bg-canvas) 99%, transparent) 72%);
-  border: 2px solid color-mix(in srgb, var(--oh-amber) 80%, transparent);
+  border: 2px solid color-mix(in srgb, var(--oh-hub) 80%, transparent);
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--bg-canvas) 70%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--oh-amber) 40%, transparent),
-    0 0 70px -4px color-mix(in srgb, var(--oh-amber) 58%, transparent),
-    inset 0 0 50px -16px color-mix(in srgb, var(--oh-amber) 55%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--oh-hub) 40%, transparent),
+    0 0 70px -4px color-mix(in srgb, var(--oh-hub) 58%, transparent),
+    inset 0 0 50px -16px color-mix(in srgb, var(--oh-hub) 55%, transparent),
     inset 0 2px 0 color-mix(in srgb, var(--t-primary) 12%, transparent);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   transition: box-shadow 200ms ease, border-color 200ms ease;
@@ -7583,14 +7667,14 @@ body.club-theme .oh-hub::before,
 body.club-theme .oh-hub::after{ content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
 body.club-theme .oh-hub::before{
   inset: 7px; opacity: 0.85;
-  background: repeating-conic-gradient(color-mix(in srgb, var(--oh-amber) 60%, transparent) 0deg 1.2deg, transparent 1.2deg 7.5deg);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--oh-hub) 60%, transparent) 0deg 1.2deg, transparent 1.2deg 7.5deg);
   /* A mask reads only alpha: a band of ticks just inside the rim. */
   -webkit-mask-image: radial-gradient(farthest-side, transparent calc(100% - 8px), var(--bg-canvas) calc(100% - 7px), var(--bg-canvas) calc(100% - 2px), transparent 100%);
           mask-image: radial-gradient(farthest-side, transparent calc(100% - 8px), var(--bg-canvas) calc(100% - 7px), var(--bg-canvas) calc(100% - 2px), transparent 100%);
 }
 body.club-theme .oh-hub::after{
   inset: -6px; padding: 3px; opacity: 0.95;
-  background: conic-gradient(var(--oh-amber) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-amber) 360deg);
+  background: conic-gradient(var(--oh-hub) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-hub) 360deg);
   /* A mask reads only alpha: a 3px ring at the edge. */
   -webkit-mask-image: radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--bg-canvas) calc(100% - 3px));
           mask-image: radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--bg-canvas) calc(100% - 3px));
@@ -7598,15 +7682,15 @@ body.club-theme .oh-hub::after{
 html[dir="rtl"] body.club-theme .oh-hub::after{ transform: scaleX(-1); }
 body.club-theme .oh-hub:hover,
 body.club-theme .oh-hub:focus-visible{
-  border-color: color-mix(in srgb, var(--oh-amber) 90%, transparent);
+  border-color: color-mix(in srgb, var(--oh-hub) 90%, transparent);
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--bg-canvas) 70%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--oh-amber) 50%, transparent),
-    0 0 80px -4px color-mix(in srgb, var(--oh-amber) 65%, transparent),
-    inset 0 0 60px -14px color-mix(in srgb, var(--oh-amber) 70%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--oh-hub) 50%, transparent),
+    0 0 80px -4px color-mix(in srgb, var(--oh-hub) 65%, transparent),
+    inset 0 0 60px -14px color-mix(in srgb, var(--oh-hub) 70%, transparent),
     inset 0 2px 0 color-mix(in srgb, var(--t-primary) 16%, transparent);
 }
-body.club-theme .oh-hub:focus-visible{ outline: 2px solid var(--oh-amber); outline-offset: 4px; }
+body.club-theme .oh-hub:focus-visible{ outline: 2px solid var(--oh-hub); outline-offset: 4px; }
 body.club-theme .oh-hub-mark{ display: block; width: 50%; aspect-ratio: 1; margin-block: -14px -8px; }
 body.club-theme .oh-hub-art{ display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 body.club-theme .oh-hub-title{ display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 86%; text-transform: uppercase; }
@@ -7614,11 +7698,11 @@ body.club-theme .oh-split-src{
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-body.club-theme .oh-hub-title-a{ display: block; font-size: clamp(18px, 1.5vw, 24px); font-weight: 900; letter-spacing: 0.06em; line-height: 1.05; text-wrap: balance; text-shadow: 0 0 18px color-mix(in srgb, var(--oh-amber) 40%, transparent); }
-body.club-theme .oh-hub-title-b{ display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.24em; line-height: 1.3; color: var(--oh-amber); }
+body.club-theme .oh-hub-title-a{ display: block; font-size: clamp(18px, 1.5vw, 24px); font-weight: 900; letter-spacing: 0.06em; line-height: 1.05; text-wrap: balance; text-shadow: 0 0 18px color-mix(in srgb, var(--oh-hub) 40%, transparent); }
+body.club-theme .oh-hub-title-b{ display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.24em; line-height: 1.3; color: var(--oh-hub); }
 body.club-theme .oh-hub-sub{ display: block; max-width: 78%; text-wrap: balance; font-size: 10.5px; font-weight: 500; line-height: 1.35; color: var(--t-secondary); }
 body.club-theme .oh-hub .oh-card-state{ align-self: center; margin-top: 2px; max-width: 84%; min-height: 24px; padding: 3px 10px; gap: 7px; font-size: 11px; }
-body.club-theme .oh-hub-cta{ display: inline-flex; align-items: center; gap: 7px; margin-top: 1px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--oh-amber); }
+body.club-theme .oh-hub-cta{ display: inline-flex; align-items: center; gap: 7px; margin-top: 1px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--oh-hub); }
 
 /* On a narrower or shorter desktop the hub keeps its words inside its circle… */
 @media (max-width: 1599px), (max-height: 979px){
@@ -7842,7 +7926,7 @@ body.club-theme .oh-link-ring--algo{ stroke: var(--oh-algo); }     body.club-the
 body.club-theme .oh-link-ring--clubs{ stroke: var(--oh-clubs); }   body.club-theme .oh-link-ring--vault{ stroke: var(--oh-vault); }
 body.club-theme .oh-link-ring--city{ stroke: var(--oh-city); }     body.club-theme .oh-link-ring--core{ stroke: var(--oh-core); }
 body.club-theme .oh-link-ring--vision{ stroke: var(--oh-vision); }
-body.club-theme .oh-stop-hub{ stop-color: var(--oh-amber); stop-opacity: 0.85; }
+body.club-theme .oh-stop-hub{ stop-color: var(--oh-hub); stop-opacity: 0.85; }
 body.club-theme .oh-stop--system{ stop-color: var(--oh-system); } body.club-theme .oh-link-end--system{ fill: var(--oh-system); }
 body.club-theme .oh-stop--cyber{ stop-color: var(--oh-cyber); } body.club-theme .oh-link-end--cyber{ fill: var(--oh-cyber); }
 body.club-theme .oh-stop--algo{  stop-color: var(--oh-algo); } body.club-theme .oh-link-end--algo{  fill: var(--oh-algo); }
@@ -8033,23 +8117,23 @@ body.club-theme .oh-card--algo .oh-card-cta{ color: #efc3ff; }
    sheet have the same specificity as a bare .oh-card--ds and would win. */
 body.club-theme .oh-cards--core .oh-card--ds{
   background:
-    radial-gradient(120% 90% at 50% -10%, rgba(251,191,36,0.09), transparent 62%),
+    radial-gradient(120% 90% at 50% -10%, rgba(167,139,250,0.09), transparent 62%),
     var(--bg-surface);
-  border-color: rgba(251,191,36,0.26);
-  box-shadow: 0 30px 70px -34px rgba(251,191,36,0.24);
+  border-color: rgba(167,139,250,0.26);
+  box-shadow: 0 30px 70px -34px rgba(167,139,250,0.24);
 }
 body.club-theme .oh-cards--core .oh-card--ds::before{
-  background: linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24);
+  background: linear-gradient(90deg, #a78bfa, #ddd6fe, #a78bfa);
 }
-body.club-theme .oh-cards--core .oh-card--ds:hover{ box-shadow: 0 30px 72px rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.48); }
+body.club-theme .oh-cards--core .oh-card--ds:hover{ box-shadow: 0 30px 72px rgba(167,139,250,0.18); border-color: rgba(167,139,250,0.48); }
 body.club-theme .oh-card--ds .oh-card-icon{
-  color: #fcd34d;
-  background: linear-gradient(145deg, rgba(251,191,36,0.18), rgba(253,230,138,0.06));
-  border-color: rgba(251,191,36,0.38);
-  box-shadow: inset 0 0 22px -8px rgba(251,191,36,0.45);
+  color: #c4b5fd;
+  background: linear-gradient(145deg, rgba(167,139,250,0.18), rgba(221,214,254,0.06));
+  border-color: rgba(167,139,250,0.38);
+  box-shadow: inset 0 0 22px -8px rgba(167,139,250,0.45);
 }
 body.club-theme .oh-card--ds .oh-card-icon svg{ display: block; }
-body.club-theme .oh-card--ds .oh-card-cta{ color: #fcd34d; }
+body.club-theme .oh-card--ds .oh-card-cta{ color: #c4b5fd; }
 /* The detail line meets 4.5:1 on this card. The shared .oh-card-list colour
    (--t-tertiary, #64748b) is 3.7:1 on the card surface — a failure recorded in
    the Design Core's contrast baseline and left alone here, so the other eight
@@ -17231,8 +17315,10 @@ button:hover > .lg-ic, button:hover .lg-ic{ opacity:1; }
 .cx-mode i{ font-style:normal; font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:5px;
   background:rgba(255,255,255,.08); color:var(--cx-ink-2); font-variant-numeric:tabular-nums; }
 .cx-mode:hover{ color:var(--cx-ink); background:rgba(255,255,255,.045); }
-.cx-mode.is-on{ color:#06231f; background:var(--cx-cyan); }
-.cx-mode.is-on i{ background:rgba(0,0,0,.22); color:#06231f; }
+/* the mode in force: a whisper of the intelligence cyan and a hairline, never a filled block */
+.cx-mode.is-on{ color:var(--cx-cyan-2); background:color-mix(in srgb, var(--cx-cyan) 13%, transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cx-cyan) 38%, transparent); }
+.cx-mode.is-on i{ background:color-mix(in srgb, var(--cx-cyan) 22%, transparent); color:var(--cx-cyan-2); }
 
 /* ── the stage and the dock ─────────────────────────────────────────────── */
 .cx-stage{ display:grid; grid-template-columns:minmax(0,1fr) 440px; min-height:0; }
@@ -17546,9 +17632,11 @@ button:hover > .lg-ic, button:hover .lg-ic{ opacity:1; }
 .cx-btn.is-on{ background:rgba(45,212,191,.14); border-color:rgba(45,212,191,.42); color:var(--cx-cyan-2); }
 .cx-btn.is-on i{ background:rgba(45,212,191,.2); color:var(--cx-cyan-2); }
 
-.cx-btn--primary{ background:var(--cx-green); border-color:var(--cx-green); color:#05231a;
-  font-weight:800; }
-.cx-btn--primary:hover:not(:disabled){ background:#4ade80; border-color:#4ade80; color:#05231a; }
+/* the club's own action is the club violet (W10); green here means a coach who is free, and nothing else */
+.cx-btn--primary{ background:linear-gradient(180deg, var(--sel-a), color-mix(in srgb, var(--sel-a) 78%, var(--sel-b)));
+  border-color:color-mix(in srgb, var(--sel-ink) 35%, var(--sel-a)); color:var(--sel-tx);
+  font-weight:800; box-shadow:0 6px 18px color-mix(in srgb, var(--sel-a) 28%, transparent); }
+.cx-btn--primary:hover:not(:disabled){ background:color-mix(in srgb, var(--sel-a) 80%, var(--sel-ink)); border-color:var(--sel-ink); color:var(--sel-tx); }
 
 .cx-btn--danger{ background:transparent; border-color:rgba(240,97,109,.32); color:#fca5a5; }
 .cx-btn--danger:hover:not(:disabled){ background:rgba(240,97,109,.14);

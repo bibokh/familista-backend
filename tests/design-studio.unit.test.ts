@@ -14,7 +14,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { i18nBeyondRoomApi, officialCodes } from './helpers/platform-i18n';
+import { i18nBeyondRoomApi, officialCodes, roomCatalogueProblems } from './helpers/platform-i18n';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (f: string) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -523,7 +523,7 @@ describe('the official languages — one catalogue each, in step', () => {
   it('speaks exactly the official languages, right to left where the registry says, behind the page\'s own boundary, following the platform\'s language and leaving its catalogues alone', () => {
     expect(STUDIO).toContain("var LOCALES = window.I18N && typeof window.I18N.roomLocales === 'function' ? window.I18N.roomLocales()");
     expect(STUDIO).not.toMatch(/var LOCALES = \[\['en'/);
-    expect(fs.readdirSync(path.join(ROOT, 'public/design-studio/i18n')).sort()).toEqual(officialCodes().map((c) => `${c}.json`).sort());
+    expect(roomCatalogueProblems(path.join(ROOT, 'public/design-studio/i18n'))).toEqual([]);
     expect(i18nBeyondRoomApi(STUDIO)).toEqual([]);
     for (const c of officialCodes().filter((x) => x !== 'en')) {
       const d = JSON.parse(fs.readFileSync(path.join(ROOT, `public/design-studio/i18n/${c}.json`), 'utf8')) as Record<string, string>;

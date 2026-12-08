@@ -18,16 +18,20 @@
 // the body. It is not in the subject, not in the plain-text preamble, and it
 // exists in this process only long enough to be rendered.
 
-import { OFFICIAL_LOCALES, localeDir } from '../../../i18n/locales';
+import { LOCALES, OFFICIAL_LOCALES, localeDir } from '../../../i18n/locales';
 
 /** The language subtag of an official locale — the key the copy below is written under. */
 export type EmailLocale = 'en' | 'de' | 'ar' | 'fr' | 'es';
 
 const subtagOf = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0];
 
-/** The registry tag an email is dated and directed by — "de" → "de-DE". */
+/**
+ * The registry tag an email is dated and directed by — "de" → "de-DE". Read from the whole registry, so copy kept for a
+ * language that is no longer official (French, Spanish) still dates itself in its own language if it is ever rendered;
+ * resolveEmailLocale() below only ever chooses an official one.
+ */
 const officialTag = (locale: EmailLocale): string =>
-  OFFICIAL_LOCALES.find((l) => subtagOf(l.tag) === locale)?.tag ?? 'en-GB';
+  OFFICIAL_LOCALES.find((l) => subtagOf(l.tag) === locale)?.tag ?? LOCALES.find((l) => subtagOf(l.tag) === locale)?.tag ?? 'en-GB';
 
 /**
  * Which language to write in.

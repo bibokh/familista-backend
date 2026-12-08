@@ -2,7 +2,7 @@
   "note": "Rendered by scripts/owner-control-render.js from scripts/owner-control-scenes.js. Do not edit by hand.",
   "scenes": {
     "file": "scripts/owner-control-scenes.js",
-    "sha256": "63c3dbe9fdf39dcc3c4d185a9ff7c6ab922436f57c5c062315a75229df523611"
+    "sha256": "b7fb2439e2b4aa7445981d60bfae2e248dc79db3d028c96d547568fc7f897d2e"
   },
   "renderer": {
     "babylon": "7.54.3",
@@ -48,15 +48,15 @@
       "file": "design.webp",
       "width": 576,
       "height": 414,
-      "bytes": 47812,
-      "sha256": "bd4b27889a9a91b12e20e9449a16ffaf5491e301a941ccd582b8039b3665cc11"
+      "bytes": 48366,
+      "sha256": "f30213cd8f74d1e98cd0e3ea693bb76bb0098c795bc985d49deefee2b41d508d"
     },
     "hub": {
       "file": "hub.webp",
       "width": 520,
       "height": 520,
-      "bytes": 64650,
-      "sha256": "5ed6ec9720d4de0d9c4e61b179fb07578129dace4b45c3efba03287efcabe8d4"
+      "bytes": 62222,
+      "sha256": "1824cb81ac5d0fd237531235a27d72fe3553e692322cf212c6a5fa8286aaa0e0"
     },
     "orb": {
       "file": "orb.webp",
