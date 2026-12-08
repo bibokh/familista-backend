@@ -2966,14 +2966,17 @@ body.club-theme .chd-qa-btn:not([disabled]):hover{
   background: rgba(74,222,128,0.06);
   border-color: rgba(74,222,128,0.28);
 }
+/* The current club's crest: a glass tile with the club's amber hairline (amber = the current club),
+   never a green fill (green means a result or availability). An empty crest shows its shield. */
 body.club-theme .topbar-emblem{
-  width: 36px; height: 36px; border-radius: 50%;
-  background: linear-gradient(135deg, var(--pitch-600), var(--pitch-800));
-  color: #fff; font-weight: 900; font-size: 18px;
+  width: 36px; height: 36px; border-radius: 11px;
+  background: var(--bg-elevated);
+  color: var(--amber); font-weight: 900; font-size: 18px;
   display: inline-flex; align-items: center; justify-content: center;
-  flex-shrink: 0; box-shadow: 0 0 0 1px var(--pitch-700) inset, var(--sh-1);
+  flex-shrink: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--amber) 55%, transparent) inset, var(--sh-1);
   object-fit: cover; overflow: hidden;
 }
+body.club-theme .topbar-emblem .club-logo{ background: transparent; color: var(--amber); }
 body.club-theme img.topbar-emblem{ background: var(--bg-elevated); }
 body.club-theme .topbar-titles{
   display: flex; flex-direction: column; min-width: 0; line-height: 1.15;
@@ -3009,13 +3012,13 @@ body.club-theme .header-search input::placeholder{ color: var(--t-tertiary); }
 /* Action chips + buttons */
 body.club-theme .status-chip{
   background: var(--bg-elevated) !important; border: 1px solid var(--b-default) !important;
-  color: var(--t-secondary) !important; border-radius: 999px !important;
+  color: var(--t-secondary) !important; border-radius: 999px !important; font-family: inherit !important; letter-spacing: .01em;
   padding: 4px var(--sp-3) !important; font-size: 11px !important; font-weight: 600 !important;
   height: 28px !important; line-height: 1 !important; display: inline-flex !important;
   align-items: center !important; gap: 6px !important;
 }
-body.club-theme .status-chip.chip-live{ border-color: rgba(239,68,68,0.35) !important; color: #FCA5A5 !important; }
-body.club-theme .status-chip.chip-ai{   border-color: rgba(34,197,94,0.30) !important; color: var(--pitch-400) !important; }
+/* The state is the dot and the words; the chip itself stays neutral glass. */
+body.club-theme .status-chip.chip-live, body.club-theme .status-chip.chip-ai{ border-color: var(--b-default) !important; color: var(--t-secondary) !important; box-shadow: none; }
 body.club-theme .hdr-btn{
   background: var(--bg-elevated) !important; border: 1px solid var(--b-default) !important;
   color: var(--t-secondary) !important; width: 36px !important; height: 36px !important;
@@ -3259,10 +3262,17 @@ body.club-theme .nav-item--platform.active .nav-icon{ color: var(--royal-500) !i
 
 /* CLUB WORKSPACE items — the experience identity (blue-violet, approved 2026-12-02); green stays results and availability */
 body.club-theme .nav-item--workspace:hover{ border-color: color-mix(in srgb, var(--sel-a) 30%, transparent) !important; }
+/* A highlight is an edge and a whisper of tint, not a filled block (CLAUDE.md). The edge sits on the
+   reading side: left in LTR, right in RTL. */
 body.club-theme .nav-item--workspace.active{
-  background: linear-gradient(90deg, color-mix(in srgb, var(--sel-b) 34%, transparent), color-mix(in srgb, var(--sel-a) 10%, transparent) 75%) !important;
-  border-color: color-mix(in srgb, var(--sel-a) 45%, transparent) !important;
-  box-shadow: inset 2px 0 0 var(--sel-a) !important;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sel-a) 16%, transparent), transparent 88%) !important;
+  border-color: color-mix(in srgb, var(--sel-a) 24%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--sel-a) !important;
+  font-weight: 650;
+}
+[dir="rtl"] body.club-theme .nav-item--workspace.active, body.club-theme[dir="rtl"] .nav-item--workspace.active{
+  background: linear-gradient(270deg, color-mix(in srgb, var(--sel-a) 16%, transparent), transparent 88%) !important;
+  box-shadow: inset -3px 0 0 var(--sel-a) !important;
 }
 body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !important; }
 
