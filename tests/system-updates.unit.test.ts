@@ -369,7 +369,8 @@ describe('5. the Platform Owner navigation: one list, owner-only, marking the op
     expect(html).not.toContain('<Systemaktualisierungen>');
   });
   it('is drawn in the shell only once /system/whoami says owner, and hidden in a Club Workspace', () => {
-    expect(APP).toMatch(/\.then\(function \(yes\) \{ if \(yes\) \{ try \{ _langSwitchShow\(\); \} catch \(_\) \{\} try \{ _ownerNavShow\(\); \} catch \(_\) \{\} \} return yes; \}\);/);
+    // the same answer also titles the landing (Owner Control for the owner, Home for a club), before the owner-only reveal
+    expect(APP).toMatch(/\.then\(function \(yes\) \{ _platformOwnerKnown = yes; _ownerHomeTitle\(\); if \(yes\) \{ try \{ _langSwitchShow\(\); \} catch \(_\) \{\} try \{ _ownerNavShow\(\); \} catch \(_\) \{\} \} return yes; \}\);/);
     expect([...HTML.matchAll(/<nav class="owner-nav[^"]*" id="[^"]+" aria-label="Platform owner" hidden><\/nav>/g)].length).toBe(2);
     expect(CSS).toMatch(/body\.club-theme \.owner-nav\[hidden\], body\.club-theme\.area-club \.owner-nav\{ display: none; \}/);
     expect(APP).toMatch(/try \{ _ownerNavSync\(page\); \} catch \(_\) \{\}/);
