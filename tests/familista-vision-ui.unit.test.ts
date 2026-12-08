@@ -181,8 +181,11 @@ describe('the interface never fabricates a value', () => {
 
   it('has no placeholder football statistics anywhere in the module', () => {
     expect(JS).not.toMatch(/Math\.random|lorem |fakeData|mockData|dummyData|sampleStats|demoData/i);
-    for (const m of JS.match(/placeholder/g) || []) expect(m).toBe('placeholder');
-    expect((JS.match(/placeholder(?!=")/g) || []).length).toBe(0);
+    // The room's translator names the attribute it translates; that is the one use of the word that is not markup.
+    const body = JS.replace("var attrs = ['title', 'aria-label', 'placeholder'];\n    var els = root.querySelectorAll('[title],[aria-label],[placeholder]');", '');
+    expect(body.length).toBeLessThan(JS.length);
+    for (const m of body.match(/placeholder/g) || []) expect(m).toBe('placeholder');
+    expect((body.match(/placeholder(?!=")/g) || []).length).toBe(0);
   });
 
   it('offers no rating, score or attribute field', () => {

@@ -9771,7 +9771,7 @@ function _sqCwHeatmap(ctx) {
     function colSum(ci) { return g.grid[0][ci] + g.grid[1][ci] + g.grid[2][ci]; }
     var tot = colSum(0) + colSum(1) + colSum(2) || 1;
     var lcr = [['Left', colSum(0)], ['Centre', colSum(1)], ['Right', colSum(2)]].map(function (x) { return '<span class="sqcw-lcr"><i>' + x[0] + '</i><b>' + Math.round(x[1] / tot * 100) + '%</b></span>'; }).join('');
-    return '<div class="sqcw-heat"><div class="sqcw-heat-hd" style="color:rgb(' + col + ')">' + _sqEsc(label) + '</div>'
+    return '<div class="sqcw-heat"><div class="sqcw-heat-hd" style="color:rgb(' + col + ')"' + (side === 'my' ? ' data-user-content' : '') + '>' + _sqEsc(label) + '</div>'
       + '<div class="sqcw-heat-body"><div class="sqcw-heat-rl">' + rl.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="sqcw-heat-cells">' + cells + '</div></div>'
       + '<div class="sqcw-lcr-row">' + lcr + '</div></div>';
   }
@@ -9806,7 +9806,7 @@ function _sqCwStats(my, op, ctx) {
       + '<div class="sqcw-st-row"><span class="sqcw-st-t sqcw-st-t--op"><i style="width:' + ow + '%"></i></span><b>' + lbl(ov) + '</b></div></div>';
   }).join('');
   var mine = _sqCtxName(C);
-  return '<div class="sqcw-stwrap"><div class="sqcw-st-hd"><span>' + _sqEsc(mine) + '</span><span>Opponent</span></div><div class="sqcw-st-grid">' + cards + '</div></div>';
+  return '<div class="sqcw-stwrap"><div class="sqcw-st-hd"><span data-user-content>' + _sqEsc(mine) + '</span><span>Opponent</span></div><div class="sqcw-st-grid">' + cards + '</div></div>';
 }
 function _sqCwZones(ctx) {
   var C = _sqCtx(ctx);
@@ -9839,13 +9839,14 @@ function _sqCwZones(ctx) {
       + '<div class="sqcw-zn-hd"><span class="sqcw-zn-nm">' + b[0] + '</span><span class="sqcw-zn-badge sqcw-zn-badge--' + status[1] + '">' + status[0] + '</span></div>'
       + '<div class="sqcw-zn-bar"><i style="width:' + ctrl + '%"></i></div>'
       + '<div class="sqcw-zn-stats"><span>Control<b>' + ctrl + '%</b></span><span>Numbers<b>' + myN + ' v ' + opN + '</b></span><span>Edge<b>' + (sup > 0 ? '+' + sup : sup) + '</b></span></div>'
-      + '<div class="sqcw-zn-act">&#9656; ' + act + '</div></div>';
+      + '<div class="sqcw-zn-act">&#9656; <span>' + act + '</span></div></div>';
   }).join('');
-  var overloads = bands.filter(function (b) { return (mc[b[1]] - oc[2 - b[1]]) >= 2; }).map(function (b) { return b[0].split(' ')[0]; });
-  var weaks = bands.filter(function (b) { return (mc[b[1]] - oc[2 - b[1]]) <= -2; }).map(function (b) { return b[0].split(' ')[0]; });
+  var overloads = bands.filter(function (b) { return (mc[b[1]] - oc[2 - b[1]]) >= 2; }).map(function (b) { return b[0]; });
+  var weaks = bands.filter(function (b) { return (mc[b[1]] - oc[2 - b[1]]) <= -2; }).map(function (b) { return b[0]; });
+  function thirds(list) { return list.length ? list.map(function (t) { return '<span>' + t + '</span>'; }).join(', ') : '—'; }
   var summary = '<div class="sqcw-zn-sum">'
-    + '<span class="sqcw-chip sqcw-chip--adv">Overloads: ' + (overloads.length ? overloads.join(', ') : '—') + '</span>'
-    + '<span class="sqcw-chip sqcw-chip--risk">Weak areas: ' + (weaks.length ? weaks.join(', ') : '—') + '</span>'
+    + '<span class="sqcw-chip sqcw-chip--adv"><span>Overloads:</span> ' + thirds(overloads) + '</span>'
+    + '<span class="sqcw-chip sqcw-chip--risk"><span>Weak areas:</span> ' + thirds(weaks) + '</span>'
     + '<span class="sqcw-chip sqcw-chip--' + (mu.press >= 52 ? 'adv' : 'bal') + '">Pressure zone ' + mu.press + '%</span></div>';
   return '<div class="sqcw-zones">' + rows + '</div>' + summary;
 }
@@ -9873,8 +9874,8 @@ function _sqCwSetpieces(ctx) {
     + card('Penalties', pen) + card('Direct free kicks', fk) + card('Indirect free kicks', ifk)
     + card('Left corners', lc) + card('Right corners', rc)
     + card('Captain', cap, 'cap') + card('Vice-captain', vice, 'cap')
-    + '<div class="sqcw-sp sqcw-sp--wide"><span class="sqcw-sp-l">Primary aerial targets</span><span class="sqcw-sp-txt">' + _sqEsc(aerLabel) + '</span></div>'
-    + '<div class="sqcw-sp sqcw-sp--wide"><span class="sqcw-sp-l">Defensive set-piece roles</span><span class="sqcw-sp-txt">' + _sqEsc(defLabel) + ' &middot; mark posts &amp; hold the zonal line</span></div>'
+    + '<div class="sqcw-sp sqcw-sp--wide"><span class="sqcw-sp-l">Primary aerial targets</span><span class="sqcw-sp-txt" data-user-content>' + _sqEsc(aerLabel) + '</span></div>'
+    + '<div class="sqcw-sp sqcw-sp--wide"><span class="sqcw-sp-l">Defensive set-piece roles</span><span class="sqcw-sp-txt"><span data-user-content>' + _sqEsc(defLabel) + '</span> &middot; <span>mark posts &amp; hold the zonal line</span></span></div>'
     + '</div>';
 }
 var SQ_POSROLE = { GK: 'Goalkeeper', CB: 'Centre-back', LB: 'Full-back', RB: 'Full-back', LWB: 'Wing-back', RWB: 'Wing-back', DM: 'Anchor', CM: 'Box-to-box', AM: 'Playmaker', LM: 'Wide mid', RM: 'Wide mid', LW: 'Winger', RW: 'Winger', ST: 'Striker', CF: 'Forward' };
@@ -13789,11 +13790,10 @@ function _deLoad3D(cb) {
   var v = _deVerTag();
   (window.BABYLON ? function (f) { f(true); } : function (f) { _famScript('/vendor/babylon.js', f); })(function (ok1) {
     if (!ok1) { flush(false); return; }
-    inject('/vendor/babylonjs.loaders.min.js', function () {
-      // the shared rendering standards the drill engine reads (FamTactical3D.standards); the drill still runs without them
-      _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function () {
-        inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
-      });
+    // the shared rendering standards and the footballer the drill engine draws (FamTactical3D); without them the
+    // drill falls back to its 2.5D view. No glTF loader: the drill no longer loads a figure from a file.
+    _famScript('/tactical-3d/tactical-3d.js' + (v ? '?v=' + v : ''), function () {
+      inject('/de3d.js' + (v ? '?v=' + v : ''), function (ok3) { flush(ok3 && !!window._de3dApi); });
     });
   });
 }

@@ -317,6 +317,11 @@ body.ds-design-open { overflow: hidden; }
 .ds-table--contrast th:nth-child(2) { width: 96px; }
 .ds-table--contrast th:nth-child(3), .ds-table--contrast th:nth-child(4) { width: 110px; }
 .ds-table--contrast th:nth-child(5) { width: 170px; }
+/* 3D rendering standards: the reader's own tier is an edge on its leading side, not a filled row */
+.ds-table--r3d tbody th { border-inline-start: 3px solid transparent; }
+.ds-table--r3d tr.is-here th { border-inline-start-color: var(--fam-module-accent); }
+.ds-r3d-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fam-space-6); margin-top: var(--fam-space-5); }
+.ds-r3d-h { font-size: var(--fam-font-size-md); font-weight: var(--fam-font-weight-bold); color: var(--fam-text-primary); margin: 0 0 var(--fam-space-2); }
 .ds-table--layers th:nth-child(4) { width: 36%; }
 .ds-tr-empty:hover { background: none !important; }
 
@@ -384,10 +389,12 @@ body.ds-design-open { overflow: hidden; }
 }
 @media (max-width: 720px) {
   /* Tables become cards: each row stacks, and each cell carries nothing but its value. */
-  .ds-table--tokens thead, .ds-table--contrast thead, .ds-table--layers thead, .ds-table--prov thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .ds-table--tokens, .ds-table--contrast, .ds-table--layers, .ds-table--prov,
-  .ds-table--tokens tbody, .ds-table--contrast tbody, .ds-table--layers tbody, .ds-table--prov tbody,
-  .ds-table--tokens tr, .ds-table--contrast tr, .ds-table--layers tr, .ds-table--prov tr { display: block; width: 100%; }
+  .ds-table--tokens thead, .ds-table--contrast thead, .ds-table--layers thead, .ds-table--prov thead, .ds-table--r3d thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ds-table--tokens, .ds-table--contrast, .ds-table--layers, .ds-table--prov, .ds-table--r3d,
+  .ds-table--tokens tbody, .ds-table--contrast tbody, .ds-table--layers tbody, .ds-table--prov tbody, .ds-table--r3d tbody,
+  .ds-table--tokens tr, .ds-table--contrast tr, .ds-table--layers tr, .ds-table--prov tr, .ds-table--r3d tr { display: block; width: 100%; }
+  .ds-table--r3d th[scope="row"] { display: block; border: 0; padding: 2px 0; }
+  .ds-r3d-cols { grid-template-columns: minmax(0, 1fr); }
   .ds-table tr { padding: var(--fam-space-3) 0; border-bottom: var(--fam-border-width-hairline) solid var(--fam-border-default); }
   .ds-table td { display: block; width: auto !important; border: 0; padding: 2px 0; }
   .ds-table .ds-num { text-align: start; }

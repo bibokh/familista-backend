@@ -188,6 +188,17 @@ describe('the drill engine (Training) follows the same rendering standards', () 
     expect(DE).toMatch(/if \(!playing && performance\.now\(\) > activeUntil && scene\.isReady\(\)\) return;/);
     expect(DE).toMatch(/function updateFrame\(snap\) \{\s*poke\(\);/);
   });
+  it('draws the stage’s own original footballer, never a second figure or a third-party file (W5)', () => {
+    expect(DE).toContain('FIG = window.FamTactical3D.figures(B, scene, engine,');
+    expect(DE).toMatch(/kitFor\(pl\.team\)\.createInstance\('de_body' \+ idx\)/);
+    expect(DE).not.toMatch(/SceneLoader|player\.glb|CesiumMan|instantiateModelsToScene/);
+    expect(APP).not.toMatch(/babylonjs\.loaders/);
+    expect(typeof T3D.figures).toBe('function');
+    // and the test figure and its loader are gone from the vendor directory, not merely unreferenced
+    for (const f of ['player.glb', 'babylonjs.loaders.min.js']) expect(fs.existsSync(path.join(__dirname, '..', 'public', 'vendor', f))).toBe(false);
+    // a paused drill stands as modelled; a run's cadence moves in steps so the stride does not stutter
+    expect(DE).toMatch(/var cps = !playing \|\| !\(speed > 0\.6\) \? 0 :/);
+  });
   it('caps the pixel ratio per tier, steers resolution while playing, and survives a lost context', () => {
     expect(DE).toMatch(/1 \/ Math\.min\(window\.devicePixelRatio \|\| 1, tier\.maxDpr\)/);
     expect(DE).toMatch(/STD\.nextScale\(engine\.getFps\(\), scaleNow, scaleMin, STD\.SCALE_MAX\)/);
@@ -274,5 +285,122 @@ describe('the footballer runs on an original rig, baked once (W12)', () => {
     expect(ENGINE).toMatch(/if \(!reduced && engine\.getCaps\(\)\.textureFloat/);
     expect(ENGINE).toMatch(/\.createInstance\('t3dBody' \+ i\)/);
     expect(ENGINE).not.toMatch(/\.clone\('t3dBody/);
+  });
+});
+
+describe('the shirt number is printed on the back and moves with the trunk (W12)', () => {
+  const fn = ENGINE.slice(ENGINE.indexOf('function shirtNumber('), ENGINE.indexOf('function drawLabel('));
+  it('a player with no number, and an official, wear none: nothing is invented', () => {
+    expect(fn).toContain("if (!p.num || p.side === 'other') return null;");
+  });
+  it('is bound whole to the spine and plays the figure’s own baked frames, never a second bake', () => {
+    expect(fn).toContain('idx.push(1, 0, 0, 0); wt.push(1, 0, 0, 0);');
+    expect(fn).toContain('mgr.texture = vat.texture;');
+    expect(fn).not.toMatch(/bakeRig\(|CreateRGBATexture/);
+    expect(ENGINE).toContain('if (o.shirt && o.shirt.mgr) o.shirt.mgr.setAnimationParameters(v.x, v.y, v.z, v.w);');
+    expect(ENGINE).toMatch(/vat\.time = \(now - vatBorn\) \/ 1000; for \(var si = 0; si < P\.length; si\+\+\) if \(P\[si\]\.shirt && P\[si\]\.shirt\.mgr\) P\[si\]\.shirt\.mgr\.time = vat\.time;/);
+  });
+  it('reads on every kit, and leaving disposes the plate but not the shared bake', () => {
+    expect(fn).toMatch(/c\.fillStyle = light \? '#0b1226' : '#ffffff';/);
+    expect(ENGINE).toContain('if (o.shirt) { o.shirt.tex.dispose(); o.shirt.mat.dispose(); if (o.shirt.mgr) o.shirt.mgr.dispose(); }');
+    expect(ENGINE).not.toMatch(/shirt\.mgr\.dispose\(true\)/);
+  });
+});
+
+describe('the Neural Digital Twin draws on the same rendering standards (W7)', () => {
+  const NT = fs.readFileSync(path.join(__dirname, '..', 'public', 'neural-twin', 'neural-twin.js'), 'utf8');
+  it('caps the pixel ratio by the device tier, as the district engine does, and does not let Babylon adapt past it', () => {
+    expect(NT).toContain('var STD = window.FamTactical3D && window.FamTactical3D.standards;');
+    expect(NT).toMatch(/gl\.dpr = Math\.min\(window\.devicePixelRatio \|\| 1, STD \? STD\.QUALITY\[gl\.tier\]\.maxDpr : 1\.5\);/);
+    expect(NT).toMatch(/new B\.Engine\(canvas, true, \{[^}]*\}, false\);\s*engine\.setHardwareScalingLevel\(1 \/ gl\.dpr\);/);
+  });
+  it('stops drawing on a lost context and draws again when it is restored', () => {
+    expect(NT).toContain('engine.onContextLostObservable.add(function () { gl.lost = true; });');
+    expect(NT).toContain('engine.onContextRestoredObservable.add(function () { gl.lost = false; gl.dirty = true; wake(); });');
+    expect(NT).toMatch(/if \(document\.hidden \|\| gl\.lost \|\|/);
+  });
+});
+
+describe('Design System Control shows the 3D standards it does not own (W3)', () => {
+  const DSJ = fs.readFileSync(path.join(__dirname, '..', 'public', 'design-system', 'design-system.js'), 'utf8');
+  const read = (p: string) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  it('reads the engine\'s own table, never a copy of its numbers', () => {
+    expect(DSJ).toContain("function standards() { return window.FamTactical3D && window.FamTactical3D.standards ? window.FamTactical3D.standards : null; }");
+    expect(DSJ).toContain("s.src = '/tactical-3d/tactical-3d.js';");
+    const tab = DSJ.slice(DSJ.indexOf('function renderingTabHtml('), DSJ.indexOf('function tokensHtml('));
+    expect(tab).toMatch(/var Q = S3\.QUALITY/);
+    expect(tab).toContain('S3.FPS_LOW'); expect(tab).toContain('S3.FPS_HIGH'); expect(tab).toContain('S3.SCALE_MAX');
+    // no tier figure is written into the room: every number on the tab comes from the table
+    expect(tab).not.toMatch(/\b(1024|1536|2048|45|58|2\.5)\b/);
+    expect(tab).toContain("emptyState('The 3D standards could not be read'");
+  });
+  it('is a fourth tab of Design Tokens, reachable by the arrow keys like the others', () => {
+    expect(DSJ).toContain("var TAB_ORDER = ['tokens', 'layers', 'contrast', '3d'];");
+    expect(DSJ).toContain('var order = TAB_ORDER;');
+  });
+  it('lists only views that really draw to the standards', () => {
+    const list = DSJ.slice(DSJ.indexOf('var STD_VIEWS = ['), DSJ.indexOf('];', DSJ.indexOf('var STD_VIEWS = [')));
+    const files = [...list.matchAll(/'(public\/[^']+\.js)'/g)].map((m) => m[1]);
+    expect(files.length).toBe(4);
+    for (const f of files) {
+      const src = read(f);
+      const reads = /FamTactical3D(?:\.standards|\.mount\()|chooseQuality\(\{ cores: navigator\.hardwareConcurrency/.test(src);
+      expect(`${f}: ${reads}`).toBe(`${f}: true`);
+    }
+  });
+  it('is in the room\'s catalogue in every official language', () => {
+    for (const c of ['en', 'de', 'ar', 'es', 'fr']) {
+      const d = JSON.parse(read(`public/design-system/i18n/${c}.json`));
+      for (const k of ['3D rendering', 'Quality tiers', 'Adaptive resolution', 'Views that draw to these standards', 'The 3D standards could not be read']) expect(typeof d[k]).toBe('string');
+    }
+  });
+});
+
+describe('one stadium for every pitch scene: the stage and the drill draw the same bowl', () => {
+  // A stand-in for the few Babylon calls the bowl makes: it records meshes, glow and the rim colour, nothing else.
+  function fakeBabylon() {
+    const made: any[] = [];
+    const ctx = { fillStyle: '', fillRect() { /* drawn into nothing */ } };
+    const mesh = (name: string) => { const m: any = { name, rotation: {}, position: { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; } } }; made.push(m); return m; };
+    function Color3(this: any, r: number, g: number, b: number) { this.r = r; this.g = g; this.b = b; }
+    function Material(this: any, name: string) { this.name = name; }
+    function DynamicTexture(this: any) { this.getContext = () => ctx; this.update = () => undefined; }
+    const B = { Color3, PBRMaterial: Material, StandardMaterial: Material, DynamicTexture, Texture: { WRAP_ADDRESSMODE: 1 },
+      MeshBuilder: { CreateBox: (n: string) => mesh(n), CreateCylinder: (n: string) => mesh(n) } };
+    return { B, made };
+  }
+
+  it('builds three tiers and a lit rim on each side, and four floodlights, and hands the lit parts to the glow', () => {
+    const { B, made } = fakeBabylon();
+    const glowed: any[] = [];
+    const out = T3D.stadium(B, {}, { accent: [167, 139, 250], glowOn: (m: any) => { glowed.push(m); return m; } });
+    expect(out.length).toBe(4 * 3 + 4 + 4 * 2);
+    expect(out).toEqual(made);
+    expect(glowed.map((m) => m.name).sort()).toEqual([...Array(4).fill('t3dLampM'), ...Array(4).fill('t3dRimStrip')]);
+    for (const m of out) expect(m.isPickable).toBe(false);
+    // every tier stands outside the 105 × 68 pitch: nothing of the bowl is on the field of play
+    for (const m of out.filter((x: any) => x.name === 't3dTier')) expect(Math.abs(m.position.x) > 52.5 || Math.abs(m.position.z) > 34).toBe(true);
+    const rim = out.find((m: any) => m.name === 't3dRimStrip');
+    expect([rim.material.emissiveColor.r, rim.material.emissiveColor.g, rim.material.emissiveColor.b].map((v: number) => Math.round(v * 255))).toEqual([167, 139, 250]);
+  });
+
+  it('works without a glow layer', () => {
+    const { B } = fakeBabylon();
+    expect(T3D.stadium(B, {}, {}).length).toBe(24);
+  });
+
+  it('is the only bowl: the stage mounts it on a tier with stands, and builds no second one inline', () => {
+    expect(ENGINE).toMatch(/if \(Q\.stands\) stadium\(B, scene, \{ accent: ACCENT, glowOn: glowOn \}\);/);
+    expect((ENGINE.match(/CreateBox\('t3dTier'/g) || []).length).toBe(1);
+    expect(T3D.QUALITY.low.stands).toBe(false);
+  });
+
+  it('the drill scene draws it on the tiers the shared standards give stands, and reports how many meshes it drew', () => {
+    const DE = read('public/de3d.js');
+    expect(DE).toMatch(/tierQ && tierQ\.stands && typeof window\.FamTactical3D\.stadium === 'function'/);
+    // the rim keeps the identity violet: a drill's own colour can be red or green, which mean a state, not a place
+    expect(DE).toMatch(/window\.FamTactical3D\.stadium\(B, scene, \{\}\)/);
+    expect(DE).toMatch(/stands: standMeshes \}/);
+    expect(DE).not.toMatch(/CreateBox\('t3dTier'/);
   });
 });

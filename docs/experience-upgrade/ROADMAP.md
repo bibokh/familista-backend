@@ -50,9 +50,9 @@ What the reference asks for, and how it is read here:
 | --- | --- | --- | --- |
 | **Tactical 3D Stage** (new, shared) | `public/tactical-3d/tactical-3d.js`, `.css` | Babylon.js | **done** — §6 W1 |
 | Squad tactical simulation (10 scenes, Brain, Decisions, Opponent AI, What-If, Prediction, Report) | `public/app.js` `_sqSim*` | DOM/SVG board | **done**: hosts the 3D stage (W2); its engines unchanged |
-| Drill presentation engine (Training) | `public/de3d.js`, `app.js` `_de*` | Babylon.js + 2.5D canvas fallback | pending (W5): shares the Babylon load already |
+| Drill presentation engine (Training) | `public/de3d.js`, `app.js` `_de*` | Babylon.js + 2.5D canvas fallback | **done** (W5): the stage's standards and its own footballer |
 | Design Studio product 3D | `public/product-design/pd-3d.js` | Babylon.js | pending (W8) |
-| Neural Digital Twin (Owner) | `public/neural-twin/` | Babylon.js | pending (W7) |
+| Neural Digital Twin (Owner) | `public/neural-twin/` | Babylon.js | **done** (W7): its own stage, on the shared standards |
 | Infrastructure City, Agents Room, Architecture View, Cyber Defense, Data Vault, System (Owner) | `public/infrastructure-city/` … | DOM/SVG + the shared district engine | **done** (W7): each has a 3D view of its own registered entities; Architecture View is its own room |
 | Formation / lineup boards, Match Centre, Video Intelligence | `public/app.js` | DOM/SVG/video | pending (W6) |
 
@@ -75,17 +75,17 @@ What the reference asks for, and how it is read here:
 | --- | --- | --- | --- |
 | W1 | Shared Tactical 3D Stage | **done** | — |
 | W2 | Squad simulation on the 3D stage (2D/3D switch, presets, fullscreen, scene sync, persistence) | **done** | W1 |
-| W3 | Design System Control governs 3D standards | **partial** | W1, D2 |
-| W4 | Shared floating, movable, resizable glass panels with saved layouts | **partial** | — |
-| W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss) | **partial** | W1 |
+| W3 | Design System Control governs 3D standards | **done** (the stage is not a registry component: see W3) | W1, D2 |
+| W4 | Shared floating, movable, resizable glass panels with saved layouts | **done** | — |
+| W5 | Training drill engine on the shared standards (render on demand, adaptive resolution, context loss), footballer and stadium | **done** | W1 |
 | W6 | Match Centre and Video Intelligence on the stage (event positions; tracking only where recorded) | **partial** | W1, real data |
-| W7 | Owner environments in 3D, bound to registered entities | **partial**: six owner rooms done; the Neural Digital Twin's own stage pending | W1 |
+| W7 | Owner environments in 3D, bound to registered entities | **done**: six owner rooms; the Neural Digital Twin's own stage on the shared standards | W1 |
 | W8 | Design Studio fabric, lighting presets, version comparison | **done** (before this campaign, #164) | — |
 | W9 | Visual regression with pixel baselines | **partial** | W1 |
-| W10 | Platform-wide visual identity to the reference | **partial** | D1 |
+| W10 | Platform-wide visual identity to the reference | **done** for the chrome; Familista Vision now in AR/DE/EN/ES/FR | D1 |
 | W11 | Inline styles without CSP violations, then style-src-attr enforced | **partial** | D4 |
 | W12 | Player realism (D3) | **partial** | W1 |
-| W13 | Page transitions | **partial** (shell and floating panels done; room stylesheets pending) | — |
+| W13 | Page transitions | **done**: shell, floating panels and room stylesheets; the shared dialog waits on the client app rebuild | — |
 | W14 | Controls that work under the CSP (no inline event handlers) | **done** | — |
 
 ### W1 · Tactical 3D Stage — done
@@ -117,12 +117,22 @@ camera presets, reset and fullscreen. The 3D board follows every scene the 2D bo
 2D flies the camera down to the top view and hands back to the 2D board; the choice is kept per browser
 (`fam.sim.board`). With no WebGL the 2D board stays and says why.
 
-### W3 · Design System Control — partial
+### W3 · Design System Control — done (Storybook case pending)
 
 Done: the stage's stylesheet is registered in the Design System graph (`src/design-system/generated/design-system-graph.json`,
 37 stylesheets); its colours come from `app.css`'s official variables; the rendering standards are one table in the
-engine, pinned by `tests/tactical-3d.unit.test.ts`. Pending: surfacing the 3D standards (tiers, budgets) in the Design
-System Control room and registering the stage in `tools/components/registry.json` (needs a Storybook case).
+engine, pinned by `tests/tactical-3d.unit.test.ts`.
+
+Done: **Design Tokens → 3D rendering**, a fourth tab in Design System Control. It loads the engine once (no WebGL needed
+to read it) and draws its table: the three quality tiers (pixel-ratio cap, pitch texture, shadow map, antialiasing, glow,
+stands, figure segments), the adaptive-resolution budget (45 / 58 fps, coarsest scale 1 / 2.5), the tier this device
+gets, and the four views that draw to it. No figure is written into the room; a test proves each listed view really reads
+the standards. Read-only, like the room. Measured in Chromium at 1440 in English and German and 390 in Arabic: values
+equal the engine's table, keyboard focus kept across the load, 0 CSP violations, 0 page errors, no overflow
+(`ds3d-1440en.png`, `ds3d-390ar.png`). Not done, deliberately: registering the stage in
+`tools/components/registry.json`. The registry's render functions may only come from `public/app.js` and
+`public/design-system/design-system.js` (a guard in `scripts/design-system-components.js`), and its verified tier rests on
+a text golden, which a WebGL canvas cannot have. The stage's visual evidence is P36's real-browser screenshots instead.
 
 ### W9 · Visual regression — partial
 
@@ -131,7 +141,7 @@ Squad simulation in English, Arabic and German, desktop and phone, and records a
 baselines that fail on drift (the screenshots are deterministic — adaptive resolution is pinned for them — but no
 image is compared yet).
 
-### W4 · Glass workspace — partial
+### W4 · Glass workspace — done
 
 Done: `public/ui/glass-workspace.js` — one controller for floating glass panels: pointer events with capture (mouse,
 touch, pen), keyboard moving from a focusable header (arrows, Shift for larger steps, Alt + arrows to resize), a corner
@@ -150,8 +160,15 @@ Squad content column: dragged left they used to slide under the sidebar, which p
 screenshot). Formation re-renders enter by the W11 shim: **16–36 → 0** CSP violations per window. Proven on the dev
 app in English and German at 1440 and Arabic at 1440 and 390 (mouse, CDP touch, arrows, Shift, Alt-resize, grip, clamp,
 re-render, outside click, minimise and restore; state equals the drawn rectangle after every step; no page error, no
-overflow), recorded as `w4-cmdwin-1440en-interaction.webm`. Pending translation inside the windows' content: the
-Heatmap's thirds and its summary sentence.
+overflow), recorded as `w4-cmdwin-1440en-interaction.webm`.
+
+Done: **the windows' content in the official languages.** 74 catalogue entries (thirds, zone states and actions, the
+Heatmap's three summary sentences, stats rows, set-piece roles, instructions and role labels) in German, Arabic,
+French and Spanish, and Dutch; the other locales carry them as recorded English placeholders
+(`public/i18n/_pending-translation.json`). Lists and names composed into one line were split so each part is its own
+entry, and club and player names are marked `data-user-content`. ATT, MID and DEF stay as codes, as every two- and
+three-letter capital does in the catalogue. Measured in Chromium (German 1440, Arabic 390): no English left in the
+six windows apart from names and codes; 0 CSP violations, 0 page errors, no overflow. Backlog 4135 → 4102.
 
 Then the **Training desk** windows, the third host. They sit `absolute` inside the desk, so the controller gained a
 third optional hook, `origin(panel)`: it moves panels in viewport space and tells the host the rectangle in the
@@ -162,7 +179,7 @@ with its controls cut off; a window now opens inside the desk. Proven on the dev
 Arabic at 390: every step's state equals the drawn rectangle in desk coordinates, re-render keeps it, maximise fills
 and holds, 0 CSP violations, no page error, no overflow. All three hosts that grew their own drag code now share one.
 
-### W7 · Owner environments — partial
+### W7 · Owner environments — done
 
 Done: **Infrastructure City → 3D City**, a fifth view over the room's one state: districts as plots, each registered
 component a tower (height = the room's link rank, colour = its health state; no-data states never green), future items
@@ -229,7 +246,17 @@ live update now renders until the scene is ready. Pinned in `tests/infrastructur
 Evidence (scratchpad, attached to the campaign report): `dv3d-*`, `cs3d-*`, `sy3d-*` screenshots and
 `w7-dv3d-1440en-interaction.webm`, `w7-cs3d-1440en-interaction.webm`, `w7-sy3d-1440en-interaction.webm`.
 
-Pending: the Neural Digital Twin's own 3D stage is unchanged by W7 (it already draws on Babylon.js).
+Done: **the Neural Digital Twin's own stage on the shared standards.** It keeps its own scene (render on demand was
+already there) and now takes the device tier's pixel-ratio cap, as the district engine does (`FamTactical3D.standards`
+when loaded, else the medium tier), instead of letting Babylon draw at the full device ratio, and it stops drawing on a
+lost WebGL context and resumes on restore. Measured in Chromium (992 nodes): a 2× desktop draws at 1.5× (1126 px of
+backing for 751 css px), a 3× phone in Arabic at 1.5×; with the context forcibly lost, 0 frames are drawn; after the
+restore, 91 and 149 frames, and the restored frame matches the one before (`nt-std-before-restored.png`). 0 CSP
+violations, 0 page errors, no sideways overflow.
+
+Not changed, for the Owner: the Owner navigation's active tab, the language chip and the twin's mark read
+`--fam-module-accent`, which falls back to the Design Core's `--fam-brand-accent` — amber. Under D1 and D2 a Design
+Core role is the Owner's to change in Design System Control, so this campaign leaves it.
 
 ### W8 · Design Studio — done (found delivered)
 
@@ -273,23 +300,47 @@ are caught in the capture phase; a hover became a CSS rule. Ratchet `inlineHandl
 under the production CSP: all 74 allowlisted names resolve; a click toggles, a failed image hides itself, Enter fires
 and another key does not; a non-allowlisted function and an out-of-grammar argument are refused.
 
-### W5 · Training 3D — partial
+### W5 · Training 3D — done
 
 Done: `public/de3d.js` reads `FamTactical3D.standards` (one table for every 3D view): render on demand (a paused drill
 stops drawing once its last change settles, and draws again on a camera change), shaders compiled before idling, a
 per-tier pixel-ratio cap, adaptive resolution while playing, context loss pausing rendering until restore. Measured on
 the compiled app with a real timeline drill ('transition', WebGL): frames 25 while playing; 44 → 44 over 1.5 s paused;
-50 after a camera change. Pending: the stadium, kits and footballers of the tactical stage in the drill scene (its
-walkers are still the CesiumMan test figure).
+50 after a camera change.
 
-### W10 · Global identity — partial
+Done: **the drill stands in the stage's own stadium.** The bowl (three tiers and a lit rim a side, four floodlights) is
+one builder, `FamTactical3D.stadium`, which the stage and the drill both call; it is drawn on the tiers the shared
+standards give stands (medium and high) and skipped on low, and its rim keeps the identity violet rather than the
+drill's colour, which can be red or green. Measured on the dev app with the 'transition' drill: 24 bowl meshes on a
+four-core device, 0 on a two-core one (low tier), 0 CSP violations, no page error, no overflow, at 1440 in English and
+390 in Arabic (`w5-stands-*`). P36 still passes 44 of 44 with the stage on the shared builder. Pinned in
+`tests/tactical-3d.unit.test.ts` (mesh count, nothing on the field of play, the glow, the gate in both views).
+
+Done: **the drill draws the stage's own footballer.** `FamTactical3D.figures` is the one factory (the original figure,
+its rig and its vertex-animation bake); the drill builds one kit mesh per team from it and every player is an instance,
+so the CesiumMan test figure, its glTF and the loaders bundle are no longer loaded. A player runs while the drill moves
+them (cadence from their speed, turned along their path) and stands when the drill is paused; reduced motion keeps
+every figure standing. Pinned by `tests/tactical-3d.unit.test.ts`; screenshots `w5-drill-figure-playing.png` and
+`-paused.png`. The test figure (`public/vendor/player.glb`) and the glTF loaders (`babylonjs.loaders.min.js`), no
+longer referenced, are removed (726 KB).
+
+### W10 · Global identity — done (chrome)
 
 Done: 45 selected / on rules outside the competition screens moved from amber (17) and green (28) to the blue-violet
 identity (Squad, Training, simulation, drills, scouting, transfers, coaches, settings, modals, the language switch),
 and the active Club Workspace sidebar item is the reference's blue-violet pill. Kept on purpose: amber on competition
 screens, green where it means good or enforced, the Transfers favourite star and workspace toggle (gold theme). Raw
-colours in `app.css` 7128 → 7060. Pending: the club chrome (logo tile, workspace label, header accent) and the Owner
-trace toggle, still green.
+colours in `app.css` 7128 → 7060.
+
+Done: the club chrome — club cards (tint, hairline, hover), the logo tile's gradient, the club-theme edge and the
+workspace section label — and the Owner trace toggle take the identity tokens (`--sel-a`, `--sel-b`, `--sel-ink`).
+
+Done: **Familista Vision in the official languages.** The page is `data-no-i18n`, so it carries a room catalogue
+(`public/familista-vision/i18n/`, 785 keys × AR/DE/EN/ES/FR) and the house translator: English is the key, digit runs
+are `%d` slots, `data-user-content` is never touched. Arabic turns the shell right to left; the pitch keeps its data
+orientation. Measured in Chromium with a real session at 1440 and 390 in Arabic and 1440 in German, every section and
+the loading, empty, unavailable and forbidden states forced: 0 overflow, 0 CSP violations, 0 page errors. Left in
+English on purpose: model identifiers, enum tokens, licences, file paths and product names.
 
 ### W11 · CSP — partial (the 312 resolved)
 
@@ -346,11 +397,15 @@ their feet. Nothing moves that the caller did not move: a figure stands as model
 demand still draws nothing while the board is still. Reduced motion, and a GPU without vertex float textures, keep
 every figure standing. Proven: the frames in Jest (rest is identity, the stride closes, legs in counter-phase, feet
 above the ground, the strike starts and ends at rest) and in Chromium (P36 44/44; 11 runners and 1 striker on the
-fixture's move; 0 page errors). Pending: per-player kit numbers on the shirt (the figures are instances of one kit
-mesh, so this needs a number atlas read per instance), and realistic, licensed models (D3) in place of the stylised
-figure.
+fixture's move; 0 page errors).
 
-### W13 · Page transitions — partial
+Done: **shirt numbers on the back**, one small plate per numbered player (ink chosen by the kit's luminance), skinned to
+the trunk bone and driven by the same vertex-animation parameters as its player, so the number runs with the body.
+Officials and unnumbered players carry none. Recorded in `w12-shirt-interaction.webm`.
+
+Pending: realistic, licensed models (D3) in place of the stylised figure — needs licensed assets.
+
+### W13 · Page transitions — done (the shared dialog excepted)
 
 Done: **one duration for every entrance.** Pages, modals, toasts, overlays and every floating panel
 and workspace window (League, Match Centre, People, Transfers, the Training desk, the Squad panels) enter on `--trans`,
@@ -410,7 +465,9 @@ unchanged, and a browser on the production site mounts the 3D stage with 0 CSP v
 | #184 | W6, W14 | `30fba4f`, 2026-12-03 | verified (seven changed files match; CSP header unchanged) |
 | #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | verified (eight changed files match; CSP header unchanged; 3D stage mounts, 0 CSP violations) |
 | #186 | W7 (AI Agents Operations Room 3D; district engine framing and look; Vision touch targets) | `1c068dc`, 2026-12-06 | verified (live 20:49 UTC; ten changed files match; CSP header unchanged; production probe: no page error, no CSP violation) |
-| next | W7 (Architecture View Phase 1; Familista Vision in 3D) | — | — |
+| #187 | W7 (Architecture View Phase 1, Owner-only; Familista Vision in 3D) | `d89fb84`, 2026-12-07 | verified (58 changed files match; CSP header unchanged; Architecture View API answers 401 anonymously) |
+| #188 | W7 (Data Vault, Cybersecurity, SYSTEM in 3D), W11, W4, W13 | `d8dbd9b`, 2026-12-07 | see the final report |
+| #191 | W3 (3D standards in Design System Control), W5 (drill footballer and stadium), W7 (Neural Digital Twin standards), W10 (club chrome, Vision languages), W12 (shirt numbers) | — | — |
 
 The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:
 the next authorised restore drill must confirm it independently.
@@ -418,24 +475,21 @@ the next authorised restore drill must confirm it independently.
 ## 10 · Known limitations
 
 - Frame rate on real hardware is unmeasured (see §8).
-- Player figures are stylised (animated since W12), not realistic models (D3).
+- Player figures are stylised (animated since W12, numbered since this campaign's last PR), not realistic models (D3):
+  realistic models need licensed assets.
 - In the first, video-recorded desktop context of P36 a 2 px focus-coloured edge appears around the canvas although no
   element matches `:focus-visible`; it does not appear in any other context or in a reproduction. Unexplained; the
   reference screenshots are taken from a clean context.
-- 5809 `style="…"` attributes remain in source (W11); pages convert them at their choke points, so first loads report
+- 5655 `style="…"` attributes remain in source (W11); pages convert them at their choke points, so first loads report
   nothing, but a re-render path not yet routed through `_famInlineToData` can still report.
 - Touch on the canvas captures gestures (`touch-action: none`); on a phone, the page scrolls from outside the pitch.
 
 ## 11 · Next, in order
 
-0. Readable glass for the match modal (its header shows the page behind it), with the identity pass.
+What remains needs an input this repository does not hold, or is the long migration:
 
-1. W5 — the tactical stage's stadium, kits and footballers inside the drill scene.
-2. W11 — route the remaining re-render paths through `_famInlineToData`, then migrate templates at the source until
-   `inlineStyleAttrs` is 0 and the raw rescue can go.
-3. W12 — rigged, animated figures.
-4. W4 — the Training desktop window manager (drag, minimise, snap, persist) promoted to the shared glass workspace for
-   the simulation's panels and the squad command windows.
-5. W6 — Match Centre: event positions on the stage, labelled; tracking only where it is recorded.
-6. W7 — Owner rooms in 3D, bound to registered entities.
-7. W9 — pixel baselines (needs one pinned Chrome build: software rendering differs between builds).
+1. W11 — migrate templates at the source until `inlineStyleAttrs` is 0, then remove the raw rescue and enforce
+   `style-src-attr` (5655 left; the ratchet only lets the figure fall).
+2. W6 — Video Intelligence on the stage: needs an architecture decision on where tracked positions come from.
+3. W12 — realistic footballers (D3): needs licensed assets.
+4. W9 — pixel baselines: needs one pinned Chrome build (software rendering differs between builds).
