@@ -18,6 +18,7 @@
 import { prisma } from '../config/database';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import { SPRINT_THRESHOLD_MPS } from '../fusion/metrics';
+import { holdsHealthData } from '../security/ai-read-policy';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Public types — the SSE / REST contract.
@@ -39,7 +40,8 @@ export interface PlayerLiveState {
   sprint:    0 | 1;
   /** Latest TAI bucket — null if not enough sensor data. */
   tai:       number | null;
-  alert:     LiveAlertLevel;
+  /** null when withheld from a reader who may not read biometrics (security/biometric-telemetry.ts). */
+  alert:     LiveAlertLevel | null;
   /** ms since last sensor packet for this player. */
   staleMs:   number | null;
 }
@@ -95,6 +97,10 @@ export interface TacticalState {
   openAlerts: Array<{
     id:        string;
     kind:      string;
+    /** The agent that raised it, so each reader's AI read policy can be applied. */
+    agent:     string | null;
+    /** Whether the alert's payload holds health data (ai-read-policy.ts holdsHealthData). */
+    healthContent: boolean;
     severity:  'INFO' | 'WARN' | 'CRITICAL';
     title:     string;
     createdAt: string;
@@ -285,6 +291,8 @@ export async function getState(matchId: string, clubId: string): Promise<Tactica
     openAlerts: openAlerts.map((a) => ({
       id:        a.id,
       kind:      a.kind,
+      agent:     a.agent ?? null,
+      healthContent: holdsHealthData(a.payload),
       severity:  a.severity as 'INFO' | 'WARN' | 'CRITICAL',
       title:     a.title,
       createdAt: a.createdAt.toISOString(),
@@ -362,7 +370,7 @@ async function safeFindAlerts(clubId: string, matchId: string) {
   try {
     const anyPrisma = prisma as unknown as {
       aIAlert?: { findMany: (args: unknown) => Promise<Array<{
-        id: string; kind: string; severity: string; title: string; createdAt: Date;
+        id: string; kind: string; agent: string | null; payload: unknown; severity: string; title: string; createdAt: Date;
       }>> };
     };
     if (!anyPrisma.aIAlert) return [];

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { predictAll, listPredictions } from '../intel/predictive.service';
 import { sendSuccess } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { readablePredictionKinds } from '../security/biometric-telemetry';
 
 const KINDS = ['TACTICAL_COLLAPSE','INJURY_RISK','FATIGUE_TRAJECTORY','POSITIONING_DEGRADATION','MOMENTUM_SHIFT','SUBSTITUTION_WINDOW'] as const;
 
@@ -23,7 +24,11 @@ export async function runPredictors(req: Request, res: Response, next: NextFunct
     const parsed = runSchema.safeParse({ body: req.body ?? {} });
     if (!parsed.success) throw zerr(parsed.error);
     const out = await predictAll(req.params.id, req.user!.clubId, { dryRun: parsed.data.body.dryRun });
-    return sendSuccess(res, out, `${out.length} predictions generated`);
+    // Injury risk and fatigue trajectory are computed from medical status and
+    // heart rate: returned only to a role that may read them (biometric-telemetry.ts).
+    const readable = new Set<string>(readablePredictionKinds(req.user!.role, KINDS));
+    const shown = out.filter((p) => readable.has(p.kind));
+    return sendSuccess(res, shown, `${out.length} predictions generated`);
   } catch (err) { return next(err); }
 }
 
@@ -41,7 +46,7 @@ export async function listPredictionsCtl(req: Request, res: Response, next: Next
   try {
     const parsed = listSchema.safeParse({ query: req.query });
     if (!parsed.success) throw zerr(parsed.error);
-    const out = await listPredictions(req.user!.clubId, parsed.data.query);
+    const out = await listPredictions(req.user!.clubId, { ...parsed.data.query, readableKinds: readablePredictionKinds(req.user!.role, KINDS) });
     return sendSuccess(res, out);
   } catch (err) { return next(err); }
 }

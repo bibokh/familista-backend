@@ -351,14 +351,19 @@ async function safeAlert(
 
 export async function listPredictions(
   clubId: string,
-  opts: { matchId?: string; playerId?: string; kind?: PredictionKindLocal; page?: number; limit?: number } = {},
+  opts: { matchId?: string; playerId?: string; kind?: PredictionKindLocal; page?: number; limit?: number; readableKinds?: readonly PredictionKindLocal[] } = {},
 ) {
-  const { matchId, playerId, kind, page = 1, limit = 50 } = opts;
+  const { matchId, playerId, kind, page = 1, limit = 50, readableKinds } = opts;
+  // The kinds the reader may see, decided by the database so totals and pages
+  // stay right; a named kind outside them matches nothing.
+  const kindWhere = readableKinds
+    ? { kind: { in: (kind ? readableKinds.filter((k) => k === kind) : [...readableKinds]) as never[] } }
+    : (kind ? { kind: kind as never } : {});
   const where: Prisma.PredictionWhereInput = {
     clubId,
     ...(matchId  && { matchId }),
     ...(playerId && { playerId }),
-    ...(kind     && { kind: kind as never }),
+    ...kindWhere,
   };
   const [items, total] = await Promise.all([
     prisma.prediction.findMany({

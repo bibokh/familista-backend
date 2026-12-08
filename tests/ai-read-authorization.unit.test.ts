@@ -524,8 +524,11 @@ describe('the live match channel', () => {
   });
 
   it('is applied by both match streams, and the alert event names its agent', () => {
-    expect(read('src/realtime/match-sse.ts')).toContain('const visible = presentMatchEvent(role, event);');
-    expect(read('src/realtime/match-ws.ts')).toContain('const visible = presentMatchEvent(session.role, event);');
+    // Both streams present each event through presentLiveEvent, which applies
+    // this policy first and the biometric field registry after it (S1).
+    expect(read('src/realtime/match-sse.ts')).toContain('const visible = presentLiveEvent(role, event);');
+    expect(read('src/realtime/match-ws.ts')).toContain('const visible = presentLiveEvent(session.role, event);');
+    expect(read('src/security/biometric-telemetry.ts')).toContain('const visible = presentMatchEvent(role, event);');
     expect(read('src/services/ai-ops.service.ts')).toContain('payload: { id: row.id, kind: row.kind, agent: row.agent, severity: row.severity');
   });
 });
@@ -577,8 +580,14 @@ describe('the source', () => {
   });
 
   it('every AI read path goes through the policy module', () => {
-    for (const f of ['src/services/ai-ops.service.ts', 'src/controllers/ai-ops.controller.ts', 'src/services/automation.service.ts', 'src/intelligence/intelligence.service.ts', 'src/services/ai.service.ts', 'src/coaching/coach-agent.service.ts', 'src/realtime/match-sse.ts', 'src/realtime/match-ws.ts']) {
+    for (const f of ['src/services/ai-ops.service.ts', 'src/controllers/ai-ops.controller.ts', 'src/services/automation.service.ts', 'src/intelligence/intelligence.service.ts', 'src/services/ai.service.ts', 'src/coaching/coach-agent.service.ts']) {
       expect([f, read(f).includes("from '../security/ai-read-policy'")]).toEqual([f, true]);
+    }
+    // The live streams and replay reach it through biometric-telemetry.ts, which
+    // applies it before the biometric field registry (S1).
+    expect(read('src/security/biometric-telemetry.ts')).toContain("from './ai-read-policy'");
+    for (const f of ['src/realtime/match-sse.ts', 'src/realtime/match-ws.ts', 'src/services/replay.service.ts']) {
+      expect([f, read(f).includes("from '../security/biometric-telemetry'")]).toEqual([f, true]);
     }
     const match = read('src/routes/match.routes.ts');
     expect(match).toContain("router.get('/:id/alerts',          ai.listAlerts);");

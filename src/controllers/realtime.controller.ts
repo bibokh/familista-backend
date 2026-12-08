@@ -11,6 +11,7 @@ import { getState } from '../realtime/tactical-state';
 import { buildMatchBrain } from '../realtime/match-brain';
 import { buildReplay, ReplayKind } from '../services/replay.service';
 import { evaluateMatch } from '../services/rules-engine.service';
+import { presentTacticalState } from '../security/biometric-telemetry';
 
 const REPLAY_KIND_VALUES = ['TIMELINE', 'SNAPSHOT', 'ALERT', 'TWIN_FRAME'] as const;
 
@@ -32,14 +33,14 @@ function zerr(err: z.ZodError): BadRequestError {
 export async function getTacticalState(req: Request, res: Response, next: NextFunction) {
   try {
     const state = await getState(req.params.id, req.user!.clubId);
-    return sendSuccess(res, state);
+    return sendSuccess(res, presentTacticalState(req.user!.role, state));
   } catch (err) { return next(err); }
 }
 
 export async function getMatchBrain(req: Request, res: Response, next: NextFunction) {
   try {
     const brain = await buildMatchBrain(req.params.id, req.user!.clubId);
-    return sendSuccess(res, brain);
+    return sendSuccess(res, presentTacticalState(req.user!.role, brain));
   } catch (err) { return next(err); }
 }
 
@@ -52,7 +53,7 @@ export async function getReplay(req: Request, res: Response, next: NextFunction)
       ? q.kinds.split(',').map((s) => s.trim().toUpperCase()).filter((k): k is ReplayKind => (REPLAY_KIND_VALUES as readonly string[]).includes(k))
       : undefined;
     const out = await buildReplay(req.params.id, req.user!.clubId, {
-      fromMs: q.fromMs, toMs: q.toMs, limit: q.limit, kinds,
+      fromMs: q.fromMs, toMs: q.toMs, limit: q.limit, kinds, role: req.user!.role,
     });
     return sendSuccess(res, out);
   } catch (err) { return next(err); }
