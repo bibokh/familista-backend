@@ -13,7 +13,7 @@
 //   • Timeline event de-duplication by payload.id (bounded Set, cap 500).
 //   • subscribeAll() returns an unsubscribe fn → no leaked listeners on stop.
 
-import { subscribeAll, publish, MatchChannelEvent } from '../realtime/match-channel';
+import { subscribeAll, publish, isTrainingTopic, MatchChannelEvent } from '../realtime/match-channel';
 import { getLiveIntelligence }                       from './live-intelligence.service';
 import { logger }                                    from '../utils/logger';
 
@@ -72,6 +72,7 @@ export function shouldProcess(event: MatchChannelEvent, nowMs = Date.now()): boo
 
 export async function handleMatchEvent(event: MatchChannelEvent): Promise<void> {
   if (!event.matchId || !event.clubId) return;
+  if (isTrainingTopic(event.matchId)) return;   // a training topic is not a match: no match intelligence
 
   // Skip INTEL_UPDATE itself to avoid feedback loop
   if (event.kind === 'INTEL_UPDATE') return;

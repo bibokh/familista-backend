@@ -31,6 +31,15 @@ export type MatchChannelEvent =
 
 type Subscriber = (event: MatchChannelEvent) => void;
 
+/**
+ * A training session's live telemetry travels on the same channel, on a topic
+ * of its own. The prefix cannot collide with a match id (a UUID), and the
+ * event's `matchId` field carries the topic, as it does for a match.
+ */
+export const TRAINING_TOPIC_PREFIX = 'training:';
+export function trainingTopic(trainingSessionId: string): string { return TRAINING_TOPIC_PREFIX + trainingSessionId; }
+export function isTrainingTopic(topic: string): boolean { return topic.startsWith(TRAINING_TOPIC_PREFIX); }
+
 // matchId -> set of subscribers
 const subscribers: Map<string, Set<Subscriber>> = new Map();
 

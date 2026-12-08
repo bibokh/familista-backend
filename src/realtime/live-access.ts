@@ -7,7 +7,7 @@
 // A live stream is that team's private work as it happens; being in the same
 // club is not enough to watch it.
 
-import { assertCanViewTeamPrivate } from '../identity/team-access.service';
+import { assertAnyTeamPrivateAccess, assertCanViewTeamPrivate } from '../identity/team-access.service';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 
 export interface LiveViewer {
@@ -21,18 +21,36 @@ export interface LiveMatch {
   teamId: string | null | undefined;
 }
 
+const actorOf = (viewer: LiveViewer) => ({ userId: viewer.userId, clubId: viewer.clubId ?? '', role: viewer.role ?? undefined });
+const refusal = (err: unknown) => err instanceof ForbiddenError || err instanceof NotFoundError;
+
 /** Whether `viewer` may subscribe to `match` live. Never throws for a refusal. */
 export async function mayWatchMatchLive(viewer: LiveViewer, match: LiveMatch): Promise<boolean> {
   if (viewer.role !== 'SUPER_ADMIN' && match.clubId !== viewer.clubId) return false;
   if (!match.teamId) return true;     // a match filed against no team keeps the club scope
   try {
-    await assertCanViewTeamPrivate(
-      { userId: viewer.userId, clubId: viewer.clubId ?? '', role: viewer.role ?? undefined },
-      match.teamId,
-    );
+    await assertCanViewTeamPrivate(actorOf(viewer), match.teamId);
     return true;
   } catch (err) {
-    if (err instanceof ForbiddenError || err instanceof NotFoundError) return false;
+    if (refusal(err)) return false;
+    throw err;
+  }
+}
+
+/**
+ * Whether `viewer` may subscribe to a training session live: the club, then
+ * the rule a read of the session meets (team-scope.middleware.ts,
+ * requireTrainingSessionAccess) — private sight of its team, or, for a session
+ * filed against no team, private sight of some team in the club.
+ */
+export async function mayWatchTrainingLive(viewer: LiveViewer, session: LiveMatch): Promise<boolean> {
+  if (viewer.role !== 'SUPER_ADMIN' && session.clubId !== viewer.clubId) return false;
+  try {
+    if (session.teamId) await assertCanViewTeamPrivate(actorOf(viewer), session.teamId);
+    else await assertAnyTeamPrivateAccess(actorOf(viewer));
+    return true;
+  } catch (err) {
+    if (refusal(err)) return false;
     throw err;
   }
 }
