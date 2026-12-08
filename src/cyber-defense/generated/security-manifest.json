@@ -1,16 +1,21 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-06T19:24:31.069Z",
+  "generatedAt": "2026-12-08T23:28:24.813Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
     "version": "1.0.0"
   },
   "apiSurface": {
-    "mountedRouters": 64,
-    "handlers": 956,
-    "publicHandlers": 29,
+    "mountedRouters": 65,
+    "handlers": 964,
+    "publicHandlers": 35,
     "publicRoutes": [
+      {
+        "route": "DELETE /live-video/play/*",
+        "file": "src/routes/live-video.routes.ts",
+        "line": 148
+      },
       {
         "route": "GET /auth/reset-password/:token/validate",
         "file": "src/routes/auth.routes.ts",
@@ -32,6 +37,11 @@
         "line": 29
       },
       {
+        "route": "GET /live-video/play/*",
+        "file": "src/routes/live-video.routes.ts",
+        "line": 145
+      },
+      {
         "route": "GET /matches/:id/live",
         "file": "src/routes/match.routes.ts",
         "line": 31
@@ -40,6 +50,16 @@
         "route": "GET /phase-q/video/shared/:shareToken",
         "file": "src/routes/phase-q.routes.ts",
         "line": 38
+      },
+      {
+        "route": "GET /training/:trainingId/live",
+        "file": "src/routes/training.routes.ts",
+        "line": 18
+      },
+      {
+        "route": "PATCH /live-video/play/*",
+        "file": "src/routes/live-video.routes.ts",
+        "line": 147
       },
       {
         "route": "POST /auth/forgot-password",
@@ -145,6 +165,16 @@
         "route": "POST /invitations/accept-with-account",
         "file": "src/routes/invitation.routes.ts",
         "line": 30
+      },
+      {
+        "route": "POST /live-video/mediamtx-auth",
+        "file": "src/routes/live-video.routes.ts",
+        "line": 47
+      },
+      {
+        "route": "POST /live-video/play/*",
+        "file": "src/routes/live-video.routes.ts",
+        "line": 146
       },
       {
         "route": "POST /neuro/streams/:id/event-batch",
@@ -260,8 +290,8 @@
       {
         "path": "/training",
         "module": "training.routes",
-        "handlers": 14,
-        "public": 0,
+        "handlers": 15,
+        "public": 1,
         "routerWideAuth": true
       },
       {
@@ -477,9 +507,16 @@
       {
         "path": "/familista-vision",
         "module": "familista-vision.routes",
-        "handlers": 19,
+        "handlers": 20,
         "public": 0,
         "routerWideAuth": true
+      },
+      {
+        "path": "/live-video",
+        "module": "live-video.routes",
+        "handlers": 6,
+        "public": 5,
+        "routerWideAuth": false
       },
       {
         "path": "/spatial",
@@ -676,6 +713,7 @@
     ],
     "outboundCallSites": [
       "src/platform/email/providers/sendgrid.ts",
+      "src/routes/live-video.routes.ts",
       "src/security/outbound-url-guard.ts",
       "src/services/vision-clip.adapter.ts",
       "src/services/vision-inference.adapter.ts",
@@ -691,9 +729,9 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 488,
+      "idParameters": 490,
       "guarded": 219,
-      "exempt": 269,
+      "exempt": 271,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -796,7 +834,7 @@
         },
         "familista-vision.routes": {
           "guarded": 0,
-          "exempt": 11,
+          "exempt": 12,
           "unguarded": 0
         },
         "infrastructure.routes": {
@@ -936,7 +974,7 @@
         },
         "training.routes": {
           "guarded": 8,
-          "exempt": 0,
+          "exempt": 1,
           "unguarded": 0
         },
         "transfer-market.routes": {
@@ -952,10 +990,10 @@
       }
     },
     "authorization": {
-      "handlers": 956,
+      "handlers": 964,
       "byKind": {
-        "public": 29,
-        "member": 350,
+        "public": 35,
+        "member": 352,
         "scoped": 60,
         "roles": 292,
         "platform-owner": 163,
@@ -1067,7 +1105,7 @@
           "roles": 5
         },
         "familista-vision.routes": {
-          "member": 19
+          "member": 20
         },
         "home.routes": {
           "member": 1
@@ -1082,6 +1120,10 @@
           "public": 2,
           "member": 1,
           "roles": 4
+        },
+        "live-video.routes": {
+          "member": 1,
+          "public": 5
         },
         "manufacturing.routes": {
           "platform-owner": 22
@@ -1194,6 +1236,7 @@
           "member": 1
         },
         "training.routes": {
+          "public": 1,
           "member": 5,
           "roles": 9
         },
@@ -1218,6 +1261,7 @@
         "DELETE /creator/rosters/:rosterId": "creator",
         "DELETE /familista-league/manage/participants/:teamId": "roles:SUPER_ADMIN",
         "DELETE /invitations/:id": "roles:CLUB_ADMIN,SUPER_ADMIN",
+        "DELETE /live-video/play/*": "public",
         "DELETE /matches/:id": "roles:CLUB_ADMIN",
         "DELETE /matches/:id/annotations/:annotationId": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "DELETE /matches/:id/timeline/:eventId": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
@@ -1370,6 +1414,7 @@
         "GET /familista-vision/sessions/:id/events": "member",
         "GET /familista-vision/sessions/:id/evidence": "member",
         "GET /familista-vision/sessions/:id/export": "member",
+        "GET /familista-vision/sessions/:id/media": "member",
         "GET /familista-vision/sessions/:id/reports": "member",
         "GET /familista-vision/sessions/:id/summary": "member",
         "GET /familista-vision/sessions/:id/teams": "member",
@@ -1380,6 +1425,7 @@
         "GET /home/dashboard": "member",
         "GET /invitations": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "GET /invitations/preview": "public",
+        "GET /live-video/play/*": "public",
         "GET /match-center/calendar": "member",
         "GET /match-center/fixtures/:fixtureId": "member",
         "GET /match-center/fixtures/:fixtureId/change-requests": "member",
@@ -1670,6 +1716,7 @@
         "GET /training": "member",
         "GET /training/:id": "member",
         "GET /training/:id/attendance": "member",
+        "GET /training/:trainingId/live": "public",
         "GET /training/form": "member",
         "GET /training/reports": "member",
         "GET /transfer-market/auctions": "member",
@@ -1707,6 +1754,7 @@
         "PATCH /clubs/:clubId": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "PATCH /creator/me": "creator",
         "PATCH /familista-league/manage/fixtures/:fixtureId": "roles:SUPER_ADMIN",
+        "PATCH /live-video/play/*": "public",
         "PATCH /matches/:id": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "PATCH /matches/:id/annotations/:annotationId": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,ANALYST",
         "PATCH /matches/:id/timeline/:eventId": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,ANALYST",
@@ -1870,6 +1918,9 @@
         "POST /invitations/:id/resend": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "POST /invitations/accept": "member",
         "POST /invitations/accept-with-account": "public",
+        "POST /live-video/mediamtx-auth": "public",
+        "POST /live-video/play/*": "public",
+        "POST /live-video/playback": "member",
         "POST /match-center/change-requests/:requestId/action": "member",
         "POST /match-center/fixtures/:fixtureId/change-requests": "member",
         "POST /matches": "roles:CLUB_ADMIN,HEAD_COACH",
@@ -2169,11 +2220,11 @@
   },
   "architecture": {
     "components": {
-      "routers": 64,
-      "srcDomains": 78,
+      "routers": 65,
+      "srcDomains": 79,
       "prismaSections": 66,
       "packages": 29,
-      "outboundCallSites": 5,
+      "outboundCallSites": 6,
       "realtimeEndpoints": 7,
       "leasedWorkers": 9,
       "workerFiles": 9,
@@ -2358,7 +2409,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 488 route id parameter(s) checked against the caller's club before the handler; 269 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 490 route id parameter(s) checked against the caller's club before the handler; 271 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2582,7 +2633,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "956 handler(s) classified: 29 public, 350 member, 60 scoped, 292 roles, 163 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "964 handler(s) classified: 35 public, 352 member, 60 scoped, 292 roles, 163 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
@@ -2708,7 +2759,7 @@
       "id": "architecture-fully-mapped",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/coverage-map.json",
-      "note": "386 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
+      "note": "389 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
     {
       "id": "coverage-ratchet",
@@ -3045,6 +3096,7 @@
         "src/fabric/secrets/device-credentials.ts",
         "src/fabric/secrets/secret-store.ts",
         "src/identity/invitation.service.ts",
+        "src/live-video/mediamtx-auth.ts",
         "src/security-n/signed-recommendations.service.ts",
         "src/security/backup/backup-trigger.ts",
         "src/security/envelope-sign.ts",
@@ -3311,6 +3363,7 @@
       "src/routes/infrastructure.routes.ts",
       "src/routes/intelligence.routes.ts",
       "src/routes/invitation.routes.ts",
+      "src/routes/live-video.routes.ts",
       "src/routes/manufacturing.routes.ts",
       "src/routes/match-center.routes.ts",
       "src/routes/match.routes.ts",

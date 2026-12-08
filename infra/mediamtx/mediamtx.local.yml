@@ -1,0 +1,58 @@
+# Familista — MediaMTX for local development and technical validation only.
+# Not a production configuration: no TLS, no TURN, loopback HTTP listeners.
+#
+# The media server keeps no users of its own. Every action is asked of the
+# backend (POST /api/v1/live-video/mediamtx-auth), which decides from the path
+# contract, the playback grant and the camera registry. Its address carries the
+# shared key, so it is set from the environment and never written here:
+#
+#   MTX_AUTHHTTPADDRESS=http://mediamtx:$MEDIAMTX_AUTH_KEY@127.0.0.1:3000/api/v1/live-video/mediamtx-auth
+#
+# Browsers never reach the HTTP listeners below; they go through the backend's
+# /api/v1/live-video/play proxy. WebRTC media flows over UDP 8189.
+
+logLevel: info
+readTimeout: 10s
+writeTimeout: 10s
+
+authMethod: http
+authHTTPAddress:
+authHTTPExclude: []
+
+api: true
+apiAddress: 127.0.0.1:9997
+metrics: true
+metricsAddress: 127.0.0.1:9998
+pprof: false
+playback: false
+moq: false
+
+# Ingest: cameras, edge nodes and the test pattern.
+rtsp: true
+rtspTransports: [tcp]
+rtspAddress: :8554
+rtmp: false
+srt: true
+srtAddress: :8890
+
+# Playback (behind the backend proxy).
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsAllowOrigins: []
+hlsVariant: lowLatency
+hlsSegmentCount: 7
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+webrtc: true
+webrtcAddress: 127.0.0.1:8889
+webrtcAllowOrigins: []
+webrtcLocalUDPAddress: :8189
+
+
+pathDefaults:
+  source: publisher
+  record: false
+
+# Only paths of the contract exist: club/<club>/<match|training>/<session>/<test|cam-…>
+paths:
+  "~^club/[A-Za-z0-9_-]{1,64}/(match|training)/[A-Za-z0-9_-]{1,64}/(test|cam-[A-Za-z0-9_-]{1,64})$": {}

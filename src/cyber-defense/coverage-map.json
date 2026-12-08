@@ -731,6 +731,7 @@
         21,
         22
       ],
+      "live-video.routes": [4, 5, 6, 20, 22, 33],
       "home.routes": [
         4,
         5,
@@ -1258,6 +1259,7 @@
         21,
         22
       ],
+      "live-video": [5, 8, 20, 22, 33],
       "workers": [
         33
       ],
@@ -1674,6 +1676,7 @@
       "src/services/vision-inference.adapter.ts": [
         21
       ],
+      "src/routes/live-video.routes.ts": [20, 33],
       "src/workers/notification-dispatch.worker.ts": [
         27
       ]
