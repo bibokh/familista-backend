@@ -63987,7 +63987,8 @@ function renderCoachesHTML() {
 // Painting first, reading after — entering the directory is a navigation.
 function renderCoachesPage() {
   var host = document.getElementById('co-shell'); if (!host) return;
-  host.innerHTML = _coHeaderHtml() + '<div class="tf-body" id="co-body">' + _coHtml() + '</div>';
+  // through the W11 shim: the club cards carry their coverage as a custom property, never a style attribute
+  host.innerHTML = _famInlineToData(_coHeaderHtml() + '<div class="tf-body" id="co-body">' + _coHtml() + '</div>');
   // Entering always lands on the clubs. A directory opens at the top of its
   // own hierarchy, not wherever it happened to be left.
   _CO.level = 'clubs'; _CO.clubId = null; _CO.teamId = null; _CO.teamGroup = null;
@@ -63996,7 +63997,7 @@ function renderCoachesPage() {
 
 function _coRepaint() {
   var b = document.getElementById('co-body');
-  if (b) b.innerHTML = _coHtml();
+  if (b) b.innerHTML = _famInlineToData(_coHtml());
   var ov = document.getElementById('co-overlay');
   if (ov) {
     // The record it opens is the canonical one — the same _TF_ST.detail the
