@@ -484,8 +484,12 @@ module.exports = async function p16(H) {
   }
 
   // ── k. Arabic: the controls mirror, the garment does not; axe in 3D ──────────────────────────────────────────
-  const ROOM_CODE = { 'en-GB': 'en', 'de-DE': 'de', 'fr-FR': 'fr', 'es-ES': 'es', ar: 'ar' };
-  for (const loc of ['en-GB', 'de-DE', 'fr-FR', 'es-ES', 'ar']) {
+  // Every official language, read from the registry's mirror rather than a list of our own (CLAUDE.md): a
+  // language that stops being official stops being asked for here, and a new one is asked for at once.
+  const OFFICIAL = [...fs.readFileSync(path.join(ROOT, 'public/i18n/config.js'), 'utf8').matchAll(/\{ tag: '([^']+)',\s*label: '[^']+',\s*dir: '(?:ltr|rtl)', official: (\d+) \}/g)]
+    .sort((a, b) => a[2] - b[2]).map((m) => m[1]);
+  if (!OFFICIAL.includes('ar') || OFFICIAL.length < 2) fail('P16 could not read the official languages from public/i18n/config.js', OFFICIAL);
+  for (const loc of OFFICIAL) {
     const { ctx: c4, page: p4, log: l4 } = await open({ width: 1672, height: 941 }, loc);
     await p4.click('#pd-root [data-pd-mode="3d"]');
     await ready3d(p4);
@@ -499,7 +503,7 @@ module.exports = async function p16(H) {
         return { inside: b.left >= cv.left && b.right <= cv.right && b.bottom <= cv.bottom && sim.right <= cv.right, oneRow: b.height < 44, overflow: bar.scrollWidth > bar.clientWidth + 1, clipped, labels: [...bar.querySelectorAll('.pd3-cycle-value')].map((x) => x.textContent) };
       });
       // And they speak the language: each label is the room catalogue's word for it.
-      const want = ['Studio', 'Smooth', 'Balanced'].map((en) => H.roomWord(ROOM_CODE[loc], en));
+      const want = ['Studio', 'Smooth', 'Balanced'].map((en) => H.roomWord(loc.split('-')[0], en));
       check(`P16 ${loc}: the 3D controls are in the language, fit the canvas in one row, nothing clipped or scrolled`,
         JSON.stringify(fit.labels) === JSON.stringify(want) && fit.inside && fit.oneRow && !fit.overflow && fit.clipped === 0 && l4.errors.length === 0, { fit, want });
       await shot(p4, '3d-' + loc);
