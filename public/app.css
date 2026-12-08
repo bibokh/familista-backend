@@ -32,7 +32,7 @@
 
   --tx:        #FAFAFA;
   --tx-2:      #A1A1AA;
-  --tx-3:      #52525B;
+  --tx-3:      #8B93A7;   /* tertiary ink: 4.5:1 on every surface it sits on (was #52525B, 2.4:1) */
   --tx-4:      #27272A;
 
   --radius:    8px;
@@ -6434,37 +6434,50 @@ select.trn-input{ appearance:none; cursor:pointer; }
 .sqcc-brain{ position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:8px 10px; background:linear-gradient(180deg,rgba(11,7,24,.93),rgba(8,6,18,.97)); backdrop-filter:blur(3px); animation:sqccFade var(--trans); }
 .sqcc-brain[hidden]{ display:none; }
 .sqcc-brain-in{ width:100%; max-width:1120px; max-height:100%; overflow:auto; scrollbar-width:thin; }
-.sqcc-brain-hd{ display:flex; align-items:center; gap:12px; font-size:12px; font-weight:800; letter-spacing:.05em; color:#c4b5fd; margin-bottom:7px; }
-.sqcc-brain-hd>span:first-child{ text-shadow:0 0 10px rgba(139,92,246,.6); }
-.sqcc-brain-ctrl{ font-size:8.5px; font-weight:800; letter-spacing:.05em; color:#8a94a6; background:rgba(139,92,246,.14); border:1px solid rgba(139,92,246,.3); border-radius:6px; padding:2px 9px; }
-.sqcc-brain-x{ margin-left:auto; font-size:9px; font-weight:800; color:#cbd5e1; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); border-radius:6px; padding:3px 10px; cursor:pointer; }
-.sqcc-brain-x:hover{ background:rgba(255,255,255,.14); }
-.sqcc-brain-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
-.sqcc-bcard{ min-width:0; background:rgba(255,255,255,.035); border:1px solid rgba(139,92,246,.18); border-radius:9px; padding:6px 9px; }
-.sqcc-bcard h5{ margin:0 0 4px; font-size:8.5px; font-weight:800; letter-spacing:.06em; color:#c4b5fd; }
-.sqcc-bcard p{ margin:0 0 3px; font-size:9.5px; line-height:1.32; color:#d7deea; }
-.sqcc-bcard p i{ color:#8a94a6; font-style:normal; font-weight:700; }
-.sqcc-bcard ul{ margin:0; padding-left:14px; }
-.sqcc-bcard li{ font-size:9.5px; line-height:1.34; color:#d7deea; margin-bottom:2px; }
-.sqcc-bcore{ list-style:none; padding-left:0; }
-.sqcc-bcore li{ display:block; }
-.sqcc-bcore li b{ display:inline-block; min-width:64px; color:#a78bfa; font-size:8px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; vertical-align:top; }
-.sqcc-bcore li span{ font-size:9.5px; color:#d7deea; }
-.sqcc-bcard--diag{ border-color:rgba(56,189,248,.28); } .sqcc-bcard--diag h5{ color:#7dd3fc; }
-.sqcc-bcard--rec{ border-color:rgba(52,215,122,.3); } .sqcc-bcard--rec h5{ color:#7CFFB0; }
-.sqcc-brec-t b{ color:#7CFFB0; font-weight:800; } .sqcc-brec-c{ font-size:8px; font-weight:800; color:#7CFFB0; background:rgba(52,215,122,.16); border-radius:5px; padding:1px 6px; }
-.sqcc-brec-w{ color:#fca5a5!important; font-weight:700; }
-.sqcc-bcard--alt h5{ color:#f4d27a; } .sqcc-bcard--alt{ border-color:rgba(244,183,64,.28); }
-.sqcc-balt{ display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:6px; padding:3px 5px; border-radius:6px; margin-bottom:3px; background:rgba(255,255,255,.03); }
-.sqcc-balt.is-best{ background:rgba(52,215,122,.1); border:1px solid rgba(52,215,122,.3); }
-.sqcc-balt-l{ font-size:8.5px; font-weight:800; color:#eaf2ff; } .sqcc-balt.is-best .sqcc-balt-l{ color:#7CFFB0; }
-.sqcc-balt-b{ font-size:8.5px; color:#7dd3fc; } .sqcc-balt-r{ font-size:8.5px; color:#f0a; color:#e9a0c8; }
-.sqcc-bcard--n5{ border-color:rgba(232,91,208,.26); } .sqcc-bcard--n5 h5{ color:#f5a7e8; }
-.sqcc-bn5-c b{ color:#f5a7e8; font-weight:800; }
-.sqcc-bcard--ce{ grid-column:span 3; border-color:rgba(139,92,246,.3); }
-.sqcc-bce-h{ display:block; font-size:8px; font-weight:800; letter-spacing:.08em; color:#a78bfa; margin:2px 0 1px; text-transform:uppercase; }
-.sqcc-bcard--ce ul{ display:flex; flex-wrap:wrap; gap:4px 18px; padding-left:16px; margin-bottom:2px; }
-.sqcc-bce-t{ color:#eaf2ff!important; font-weight:800; } .sqcc-bce-e{ color:#7CFFB0!important; font-weight:700; }
+/* The AI Tactical Brain, as the approved reference draws it: an AI chip, sentence-case sections with a drawn icon each,
+   one violet family on the shared glass (W10: green and red mean a result or an availability state, never a heading). */
+.sqcc-brain-hd{ display:flex; align-items:center; gap:11px; color:var(--tx); margin-bottom:10px; }
+.sqcc-brain-ai{ width:34px; height:34px; flex:none; border-radius:10px; display:grid; place-items:center; color:var(--sel-tx);
+  background:linear-gradient(150deg, var(--sel-a), var(--sel-b)); box-shadow:0 6px 18px color-mix(in srgb, var(--sel-a) 40%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--sel-ink) 40%, transparent); }
+.sqcc-brain-ai svg{ width:19px; height:19px; }
+.sqcc-brain-ttl{ font:750 15px/1.2 Inter, system-ui, sans-serif; letter-spacing:-.01em; color:var(--tx); }
+.sqcc-brain-ctrl{ font-size:11px; font-weight:700; color:var(--sel-ink); background:color-mix(in srgb, var(--sel-a) 16%, transparent);
+  border:1px solid color-mix(in srgb, var(--sel-ink) 30%, transparent); border-radius:999px; padding:3px 10px; font-variant-numeric:tabular-nums; }
+.sqcc-brain-x{ margin-inline-start:auto; display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:650; color:var(--tx-2);
+  background:transparent; border:1px solid var(--bd-2); border-radius:9px; padding:6px 11px; cursor:pointer; transition:background-color .15s ease, color .15s ease; }
+.sqcc-brain-x svg{ width:14px; height:14px; }
+.sqcc-brain-x:hover{ background:color-mix(in srgb, var(--tx) 8%, transparent); color:var(--tx); }
+.sqcc-brain-x:focus-visible{ outline:2px solid var(--sel-ink); outline-offset:2px; }
+@media (pointer: coarse){ .sqcc-brain-x{ min-width:44px; min-height:44px; } }
+@media (prefers-reduced-motion: reduce){ .sqcc-brain-x{ transition:none; } }
+.sqcc-brain-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.sqcc-bcard{ min-width:0; background:linear-gradient(180deg, color-mix(in srgb, var(--tx) 5%, transparent), color-mix(in srgb, var(--tx) 2%, transparent));
+  border:1px solid color-mix(in srgb, var(--sel-ink) 16%, var(--bd)); border-radius:12px; padding:11px 13px 12px; }
+.sqcc-bcard h5{ display:flex; align-items:center; gap:8px; margin:0 0 9px; font-size:12.5px; font-weight:700; letter-spacing:0; color:var(--tx); }
+.sqcc-bh-ic{ width:24px; height:24px; flex:none; border-radius:7px; display:grid; place-items:center; color:var(--sel-ink); background:color-mix(in srgb, var(--sel-a) 16%, transparent); }
+.sqcc-bh-ic svg{ width:14px; height:14px; }
+.sqcc-bcard p{ margin:0 0 6px; font-size:12px; line-height:1.45; color:var(--tx-2); }
+.sqcc-bcard p i{ color:var(--tx-3); font-style:normal; font-weight:650; }
+.sqcc-bcard ul{ margin:0; padding-inline-start:16px; }
+.sqcc-bcard li{ font-size:12px; line-height:1.45; color:var(--tx-2); margin-bottom:5px; }
+.sqcc-bcard li::marker{ color:var(--sel-ink); }
+.sqcc-bcard .sqcc-bcore{ list-style:none; padding-inline-start:0; }
+.sqcc-bcore li{ display:grid; grid-template-columns:82px minmax(0,1fr); gap:10px; margin-bottom:7px; }
+.sqcc-bcore li b{ color:var(--sel-ink); font-size:11px; font-weight:700; line-height:1.6; }
+.sqcc-bcore li span{ font-size:12px; color:var(--tx-2); }
+.sqcc-brec-t b{ color:var(--tx); font-weight:750; }
+.sqcc-brec-c{ display:inline-block; font-size:10.5px; font-weight:700; color:var(--sel-ink); background:color-mix(in srgb, var(--sel-a) 16%, transparent); border-radius:999px; padding:1px 8px; font-variant-numeric:tabular-nums; }
+.sqcc-brec-w{ color:var(--tx-2)!important; font-weight:600; padding-inline-start:9px; border-inline-start:2px solid color-mix(in srgb, var(--sel-ink) 45%, transparent); }
+.sqcc-balt{ display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:8px; padding:7px 9px; border-radius:9px; margin-bottom:6px; background:color-mix(in srgb, var(--tx) 3%, transparent); border:1px solid transparent; }
+.sqcc-balt.is-best{ background:color-mix(in srgb, var(--sel-a) 12%, transparent); border-color:color-mix(in srgb, var(--sel-ink) 40%, transparent); }
+.sqcc-balt-l{ font-size:11.5px; font-weight:700; color:var(--tx); } .sqcc-balt.is-best .sqcc-balt-l{ color:var(--sel-ink); }
+.sqcc-balt-b{ font-size:11.5px; color:var(--tx-2); } .sqcc-balt-r{ font-size:11.5px; color:var(--tx-3); }
+.sqcc-bn5-c b{ color:var(--sel-ink); font-weight:750; font-variant-numeric:tabular-nums; }
+.sqcc-bcard--ce{ grid-column:span 3; }
+.sqcc-bce-h{ display:block; font-size:11px; font-weight:700; color:var(--sel-ink); margin:4px 0 3px; }
+.sqcc-bcard--ce ul{ display:flex; flex-wrap:wrap; gap:4px 22px; padding-inline-start:16px; margin-bottom:4px; }
+.sqcc-bce-t{ color:var(--tx)!important; font-weight:750; } .sqcc-bce-e{ color:var(--sel-ink)!important; font-weight:700; }
+@media (max-width:980px){ .sqcc-brain-grid{ grid-template-columns:minmax(0,1fr); } .sqcc-bcard--ce{ grid-column:auto; } }
 /* ── Phase 4: AI Tactical Decision Engine (toggle + on-demand overlay) ── */
 .sqcc-dec-btn{ margin-left:6px; font-size:8px; font-weight:800; letter-spacing:.04em; color:#fbbf24; background:rgba(251,191,36,.14); border:1px solid rgba(251,191,36,.4); border-radius:6px; padding:1px 7px; cursor:pointer; vertical-align:middle; }
 .sqcc-dec-btn:hover{ background:rgba(251,191,36,.26); }
@@ -7300,7 +7313,7 @@ body.club-theme.area-club .nav-item--platform{
 /* ── Subtitle colour follows the area ─────────────────────────── */
 body.club-theme.area-system #page-subtitle{ color: var(--royal-500) !important; }
 body.club-theme.area-club   #page-subtitle{ color: var(--sel-ink) !important; } /* club identity is the violet (W10); green means a result */
-body.club-theme.area-home   #page-subtitle{ color: var(--gold-500) !important; }
+body.club-theme.area-home   #page-subtitle{ color: var(--sel-ink) !important; } /* the Owner identity is the violet (W10) */
 
 /* ════════════════════════════════════════════════════════════════════
    PHASE B.4 · OWNER HOME — two-card landing
@@ -7836,6 +7849,13 @@ body.club-theme .oh-orbit .oh-agent-name{
 body.club-theme .oh-orbit .oh-agent-lcb{ display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.5px; letter-spacing: 0.1em; line-height: 10px; color: var(--t-secondary); }
 body.club-theme .oh-orbit .oh-agent:hover .oh-agent-tag,
 body.club-theme .oh-orbit .oh-agent:focus-visible .oh-agent-tag{ border-color: color-mix(in srgb, var(--pitch-400) 70%, transparent); }
+/* Thirteen agents or more stand in a grid, not on the orbit. Each name is anchored to its own orb and appears on hover
+   or keyboard focus (opacity only), so no name is piled under the grid or laid over a neighbour. */
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) > .oh-agent{ position: relative; }
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent-tag{ opacity: 0; pointer-events: none; z-index: 3; transition: opacity 160ms ease, border-color 160ms ease; }
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent:hover .oh-agent-tag,
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent:focus-visible .oh-agent-tag{ opacity: 1; }
+@media (prefers-reduced-motion: reduce){ body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent-tag{ transition: none; } }
 
 /* On a narrow laptop the orbit stands a little further out, so no name touches the hub. */
 @media (max-width: 1439px){
@@ -9135,11 +9155,23 @@ body.club-theme .pm2-vid-meta{ font-size: 10px; color: var(--t-tertiary); }
 /* ══════════════════════ VIDEO INTELLIGENCE — update notice ══════════════════════ */
 #pg-video-intelligence{ padding:0; position:relative; }
 .vi-notice-wrap{ min-height:72vh; display:flex; align-items:center; justify-content:center; padding:24px; }
-.vi-notice{ text-align:center; max-width:520px; width:100%; padding:36px 32px; border-radius:16px; background:var(--card); border:1px solid var(--bd); box-shadow:0 24px 70px -34px rgba(0,0,0,.6); }
+.vi-notice{ /* the Training glass: gradient, blurred backdrop, hairline, 16px */
+  position:relative; overflow:hidden; text-align:center; max-width:520px; width:100%; padding:40px 32px 34px; border-radius:16px;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--card-2) 92%, transparent), color-mix(in srgb, var(--card) 86%, transparent));
+  -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  border:1px solid var(--bd-2); box-shadow:0 24px 70px -34px rgba(0,0,0,.6); }
+.vi-notice::before{ content:""; position:absolute; top:0; left:24px; right:24px; height:1px; background:linear-gradient(90deg, transparent, var(--sel-ink), transparent); opacity:.7; }
+.vi-notice-ic{ width:52px; height:52px; margin:0 auto 18px; border-radius:15px; display:grid; place-items:center; color:var(--sel-ink);
+  background:color-mix(in srgb, var(--sel-a) 16%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--sel-ink) 30%, transparent); }
+.vi-notice-ic svg{ width:24px; height:24px; }
 .vi-notice-badge{ font:800 11px Inter,system-ui,Arial; letter-spacing:3px; color:var(--tx-2); text-transform:uppercase; margin-bottom:18px; }
 .vi-notice-status{ display:inline-flex; align-items:center; gap:10px; font:700 21px Inter,system-ui,Arial; color:var(--tx); }
-.vi-notice-dot{ width:10px; height:10px; border-radius:50%; background:var(--green,#3ddc84); flex:none; animation:viNoticePulse 1.6s ease-out infinite; }
-@keyframes viNoticePulse{ 0%{ box-shadow:0 0 0 0 rgba(61,220,132,.55);} 70%{ box-shadow:0 0 0 11px rgba(61,220,132,0);} 100%{ box-shadow:0 0 0 0 rgba(61,220,132,0);} }
+/* Work in progress, not availability: the club violet, never green (W10). The
+   ring moves on transform and opacity only. */
+.vi-notice-dot{ position:relative; width:9px; height:9px; border-radius:50%; background:var(--sel-ink); flex:none; }
+.vi-notice-dot::after{ content:""; position:absolute; inset:0; border-radius:50%; background:var(--sel-ink); animation:viNoticePulse 1.6s ease-out infinite; }
+@keyframes viNoticePulse{ 0%{ transform:scale(1); opacity:.6; } 100%{ transform:scale(2.8); opacity:0; } }
+@media (prefers-reduced-motion: reduce){ .vi-notice-dot::after{ animation:none; opacity:0; } }
 .vi-notice-sub{ margin:15px 0 0; font:500 14px Inter,system-ui,Arial; color:var(--tx-2); }
 /* ══════════════════════ ACADEMY — team portal (responsibility-gated) ══════════════════════ */
 #pg-academy{ padding:0; position:relative; height:calc(100vh - 64px); overflow-y:auto; }
@@ -9503,7 +9535,8 @@ button.ac-tcard:focus-visible{ outline:2px solid var(--acc,#a78bfa); outline-off
 
 .ac-tcard-kpis{ position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:13px 4px; border-top:1px solid var(--bd); border-bottom:1px solid var(--bd); }
 .ac-tcard-kpi{ display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; }
-.ac-tcard-kpi-ic{ font-style:normal; font-size:13px; opacity:.75; margin-bottom:1px; }
+.ac-tcard-kpi-ic{ width:15px; height:15px; margin-bottom:3px; color:color-mix(in srgb, var(--acc) 72%, var(--tx-2)); }
+.ac-tcard.is-locked .ac-tcard-kpi-ic{ color:var(--tx-3); }
 .ac-tcard-kpi b{ font:800 21px/1 Inter; color:#fff; font-variant-numeric:tabular-nums; }
 .ac-tcard-kpi span{ font:700 8.5px Inter; letter-spacing:.5px; text-transform:uppercase; color:var(--tx-3); }
 
@@ -9514,16 +9547,32 @@ button.ac-tcard:focus-visible{ outline:2px solid var(--acc,#a78bfa); outline-off
 .ac-tcard-coach-txt i{ font:700 9px Inter; letter-spacing:.4px; text-transform:uppercase; color:var(--tx-3); font-style:normal; }
 
 .ac-tcard-cta{ position:relative; margin-top:2px; }
-.ac-tcard-cta-btn{
-  display:flex; align-items:center; justify-content:center; gap:7px; width:100%; box-sizing:border-box;
-  font:800 12.5px Inter; color:#06101a; background:var(--acc,#a78bfa); border-radius:12px; padding:11px 14px;
-  transition:transform .2s cubic-bezier(.2,.8,.2,1), filter .2s ease;
+.ac-tcard-cta-btn{ /* the one filled action: the team you run, in the club's violet (W10) */
+  display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; box-sizing:border-box;
+  font:800 12.5px Inter; color:var(--sel-tx); border-radius:12px; padding:11px 14px;
+  background:linear-gradient(180deg, var(--sel-a), color-mix(in srgb, var(--sel-a) 78%, var(--sel-b)));
+  border:1px solid color-mix(in srgb, var(--sel-ink) 35%, var(--sel-a));
+  box-shadow:0 6px 18px color-mix(in srgb, var(--sel-a) 28%, transparent);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1), filter .2s ease, border-color .2s ease;
 }
 button.ac-tcard:hover .ac-tcard-cta-btn{ filter:brightness(1.07); }
 .ac-tcard-cta-arrow{ display:inline-block; transition:transform .2s cubic-bezier(.2,.8,.2,1); }
 button.ac-tcard:hover .ac-tcard-cta-arrow{ transform:translateX(3px); }
-.ac-tcard-cta-btn--locked{ color:var(--tx-2); background:var(--bg-3); border:1px solid var(--bd-2); gap:6px; }
-.ac-tcard-cta-btn--locked i{ font-style:normal; }
+/* The two quieter states: a glass row that says what it is, then why. */
+.ac-tcard-cta-btn--locked, .ac-tcard-cta-btn--ro{
+  justify-content:flex-start; gap:11px; padding:8px 14px 8px 8px; text-align:start;
+  color:var(--tx); background:color-mix(in srgb, var(--card-2) 72%, transparent);
+  border:1px solid var(--bd-2); box-shadow:none;
+}
+.ac-cta-ic{ width:30px; height:30px; flex:none; border-radius:9px; display:grid; place-items:center;
+  color:var(--sel-ink); background:color-mix(in srgb, var(--sel-a) 16%, transparent); }
+.ac-cta-svg{ width:15px; height:15px; }
+.ac-cta-tx{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.ac-cta-tx b{ font:700 12.5px/1.25 Inter; color:var(--tx); }
+.ac-cta-tx i{ font:500 11px/1.3 Inter; font-style:normal; color:var(--tx-3); }
+.ac-tcard-cta-btn--locked .ac-cta-ic{ color:var(--tx-3); background:var(--bg-3); }
+.ac-tcard-cta-btn--locked .ac-cta-tx b{ color:var(--tx-2); }
+button.ac-tcard:hover .ac-tcard-cta-btn--ro{ filter:none; border-color:color-mix(in srgb, var(--sel-ink) 40%, var(--bd-2)); }
 
 .ac-tcard.is-locked{ background:linear-gradient(180deg, var(--card), rgba(0,0,0,.08)); }
 .ac-tcard.is-locked::before{ opacity:.3; }
@@ -9531,7 +9580,6 @@ button.ac-tcard:hover .ac-tcard-cta-arrow{ transform:translateX(3px); }
 .ac-tcard.is-locked .ac-tcard-hero-txt b{ color:var(--tx-2); }
 .ac-tcard--ft .ac-tcard-badge{ background:linear-gradient(155deg, var(--pitch-400,#4ade80), color-mix(in srgb, var(--pitch-400,#4ade80) 55%, #060a12)); }
 .ac-tcard--ft::before{ background:linear-gradient(90deg, transparent, var(--pitch-400,#4ade80), transparent); }
-.ac-tcard--ft .ac-tcard-cta-btn{ background:var(--pitch-400,#4ade80); }
 
 /* ── PART 2 · Academy player roster cards (.at-sc) ──────────────────────── */
 .at-squad-grid{ grid-template-columns:repeat(auto-fill,minmax(298px,1fr)); align-items:stretch; }
@@ -18576,8 +18624,7 @@ body.club-theme #login-screen .set-mfa-form{ max-width:100%; }
 
 /* A card for a team this person may read but not run: the same card, one state
    quieter, and it says which. */
-.ac-tcard-cta-btn--ro{ opacity:.9; }
-.ac-tcard-cta-btn--ro i{ display:block; font-style:normal; font-size:9.5px; color:var(--tx-3,#8b93a7); }
+.ac-tcard-cta-btn--ro{ opacity:1; }
 
 /* The escape hatch, as everywhere else: below this the page returns to normal
    scrolling and the workspace takes the whole viewport rather than being
