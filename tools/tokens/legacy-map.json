@@ -76,14 +76,6 @@
     ]
    },
    {
-    "name": "--pitch-300",
-    "references": 1,
-    "withFallback": 1,
-    "files": [
-     "public/app.css"
-    ]
-   },
-   {
     "name": "--pitch-900",
     "references": 1,
     "withFallback": 1,

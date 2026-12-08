@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "f321f80ceb4486a20132bfc48635d15483b67ec76a87966903e820c30479dd6f",
+   "sha256": "1534d27494ed3fbe53d6cdd0a723ff5fb7ab885cff122850515bcb060e569e2d",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1418,25 +1418,25 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":6,"sha256":"980704fd9ac64fe606fd5f737390b8f63d440522e26e26d663c0e194029155e7","bytes":529}],
+    "css": [{"file":"public/app.css","rules":8,"sha256":"200c1ff0cf6daafd23d440bbb2e3f92672a1a25fb0c9abb4d2798f8cf6843025","bytes":845}],
     "presence": []
    },
    "styling": {
-    "selectors": ["#toast-container .toast","#toast-container .toast[data-gone]",".toast",".toast-error",".toast-info",".toast-success"],
-    "selectorsTotal": 6,
-    "rules": 6,
+    "selectors": ["#toast-container .toast","#toast-container .toast[data-gone]",".toast",".toast-error",".toast-error .toast-ic",".toast-info",".toast-success",".toast-success .toast-ic"],
+    "selectorsTotal": 8,
+    "rules": 8,
     "states": [],
     "mediaQueries": [],
-    "customProperties": ["--radius","--shadow-lg","--trans"],
-    "customPropertiesTotal": 3,
+    "customProperties": ["--bd-2","--card-2","--green-l","--radius-lg","--red","--sel-ink","--shadow-lg","--trans","--tx"],
+    "customPropertiesTotal": 9,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": false
    },
    "anatomy": [],
    "variants": [
-    {"name":"success","class":"toast-success","rules":1,"cases":[],"stories":[],"exercised":false},
-    {"name":"error","class":"toast-error","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"success","class":"toast-success","rules":2,"cases":[],"stories":[],"exercised":false},
+    {"name":"error","class":"toast-error","rules":2,"cases":[],"stories":[],"exercised":false},
     {"name":"info","class":"toast-info","rules":1,"cases":[],"stories":[],"exercised":false}
    ],
    "stories": null,

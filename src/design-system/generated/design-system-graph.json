@@ -15,8 +15,8 @@
    "id": "legacy-map",
    "path": "tools/tokens/legacy-map.json",
    "label": "Every custom property production declares, mapped to a token",
-   "sha256": "2be7ce4ec95c3f4cdd31bb1ab53d5f23cad14f1bfa948bee527b779d0b0786b5",
-   "bytes": 356704,
+   "sha256": "a0dffeff3cb7a39c74ec2d48d5cc87a832ec055ca71b795d4b09d29cce605cc0",
+   "bytes": 356579,
    "basis": "file"
   },
   {

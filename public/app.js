@@ -1052,7 +1052,7 @@ async function bootApp() {
 
   // GPS simulator removed — startLiveGPS / startLiveInterval decommissioned.
 
-  showToast(`Welcome back, ${State.user?.firstName}! ✅`, 'success');
+  showToast({ text: 'Welcome back,', user: State.user?.firstName || '' }, 'success');
 
   // Phase 12 — show Admin Center nav item only for CLUB_ADMIN / SUPER_ADMIN
   var role = State.user?.role;
@@ -2141,6 +2141,7 @@ function buildWorkspaceSidebar() {
       + '<span class="nav-label"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + text + '</span>'
       + '</div>';
   }).join('');
+  _chdModulesRefresh();
 }
 
 // A control drawn as a div, or as an anchor without href (the sidebar items, the top-bar brand, the Squad cards), opts in to
@@ -2345,6 +2346,9 @@ function _langSwitchListen() {
 //
 var HOME_WIDGETS = [
   { id:'club-header',       title:'Club Header',        svgPath:'M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944z',                                                                                                                                                                                                                                                                                                                color:'var(--pitch-400,#4ade80)',  enabled:true, order:1, cols:12, hideHeader:true },
+  // The club's modules, drawn from CLUB_NAV_ITEMS through the same capability filter as the sidebar, so a tile can
+  // never offer a module the sidebar withholds, and nothing of the platform owner's appears here.
+  { id:'club-modules',      title:'Club Workspace',     svgPath:'M4.25 2A2.25 2.25 0 002 4.25v2.5A2.25 2.25 0 004.25 9h2.5A2.25 2.25 0 009 6.75v-2.5A2.25 2.25 0 006.75 2h-2.5zm0 9A2.25 2.25 0 002 13.25v2.5A2.25 2.25 0 004.25 18h2.5A2.25 2.25 0 009 15.75v-2.5A2.25 2.25 0 006.75 11h-2.5zm9-9A2.25 2.25 0 0011 4.25v2.5A2.25 2.25 0 0013.25 9h2.5A2.25 2.25 0 0018 6.75v-2.5A2.25 2.25 0 0015.75 2h-2.5zm0 9A2.25 2.25 0 0011 13.25v2.5A2.25 2.25 0 0013.25 18h2.5A2.25 2.25 0 0018 15.75v-2.5A2.25 2.25 0 0015.75 11h-2.5z', color:'var(--sel-ink)', enabled:true, order:2, cols:12 },
 ];
 
 
@@ -2364,6 +2368,8 @@ function renderWidget_clubHeader(ctx) {
   var short  = (d && d.shortName) || club.shortName  || '';
   var owner  = (d && d.ownerName) || [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || 'Owner';
   var season = (info && info.season) || '';
+  var role   = '';
+  try { role = _displayRole() || ''; } catch (_) { role = ''; }
   // The club's own crest, by id, through the shared primitive — so this hero
   // and the topbar above it can never disagree about what the club looks like.
   var crest  = '<span class="chd-hero-crest">'
@@ -2372,20 +2378,67 @@ function renderWidget_clubHeader(ctx) {
   return '<div class="chd-hero-inner">'
     + crest
     + '<div class="chd-hero-text">'
-    +   '<h1 class="chd-hero-name">' + _esc(name) + '</h1>'
+    +   '<h1 class="chd-hero-name" data-user-content>' + _esc(name) + '</h1>'
     +   (short ? '<span class="chd-hero-short">' + _esc(short) + '</span>' : '')
     +   '<div class="chd-hero-meta">'
-    +     '<span class="chd-hero-meta-item">👤 ' + _esc(owner) + '</span>'
-    +     (season ? '<span class="chd-hero-meta-sep">·</span><span class="chd-hero-meta-item">📅 ' + _esc(season) + '</span>' : '')
+    +     '<span class="chd-hero-meta-item"><svg class="chd-hero-meta-ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 8a3 3 0 100-6 3 3 0 000 6zM3.465 14.493a1.23 1.23 0 00.41 1.412A9.957 9.957 0 0010 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 00-13.074.003z"/></svg><span data-user-content>' + _esc(owner) + '</span></span>'
+    +     (role ? '<span class="chd-hero-meta-sep" aria-hidden="true">·</span><span class="chd-hero-meta-item">' + _esc(role) + '</span>' : '')
+    +     (season ? '<span class="chd-hero-meta-sep" aria-hidden="true">·</span><span class="chd-hero-meta-item">' + _esc(season) + '</span>' : '')
     +   '</div>'
     + '</div>'
     + '</div>';
+}
+
+// One line under each module tile: what the module holds, never a figure.
+var CHD_MODULE_NOTES = {
+  'squad':              'Players, availability and the matchday plan',
+  'training':           'Sessions, drills and the training load',
+  'academy':            'Age groups and player development',
+  'video-intelligence': 'Match video, clips and tagged events',
+  'transfers':          'Targets, offers and the transfer pipeline',
+  'coach-market':       'Coaches open to a new club',
+  'coaches':            'Who is coaching where, right now',
+  'familista-league':   'Fixtures, standings and results',
+  'match-center':       'The match calendar and match preparation',
+  'club-design':        'Kits and the club’s visual identity',
+  'people-access':      'Who can open this club and what they reach',
+};
+
+// The module tiles. The list, its order and its gate are the sidebar's own (CLUB_NAV_ITEMS through _access), so the two
+// cannot drift; Home itself is the page being read and is left out.
+function renderWidget_clubModules() {
+  var items = CLUB_NAV_ITEMS
+    .filter(function (n) { return n.enabled !== false && n.slug !== 'club-home'; })
+    .filter(function (n) { return !n.requires || _access(n.requires); })
+    .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+  if (!items.length) {
+    return '<div class="chd-tiles-empty">No modules are open to your role in this club yet. A club administrator grants them in People &amp; Access.</div>';
+  }
+  return '<div class="chd-tiles">' + items.map(function (n) {
+    var key  = n.i18nKey || '';
+    var text = key ? t(key) : n.label;
+    var note = (typeof CHD_MODULE_NOTES === 'object' && CHD_MODULE_NOTES[n.slug]) || '';
+    return '<button class="chd-tile" type="button" data-action="navTo" data-page="' + _esc(n.slug) + '">'
+      + '<span class="chd-tile-ic"' + (n.color ? ' data-fs="color:' + n.color + '"' : '') + ' aria-hidden="true">'
+      +   '<svg viewBox="0 0 20 20" fill="currentColor"><path d="' + n.svgPath + '"/></svg></span>'
+      + '<span class="chd-tile-tx">'
+      +   '<span class="chd-tile-nm"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + _esc(text) + '</span>'
+      +   (note ? '<span class="chd-tile-note">' + _esc(note) + '</span>' : '')
+      + '</span>'
+      + '</button>';
+  }).join('') + '</div>';
+}
+// The sidebar is rebuilt when the club's capabilities arrive or the language changes; the tiles follow it.
+function _chdModulesRefresh() {
+  var b = typeof document !== 'undefined' && document.getElementById('chd-wb-club-modules');
+  if (b) b.innerHTML = renderWidget_clubModules();
 }
 
 // Registry: widget id → render function
 // ▶ Register new renderers here after adding to HOME_WIDGETS above.
 var HOME_WIDGET_RENDERERS = {
   'club-header': renderWidget_clubHeader,
+  'club-modules': renderWidget_clubModules,
 };
 
 // ── Phase B · Area separation (Owner / System / Club) ────────────
@@ -3996,7 +4049,16 @@ function showToast(msg, type = 'info', duration = 3000) {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
-  toast.innerHTML = `<span>${type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️'}</span> ${_esc(msg)}`;
+  // The state is an icon, not an emoji. A message may carry a name ({ text, user }): the name is data and is marked so
+  // the catalogue translates the sentence around it, never the name itself.
+  const ic = type === 'success' ? 'M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z'
+    : type === 'error' ? 'M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z'
+    : 'M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z';
+  const body = (msg && typeof msg === 'object')
+    ? `<span>${_esc(msg.text || '')}</span>${msg.user ? ` <span data-user-content>${_esc(msg.user)}</span>` : ''}`
+    : `<span>${_esc(msg)}</span>`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.innerHTML = `<svg class="toast-ic" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="${ic}"/></svg><span class="toast-msg">${body}</span>`;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.animation = 'none';
