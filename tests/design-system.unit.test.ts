@@ -838,8 +838,8 @@ describe('Owner Home: the ninth card, DESIGN SYSTEM CONTROL', () => {
       const block = appCss.slice(appCss.indexOf('body.club-theme .oh-cards--core .oh-card--ds{'), appCss.indexOf('body.club-theme .oh-card--ds .oh-card-cta{'));
       expect(block).toContain('body.club-theme .oh-cards--core .oh-card--ds::before{');
       expect(block).toContain('body.club-theme .oh-cards--core .oh-card--ds:hover{');
-      expect(block).toContain('linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24)');
-      expect(block).toMatch(/border-color: rgba\(251,191,36,0\.26\)/);
+      expect(block).toContain('linear-gradient(90deg, #a78bfa, #ddd6fe, #a78bfa)');   // the Owner identity violet (Owner decision 2026-12-07)
+      expect(block).toMatch(/border-color: rgba\(167,139,250,0\.26\)/);
       expect(block).not.toMatch(/background:\s*#|background-color:\s*#/);
       // The new card's detail line meets 4.5:1 on #131826 (#7a889e is 4.93:1); the shared tertiary colour is not touched.
       expect(appCss).toContain('body.club-theme .oh-card--ds .oh-card-list{ color: #7a889e; }');
