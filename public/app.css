@@ -7836,6 +7836,13 @@ body.club-theme .oh-orbit .oh-agent-name{
 body.club-theme .oh-orbit .oh-agent-lcb{ display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 8.5px; letter-spacing: 0.1em; line-height: 10px; color: var(--t-secondary); }
 body.club-theme .oh-orbit .oh-agent:hover .oh-agent-tag,
 body.club-theme .oh-orbit .oh-agent:focus-visible .oh-agent-tag{ border-color: color-mix(in srgb, var(--pitch-400) 70%, transparent); }
+/* Thirteen agents or more stand in a grid, not on the orbit. Each name is anchored to its own orb and appears on hover
+   or keyboard focus (opacity only), so no name is piled under the grid or laid over a neighbour. */
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) > .oh-agent{ position: relative; }
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent-tag{ opacity: 0; pointer-events: none; z-index: 3; transition: opacity 160ms ease, border-color 160ms ease; }
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent:hover .oh-agent-tag,
+body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent:focus-visible .oh-agent-tag{ opacity: 1; }
+@media (prefers-reduced-motion: reduce){ body.club-theme .oh-orbit:has(> .oh-agent:nth-child(13)) .oh-agent-tag{ transition: none; } }
 
 /* On a narrow laptop the orbit stands a little further out, so no name touches the hub. */
 @media (max-width: 1439px){
