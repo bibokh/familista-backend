@@ -52292,7 +52292,7 @@ var AC_IC = {
   players: 'M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z',
   coach: 'M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z',
   trend: 'M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V8.414l-4.293 4.293a1 1 0 01-1.414 0L8 10.414l-4.293 4.293a1 1 0 01-1.414-1.414l5-5a1 1 0 011.414 0L11 10.586 14.586 7H12z',
-  lock: 'M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z',
+  locked: 'M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z',
   eye: 'M10 12a2 2 0 100-4 2 2 0 000 4zM.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z'
 };
 function _acSvg(d, cls) { return '<svg class="' + cls + '" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="' + d + '"/></svg>'; }
@@ -52307,7 +52307,7 @@ function _acTeamCard(s) {
   // Only the team you run gets the filled action, in the club's violet; the two
   // quieter states say what they are on one line and why on the next.
   var cta = !can
-    ? '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--locked">' + _acCtaIc(AC_IC.lock) + '<span class="ac-cta-tx"><b>No access</b><i>Contact club admin for team access</i></span></span>'
+    ? '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--locked">' + _acCtaIc(AC_IC.locked) + '<span class="ac-cta-tx"><b>No access</b><i>Contact club admin for team access</i></span></span>'
     : acc.canManage
       ? '<span class="ac-tcard-cta-btn"><span>Open Workspace</span><b class="ac-tcard-cta-arrow">→</b></span>'
       : '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--ro">' + _acCtaIc(AC_IC.eye) + '<span class="ac-cta-tx"><b>Open read-only</b><i>Not assigned to manage this team</i></span></span>';
