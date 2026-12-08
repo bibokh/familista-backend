@@ -36,6 +36,7 @@ import {
 import { withMediaContext } from '../fabric/producers/media-context';
 import { assertClubKey } from '../security/storage-keys';
 import { runAsSystem } from '../security/db-context';
+import { assertCanViewTeamPrivate } from '../identity/team-access.service';
 
 export interface VideoActor {
   userId: string;
@@ -422,6 +423,9 @@ async function _assertOwner(actor: VideoActor, assetId: string): Promise<VideoAs
   const asset = await prisma.videoAsset.findUnique({ where: { id: assetId } });
   if (!asset) throw new NotFoundError('VideoAsset');
   if (asset.clubId !== actor.clubId && actor.role !== 'SUPER_ADMIN') throw new ForbiddenError();
+  // A video filed against a team is that team's private work, as its matches
+  // are: the club, then private sight of the team (team-access.service.ts).
+  if (asset.teamId) await assertCanViewTeamPrivate({ userId: actor.userId, clubId: actor.clubId, role: actor.role }, asset.teamId);
   return asset;
 }
 
