@@ -679,15 +679,16 @@
    "selector": ":root",
    "atRules": [],
    "name": "--tx-3",
-   "liveValue": "#52525B",
+   "liveValue": "#8B93A7",
    "context": "club",
    "module": null,
    "theme": "dark",
    "category": "text",
    "target": "semantic.text.tertiary",
    "variant": null,
-   "status": "equal",
-   "referenced": true
+   "status": "diverges",
+   "referenced": true,
+   "note": "Lifted from #52525B (2.4:1) to #8B93A7, 4.5:1 on every surface it sits on; the Design Core tertiary (zinc.600) is the recorded contrast failure this resolves in production."
   },
   {
    "key": "public/app.css |  | :root | --tx-4 | 0",

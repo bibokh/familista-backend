@@ -35,8 +35,8 @@
    "id": "legacy-map",
    "path": "tools/tokens/legacy-map.json",
    "label": "Every custom property production declares, mapped to a token",
-   "sha256": "a0dffeff3cb7a39c74ec2d48d5cc87a832ec055ca71b795d4b09d29cce605cc0",
-   "bytes": 356579
+   "sha256": "b451998c0febe8812ddce8b9f3c527a86161a8cf6f81dca052d548cd0d252262",
+   "bytes": 356769
   },
   {
    "id": "contrast-baseline",
@@ -123,8 +123,8 @@
      "component-param": 50,
      "dead-overridden": 53,
      "dead-redeclared": 20,
-     "diverges": 264,
-     "equal": 211,
+     "diverges": 265,
+     "equal": 210,
      "light-theme": 25,
      "no-canonical-role": 20,
      "separate-surface": 121

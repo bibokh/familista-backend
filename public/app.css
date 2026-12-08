@@ -32,7 +32,7 @@
 
   --tx:        #FAFAFA;
   --tx-2:      #A1A1AA;
-  --tx-3:      #52525B;
+  --tx-3:      #8B93A7;   /* tertiary ink: 4.5:1 on every surface it sits on (was #52525B, 2.4:1) */
   --tx-4:      #27272A;
 
   --radius:    8px;
