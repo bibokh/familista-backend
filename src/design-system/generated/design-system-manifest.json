@@ -35,8 +35,8 @@
    "id": "legacy-map",
    "path": "tools/tokens/legacy-map.json",
    "label": "Every custom property production declares, mapped to a token",
-   "sha256": "e116f4685b638ba3546b0e14e54a2498f7363ba9b927b31d4dc781851dcc4490",
-   "bytes": 356710
+   "sha256": "2be7ce4ec95c3f4cdd31bb1ab53d5f23cad14f1bfa948bee527b779d0b0786b5",
+   "bytes": 356704
   },
   {
    "id": "contrast-baseline",

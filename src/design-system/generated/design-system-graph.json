@@ -15,8 +15,8 @@
    "id": "legacy-map",
    "path": "tools/tokens/legacy-map.json",
    "label": "Every custom property production declares, mapped to a token",
-   "sha256": "e116f4685b638ba3546b0e14e54a2498f7363ba9b927b31d4dc781851dcc4490",
-   "bytes": 356710,
+   "sha256": "2be7ce4ec95c3f4cdd31bb1ab53d5f23cad14f1bfa948bee527b779d0b0786b5",
+   "bytes": 356704,
    "basis": "file"
   },
   {
@@ -601,7 +601,7 @@
     {"id":"legacy:--acc","kind":"legacy","label":"--acc","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--acc"},"props":{"declarations":6,"files":1,"verdicts":"component-param ×6","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":40,"y":2508},
     {"id":"legacy:--sqx-h1","kind":"legacy","label":"--sqx-h1","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--sqx-h1"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":242,"y":2508},
     {"id":"legacy:--sqx-h2","kind":"legacy","label":"--sqx-h2","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--sqx-h2"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":444,"y":2508},
-    {"id":"legacy:--oh-amber","kind":"legacy","label":"--oh-amber","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--oh-amber"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":646,"y":2508},
+    {"id":"legacy:--oh-hub","kind":"legacy","label":"--oh-hub","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--oh-hub"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":646,"y":2508},
     {"id":"legacy:--oh-system","kind":"legacy","label":"--oh-system","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--oh-system"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":848,"y":2508},
     {"id":"legacy:--oh-clubs","kind":"legacy","label":"--oh-clubs","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--oh-clubs"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":1050,"y":2508},
     {"id":"legacy:--oh-cyber","kind":"legacy","label":"--oh-cyber","group":"component parameter","evidence":"RECORDED","source":{"id":"legacy-map","locator":"--oh-cyber"},"props":{"declarations":1,"files":1,"verdicts":"component-param ×1","surfaces":"main","mapped":false},"w":188,"h":22,"isolated":true,"x":1252,"y":2508},
