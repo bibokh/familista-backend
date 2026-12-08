@@ -40406,7 +40406,7 @@ function paintLiveTab(c, m) {
   const playersHTML = players.length === 0
     ? _lgEmpty('No live player data yet', 'Open a device session to start streaming.')
     : '<ul class="mm-list">' + players.slice(0, 16).map((p) =>
-      '<li class="mm-live-p"><span class="mm-badge mm-badge--' + (p.alert ? level(p.alert) : 'ok') + '">' + escapeHTML(String(p.number ?? '?')) + '</span>'
+      '<li class="mm-live-p"><span class="mm-badge mm-badge--' + (p.alert ? level(p.alert) : 'info') + '">' + escapeHTML(String(p.number ?? '?')) + '</span>'
       + '<span class="mm-live-who"><b data-user-content>' + escapeHTML(p.name) + '</b><span data-user-content>' + escapeHTML(p.position || '—') + '</span></span>'
       + '<span class="mm-live-v">HR ' + escapeHTML(String(p.hr ?? '—')) + ' · TAI ' + (p.tai != null ? p.tai.toFixed(2) : '—') + (p.sprint ? ' 🏃' : '') + '</span></li>').join('') + '</ul>';
 

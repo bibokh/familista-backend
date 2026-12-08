@@ -18,7 +18,7 @@
 //     event: LIVE_STATE_UPDATE — TacticalState bootstrap
 //   Periodic:
 //     `: keepalive\n\n`       — every 25s, comment line (ignored by EventSource)
-//   On every MatchChannel publish: the event is forwarded verbatim.
+//   On every MatchChannel publish: the event as this subscriber's role may see it.
 //
 // Failure mode: SSE is best-effort. Any subscriber write failure
 // disconnects this single client but cannot affect other subscribers.
@@ -30,7 +30,8 @@ import { verifySessionToken } from '../middleware/auth.middleware';
 import { subscribe, subscriberCount, MatchChannelEvent } from './match-channel';
 import { getState } from './tactical-state';
 import { endStream, watchSession } from './session-watch';
-import { presentMatchEvent } from '../security/ai-read-policy';
+import { presentLiveEvent, presentTacticalState } from '../security/biometric-telemetry';
+import { mayWatchMatchLive } from './live-access';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -77,13 +78,20 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
     tokenVersion    = session.tokenVersion;
   }
 
-  // Tenant gate.
+  // Tenant and team gate — the rule every request to this match meets (live-access.ts).
   const match = await prisma.match.findUnique({
     where:  { id: matchId },
-    select: { id: true, clubId: true },
+    select: { id: true, clubId: true, teamId: true },
   });
   if (!match) { res.status(404).json({ error: 'Match not found' }); return; }
-  if (role !== 'SUPER_ADMIN' && match.clubId !== effectiveClubId) {
+  let allowed = false;
+  try { allowed = await mayWatchMatchLive({ userId: userId!, clubId: effectiveClubId, role }, match); }
+  catch (err) {
+    logger.warn('[match-sse] access check failed', { matchId, err: (err as Error)?.message });
+    res.status(500).json({ error: 'access check failed' });
+    return;
+  }
+  if (!allowed) {
     res.status(403).json({ error: 'forbidden' });
     return;
   }
@@ -104,7 +112,7 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
   // Bootstrap with current TacticalState — costs one bounded read.
   try {
     const state = await getState(matchId, match.clubId);
-    writeEvent(res, 'LIVE_STATE_UPDATE', state);
+    writeEvent(res, 'LIVE_STATE_UPDATE', presentTacticalState(role, state));
   } catch (err) {
     logger.warn('[match-sse] state bootstrap failed', { matchId, err: (err as Error).message });
   }
@@ -112,8 +120,9 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
   // Subscribe to MatchChannel.
   const unsubscribe = subscribe(matchId, (event: MatchChannelEvent) => {
     if (res.writableEnded) return;
-    // AI events are filtered for this subscriber's role (ai-read-policy.ts).
-    const visible = presentMatchEvent(role, event);
+    // Filtered for this subscriber's role: AI records by the AI read policy,
+    // biometric telemetry by the field registry (biometric-telemetry.ts).
+    const visible = presentLiveEvent(role, event);
     if (!visible) return;
     try { writeEvent(res, visible.kind, visible); }
     catch (err) { logger.warn('[match-sse] write failed', { matchId, err: (err as Error)?.message }); }

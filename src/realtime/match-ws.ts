@@ -5,7 +5,8 @@
 // Wire format:
 //   Client connects to:   wss://host/ws/match/:matchId?ticket=<single-use ticket from POST /api/v1/realtime/ticket>
 //   Server verifies the session exactly as `authenticate` does (signature,
-//   active user, token version), verifies the acting club === Match.clubId,
+//   active user, token version), verifies the acting club === Match.clubId
+//   and private sight of the match's team (live-access.ts),
 //   then subscribes to MatchChannel.subscribe(matchId, …). The connection is
 //   closed (4401) as soon as that session ends (realtime/session-watch.ts).
 //
@@ -25,7 +26,8 @@ import { type RealtimeSession } from '../middleware/auth.middleware';
 import { redeemWsTicket } from './ws-ticket';
 import { subscribe, subscriberCount, MatchChannelEvent } from './match-channel';
 import { watchSession } from './session-watch';
-import { presentMatchEvent } from '../security/ai-read-policy';
+import { presentLiveEvent } from '../security/biometric-telemetry';
+import { mayWatchMatchLive } from './live-access';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -53,16 +55,17 @@ export function mountMatchWebSocket(httpServer: http.Server): WebSocketServer {
         redeemWsTicket(ticket),
         prisma.match.findUnique({
           where: { id: matchId },
-          select: { id: true, clubId: true },
+          select: { id: true, clubId: true, teamId: true },
         }),
-      ]).then(([session, match]) => {
+      ]).then(async ([session, match]) => {
         if (!session) {
           socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return;
         }
         if (!match) {
           socket.write('HTTP/1.1 404 Not Found\r\n\r\n'); socket.destroy(); return;
         }
-        if (session.role !== 'SUPER_ADMIN' && match.clubId !== session.clubId) {
+        // Club, then team: the rule every request to this match meets (live-access.ts).
+        if (!(await mayWatchMatchLive(session, match))) {
           socket.write('HTTP/1.1 403 Forbidden\r\n\r\n'); socket.destroy(); return;
         }
 
@@ -94,8 +97,9 @@ function wireSocket(ws: WebSocket, matchId: string, session: RealtimeSession) {
 
   const unsubscribe = subscribe(matchId, (event: MatchChannelEvent) => {
     if (ws.readyState !== WebSocket.OPEN) return;
-    // AI events are filtered for this subscriber's role (ai-read-policy.ts).
-    const visible = presentMatchEvent(session.role, event);
+    // Filtered for this subscriber's role: AI records by the AI read policy,
+    // biometric telemetry by the field registry (biometric-telemetry.ts).
+    const visible = presentLiveEvent(session.role, event);
     if (!visible) return;
     try {
       ws.send(JSON.stringify({ type: 'event', event: visible }));

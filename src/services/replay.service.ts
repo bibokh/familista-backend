@@ -17,6 +17,7 @@
 import { prisma } from '../config/database';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import type { TacticalState } from '../realtime/tactical-state';
+import { mayReadBiometrics, presentReplayAlert, presentTacticalState, withoutBiometrics } from '../security/biometric-telemetry';
 
 export type ReplayKind =
   | 'TIMELINE'
@@ -46,8 +47,12 @@ export interface ReplayTimeline {
 export async function buildReplay(
   matchId: string,
   clubId: string,
-  opts: { fromMs?: number; toMs?: number; kinds?: ReplayKind[]; limit?: number } = {},
+  opts: { fromMs?: number; toMs?: number; kinds?: ReplayKind[]; limit?: number; role?: string | null } = {},
 ): Promise<ReplayTimeline> {
+  // The reader's role decides what of the record it may see: AI alerts by the
+  // AI read policy, biometric telemetry by the field registry. No role, no
+  // medical content (biometric-telemetry.ts).
+  const role = opts.role ?? null;
   const match = await prisma.match.findUnique({
     where: { id: matchId },
     select: { id: true, clubId: true },
@@ -111,21 +116,29 @@ export async function buildReplay(
       matchMin: s.takenAtMin,
       payload: { phase: s.phase, formation: s.formation, possession: s.possession, positions: s.positions, notes: s.notes },
     })),
-    ...alerts.map((a) => ({
-      kind: 'ALERT' as ReplayKind,
-      id:   a.id,
-      atMs: a.createdAt.getTime(),
-      matchMin: null,
-      payload: { kind: a.kind, severity: a.severity, title: a.title, message: a.message, status: a.status, playerId: a.playerId },
-    })),
+    ...alerts.flatMap((a) => {
+      const shown = presentReplayAlert(role, a as unknown as Record<string, unknown>);
+      return shown.payload ? [{
+        kind: 'ALERT' as ReplayKind,
+        id:   a.id,
+        atMs: a.createdAt.getTime(),
+        matchMin: null,
+        payload: shown.payload,
+      }] : [];
+    }),
     ...frames.map((f) => ({
       kind: 'TWIN_FRAME' as ReplayKind,
       id:   f.id,
       atMs: Number(f.takenAtMs),
       matchMin: null,
-      payload: { version: f.version, kind: f.kind, state: f.state },
+      payload: { version: f.version, kind: f.kind, state: presentTacticalState(role, (f.state ?? {}) as Partial<TacticalState>) },
     })),
   ].sort((a, b) => a.atMs - b.atMs);
+  // Alerts and frames were presented above; the recorded timeline and snapshots
+  // lose any biometric key for a role that may not read one.
+  if (!mayReadBiometrics(role)) {
+    for (const e of events) if (e.kind === 'TIMELINE' || e.kind === 'SNAPSHOT') e.payload = withoutBiometrics(e.payload);
+  }
 
   return { matchId, clubId, total: events.length, events: events.slice(0, limit) };
 }
