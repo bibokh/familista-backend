@@ -12,25 +12,23 @@ import os from 'os';
 import path from 'path';
 import { spawnSync } from 'child_process';
 import { OFFICIAL_LOCALES, isOfficialLocale, LOCALES } from '../src/i18n/locales';
-import { platformI18n, officialRoomLocales, roomCatalogueProblems } from './helpers/platform-i18n';
+import { platformI18n, officialRoomLocales } from './helpers/platform-i18n';
 
 const ROOT = path.join(__dirname, '..');
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const CHECK = path.join(ROOT, 'scripts/i18n-check.js');
 
 describe('the registry names the official languages, in order, on both sides', () => {
-  it('is English, German and Arabic, in that order, with the base first (Owner decision, 2026-12-07)', () => {
-    expect(OFFICIAL_LOCALES.map((l) => l.tag)).toEqual(['en-GB', 'de-DE', 'ar']);
-    expect(OFFICIAL_LOCALES.map((l) => l.official)).toEqual([1, 2, 3]);
-    expect(OFFICIAL_LOCALES.map((l) => l.dir)).toEqual(['ltr', 'ltr', 'rtl']);
+  it('is English, German, Arabic, French and Spanish, in that order, with the base first', () => {
+    expect(OFFICIAL_LOCALES.map((l) => l.tag)).toEqual(['en-GB', 'de-DE', 'ar', 'fr-FR', 'es-ES']);
+    expect(OFFICIAL_LOCALES.map((l) => l.official)).toEqual([1, 2, 3, 4, 5]);
+    expect(OFFICIAL_LOCALES.map((l) => l.dir)).toEqual(['ltr', 'ltr', 'rtl', 'ltr', 'ltr']);
   });
 
-  it('marks nothing else official — a regional variant is not, nor a language that stopped being official', () => {
+  it('marks nothing else official — a regional variant is not', () => {
     expect(LOCALES.filter((l) => !l.official).length).toBeGreaterThan(0);
-    for (const t of ['en-US', 'es-MX', 'pt-BR', 'it-IT', 'fr-FR', 'es-ES']) expect(isOfficialLocale(t)).toBe(false);
-    for (const t of ['en-GB', 'DE-de', 'ar']) expect(isOfficialLocale(t)).toBe(true);
-    // still supported: a person who chose French or Spanish keeps the interface the catalogues give them
-    for (const t of ['fr-FR', 'es-ES']) expect(LOCALES.some((l) => l.tag === t)).toBe(true);
+    for (const t of ['en-US', 'es-MX', 'pt-BR', 'it-IT']) expect(isOfficialLocale(t)).toBe(false);
+    for (const t of ['en-GB', 'DE-de', 'ar', 'fr-FR', 'es-ES']) expect(isOfficialLocale(t)).toBe(true);
     expect(isOfficialLocale(undefined)).toBe(false);
   });
 
@@ -47,14 +45,16 @@ describe('the runtime gives every room the same list, and one way to change lang
       ['en', 'English (UK)', 'ltr', 'en-GB'],
       ['de', 'Deutsch', 'ltr', 'de-DE'],
       ['ar', 'العربية', 'rtl', 'ar'],
+      ['fr', 'Français', 'ltr', 'fr-FR'],
+      ['es', 'Español (ES)', 'ltr', 'es-ES'],
     ]);
   });
 
   it.each([
-    ['en-GB', 'en'], ['de-DE', 'de'], ['ar', 'ar'],
+    ['en-GB', 'en'], ['de-DE', 'de'], ['ar', 'ar'], ['fr-FR', 'fr'], ['es-ES', 'es'],
     // A platform language that is not official keeps its rooms in the official
     // language of the same family, or in English — never in a missing file.
-    ['en-US', 'en'], ['fr-FR', 'en'], ['es-ES', 'en'], ['es-MX', 'en'], ['it-IT', 'en'], ['ja-JP', 'en'],
+    ['es-MX', 'es'], ['en-US', 'en'], ['it-IT', 'en'], ['ja-JP', 'en'],
   ])('a platform in %s opens its rooms in %s', async (tag, code) => {
     const p = await platformI18n();
     await p.I18N.setLocale(tag);
@@ -63,27 +63,27 @@ describe('the runtime gives every room the same list, and one way to change lang
 
   it('a room’s own button moves the platform language, once, through I18N_APPLY.change', async () => {
     const p = await platformI18n('en');
-    await p.I18N.roomChoose('de');
-    expect(p.chosen).toEqual(['de-DE']);
-    expect(p.I18N.locale()).toBe('de-DE');
+    await p.I18N.roomChoose('fr');
+    expect(p.chosen).toEqual(['fr-FR']);
+    expect(p.I18N.locale()).toBe('fr-FR');
     // The language already in force is not asked for again.
-    await p.I18N.roomChoose('de');
-    expect(p.chosen).toEqual(['de-DE']);
+    await p.I18N.roomChoose('fr');
+    expect(p.chosen).toEqual(['fr-FR']);
     await p.I18N.roomChoose('ar');
-    expect(p.chosen).toEqual(['de-DE', 'ar']);
+    expect(p.chosen).toEqual(['fr-FR', 'ar']);
     expect(p.I18N.dir()).toBe('rtl');
   });
 
   it('(control) a code that is not official changes nothing', async () => {
     const p = await platformI18n('de');
-    for (const code of ['it', 'pt', 'fr', 'es', 'xx', '', 'en-GB']) expect(await p.I18N.roomChoose(code)).toBeNull();
+    for (const code of ['it', 'pt', 'xx', '', 'en-GB']) expect(await p.I18N.roomChoose(code)).toBeNull();
     expect(p.chosen).toEqual([]);
     expect(p.I18N.locale()).toBe('de-DE');
   });
 
   it('(control) without the shell’s apply path a room’s button changes nothing, and does not throw', async () => {
     const p = await platformI18n('en', { apply: false });
-    await expect(p.I18N.roomChoose('de')).resolves.toBeNull();
+    await expect(p.I18N.roomChoose('fr')).resolves.toBeNull();
     expect(p.I18N.locale()).toBe('en-GB');
   });
 
@@ -97,8 +97,8 @@ describe('the runtime gives every room the same list, and one way to change lang
       expect(`${room}: ${/_LOCALES = window\.I18N && typeof window\.I18N\.roomLocales === 'function'|var LOCALES = window\.I18N && typeof window\.I18N\.roomLocales === 'function'/.test(src)}`).toBe(`${room}: true`);
       expect(`${room}: ${/localStorage\.setItem\([^)]*locale/i.test(src)}`).toBe(`${room}: false`);
       expect(`${room}: ${/\[\['en', 'English'/.test(src)}`).toBe(`${room}: false`);
-      // one file per official language; a former official language's file may stay, kept but no longer offered
-      expect(`${room}: ${roomCatalogueProblems(path.join(ROOT, 'public', room, 'i18n')).join(', ')}`).toBe(`${room}: `);
+      expect(fs.readdirSync(path.join(ROOT, 'public', room, 'i18n')).sort())
+        .toEqual(officialRoomLocales().map((l) => `${l[0]}.json`).sort());
     }
   });
 });
@@ -235,7 +235,7 @@ describe('the real repository', () => {
   it('passes rules 7 and 8 for every room and every official language', () => {
     const r = spawnSync(process.execPath, [CHECK, '--fast'], { encoding: 'utf8' });
     expect(`${r.status}\n${r.stderr}`).toBe('0\n');
-    expect(r.stdout).toMatch(/rooms {5}14 owner room\(s\) × 3 official languages/);
+    expect(r.stdout).toMatch(/rooms {5}14 owner room\(s\) × 5 official languages/);
   });
 
   it('records no English placeholder for any official language', () => {

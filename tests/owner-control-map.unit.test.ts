@@ -602,7 +602,7 @@ describe('8 · the language switch in the top bar', () => {
   it('offers exactly the official languages, in the registry’s order, with the direction the registry gives them', () => {
     const official = [...CFG.matchAll(/\{ tag: '([^']+)',\s*label: '[^']+',\s*dir: '(ltr|rtl)', official: (\d+) \}/g)]
       .sort((a, b) => Number(a[3]) - Number(b[3])).map((m) => `${m[1]}:${m[2]}`);
-    expect(official).toEqual(['en-GB:ltr', 'de-DE:ltr', 'ar:rtl']);
+    expect(official).toEqual(['en-GB:ltr', 'de-DE:ltr', 'ar:rtl', 'fr-FR:ltr', 'es-ES:ltr']);
     expect(officialRoomLocales().map((l) => `${l[3]}:${l[2]}`)).toEqual(official);
     // The switch names no language itself.
     expect(SWITCH).not.toMatch(/\[\s*'ar'|'de-DE'|'en-GB'|'fr-FR'|'es-ES'/);
@@ -650,12 +650,12 @@ describe('8 · the language switch in the top bar', () => {
     const { sb, g, btns } = await sandbox('de-DE');
     sb.show();
     expect(g.hidden).toBe(false);
-    expect(btns.map((b) => b.textContent)).toEqual(['EN', 'DE', 'AR']);
-    expect(btns.map((b) => b.attrs['data-locale'])).toEqual(['en-GB', 'de-DE', 'ar']);
-    expect(btns.map((b) => b.attrs.lang)).toEqual(['en', 'de', 'ar']);
-    expect(btns.map((b) => b.attrs['aria-label'])).toEqual(['EN · English (UK)', 'DE · Deutsch', 'AR · العربية']);
-    expect(btns.map((b) => b.attrs.title)).toEqual(['English (UK)', 'Deutsch', 'العربية']);
-    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'true', 'false']);
+    expect(btns.map((b) => b.textContent)).toEqual(['EN', 'DE', 'AR', 'FR', 'ES']);
+    expect(btns.map((b) => b.attrs['data-locale'])).toEqual(['en-GB', 'de-DE', 'ar', 'fr-FR', 'es-ES']);
+    expect(btns.map((b) => b.attrs.lang)).toEqual(['en', 'de', 'ar', 'fr', 'es']);
+    expect(btns.map((b) => b.attrs['aria-label'])).toEqual(['EN · English (UK)', 'DE · Deutsch', 'AR · العربية', 'FR · Français', 'ES · Español (ES)']);
+    expect(btns.map((b) => b.attrs.title)).toEqual(['English (UK)', 'Deutsch', 'العربية', 'Français', 'Español (ES)']);
+    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'true', 'false', 'false', 'false']);
     // Real buttons, reached by Tab and pressed with Enter or Space, through the one delegated action.
     expect(btns.every((b) => b.attrs.type === 'button' && b.attrs['data-action'] === 'setUiLocale' && b.attrs.class === 'lang-switch-btn')).toBe(true);
   });
@@ -700,18 +700,18 @@ describe('8 · the language switch in the top bar', () => {
     const { sb, btns, changes } = await sandbox('en-GB');
     sb.show();
     const by = (tag: string) => btns.find((b) => b.attrs['data-locale'] === tag);
-    sb.to(by('de-DE')); await new Promise((r) => setTimeout(r, 0)); sb.to(by('de-DE'));
+    sb.to(by('fr-FR')); await new Promise((r) => setTimeout(r, 0)); sb.to(by('fr-FR'));
     await new Promise((r) => setTimeout(r, 0));
-    expect(changes).toEqual(['de-DE']);
+    expect(changes).toEqual(['fr-FR']);
     sb.to(by('ar'));
     await new Promise((r) => setTimeout(r, 0));
-    sb.to(by('en-GB'));
+    sb.to(by('es-ES'));
     await new Promise((r) => setTimeout(r, 0));
-    expect(changes).toEqual(['de-DE', 'ar', 'en-GB']);
-    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['true', 'false', 'false']);
+    expect(changes).toEqual(['fr-FR', 'ar', 'es-ES']);
+    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'false', 'false', 'false', 'true']);
     // A button that is not the switch's own changes nothing.
     sb.to({ getAttribute: () => 'de-DE', closest: () => null });
-    expect(changes).toEqual(['de-DE', 'ar', 'en-GB']);
+    expect(changes).toEqual(['fr-FR', 'ar', 'es-ES']);
     // One path: the switch never caches, sets a direction or loads a locale itself.
     expect(SWITCH).not.toMatch(/localStorage|\.dir\b|setLocale\(|\.cache\(|fetch\(/);
   });

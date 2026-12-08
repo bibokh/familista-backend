@@ -691,7 +691,7 @@ describe('the official languages — one catalogue each, in step', () => {
     expect(js).not.toMatch(/DS_LOCALES = \[\['en'/);
     expect(read('public/app.js')).toContain('id="pg-design-system" data-no-i18n');
     expect(roomCatalogueProblems(path.join(ROOT, 'public/design-system/i18n'))).toEqual([]);
-    expect(officialRoomLocales().map((l) => `${l[0]}:${l[2]}`)).toEqual(['en:ltr', 'de:ltr', 'ar:rtl']);
+    expect(officialRoomLocales().map((l) => `${l[0]}:${l[2]}`)).toEqual(['en:ltr', 'de:ltr', 'ar:rtl', 'fr:ltr', 'es:ltr']);
   });
 
   it('follows the platform’s language and leaves its registry, bundles and validation alone', () => {
