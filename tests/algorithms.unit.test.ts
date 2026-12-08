@@ -546,7 +546,7 @@ describe('the room speaks the official languages — every string it can show', 
 
   it('carries the same keys in every official language, each translated with its slots intact', () => {
     const langs = officialCodes().filter((c) => c !== 'en').map((c) => [c, json(`public/algorithms/i18n/${c}.json`)] as const);
-    expect(langs.map(([c]) => c)).toEqual(['de', 'ar']);
+    expect(langs.map(([c]) => c)).toEqual(['de', 'ar', 'fr', 'es']);
     expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
     for (const [, d] of langs) expect(Object.keys(d).sort()).toEqual(Object.keys(en).sort());

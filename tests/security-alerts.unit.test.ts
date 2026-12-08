@@ -268,9 +268,8 @@ describe('what the email says', () => {
   it('speaks the official languages and falls back to English for any other', () => {
     expect(resolveAlertLocale('de-AT')).toBe('de');
     expect(resolveAlertLocale('ar_EG')).toBe('ar');
-    // French and Spanish are supported but not official (AR, DE, EN are): English, while their copy is kept below.
-    expect(resolveAlertLocale('fr-CA')).toBe('en');
-    expect(resolveAlertLocale('es-MX')).toBe('en');
+    expect(resolveAlertLocale('fr-CA')).toBe('fr');
+    expect(resolveAlertLocale('es-MX')).toBe('es');
     // Not official, so no template exists: English, never a half-rendered mail.
     expect(resolveAlertLocale('it-IT')).toBe('en');
     expect(resolveAlertLocale('pt')).toBe('en');

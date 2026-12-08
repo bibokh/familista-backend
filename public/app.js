@@ -2344,11 +2344,13 @@ function _langSwitchListen() {
 //   2. Add a matching key → function in HOME_WIDGET_RENDERERS below.
 //   3. Implement renderWidget_<camelId>(ctx) → HTML string.
 //
+// Club Home's content is cleared until the Owner's design for it arrives (Owner decision, 2026-12-08): both widgets
+// stay registered, with their renderers and data, and return by setting enabled back to true.
 var HOME_WIDGETS = [
-  { id:'club-header',       title:'Club Header',        svgPath:'M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944z',                                                                                                                                                                                                                                                                                                                color:'var(--sel-ink)',  enabled:true, order:1, cols:12, hideHeader:true },
+  { id:'club-header',       title:'Club Header',        svgPath:'M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944z',                                                                                                                                                                                                                                                                                                                color:'var(--sel-ink)',  enabled:false, order:1, cols:12, hideHeader:true },
   // The club's modules, drawn from CLUB_NAV_ITEMS through the same capability filter as the sidebar, so a tile can
   // never offer a module the sidebar withholds, and nothing of the platform owner's appears here.
-  { id:'club-modules',      title:'Club Workspace',     svgPath:'M4.25 2A2.25 2.25 0 002 4.25v2.5A2.25 2.25 0 004.25 9h2.5A2.25 2.25 0 009 6.75v-2.5A2.25 2.25 0 006.75 2h-2.5zm0 9A2.25 2.25 0 002 13.25v2.5A2.25 2.25 0 004.25 18h2.5A2.25 2.25 0 009 15.75v-2.5A2.25 2.25 0 006.75 11h-2.5zm9-9A2.25 2.25 0 0011 4.25v2.5A2.25 2.25 0 0013.25 9h2.5A2.25 2.25 0 0018 6.75v-2.5A2.25 2.25 0 0015.75 2h-2.5zm0 9A2.25 2.25 0 0011 13.25v2.5A2.25 2.25 0 0013.25 18h2.5A2.25 2.25 0 0018 15.75v-2.5A2.25 2.25 0 0015.75 11h-2.5z', color:'var(--sel-ink)', enabled:true, order:2, cols:12 },
+  { id:'club-modules',      title:'Club Workspace',     svgPath:'M4.25 2A2.25 2.25 0 002 4.25v2.5A2.25 2.25 0 004.25 9h2.5A2.25 2.25 0 009 6.75v-2.5A2.25 2.25 0 006.75 2h-2.5zm0 9A2.25 2.25 0 002 13.25v2.5A2.25 2.25 0 004.25 18h2.5A2.25 2.25 0 009 15.75v-2.5A2.25 2.25 0 006.75 11h-2.5zm9-9A2.25 2.25 0 0011 4.25v2.5A2.25 2.25 0 0013.25 9h2.5A2.25 2.25 0 0018 6.75v-2.5A2.25 2.25 0 0015.75 2h-2.5zm0 9A2.25 2.25 0 0011 13.25v2.5A2.25 2.25 0 0013.25 18h2.5A2.25 2.25 0 0018 15.75v-2.5A2.25 2.25 0 0015.75 11h-2.5z', color:'var(--sel-ink)', enabled:false, order:2, cols:12 },
 ];
 
 
