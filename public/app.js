@@ -51973,7 +51973,7 @@ var AC_STAGES = [
       proKpis: false, promotion: false, tier: 0,
       tactics: { mentality: 'Encourage', tempo: 'Relaxed', width: 'Balanced',
         pressing: 'Low', line: 'Deep', build: 'Play out from the back' },
-      playerTactics: false }, label: 'U8–U10', name: 'Discovery', accent: '#4ade80', coachN: 4,
+      playerTactics: false }, label: 'U8–U10', name: 'Discovery', accent: '#38bdf8', coachN: 4,
     summary: 'Technical discovery. Players explore what they can do with the ball and grow in confidence.',
     objectives: ['Technical discovery & repetition', '1v1 dribbling confidence', 'Passing & receiving basics', 'Early spatial awareness', 'Growing self-belief'],
     curriculum: ['Dribbling & feints', 'Passing pairs & triangles', 'Ball control under light pressure', '3v3 / 4v4 games', 'Finishing games'],
@@ -52070,7 +52070,7 @@ var AC_STAGES = [
       proKpis: true, promotion: true, tier: 4,
       tactics: { mentality: 'Positive', tempo: 'Medium', width: 'Balanced',
         pressing: 'High', line: 'Medium', build: 'Play out from the back' },
-      playerTactics: true }, label: 'U20–U23', name: 'Professional Path', accent: '#f87171', coachN: 3,
+      playerTactics: true }, label: 'U20–U23', name: 'Professional Path', accent: '#cbd5e1', coachN: 3,
     summary: 'First-team readiness & professional pathway. Career, contract and high-performance monitoring.',
     objectives: ['First-team readiness', 'Professional pathway & loans', 'Contract & career preparation', 'High-performance monitoring', 'Full senior standards'],
     curriculum: ['First-team integration & training', 'Loan management & review', 'Elite recovery & monitoring', 'Contract & career education', 'Leadership & professionalism'],
@@ -52271,17 +52271,31 @@ function _teamClubBadgeHtml() {
     + clubLogoHtml(id, { size: 16, cls: 'club-logo--plain', title: false })
     + '<span>' + _viEscSafe(name) + '</span></span>';
 }
+// The Academy card's icons: one 20-unit outline family, drawn in the card's own
+// ink rather than as emoji, so they take the age group's accent and dim with it.
+var AC_IC = {
+  players: 'M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z',
+  coach: 'M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z',
+  trend: 'M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V8.414l-4.293 4.293a1 1 0 01-1.414 0L8 10.414l-4.293 4.293a1 1 0 01-1.414-1.414l5-5a1 1 0 011.414 0L11 10.586 14.586 7H12z',
+  lock: 'M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z',
+  eye: 'M10 12a2 2 0 100-4 2 2 0 000 4zM.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z'
+};
+function _acSvg(d, cls) { return '<svg class="' + cls + '" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="' + d + '"/></svg>'; }
+function _acKpiIc(d) { return _acSvg(d, 'ac-tcard-kpi-ic'); }
+function _acCtaIc(d) { return '<span class="ac-cta-ic" aria-hidden="true">' + _acSvg(d, 'ac-cta-svg') + '</span>'; }
 function _acTeamCard(s) {
   var pl = _acInStage(s.id).length, acc = _acAccess(s.id), can = acc.canView, resp = _acResponsible(s.id), avg = _acStageAvg(s.id);
   var crest = s.label.replace(/U/g, '').split('–')[0];
   var status = _acCardStatus(s.id);
   // Three states, and none of them is ambiguous: this team is yours to run,
   // this team is yours to read, or it is not yours at all.
+  // Only the team you run gets the filled action, in the club's violet; the two
+  // quieter states say what they are on one line and why on the next.
   var cta = !can
-    ? '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--locked"><span class="ac-lockic">🔒</span><span>No access</span><i>Contact club admin for team access</i></span>'
+    ? '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--locked">' + _acCtaIc(AC_IC.lock) + '<span class="ac-cta-tx"><b>No access</b><i>Contact club admin for team access</i></span></span>'
     : acc.canManage
       ? '<span class="ac-tcard-cta-btn"><span>Open Workspace</span><b class="ac-tcard-cta-arrow">→</b></span>'
-      : '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--ro"><span class="ac-lockic">👁</span><span>Open read-only</span><i>Not assigned to manage this team</i></span>';
+      : '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--ro">' + _acCtaIc(AC_IC.eye) + '<span class="ac-cta-tx"><b>Open read-only</b><i>Not assigned to manage this team</i></span></span>';
   return '<' + (can ? 'button' : 'div') + ' class="ac-tcard' + (can ? '' : ' is-locked') + '"' + (can ? ' data-ac-open="' + s.id + '" type="button"' : '') + ' style="--acc:' + s.accent + '">'
     + '<div class="ac-tcard-hero">'
       + '<span class="ac-tcard-badge">' + _viEscSafe(crest) + '</span>'
@@ -52289,9 +52303,9 @@ function _acTeamCard(s) {
       + '<span class="ac-tcard-status ac-tcard-status--' + status.tone + '"><i>' + status.icon + '</i>' + _viEscSafe(status.label) + '</span>'
     + '</div>'
     + '<div class="ac-tcard-kpis">'
-      + '<div class="ac-tcard-kpi"><i class="ac-tcard-kpi-ic">👥</i><b>' + pl + '</b><span>Players</span></div>'
-      + '<div class="ac-tcard-kpi"><i class="ac-tcard-kpi-ic">🧑‍🏫</i><b>' + s.coachN + '</b><span>Coaches</span></div>'
-      + '<div class="ac-tcard-kpi"><i class="ac-tcard-kpi-ic">📈</i><b>' + (avg || '—') + '</b><span>Dev Score</span></div>'
+      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.players) + '<b>' + pl + '</b><span>Players</span></div>'
+      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.coach) + '<b>' + s.coachN + '</b><span>Coaches</span></div>'
+      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.trend) + '<b>' + (avg || '—') + '</b><span>Dev Score</span></div>'
     + '</div>'
     + '<div class="ac-tcard-coach"><span class="ac-tcard-coach-av">' + _viEscSafe(_atInitials(resp)) + '</span><span class="ac-tcard-coach-txt"><b>' + _viEscSafe(resp) + '</b><i>Responsible Coach</i></span></div>'
     + '<div class="ac-tcard-cta">' + cta + '</div>'

@@ -9510,7 +9510,8 @@ button.ac-tcard:focus-visible{ outline:2px solid var(--acc,#a78bfa); outline-off
 
 .ac-tcard-kpis{ position:relative; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:13px 4px; border-top:1px solid var(--bd); border-bottom:1px solid var(--bd); }
 .ac-tcard-kpi{ display:flex; flex-direction:column; align-items:center; gap:2px; text-align:center; }
-.ac-tcard-kpi-ic{ font-style:normal; font-size:13px; opacity:.75; margin-bottom:1px; }
+.ac-tcard-kpi-ic{ width:15px; height:15px; margin-bottom:3px; color:color-mix(in srgb, var(--acc) 72%, var(--tx-2)); }
+.ac-tcard.is-locked .ac-tcard-kpi-ic{ color:var(--tx-3); }
 .ac-tcard-kpi b{ font:800 21px/1 Inter; color:#fff; font-variant-numeric:tabular-nums; }
 .ac-tcard-kpi span{ font:700 8.5px Inter; letter-spacing:.5px; text-transform:uppercase; color:var(--tx-3); }
 
@@ -9521,16 +9522,32 @@ button.ac-tcard:focus-visible{ outline:2px solid var(--acc,#a78bfa); outline-off
 .ac-tcard-coach-txt i{ font:700 9px Inter; letter-spacing:.4px; text-transform:uppercase; color:var(--tx-3); font-style:normal; }
 
 .ac-tcard-cta{ position:relative; margin-top:2px; }
-.ac-tcard-cta-btn{
-  display:flex; align-items:center; justify-content:center; gap:7px; width:100%; box-sizing:border-box;
-  font:800 12.5px Inter; color:#06101a; background:var(--acc,#a78bfa); border-radius:12px; padding:11px 14px;
-  transition:transform .2s cubic-bezier(.2,.8,.2,1), filter .2s ease;
+.ac-tcard-cta-btn{ /* the one filled action: the team you run, in the club's violet (W10) */
+  display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; box-sizing:border-box;
+  font:800 12.5px Inter; color:var(--sel-tx); border-radius:12px; padding:11px 14px;
+  background:linear-gradient(180deg, var(--sel-a), color-mix(in srgb, var(--sel-a) 78%, var(--sel-b)));
+  border:1px solid color-mix(in srgb, var(--sel-ink) 35%, var(--sel-a));
+  box-shadow:0 6px 18px color-mix(in srgb, var(--sel-a) 28%, transparent);
+  transition:transform .2s cubic-bezier(.2,.8,.2,1), filter .2s ease, border-color .2s ease;
 }
 button.ac-tcard:hover .ac-tcard-cta-btn{ filter:brightness(1.07); }
 .ac-tcard-cta-arrow{ display:inline-block; transition:transform .2s cubic-bezier(.2,.8,.2,1); }
 button.ac-tcard:hover .ac-tcard-cta-arrow{ transform:translateX(3px); }
-.ac-tcard-cta-btn--locked{ color:var(--tx-2); background:var(--bg-3); border:1px solid var(--bd-2); gap:6px; }
-.ac-tcard-cta-btn--locked i{ font-style:normal; }
+/* The two quieter states: a glass row that says what it is, then why. */
+.ac-tcard-cta-btn--locked, .ac-tcard-cta-btn--ro{
+  justify-content:flex-start; gap:11px; padding:8px 14px 8px 8px; text-align:start;
+  color:var(--tx); background:color-mix(in srgb, var(--card-2) 72%, transparent);
+  border:1px solid var(--bd-2); box-shadow:none;
+}
+.ac-cta-ic{ width:30px; height:30px; flex:none; border-radius:9px; display:grid; place-items:center;
+  color:var(--sel-ink); background:color-mix(in srgb, var(--sel-a) 16%, transparent); }
+.ac-cta-svg{ width:15px; height:15px; }
+.ac-cta-tx{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.ac-cta-tx b{ font:700 12.5px/1.25 Inter; color:var(--tx); }
+.ac-cta-tx i{ font:500 11px/1.3 Inter; font-style:normal; color:var(--tx-3); }
+.ac-tcard-cta-btn--locked .ac-cta-ic{ color:var(--tx-3); background:var(--bg-3); }
+.ac-tcard-cta-btn--locked .ac-cta-tx b{ color:var(--tx-2); }
+button.ac-tcard:hover .ac-tcard-cta-btn--ro{ filter:none; border-color:color-mix(in srgb, var(--sel-ink) 40%, var(--bd-2)); }
 
 .ac-tcard.is-locked{ background:linear-gradient(180deg, var(--card), rgba(0,0,0,.08)); }
 .ac-tcard.is-locked::before{ opacity:.3; }
@@ -9538,7 +9555,6 @@ button.ac-tcard:hover .ac-tcard-cta-arrow{ transform:translateX(3px); }
 .ac-tcard.is-locked .ac-tcard-hero-txt b{ color:var(--tx-2); }
 .ac-tcard--ft .ac-tcard-badge{ background:linear-gradient(155deg, var(--pitch-400,#4ade80), color-mix(in srgb, var(--pitch-400,#4ade80) 55%, #060a12)); }
 .ac-tcard--ft::before{ background:linear-gradient(90deg, transparent, var(--pitch-400,#4ade80), transparent); }
-.ac-tcard--ft .ac-tcard-cta-btn{ background:var(--pitch-400,#4ade80); }
 
 /* ── PART 2 · Academy player roster cards (.at-sc) ──────────────────────── */
 .at-squad-grid{ grid-template-columns:repeat(auto-fill,minmax(298px,1fr)); align-items:stretch; }
@@ -18583,8 +18599,7 @@ body.club-theme #login-screen .set-mfa-form{ max-width:100%; }
 
 /* A card for a team this person may read but not run: the same card, one state
    quieter, and it says which. */
-.ac-tcard-cta-btn--ro{ opacity:.9; }
-.ac-tcard-cta-btn--ro i{ display:block; font-style:normal; font-size:9.5px; color:var(--tx-3,#8b93a7); }
+.ac-tcard-cta-btn--ro{ opacity:1; }
 
 /* The escape hatch, as everywhere else: below this the page returns to normal
    scrolling and the workspace takes the whole viewport rather than being
