@@ -993,7 +993,6 @@ async function bootApp() {
     // First paint, before /me/context has answered. _paintUserRole runs again
     // when it does — this is the placeholder, not the answer.
     _paintUserRole();
-    const metaEl = document.getElementById('nav-club-meta'); if (metaEl) metaEl.textContent = State.user.clubId ? 'Berlin · Manager' : '';
   }
 
   // Render all pages
@@ -2764,6 +2763,10 @@ function hydrateTopbarBrand(page) {
         emblemEl.setAttribute('data-club-stamp', stamp);
         emblemEl.setAttribute('aria-hidden', 'true');
         emblemEl.innerHTML = clubLogoHtml(clubId, { size: 26, cls: 'club-logo--plain', title: false });
+        // The sidebar club card shows the same club: its real name and crest (data, never translated).
+        var navEmblem = document.getElementById('nav-club-emblem'), navName = document.getElementById('nav-club-name');
+        if (navEmblem) navEmblem.innerHTML = clubLogoHtml(clubId, { size: 26, cls: 'club-logo--plain', title: false });
+        if (navName) navName.textContent = clubName;
       }
     }
     // Document title — reflects active page + tenant.
@@ -4457,6 +4460,9 @@ function _paintUserRole() {
   try {
     const el = document.getElementById('user-email');
     if (el) el.textContent = _displayRole();
+    // The sidebar club card names the role actually held here, never a placeholder.
+    const meta = document.getElementById('nav-club-meta');
+    if (meta) meta.textContent = (window.State && State.user && State.user.clubId) ? _displayRole() : '';
   } catch (_) {}
 }
 

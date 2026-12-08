@@ -2966,17 +2966,17 @@ body.club-theme .chd-qa-btn:not([disabled]):hover{
   background: rgba(74,222,128,0.06);
   border-color: rgba(74,222,128,0.28);
 }
-/* The current club's crest: a glass tile with the club's amber hairline (amber = the current club),
-   never a green fill (green means a result or availability). An empty crest shows its shield. */
+/* The current club's crest: a glass tile with the club identity's hairline (W10 blue-violet, as the sidebar
+   club card), never a green fill (green means a result or availability). An empty crest shows its shield. */
 body.club-theme .topbar-emblem{
   width: 36px; height: 36px; border-radius: 11px;
   background: var(--bg-elevated);
-  color: var(--amber); font-weight: 900; font-size: 18px;
+  color: var(--sel-ink); font-weight: 900; font-size: 18px;
   display: inline-flex; align-items: center; justify-content: center;
-  flex-shrink: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--amber) 55%, transparent) inset, var(--sh-1);
+  flex-shrink: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sel-a) 45%, transparent) inset, var(--sh-1);
   object-fit: cover; overflow: hidden;
 }
-body.club-theme .topbar-emblem .club-logo{ background: transparent; color: var(--amber); }
+body.club-theme .topbar-emblem .club-logo{ background: transparent; color: var(--sel-ink); }
 body.club-theme img.topbar-emblem{ background: var(--bg-elevated); }
 body.club-theme .topbar-titles{
   display: flex; flex-direction: column; min-width: 0; line-height: 1.15;
@@ -3186,12 +3186,15 @@ body.club-theme .club-card{
 }
 body.club-theme .club-card:hover{ background: var(--b-default) !important; }
 body.club-theme .club-row{ display: flex; gap: var(--sp-3) !important; align-items: center; }
+/* The club's crest on a glass tile with the identity's hairline (W10); an empty crest shows its shield. */
 body.club-theme .club-emblem{
-  width: 36px !important; height: 36px !important; border-radius: 50% !important;
-  background: linear-gradient(135deg, var(--sel-a), var(--sel-b)) !important;
-  font-size: 18px !important;
+  width: 36px !important; height: 36px !important; border-radius: 11px !important;
+  background: color-mix(in srgb, var(--sel-a) 10%, var(--bg-surface)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sel-a) 45%, transparent) inset;
+  color: var(--sel-ink); font-size: 18px !important; overflow: hidden;
   display: inline-flex !important; align-items: center !important; justify-content: center !important;
 }
+body.club-theme .club-emblem .club-logo{ background: transparent; color: var(--sel-ink); }
 body.club-theme .club-name{
   font-size: 13px !important; font-weight: 700 !important; color: var(--t-primary) !important;
 }

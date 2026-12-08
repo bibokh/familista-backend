@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "daae11c58bc7f51275eb7190d9ef9781cf6bf19003db2c4ca17facd684ea1fab",
+   "sha256": "f321f80ceb4486a20132bfc48635d15483b67ec76a87966903e820c30479dd6f",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -226,16 +226,16 @@
    "depth": "full",
    "source": {
     "js": {"file":"public/app.js","symbol":"clubLogoHtml","sha256":"a657ba0ff9f237963daae3173a28e19fb83dbba22a145b19c6a1d091fcd2e38e","bytes":711},
-    "css": [{"file":"public/app.css","rules":23,"sha256":"82b8c6f136dc6ed5a34ed97cdef2c3b1d8255bf69e5d25eabb21405d6f55a034","bytes":1539}],
+    "css": [{"file":"public/app.css","rules":24,"sha256":"05c542e9b5b17fa4d70417d7187984532835d0da772e73aaeab75f345c56f4c4","bytes":1631}],
     "presence": []
    },
    "styling": {
-    "selectors": [".club-logo",".club-logo--plain",".club-logo--ring",".club-logo--round",".club-logo--s120",".club-logo--s16",".club-logo--s160",".club-logo--s20",".club-logo--s24",".club-logo--s26",".club-logo--s30",".club-logo--s34",".club-logo--s40",".club-logo--s44",".club-logo--s56",".club-logo--s64",".club-logo--s74",".club-logo--s88",".club-logo-img",".club-logo-ph",".lg-crest .club-logo",".set-crest-prev .club-logo","body.club-theme .topbar-emblem .club-logo"],
-    "selectorsTotal": 23,
-    "rules": 23,
+    "selectors": [".club-logo",".club-logo--plain",".club-logo--ring",".club-logo--round",".club-logo--s120",".club-logo--s16",".club-logo--s160",".club-logo--s20",".club-logo--s24",".club-logo--s26",".club-logo--s30",".club-logo--s34",".club-logo--s40",".club-logo--s44",".club-logo--s56",".club-logo--s64",".club-logo--s74",".club-logo--s88",".club-logo-img",".club-logo-ph",".lg-crest .club-logo",".set-crest-prev .club-logo","body.club-theme .club-emblem .club-logo","body.club-theme .topbar-emblem .club-logo"],
+    "selectorsTotal": 24,
+    "rules": 24,
     "states": [],
     "mediaQueries": [],
-    "customProperties": ["--amber","--bd","--bg-2","--club-logo-size","--tx-3"],
+    "customProperties": ["--bd","--bg-2","--club-logo-size","--sel-ink","--tx-3"],
     "customPropertiesTotal": 5,
     "focusVisible": false,
     "rtl": false,
@@ -1988,7 +1988,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":29,"sha256":"a061851b844c7304aadaa2ff6eae4921140343c29e6bf8604744ab068d64aece","bytes":4492}],
+    "css": [{"file":"public/app.css","rules":29,"sha256":"fe6e0d7939da16c2570e6281b5edbb44d57de946bac6009f4dfb77f22f44b649","bytes":4496}],
     "presence": []
    },
    "styling": {
@@ -1997,8 +1997,8 @@
     "rules": 29,
     "states": [":focus-visible",":hover"],
     "mediaQueries": ["@media (max-width: 1023px)","@media (max-width:600px)","@media (max-width:900px)","@media (pointer: coarse)","@media (pointer: coarse) and (max-width:600px)"],
-    "customProperties": ["--amber","--b-default","--b-strong","--bg-elevated","--fos-glass-bd","--gold-400","--green","--pitch-600","--r-md","--sh-1","--sp-2","--sp-3","--sp-4","--sp-6","--t-primary","--t-secondary","--t-tertiary","--topbar-h"],
-    "customPropertiesTotal": 18,
+    "customProperties": ["--b-default","--b-strong","--bg-elevated","--fos-glass-bd","--gold-400","--green","--pitch-600","--r-md","--sel-a","--sel-ink","--sh-1","--sp-2","--sp-3","--sp-4","--sp-6","--t-primary","--t-secondary","--t-tertiary","--topbar-h"],
+    "customPropertiesTotal": 19,
     "focusVisible": true,
     "rtl": false,
     "reducedMotion": false
