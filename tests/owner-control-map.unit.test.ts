@@ -718,7 +718,9 @@ describe('8 · the language switch in the top bar', () => {
 
   it('is shown only once /system/whoami says yes, and is the delegated action every button uses', () => {
     // the same answer, and only it, also reveals the Platform Owner navigation (the Neural Digital Twin, System Updates)
-    expect(APP).toContain(".catch(() => false)\n    .then(function (yes) { if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });");
+    // (and names the landing: Owner Control for the owner, Home for a club, never Owner naming in a club workspace)
+    expect(APP).toContain(".catch(() => false)\n    .then(function (yes) { _platformOwnerKnown = yes; _ownerHomeTitle(); if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });");
+    expect(APP).toContain("t.textContent = _platformOwnerKnown ? 'Owner Control' : 'Home';");
     expect(APP).toContain("case 'setUiLocale': _langSwitchTo(el); break;");
     expect(CSS).toContain('body.club-theme .lang-switch[hidden]{ display: none; }');
     // The club member's landing shows none of it.

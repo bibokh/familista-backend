@@ -2925,7 +2925,7 @@ function _loadDesignSystemRoom(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -2975,7 +2975,7 @@ function _loadDesignStudio(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -3032,7 +3032,7 @@ function _loadAgentsRoom(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -3079,7 +3079,7 @@ function _loadNeuralTwin(done) {
   try {
     ask = _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   } catch (_) {
@@ -3175,7 +3175,7 @@ function _famLoadOwnerRoom(room, v, css, scripts, done) {
   _famLoadRoom(room, v, css, scripts, done, function () {
     return _isPlatformOwner().then(function (yes) {
       if (yes) return true;
-      _platformAuthority = null;
+      _platformAuthority = null; _platformOwnerKnown = null;
       return _isPlatformOwner();
     });
   });
@@ -3787,6 +3787,13 @@ function navTo(page, el, _opts) {
     'tactical-os':'Tactical OS', admin:'Admin Center', 'tactical-ai':'Tactical AI'
   };
   document.getElementById('page-title').textContent = titles[page] || page;
+  document.getElementById('page-title').setAttribute('data-title-page', page);
+  // The landing is Owner Control only for the platform owner; a club sees its Home. Owner naming never reaches a
+  // club workspace. Unknown until /system/whoami answers (cached after the first answer): no title rather than a wrong one.
+  if (page === 'owner-home') {
+    document.getElementById('page-title').textContent = '';
+    _ownerHomeTitle();
+  }
   // Phase B.1 — keep the topbar subtitle, document title, and emblem
   // synchronised with the active page + tenant.
   try { hydrateTopbarBrand(page); } catch (_) {}
@@ -4331,8 +4338,13 @@ function _isPlatformOwner() {
   }).then(r => (r.ok ? r.json() : null))
     .then(b => !!(b && b.data && b.data.isPlatformOwner))
     .catch(() => false)
-    .then(function (yes) { if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });
+    .then(function (yes) { _platformOwnerKnown = yes; _ownerHomeTitle(); if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });
   return _platformAuthority;
+}
+var _platformOwnerKnown = null;   // the last whoami answer, for a title drawn before the promise settles
+function _ownerHomeTitle() {     // the landing's title once the answer is known (see the page-title code)
+  var t = document.getElementById('page-title');
+  if (t && t.getAttribute('data-title-page') === 'owner-home' && _platformOwnerKnown !== null) t.textContent = _platformOwnerKnown ? 'Owner Control' : 'Home';
 }
 
 /**
