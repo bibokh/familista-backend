@@ -17315,8 +17315,10 @@ button:hover > .lg-ic, button:hover .lg-ic{ opacity:1; }
 .cx-mode i{ font-style:normal; font-size:9.5px; font-weight:800; padding:1px 5px; border-radius:5px;
   background:rgba(255,255,255,.08); color:var(--cx-ink-2); font-variant-numeric:tabular-nums; }
 .cx-mode:hover{ color:var(--cx-ink); background:rgba(255,255,255,.045); }
-.cx-mode.is-on{ color:#06231f; background:var(--cx-cyan); }
-.cx-mode.is-on i{ background:rgba(0,0,0,.22); color:#06231f; }
+/* the mode in force: a whisper of the intelligence cyan and a hairline, never a filled block */
+.cx-mode.is-on{ color:var(--cx-cyan-2); background:color-mix(in srgb, var(--cx-cyan) 13%, transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--cx-cyan) 38%, transparent); }
+.cx-mode.is-on i{ background:color-mix(in srgb, var(--cx-cyan) 22%, transparent); color:var(--cx-cyan-2); }
 
 /* ── the stage and the dock ─────────────────────────────────────────────── */
 .cx-stage{ display:grid; grid-template-columns:minmax(0,1fr) 440px; min-height:0; }
@@ -17630,9 +17632,11 @@ button:hover > .lg-ic, button:hover .lg-ic{ opacity:1; }
 .cx-btn.is-on{ background:rgba(45,212,191,.14); border-color:rgba(45,212,191,.42); color:var(--cx-cyan-2); }
 .cx-btn.is-on i{ background:rgba(45,212,191,.2); color:var(--cx-cyan-2); }
 
-.cx-btn--primary{ background:var(--cx-green); border-color:var(--cx-green); color:#05231a;
-  font-weight:800; }
-.cx-btn--primary:hover:not(:disabled){ background:#4ade80; border-color:#4ade80; color:#05231a; }
+/* the club's own action is the club violet (W10); green here means a coach who is free, and nothing else */
+.cx-btn--primary{ background:linear-gradient(180deg, var(--sel-a), color-mix(in srgb, var(--sel-a) 78%, var(--sel-b)));
+  border-color:color-mix(in srgb, var(--sel-ink) 35%, var(--sel-a)); color:var(--sel-tx);
+  font-weight:800; box-shadow:0 6px 18px color-mix(in srgb, var(--sel-a) 28%, transparent); }
+.cx-btn--primary:hover:not(:disabled){ background:color-mix(in srgb, var(--sel-a) 80%, var(--sel-ink)); border-color:var(--sel-ink); color:var(--sel-tx); }
 
 .cx-btn--danger{ background:transparent; border-color:rgba(240,97,109,.32); color:#fca5a5; }
 .cx-btn--danger:hover:not(:disabled){ background:rgba(240,97,109,.14);

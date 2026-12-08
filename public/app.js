@@ -2141,7 +2141,7 @@ function buildWorkspaceSidebar() {
       + '<span class="nav-label"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + text + '</span>'
       + '</div>';
   }).join('');
-  _chdModulesRefresh();
+  if (typeof _chdModulesRefresh === 'function') _chdModulesRefresh();
 }
 
 // A control drawn as a div, or as an anchor without href (the sidebar items, the top-bar brand, the Squad cards), opts in to
@@ -61833,7 +61833,7 @@ function _stDockIntelHtml() {
     return '<header class="cx-dk-hd"><h3>Market intelligence</h3></header>'
       + '<div class="cx-dk-empty"><span class="cx-dk-ei">\u25ce</span>'
       + '<b>Nobody is on the market</b>'
-      + '<span>A coach appears here when his status in Coaches becomes open to offers, '
+      + '<span>A coach appears here when their status in Coaches becomes open to offers, '
       + 'actively looking or free agent.</span></div>';
   }
   var value = d.listed.slice().sort(function (a, b) {
@@ -62200,7 +62200,7 @@ function _stMarketHtml() {
   var d = _stDerived();
   if (!d.listed.length) {
     return _stFiltersHtml() + _stEmpty('\u25ce', 'Nobody is on the market',
-      'A coach appears here when his status in Coaches becomes open to offers, actively looking or free agent.',
+      'A coach appears here when their status in Coaches becomes open to offers, actively looking or free agent.',
       '<button type="button" class="cx-btn cx-btn--primary" data-st-view="needs">Plan our staff</button>');
   }
 

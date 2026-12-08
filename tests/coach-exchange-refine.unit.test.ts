@@ -240,7 +240,9 @@ describe('MARKET answers three questions in order', () => {
     ['Compare', 'Contact', 'Start negotiation'].forEach((x) => expect(a).toContain('>' + x + '<'));
     // the menu only exists while it is open, so nothing lingers in the DOM
     expect(a).toContain("_TF_ST.moreFor === r.staffUserId");
-    expect(rule('.cx-btn--primary{')).toContain('var(--cx-green)');
+    // the club's own action wears the club violet (W10): green on this page means a coach who is free
+    expect(rule('.cx-btn--primary{')).toContain('var(--sel-a)');
+    expect(rule('.cx-btn--primary{')).not.toContain('var(--cx-green)');
     expect(rule('.cx-btn--danger{')).toContain('rgba(240,97,109');
   });
 
