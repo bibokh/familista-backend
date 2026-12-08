@@ -2,7 +2,7 @@
  * Familista Design Core — design tokens (generated; do not edit).
  * Source: tools/tokens/familista.tokens.json (W3C DTCG format).
  * Build:  node tools/tokens/scripts/build.mjs
- * Source SHA-256: fae92bd9af89dfea246b878585aef3e6cc3cc2b2396bc35d572054339cc97c28
+ * Source SHA-256: 84617214a4daf32e9030dfb1fef816b4d7357670e900f27f8ceb5f61ed22740a
  * Declares only --fam-* custom properties. Nothing in production reads them yet.
  */
 
@@ -305,7 +305,7 @@
   --fam-text-tertiary: var(--fam-ref-mist-600);
   --fam-border-subtle: var(--fam-ref-white-a07);
   --fam-border-default: var(--fam-ref-white-a13);
-  --fam-brand-accent: var(--fam-ref-amber-400);
+  --fam-brand-accent: var(--fam-ref-violet-400);
   --fam-status-success: var(--fam-ref-emerald-400);
   --fam-status-warning: var(--fam-ref-amber-300);
   --fam-status-critical: var(--fam-ref-red-400);

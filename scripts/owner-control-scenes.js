@@ -288,17 +288,17 @@
   // DESIGN SYSTEM CONTROL: a creative workstation — UI components on screen, design layers beside it.
   OC_SCENES.design = function (scene) {
     seed = 41;
-    const S = stage(scene, { accent: '#fbbf24', accent2: '#f472b6', alpha: -Math.PI / 2 - 0.5, beta: 1.12, radius: 19, target: [0.5, 1.6, 0] });
-    platform(scene, S, { w: 9.5, d: 6.5, edge: '#fbbf24', grid: '#f59e0b', cells: 10, slab: '#17110a', floor: '#120d08' });
+    const S = stage(scene, { accent: '#a78bfa', accent2: '#f472b6', alpha: -Math.PI / 2 - 0.5, beta: 1.12, radius: 19, target: [0.5, 1.6, 0] });
+    platform(scene, S, { w: 9.5, d: 6.5, edge: '#a78bfa', grid: '#8b5cf6', cells: 10, slab: '#110d1a', floor: '#0d0a14' });
     const ui = paint(scene, 512, 320, (g, w, h) => {
       g.fillStyle = '#0c0a09'; g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(251,191,36,0.16)'; g.fillRect(0, 0, w, 36); g.fillStyle = '#fde68a'; [18, 36, 54].forEach((x) => { g.beginPath(); g.arc(x, 18, 6, 0, Math.PI * 2); g.fill(); });
       g.fillStyle = 'rgba(251,191,36,0.10)'; rr(g, 14, 50, 96, 256, 10); g.fill(); g.strokeStyle = 'rgba(252,211,77,0.5)'; g.lineWidth = 2; rr(g, 14, 50, 96, 256, 10); g.stroke();
       g.fillStyle = '#fde68a'; [0.7, 0.5, 0.62, 0.42, 0.55].forEach((v, i) => { rr(g, 28, 72 + i * 30, 70 * v, 10, 5); g.fill(); });
       [['#fbbf24', 128], ['#f472b6', 254], ['#22d3ee', 380]].forEach(([c, x]) => { g.fillStyle = c; rr(g, x, 52, 112, 92, 12); g.fill(); g.fillStyle = 'rgba(12,10,9,0.35)'; rr(g, x + 14, 116, 60, 12, 6); g.fill(); });
-      g.fillStyle = '#44403c'; rr(g, 128, 166, 240, 12, 6); g.fill(); g.fillStyle = '#fbbf24'; rr(g, 128, 166, 150, 12, 6); g.fill(); g.fillStyle = '#fffbeb'; g.beginPath(); g.arc(278, 172, 12, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#3b3654'; rr(g, 128, 166, 240, 12, 6); g.fill(); g.fillStyle = '#a78bfa'; rr(g, 128, 166, 150, 12, 6); g.fill(); g.fillStyle = '#f5f3ff'; g.beginPath(); g.arc(278, 172, 12, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#4ade80'; rr(g, 404, 158, 64, 30, 15); g.fill(); g.fillStyle = '#f0fdf4'; g.beginPath(); g.arc(452, 173, 11, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#fcd34d'; g.lineWidth = 3; g.fillStyle = 'rgba(251,191,36,0.25)'; rr(g, 128, 210, 160, 40, 20); g.fill(); g.stroke();
+      g.strokeStyle = '#c4b5fd'; g.lineWidth = 3; g.fillStyle = 'rgba(167,139,250,0.25)'; rr(g, 128, 210, 160, 40, 20); g.fill(); g.stroke();
       g.strokeStyle = '#a78bfa'; rr(g, 306, 210, 160, 40, 20); g.stroke();
       g.strokeStyle = 'rgba(167,139,250,0.7)'; g.beginPath(); g.moveTo(128, 278); g.lineTo(468, 278); g.stroke();
     }, false);
@@ -306,12 +306,12 @@
     const mon = box(scene, { w: 5.0, h: 3.2, d: 0.18, x: -0.4, y: 1.25, z: 0.6 }, bez);
     const scr = plane(scene, { w: 4.75, h: 2.95, x: -0.4, y: 2.85, z: 0.5 }, mat(scene, { d: '#000000', etex: ui, sk: 0, noLight: true }));
     scr.material.emissiveTexture.level = 1.0; S.calm(scr);
-    tube(scene, rrect(5.0, 3.2, 0.12, 0, 4).map((v) => V(v.x - 0.4, v.z + 2.85, 0.49)), 0.035, neon(scene, '#fcd34d', 1.3), false);
+    tube(scene, rrect(5.0, 3.2, 0.12, 0, 4).map((v) => V(v.x - 0.4, v.z + 2.85, 0.49)), 0.035, neon(scene, '#c4b5fd', 1.3), false);
     const neck = box(scene, { w: 0.35, h: 1.05, d: 0.25, x: -0.4, y: 0.2, z: 0.75 }, bez);
     const foot = box(scene, { w: 1.8, h: 0.12, d: 1.0, x: -0.4, y: 0.02, z: 0.6 }, bez);
     casts(S, [mon, neck, foot]);
     const kb = box(scene, { w: 3.0, h: 0.1, d: 0.9, x: -0.6, y: 0.02, z: -1.4 }, mat(scene, { d: '#292524', sk: 0.6 }));
-    frame(scene, -0.6, -1.4, 3.0, 0.9, 0.13, '#f59e0b', 0.6, 0.05); casts(S, [kb]);
+    frame(scene, -0.6, -1.4, 3.0, 0.9, 0.13, '#8b5cf6', 0.6, 0.05); casts(S, [kb]);
     // design layers, floating
     [['#22d3ee', 3.6], ['#f472b6', 3.0], ['#fbbf24', 2.4]].forEach(([c, y], i) => {
       const l = box(scene, { w: 2.0, h: 0.06, d: 1.5, x: 3.35, y, z: -0.3 }, mat(scene, { d: '#000000', e: c, ek: 0.25, a: 0.55, sk: 0.6 }));
@@ -319,7 +319,7 @@
       const f = frame(scene, 0, 0, 2.0, 1.5, 0, c, 1.3, 0.08); f.position = V(3.35, y + 0.04, -0.3); f.rotation.y = 0.6; f.rotation.z = 0.05 * i;
     });
     // the stylus and the palette
-    const pen = cyl(scene, { h: 2.4, dia: 0.16, x: 2.4, y: 0.4, z: -1.7, rz: 0.95, rx: 0.2 }, mat(scene, { d: '#f59e0b', sk: 1, sp: 200, e: '#78350f', ek: 0.4 }));
+    const pen = cyl(scene, { h: 2.4, dia: 0.16, x: 2.4, y: 0.4, z: -1.7, rz: 0.95, rx: 0.2 }, mat(scene, { d: '#8b5cf6', sk: 1, sp: 200, e: '#4c1d95', ek: 0.4 }));
     casts(S, [pen]);
     [['#fbbf24', -3.6], ['#f472b6', -3.0], ['#22d3ee', -2.4], ['#a78bfa', -1.8]].forEach(([c, x]) => sph(scene, { dia: 0.42, x, y: 0.22, z: -2.3, seg: 24 }, mat(scene, { d: c, e: c, ek: 0.55, sk: 1, sp: 200 })));
     dust(scene, 26, 12, 0.5, 6, '#fde68a');
@@ -505,13 +505,13 @@
     dust(scene, 26, 13, 2, 6, '#f0fdf4');
   };
 
-  // THE HUB: the Operations Room's AI agent — dark metal, lit by the room's amber, its visor alight.
+  // THE HUB: the Operations Room's AI agent — dark metal, lit by the Owner identity violet, its visor alight.
   OC_SCENES.hub = function (scene) {
     seed = 101;
-    const S = stage(scene, { accent: '#fcd34d', accent2: '#38bdf8', alpha: -Math.PI / 2 - 0.18, beta: Math.PI / 2 - 0.1, radius: 12.5, target: [0, 1.75, 0], fov: 0.5, glow: 0.9, exposure: 1.15 });
+    const S = stage(scene, { accent: '#c4b5fd', accent2: '#38bdf8', alpha: -Math.PI / 2 - 0.18, beta: Math.PI / 2 - 0.1, radius: 12.5, target: [0, 1.75, 0], fov: 0.5, glow: 0.9, exposure: 1.15 });
     S.rim.position = V(-5, 5, 4); S.rim.intensity = 1.6;
     const metal = mat(scene, { d: '#3b4a63', sk: 1, sp: 180, e: '#172033', ek: 0.6 });
-    metal.emissiveFresnelParameters = new B.FresnelParameters(); metal.emissiveFresnelParameters.leftColor = C3('#fbbf24'); metal.emissiveFresnelParameters.rightColor = C3('#000000'); metal.emissiveFresnelParameters.power = 3; metal.emissiveFresnelParameters.bias = 0.05;
+    metal.emissiveFresnelParameters = new B.FresnelParameters(); metal.emissiveFresnelParameters.leftColor = C3('#a78bfa'); metal.emissiveFresnelParameters.rightColor = C3('#000000'); metal.emissiveFresnelParameters.power = 3; metal.emissiveFresnelParameters.bias = 0.05;
     const head = sph(scene, { dia: 3.0, y: 2.1, sx: 1.12, sy: 0.92, sz: 1.0, seg: 64 }, metal);
     const visorM = mat(scene, { d: '#020617', sk: 1, sp: 256 });
     visorM.emissiveFresnelParameters = new B.FresnelParameters(); visorM.emissiveFresnelParameters.leftColor = C3('#38bdf8', 0.9); visorM.emissiveFresnelParameters.rightColor = C3('#000000'); visorM.emissiveFresnelParameters.power = 4;
@@ -520,16 +520,16 @@
     for (const x of [-0.5, 0.5]) { const e = B.MeshBuilder.CreateCapsule('eye' + x, { radius: 0.16, height: 0.62, tessellation: 24, orientation: V(1, 0, 0) }, scene); e.position = V(x, 2.14, -1.35); e.material = eyeM; }
     for (const sgn of [-1, 1]) {
       cyl(scene, { h: 0.42, dia: 0.85, x: sgn * 1.72, y: 1.89, rz: Math.PI / 2 }, metal);
-      tor(scene, { dia: 0.85, th: 0.08, x: sgn * 1.95, y: 2.1, rz: Math.PI / 2 }, neon(scene, '#fbbf24', 1.6));
+      tor(scene, { dia: 0.85, th: 0.08, x: sgn * 1.95, y: 2.1, rz: Math.PI / 2 }, neon(scene, '#a78bfa', 1.6));
     }
     cyl(scene, { h: 0.9, dia: 0.08, y: 3.2 }, mat(scene, { d: '#cbd5e1', sk: 1 }));
-    sph(scene, { dia: 0.32, y: 4.15, seg: 24 }, neon(scene, '#fcd34d', 2.0));
+    sph(scene, { dia: 0.32, y: 4.15, seg: 24 }, neon(scene, '#c4b5fd', 2.0));
     cyl(scene, { h: 0.45, dia: 0.9, y: 0.55 }, metal);
     const shoulders = sph(scene, { dia: 3.4, y: 0.2, sx: 1.0, sy: 0.42, sz: 0.7, seg: 48 }, metal);
-    tor(scene, { dia: 2.2, th: 0.06, y: 0.62, sz: 0.62 }, neon(scene, '#fcd34d', 1.3));
+    tor(scene, { dia: 2.2, th: 0.06, y: 0.62, sz: 0.62 }, neon(scene, '#c4b5fd', 1.3));
     sph(scene, { dia: 0.22, y: 0.4, z: -1.12, seg: 16 }, neon(scene, '#38bdf8', 1.8));
-    tor(scene, { dia: 4.6, th: 0.07, y: 2.1, z: 0.9, rx: Math.PI / 2 }, neon(scene, '#fcd34d', 1.1));
-    tor(scene, { dia: 5.2, th: 0.03, y: 2.1, z: 1.0, rx: Math.PI / 2 }, neon(scene, '#fbbf24', 0.6));
+    tor(scene, { dia: 4.6, th: 0.07, y: 2.1, z: 0.9, rx: Math.PI / 2 }, neon(scene, '#c4b5fd', 1.1));
+    tor(scene, { dia: 5.2, th: 0.03, y: 2.1, z: 1.0, rx: Math.PI / 2 }, neon(scene, '#a78bfa', 0.6));
     casts(S, [head, visor, shoulders]);
     dust(scene, 22, 7, 0, 4.5, '#fef3c7');
   };

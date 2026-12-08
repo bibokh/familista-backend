@@ -10487,10 +10487,10 @@
    "context": "owner",
    "module": "vision",
    "theme": "dark",
-   "category": "brand/accent",
-   "target": "semantic.brand.accent",
+   "category": "status/warning",
+   "target": "semantic.status.warning",
    "variant": null,
-   "status": "equal",
+   "status": "diverges",
    "referenced": true
   },
   {

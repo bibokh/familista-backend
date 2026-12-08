@@ -3027,7 +3027,7 @@ body.club-theme .hdr-btn:hover{ background: var(--b-default) !important; color: 
 }
 
 /* Owner Control · the language switch. The official languages, each named in its own script's
-   letters; the one in force carries the owner context's amber as a hairline and a whisper of
+   letters; the one in force carries the Owner identity violet as a hairline and a whisper of
    tint, never a filled block. Hidden until the Platform Owner is confirmed (the hidden
    attribute must win over the display below). On a phone it folds into one button (below). */
 body.club-theme .lang-switch{
@@ -3046,7 +3046,7 @@ body.club-theme .lang-switch-btn[aria-pressed="true"]{
   color: var(--sel-ink); background: color-mix(in srgb, var(--sel-a) 13%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-a) 46%, transparent);
 }
-body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }
+body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }
 @media (max-width: 720px){
   body.club-theme .lang-switch-btn{ min-width: 30px; height: 30px; padding: 0 6px; }
 }
@@ -3062,13 +3062,13 @@ body.club-theme .lang-switch-menu{ display: contents; }
     display: inline-flex; align-items: center; justify-content: center; gap: 4px;
     min-width: 40px; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; cursor: pointer;
     font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; line-height: 1;
-    color: var(--gold-400); background: color-mix(in srgb, var(--gold-500) 13%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-500) 46%, transparent);
+    color: var(--sel-ink); background: color-mix(in srgb, var(--sel-a) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-a) 46%, transparent);
   }
   body.club-theme .lang-switch-toggle::after{
     content: ''; width: 0; height: 0; border-inline: 3.5px solid transparent; border-top: 4px solid currentColor; opacity: .8;
   }
-  body.club-theme .lang-switch-toggle:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }
+  body.club-theme .lang-switch-toggle:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }
   body.club-theme .lang-switch-menu{
     display: inline-flex; gap: 2px; padding: 3px; position: fixed; z-index: 1200;
     border-radius: var(--r-md); background: var(--bg-elevated); border: 1px solid var(--b-default);
@@ -3092,7 +3092,7 @@ body.club-theme .lang-switch-menu{ display: contents; }
 @media (prefers-reduced-motion: reduce){ body.club-theme .lang-switch-btn{ transition: none; } }
 /* Platform Owner navigation · the Neural Digital Twin, System Updates and the Design Studio, beside
    the language switch and built like it: one hairline group, each destination an icon and its name. The open
-   one carries the owner context's amber as a hairline and a whisper of tint (aria-current), never
+   one carries the Owner identity violet as a hairline and a whisper of tint (aria-current), never
    a filled block. Drawn only for the confirmed Platform Owner (the hidden attribute must win over
    the display below), and never inside a Club Workspace. Labels give way to icons before they
    crowd the bar; the name stays the button's accessible name and its tooltip. */
@@ -3110,10 +3110,10 @@ body.club-theme .owner-nav-btn{
 body.club-theme .owner-nav-ico{ flex: none; width: 16px; height: 16px; }
 body.club-theme .owner-nav-btn:hover{ color: var(--t-primary); background: color-mix(in srgb, var(--t-primary) 6%, transparent); }
 body.club-theme .owner-nav-btn[aria-current="page"]{
-  color: var(--gold-400); background: color-mix(in srgb, var(--gold-500) 13%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold-500) 46%, transparent);
+  color: var(--sel-ink); background: color-mix(in srgb, var(--sel-a) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-a) 46%, transparent);
 }
-body.club-theme .owner-nav-btn:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }
+body.club-theme .owner-nav-btn:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }
 @media (max-width: 1279px){
   body.club-theme .header-actions:has(> .owner-nav:not([hidden])) > .status-chip{ display: none !important; }
 }
@@ -5830,7 +5830,7 @@ select.trn-input{ appearance:none; cursor:pointer; }
 .sqtc-head-nm{ font-size:14px; font-weight:800; color:#f1f5f9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sqtc-form-sel{ background:#0e1626; border:1px solid rgba(255,255,255,.16); border-radius:7px; color:#eef2f8; font-size:11px; font-weight:700; padding:3px 6px; outline:none; cursor:pointer; max-width:104px; }
 .sqtc-form-sel:focus{ border-color:#f4b740; }
-.sqtc-chips{ display:flex; flex-wrap:wrap; gap:5px; margin-left:auto; justify-content:flex-end; }
+.sqtc-chips{ display:flex; flex-wrap:wrap; gap:5px; margin-inline-start:auto; justify-content:flex-end; }
 .sqtc-chip{ display:flex; flex-direction:column; align-items:center; background:rgba(0,0,0,.25); border-radius:7px; padding:4px 8px; min-width:42px; }
 .sqtc-chip i{ font-style:normal; font-size:8px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:#8a94a6; }
 .sqtc-chip b{ font-size:14px; font-weight:800; color:#f1f5f9; }
@@ -5918,6 +5918,10 @@ select.trn-input{ appearance:none; cursor:pointer; }
 .sqtc-stats-hd{ display:flex; justify-content:space-between; font-size:11px; font-weight:800; text-transform:uppercase; padding:0 4px 8px; }
 .sqtc-stats-hd span:first-child{ color:#86efac; } .sqtc-stats-hd span:last-child{ color:#93c5fd; }
 @media (max-width:1024px){ .sqtc{ height:auto; overflow:visible; } .sqtc-content{ overflow:visible; } .sqtc-pitches{ grid-template-columns:1fr; } .sqtc-mgrid{ grid-template-columns:1fr; grid-template-rows:auto; } .sqtc-acard--tall{ grid-column:auto; grid-row:auto; } .sqtc-summary{ grid-template-columns:repeat(2,1fr); } .sqtc-setpieces{ grid-template-columns:repeat(2,1fr); } .sqtc-heatwrap{ grid-template-columns:1fr; } .sqtc-instrs{ grid-template-columns:1fr; } .sqtc-overview{ flex-direction:column; overflow:visible; } }
+/* Phone: the two team headers stack and each one wraps, so the club name and the whole formation stay
+   readable (Arabic included); the reading tiles take their own row below them. Desktop is unchanged. */
+@media (max-width:560px){ .sqtc-heads{ grid-template-columns:minmax(0,1fr); } .sqtc-head{ flex-wrap:wrap; } .sqtc-head-id{ flex:1 1 0; } .sqtc-form-sel{ max-width:none; align-self:flex-start; } .sqtc-chips{ flex:1 1 100%; margin-inline-start:0; justify-content:flex-start; } }
+@media (pointer: coarse){ .sqtc-form-sel{ min-width:44px; min-height:44px; } }   /* P35: the formation select is touch-sized */
 
 /* Tactical Command Center — coaching interactions (subs, zones, instructions, comparison) */
 .sqtc-side{ position:relative; }
@@ -7242,13 +7246,13 @@ body.club-theme .oh-wrap{
 }
 body.club-theme .oh-hero{ text-align: center; }
 body.club-theme .oh-eyebrow{
-  font-size: 11px; font-weight: 800; color: var(--gold-500);
+  font-size: 11px; font-weight: 800; color: var(--sel-ink);
   letter-spacing: 0.30em; text-transform: uppercase; margin-bottom: var(--sp-3);
 }
 body.club-theme .oh-title{
   font-size: 44px; font-weight: 900; letter-spacing: -0.025em;
   margin: 0; line-height: 1.05;
-  background: linear-gradient(135deg, #F1F5F9 0%, var(--pitch-400) 50%, var(--gold-400) 100%);
+  background: linear-gradient(135deg, #F1F5F9 0%, var(--sel-ink-2) 50%, var(--sel-ink) 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
 }
 @media (max-width: 720px){ body.club-theme .oh-title{ font-size: 30px; } }
@@ -7317,15 +7321,16 @@ body.club-theme .oh-wrap--core{ max-width: 1680px; }
    where the cards already are (_ohDrawLinks), and the agents arrive into slots
    that already have their size, so loading the page moves nothing. */
 body.club-theme .oh-wrap--map{
-  /* The map's colours, each written once: the Operations Room's amber, and each room's own accent
-     (the ones app.css already names are read, not repeated). Every tint is mixed from these. */
-  --oh-amber: #fcd34d;
+  /* The map's colours, each written once: the Operations Room's own (the Owner identity violet, Owner decision
+     2026-12-07), and each room's own accent (the ones app.css already names are read, not repeated). Every tint is
+     mixed from these. */
+  --oh-hub: #c4b5fd;
   --oh-system: var(--royal-500); --oh-clubs: var(--pitch-400);
-  --oh-cyber: #c7d2fe; --oh-algo: #e8a8ff; --oh-ds: #fbbf24;
+  --oh-cyber: #c7d2fe; --oh-algo: #e8a8ff; --oh-ds: #a78bfa;
   --oh-vault: #22d3ee; --oh-city: #60a5fa; --oh-core: #38bdf8; --oh-vision: #a78bfa;
   max-width: 1760px; padding: 14px 24px 10px; gap: 6px;
   background:
-    radial-gradient(560px 420px at 50% 52%, color-mix(in srgb, var(--oh-amber) 9%, transparent), transparent 70%),
+    radial-gradient(560px 420px at 50% 52%, color-mix(in srgb, var(--oh-hub) 9%, transparent), transparent 70%),
     radial-gradient(900px 640px at 50% 50%, color-mix(in srgb, var(--oh-system) 7%, transparent), transparent 72%),
     radial-gradient(1400px 820px at 50% 50%, color-mix(in srgb, var(--oh-core) 5%, transparent), transparent 74%);
 }
@@ -7547,7 +7552,7 @@ body.club-theme .oh-hub-slot::before,
 body.club-theme .oh-hub-slot::after{ content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
 body.club-theme .oh-hub-slot::before{
   inset: calc(22% - 12px); opacity: 0.85; filter: blur(18px);
-  background: conic-gradient(var(--oh-amber) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-amber) 360deg);
+  background: conic-gradient(var(--oh-hub) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-hub) 360deg);
 }
 html[dir="rtl"] body.club-theme .oh-hub-slot::before{ transform: scaleX(-1); }
 /* The orbit: the track the agents stand on, and a dashed outer ring the rooms' lines leave from. */
@@ -7556,7 +7561,7 @@ body.club-theme .oh-hub-slot::after{
   border: 1px solid color-mix(in srgb, var(--oh-clubs) 26%, transparent);
   box-shadow: 0 0 24px -8px color-mix(in srgb, var(--oh-clubs) 40%, transparent), inset 0 0 30px -16px color-mix(in srgb, var(--oh-clubs) 45%, transparent);
   background: radial-gradient(circle, transparent 66%, color-mix(in srgb, var(--oh-clubs) 5%, transparent) 70%, transparent 74%);
-  outline: 1px dashed color-mix(in srgb, var(--oh-amber) 22%, transparent); outline-offset: 10px;
+  outline: 1px dashed color-mix(in srgb, var(--oh-hub) 22%, transparent); outline-offset: 10px;
 }
 body.club-theme .oh-hub{
   position: relative; z-index: 1; flex: none;
@@ -7564,15 +7569,15 @@ body.club-theme .oh-hub{
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;
   padding: 18px 22px; cursor: pointer; color: var(--t-primary);
   background:
-    radial-gradient(80% 60% at 50% 8%, color-mix(in srgb, var(--oh-amber) 20%, transparent), transparent 62%),
+    radial-gradient(80% 60% at 50% 8%, color-mix(in srgb, var(--oh-hub) 20%, transparent), transparent 62%),
     radial-gradient(70% 55% at 50% 100%, color-mix(in srgb, var(--oh-core) 16%, transparent), transparent 70%),
     radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg-surface) 96%, transparent), color-mix(in srgb, var(--bg-canvas) 99%, transparent) 72%);
-  border: 2px solid color-mix(in srgb, var(--oh-amber) 80%, transparent);
+  border: 2px solid color-mix(in srgb, var(--oh-hub) 80%, transparent);
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--bg-canvas) 70%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--oh-amber) 40%, transparent),
-    0 0 70px -4px color-mix(in srgb, var(--oh-amber) 58%, transparent),
-    inset 0 0 50px -16px color-mix(in srgb, var(--oh-amber) 55%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--oh-hub) 40%, transparent),
+    0 0 70px -4px color-mix(in srgb, var(--oh-hub) 58%, transparent),
+    inset 0 0 50px -16px color-mix(in srgb, var(--oh-hub) 55%, transparent),
     inset 0 2px 0 color-mix(in srgb, var(--t-primary) 12%, transparent);
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   transition: box-shadow 200ms ease, border-color 200ms ease;
@@ -7583,14 +7588,14 @@ body.club-theme .oh-hub::before,
 body.club-theme .oh-hub::after{ content: ''; position: absolute; border-radius: 50%; pointer-events: none; }
 body.club-theme .oh-hub::before{
   inset: 7px; opacity: 0.85;
-  background: repeating-conic-gradient(color-mix(in srgb, var(--oh-amber) 60%, transparent) 0deg 1.2deg, transparent 1.2deg 7.5deg);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--oh-hub) 60%, transparent) 0deg 1.2deg, transparent 1.2deg 7.5deg);
   /* A mask reads only alpha: a band of ticks just inside the rim. */
   -webkit-mask-image: radial-gradient(farthest-side, transparent calc(100% - 8px), var(--bg-canvas) calc(100% - 7px), var(--bg-canvas) calc(100% - 2px), transparent 100%);
           mask-image: radial-gradient(farthest-side, transparent calc(100% - 8px), var(--bg-canvas) calc(100% - 7px), var(--bg-canvas) calc(100% - 2px), transparent 100%);
 }
 body.club-theme .oh-hub::after{
   inset: -6px; padding: 3px; opacity: 0.95;
-  background: conic-gradient(var(--oh-amber) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-amber) 360deg);
+  background: conic-gradient(var(--oh-hub) 0deg, var(--oh-vault) 40deg, var(--oh-city) 72deg, var(--oh-core) 108deg, var(--oh-vision) 140deg, var(--oh-clubs) 180deg, var(--oh-ds) 220deg, var(--oh-algo) 252deg, var(--oh-cyber) 288deg, var(--oh-system) 320deg, var(--oh-hub) 360deg);
   /* A mask reads only alpha: a 3px ring at the edge. */
   -webkit-mask-image: radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--bg-canvas) calc(100% - 3px));
           mask-image: radial-gradient(farthest-side, transparent calc(100% - 3.5px), var(--bg-canvas) calc(100% - 3px));
@@ -7598,15 +7603,15 @@ body.club-theme .oh-hub::after{
 html[dir="rtl"] body.club-theme .oh-hub::after{ transform: scaleX(-1); }
 body.club-theme .oh-hub:hover,
 body.club-theme .oh-hub:focus-visible{
-  border-color: color-mix(in srgb, var(--oh-amber) 90%, transparent);
+  border-color: color-mix(in srgb, var(--oh-hub) 90%, transparent);
   box-shadow:
     0 0 0 6px color-mix(in srgb, var(--bg-canvas) 70%, transparent),
-    0 0 0 7px color-mix(in srgb, var(--oh-amber) 50%, transparent),
-    0 0 80px -4px color-mix(in srgb, var(--oh-amber) 65%, transparent),
-    inset 0 0 60px -14px color-mix(in srgb, var(--oh-amber) 70%, transparent),
+    0 0 0 7px color-mix(in srgb, var(--oh-hub) 50%, transparent),
+    0 0 80px -4px color-mix(in srgb, var(--oh-hub) 65%, transparent),
+    inset 0 0 60px -14px color-mix(in srgb, var(--oh-hub) 70%, transparent),
     inset 0 2px 0 color-mix(in srgb, var(--t-primary) 16%, transparent);
 }
-body.club-theme .oh-hub:focus-visible{ outline: 2px solid var(--oh-amber); outline-offset: 4px; }
+body.club-theme .oh-hub:focus-visible{ outline: 2px solid var(--oh-hub); outline-offset: 4px; }
 body.club-theme .oh-hub-mark{ display: block; width: 50%; aspect-ratio: 1; margin-block: -14px -8px; }
 body.club-theme .oh-hub-art{ display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 body.club-theme .oh-hub-title{ display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 86%; text-transform: uppercase; }
@@ -7614,11 +7619,11 @@ body.club-theme .oh-split-src{
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-body.club-theme .oh-hub-title-a{ display: block; font-size: clamp(18px, 1.5vw, 24px); font-weight: 900; letter-spacing: 0.06em; line-height: 1.05; text-wrap: balance; text-shadow: 0 0 18px color-mix(in srgb, var(--oh-amber) 40%, transparent); }
-body.club-theme .oh-hub-title-b{ display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.24em; line-height: 1.3; color: var(--oh-amber); }
+body.club-theme .oh-hub-title-a{ display: block; font-size: clamp(18px, 1.5vw, 24px); font-weight: 900; letter-spacing: 0.06em; line-height: 1.05; text-wrap: balance; text-shadow: 0 0 18px color-mix(in srgb, var(--oh-hub) 40%, transparent); }
+body.club-theme .oh-hub-title-b{ display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.24em; line-height: 1.3; color: var(--oh-hub); }
 body.club-theme .oh-hub-sub{ display: block; max-width: 78%; text-wrap: balance; font-size: 10.5px; font-weight: 500; line-height: 1.35; color: var(--t-secondary); }
 body.club-theme .oh-hub .oh-card-state{ align-self: center; margin-top: 2px; max-width: 84%; min-height: 24px; padding: 3px 10px; gap: 7px; font-size: 11px; }
-body.club-theme .oh-hub-cta{ display: inline-flex; align-items: center; gap: 7px; margin-top: 1px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--oh-amber); }
+body.club-theme .oh-hub-cta{ display: inline-flex; align-items: center; gap: 7px; margin-top: 1px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--oh-hub); }
 
 /* On a narrower or shorter desktop the hub keeps its words inside its circle… */
 @media (max-width: 1599px), (max-height: 979px){
@@ -7842,7 +7847,7 @@ body.club-theme .oh-link-ring--algo{ stroke: var(--oh-algo); }     body.club-the
 body.club-theme .oh-link-ring--clubs{ stroke: var(--oh-clubs); }   body.club-theme .oh-link-ring--vault{ stroke: var(--oh-vault); }
 body.club-theme .oh-link-ring--city{ stroke: var(--oh-city); }     body.club-theme .oh-link-ring--core{ stroke: var(--oh-core); }
 body.club-theme .oh-link-ring--vision{ stroke: var(--oh-vision); }
-body.club-theme .oh-stop-hub{ stop-color: var(--oh-amber); stop-opacity: 0.85; }
+body.club-theme .oh-stop-hub{ stop-color: var(--oh-hub); stop-opacity: 0.85; }
 body.club-theme .oh-stop--system{ stop-color: var(--oh-system); } body.club-theme .oh-link-end--system{ fill: var(--oh-system); }
 body.club-theme .oh-stop--cyber{ stop-color: var(--oh-cyber); } body.club-theme .oh-link-end--cyber{ fill: var(--oh-cyber); }
 body.club-theme .oh-stop--algo{  stop-color: var(--oh-algo); } body.club-theme .oh-link-end--algo{  fill: var(--oh-algo); }
@@ -8033,23 +8038,23 @@ body.club-theme .oh-card--algo .oh-card-cta{ color: #efc3ff; }
    sheet have the same specificity as a bare .oh-card--ds and would win. */
 body.club-theme .oh-cards--core .oh-card--ds{
   background:
-    radial-gradient(120% 90% at 50% -10%, rgba(251,191,36,0.09), transparent 62%),
+    radial-gradient(120% 90% at 50% -10%, rgba(167,139,250,0.09), transparent 62%),
     var(--bg-surface);
-  border-color: rgba(251,191,36,0.26);
-  box-shadow: 0 30px 70px -34px rgba(251,191,36,0.24);
+  border-color: rgba(167,139,250,0.26);
+  box-shadow: 0 30px 70px -34px rgba(167,139,250,0.24);
 }
 body.club-theme .oh-cards--core .oh-card--ds::before{
-  background: linear-gradient(90deg, #fbbf24, #fde68a, #fbbf24);
+  background: linear-gradient(90deg, #a78bfa, #ddd6fe, #a78bfa);
 }
-body.club-theme .oh-cards--core .oh-card--ds:hover{ box-shadow: 0 30px 72px rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.48); }
+body.club-theme .oh-cards--core .oh-card--ds:hover{ box-shadow: 0 30px 72px rgba(167,139,250,0.18); border-color: rgba(167,139,250,0.48); }
 body.club-theme .oh-card--ds .oh-card-icon{
-  color: #fcd34d;
-  background: linear-gradient(145deg, rgba(251,191,36,0.18), rgba(253,230,138,0.06));
-  border-color: rgba(251,191,36,0.38);
-  box-shadow: inset 0 0 22px -8px rgba(251,191,36,0.45);
+  color: #c4b5fd;
+  background: linear-gradient(145deg, rgba(167,139,250,0.18), rgba(221,214,254,0.06));
+  border-color: rgba(167,139,250,0.38);
+  box-shadow: inset 0 0 22px -8px rgba(167,139,250,0.45);
 }
 body.club-theme .oh-card--ds .oh-card-icon svg{ display: block; }
-body.club-theme .oh-card--ds .oh-card-cta{ color: #fcd34d; }
+body.club-theme .oh-card--ds .oh-card-cta{ color: #c4b5fd; }
 /* The detail line meets 4.5:1 on this card. The shared .oh-card-list colour
    (--t-tertiary, #64748b) is 3.7:1 on the card surface — a failure recorded in
    the Design Core's contrast baseline and left alone here, so the other eight

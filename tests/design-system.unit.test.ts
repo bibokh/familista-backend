@@ -54,7 +54,7 @@ import { signToken } from '../src/security/jwt-tokens';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
 import { resetDesignSystemCache } from '../src/design-system/design-system.service';
 import { DesignSystemOverviewSchema, DesignSystemTokensSchema } from '../src/contracts/owner-api.contracts';
-import { i18nBeyondRoomApi, officialCodes, officialRoomLocales } from './helpers/platform-i18n';
+import { i18nBeyondRoomApi, officialCodes, officialRoomLocales, roomCatalogueProblems } from './helpers/platform-i18n';
 
 const ROOT = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -690,8 +690,8 @@ describe('the official languages — one catalogue each, in step', () => {
     expect(js).toContain("var DS_LOCALES = window.I18N && typeof window.I18N.roomLocales === 'function' ? window.I18N.roomLocales()");
     expect(js).not.toMatch(/DS_LOCALES = \[\['en'/);
     expect(read('public/app.js')).toContain('id="pg-design-system" data-no-i18n');
-    expect(fs.readdirSync(path.join(ROOT, 'public/design-system/i18n')).sort()).toEqual(officialCodes().map((c) => `${c}.json`).sort());
-    expect(officialRoomLocales().map((l) => `${l[0]}:${l[2]}`)).toEqual(['en:ltr', 'de:ltr', 'ar:rtl', 'fr:ltr', 'es:ltr']);
+    expect(roomCatalogueProblems(path.join(ROOT, 'public/design-system/i18n'))).toEqual([]);
+    expect(officialRoomLocales().map((l) => `${l[0]}:${l[2]}`)).toEqual(['en:ltr', 'de:ltr', 'ar:rtl']);
   });
 
   it('follows the platform’s language and leaves its registry, bundles and validation alone', () => {

@@ -33,7 +33,7 @@
  *     a stable layout, an escape hatch, and every string it shows catalogued.
  */
 
-import { i18nBeyondRoomApi, officialCodes, officialRoomLocales } from './helpers/platform-i18n';
+import { i18nBeyondRoomApi, officialCodes, officialRoomLocales, roomCatalogueProblems } from './helpers/platform-i18n';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
@@ -770,7 +770,7 @@ describe('the Command Center speaks the official languages — and only those', 
   const code = codeOf(read(CS_JS));
 
   it('ships exactly one catalogue per official language, key for key', () => {
-    expect(fs.readdirSync(path.join(ROOT, I18N)).sort()).toEqual(officialCodes().map((c) => `${c}.json`).sort());
+    expect(roomCatalogueProblems(path.join(ROOT, I18N))).toEqual([]);
     const keys = Object.keys(en).sort();
     expect(keys.length).toBeGreaterThan(400);
     for (const c of officialCodes().filter((x) => x !== 'en')) {

@@ -41,7 +41,7 @@
  * would prove them only for the one path it happened to walk.
  */
 
-import { i18nBeyondRoomApi, officialCodes } from './helpers/platform-i18n';
+import { i18nBeyondRoomApi, officialCodes, roomCatalogueProblems } from './helpers/platform-i18n';
 import fs from 'fs';
 import path from 'path';
 
@@ -516,7 +516,7 @@ describe('the Source Core speaks the official languages — and only those', () 
   const code = codeOf(src);
 
   it('ships exactly one catalogue per official language', () => {
-    expect(fs.readdirSync(I18N_DIR).sort()).toEqual(officialCodes().map((c) => `${c}.json`).sort());
+    expect(roomCatalogueProblems(I18N_DIR)).toEqual([]);
   });
 
   it('reads the official languages and their directions from the registry, and follows the platform’s language', () => {

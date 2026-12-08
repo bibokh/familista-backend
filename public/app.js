@@ -9446,7 +9446,7 @@ function _sqTcHead(side, rep, ctx) {
   if (side === 'opp' && cur && opts.indexOf(cur) < 0) opts = [cur].concat(opts);
   var sel = '<select class="sqtc-form-sel" data-side="' + side + '"' + (C.formSelAttr || '') + ' aria-label="Formation">' + opts.map(function (n) { return '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>';
   return '<div class="sqtc-head sqtc-head--' + side + '"><span class="sqtc-badge sqtc-badge--' + side + '">' + ini + '</span>'
-    + '<div class="sqtc-head-id"><span class="sqtc-head-nm">' + _sqEsc(name) + '</span>' + sel + '</div>'
+    + '<div class="sqtc-head-id"><span class="sqtc-head-nm"' + (side === 'opp' ? '' : ' data-user-content') + '>' + _sqEsc(name) + '</span>' + sel + '</div>'   // a club name is data, 'Opponent' is interface
     + '<div class="sqtc-chips">' + chip('OVR', rep.ovr, '') + chip('Bal', rep.balance, '%') + chip('XI', rep.xiOvr, '') + chip('XI bal', rep.xiBalance, '%') + chip('Bench', rep.benchOvr, '') + chip('Bench bal', rep.benchBalance, '%') + '</div></div>';
 }
 // The same five readings for an age group, from its own stored values only:
@@ -13991,7 +13991,7 @@ function _deDetail(d) {
   var ai = '<div class="de-ai-row"><span class="de-ai-k de-ai-k--y">Why use it</span><p>' + _deEsc(d.aiWhy) + '</p></div><div class="de-ai-row"><span class="de-ai-k de-ai-k--n">When to avoid</span><p>' + _deEsc(d.aiAvoid) + '</p></div><div class="de-ai-row"><span class="de-ai-k de-ai-k--c">Combines with</span><p>' + _deEsc(d.aiCombos) + '</p></div>';
   var combos = '<div class="de-combo">' + d.comboDrills.map(function (c, i) { return (i ? '<span class="de-combo-plus">+</span>' : '') + '<span class="de-combo-b">' + _deEsc(c) + '</span>'; }).join('') + '</div><div class="de-combo-out"><b>Produces:</b> ' + _deEsc(d.comboProduces) + '</div>';
   var tips = '<ul class="de-tips">' + d.tips.map(function (t) { return '<li><span class="de-tip-ic">&#9998;</span>' + _deEsc(t) + '</li>'; }).join('') + '</ul>';
-  return '<button class="de-back" data-de-action="back" type="button">&#8249; Back to Encyclopedia</button>'
+  return '<button class="de-back" data-de-action="back" type="button">' + _dirArrow('&#8249;') + ' Back to Encyclopedia</button>'
     + '<div class="de-hero" style="--c:' + ac + '"><span class="de-hero-img">' + _deScene(d.kind, ac) + '</span>'
     + '<div class="de-hero-info"><span class="de-hero-cat" style="--c:' + ac + '">' + d.cat + '</span><h1 class="de-hero-nm">' + _deEsc(d.name) + '</h1>'
     + '<div class="de-hero-meta"><span class="de-mchip"><i>Intensity</i><b class="i-' + _deIntKey(d.intensity) + '">' + d.intensity + '</b></span><span class="de-mchip"><i>Condition Cost</i><b>' + d.cost + '</b></span><span class="de-mchip"><i>Availability</i><b>Lv ' + d.avail + '</b></span><span class="de-mchip"><i>Overall</i><b>' + _deStars(d.ratings.ov) + '</b></span></div>'

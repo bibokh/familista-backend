@@ -22,7 +22,7 @@
  * clubs.
  */
 
-import { i18nBeyondRoomApi, officialCodes } from './helpers/platform-i18n';
+import { i18nBeyondRoomApi, officialCodes, roomCatalogueProblems } from './helpers/platform-i18n';
 import fs from 'fs';
 import path from 'path';
 
@@ -318,7 +318,7 @@ const loadLocale = (tag: string) =>
 
 describe('SYSTEM speaks the official languages, and only those', () => {
   it('ships exactly one catalogue per official language, from the registry’s list', () => {
-    expect(fs.readdirSync(LOCALE_DIR).sort()).toEqual(officialCodes().map((c) => `${c}.json`).sort());
+    expect(roomCatalogueProblems(LOCALE_DIR)).toEqual([]);
     expect(SYS_JS).toContain("var SY_LOCALES = window.I18N && typeof window.I18N.roomLocales === 'function' ? window.I18N.roomLocales()");
     expect(SYS_JS).not.toMatch(/SY_LOCALES = \[\['en'/);
   });

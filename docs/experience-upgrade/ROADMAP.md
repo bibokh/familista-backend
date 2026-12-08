@@ -466,7 +466,7 @@ unchanged, and a browser on the production site mounts the 3D stage with 0 CSP v
 | #185 | W4, W7 (Infrastructure City 3D) | `960140a`, 2026-12-03 | verified (eight changed files match; CSP header unchanged; 3D stage mounts, 0 CSP violations) |
 | #186 | W7 (AI Agents Operations Room 3D; district engine framing and look; Vision touch targets) | `1c068dc`, 2026-12-06 | verified (live 20:49 UTC; ten changed files match; CSP header unchanged; production probe: no page error, no CSP violation) |
 | #187 | W7 (Architecture View Phase 1, Owner-only; Familista Vision in 3D) | `d89fb84`, 2026-12-07 | verified (58 changed files match; CSP header unchanged; Architecture View API answers 401 anonymously) |
-| #188 | W7 (Data Vault, Cybersecurity, SYSTEM in 3D), W11, W4, W13 | `d8dbd9b`, 2026-12-07 | see the final report |
+| #188 | W7 (Data Vault, Cybersecurity, SYSTEM in 3D), W11, W4, W13 | `d8dbd9b`, 2026-12-07 | verified (live 20:20 UTC after main CI's one re-run; 61 changed public files match; CSP header unchanged; production probe: 3D stage mounts, 0 CSP violations, no page error) |
 | #191 | W3 (3D standards in Design System Control), W5 (drill footballer and stadium), W7 (Neural Digital Twin standards), W10 (club chrome, Vision languages), W12 (shirt numbers) | — | — |
 
 The restore-drill confirmation of the eight telemetry protections (#173) is **not** part of this campaign's evidence:

@@ -272,13 +272,15 @@ describe('5 · nothing moves that the reader did not move', () => {
   });
 
   it('shows a focus ring on the hub and on every agent', () => {
-    expect(CSS).toContain('body.club-theme .oh-hub:focus-visible{ outline: 2px solid var(--oh-amber); outline-offset: 4px; }');
+    expect(CSS).toContain('body.club-theme .oh-hub:focus-visible{ outline: 2px solid var(--oh-hub); outline-offset: 4px; }');
     expect(CSS).toContain('body.club-theme .oh-agent:focus-visible{ outline: 2px solid var(--pitch-400); outline-offset: 2px; }');
     // Each of the map's colours is written once, on the map, and read everywhere else in it.
     const map = CSS.slice(CSS.indexOf('/* THE OWNER CONTROL MIND MAP.'), CSS.indexOf("body.club-theme .oh-wrap--map .oh-title{ font-size: 26px; }"));
-    expect(map).toContain('--oh-amber: #fcd34d;');
+    // The hub is the Owner identity violet (Owner decision, 2026-12-07); amber is no longer an Owner identity colour.
+    expect(map).toContain('--oh-hub: #c4b5fd;');
+    expect(map).not.toMatch(/--oh-amber|#fcd34d|#fbbf24/);
     const literals = (map.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\d[^)]*\)/g) || []);
-    expect(literals).toEqual(['#fcd34d', '#c7d2fe', '#e8a8ff', '#fbbf24', '#22d3ee', '#60a5fa', '#38bdf8', '#a78bfa']);
+    expect(literals).toEqual(['#c4b5fd', '#c7d2fe', '#e8a8ff', '#a78bfa', '#22d3ee', '#60a5fa', '#38bdf8', '#a78bfa']);
   });
 });
 
@@ -413,11 +415,11 @@ describe('7 · the visual upgrade: pictures, icons, the round hub and its lines'
     expect(hub).toMatch(/width: 56%; aspect-ratio: 1; border-radius: 50%;/);
     const after = hub.slice(hub.indexOf('body.club-theme .oh-hub::after{'));
     const ring = (after.match(/ conic-gradient\(([^;]*)\);/) || [])[1] || '';
-    expect([...ring.matchAll(/var\(--oh-([a-z]+)\)/g)].map((m) => m[1])).toEqual(['amber', 'vault', 'city', 'core', 'vision', 'clubs', 'ds', 'algo', 'cyber', 'system', 'amber']);
+    expect([...ring.matchAll(/var\(--oh-([a-z]+)\)/g)].map((m) => m[1])).toEqual(['hub', 'vault', 'city', 'core', 'vision', 'clubs', 'ds', 'algo', 'cyber', 'system', 'hub']);
     expect(CSS).toContain('html[dir="rtl"] body.club-theme .oh-hub::after{ transform: scaleX(-1); }');
     // The aura behind it, in the same order and mirrored with it.
     const aura = CSS.slice(CSS.indexOf('body.club-theme .oh-hub-slot::before{'), CSS.indexOf('html[dir="rtl"] body.club-theme .oh-hub-slot::before'));
-    expect([...aura.matchAll(/var\(--oh-([a-z]+)\)/g)].map((m) => m[1])).toEqual(['amber', 'vault', 'city', 'core', 'vision', 'clubs', 'ds', 'algo', 'cyber', 'system', 'amber']);
+    expect([...aura.matchAll(/var\(--oh-([a-z]+)\)/g)].map((m) => m[1])).toEqual(['hub', 'vault', 'city', 'core', 'vision', 'clubs', 'ds', 'algo', 'cyber', 'system', 'hub']);
     expect(CSS).toContain('html[dir="rtl"] body.club-theme .oh-hub-slot::before{ transform: scaleX(-1); }');
     // A fixed square: the agents arriving, or a language changing, moves nothing.
     expect(CSS).toMatch(/body\.club-theme \.oh-hub-slot\{\s*position: relative; display: flex; align-items: center; justify-content: center;\s*width: min\(100%, 600px, 54vh\); aspect-ratio: 1;/);
@@ -600,7 +602,7 @@ describe('8 · the language switch in the top bar', () => {
   it('offers exactly the official languages, in the registry’s order, with the direction the registry gives them', () => {
     const official = [...CFG.matchAll(/\{ tag: '([^']+)',\s*label: '[^']+',\s*dir: '(ltr|rtl)', official: (\d+) \}/g)]
       .sort((a, b) => Number(a[3]) - Number(b[3])).map((m) => `${m[1]}:${m[2]}`);
-    expect(official).toEqual(['en-GB:ltr', 'de-DE:ltr', 'ar:rtl', 'fr-FR:ltr', 'es-ES:ltr']);
+    expect(official).toEqual(['en-GB:ltr', 'de-DE:ltr', 'ar:rtl']);
     expect(officialRoomLocales().map((l) => `${l[3]}:${l[2]}`)).toEqual(official);
     // The switch names no language itself.
     expect(SWITCH).not.toMatch(/\[\s*'ar'|'de-DE'|'en-GB'|'fr-FR'|'es-ES'/);
@@ -648,12 +650,12 @@ describe('8 · the language switch in the top bar', () => {
     const { sb, g, btns } = await sandbox('de-DE');
     sb.show();
     expect(g.hidden).toBe(false);
-    expect(btns.map((b) => b.textContent)).toEqual(['EN', 'DE', 'AR', 'FR', 'ES']);
-    expect(btns.map((b) => b.attrs['data-locale'])).toEqual(['en-GB', 'de-DE', 'ar', 'fr-FR', 'es-ES']);
-    expect(btns.map((b) => b.attrs.lang)).toEqual(['en', 'de', 'ar', 'fr', 'es']);
-    expect(btns.map((b) => b.attrs['aria-label'])).toEqual(['EN · English (UK)', 'DE · Deutsch', 'AR · العربية', 'FR · Français', 'ES · Español (ES)']);
-    expect(btns.map((b) => b.attrs.title)).toEqual(['English (UK)', 'Deutsch', 'العربية', 'Français', 'Español (ES)']);
-    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'true', 'false', 'false', 'false']);
+    expect(btns.map((b) => b.textContent)).toEqual(['EN', 'DE', 'AR']);
+    expect(btns.map((b) => b.attrs['data-locale'])).toEqual(['en-GB', 'de-DE', 'ar']);
+    expect(btns.map((b) => b.attrs.lang)).toEqual(['en', 'de', 'ar']);
+    expect(btns.map((b) => b.attrs['aria-label'])).toEqual(['EN · English (UK)', 'DE · Deutsch', 'AR · العربية']);
+    expect(btns.map((b) => b.attrs.title)).toEqual(['English (UK)', 'Deutsch', 'العربية']);
+    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'true', 'false']);
     // Real buttons, reached by Tab and pressed with Enter or Space, through the one delegated action.
     expect(btns.every((b) => b.attrs.type === 'button' && b.attrs['data-action'] === 'setUiLocale' && b.attrs.class === 'lang-switch-btn')).toBe(true);
   });
@@ -698,18 +700,18 @@ describe('8 · the language switch in the top bar', () => {
     const { sb, btns, changes } = await sandbox('en-GB');
     sb.show();
     const by = (tag: string) => btns.find((b) => b.attrs['data-locale'] === tag);
-    sb.to(by('fr-FR')); await new Promise((r) => setTimeout(r, 0)); sb.to(by('fr-FR'));
+    sb.to(by('de-DE')); await new Promise((r) => setTimeout(r, 0)); sb.to(by('de-DE'));
     await new Promise((r) => setTimeout(r, 0));
-    expect(changes).toEqual(['fr-FR']);
+    expect(changes).toEqual(['de-DE']);
     sb.to(by('ar'));
     await new Promise((r) => setTimeout(r, 0));
-    sb.to(by('es-ES'));
+    sb.to(by('en-GB'));
     await new Promise((r) => setTimeout(r, 0));
-    expect(changes).toEqual(['fr-FR', 'ar', 'es-ES']);
-    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['false', 'false', 'false', 'false', 'true']);
+    expect(changes).toEqual(['de-DE', 'ar', 'en-GB']);
+    expect(btns.map((b) => b.attrs['aria-pressed'])).toEqual(['true', 'false', 'false']);
     // A button that is not the switch's own changes nothing.
     sb.to({ getAttribute: () => 'de-DE', closest: () => null });
-    expect(changes).toEqual(['fr-FR', 'ar', 'es-ES']);
+    expect(changes).toEqual(['de-DE', 'ar', 'en-GB']);
     // One path: the switch never caches, sets a direction or loads a locale itself.
     expect(SWITCH).not.toMatch(/localStorage|\.dir\b|setLocale\(|\.cache\(|fetch\(/);
   });
@@ -729,7 +731,7 @@ describe('8 · the language switch in the top bar', () => {
 
   it('marks the language in force with a hairline and a tint, never a filled block, and shows focus', () => {
     expect(CSS).toMatch(/\.lang-switch-btn\[aria-pressed="true"\]\{\s*color: var\(--sel-ink\); background: color-mix\(in srgb, var\(--sel-a\) 13%, transparent\);\s*box-shadow: inset 0 0 0 1px/);
-    expect(CSS).toContain('body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--gold-400); outline-offset: 1px; }');
+    expect(CSS).toContain('body.club-theme .lang-switch-btn:focus-visible{ outline: 2px solid var(--sel-ink); outline-offset: 1px; }');
     // On a tablet it takes the status chips' place, and only where it is shown.
     expect(CSS).toContain('body.club-theme .header-actions:has(> .lang-switch:not([hidden])) > .status-chip{ display: none !important; }');
   });
