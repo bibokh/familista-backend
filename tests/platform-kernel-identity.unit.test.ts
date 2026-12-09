@@ -205,16 +205,24 @@ describe('an invitation carries no credential, and works once', () => {
 });
 
 describe('a club can never be left without an owner', () => {
+  // Changing a presidency is the Platform Owner's alone (tests/president-protection),
+  // so the last-owner rule is the one the Platform Owner still meets.
+  const platform = { userId: 'u-platform', clubId: CLUB, role: 'SUPER_ADMIN' };
+
   it('the last active owner cannot be removed, suspended or demoted', async () => {
-    await expect(members.revokeMembership(owner, 'mem-owner')).rejects.toThrow(/last active owner/i);
-    await expect(members.suspendMembership(owner, 'mem-owner')).rejects.toThrow(/last active owner/i);
-    await expect(members.changeRole(owner, 'mem-owner', { role: MembershipRole.ANALYST })).rejects.toThrow(/last active owner/i);
+    await expect(members.revokeMembership(platform, 'mem-owner')).rejects.toThrow(/last active owner/i);
+    await expect(members.suspendMembership(platform, 'mem-owner')).rejects.toThrow(/last active owner/i);
+    await expect(members.changeRole(platform, 'mem-owner', { role: MembershipRole.ANALYST })).rejects.toThrow(/last active owner/i);
   });
 
   it('but a second owner makes the first removable', async () => {
     state.memberships.push({ id: 'mem-owner2', userId: 'u-newbie', clubId: CLUB, teamId: null, role: 'CLUB_OWNER', isActive: true, status: 'ACTIVE', leftAt: null });
-    await expect(members.revokeMembership(owner, 'mem-owner')).resolves.toBeUndefined();
+    await expect(members.revokeMembership(platform, 'mem-owner')).resolves.toBeUndefined();
     expect(state.memberships.find((m) => m.id === 'mem-owner')).toMatchObject({ isActive: false, status: 'REMOVED' });
+  });
+
+  it('and a president cannot remove themselves: the chair is not theirs to empty', async () => {
+    await expect(members.revokeMembership(owner, 'mem-owner')).rejects.toThrow(/Platform Owner/);
   });
 });
 
