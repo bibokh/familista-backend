@@ -8294,7 +8294,7 @@ body.club-theme .cp-back:hover{ background: var(--bg-elevated); color: var(--t-p
 /* On a phone the centred title has no room beside the button, so the button
    joins the flow above it instead of sitting on top of it. */
 @media (max-width: 720px){
-  body.club-theme .cp-back{ position: static; display: inline-flex; margin-bottom: var(--sp-4); }
+  body.club-theme .cp-back{ position: static; display: inline-flex; align-items: center; margin-bottom: var(--sp-4); }
 }
 body.club-theme .cp-title{
   font-size: 36px; font-weight: 900; letter-spacing: -0.02em;
@@ -8328,7 +8328,7 @@ body.club-theme .cp-card--active{ border-inline-start: 3px solid var(--pitch-500
    The inline-end padding keeps the name clear of the actions button. */
 body.club-theme .cp-card-body{
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-  min-width: 0; height: 100%; padding-inline-end: 28px;
+  min-width: 0; height: 100%; padding-inline-end: 40px; /* the menu button's corner, at its 44px touch size too */
 }
 body.club-theme .cp-card--add{ border-style: dashed; opacity: 0.85; }
 body.club-theme .cp-card-crest{
@@ -8396,9 +8396,8 @@ body.club-theme .cp-menu-btn[aria-expanded="true"]{ opacity: 1; }
 /* A touch screen has no hover: the actions stay visible and finger-sized. */
 @media (hover: none){ body.club-theme .cp-menu-btn{ opacity: 1; } }
 @media (pointer: coarse){
-  body.club-theme .cp-menu-btn{ min-width: 44px; min-height: 44px; top: 4px; inset-inline-end: 4px; }
-  body.club-theme .cp-back{ display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
-  body.club-theme .cp-card-body{ padding-inline-end: 40px; }
+  body.club-theme .cp-menu-btn{ min-width: 44px; min-height: 44px; }
+  body.club-theme .cp-back{ min-height: 44px; }
 }
 body.club-theme .cp-menu-btn:hover{ color: var(--t-primary); background: var(--bg-elevated); border-color: var(--b-default); }
 
