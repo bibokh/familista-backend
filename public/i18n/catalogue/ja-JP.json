@@ -2210,5 +2210,7 @@
   "Tracking coverage comes from recorded sessions": "トラッキングのカバー率は録画セッションから得られます",
   "Assigned to a team": "チームに割り当て済み",
   "Engine detections": "エンジンの検出",
-  "Medium": "中"
+  "Medium": "中",
+  "Protected · managed by the Platform Owner": "保護済み · プラットフォームオーナーが管理",
+  "Only the Platform Owner may change a club’s president": "クラブの会長を変更できるのはプラットフォームオーナーのみです"
 }

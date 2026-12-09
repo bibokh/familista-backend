@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "İzleme kapsamı kayıtlı oturumlardan gelir",
   "Assigned to a team": "Bir takıma atandı",
   "Engine detections": "Motor tespitleri",
-  "Medium": "Orta"
+  "Medium": "Orta",
+  "Protected · managed by the Platform Owner": "Korumalı · Platform Sahibi tarafından yönetilir",
+  "Only the Platform Owner may change a club’s president": "Bir kulübün başkanını yalnızca Platform Sahibi değiştirebilir"
 }

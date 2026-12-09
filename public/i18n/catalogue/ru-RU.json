@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Покрытие отслеживания берётся из записанных сессий",
   "Assigned to a team": "Закреплён за командой",
   "Engine detections": "Обнаружения движка",
-  "Medium": "Средний"
+  "Medium": "Средний",
+  "Protected · managed by the Platform Owner": "Защищено · управляется владельцем платформы",
+  "Only the Platform Owner may change a club’s president": "Только владелец платформы может сменить президента клуба"
 }

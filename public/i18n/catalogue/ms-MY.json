@@ -2210,5 +2210,7 @@
   "Tracking coverage comes from recorded sessions": "Liputan penjejakan datang daripada sesi yang dirakam",
   "Assigned to a team": "Ditetapkan kepada pasukan",
   "Engine detections": "Pengesanan enjin",
-  "Medium": "Sederhana"
+  "Medium": "Sederhana",
+  "Protected · managed by the Platform Owner": "Dilindungi · diurus oleh Pemilik Platform",
+  "Only the Platform Owner may change a club’s president": "Hanya Pemilik Platform boleh menukar presiden kelab"
 }

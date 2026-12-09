@@ -542,20 +542,24 @@ describe('taking access away actually takes it away', () => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('a club cannot lose its last president by accident', () => {
+  // Changing a presidency is the Platform Owner's alone (tests/president-protection),
+  // so the last-owner rule is the one the Platform Owner still meets.
+  const PLATFORM = 'u-platform-owner';
+  beforeEach(() => { state.platformAdmins = [{ userId: PLATFORM, role: 'PLATFORM_OWNER', isActive: true }]; });
   const lastOwner = () => state.memberships.find((m) => m.id === 'ms-president')!;
 
   it('refuses removal', async () => {
-    await expect(members.revokeMembership(actor(PRESIDENT), 'ms-president')).rejects.toThrow(/last active owner/i);
+    await expect(members.revokeMembership(actor(PLATFORM), 'ms-president')).rejects.toThrow(/last active owner/i);
     expect(lastOwner().isActive).toBe(true);
   });
 
   it('refuses suspension', async () => {
-    await expect(members.suspendMembership(actor(PRESIDENT), 'ms-president')).rejects.toThrow(/last active owner/i);
+    await expect(members.suspendMembership(actor(PLATFORM), 'ms-president')).rejects.toThrow(/last active owner/i);
     expect(lastOwner().isActive).toBe(true);
   });
 
   it('refuses a demotion, which empties the chair just as surely', async () => {
-    await expect(members.changeRole(actor(PRESIDENT), 'ms-president', { role: MembershipRole.CLUB_ADMIN }))
+    await expect(members.changeRole(actor(PLATFORM), 'ms-president', { role: MembershipRole.CLUB_ADMIN }))
       .rejects.toThrow(/last active owner/i);
     expect(lastOwner().role).toBe(MembershipRole.CLUB_OWNER);
   });
@@ -566,8 +570,14 @@ describe('a club cannot lose its last president by accident', () => {
       role: MembershipRole.CLUB_OWNER, isActive: true, status: MembershipStatus.ACTIVE,
       joinedAt: new Date(), leftAt: null,
     });
-    await expect(members.changeRole(actor(PRESIDENT), 'ms-president', { role: MembershipRole.CLUB_ADMIN }))
+    await expect(members.changeRole(actor(PLATFORM), 'ms-president', { role: MembershipRole.CLUB_ADMIN }))
       .resolves.toBeTruthy();
+  });
+
+  it('and the president cannot step themselves down either: the chair is not theirs to empty', async () => {
+    await expect(members.changeRole(actor(PRESIDENT), 'ms-president', { role: MembershipRole.CLUB_ADMIN }))
+      .rejects.toThrow(/Platform Owner/);
+    expect(lastOwner().role).toBe(MembershipRole.CLUB_OWNER);
   });
 });
 

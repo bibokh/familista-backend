@@ -2995,5 +2995,7 @@
   "Tracking coverage comes from recorded sessions": "تأتي تغطية التتبع من الجلسات المسجّلة",
   "Assigned to a team": "مُسنَد إلى فريق",
   "Engine detections": "اكتشافات المحرك",
-  "Medium": "متوسط"
+  "Medium": "متوسط",
+  "Protected · managed by the Platform Owner": "محمي · يديره مالك المنصة",
+  "Only the Platform Owner may change a club’s president": "مالك المنصة وحده يمكنه تغيير رئيس النادي"
 }

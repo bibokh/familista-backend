@@ -2210,5 +2210,7 @@
   "Tracking coverage comes from recorded sessions": "Độ phủ theo dõi lấy từ các buổi đã ghi",
   "Assigned to a team": "Đã gán cho một đội",
   "Engine detections": "Phát hiện của bộ máy",
-  "Medium": "Trung bình"
+  "Medium": "Trung bình",
+  "Protected · managed by the Platform Owner": "Được bảo vệ · do Chủ sở hữu nền tảng quản lý",
+  "Only the Platform Owner may change a club’s president": "Chỉ Chủ sở hữu nền tảng mới có thể thay đổi chủ tịch câu lạc bộ"
 }

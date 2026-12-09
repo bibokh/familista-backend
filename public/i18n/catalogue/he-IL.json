@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "כיסוי המעקב מגיע ממפגשים מוקלטים",
   "Assigned to a team": "משויך לקבוצה",
   "Engine detections": "זיהויי המנוע",
-  "Medium": "בינוני"
+  "Medium": "בינוני",
+  "Protected · managed by the Platform Owner": "מוגן · מנוהל על ידי בעל הפלטפורמה",
+  "Only the Platform Owner may change a club’s president": "רק בעל הפלטפורמה יכול לשנות את נשיא המועדון"
 }

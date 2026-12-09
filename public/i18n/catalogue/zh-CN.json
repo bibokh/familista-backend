@@ -2210,5 +2210,7 @@
   "Tracking coverage comes from recorded sessions": "跟踪覆盖率来自录制场次",
   "Assigned to a team": "已分配到球队",
   "Engine detections": "引擎检测",
-  "Medium": "中"
+  "Medium": "中",
+  "Protected · managed by the Platform Owner": "受保护 · 由平台所有者管理",
+  "Only the Platform Owner may change a club’s president": "只有平台所有者可以更换俱乐部主席"
 }

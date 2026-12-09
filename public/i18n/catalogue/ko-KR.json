@@ -2210,5 +2210,7 @@
   "Tracking coverage comes from recorded sessions": "트래킹 커버리지는 녹화 세션에서 가져옵니다",
   "Assigned to a team": "팀에 배정됨",
   "Engine detections": "엔진 감지",
-  "Medium": "중간"
+  "Medium": "중간",
+  "Protected · managed by the Platform Owner": "보호됨 · 플랫폼 소유자가 관리",
+  "Only the Platform Owner may change a club’s president": "플랫폼 소유자만 클럽 회장을 변경할 수 있습니다"
 }

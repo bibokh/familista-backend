@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Pokrytí sledování pochází z nahraných relací",
   "Assigned to a team": "Přiřazeno k týmu",
   "Engine detections": "Detekce enginu",
-  "Medium": "Střední"
+  "Medium": "Střední",
+  "Protected · managed by the Platform Owner": "Chráněno · spravuje vlastník platformy",
+  "Only the Platform Owner may change a club’s president": "Prezidenta klubu může změnit pouze vlastník platformy"
 }
