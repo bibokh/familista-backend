@@ -90,7 +90,7 @@ describe('P35 proves it in a browser', () => {
     expect(proof).toContain("check('P35 no route scrolls sideways on a touch layout");
     const routes = (src: string) => (src.match(/\['(owner|clubAdmin)', '[a-z-]+'\]/g) || []).sort();
     expect(routes(proof)).toEqual(routes(read('tools/components/ui-focus-proof.cjs')));
-    expect(routes(proof)).toHaveLength(20);
+    expect(routes(proof)).toHaveLength(21);
   });
 
   it('holds one exception, with its reason: the Agents Room map nodes, whose agents also open from a 44px row button', () => {

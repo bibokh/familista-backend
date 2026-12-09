@@ -1945,8 +1945,12 @@ var CLUB_NAV_ITEMS = [
   {
     // Who can open this club, and what they may reach. The CLUB's access
     // screen — not the platform's, which lives in SYSTEM and shares no code
-    // with it. Last in the workspace, where administration belongs.
+    // with it. It is administration, not club work, so it is drawn in the
+    // sidebar's anchored bottom block, directly above Settings and the account
+    // (zone 'admin'), and a module added to the workspace later can never push
+    // it down the scrolling list.
     slug:    'people-access',
+    zone:    'admin',
     i18nKey: 'navigation.peopleAccess',
     label:   'People & Access',
     svgPath: 'M10 9a3 3 0 100-6 3 3 0 000 6zM6 8a2 2 0 11-4 0 2 2 0 014 0zM1.49 15.326a.78.78 0 01-.358-.442 3 3 0 014.308-3.516 6.484 6.484 0 00-1.905 3.959c-.023.222-.014.442.025.654a4.97 4.97 0 01-2.07-.655zM16.44 15.98a4.97 4.97 0 002.07-.654.78.78 0 00.357-.442 3 3 0 00-4.308-3.517 6.484 6.484 0 011.907 3.96 2.32 2.32 0 01-.026.654zM18 8a2 2 0 11-4 0 2 2 0 014 0zM5.304 16.19a.844.844 0 01-.277-.71 5 5 0 019.947 0 .843.843 0 01-.277.71A6.975 6.975 0 0110 18a6.974 6.974 0 01-4.696-1.81z',
@@ -2122,13 +2126,19 @@ document.addEventListener('click', function (ev) {
 function buildWorkspaceSidebar() {
   var slot = document.getElementById('workspace-nav-items');
   if (!slot) return;
+  // Two places in one sidebar. Club work goes into the scrolling list; an item
+  // marked zone 'admin' goes into the anchored block that ends in Settings and
+  // the account (index.html, #workspace-admin-items), always above Settings. A
+  // page without that block still draws the item, last in the list, rather
+  // than losing it.
+  var adminSlot = document.getElementById('workspace-admin-items');
   var items = CLUB_NAV_ITEMS
     .filter(function (n) { return n.enabled !== false; })
     // A module with no `requires` is one every club member may open. Everything
     // else has to be granted, and "not yet known" is not granted.
     .filter(function (n) { return !n.requires || _access(n.requires); })
     .sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
-  slot.innerHTML = items.map(function (n) {
+  var navHtml = function (n) {
     var iconStyle = n.color ? ' data-fs="color:' + n.color + '"' : '';
     // `i18nKey` is the label; `label` stays as the English fallback for a key
     // that has not been added yet, so a nav item is never blank.
@@ -2140,7 +2150,14 @@ function buildWorkspaceSidebar() {
       + '<path d="' + n.svgPath + '"/></svg>'
       + '<span class="nav-label"' + (key ? ' data-i18n="' + key + '"' : '') + '>' + text + '</span>'
       + '</div>';
-  }).join('');
+  };
+  var isAdmin = function (n) { return n.zone === 'admin'; };
+  if (adminSlot) {
+    slot.innerHTML = items.filter(function (n) { return !isAdmin(n); }).map(navHtml).join('');
+    adminSlot.innerHTML = items.filter(isAdmin).map(navHtml).join('');
+  } else {
+    slot.innerHTML = items.filter(function (n) { return !isAdmin(n); }).concat(items.filter(isAdmin)).map(navHtml).join('');
+  }
   if (typeof _chdModulesRefresh === 'function') _chdModulesRefresh();
 }
 
@@ -5560,7 +5577,7 @@ function renderClubs() {
           <button class="cp-card${c.isActive !== false ? ' cp-card--active' : ''}" data-action="openClub" data-club-id="${_esc(c.id || '')}" type="button">
             <div class="cp-card-crest">${clubLogoHtml(c.id, { size: 44, cls: 'club-logo--plain', title: false })}</div>
             <div class="cp-card-body">
-              <div class="cp-card-name">${_esc(c.name || 'Club')}</div>
+              <div class="cp-card-name" dir="auto" title="${_esc(c.name || 'Club')}">${_esc(c.name || 'Club')}</div>
               <div class="cp-card-meta">${_esc([c.city, c.country, c.level ? 'Level ' + c.level : ''].filter(Boolean).join(' · ') || 'Football Club')}</div>
             </div>
             <div class="cp-card-state cp-card-state--${state.tone}">${_esc(state.label)}</div>
@@ -5571,7 +5588,7 @@ function renderClubs() {
                   data-club-id="${_esc(c.id || '')}"
                   data-club-name="${_esc(c.name || 'Club')}"
                   data-club-lifecycle="${_esc(state.lifecycle)}"
-                  aria-haspopup="menu" aria-label="Club actions">⋯</button>` : ''}
+                  aria-haspopup="menu" aria-expanded="false" aria-label="Club actions">⋯</button>` : ''}
           </div>`;
         }).join('')}
         ${ownerChrome ? `

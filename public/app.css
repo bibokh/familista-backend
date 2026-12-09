@@ -235,8 +235,8 @@ body.club-theme .nav-item:focus-visible{outline-color:var(--gold-400);}
   border-color:var(--green-bd);font-weight:600;
 }
 .nav-item.active::before{
-  content:'';position:absolute;left:-1px;top:22%;bottom:22%;
-  width:3px;border-radius:0 2px 2px 0;background:var(--green);
+  content:'';position:absolute;inset-inline-start:-1px;top:22%;bottom:22%;
+  width:3px;border-start-end-radius:2px;border-end-end-radius:2px;background:var(--green);
 }
 .nav-icon{width:16px;height:16px;flex-shrink:0;opacity:.7;}
 .nav-item.active .nav-icon{opacity:1;}
@@ -3220,7 +3220,9 @@ body.club-theme .sidebar{
 body.club-theme .sidebar.collapsed{ width: 64px !important; }
 @media (max-width: 1023px){
   body.club-theme .sidebar{
-    position: fixed; top: var(--topbar-h); bottom: 0; left: 0; z-index: 70;
+    /* height:auto, so top and bottom size the drawer. The base rule's 100vh
+       would otherwise win and push the account block below the screen. */
+    position: fixed; top: var(--topbar-h); bottom: 0; left: 0; z-index: 70; height: auto;
     transform: translateX(-100%);
     transition: transform 200ms ease;
   }
@@ -8289,13 +8291,22 @@ body.club-theme .cp-back{
   padding: 8px var(--sp-3); border-radius: var(--r-md); cursor: pointer;
 }
 body.club-theme .cp-back:hover{ background: var(--bg-elevated); color: var(--t-primary); }
+/* On a phone the centred title has no room beside the button, so the button
+   joins the flow above it instead of sitting on top of it. */
+@media (max-width: 720px){
+  body.club-theme .cp-back{ position: static; display: inline-flex; align-items: center; margin-bottom: var(--sp-4); }
+}
 body.club-theme .cp-title{
   font-size: 36px; font-weight: 900; letter-spacing: -0.02em;
   margin: 0; color: var(--t-primary);
 }
 body.club-theme .cp-sub{ font-size: 14px; color: var(--t-secondary); margin-top: 8px; }
+/* One card size for every club. Columns are at least 300px (the whole row on a
+   phone), every row is as tall as the tallest, and a card stretches to its cell,
+   so a long name can neither widen a card nor push it into its neighbour. */
 body.club-theme .cp-grid{
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-4);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-auto-rows: 1fr; gap: var(--sp-4);
 }
 /* Shown only while the club list is genuinely still being read, and replaced by
    the real cards the moment it answers. It is a sentence, not a spinner. */
@@ -8303,14 +8314,22 @@ body.club-theme .cp-pending{
   font-size: 13px; color: var(--t-secondary); margin: 0 0 var(--sp-4);
 }
 body.club-theme .cp-card{
-  display: grid; grid-template-columns: 64px 1fr auto; align-items: center;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 1fr auto; align-items: start;
   gap: var(--sp-4); padding: var(--sp-4);
+  width: 100%; height: 100%; min-height: 128px; box-sizing: border-box; font: inherit;
   background: var(--bg-surface); border: 1px solid var(--b-default); border-radius: var(--r-lg);
-  text-align: left; cursor: pointer; color: var(--t-primary);
+  text-align: start; cursor: pointer; color: var(--t-primary);
   transition: border-color 180ms ease, background 180ms ease;
 }
 body.club-theme .cp-card:hover{ background: var(--bg-elevated); border-color: var(--pitch-500); }
-body.club-theme .cp-card--active{ border-left: 3px solid var(--pitch-500); }
+body.club-theme .cp-card--active{ border-inline-start: 3px solid var(--pitch-500); }
+/* Name, place and state stack in one column; the state chip is pinned to the
+   foot of every card, so it sits at the same place whatever the name's length.
+   The inline-end padding keeps the name clear of the actions button. */
+body.club-theme .cp-card-body{
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-width: 0; height: 100%; padding-inline-end: 40px; /* the menu button's corner, at its 44px touch size too */
+}
 body.club-theme .cp-card--add{ border-style: dashed; opacity: 0.85; }
 body.club-theme .cp-card-crest{
   width: 56px; height: 56px; border-radius: 50%;
@@ -8319,9 +8338,19 @@ body.club-theme .cp-card-crest{
 }
 body.club-theme .cp-card-crest img{ width: 100%; height: 100%; object-fit: cover; }
 body.club-theme .cp-card-crest.placeholder{ color: var(--t-tertiary); font-size: 32px; font-weight: 300; }
-body.club-theme .cp-card-name{ font-size: 15px; font-weight: 800; color: var(--t-primary); }
-body.club-theme .cp-card-meta{ font-size: 12px; color: var(--t-tertiary); margin-top: 2px; }
+/* A long name takes two lines and then an ellipsis; the full name stays the
+   card's accessible name and its tooltip. A name with no spaces still breaks. */
+body.club-theme .cp-card-name{
+  font-size: 15px; font-weight: 800; line-height: 1.3; color: var(--t-primary); max-width: 100%;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+body.club-theme .cp-card-meta{
+  font-size: 12px; color: var(--t-secondary); max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 body.club-theme .cp-card-state{
+  grid-column: 2; justify-self: start; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--pitch-400); padding: 4px 8px;
   background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.32); border-radius: 999px;
@@ -8343,11 +8372,17 @@ body.club-theme .cp-card-state{
        irreversible action. A suspended club is not an error and is not painted
        as one.
    ──────────────────────────────────────────────────────────────────────── */
-body.club-theme .cp-cell{ position: relative; }
-/* The card keeps its own hit area; the menu sits above its top-right corner
-   and is the only thing that overlaps it. */
+/* A cell holds one card and stretches it. Off-screen cells skip layout and
+   paint until they scroll near (content-visibility), so a grid of thousands of
+   clubs costs what is on screen; the intrinsic size keeps the scrollbar true. */
+body.club-theme .cp-cell{
+  position: relative; display: flex; min-width: 0;
+  content-visibility: auto; contain-intrinsic-size: auto 128px;
+}
+/* The card keeps its own hit area; the menu sits in its top inline-end corner,
+   clear of the name and the state chip, on either side in right to left. */
 body.club-theme .cp-menu-btn{
-  position: absolute; top: 8px; right: 8px;
+  position: absolute; top: 8px; inset-inline-end: 8px;
   width: 28px; height: 28px; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 16px; font-weight: 800; letter-spacing: 0.06em;
@@ -8356,7 +8391,14 @@ body.club-theme .cp-menu-btn{
   cursor: pointer; opacity: 0; transition: opacity 160ms ease, color 160ms ease, background 160ms ease;
 }
 body.club-theme .cp-cell:hover .cp-menu-btn,
-body.club-theme .cp-menu-btn:focus-visible{ opacity: 1; }
+body.club-theme .cp-menu-btn:focus-visible,
+body.club-theme .cp-menu-btn[aria-expanded="true"]{ opacity: 1; }
+/* A touch screen has no hover: the actions stay visible and finger-sized. */
+@media (hover: none){ body.club-theme .cp-menu-btn{ opacity: 1; } }
+@media (pointer: coarse){
+  body.club-theme .cp-menu-btn{ min-width: 44px; min-height: 44px; }
+  body.club-theme .cp-back{ min-height: 44px; }
+}
 body.club-theme .cp-menu-btn:hover{ color: var(--t-primary); background: var(--bg-elevated); border-color: var(--b-default); }
 
 /* The status chip. The base rule above already sizes it; these say what the

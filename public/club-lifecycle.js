@@ -59,9 +59,13 @@
     return out;
   }
 
-  function closeMenu() {
+  function closeMenu(focusBack) {
     var el = document.getElementById('cl-menu');
     if (el) el.remove();
+    if (LIVE) {
+      LIVE.setAttribute('aria-expanded', 'false');
+      if (focusBack === true) { try { LIVE.focus(); } catch (_) { /* the card was repainted */ } }
+    }
     LIVE = null;
   }
 
@@ -89,11 +93,21 @@
 
     // Fixed, and positioned from the button's own rectangle: the menu floats
     // over the grid rather than being laid out inside it, so nothing below it
-    // moves when it opens.
+    // moves when it opens. It opens from the button's inline-end edge toward
+    // the inside of its own card (left to right and right to left alike),
+    // above the button when there is no room below, and never off screen.
     var r = btn.getBoundingClientRect();
-    box.style.top = Math.round(r.bottom + 6) + 'px';
-    box.style.left = Math.round(Math.min(r.left, window.innerWidth - 232)) + 'px';
+    var rtl = document.documentElement.getAttribute('dir') === 'rtl';
     document.body.appendChild(box);
+    var w = box.offsetWidth, h = box.offsetHeight, edge = 8;
+    var left = Math.max(edge, Math.min(rtl ? r.left : r.right - w, window.innerWidth - w - edge));
+    var top = r.bottom + 6;
+    if (top + h > window.innerHeight - edge && r.top - 6 - h >= edge) top = r.top - 6 - h;
+    box.style.top = Math.round(Math.max(edge, top)) + 'px';
+    box.style.left = Math.round(left) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    var first = box.querySelector('[data-cl]');
+    if (first) first.focus();
 
     box.addEventListener('click', function (e) {
       var item = e.target.closest('[data-cl]');
@@ -109,7 +123,7 @@
     if (e.target.closest && (e.target.closest('#cl-menu') || e.target.closest('[data-action="clubLifecycleMenu"]'))) return;
     closeMenu();
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LIVE) closeMenu(true); });
   window.addEventListener('resize', closeMenu);
   window.addEventListener('scroll', closeMenu, true);
 
