@@ -516,7 +516,7 @@
         board: boardNow() || { players: [] }, view: 'broadcast',
         colors: { home: css.getPropertyValue('--cvi-a').trim() || '#38bdf8', away: css.getPropertyValue('--cvi-b').trim() || '#f472b6', accent: css.getPropertyValue('--cvi-sel').trim() || '#a78bfa' },
         labels: { home: 'Team A', away: 'Team B', other: 'No team or official' },
-        provenance: 'Tracking data · calibrated positions from Familista Vision',
+        provenance: 'Tracking data · calibrated positions',
         onSelect: function (hit) { select(hit && hit.player ? hit.player.num : null, '3d'); },
       }) : null;
       if (!api) { VI.stageErr = true; host.innerHTML = empty('3D is not available on this device', 'The video view shows the same frame.'); return; }

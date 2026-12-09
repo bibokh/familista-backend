@@ -262,6 +262,12 @@
 .cvi-mark-key{ position:static; display:inline-block; width:8px; height:8px; border-radius:2px; transform:rotate(45deg); }
 .cvi-legend-note{ margin-inline-start:auto; color:var(--cvi-tx3); }
 
+/* The shared stage's captions inside a narrow panel: the control hint gives way to the selection chip (the canvas
+   keeps its own spoken instructions), and to a panel too narrow for both. */
+.cvi-p--pitch > .cvi-pb{ container-type:inline-size; }
+.cvi-p--pitch .t3d:has(.t3d-chip:not([hidden])) .t3d-hint{ display:none; }
+@container (max-width: 460px){ .cvi-p--pitch .t3d-hint{ display:none; } }
+
 /* fullscreen panels keep their own frame */
 .cvi-p:fullscreen{ border-radius:0; width:100vw; height:100vh; }
 .cvi-p:fullscreen .cvi-stage{ border-radius:0; }

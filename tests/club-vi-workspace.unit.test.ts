@@ -111,8 +111,8 @@ describe('labels that keep the workspace honest', () => {
     expect(UI).toMatch(/f\.origin === 'TEST_PATTERN' \? 'TEST STREAM — NOT A CAMERA'/);
   });
 
-  it('the 3D stage names its positions as tracking data from Familista Vision', () => {
-    expect(UI).toContain("provenance: 'Tracking data · calibrated positions from Familista Vision'");
+  it('the 3D stage names its positions as calibrated tracking data, not a model', () => {
+    expect(UI).toContain("provenance: 'Tracking data · calibrated positions'");
   });
 
   it('what the engine cannot answer is said, not filled', () => {

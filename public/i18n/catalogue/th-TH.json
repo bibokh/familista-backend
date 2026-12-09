@@ -2076,7 +2076,6 @@
   "Team B": "Team B",
   "No team or official": "No team or official",
   "No team": "No team",
-  "Tracking data · calibrated positions from Familista Vision": "Tracking data · calibrated positions from Familista Vision",
   "3D is not available on this device": "3D is not available on this device",
   "The video view shows the same frame.": "The video view shows the same frame.",
   "Player selected": "Player selected",
@@ -2203,5 +2202,6 @@
   "Line (L)": "Line (L)",
   "Zone (Z)": "Zone (Z)",
   "Freehand (F)": "Freehand (F)",
-  "Spotlight (S)": "Spotlight (S)"
+  "Spotlight (S)": "Spotlight (S)",
+  "Tracking data · calibrated positions": "Tracking data · calibrated positions"
 }

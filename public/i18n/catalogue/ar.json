@@ -2862,7 +2862,6 @@
   "Team B": "الفريق ب",
   "No team or official": "بلا فريق أو مسؤول مباراة",
   "No team": "بلا فريق",
-  "Tracking data · calibrated positions from Familista Vision": "بيانات التتبع · مواقع معايَرة من Familista Vision",
   "3D is not available on this device": "العرض ثلاثي الأبعاد غير متاح على هذا الجهاز",
   "The video view shows the same frame.": "يعرض الفيديو الإطار نفسه.",
   "Player selected": "تم تحديد اللاعب",
@@ -2989,5 +2988,6 @@
   "Line (L)": "خط (L)",
   "Zone (Z)": "منطقة (Z)",
   "Freehand (F)": "رسم حر (F)",
-  "Spotlight (S)": "تسليط الضوء (S)"
+  "Spotlight (S)": "تسليط الضوء (S)",
+  "Tracking data · calibrated positions": "بيانات التتبع · مواقع معايَرة"
 }
