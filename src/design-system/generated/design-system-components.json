@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "1534d27494ed3fbe53d6cdd0a723ff5fb7ab885cff122850515bcb060e569e2d",
+   "sha256": "2740c61a8d319f204aaec986227d318a8f7eb278972cd9aa9de8ed21122548a1",
    "bytes": 6151,
    "basis": "derived"
   }
@@ -1922,7 +1922,7 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":66,"sha256":"65f8043d9daef8acee8a3ca96a1c8a6e023352e7a75d5404f00e7cebce618dd2","bytes":9901}],
+    "css": [{"file":"public/app.css","rules":66,"sha256":"6aed53c7d5d45faa28982071d00200711f029f8dc78a5398143ec1a727c8a928","bytes":9957}],
     "presence": []
    },
    "styling": {
