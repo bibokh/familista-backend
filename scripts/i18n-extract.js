@@ -44,6 +44,7 @@ const SOURCES = [
   'public/index.html',
   'public/people-access.js',
   'public/club-lifecycle.js',
+  'public/club-vi/club-vi.js',
 ];
 const OUT = path.join(ROOT, 'public/i18n/catalogue/_source-inventory.json');
 
