@@ -2215,5 +2215,7 @@
   "Engine detections": "Detekcije mašine",
   "Medium": "Srednje",
   "Protected · managed by the Platform Owner": "Заштићено · управља власник платформе",
-  "Only the Platform Owner may change a club’s president": "Само власник платформе може да промени председника клуба"
+  "Only the Platform Owner may change a club’s president": "Само власник платформе може да промени председника клуба",
+  "Protected · managed by the club president": "Заштићено · управља председник клуба",
+  "Only a role above this one may change it": "Само виша улога може ово да промени"
 }

@@ -27,7 +27,7 @@ process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET ?? 'b'.repeat(48
 
 const OWNER = {
   id: 'u-owner', email: 'owner@familista.test', role: 'SUPER_ADMIN', clubId: null, isActive: true,
-  currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: { isActive: true },
+  currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: { isActive: true, role: 'PLATFORM_OWNER' },
 };
 const MEMBER = {
   id: 'u-member', email: 'coach@club.test', role: 'COACH', clubId: 'c1', isActive: true,

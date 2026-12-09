@@ -27,7 +27,7 @@ import {
 import { prisma } from '../config/database';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { UserRole } from '@prisma/client';
-import { assertMayAppointPresident, grantMembership, type MembershipActor } from '../services/membership.service';
+import { assertMayAppointPresident, assertMayManageRoles, grantMembership, type MembershipActor } from '../services/membership.service';
 import { registerInvitedUser } from '../services/auth.service';
 import { deliverInvitation, type DeliveryOutcome } from './invitation-mail.service';
 import { consume } from './invitation-throttle';
@@ -212,6 +212,8 @@ export async function createInvitation(
   // caller goes through and a rule written on one route is a rule the next
   // route forgets.
   if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+  // And nobody invites into a role equal to or above their own.
+  await assertMayManageRoles(actor, [dto.role]);
 
   const teamIds = await resolveInvitedTeams(actor.clubId, dto);
 
@@ -285,6 +287,7 @@ export async function resendInvitation(
   if (!existing || existing.clubId !== actor.clubId) throw new NotFoundError('Invitation');
   // A president's invitation is the Platform Owner's to send again, as it was theirs to send.
   if (existing.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+  await assertMayManageRoles(actor, [existing.role]);
   if (effectiveStatus(existing) === 'ACCEPTED') throw new ConflictError('That invitation has already been accepted');
   if (existing.status === 'REVOKED') throw new ConflictError('That invitation was revoked');
   // Counted per invitation: repeatedly pressing "resend" is the shape of both
@@ -325,6 +328,7 @@ export async function revokeInvitation(actor: InviteActor, id: string, reason?: 
   if (!existing || existing.clubId !== actor.clubId) throw new NotFoundError('Invitation');
   // Withdrawing a president's invitation changes who will lead the club: the Platform Owner's alone.
   if (existing.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+  await assertMayManageRoles(actor, [existing.role]);
   if (existing.status === 'ACCEPTED') throw new ConflictError('That invitation has already been accepted');
   if (existing.status === 'REVOKED') return view(existing);
 
@@ -460,14 +464,14 @@ export async function acceptInvitation(
   // it by way of a convenience would hand a U13 coach the first team.
   // `teamId: null` here happens only when the invitation named no team at all.
   //
-  // A president's invitation is re-checked against the inviter's authority at
-  // the moment it is used, not at the moment it was sent: only the Platform
-  // Owner appoints a president, and an invitation does not outlive the
-  // authority that wrote it. Their account role travels with them so a
+  // An invitation is re-checked against the inviter's authority at the moment
+  // it is used, not at the moment it was sent: only the Platform Owner appoints
+  // a president, nobody grants a role at or above their own, and an invitation
+  // does not outlive the authority that wrote it. Their account role travels with them so a
   // platform role is recognised as it is on every other request.
-  const inviter = row.role === MembershipRole.CLUB_OWNER
-    ? await prisma.user.findUnique({ where: { id: row.invitedByUserId }, select: { role: true } })
-    : null;
+  // Every invitation is checked against the club hierarchy as well, so the
+  // inviter's account role travels for all of them.
+  const inviter = await prisma.user.findUnique({ where: { id: row.invitedByUserId }, select: { role: true } });
   const grantActor = {
     userId: row.invitedByUserId, clubId: row.clubId, role: inviter?.role,
     ipAddress: actor.ipAddress, userAgent: actor.userAgent,

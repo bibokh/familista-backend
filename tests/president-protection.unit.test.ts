@@ -159,7 +159,10 @@ jest.mock('../src/middleware/auth.middleware', () => {
       req.user = {
         id: u.id, email: u.email, role: u.role, clubId: u.currentClubId,
         firstName: u.firstName, lastName: u.lastName,
-        isPlatformOwner: u.role === UserRole.SUPER_ADMIN || state.platformAdmins.some((a) => a.userId === u.id && a.isActive),
+        // The real middleware's rule (auth.middleware loadIdentity): the platform
+        // account role, or an active PLATFORM_OWNER row — never a scoped role.
+        isPlatformOwner: u.role === UserRole.SUPER_ADMIN
+          || state.platformAdmins.some((a) => a.userId === u.id && a.isActive && a.role === 'PLATFORM_OWNER'),
       };
       return next();
     },
@@ -494,5 +497,139 @@ describe('People & Access shows a protected presidency instead of controls', () 
   test('the capability is read from the server, never decided by the client', () => {
     const fn = PA.slice(PA.indexOf('function canAppointPresident()'), PA.indexOf('function invitableRoles()'));
     expect(fn).toContain('ea.canAppointPresident === true');
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6 · The club hierarchy: nobody manages a peer, a senior or themselves
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ADMIN_2 = 'a0000000-0000-4000-8000-000000000009';
+const HIERARCHY = /below your own/;
+
+describe('two club administrators cannot act on each other', () => {
+  beforeEach(() => {
+    state.users.push(user(ADMIN_2, UserRole.CLUB_ADMIN));
+    state.memberships.push(membership('ms-admin-2', ADMIN_2, MembershipRole.CLUB_ADMIN));
+  });
+
+  test.each([
+    ['suspend a fellow administrator', () => members.suspendMembership(actor(ADMIN), 'ms-admin-2')],
+    ['remove a fellow administrator', () => members.revokeMembership(actor(ADMIN), 'ms-admin-2')],
+    ['demote a fellow administrator', () => members.changeRole(actor(ADMIN), 'ms-admin-2', { role: MembershipRole.SCOUT })],
+    ['move a fellow administrator to a team', () => members.changeTeam(actor(ADMIN), 'ms-admin-2', T_U19)],
+    ['suspend themselves', () => members.suspendMembership(actor(ADMIN), 'ms-admin')],
+    ['change their own role', () => members.changeRole(actor(ADMIN), 'ms-admin', { role: MembershipRole.HEAD_COACH })],
+    ['grant somebody an equal role', () => members.grantMembership(actor(ADMIN), { userId: NEWCOMER, role: MembershipRole.CLUB_ADMIN })],
+    ['promote staff to an equal role', () => members.changeRole(actor(ADMIN), 'ms-coach', { role: MembershipRole.CLUB_ADMIN })],
+    ['invite somebody into an equal role', () => invites.createInvitation(actor(ADMIN), { email: 'peer@familista.test', role: MembershipRole.CLUB_ADMIN } as any)],
+  ] as Array<[string, () => Promise<unknown>]>)('refuses: %s', async (_n, run) => {
+    const before = inventory();
+    await expect(run()).rejects.toMatchObject({ statusCode: 403, message: expect.stringMatching(HIERARCHY) });
+    expect(inventory()).toBe(before);
+  });
+
+  test('cannot restore a fellow administrator the president suspended', async () => {
+    await members.suspendMembership(actor(PRESIDENT), 'ms-admin-2');
+    const before = inventory();
+    await expect(members.reactivateMembership(actor(ADMIN), 'ms-admin-2')).rejects.toThrow(HIERARCHY);
+    expect(inventory()).toBe(before);
+  });
+
+  test("cannot resend or withdraw the president's invitation of an administrator", async () => {
+    const { invitation } = await invites.createInvitation(actor(PRESIDENT), { email: 'new-admin@familista.test', role: MembershipRole.CLUB_ADMIN } as any);
+    const before = inventory();
+    await expect(invites.resendInvitation(actor(ADMIN), invitation.id)).rejects.toThrow(HIERARCHY);
+    await expect(invites.revokeInvitation(actor(ADMIN), invitation.id)).rejects.toThrow(HIERARCHY);
+    expect(inventory()).toBe(before);
+  });
+
+  test('over HTTP the same requests answer 403 and change nothing', async () => {
+    const before = inventory();
+    expect((await send(ADMIN, 'post', '/memberships/ms-admin-2/suspend', {})).status).toBe(403);
+    expect((await send(ADMIN, 'delete', '/memberships/ms-admin-2', {})).status).toBe(403);
+    expect((await send(ADMIN, 'patch', '/memberships/ms-admin-2/role', { role: 'SCOUT' })).status).toBe(403);
+    expect((await send(ADMIN, 'post', '/invitations', { email: 'peer@familista.test', role: 'CLUB_ADMIN' })).status).toBe(403);
+    expect(inventory()).toBe(before);
+  });
+});
+
+describe('the president runs the club administration, and the Owner stays above it', () => {
+  beforeEach(() => {
+    state.users.push(user(ADMIN_2, UserRole.CLUB_ADMIN));
+    state.memberships.push(membership('ms-admin-2', ADMIN_2, MembershipRole.CLUB_ADMIN));
+  });
+
+  test('a president suspends, restores, re-roles and removes an administrator, and appoints one', async () => {
+    await expect(members.suspendMembership(actor(PRESIDENT), 'ms-admin-2')).resolves.toMatchObject({ isActive: false });
+    await expect(members.reactivateMembership(actor(PRESIDENT), 'ms-admin-2')).resolves.toMatchObject({ isActive: true });
+    await expect(members.changeRole(actor(PRESIDENT), 'ms-admin-2', { role: MembershipRole.HEAD_COACH })).resolves.toMatchObject({ role: MembershipRole.HEAD_COACH });
+    await expect(members.revokeMembership(actor(PRESIDENT), 'ms-admin-2')).resolves.toBeUndefined();
+    await expect(members.grantMembership(actor(PRESIDENT), { userId: NEWCOMER, role: MembershipRole.CLUB_ADMIN })).resolves.toMatchObject({ role: MembershipRole.CLUB_ADMIN });
+    await expect(invites.createInvitation(actor(PRESIDENT), { email: 'deputy@familista.test', role: MembershipRole.CLUB_ADMIN } as any)).resolves.toBeTruthy();
+  });
+
+  test('the Platform Owner manages an administrator in any club', async () => {
+    await expect(members.suspendMembership(actor(OWNER), 'ms-admin-2')).resolves.toMatchObject({ isActive: false });
+    await expect(members.suspendMembership(actor(OWNER, OTHER), 'ms-other-admin')).resolves.toMatchObject({ isActive: false });
+  });
+
+  test('staff manage nobody, even if they reach the service directly', async () => {
+    state.memberships.push(membership('ms-coach-2', NEWCOMER, MembershipRole.HEAD_COACH));
+    await expect(members.suspendMembership(actor(COACH), 'ms-coach-2')).rejects.toThrow(HIERARCHY);
+  });
+
+  test('an invitation does not outlive the hierarchy that allowed it', async () => {
+    // Written by an administrator into an equal role — the shape a row stored
+    // before this rule has — and refused when it is used.
+    const { token } = await invites.createInvitation(actor(PRESIDENT), { email: 'late@familista.test', role: MembershipRole.CLUB_ADMIN } as any);
+    state.invitations[0].invitedByUserId = ADMIN;
+    await expect(invites.acceptInvitation({ userId: NEWCOMER, email: 'late@familista.test', ipAddress: null, userAgent: null } as any, token))
+      .rejects.toThrow(HIERARCHY);
+    // And a staff invitation whose writer has since left the club is void too.
+    const staff = await invites.createInvitation(actor(ADMIN), { email: 'analyst@familista.test', role: MembershipRole.ANALYST } as any);
+    await members.revokeMembership(actor(PRESIDENT), 'ms-admin');
+    await expect(invites.acceptInvitation({ userId: NEWCOMER, email: 'analyst@familista.test', ipAddress: null, userAgent: null } as any, staff.token))
+      .rejects.toThrow(HIERARCHY);
+    expect(state.memberships.filter((m) => m.userId === NEWCOMER && m.clubId === CLUB)).toEqual([]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7 · Owner authority is the Owner's: a scoped platform role is not the Owner
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { isPlatformOwner, diagnosePlatformAuthority } from '../src/platform/access-levels';
+
+describe('only an active PLATFORM_OWNER assignment, or the platform account role, is the Owner', () => {
+  const SCOPED = 'a0000000-0000-4000-8000-00000000000a';
+  beforeEach(() => { state.users.push(user(SCOPED, UserRole.CLUB_ADMIN)); });
+
+  test.each(['PLATFORM_ADMIN', 'PLATFORM_SUPPORT', 'PLATFORM_BILLING', 'PLATFORM_READ_ONLY'])(
+    'an active %s row is not Owner authority', async (role) => {
+      state.platformAdmins.push({ userId: SCOPED, role, isActive: true });
+      expect(await isPlatformOwner({ userId: SCOPED })).toBe(false);
+      const why = await diagnosePlatformAuthority({ userId: SCOPED, role: UserRole.CLUB_ADMIN });
+      expect(why).toMatchObject({ granted: false, platformAdminRow: 'ACTIVE', platformAdminRole: role });
+      await expect(members.assertMayAppointPresident({ userId: SCOPED, clubId: CLUB, role: UserRole.CLUB_ADMIN })).rejects.toThrow(PRESIDENCY);
+    });
+
+  test('a retired PLATFORM_OWNER row is not Owner authority either', async () => {
+    state.platformAdmins.push({ userId: SCOPED, role: 'PLATFORM_OWNER', isActive: false });
+    expect(await isPlatformOwner({ userId: SCOPED })).toBe(false);
+  });
+
+  test('and over HTTP a scoped administrator does not cross into a club it is not a member of', async () => {
+    state.platformAdmins.push({ userId: SCOPED, role: 'PLATFORM_ADMIN', isActive: true });
+    state.users.find((u) => u.id === SCOPED)!.currentClubId = CLUB;
+    const res = await send(SCOPED, 'post', '/memberships/ms-coach/suspend', {});
+    expect(res.status).toBe(403);
+    expect(state.memberships.find((m) => m.id === 'ms-coach')!.isActive).toBe(true);
+  });
+
+  test('the identity flag the real middleware sets reads the role, not only the row', () => {
+    const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'src/middleware/auth.middleware.ts'), 'utf8');
+    expect(SRC).toContain('isOwnerAssignment(user.platformAdmin)');
+    expect(SRC).toContain('platformAdmin: { select: { isActive: true, role: true } }');
   });
 });

@@ -56,7 +56,7 @@ jest.mock('../src/config/database', () => ({
   prisma: {
     team: { findUnique: async ({ where }: { where: { id: string } }) => ({ [TEAM_1]: { id: TEAM_1, clubId: CLUB_A }, [TEAM_2]: { id: TEAM_2, clubId: CLUB_A } } as Record<string, unknown>)[where.id] ?? null },
     membership: { findMany: async ({ where }: { where: { userId: string; clubId: string } }) => (people[where.userId]?.clubId === where.clubId ? people[where.userId].memberships : []) },
-    platformAdmin: { findUnique: async ({ where }: { where: { userId: string } }) => (where.userId === 'owner' ? { isActive: true } : null) },
+    platformAdmin: { findUnique: async ({ where }: { where: { userId: string } }) => (where.userId === 'owner' ? { isActive: true, role: 'PLATFORM_OWNER' } : null) },
     videoAsset: {
       findMany: async (args: { where: unknown }) => {
         videoWheres.push(args.where);

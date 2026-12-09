@@ -112,6 +112,10 @@ const db: Row = {
   },
   club: { findUnique: async ({ where }: Row) => state.clubs.find((c) => c.id === where.id) ?? null },
   team: { findUnique: async ({ where }: Row) => state.teams.find((t) => t.id === where.id) ?? null },
+  // The acting account ('u-existing') is the Platform Owner here: what is under
+  // test is the event each Users action publishes, and the club hierarchy
+  // (tests/club-hierarchy) lets only an account above the target act at all.
+  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === 'u-existing' ? { isActive: true, role: 'PLATFORM_OWNER' } : null) },
   membership: {
     findUnique: async ({ where }: Row) => copy(state.memberships.find((m) => m.id === where.id) ?? null),
     findFirst: async ({ where = {} }: Row = {}) => copy(state.memberships.find((m) => match(m, where)) ?? null),

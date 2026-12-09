@@ -41,7 +41,7 @@ const model = (name: string) => new Proxy({}, {
   },
 });
 const db: Row = {
-  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true } : null) },
+  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true, role: 'PLATFORM_OWNER' } : null) },
   aIAgentJob: model('aIAgentJob'),
   aIApprovalRequest: model('aIApprovalRequest'),
 };

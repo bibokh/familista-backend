@@ -162,7 +162,7 @@ const memoryStore = {
 
 jest.mock('../src/config/database', () => ({
   prisma: {
-    platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === 'u-owner' ? { isActive: true } : null) },
+    platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === 'u-owner' ? { isActive: true, role: 'PLATFORM_OWNER' } : null) },
     // The identity and tenant on a row are RESOLVED from live memberships
     // rather than taken from whatever the session was carrying — see
     // `actor-context.ts` and `tests/telemetry-actor-context.unit.test.ts`.

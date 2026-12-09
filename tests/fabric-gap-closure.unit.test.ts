@@ -150,7 +150,10 @@ const db: Row = {
   },
   membershipAuditLog: table(() => state.membershipAudit, 'maud'),
   platformAuditLog: table(() => state.platformAudit, 'paud'),
-  platformAdmin: { findUnique: async () => ({ id: 'admin-1' }) },
+  // The actor of these flows is the Platform Owner: what is under test is the
+  // event each flow publishes, and the club hierarchy (tests/club-hierarchy)
+  // lets only an account above the target act at all.
+  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === ACTOR ? { id: 'admin-1', isActive: true, role: 'PLATFORM_OWNER' } : null) },
   user: {
     ...table(() => state.users, 'user'),
     findUnique: async ({ where, select }: Row) => {

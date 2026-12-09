@@ -104,7 +104,7 @@ const db: Row = {
   },
   membershipAuditLog: { create: async ({ data }: Row) => { state.audits.push(data); return data; } },
   platformAuditLog: { create: async ({ data }: Row) => { state.platformAudits.push(data); return data; } },
-  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === 'u-owner' ? { id: 'pa', isActive: true } : null) },
+  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === 'u-owner' ? { id: 'pa', isActive: true, role: 'PLATFORM_OWNER' } : null) },
   user: {
     findUnique: async ({ where }: Row) =>
       state.users.find((u) => (where.id ? u.id === where.id : u.email === where.email)) ?? null,
@@ -159,7 +159,9 @@ let provider: RecordingProvider;
 beforeEach(() => {
   seq = 0;
   state.invitations = [];
-  state.memberships = [];
+  // The administrator who invites staff holds the membership a real request
+  // needs (requireMembership('CLUB_ADMIN')), so the club hierarchy admits them.
+  state.memberships = [{ id: 'm-admin', userId: 'u-admin', clubId: CLUB, teamId: null, role: 'CLUB_ADMIN', isActive: true, status: 'ACTIVE' }];
   state.audits = [];
   state.platformAudits = [];
   state.clubs = [
@@ -416,7 +418,7 @@ describe('an invitation cannot escape the club it belongs to', () => {
     const out = await invites.createInvitation(OWNER, { email: 'p@club.test', role: MembershipRole.CLUB_OWNER });
     await expect(invites.acceptInvitation({ userId: 'u-known', email: 'known@person.test' }, out.token))
       .rejects.toThrow(/different email address/i);
-    expect(state.memberships).toHaveLength(0);
+    expect(state.memberships.filter((m) => m.userId === 'u-known')).toHaveLength(0);
   });
 
   it('the club actor comes from the session, never the request', () => {

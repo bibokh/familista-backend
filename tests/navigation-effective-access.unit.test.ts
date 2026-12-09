@@ -152,7 +152,7 @@ beforeEach(() => {
     m('m-multi-b', MULTI, T_U23, MembershipRole.ANALYST),
     m('m-president', PRESIDENT, null, MembershipRole.CLUB_OWNER),
   ];
-  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'OWNER' }];
+  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'PLATFORM_OWNER' }];
   state.audits = [];
 });
 

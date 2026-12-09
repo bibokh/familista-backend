@@ -2215,5 +2215,7 @@
   "Engine detections": "Moottorin havainnot",
   "Medium": "Keskitaso",
   "Protected · managed by the Platform Owner": "Suojattu · alustan omistajan hallinnoima",
-  "Only the Platform Owner may change a club’s president": "Vain alustan omistaja voi vaihtaa seuran puheenjohtajan"
+  "Only the Platform Owner may change a club’s president": "Vain alustan omistaja voi vaihtaa seuran puheenjohtajan",
+  "Protected · managed by the club president": "Suojattu · seuran puheenjohtajan hallinnoima",
+  "Only a role above this one may change it": "Vain ylempi rooli voi muuttaa tätä"
 }

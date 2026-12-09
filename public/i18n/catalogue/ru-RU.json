@@ -2215,5 +2215,7 @@
   "Engine detections": "Обнаружения движка",
   "Medium": "Средний",
   "Protected · managed by the Platform Owner": "Защищено · управляется владельцем платформы",
-  "Only the Platform Owner may change a club’s president": "Только владелец платформы может сменить президента клуба"
+  "Only the Platform Owner may change a club’s president": "Только владелец платформы может сменить президента клуба",
+  "Protected · managed by the club president": "Защищено · управляется президентом клуба",
+  "Only a role above this one may change it": "Изменить это может только вышестоящая роль"
 }

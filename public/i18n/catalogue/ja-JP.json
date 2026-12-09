@@ -2212,5 +2212,7 @@
   "Engine detections": "エンジンの検出",
   "Medium": "中",
   "Protected · managed by the Platform Owner": "保護済み · プラットフォームオーナーが管理",
-  "Only the Platform Owner may change a club’s president": "クラブの会長を変更できるのはプラットフォームオーナーのみです"
+  "Only the Platform Owner may change a club’s president": "クラブの会長を変更できるのはプラットフォームオーナーのみです",
+  "Protected · managed by the club president": "保護済み · クラブ会長が管理",
+  "Only a role above this one may change it": "これより上位の役割のみ変更できます"
 }

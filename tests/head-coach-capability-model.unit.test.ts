@@ -166,7 +166,7 @@ beforeEach(() => {
     m('m-president', PRESIDENT, null, MembershipRole.CLUB_OWNER),
     m('m-u15-coach', U15_COACH, T_U15, MembershipRole.HEAD_COACH),
   ];
-  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'OWNER' }];
+  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'PLATFORM_OWNER' }];
   state.audits = [];
   state.staffProfiles = [];
 });

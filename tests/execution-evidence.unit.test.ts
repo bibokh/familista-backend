@@ -27,7 +27,7 @@ type Row = Record<string, any>;
 const OWNER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const db: Row = {
-  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true } : null) },
+  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true, role: 'PLATFORM_OWNER' } : null) },
 };
 jest.mock('../src/config/database', () => ({ prisma: db, basePrisma: db }));
 

@@ -114,9 +114,21 @@ export async function isPlatformOwner(actor: PlatformActor): Promise<boolean> {
   if (!actor.userId) return false;
   const admin = await prisma.platformAdmin.findUnique({
     where: { userId: actor.userId },
-    select: { isActive: true },
+    select: { isActive: true, role: true },
   });
-  return !!admin?.isActive;
+  return isOwnerAssignment(admin);
+}
+
+/**
+ * Whether a platform assignment carries the Owner's authority.
+ *
+ * Only an active PLATFORM_OWNER row does. The other platform roles (admin,
+ * support, billing, read-only) are scoped by the capability matrix in
+ * `middleware/admin-rbac.middleware.ts`; none of them is the Owner, so none of
+ * them reaches SYSTEM, crosses tenancy or appoints a president.
+ */
+export function isOwnerAssignment(admin: { isActive: boolean; role: string } | null | undefined): boolean {
+  return !!admin && admin.isActive === true && String(admin.role) === 'PLATFORM_OWNER';
 }
 
 /**
@@ -206,7 +218,7 @@ export async function diagnosePlatformAuthority(actor: PlatformActor): Promise<P
 
   const platformAdminRow: PlatformAuthorityDiagnosis['platformAdminRow'] =
     !admin ? 'NONE' : admin.isActive ? 'ACTIVE' : 'INACTIVE';
-  const granted = accountRoleGrants || platformAdminRow === 'ACTIVE';
+  const granted = accountRoleGrants || isOwnerAssignment(admin);
 
   return {
     accountRole,
@@ -215,6 +227,8 @@ export async function diagnosePlatformAuthority(actor: PlatformActor): Promise<P
     platformAdminRole: admin ? String(admin.role) : null,
     granted,
     remedy: granted ? null
+      : platformAdminRow === 'ACTIVE'
+        ? 'This account is a scoped platform administrator. SYSTEM is the Platform Owner\'s; a scoped role reaches only what its capabilities allow.'
       : platformAdminRow === 'INACTIVE'
         ? 'This account has a retired platform assignment. Re-running the platform-owner bootstrap for it reactivates the assignment.'
         : 'This account has no platform assignment. One is created by running the platform-owner bootstrap for its email address — set PLATFORM_OWNER_BOOTSTRAP on the deployment and read the boot log. Owning or administering a club never grants it.',

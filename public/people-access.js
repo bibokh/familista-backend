@@ -92,8 +92,27 @@
     } catch (_) { return false; }
   }
 
+  /**
+   * The club roles this person may hand out and manage here, as the server
+   * answered (`effectiveAccess.manageableRoles`): only roles below their own,
+   * every role for the Platform Owner. Null when the server did not say, which
+   * leaves the decision to the server's refusal.
+   */
+  function manageableRoles() {
+    try {
+      var ea = ((window.State && window.State.context) || {}).effectiveAccess || {};
+      return Array.isArray(ea.manageableRoles) ? ea.manageableRoles : null;
+    } catch (_) { return null; }
+  }
+
+  function mayManageRole(role) {
+    var list = manageableRoles();
+    return !list || list.indexOf(role) >= 0;
+  }
+
   function invitableRoles() {
-    return canAppointPresident() ? ['CLUB_OWNER'].concat(INVITABLE) : INVITABLE.slice();
+    var all = canAppointPresident() ? ['CLUB_OWNER'].concat(INVITABLE) : INVITABLE.slice();
+    return all.filter(mayManageRole);
   }
 
   // A president's membership and a president's invitation are the Platform
@@ -101,6 +120,10 @@
   // than buttons the server would refuse.
   var PRESIDENT_PROTECTED = '<div class="pa-protected" title="Only the Platform Owner may change a club’s president">'
     + 'Protected · managed by the Platform Owner</div>';
+  // A peer or a senior: the club hierarchy lets only somebody above a role
+  // change it, and the server refuses everybody else.
+  var ABOVE_PROTECTED = '<div class="pa-protected" title="Only a role above this one may change it">'
+    + 'Protected · managed by the club president</div>';
 
   // The two roles that manage a club. Everything else is ordinary staff, and
   // nothing promotes itself into this list by accident — it is written out.
@@ -285,6 +308,8 @@
     if (manage) {
       if (isOwner && !canAppointPresident()) {
         actions = PRESIDENT_PROTECTED;
+      } else if (!mayManageRole(m.role)) {
+        actions = ABOVE_PROTECTED;
       } else if (lastOwner) {
         // Named, not merely disabled: a control that refuses without saying why
         // is the same as a broken one.
@@ -354,7 +379,9 @@
       if (manage && v.status === 'PENDING') {
         acts = v.role === 'CLUB_OWNER' && !canAppointPresident()
           ? PRESIDENT_PROTECTED
-          : btn('paResend', v.id, 'Resend', busy) + btn('paRevoke', v.id, 'Revoke', busy, 'danger');
+          : !mayManageRole(v.role)
+            ? ABOVE_PROTECTED
+            : btn('paResend', v.id, 'Resend', busy) + btn('paRevoke', v.id, 'Revoke', busy, 'danger');
       }
       return '<div class="pa-row pa-row--inv">'
         + '<div class="pa-av pa-av--inv" aria-hidden="true">@</div>'
