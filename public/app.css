@@ -8346,7 +8346,7 @@ body.club-theme .cp-card-name{
   overflow: hidden; overflow-wrap: anywhere;
 }
 body.club-theme .cp-card-meta{
-  font-size: 12px; color: var(--t-tertiary); max-width: 100%;
+  font-size: 12px; color: var(--t-secondary); max-width: 100%;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 body.club-theme .cp-card-state{
@@ -8397,6 +8397,7 @@ body.club-theme .cp-menu-btn[aria-expanded="true"]{ opacity: 1; }
 @media (hover: none){ body.club-theme .cp-menu-btn{ opacity: 1; } }
 @media (pointer: coarse){
   body.club-theme .cp-menu-btn{ min-width: 44px; min-height: 44px; top: 4px; inset-inline-end: 4px; }
+  body.club-theme .cp-back{ display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
   body.club-theme .cp-card-body{ padding-inline-end: 40px; }
 }
 body.club-theme .cp-menu-btn:hover{ color: var(--t-primary); background: var(--bg-elevated); border-color: var(--b-default); }
