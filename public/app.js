@@ -3452,6 +3452,9 @@ function navTo(page, el, _opts) {
     // teardown releases that rather than closing a stream — leaving a session's
     // worth of observations behind a screen nobody is looking at is the same
     // mistake as leaving a socket open, in a different currency.
+    var _wasClubVI = document.body.classList.contains('cvi-open');
+    document.body.classList.toggle('cvi-open', page === 'video-intelligence');
+    if (_wasClubVI && page !== 'video-intelligence' && window.FamClubVI) window.FamClubVI.teardown();
     var _wasVision = document.body.classList.contains('fv-vision-open');
     document.body.classList.toggle('fv-vision-open', page === 'familista-vision');
     if (_wasVision && page !== 'familista-vision' && typeof window.teardownFamilistaVision === 'function') {
@@ -3721,6 +3724,10 @@ function navTo(page, el, _opts) {
   // this page needs club data nobody has read yet, that read starts now and
   // repaints when it lands, rather than every club entry paying for it.
   try { if (typeof _famRenderPage === 'function') _famRenderPage(page); } catch (_) {}
+  // CLUB VIDEO INTELLIGENCE (public/club-vi/): the club's window onto Familista Vision, mounted once its template
+  // is in the document and active. Mounting is idempotent and repaints from what it holds; leaving (above) pauses
+  // playback, closes any live feed and channel, and releases the session's observations and the 3D stage.
+  try { if (page === 'video-intelligence' && window.FamClubVI) window.FamClubVI.mount(document.getElementById('cvi-root')); } catch (_) {}
   // Design System Control reads no club data, so it is not in _FAM_PAGE_RENDER
   // and a club-data change never redraws it: a redraw under the reader took the
   // click they were making and the scroll they were at. It is drawn here instead,
@@ -51924,16 +51931,11 @@ function renderVideoIntelligenceHTML() {
   // open. The same defect People & Access had, with the same consequences: two
   // pages in flow, a document twice the viewport, and
   // `querySelector('.page.active')` with two answers to choose between.
+  // The workspace itself is public/club-vi/club-vi.js; navTo mounts it once this page is in the document.
   return '<div class="page" id="pg-video-intelligence">'
     + _famBackBtn()
-    + '<div class="vi-notice-wrap">'
-    +   '<div class="vi-notice">'
-    +     '<div class="vi-notice-ic" aria-hidden="true"><svg viewBox="0 0 20 20" fill="currentColor" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="M2 5.5A2.5 2.5 0 014.5 3h7A2.5 2.5 0 0114 5.5v2.086l3.243-1.802A1 1 0 0118.5 6.66v6.68a1 1 0 01-1.257.876L14 12.414V14.5A2.5 2.5 0 0111.5 17h-7A2.5 2.5 0 012 14.5v-9zM6 8.25a.75.75 0 011.166-.624l2.5 1.75a.75.75 0 010 1.248l-2.5 1.75A.75.75 0 016 11.75v-3.5z"/></svg></div>'
-    +     '<div class="vi-notice-badge">VIDEO INTELLIGENCE</div>'
-    +     '<div class="vi-notice-status"><span class="vi-notice-dot"></span><b>Currently being updated</b></div>'
-    +     '<p class="vi-notice-sub">A new professional version is under development.</p>'
-    +   '</div>'
-    + '</div></div>';
+    + (window.FamClubVI ? window.FamClubVI.html() : '<div id="cvi-root" class="cvi-host"></div>')
+    + '</div>';
 }
 // ── Shared "Back" button (Training Centre + Video Intelligence): returns to the
 // previous internal page via browser history; falls back to the club Home page

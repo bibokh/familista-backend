@@ -3371,6 +3371,16 @@
     FV.selection.track = null; FV.selection.event = null; FV.selection.node = null;
   };
 
+  /**
+   * The engine's reading rules, shared rather than copied: the club's Video Intelligence workspace
+   * (public/club-vi/) draws the same frame on the same 3D stage and the same heat grid from the same tracks, so a
+   * position means one thing on both surfaces. Pure functions over session data; no state, no DOM.
+   */
+  window.FamVisionKit = Object.freeze({
+    board: vx3dBoard, trackIndex: trackIndex, heatGrid: heatGrid,
+    heatSize: Object.freeze({ cx: HEAT_CX, cy: HEAT_CY }), pitch: Object.freeze({ lengthM: 105, widthM: 68 })
+  });
+
   // Exposed for the regression tests and for diagnosis from the console.
   window.__FV_STATE = function () {
     return { section: FV.section, sessionRef: FV.sessionRef, hasSession: !!FV.session,

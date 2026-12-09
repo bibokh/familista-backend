@@ -176,8 +176,6 @@ describe('the shell and the modules: names, landmarks, contrast and touch target
   it('meets contrast and touch-target minimums where the audit found them short, with the surfaces’ own variables', () => {
     expect(CSS).toContain('.club-meta{font-size:11px;color:var(--tx-2);');
     expect(CSS).toContain('color: var(--t-secondary) !important;');
-    expect(CSS).toMatch(/\.vi-notice-badge\{[^}]*color:var\(--tx-2\)/);
-    expect(CSS).toMatch(/\.vi-notice-sub\{[^}]*color:var\(--tx-2\)/);
     expect(read('public/familista-vision/familista-vision.css')).toContain('.vx-item { width: auto; flex: 0 0 auto; min-height: 44px; min-width: 44px;');
   });
 
