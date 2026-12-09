@@ -238,8 +238,8 @@ export const PLATFORM_AREAS: readonly AreaDecl[] = [
   { id: 'agents', title: 'Agents & multi-agent systems', group: 'AI', routers: ['automation.routes', 'phase-m.routes', 'ai-ops.routes', 'agents-room.routes'], rows: [11] },
   { id: 'algorithms', title: 'Algorithms', group: 'AI', routers: ['algorithms.routes'], rows: [39, 40] },
   // ── vision & devices ──
-  { id: 'video-intelligence', title: 'Video Intelligence', group: 'VISION_DEVICES', routers: ['phase-q.routes', 'vision.routes', 'familista-vision.routes'], rows: [21] },
-  { id: 'cameras', title: 'Cameras', group: 'VISION_DEVICES', routers: ['vision.routes', 'familista-vision.routes'], rows: [22] },
+  { id: 'video-intelligence', title: 'Video Intelligence', group: 'VISION_DEVICES', routers: ['phase-q.routes', 'vision.routes', 'familista-vision.routes', 'live-video.routes'], rows: [21] },
+  { id: 'cameras', title: 'Cameras', group: 'VISION_DEVICES', routers: ['vision.routes', 'familista-vision.routes', 'live-video.routes'], rows: [22] },
   { id: 'devices', title: 'Sensors & devices', group: 'VISION_DEVICES', routers: ['device-session.routes', 'device-infra.routes', 'provisioning.routes', 'telemetry.routes', 'edge.routes'], rows: [23, 24] },
   // ── operations ──
   { id: 'infrastructure', title: 'Infrastructure & services', group: 'OPERATIONS', routers: ['infrastructure.routes', 'neural-twin.routes', 'system-updates.routes', 'architecture.routes'], rows: [19, 30, 33] },

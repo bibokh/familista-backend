@@ -62,6 +62,8 @@ export interface SessionScope {
   clubId: string | null;
   teamId: string | null;
   matchId: string | null;
+  trainingSessionId: string | null;
+  videoAssetId: string | null;
 }
 
 /**
@@ -76,7 +78,7 @@ export interface SessionScope {
  */
 function declaredScope(sessionRef: string): SessionScope {
   const raw = process.env.FAMILISTA_VISION_SESSION_SCOPES;
-  if (!raw) return { clubId: null, teamId: null, matchId: null };
+  if (!raw) return { clubId: null, teamId: null, matchId: null, trainingSessionId: null, videoAssetId: null };
   try {
     const map = JSON.parse(raw) as Record<string, Partial<SessionScope>>;
     const found = map[sessionRef];
@@ -84,9 +86,11 @@ function declaredScope(sessionRef: string): SessionScope {
       clubId: found?.clubId ?? null,
       teamId: found?.teamId ?? null,
       matchId: found?.matchId ?? null,
+      trainingSessionId: found?.trainingSessionId ?? null,
+      videoAssetId: found?.videoAssetId ?? null,
     };
   } catch {
-    return { clubId: null, teamId: null, matchId: null };
+    return { clubId: null, teamId: null, matchId: null, trainingSessionId: null, videoAssetId: null };
   }
 }
 
@@ -110,6 +114,8 @@ export async function loadSession(
     clubId: scope.clubId,
     teamId: scope.teamId,
     matchId: scope.matchId,
+    trainingSessionId: scope.trainingSessionId,
+    videoAssetId: scope.videoAssetId,
     deviceId: identity.deviceId,
     processingTarget: configuredTarget(),
     importedAt: new Date().toISOString(),

@@ -35,6 +35,12 @@ const TEAM_2 = '33333333-3333-4333-8333-333333333332';
 const MATCH_TEAM = '22222222-2222-4222-8222-222222222221';   // club A, filed against TEAM_1
 const MATCH_CLUB = '22222222-2222-4222-8222-222222222222';   // club A, no team
 const MATCH_B = '22222222-2222-4222-8222-22222222222b';      // club B
+const TRAINING_TEAM = '55555555-5555-4555-8555-555555555551';  // club A, TEAM_1
+const TRAINING_CLUB = '55555555-5555-4555-8555-555555555552';  // club A, no team
+const TRAININGS: Record<string, { id: string; clubId: string; teamId: string | null }> = {
+  [TRAINING_TEAM]: { id: TRAINING_TEAM, clubId: CLUB_A, teamId: TEAM_1 },
+  [TRAINING_CLUB]: { id: TRAINING_CLUB, clubId: CLUB_A, teamId: null },
+};
 
 type UserRow = { id: string; email: string; role: string; clubId: string; isActive: boolean; currentClubId: string | null; currentTeamId: string | null; tokenVersion: number; platformAdmin: null };
 const users = new Map<string, UserRow>();
@@ -62,6 +68,7 @@ jest.mock('../src/config/database', () => ({
       },
     },
     match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null },
+    trainingSession: { findUnique: async ({ where }: { where: { id: string } }) => TRAININGS[where.id] ?? null },
     team: { findUnique: async ({ where }: { where: { id: string } }) => TEAMS[where.id] ?? null },
     membership: {
       findMany: async ({ where }: { where: { userId: string; clubId: string } }) =>
@@ -127,7 +134,7 @@ jest.mock('../src/intel/predictive.service', () => ({
 }));
 
 import { mountMatchWebSocket } from '../src/realtime/match-ws';
-import { matchLiveSse } from '../src/realtime/match-sse';
+import { matchLiveSse, trainingLiveSse } from '../src/realtime/match-sse';
 import { issueWsTicket } from '../src/realtime/ws-ticket';
 import { publish } from '../src/realtime/match-channel';
 import { emitSensorPacket, emitSensorBatch } from '../src/fusion/realtime-ingest';
@@ -168,6 +175,7 @@ let port: number;
 beforeAll(async () => {
   const app = express();
   app.get('/api/v1/matches/:id/live', matchLiveSse);
+  app.get('/api/v1/training/:trainingId/live', trainingLiveSse);
   server = http.createServer(app);
   mountMatchWebSocket(server);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -196,9 +204,9 @@ function openWs(matchId: string, sub: string): Promise<Wire> {
   });
 }
 
-function openSse(matchId: string, sub: string): Promise<Wire & { status: number }> {
+function openSse(matchId: string, sub: string, path = `/api/v1/matches/${matchId}/live`): Promise<Wire & { status: number; hello?: unknown }> {
   return new Promise((resolve, reject) => {
-    const req = http.get(`http://127.0.0.1:${port}/api/v1/matches/${matchId}/live?token=${token(sub)}`, (res) => {
+    const req = http.get(`http://127.0.0.1:${port}${path}?token=${token(sub)}`, (res) => {
       const messages: Wire['messages'] = [];
       if (res.statusCode !== 200) { res.resume(); return resolve({ status: res.statusCode ?? 0, messages, close: () => req.destroy() }); }
       let buf = '';
@@ -311,6 +319,41 @@ describe('S1 — live telemetry reaches only a role that may read it', () => {
     expect(coach.messages.some((m) => m.kind === 'RULES_ALERT')).toBe(false);
     expect(JSON.stringify(coach.messages)).not.toMatch(/"(bpm|ecg|hr)":\s*[\d[]/);
     coach.close(); medic.close();
+  });
+});
+
+// ── Training: the same channel, its own topic, its own read rule ────────────
+
+describe('training sessions stream live under the training read rule', () => {
+  const openTraining = (id: string, sub: string) => openSse(id, sub, `/api/v1/training/${id}/live`);
+
+  it('assigned opens; same club unassigned and another club refused; a team-less session takes any team assignment', async () => {
+    const status = async (id: string, sub: string) => { const w = await openTraining(id, sub); w.close(); return w.status; };
+    expect(await status(TRAINING_TEAM, 'coach-on-team')).toBe(200);
+    expect(await status(TRAINING_TEAM, 'medic-on-team')).toBe(200);
+    expect(await status(TRAINING_TEAM, 'coach-elsewhere')).toBe(403);
+    expect(await status(TRAINING_TEAM, 'coach-club-b')).toBe(403);
+    expect(await status(TRAINING_CLUB, 'coach-elsewhere')).toBe(200);
+    expect(await status(TRAINING_CLUB, 'coach-club-b')).toBe(403);
+  });
+
+  it('a device session filed against the training session publishes on its topic, presented per role', async () => {
+    const coach = await openTraining(TRAINING_TEAM, 'coach-on-team');
+    const medic = await openTraining(TRAINING_TEAM, 'medic-on-team');
+    const match = await openSse(MATCH_TEAM, 'coach-on-team');
+    await until(() => [coach, medic, match].every((w) => w.status === 200));
+    const ctx = { clubId: CLUB_A, matchId: null, trainingSessionId: TRAINING_TEAM };
+    emitSensorPacket(ctx, { kind: 'HEART_RATE', capturedAt: now, payload: { playerId: 'p-9', bpm: 166 } });
+    emitSensorPacket(ctx, { kind: 'GPS', capturedAt: now, payload: { playerId: 'p-9', x: 20, y: 30, speed: 4 } });
+    await until(() => sensorKinds(medic).length === 2 && sensorKinds(coach).length === 1);
+    expect(sensorKinds(coach)).toEqual(['GPS']);
+    expect(sensorKinds(medic)).toEqual(['HEART_RATE', 'GPS']);
+    // Nothing crosses to the match topic, and nothing at all without a filing.
+    emitSensorPacket({ clubId: CLUB_A }, { kind: 'GPS', capturedAt: now, payload: { playerId: 'p-9' } });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sensorKinds(match)).toEqual([]);
+    expect(sensorKinds(coach)).toEqual(['GPS']);
+    coach.close(); medic.close(); match.close();
   });
 });
 

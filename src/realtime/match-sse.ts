@@ -27,76 +27,76 @@ import type { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import { verifySessionToken } from '../middleware/auth.middleware';
-import { subscribe, subscriberCount, MatchChannelEvent } from './match-channel';
+import { subscribe, subscriberCount, trainingTopic, MatchChannelEvent } from './match-channel';
 import { getState } from './tactical-state';
 import { endStream, watchSession } from './session-watch';
 import { presentLiveEvent, presentTacticalState } from '../security/biometric-telemetry';
-import { mayWatchMatchLive } from './live-access';
+import { mayWatchMatchLive, mayWatchTrainingLive } from './live-access';
 
 const HEARTBEAT_MS = 25_000;
 
-/** SSE handler — mounted at GET /api/v1/matches/:id/live */
-export async function matchLiveSse(req: Request, res: Response): Promise<void> {
-  const matchId = String(req.params.id || '').trim();
-  if (!matchId) {
-    res.status(400).json({ error: 'matchId required' });
-    return;
-  }
+interface LiveViewerSession {
+  userId: string;
+  clubId: string | undefined;
+  role: string | undefined;
+  tokenVersion: number | null;
+}
 
-  // Auth — either via req.user (mounted by authenticate middleware) or
-  // via ?token= query param (browsers cannot set headers on EventSource).
-  let userId: string | undefined;
-  let effectiveClubId: string | undefined;
-  let role: string | undefined;
-  let tokenVersion: number | null = null;
-
+/**
+ * Who is asking — either via req.user (mounted by authenticate middleware) or
+ * via ?token= (browsers cannot set headers on EventSource). The same session
+ * rule as every request: signature, active user and token version. Answers
+ * the refusal itself and returns null.
+ */
+async function liveViewer(req: Request, res: Response): Promise<LiveViewerSession | null> {
   const reqUser = (req as Request & { user?: { id: string; clubId?: string; currentClubId?: string | null; role?: string } }).user;
   if (reqUser?.id) {
-    userId          = reqUser.id;
-    effectiveClubId = reqUser.currentClubId ?? reqUser.clubId;
-    role            = reqUser.role;
-    tokenVersion    = (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null;
-  } else {
-    const token = String(req.query.token ?? '');
-    if (!token) {
-      res.status(401).json({ error: 'missing token' });
-      return;
-    }
-    // The same session rule as every request: signature, active user and
-    // token version (a session ended server-side is refused here too).
-    let session;
-    try { session = await verifySessionToken(token); }
-    catch (err) {
-      const msg = (err as Error)?.message ?? '';
-      const error = /deactivated/.test(msg) ? 'inactive user' : /Session ended/.test(msg) ? 'session ended' : 'invalid token';
-      res.status(401).json({ error });
-      return;
-    }
-    userId          = session.userId;
-    effectiveClubId = session.clubId;
-    role            = session.role;
-    tokenVersion    = session.tokenVersion;
+    return {
+      userId: reqUser.id,
+      clubId: reqUser.currentClubId ?? reqUser.clubId,
+      role: reqUser.role,
+      tokenVersion: (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null,
+    };
   }
+  const token = String(req.query.token ?? '');
+  if (!token) {
+    res.status(401).json({ error: 'missing token' });
+    return null;
+  }
+  try {
+    const session = await verifySessionToken(token);
+    return { userId: session.userId, clubId: session.clubId, role: session.role, tokenVersion: session.tokenVersion };
+  } catch (err) {
+    const msg = (err as Error)?.message ?? '';
+    const error = /deactivated/.test(msg) ? 'inactive user' : /Session ended/.test(msg) ? 'session ended' : 'invalid token';
+    res.status(401).json({ error });
+    return null;
+  }
+}
 
-  // Tenant and team gate — the rule every request to this match meets (live-access.ts).
-  const match = await prisma.match.findUnique({
-    where:  { id: matchId },
-    select: { id: true, clubId: true, teamId: true },
-  });
-  if (!match) { res.status(404).json({ error: 'Match not found' }); return; }
+/** Answers the refusal itself when the gate says no or cannot answer; true when cleared. */
+async function cleared(res: Response, label: string, gate: () => Promise<boolean>): Promise<boolean> {
   let allowed = false;
-  try { allowed = await mayWatchMatchLive({ userId: userId!, clubId: effectiveClubId, role }, match); }
+  try { allowed = await gate(); }
   catch (err) {
-    logger.warn('[match-sse] access check failed', { matchId, err: (err as Error)?.message });
+    logger.warn('[match-sse] access check failed', { label, err: (err as Error)?.message });
     res.status(500).json({ error: 'access check failed' });
-    return;
+    return false;
   }
-  if (!allowed) {
-    res.status(403).json({ error: 'forbidden' });
-    return;
-  }
+  if (!allowed) { res.status(403).json({ error: 'forbidden' }); return false; }
+  return true;
+}
 
-  // ── SSE handshake ───────────────────────────────────────────────────
+/**
+ * The stream itself, once the viewer is cleared: hello, an optional bootstrap,
+ * every channel event on `topic` as this viewer's role may see it, a heartbeat,
+ * and the session watch (R1c).
+ */
+async function openLiveStream(
+  req: Request, res: Response, viewer: LiveViewerSession,
+  target: { topic: string; hello: Record<string, unknown>; bootstrap?: () => Promise<unknown> },
+): Promise<void> {
+  const { role, userId } = viewer;
   res.status(200);
   res.setHeader('Content-Type',  'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -106,29 +106,24 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
   res.write('retry: 5000\n\n');
   res.flushHeaders?.();
 
-  // Hello frame.
-  writeEvent(res, 'hello', { matchId, userId, ts: new Date().toISOString() });
+  // Hello frame. `ts` is the server clock, so a client can measure its offset.
+  writeEvent(res, 'hello', { ...target.hello, userId, ts: new Date().toISOString() });
 
-  // Bootstrap with current TacticalState — costs one bounded read.
-  try {
-    const state = await getState(matchId, match.clubId);
-    writeEvent(res, 'LIVE_STATE_UPDATE', presentTacticalState(role, state));
-  } catch (err) {
-    logger.warn('[match-sse] state bootstrap failed', { matchId, err: (err as Error).message });
+  if (target.bootstrap) {
+    try { writeEvent(res, 'LIVE_STATE_UPDATE', await target.bootstrap()); }
+    catch (err) { logger.warn('[match-sse] state bootstrap failed', { topic: target.topic, err: (err as Error).message }); }
   }
 
-  // Subscribe to MatchChannel.
-  const unsubscribe = subscribe(matchId, (event: MatchChannelEvent) => {
+  const unsubscribe = subscribe(target.topic, (event: MatchChannelEvent) => {
     if (res.writableEnded) return;
     // Filtered for this subscriber's role: AI records by the AI read policy,
     // biometric telemetry by the field registry (biometric-telemetry.ts).
     const visible = presentLiveEvent(role, event);
     if (!visible) return;
     try { writeEvent(res, visible.kind, visible); }
-    catch (err) { logger.warn('[match-sse] write failed', { matchId, err: (err as Error)?.message }); }
+    catch (err) { logger.warn('[match-sse] write failed', { topic: target.topic, err: (err as Error)?.message }); }
   });
 
-  // Heartbeat.
   const heartbeat = setInterval(() => {
     if (res.writableEnded) return;
     try { res.write(`: keepalive ${Date.now()}\n\n`); } catch { /* ignore */ }
@@ -136,7 +131,7 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
 
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId: userId!, tokenVersion, channel: 'match-sse',
+    userId, tokenVersion: viewer.tokenVersion, channel: 'match-sse',
     close: () => endStream(res),
   });
 
@@ -144,13 +139,61 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
     clearInterval(heartbeat);
     unsubscribe();
     unwatch();
-    logger.info('[match-sse] disconnected', { matchId, userId, remaining: subscriberCount(matchId) });
+    logger.info('[match-sse] disconnected', { topic: target.topic, userId, remaining: subscriberCount(target.topic) });
   };
   req.on('close', teardown);
   req.on('aborted', teardown);
   res.on('close', teardown);
 
-  logger.info('[match-sse] connected', { matchId, userId, totalSubs: subscriberCount(matchId) });
+  logger.info('[match-sse] connected', { topic: target.topic, userId, totalSubs: subscriberCount(target.topic) });
+}
+
+/** SSE handler — mounted at GET /api/v1/matches/:id/live */
+export async function matchLiveSse(req: Request, res: Response): Promise<void> {
+  const matchId = String(req.params.id || '').trim();
+  if (!matchId) { res.status(400).json({ error: 'matchId required' }); return; }
+  const viewer = await liveViewer(req, res);
+  if (!viewer) return;
+
+  // Tenant and team gate — the rule every request to this match meets (live-access.ts).
+  const match = await prisma.match.findUnique({
+    where:  { id: matchId },
+    select: { id: true, clubId: true, teamId: true },
+  });
+  if (!match) { res.status(404).json({ error: 'Match not found' }); return; }
+  if (!(await cleared(res, matchId, () => mayWatchMatchLive({ userId: viewer.userId, clubId: viewer.clubId, role: viewer.role }, match)))) return;
+
+  await openLiveStream(req, res, viewer, {
+    topic: matchId,
+    hello: { matchId },
+    // Bootstrap with current TacticalState — one bounded read, presented for this role.
+    bootstrap: async () => presentTacticalState(viewer.role, await getState(matchId, match.clubId)),
+  });
+}
+
+/**
+ * SSE handler — mounted at GET /api/v1/training/:trainingId/live
+ *
+ * The live telemetry of a training session: the device sessions filed against
+ * it publish on its own topic (realtime-ingest.ts). The gate is the one every
+ * request to the training session meets (live-access.ts). There is no tactical
+ * state for training, so there is no bootstrap: what arrives is what is
+ * measured, from the moment the stream opens.
+ */
+export async function trainingLiveSse(req: Request, res: Response): Promise<void> {
+  const trainingSessionId = String(req.params.trainingId || '').trim();
+  if (!trainingSessionId) { res.status(400).json({ error: 'trainingSessionId required' }); return; }
+  const viewer = await liveViewer(req, res);
+  if (!viewer) return;
+
+  const session = await prisma.trainingSession.findUnique({
+    where:  { id: trainingSessionId },
+    select: { id: true, clubId: true, teamId: true },
+  });
+  if (!session) { res.status(404).json({ error: 'Training session not found' }); return; }
+  if (!(await cleared(res, trainingSessionId, () => mayWatchTrainingLive({ userId: viewer.userId, clubId: viewer.clubId, role: viewer.role }, session)))) return;
+
+  await openLiveStream(req, res, viewer, { topic: trainingTopic(trainingSessionId), hello: { trainingSessionId } });
 }
 
 function writeEvent(res: Response, kind: string, payload: unknown): void {

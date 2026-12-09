@@ -176,6 +176,13 @@ export interface VisionSessionSummary {
   clubId: string | null;
   teamId: string | null;
   matchId: string | null;
+  /** The training session the owner filed it against, when it is training footage. */
+  trainingSessionId?: string | null;
+  /**
+   * The club video asset the owner declared to be this session's source file.
+   * Only a declared (or checksum-proven) file is played in step with the tracks.
+   */
+  videoAssetId?: string | null;
   deviceId: string;
   processingTarget: string;
   schema: string;

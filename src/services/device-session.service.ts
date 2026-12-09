@@ -202,7 +202,7 @@ export async function ingestPacket(
   });
   // Phase D-IP: fan out to MatchChannel — best-effort, never throws back.
   emitSensorPacket(
-    { clubId: actor.clubId, matchId: session.matchId },
+    { clubId: actor.clubId, matchId: session.matchId, trainingSessionId: session.trainingSessionId },
     { id: row.id, kind: row.kind, capturedAt: row.capturedAt, payload: packet.payload },
   );
   return row;
@@ -237,7 +237,7 @@ export async function ingestBatch(
   // Phase D-IP: one summary fan-out per batch (NOT per packet) to avoid
   // saturating the channel during 100 Hz IMU bursts.
   emitSensorBatch(
-    { clubId: actor.clubId, matchId: session.matchId },
+    { clubId: actor.clubId, matchId: session.matchId, trainingSessionId: session.trainingSessionId },
     rows.map((r) => ({ kind: r.kind, capturedAt: r.capturedAt, payload: r.payload })),
   );
 

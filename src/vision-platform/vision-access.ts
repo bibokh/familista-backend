@@ -51,6 +51,32 @@ export function visibleSessions<T extends ScopedLike>(viewer: VisionViewer, all:
 }
 
 /**
+ * May this viewer READ this session, team included?
+ *
+ * A session the owner filed against a team is that team's private work, as its
+ * matches are: inside the club, it takes private sight of the team through the
+ * platform's team access service (`assertTeamPrivate`, which throws to refuse).
+ * Any failure to establish that sight is a refusal, never an opening.
+ */
+export async function mayReadSession(
+  viewer: VisionViewer,
+  session: ScopedLike,
+  assertTeamPrivate: (teamId: string) => Promise<unknown>,
+): Promise<boolean> {
+  if (!maySeeSession(viewer, session)) return false;
+  if (viewer.isPlatformOwner || !session.teamId) return true;
+  try { await assertTeamPrivate(session.teamId); return true; } catch { return false; }
+}
+
+export async function readableSessions<T extends ScopedLike>(
+  viewer: VisionViewer, all: T[], assertTeamPrivate: (teamId: string) => Promise<unknown>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (const s of all) if (await mayReadSession(viewer, s, assertTeamPrivate)) out.push(s);
+  return out;
+}
+
+/**
  * Whether this viewer may operate Vision rather than merely read it.
  *
  * Operational controls — starting a session, attaching a source, changing the

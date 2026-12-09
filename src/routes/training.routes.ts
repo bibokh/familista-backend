@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/training.controller';
+import { trainingLiveSse } from '../realtime/match-sse';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import {
   requireAnyTeamPrivate,
@@ -9,6 +10,13 @@ import {
 } from '../middleware/team-scope.middleware';
 
 const router = Router();
+
+// The live telemetry stream authenticates itself (?token=, because EventSource
+// cannot set headers) and applies the training session's own read rule
+// (realtime/live-access.ts). Registered before `authenticate`, and under a
+// param name of its own so the `:id` gate below does not refuse it unsigned.
+router.get('/:trainingId/live', trainingLiveSse);
+
 router.use(authenticate);
 
 // The training week — the plan, the attendance, the per-player performance — is

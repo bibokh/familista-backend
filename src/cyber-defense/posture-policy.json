@@ -30,7 +30,13 @@
     "POST /creator/auth/logout": "Creator Studio (P2): ends the session the refresh cookie names (its family) and clears the cookies; an unknown token changes nothing.",
     "POST /creator/auth/verify-email": "Creator Studio (P2): claims a one-time, expiring address-confirmation link (stored as a hash); it can only mark that link\u2019s own account verified.",
     "POST /creator/auth/forgot-password": "Creator Studio (P2): always 202 whether or not the address has an account (no enumeration); sends a one-hour reset link through the EmailService only to an active account. Tighter auth rate limit per account.",
-    "POST /creator/auth/reset-password": "Creator Studio (P2): claims a one-time, one-hour reset link (hash) and sets a new password in one transaction; every session of that account ends. Tighter auth rate limit."
+    "POST /creator/auth/reset-password": "Creator Studio (P2): claims a one-time, one-hour reset link (hash) and sets a new password in one transaction; every session of that account ends. Tighter auth rate limit.",
+    "GET /training/:trainingId/live": "Live training stream (SSE). Not anonymous: the same handler family as GET /matches/:id/live (match-sse.ts) verifies a user JWT itself (header or ?token=), then the session's club and team through mayWatchTrainingLive before anything is sent; watchSession ends it when the session ends.",
+    "POST /live-video/mediamtx-auth": "The media server's authorization callback (MediaMTX authMethod: http). No user session by design: authenticated by MEDIAMTX_AUTH_KEY as HTTP Basic credentials, constant-time, closed (503) when the key is unset. It only answers allow or refuse; read needs a current playback grant for that exact session, publish a camera key bound to the path or the loopback test publisher.",
+    "GET /live-video/play/*": "Same-origin proxy to the media server's WHEP and LL-HLS endpoints. No session cookie or header (a <video> player and hls.js cannot carry one): every request carries a five-minute playback grant (its own token audience, issued by POST /live-video/playback after the live-session rule) that must name exactly this session; only WHEP and LL-HLS file names under the path contract are forwarded, to a fixed configured upstream.",
+    "POST /live-video/play/*": "Same-origin proxy to the media server's WHEP and LL-HLS endpoints. No session cookie or header (a <video> player and hls.js cannot carry one): every request carries a five-minute playback grant (its own token audience, issued by POST /live-video/playback after the live-session rule) that must name exactly this session; only WHEP and LL-HLS file names under the path contract are forwarded, to a fixed configured upstream.",
+    "PATCH /live-video/play/*": "Same-origin proxy to the media server's WHEP and LL-HLS endpoints. No session cookie or header (a <video> player and hls.js cannot carry one): every request carries a five-minute playback grant (its own token audience, issued by POST /live-video/playback after the live-session rule) that must name exactly this session; only WHEP and LL-HLS file names under the path contract are forwarded, to a fixed configured upstream.",
+    "DELETE /live-video/play/*": "Same-origin proxy to the media server's WHEP and LL-HLS endpoints. No session cookie or header (a <video> player and hls.js cannot carry one): every request carries a five-minute playback grant (its own token audience, issued by POST /live-video/playback after the live-session rule) that must name exactly this session; only WHEP and LL-HLS file names under the path contract are forwarded, to a fixed configured upstream."
   },
   "appLevelRoutes": {
     "GET /api/health": "Liveness probe for the load balancer; returns no data.",
@@ -60,7 +66,8 @@
     "src/security/outbound-url-guard.ts": "The guard itself (R1b): the only path for a URL a user supplied \u2014 public https addresses only, checked at the connection, no redirects, bounded time and size, no response body kept.",
     "src/services/vision-clip.adapter.ts": "Operator-configured endpoint (VISION_CLIP_WORKER_URL); users supply only ids, which are URL-encoded path segments.",
     "src/services/vision-inference.adapter.ts": "Operator-configured endpoint (VISION_WORKER_URL); users supply only ids, which are URL-encoded path segments.",
-    "src/workers/notification-dispatch.worker.ts": "WEBHOOK targets are user-supplied and go only through the outbound guard; EMAIL/SMS/PUSH use operator-configured provider URLs from the environment, with redirects not followed and no response body kept."
+    "src/workers/notification-dispatch.worker.ts": "WEBHOOK targets are user-supplied and go only through the outbound guard; EMAIL/SMS/PUSH use operator-configured provider URLs from the environment, with redirects not followed and no response body kept.",
+    "src/routes/live-video.routes.ts": "Fixed operator-configured hosts only: the live-video proxy and live-video.service feedsOf call the media server's private listeners (LIVE_VIDEO_WEBRTC_URL, LIVE_VIDEO_HLS_URL, LIVE_VIDEO_API_URL), never a URL from a request. The path is the parsed live-path contract, the file is WHEP or an LL-HLS name, and only shape-checked LL-HLS query parameters are forwarded."
   },
   "realtimeEndpoints": {
     "src/realtime/match-sse.ts": "Live match stream: verifySessionToken on open, watchSession while open; the stream is ended when the session ends.",
@@ -302,7 +309,7 @@
     },
     "familista-vision.routes :id": {
       "basis": "service-scoped",
-      "reason": "withSession loads the session and answers 404 unless maySeeSession (vision-platform/vision-access.ts): the platform owner, or a viewer whose club is the session's club.",
+      "reason": "withSession loads the session and answers 404 unless mayReadSession (vision-platform/vision-access.ts): the platform owner, or a viewer whose club is the session's club and, for a session filed against a team, who has private sight of that team (team-access.service). The media route then lists only the club's own video assets filed against the session.",
       "routes": [
         "GET /familista-vision/sessions/:id",
         "GET /familista-vision/sessions/:id/ball",
@@ -314,7 +321,8 @@
         "GET /familista-vision/sessions/:id/summary",
         "GET /familista-vision/sessions/:id/teams",
         "GET /familista-vision/sessions/:id/timeline",
-        "GET /familista-vision/sessions/:id/tracks"
+        "GET /familista-vision/sessions/:id/tracks",
+        "GET /familista-vision/sessions/:id/media"
       ]
     },
     "infrastructure.routes :id": {
@@ -977,6 +985,13 @@
       "routes": [
         "POST /system/product-design/billing/invoices/:invoiceId/void"
       ]
+    },
+    "training.routes :trainingId": {
+      "basis": "service-scoped",
+      "reason": "GET /training/:trainingId/live is mounted before router.use(authenticate) because EventSource cannot send headers; trainingLiveSse loads the session, refuses another club's and checks the team through mayWatchTrainingLive (live-access.ts) before opening the stream.",
+      "routes": [
+        "GET /training/:trainingId/live"
+      ]
     }
   },
   "ownerRooms": {
@@ -1208,7 +1223,8 @@
       "GET /familista-vision/sources",
       "GET /familista-vision/status",
       "POST /familista-vision/sessions",
-      "POST /familista-vision/sources"
+      "POST /familista-vision/sources",
+      "GET /familista-vision/sessions/:id/media"
     ],
     "home.routes": [
       "GET /home/dashboard"
@@ -1529,6 +1545,9 @@
       "GET /vision/cameras/:id/calibration",
       "GET /vision/matches/:id/frames",
       "GET /vision/sports"
+    ],
+    "live-video.routes": [
+      "POST /live-video/playback"
     ]
   },
   "rlsPilotTables": [

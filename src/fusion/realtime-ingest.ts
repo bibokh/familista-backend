@@ -11,13 +11,22 @@
 // subscriber cannot break ingest. Multiple subscribers are fanned out
 // in MatchChannel.publish() which already swallows per-subscriber errors.
 
-import { publish } from '../realtime/match-channel';
+import { publish, trainingTopic } from '../realtime/match-channel';
 import type { SensorPacketKind } from '@prisma/client';
 import { logger } from '../utils/logger';
 
 interface RealtimeContext {
   clubId:   string;
   matchId?: string | null;
+  /** A device session filed against a training session publishes on its topic. */
+  trainingSessionId?: string | null;
+}
+
+/** The channel topic a device session's telemetry goes to, or null when it is filed against neither. */
+function topicOf(ctx: RealtimeContext): string | null {
+  if (ctx.matchId) return ctx.matchId;
+  if (ctx.trainingSessionId) return trainingTopic(ctx.trainingSessionId);
+  return null;
 }
 
 /** Single packet → channel. */
@@ -30,11 +39,12 @@ export function emitSensorPacket(
     payload:    unknown;
   },
 ): void {
-  if (!ctx.matchId) return;       // sensor packets without a match: nothing to broadcast yet
+  const topic = topicOf(ctx);
+  if (!topic) return;             // filed against no match or training session: no live audience
   try {
     publish({
       kind:    'AI_INSIGHT',      // reuse the existing channel envelope kind for "out-of-band telemetry"
-      matchId: ctx.matchId,
+      matchId: topic,
       clubId:  ctx.clubId,
       payload: {
         what:       'SENSOR_PACKET',
@@ -55,13 +65,14 @@ export function emitSensorBatch(
   ctx: RealtimeContext,
   packets: Array<{ kind: SensorPacketKind; capturedAt: Date | string; payload: unknown }>,
 ): void {
-  if (!ctx.matchId || packets.length === 0) return;
+  const topic = topicOf(ctx);
+  if (!topic || packets.length === 0) return;
   try {
     const counts: Record<string, number> = {};
     for (const p of packets) counts[p.kind] = (counts[p.kind] ?? 0) + 1;
     publish({
       kind:    'AI_INSIGHT',
-      matchId: ctx.matchId,
+      matchId: topic,
       clubId:  ctx.clubId,
       payload: {
         what:       'SENSOR_BATCH',

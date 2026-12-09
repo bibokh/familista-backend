@@ -340,6 +340,8 @@ export interface NormaliseContext {
   clubId: string | null;
   teamId: string | null;
   matchId: string | null;
+  trainingSessionId?: string | null;
+  videoAssetId?: string | null;
   deviceId: string;
   processingTarget: string;
   importedAt: string;
@@ -370,6 +372,8 @@ export function normaliseSession(
     clubId: ctx.clubId,
     teamId: ctx.teamId,
     matchId: ctx.matchId,
+    trainingSessionId: ctx.trainingSessionId ?? null,
+    videoAssetId: ctx.videoAssetId ?? null,
     deviceId: ctx.deviceId,
     processingTarget: ctx.processingTarget,
     schema: artefact.schema,

@@ -43,6 +43,7 @@ import visionRoutes     from './vision.routes';
 // from `vision.routes` above, which is the Phase-G camera and frame-ingest API
 // and keeps its own prefix untouched.
 import familistaVisionRoutes from './familista-vision.routes';
+import liveVideoRoutes from './live-video.routes';
 import spatialRoutes    from './spatial.routes';
 import predictiveRoutes from './predictive.routes';
 // Phase I — Zero-trust security: audit chain + events + approvals
@@ -160,6 +161,7 @@ router.use('/ai-ops',      aiOpsRoutes);
 router.use('/device-infra', deviceInfraRoutes);
 router.use('/vision',      visionRoutes);
 router.use('/familista-vision', familistaVisionRoutes);
+router.use('/live-video', liveVideoRoutes);
 router.use('/spatial',     spatialRoutes);
 router.use('/predictive',  predictiveRoutes);
 router.use('/security',    securityRoutes);
