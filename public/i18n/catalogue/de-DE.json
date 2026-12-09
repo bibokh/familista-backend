@@ -2995,5 +2995,7 @@
   "Tracking coverage comes from recorded sessions": "Die Tracking-Abdeckung stammt aus aufgezeichneten Sitzungen",
   "Assigned to a team": "Einem Team zugeordnet",
   "Engine detections": "Engine-Erkennungen",
-  "Medium": "Mittel"
+  "Medium": "Mittel",
+  "Protected · managed by the Platform Owner": "Geschützt · verwaltet vom Plattforminhaber",
+  "Only the Platform Owner may change a club’s president": "Nur der Plattforminhaber kann den Präsidenten eines Vereins ändern"
 }

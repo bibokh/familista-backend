@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Sporingsdekning kommer fra opptatte økter",
   "Assigned to a team": "Tilordnet et lag",
   "Engine detections": "Motorens deteksjoner",
-  "Medium": "Middels"
+  "Medium": "Middels",
+  "Protected · managed by the Platform Owner": "Beskyttet · administreres av plattformeieren",
+  "Only the Platform Owner may change a club’s president": "Bare plattformeieren kan endre en klubbs president"
 }

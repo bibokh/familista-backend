@@ -2210,5 +2210,7 @@
   "Tracking coverage comes from recorded sessions": "Cakupan pelacakan berasal dari sesi terekam",
   "Assigned to a team": "Dikaitkan ke tim",
   "Engine detections": "Deteksi mesin",
-  "Medium": "Sedang"
+  "Medium": "Sedang",
+  "Protected · managed by the Platform Owner": "Dilindungi · dikelola oleh Pemilik Platform",
+  "Only the Platform Owner may change a club’s president": "Hanya Pemilik Platform yang dapat mengubah presiden klub"
 }

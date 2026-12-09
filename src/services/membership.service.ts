@@ -105,6 +105,9 @@ export async function grantMembership(
   actor: MembershipActor,
   dto: GrantMembershipDto,
 ): Promise<Membership> {
+  // Appointing a president is the Platform Owner's alone, whoever is named.
+  if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+
   // Sanity: the target user must exist
   const user = await prisma.user.findUnique({ where: { id: dto.userId }, select: { id: true, isActive: true } });
   if (!user) throw new NotFoundError('User');
@@ -192,29 +195,30 @@ export async function grantMembership(
  * a curl request goes through.
  */
 /**
- * Who may make somebody a president.
+ * Who may make somebody a president, or change one.
  *
- * One rule, one function, two callers: `createInvitation` when a president is
- * invited, and `changeRole` when an existing member is promoted into the role.
- * A president is appointed by a sitting president of the same club, or by
- * Familista under platform authority — never by a club administrator, because
- * CLUB_OWNER outranks CLUB_ADMIN and a role that can hand out authority above
- * its own is not a boundary.
+ * The presidency is the Platform Owner's to give and to take. CLUB_OWNER
+ * outranks every role a club can hand out, so a club account that could grant,
+ * demote, suspend, remove, reactivate or move one would be holding authority
+ * above its own — an administrator could crown themselves, and a president
+ * could crown a friend. Neither is a club decision. Familista appoints and
+ * replaces presidents from Owner Clubs; everybody else is refused here, on
+ * every door, because a screen is not what a curl request goes through.
  */
 export async function assertMayAppointPresident(actor: MembershipActor): Promise<void> {
-  const [platform, sitting] = await Promise.all([
-    resolvePlatformAuthority({ userId: actor.userId, role: actor.role }),
-    prisma.membership.findFirst({
-      where: {
-        userId: actor.userId, clubId: actor.clubId,
-        role: MembershipRole.CLUB_OWNER, isActive: true,
-      },
-      select: { id: true },
-    }),
-  ]);
-  if (!platform && !sitting) {
-    throw new ForbiddenError("Only the club's president, or Familista, may appoint a president");
-  }
+  if (await resolvePlatformAuthority({ userId: actor.userId, role: actor.role })) return;
+  throw new ForbiddenError("Only the Platform Owner may appoint or change a club's president");
+}
+
+/**
+ * The guard every mutation of an existing membership passes first: a
+ * president's membership is protected, whoever in the club asks.
+ */
+export async function assertMayAlterMembership(
+  actor: MembershipActor,
+  target: Pick<Membership, 'role'>,
+): Promise<void> {
+  if (target.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
 }
 
 export async function assertNotLastOwner(clubId: string, membershipId: string): Promise<void> {
@@ -276,6 +280,7 @@ export async function revokeMembership(
   reason?: string,
 ): Promise<void> {
   const existing = await getMembershipById(id, actor.clubId);
+  await assertMayAlterMembership(actor, existing);
   if (!existing.isActive) return;
   await assertNotLastOwner(actor.clubId, id);
   // Same reason as `changeRole`: what is being revoked is read before the row
@@ -337,6 +342,7 @@ export async function suspendMembership(
   reason?: string,
 ): Promise<Membership> {
   const existing = await getMembershipById(id, actor.clubId);
+  await assertMayAlterMembership(actor, existing);
   if (!existing.isActive) throw new BadRequestError('That membership is not active');
   await assertNotLastOwner(actor.clubId, id);
   const before = snapshot(existing);
@@ -380,6 +386,7 @@ export async function reactivateMembership(
   reason?: string,
 ): Promise<Membership> {
   const existing = await getMembershipById(id, actor.clubId);
+  await assertMayAlterMembership(actor, existing);
   if (existing.isActive) return existing;
 
   // Read before the write, not after it. Whether this was a suspension or a
@@ -433,6 +440,7 @@ export async function changeTeam(
   reason?: string,
 ): Promise<Membership> {
   const existing = await getMembershipById(id, actor.clubId);
+  await assertMayAlterMembership(actor, existing);
   if (teamId) {
     const team = await prisma.team.findUnique({ where: { id: teamId }, select: { clubId: true } });
     if (!team) throw new NotFoundError('Team');
@@ -481,15 +489,12 @@ export async function changeRole(
   // updated. The previous role is a fact about the past; copy it like one.
   const previousRole = existing.role;
 
-  // Promoting somebody to president is appointing a president, and the same
-  // rule applies here as at the invitation: only a sitting president of this
-  // club, or Familista, may do it. Without this, an administrator could hand
-  // themselves the role that outranks them by editing a membership — the
-  // invitation path would refuse it and this one would not, which is how two
-  // doors into the same room come to disagree.
-  if (dto.role === MembershipRole.CLUB_OWNER) {
-    await assertMayAppointPresident(actor);
-  }
+  // Promoting somebody to president, or moving a president to another role,
+  // changes the presidency — the Platform Owner's alone. Without this, an
+  // administrator could hand themselves the role that outranks them by editing
+  // a membership, or strip it from the person above them.
+  await assertMayAlterMembership(actor, existing);
+  if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
 
   // Demoting the last owner leaves the club ownerless just as surely as
   // removing them does.

@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Pokrivenost praćenja potiče iz snimljenih sesija",
   "Assigned to a team": "Dodeljeno timu",
   "Engine detections": "Detekcije mašine",
-  "Medium": "Srednje"
+  "Medium": "Srednje",
+  "Protected · managed by the Platform Owner": "Заштићено · управља власник платформе",
+  "Only the Platform Owner may change a club’s president": "Само власник платформе може да промени председника клуба"
 }

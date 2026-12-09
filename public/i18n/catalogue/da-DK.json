@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Sporingsdækning kommer fra optagede sessioner",
   "Assigned to a team": "Tildelt et hold",
   "Engine detections": "Motorens registreringer",
-  "Medium": "Middel"
+  "Medium": "Middel",
+  "Protected · managed by the Platform Owner": "Beskyttet · administreres af platformens ejer",
+  "Only the Platform Owner may change a club’s president": "Kun platformens ejer kan ændre en klubs formand"
 }

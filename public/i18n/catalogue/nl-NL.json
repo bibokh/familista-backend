@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Trackingdekking komt uit opgenomen sessies",
   "Assigned to a team": "Aan een team toegewezen",
   "Engine detections": "Detecties van de engine",
-  "Medium": "Gemiddeld"
+  "Medium": "Gemiddeld",
+  "Protected · managed by the Platform Owner": "Beschermd · beheerd door de platformeigenaar",
+  "Only the Platform Owner may change a club’s president": "Alleen de platformeigenaar kan de voorzitter van een club wijzigen"
 }

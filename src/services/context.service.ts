@@ -349,11 +349,12 @@ export async function getContext(userId: string) {
        * Offer CLUB_OWNER — the club's president — in the invite dialog.
        *
        * Narrower than `canManagePeople` on purpose, and mirrors the rule
-       * `createInvitation` enforces: a president is appointed by a sitting
-       * president or by Familista onboarding the club, never by an
-       * administrator, because the role outranks the person handing it out.
+       * `assertMayAppointPresident` enforces on every membership and
+       * invitation door: the presidency is the Platform Owner's to give and to
+       * change, never a club account's, because the role outranks everyone in
+       * the club who could hand it out.
        */
-      canAppointPresident: platformOwner || currentRoles.includes(MembershipRole.CLUB_OWNER),
+      canAppointPresident: platformOwner,
       /**
        * The transfer workspace: scouting, search, shortlists, comparison — the
        * football work of finding a player, which is a coach's job. Reading the

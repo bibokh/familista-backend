@@ -283,6 +283,8 @@ export async function resendInvitation(
 ): Promise<{ invitation: InvitationView; token: string; delivery: DeliveryOutcome }> {
   const existing = await prisma.clubInvitation.findUnique({ where: { id } });
   if (!existing || existing.clubId !== actor.clubId) throw new NotFoundError('Invitation');
+  // A president's invitation is the Platform Owner's to send again, as it was theirs to send.
+  if (existing.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
   if (effectiveStatus(existing) === 'ACCEPTED') throw new ConflictError('That invitation has already been accepted');
   if (existing.status === 'REVOKED') throw new ConflictError('That invitation was revoked');
   // Counted per invitation: repeatedly pressing "resend" is the shape of both
@@ -321,6 +323,8 @@ export async function resendInvitation(
 export async function revokeInvitation(actor: InviteActor, id: string, reason?: string): Promise<InvitationView> {
   const existing = await prisma.clubInvitation.findUnique({ where: { id } });
   if (!existing || existing.clubId !== actor.clubId) throw new NotFoundError('Invitation');
+  // Withdrawing a president's invitation changes who will lead the club: the Platform Owner's alone.
+  if (existing.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
   if (existing.status === 'ACCEPTED') throw new ConflictError('That invitation has already been accepted');
   if (existing.status === 'REVOKED') return view(existing);
 
@@ -455,8 +459,17 @@ export async function acceptInvitation(
   // one — a club-wide membership is a different, larger thing, and arriving at
   // it by way of a convenience would hand a U13 coach the first team.
   // `teamId: null` here happens only when the invitation named no team at all.
+  //
+  // A president's invitation is re-checked against the inviter's authority at
+  // the moment it is used, not at the moment it was sent: only the Platform
+  // Owner appoints a president, and an invitation does not outlive the
+  // authority that wrote it. Their account role travels with them so a
+  // platform role is recognised as it is on every other request.
+  const inviter = row.role === MembershipRole.CLUB_OWNER
+    ? await prisma.user.findUnique({ where: { id: row.invitedByUserId }, select: { role: true } })
+    : null;
   const grantActor = {
-    userId: row.invitedByUserId, clubId: row.clubId,
+    userId: row.invitedByUserId, clubId: row.clubId, role: inviter?.role,
     ipAddress: actor.ipAddress, userAgent: actor.userAgent,
   };
   const teamIds = allTeamIds(row);

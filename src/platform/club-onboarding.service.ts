@@ -430,7 +430,7 @@ export async function createClubWithPresidentInvite(
   let created: Awaited<ReturnType<typeof invites.createInvitation>>;
   try {
     created = await invites.createInvitation(
-      { userId: actor.userId, clubId, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
+      { userId: actor.userId, clubId, role: actor.role ?? undefined, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
       {
         email,
         role: MembershipRole.CLUB_OWNER,
@@ -529,7 +529,7 @@ export async function resendPresidentInvite(
   // already guarantees that, which is why this calls it rather than updating
   // the row itself.
   const out = await invites.resendInvitation(
-    { userId: actor.userId, clubId, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
+    { userId: actor.userId, clubId, role: actor.role ?? undefined, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
     pending.id,
   );
 
@@ -567,7 +567,7 @@ export async function revokePresidentInvite(
   if (!pending) throw new NotFoundError('Pending president invitation');
 
   await invites.revokeInvitation(
-    { userId: actor.userId, clubId, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
+    { userId: actor.userId, clubId, role: actor.role ?? undefined, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
     pending.id,
     reason,
   );
@@ -627,14 +627,14 @@ export async function replacePresidentInvite(
   }
   if (outstanding) {
     await invites.revokeInvitation(
-      { userId: actor.userId, clubId, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
+      { userId: actor.userId, clubId, role: actor.role ?? undefined, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
       outstanding.id,
       reason ?? 'Replaced by a different president candidate',
     );
   }
 
   const created = await invites.createInvitation(
-    { userId: actor.userId, clubId, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
+    { userId: actor.userId, clubId, role: actor.role ?? undefined, ipAddress: actor.ipAddress, userAgent: actor.userAgent },
     {
       email,
       role: MembershipRole.CLUB_OWNER,

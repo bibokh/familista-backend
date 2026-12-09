@@ -278,13 +278,14 @@ describe('account identity and club role are separate', () => {
     expect(ctx.availableClubs.map((c: Row) => c.id)).not.toContain(CLUB_B);
   });
 
-  test('the platform owner may administer a club, and only the president may appoint one', async () => {
+  test('the platform owner may administer a club, and only the platform owner may appoint a president', async () => {
     const owner: any = await getContext(OWNER);
     expect(owner.effectiveAccess.canManagePeople).toBe(true);
     expect(owner.effectiveAccess.canAppointPresident).toBe(true);
 
+    // A sitting president runs the club; the presidency itself is Familista's.
     const president: any = await getContext(PRESIDENT);
-    expect(president.effectiveAccess.canAppointPresident).toBe(true);
+    expect(president.effectiveAccess.canAppointPresident).toBe(false);
 
     const admin: any = await getContext(ADMIN);
     expect(admin.effectiveAccess.canManagePeople).toBe(true);
@@ -346,9 +347,9 @@ describe('a president is appointed, never assumed', () => {
       .rejects.toThrow(/president/i);
   });
 
-  test('a sitting president of the same club may', async () => {
+  test('nor may a sitting president of the same club', async () => {
     await expect(assertMayAppointPresident({ userId: PRESIDENT, clubId: CLUB_A, role: UserRole.CLUB_ADMIN }))
-      .resolves.toBeUndefined();
+      .rejects.toThrow(/Platform Owner/);
   });
 
   test('platform authority may, for a club it holds no membership in', async () => {

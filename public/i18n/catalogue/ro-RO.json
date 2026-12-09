@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Acoperirea urmăririi provine din sesiunile înregistrate",
   "Assigned to a team": "Atribuit unei echipe",
   "Engine detections": "Detecțiile motorului",
-  "Medium": "Mediu"
+  "Medium": "Mediu",
+  "Protected · managed by the Platform Owner": "Protejat · gestionat de proprietarul platformei",
+  "Only the Platform Owner may change a club’s president": "Doar proprietarul platformei poate schimba președintele unui club"
 }

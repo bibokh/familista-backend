@@ -2213,5 +2213,7 @@
   "Tracking coverage comes from recorded sessions": "Seurannan kattavuus tulee tallennetuista sessioista",
   "Assigned to a team": "Liitetty joukkueeseen",
   "Engine detections": "Moottorin havainnot",
-  "Medium": "Keskitaso"
+  "Medium": "Keskitaso",
+  "Protected · managed by the Platform Owner": "Suojattu · alustan omistajan hallinnoima",
+  "Only the Platform Owner may change a club’s president": "Vain alustan omistaja voi vaihtaa seuran puheenjohtajan"
 }
