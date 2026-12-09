@@ -91,7 +91,8 @@
   /** POST /live-video/playback → the descriptor (available, reason, feeds, token). */
   function playback(kind, id) { return api().post('/live-video/playback', { kind: kind, id: id }).then(body); }
   /** The request the live client uses: resolves to `data`, rejects with `.status`. */
-  function liveRequest(path, payload) { return api().post(path, payload).then(body); }
+  // The live client names its endpoints in full (/api/v1/live-video/…); the API wrapper adds the base itself.
+  function liveRequest(path, payload) { return api().post(String(path).replace(/^\/api\/v1(?=\/)/, ''), payload).then(body); }
 
   // ── indexes over one session ────────────────────────────────────────────────
 

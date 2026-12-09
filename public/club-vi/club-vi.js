@@ -378,10 +378,12 @@
     if (force || !VI.playing || now - VI.last3d > 160) { VI.last3d = now; paint3D(); }
   }
   function paintTime() {
-    var n = $('[data-cvi-slot="now"]'); if (n) n.textContent = VI.ix ? clock(VI.t - VI.ix.t0) : '—';
+    var ix = VI.mode === 'recorded' ? VI.ix : null;
+    var n = $('[data-cvi-slot="now"]'); if (n) n.textContent = ix ? clock(VI.t - ix.t0) : '—';
     var sc = $('[data-cvi-scrub]');
-    if (sc && VI.ix && VI.ix.duration > 0 && doc.activeElement !== sc) sc.value = String(Math.round((VI.t - VI.ix.t0) / VI.ix.duration * 1000));
-    if (sc && VI.ix) sc.setAttribute('aria-valuetext', clock(VI.t - VI.ix.t0) + ' / ' + clock(VI.ix.duration));
+    if (sc && !ix) { sc.value = '0'; sc.removeAttribute('aria-valuetext'); }
+    if (sc && ix && ix.duration > 0 && doc.activeElement !== sc) sc.value = String(Math.round((VI.t - VI.ix.t0) / VI.ix.duration * 1000));
+    if (sc && ix) sc.setAttribute('aria-valuetext', clock(VI.t - ix.t0) + ' / ' + clock(ix.duration));
   }
 
   function paintSources() {
@@ -505,7 +507,9 @@
     var rows = VI.ix && VI.frame != null ? (VI.ix.byFrame[VI.frame] || { tracks: [] }).tracks : [];
     var placed = rows.filter(function (t) { return t.pitchXM !== null; }).length;
     slot('3dmeta', VI.s && VI.mode === 'recorded' ? '<span class="cvi-count" title="Players placed on the pitch in this frame"><b data-no-i18n>' + esc(num(placed)) + '</b> <span>placed</span></span>' : '');
-    if (why || !VI.s || VI.stage || VI.stageErr) { if (VI.stage) paint3D(); return; }
+    // Live: the pitch is drawn with nobody on it — recorded positions are never shown beside live video.
+    var canMount = VI.mode === 'live' || (VI.s && !why);
+    if (!canMount || VI.stage || VI.stageErr) { if (VI.stage) paint3D(); return; }
     var tok = ++VI.stageToken;
     host.innerHTML = '<div class="cvi-skel cvi-skel--block" aria-hidden="true"></div>';
     var go = function (ok) {
@@ -513,7 +517,7 @@
       host.innerHTML = '';
       var css = root.getComputedStyle(host);
       var api = ok && root.FamTactical3D ? root.FamTactical3D.mount(host, {
-        board: boardNow() || { players: [] }, view: 'broadcast',
+        board: (VI.mode === 'live' ? null : boardNow()) || { players: [] }, view: 'broadcast',
         colors: { home: css.getPropertyValue('--cvi-a').trim() || '#38bdf8', away: css.getPropertyValue('--cvi-b').trim() || '#f472b6', accent: css.getPropertyValue('--cvi-sel').trim() || '#a78bfa' },
         labels: { home: 'Team A', away: 'Team B', other: 'No team or official' },
         provenance: 'Tracking data · calibrated positions',
@@ -526,7 +530,7 @@
   }
   function paint3D() {
     if (!VI.stage || VI.stage.isDisposed()) return;
-    var b = boardNow(); if (!b) return;
+    var b = VI.mode === 'live' ? { players: [] } : boardNow(); if (!b) return;
     VI.stage.setBoard(b, { animate: false });
     var i = -1; b.players.forEach(function (p, k) { if (p.num === VI.selected) i = k; });
     VI.stage.select(i);
@@ -672,7 +676,7 @@
 
   // ── timeline ────────────────────────────────────────────────────────────────
   function paintTimeline() {
-    var dur = $('[data-cvi-slot="dur"]'); if (dur) dur.textContent = VI.ix ? clock(VI.ix.duration) : '—';
+    var dur = $('[data-cvi-slot="dur"]'); if (dur) dur.textContent = VI.ix && VI.mode === 'recorded' ? clock(VI.ix.duration) : '—';
     var rec = $('[data-cvi-cmd="record"]'); attr(rec, 'title', VI.mode === 'live' ? 'Recording is not enabled on this deployment' : 'Recording applies to live sessions');
     if (!VI.ix || VI.mode !== 'recorded') { slot('marks', ''); slot('legend', VI.mode === 'live' ? '<span>Live video has no replay buffer on this deployment.</span>' : ''); paintTime(); return; }
     var d = VI.ix.duration || 1, types = {};

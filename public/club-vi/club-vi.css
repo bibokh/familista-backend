@@ -152,8 +152,9 @@
 .cvi-stage.is-loading::after{ content:""; position:absolute; inset:12px; border-radius:12px; background:linear-gradient(90deg, rgba(255,255,255,.03), rgba(255,255,255,.07), rgba(255,255,255,.03)); background-size:200% 100%; animation:cviShimmer 1.4s linear infinite; }
 
 /* ── 3D pitch ───────────────────────────────────────────────────────────── */
-.cvi-3d{ position:relative; flex:1 1 auto; min-height:0; }
-.cvi-3d-msg{ position:absolute; inset:46px 12px 12px; display:grid; place-items:center; }
+.cvi-3d{ position:relative; flex:1 1 auto; min-height:0; isolation:isolate; }
+.cvi-3d-msg{ position:absolute; inset:46px 12px 12px; display:grid; place-items:center; pointer-events:none; }
+.cvi-3d-msg .cvi-empty{ max-width:340px; background:rgba(8,12,26,.9); pointer-events:auto; }
 .cvi-p--pitch .cvi-pb{ position:relative; }
 
 /* ── right: AI Tactical Brain, health, session ──────────────────────────── */

@@ -115,6 +115,12 @@ describe('labels that keep the workspace honest', () => {
     expect(UI).toContain("provenance: 'Tracking data · calibrated positions'");
   });
 
+  it('live video is never paired with recorded positions or a recorded clock', () => {
+    expect(UI).toContain("var b = VI.mode === 'live' ? { players: [] } : boardNow();");
+    expect(UI).toContain("board: (VI.mode === 'live' ? null : boardNow()) || { players: [] }");
+    expect(UI).toContain("var ix = VI.mode === 'recorded' ? VI.ix : null;");
+  });
+
   it('what the engine cannot answer is said, not filled', () => {
     for (const k of ['playerRatings', 'mentalAttributes', 'tacticalRecommendations', 'physicalMetrics']) expect(UI).toContain(`${k}: [`);
     expect(UI).toContain('Recording is not enabled on this deployment');
@@ -149,6 +155,15 @@ describe('the workspace on the platform', () => {
   it('reuses Familista Vision’s own rules through FamVisionKit instead of copying them', () => {
     expect(VISION).toMatch(/window\.FamVisionKit = Object\.freeze\(\{\s*board: vx3dBoard, trackIndex: trackIndex, heatGrid: heatGrid/);
     expect(DATA).not.toMatch(/function trackIndex|function heatGrid|HEAT_CX\s*=/);
+  });
+
+  it('hands the live client’s full endpoint paths to the API wrapper without a second /api/v1', async () => {
+    const seen: string[] = [];
+    const ctxWindow: any = { FamVisionKit: KIT, FamilistaAPI: { post: (p: string) => { seen.push(p); return Promise.resolve({ data: { ok: true } }); } } };
+    vm.runInNewContext(DATA, { window: ctxWindow, globalThis: ctxWindow });
+    await ctxWindow.FamClubVIData.liveRequest('/api/v1/live-video/playback', { kind: 'match', id: 'm1' });
+    await ctxWindow.FamClubVIData.liveRequest('/live-video/playback', { kind: 'match', id: 'm1' });
+    expect(seen).toEqual(['/live-video/playback', '/live-video/playback']);
   });
 
   it('reaches only club endpoints — nothing under the Owner or admin surfaces', () => {
