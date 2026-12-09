@@ -117,6 +117,13 @@ const db: Row = {
   videoTranscodeJob: table(() => state.jobs, 'job', { retryCount: 0 }),
   team: table(() => state.teams, 'team'),
   club: table(() => state.clubs, 'club'),
+  // A team's video takes the team gate (team-access.service): the coach these tests act as holds both
+  // of the club's teams, so the gate opens for them and these tests stay about what the fabric publishes.
+  platformAdmin: { findUnique: async () => null },
+  membership: {
+    findMany: async ({ where }: Row) => (where.userId === ACTOR && where.clubId === CLUB
+      ? [{ teamId: SENIOR_TEAM, role: 'HEAD_COACH' }, { teamId: ACADEMY_TEAM, role: 'HEAD_COACH' }] : []),
+  },
   platformAuditEvent: { create: async ({ data }: Row) => data },
   auditEvent: { create: async ({ data }: Row) => data },
   visionAuditLog: { create: async ({ data }: Row) => { state.audit.push(data); return data; } },
