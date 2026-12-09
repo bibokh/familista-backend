@@ -20,7 +20,7 @@
   'use strict';
   var doc = root.document;
   var D = function () { return root.FamClubVIData; };
-  var STORE = 'fam.cvi.panels', PREFS = 'fam.cvi.prefs';
+  var STORE = 'fam.cvi.panels.v2', PREFS = 'fam.cvi.prefs';
 
   var VI = {
     root: null, bound: false, mode: 'recorded',
@@ -28,7 +28,7 @@
     frame: null, t: 0, playing: false, speed: 1, lastTs: 0, raf: 0, last3d: 0,
     selected: null, team: null,
     layers: { players: true, labels: true, ball: true, trails: false, draw: true, only: false },
-    tool: 'select', drawings: [], draft: null,
+    tool: 'select', drawings: [], redo: [], draft: null, filter: null, view: 'broadcast', folded: false, ro: null, roTimer: 0,
     zoom: { s: 1, x: 0, y: 0 }, pointers: {}, pinch: null, pan: null,
     media: null, asset: null, synced: false, hls: null, videoErr: null,
     stage: null, stageToken: 0, stageErr: null,
@@ -71,44 +71,56 @@
     pen: 'M4 16l1-4 8.5-8.5a1.4 1.4 0 012 2L7 14l-3 2z',
     select: 'M5 3l10 6-4.5 1.2L8.8 15z', arrow: 'M4 16L15 5M9 5h6v6', line: 'M4 16L16 4', zone: 'M4 5h12v10H4z',
     free: 'M3 13c2-5 4 1 6-3s3-5 5-3 2 4 3 3', spot: 'M10 4a6 6 0 100 12 6 6 0 000-12zM10 8a2 2 0 100 4 2 2 0 000-4z',
-    undo: 'M7 6L3 10l4 4M3 10h9a5 5 0 010 10h-2', clear: 'M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10',
+    undo: 'M7 6L3 10l4 4M3 10h9a4 4 0 010 8h-2', redo: 'M13 6l4 4-4 4M17 10H8a4 4 0 000 8h2', clear: 'M5 6h10M8 6V4h4v2M6.5 6l.7 10h5.6l.7-10',
     max: 'M4 8V4h4M16 8V4h-4M4 12v4h4M16 12v4h-4', min: 'M8 4v4H4M12 4v4h4M8 16v-4H4M12 16v-4h4',
-    full: 'M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4M7 7h6v6H7z', play: 'M6 4l10 6-10 6z', pause: 'M6 4h3v12H6zM11 4h3v12h-3z',
-    prev: 'M14 5l-6 5 6 5M6 5v10', next: 'M6 5l6 5-6 5M14 5v10', back5: 'M10 5a5 5 0 11-4.6 3M5 3v4h4', rec: 'M10 5a5 5 0 100 10 5 5 0 000-10z',
+    full: 'M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4', play: 'M6 4l10 6-10 6z', pause: 'M6 4h3v12H6zM11 4h3v12h-3z',
+    prev: 'M14 5l-6 5 6 5M6 5v10', next: 'M6 5l6 5-6 5M14 5v10', rec: 'M10 5a5 5 0 100 10 5 5 0 000-10z',
     brain: 'M7 4a3 3 0 00-3 3v.5A2.5 2.5 0 003 12a2.5 2.5 0 002.5 3H7a2 2 0 002-2V6a2 2 0 00-2-2zM13 4a3 3 0 013 3v.5a2.5 2.5 0 011 4.5 2.5 2.5 0 01-2.5 3H13a2 2 0 01-2-2V6a2 2 0 012-2z',
     pulse: 'M3 10h3l2-5 4 10 2-5h3', info: 'M10 3a7 7 0 100 14 7 7 0 000-14zM10 9v4M10 6.5v.01', pitch: 'M3 5h14v10H3zM10 5v10M10 8.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6z',
     chart: 'M4 16V9M8 16V5M12 16v-6M16 16V7', zin: 'M9 4a5 5 0 100 10A5 5 0 009 4zM16 16l-3.5-3.5M9 7v4M7 9h4', zout: 'M9 4a5 5 0 100 10A5 5 0 009 4zM16 16l-3.5-3.5M7 9h4', reset: 'M4 10a6 6 0 1010.2-4.2M14 3v3h-3',
+    live: 'M7 7a4.2 4.2 0 000 6M13 7a4.2 4.2 0 010 6M4.5 4.5a7.8 7.8 0 000 11M15.5 4.5a7.8 7.8 0 010 11M10 9.2a.8.8 0 100 1.6.8.8 0 000-1.6z',
+    user: 'M10 4a3 3 0 100 6 3 3 0 000-6zM4.5 16.5a5.5 5.5 0 0111 0', ball: 'M10 3a7 7 0 100 14 7 7 0 000-14zM10 7.2l2.7 2-1 3.2H8.3l-1-3.2z',
+    tag: 'M4 4h6.5l5.5 5.5-6.5 6.5L4 10.5zM7.5 7.5v.01', path: 'M4 15c3 0 3-4 6-4s3-5 6-6', target: 'M10 3a7 7 0 100 14 7 7 0 000-14zM10 7a3 3 0 100 6 3 3 0 000-6z',
+    vol: 'M4 8h3l4-3v10l-4-3H4zM14 7.5a3.5 3.5 0 010 5', mute: 'M4 8h3l4-3v10l-4-3H4zM14 8l4 4M18 8l-4 4',
+    cube: 'M10 3l6 3.5v7L10 17l-6-3.5v-7zM10 10l6-3.5M10 10v7M10 10L4 6.5', tactical: 'M3 15l3-10h8l3 10zM10 5v10', top: 'M4 4h12v12H4zM4 10h12M10 4v12',
+    goal: 'M5 15V6h10v9M3 15h14M7.5 6v9M12.5 6v9', heat: 'M10 3c3 3 4 5 4 7.5a4 4 0 01-8 0C6 8 8 7 8 5c1.2.8 2 1.6 2 3', gauge: 'M3.5 13a6.5 6.5 0 1113 0M10 13l3-4',
+    team: 'M7 5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM2.5 15.5a4.5 4.5 0 019 0M13.5 6a2 2 0 110 4M13 12.5a4 4 0 014.5 3', tl: 'M3 10h14M6 7v6M11 6v8M15 8v4',
   };
   function ic(k) { return '<svg class="cvi-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + IC[k] + '"/></svg>'; }
 
   // ── the shell ───────────────────────────────────────────────────────────────
+  // Every region of the approved layout is its own glass panel: it moves, sizes and expands on its own.
+  var PANELS = 'sources layers tools video pitch stats player heat cover timeline brain stream session'.split(' ');
   function panel(id, icon, title, body, o) {
     o = o || {};
     return '<section class="cvi-p cvi-p--' + id + '" data-cvi-panel="' + id + '" aria-labelledby="cvi-h-' + id + '">'
       + '<header class="cvi-ph" data-cvi-drag="1"><span class="cvi-ph-ic">' + ic(icon) + '</span><h2 id="cvi-h-' + id + '">' + title + '</h2>'
       + (o.extra || '')
-      + (o.full ? '<button class="cvi-ib" type="button" data-cvi-full="' + id + '" aria-label="Fullscreen" title="Fullscreen">' + ic('full') + '</button>' : '')
       + '<button class="cvi-ib" type="button" data-cvi-max="' + id + '" aria-label="Expand panel" title="Expand panel" aria-pressed="false">' + ic('max') + '</button>'
       + '</header><div class="cvi-pb' + (o.flush ? ' cvi-pb--flush' : '') + '"' + (o.scroll ? ' data-cvi-scroll tabindex="0"' : '') + '>' + body + '</div></section>';
   }
 
   function toolBtn(k, label, key) {
-    return '<button class="cvi-tool" type="button" data-cvi-tool="' + k + '" aria-pressed="false" title="' + label + ' (' + key + ')"><span class="cvi-tool-ic">' + ic(k) + '</span><span class="cvi-tool-l">' + label + '</span></button>';
+    return '<button class="cvi-tool" type="button" data-cvi-tool="' + k + '" aria-pressed="false" aria-label="' + label + '" title="' + label + ' (' + key + ')">' + ic(k) + '</button>';
   }
-  function layerBtn(k, label) {
-    return '<label class="cvi-layer"><input type="checkbox" data-cvi-layer="' + k + '"><span class="cvi-sw" aria-hidden="true"></span><span>' + label + '</span></label>';
+  function layerBtn(k, icon, label) {
+    return '<label class="cvi-layer"><span class="cvi-layer-ic">' + ic(icon) + '</span><span class="cvi-layer-l">' + label + '</span><input type="checkbox" data-cvi-layer="' + k + '"><span class="cvi-sw" aria-hidden="true"></span></label>';
   }
+  // The camera presets are the shared stage's own (t3d-seg / t3d-btn, the labels Squad's dock uses), stood on end.
+  function viewBtn(k, icon, label) { return '<button class="t3d-btn" type="button" data-cvi-view="' + k + '" aria-pressed="false" aria-label="' + label + '" title="' + label + '">' + ic(icon) + '</button>'; }
 
   function html() {
-    var left = '<div class="cvi-sec"><h3>Camera sources</h3><div data-cvi-slot="sources">' + skel(3) + '</div></div>'
-      + '<div class="cvi-sec"><h3>Tracking layers</h3><div class="cvi-layers" data-cvi-slot="layers">'
-      + layerBtn('players', 'Players') + layerBtn('labels', 'Track labels') + layerBtn('ball', 'Ball') + layerBtn('trails', 'Trails')
-      + layerBtn('only', 'Selected player only') + layerBtn('draw', 'Drawings') + '</div></div>'
-      + '<div class="cvi-sec"><h3>Drawing tools</h3><div class="cvi-tools" role="toolbar" aria-label="Drawing tools">'
+    var sources = '<div data-cvi-slot="sources">' + skel(3) + '</div>';
+    var layers = '<div class="cvi-layers" data-cvi-slot="layers">'
+      + layerBtn('players', 'user', 'Players') + layerBtn('ball', 'ball', 'Ball') + layerBtn('labels', 'tag', 'Track labels') + layerBtn('trails', 'path', 'Trails')
+      + layerBtn('only', 'target', 'Selected player only') + layerBtn('draw', 'pen', 'Drawings') + '</div>';
+    var tools = '<div class="cvi-tools" role="toolbar" aria-label="Drawing tools">'
       + toolBtn('select', 'Select', 'V') + toolBtn('arrow', 'Arrow', 'A') + toolBtn('line', 'Line', 'L') + toolBtn('zone', 'Zone', 'Z') + toolBtn('free', 'Freehand', 'F') + toolBtn('spot', 'Spotlight', 'S')
-      + '</div><div class="cvi-tools-row"><button class="cvi-btn" type="button" data-cvi-cmd="undo">' + ic('undo') + '<span>Undo</span></button>'
-      + '<button class="cvi-btn" type="button" data-cvi-cmd="clear">' + ic('clear') + '<span>Clear</span></button></div>'
-      + '<p class="cvi-note">Drawings stay in this tab and are not saved.</p></div>';
+      + '</div><div class="cvi-tools-row">'
+      + '<button class="cvi-ib cvi-ib--box" type="button" data-cvi-cmd="undo" aria-label="Undo" title="Undo (Ctrl+Z)">' + ic('undo') + '</button>'
+      + '<button class="cvi-ib cvi-ib--box" type="button" data-cvi-cmd="redo" aria-label="Redo" title="Redo (Ctrl+Y)">' + ic('redo') + '</button>'
+      + '<button class="cvi-ib cvi-ib--box" type="button" data-cvi-cmd="clear" aria-label="Clear" title="Clear">' + ic('clear') + '</button></div>'
+      + '<p class="cvi-note">Drawings stay in this tab and are not saved.</p>';
 
     var video = '<div class="cvi-stage" data-cvi-stage tabindex="0" aria-label="Video. Plus and minus zoom, arrow keys pan when zoomed.">'
       + '<div class="cvi-zoom" data-cvi-zoom>'
@@ -118,55 +130,66 @@
       + '</div>'
       + '<div class="cvi-vtags" data-cvi-slot="vtags"></div>'
       + '<div class="cvi-vmsg" data-cvi-slot="vmsg" hidden></div>'
-      + '<div class="cvi-zctl" role="group" aria-label="Zoom"><button class="cvi-ib" type="button" data-cvi-zoom-by="-1" aria-label="Zoom out">' + ic('zout') + '</button>'
+      + '<div class="cvi-vbar" role="group" aria-label="Video controls">'
+      + '<button class="cvi-ib" type="button" data-cvi-cmd="vplay" aria-label="Play">' + ic('play') + '</button>'
+      + '<button class="cvi-ib" type="button" data-cvi-cmd="mute" aria-label="Mute" aria-pressed="true">' + ic('mute') + '</button>'
+      + '<span class="cvi-vbar-sp"></span><span class="cvi-vres" data-cvi-slot="vres" data-no-i18n></span>'
+      + '<span class="cvi-zctl" role="group" aria-label="Zoom"><button class="cvi-ib" type="button" data-cvi-zoom-by="-1" aria-label="Zoom out">' + ic('zout') + '</button>'
       + '<span class="cvi-zv" data-cvi-slot="zoom" data-no-i18n>100%</span><button class="cvi-ib" type="button" data-cvi-zoom-by="1" aria-label="Zoom in">' + ic('zin') + '</button>'
-      + '<button class="cvi-ib" type="button" data-cvi-zoom-by="0" aria-label="Reset zoom">' + ic('reset') + '</button></div>'
-      + '</div>';
+      + '<button class="cvi-ib" type="button" data-cvi-zoom-by="0" aria-label="Reset zoom">' + ic('reset') + '</button></span>'
+      + '<button class="cvi-ib" type="button" data-cvi-full="video" aria-label="Fullscreen" title="Fullscreen">' + ic('full') + '</button>'
+      + '</div></div>';
 
-    var right = '<div class="cvi-brain"><div class="cvi-brain-h"><span class="cvi-brain-ai">' + ic('brain') + '</span><div><b>AI Tactical Brain</b><i>Findings from the engine’s evidence</i></div></div>'
-      + '<div data-cvi-slot="brain">' + skel(4) + '</div></div>'
-      + '<div class="cvi-sec"><h3>' + ic('pulse') + '<span>Stream health</span></h3><div data-cvi-slot="health">' + skel(3) + '</div></div>'
-      + '<div class="cvi-sec"><h3>' + ic('info') + '<span>Session</span></h3><div data-cvi-slot="session">' + skel(3) + '</div></div>';
+    var pitch = '<div class="cvi-3d" data-cvi-3d></div><div class="cvi-3d-msg" data-cvi-slot="3dmsg" hidden></div>'
+      + '<div class="t3d-seg cvi-3dbar" role="group" aria-label="Camera">'
+      + viewBtn('broadcast', 'cube', 'Broadcast') + viewBtn('tactical', 'tactical', 'Tactical') + viewBtn('top', 'top', 'Top view') + viewBtn('behind', 'goal', 'Behind goal')
+      + '<button class="t3d-btn" type="button" data-cvi-view="reset" aria-label="Reset view" title="Reset view">' + ic('reset') + '</button>'
+      + '<button class="t3d-btn" type="button" data-cvi-full="pitch" aria-label="Fullscreen" title="Fullscreen">' + ic('full') + '</button></div>';
 
-    var lower = '<div class="cvi-tabs" role="tablist" aria-label="Analytics">'
-      + '<button class="cvi-tab" role="tab" type="button" id="cvi-tab-metrics" aria-controls="cvi-tp-metrics" data-cvi-tab="metrics" aria-selected="true">Player metrics</button>'
-      + '<button class="cvi-tab" role="tab" type="button" id="cvi-tab-heat" aria-controls="cvi-tp-heat" data-cvi-tab="heat" aria-selected="false" tabindex="-1">Heatmap</button>'
-      + '<button class="cvi-tab" role="tab" type="button" id="cvi-tab-teams" aria-controls="cvi-tp-teams" data-cvi-tab="teams" aria-selected="false" tabindex="-1">Team analytics</button>'
-      + '</div>'
-      + '<div class="cvi-tp" role="tabpanel" id="cvi-tp-metrics" aria-labelledby="cvi-tab-metrics" tabindex="0" data-cvi-slot="metrics" data-cvi-scroll></div>'
-      + '<div class="cvi-tp" role="tabpanel" id="cvi-tp-heat" aria-labelledby="cvi-tab-heat" tabindex="0" data-cvi-slot="heat" hidden></div>'
-      + '<div class="cvi-tp" role="tabpanel" id="cvi-tp-teams" aria-labelledby="cvi-tab-teams" tabindex="0" data-cvi-slot="teams" data-cvi-scroll hidden></div>';
+    var brain = '<p class="cvi-brain-sub">Findings from the engine’s evidence</p><div data-cvi-slot="brain">' + skel(4) + '</div>';
+    var session = '<div data-cvi-slot="session">' + skel(3) + '</div>'
+      + '<div class="cvi-recrow"><button class="cvi-btn cvi-rec" type="button" data-cvi-cmd="record" aria-disabled="true" title="Recording is not enabled on this deployment">' + ic('rec') + '<span>Start recording</span></button></div>';
 
-    var timeline = '<div class="cvi-tl">'
+    var timeline = '<div class="cvi-tl-track"><div class="cvi-tl-marks" data-cvi-slot="marks"></div>'
+      + '<span class="cvi-tl-bubble" data-cvi-slot="bubble" data-no-i18n hidden></span>'
+      + '<input class="cvi-scrub" type="range" min="0" max="1000" step="1" value="0" data-cvi-scrub aria-label="Timeline position">'
+      + '<div class="cvi-tl-scale" data-cvi-slot="scale" aria-hidden="true"></div></div>'
+      + '<div class="cvi-tl">'
+      + '<div class="cvi-tl-time" data-no-i18n><b data-cvi-slot="now">—</b><span> / </span><span data-cvi-slot="dur">—</span></div>'
       + '<div class="cvi-tl-ctl" role="group" aria-label="Playback">'
       + '<button class="cvi-ib" type="button" data-cvi-cmd="prev" aria-label="Previous frame" title="Previous frame (,)">' + ic('prev') + '</button>'
+      + '<button class="cvi-skip" type="button" data-cvi-cmd="back10" title="Back 10 seconds"><span data-no-i18n>−10s</span></button>'
       + '<button class="cvi-play" type="button" data-cvi-cmd="play" aria-label="Play" title="Play or pause (Space)">' + ic('play') + '</button>'
+      + '<button class="cvi-skip" type="button" data-cvi-cmd="fwd10" title="Forward 10 seconds"><span data-no-i18n>+10s</span></button>'
       + '<button class="cvi-ib" type="button" data-cvi-cmd="next" aria-label="Next frame" title="Next frame (.)">' + ic('next') + '</button>'
-      + '<button class="cvi-ib" type="button" data-cvi-cmd="replay" aria-label="Replay the last 5 seconds" title="Replay the last 5 seconds">' + ic('back5') + '</button>'
-      + '<label class="cvi-speed"><span class="fam-sr-only">Speed</span><select data-cvi-speed aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>'
       + '</div>'
-      + '<div class="cvi-tl-track"><div class="cvi-tl-marks" data-cvi-slot="marks"></div>'
-      + '<input class="cvi-scrub" type="range" min="0" max="1000" step="1" value="0" data-cvi-scrub aria-label="Timeline position"></div>'
-      + '<div class="cvi-tl-time" data-no-i18n><b data-cvi-slot="now">—</b><span> / </span><span data-cvi-slot="dur">—</span></div>'
-      + '<button class="cvi-btn cvi-rec" type="button" data-cvi-cmd="record" aria-disabled="true" title="Recording is not enabled on this deployment">' + ic('rec') + '<span>Start recording</span></button>'
-      + '</div><div class="cvi-tl-legend" data-cvi-slot="legend"></div>';
+      + '<div class="cvi-tl-end"><label class="cvi-speed"><span class="fam-sr-only">Speed</span><select data-cvi-speed aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>'
+      + '<button class="cvi-ib" type="button" data-cvi-cmd="wsfull" aria-label="Fullscreen workspace" title="Fullscreen workspace">' + ic('full') + '</button></div>'
+      + '</div><div class="cvi-tl-note" data-cvi-slot="legend"></div>';
 
     return '<div class="cvi" data-cvi-root>'
       + '<div class="cvi-bar">'
       + '<div class="cvi-title"><span class="cvi-title-ic">' + ic('cam') + '</span><div><h1>Video Intelligence</h1><span class="cvi-sub">Familista Vision · your club’s sessions</span></div></div>'
       + '<div class="cvi-modes" role="tablist" aria-label="Source">'
-      + '<button class="cvi-mode" role="tab" type="button" data-cvi-mode="recorded" aria-selected="true">Recorded</button>'
-      + '<button class="cvi-mode" role="tab" type="button" data-cvi-mode="live" aria-selected="false" tabindex="-1">Live</button></div>'
+      + '<button class="cvi-mode" role="tab" type="button" data-cvi-mode="live" aria-selected="false" tabindex="-1">' + ic('live') + '<span>Live</span></button>'
+      + '<button class="cvi-mode" role="tab" type="button" data-cvi-mode="recorded" aria-selected="true">' + ic('chart') + '<span>Recorded</span></button></div>'
       + '<label class="cvi-sess"><span class="fam-sr-only">Session</span><select data-cvi-session aria-label="Session"><option value="">Loading sessions…</option></select></label>'
       + '<button class="cvi-btn" type="button" data-cvi-cmd="layout" title="Put every panel back where it started">' + ic('reset') + '<span>Reset layout</span></button>'
       + '</div>'
       + '<div class="cvi-ws" data-cvi-ws>'
-      + panel('left', 'layers', 'Sources and tools', left, { scroll: true })
-      + panel('video', 'cam', 'Video', video, { full: true, flush: true, extra: '<span class="cvi-ph-meta" data-cvi-slot="vmeta"></span>' })
-      + panel('pitch', 'pitch', '3D pitch', '<div class="cvi-3d" data-cvi-3d></div><div class="cvi-3d-msg" data-cvi-slot="3dmsg" hidden></div>', { full: true, flush: true, extra: '<span class="cvi-ph-meta" data-cvi-slot="3dmeta"></span>' })
-      + panel('right', 'brain', 'Intelligence', right, { scroll: true })
-      + panel('lower', 'chart', 'Analytics', lower, { extra: '<label class="cvi-pick"><span>Player</span><select data-cvi-player aria-label="Selected player"><option value="">None</option></select></label>' })
-      + panel('timeline', 'play', 'Timeline', timeline, { flush: true })
+      + panel('sources', 'cam', 'Camera sources', sources, { scroll: true })
+      + panel('layers', 'layers', 'Tracking layers', layers, { scroll: true })
+      + panel('tools', 'pen', 'Drawing tools', tools, { scroll: true })
+      + panel('video', 'cam', 'Video', video, { flush: true, extra: '<span class="cvi-ph-meta" data-cvi-slot="vmeta"></span>' })
+      + panel('pitch', 'cube', '3D pitch', pitch, { flush: true, extra: '<span class="cvi-ph-meta" data-cvi-slot="3dmeta"></span>' })
+      + panel('stats', 'team', 'Team analytics', '<div data-cvi-slot="teams"></div>', { scroll: true })
+      + panel('player', 'user', 'Player metrics', '<div class="cvi-pickrow"><label class="cvi-pick"><span class="fam-sr-only">Player</span><select data-cvi-player aria-label="Selected player"><option value="">None</option></select></label></div><div data-cvi-slot="metrics"></div>', { scroll: true })
+      + panel('heat', 'heat', 'Heatmap', '<div class="cvi-heatbox" data-cvi-slot="heat"></div>')
+      + panel('cover', 'gauge', 'Tracking coverage', '<div data-cvi-slot="cover"></div>')
+      + panel('timeline', 'tl', 'Event timeline', timeline, { extra: '<div class="cvi-tlf" data-cvi-slot="tlf" role="group" aria-label="Show events"></div>' })
+      + panel('brain', 'brain', 'AI Tactical Brain', brain, { scroll: true })
+      + panel('stream', 'pulse', 'Stream health', '<div data-cvi-slot="health">' + skel(3) + '</div>', { scroll: true })
+      + panel('session', 'info', 'Session', session, { scroll: true })
       + '</div><div class="fam-sr-only" aria-live="polite" data-cvi-slot="say"></div></div>';
   }
 
@@ -187,15 +210,20 @@
   // ── layout: glass panels in a fixed-height workspace, or a plain column below the escape hatch ───────────────
   function wsBox() { var b = VI.ws.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, w: b.width, h: b.height }; }
   function defaults() {
-    var b = wsBox(), W = b.w, H = b.h, g = 8, tl = 96, lw = Math.round(Math.min(250, Math.max(200, W * 0.17))), rw = Math.round(Math.min(330, Math.max(260, W * 0.22)));
-    var cx = lw + g, cw = W - lw - rw - 2 * g, top = H - tl - g, vh = Math.round(top * 0.6), base = { left: { x: 0, y: 0, w: lw, h: top }, right: { x: W - rw, y: 0, w: rw, h: top }, timeline: { x: 0, y: H - tl, w: W, h: tl } };
-    if (cw >= 900) {                 // wide: the pitch beside the video, analytics under both
-      var vw = Math.round(cw * 0.62);
-      base.video = { x: cx, y: 0, w: vw, h: vh }; base.pitch = { x: cx + vw + g, y: 0, w: cw - vw - g, h: vh }; base.lower = { x: cx, y: vh + g, w: cw, h: top - vh - g };
-    } else {                         // narrower: the video takes the width, the pitch sits under it beside the analytics
-      var pw = Math.round(cw * 0.42);
-      base.video = { x: cx, y: 0, w: cw, h: vh }; base.pitch = { x: cx, y: vh + g, w: pw, h: top - vh - g }; base.lower = { x: cx + pw + g, y: vh + g, w: cw - pw - g, h: top - vh - g };
-    }
+    var b = wsBox(), W = b.w, H = b.h, g = 8, cl = function (v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v))); };
+    var lw = cl(W * 0.145, 184, 236), rw = cl(W * 0.185, 236, 300), cx = lw + g, cw = W - lw - rw - 2 * g;
+    var tl = H < 760 ? 156 : 172, ch = cl(H * 0.27, 150, 250), top = H - tl - ch - 2 * g, base = {};
+    // the reading start: sources, layers, tools
+    var s1 = cl(H * 0.27, 150, 260), s2 = cl(H * 0.36, 200, 300);
+    base.sources = { x: 0, y: 0, w: lw, h: s1 }; base.layers = { x: 0, y: s1 + g, w: lw, h: s2 }; base.tools = { x: 0, y: s1 + s2 + 2 * g, w: lw, h: H - s1 - s2 - 2 * g };
+    // the reading end: intelligence, stream health, session
+    var r1 = cl(H * 0.42, 220, 440), r2 = cl(H * 0.3, 170, 300);
+    base.brain = { x: W - rw, y: 0, w: rw, h: r1 }; base.stream = { x: W - rw, y: r1 + g, w: rw, h: r2 }; base.session = { x: W - rw, y: r1 + r2 + 2 * g, w: rw, h: H - r1 - r2 - 2 * g };
+    // the centre: video beside the 3D pitch, four analytics cards, the timeline
+    var vw = Math.round((cw - g) * 0.56), cards = ['stats', 'player', 'heat', 'cover'], cwid = (cw - 3 * g) / 4;
+    base.video = { x: cx, y: 0, w: vw, h: top }; base.pitch = { x: cx + vw + g, y: 0, w: cw - vw - g, h: top };
+    cards.forEach(function (k, i) { base[k] = { x: Math.round(cx + i * (cwid + g)), y: top + g, w: Math.round(cwid), h: ch }; });
+    base.timeline = { x: cx, y: H - tl, w: cw, h: tl };
     if (doc.documentElement.dir === 'rtl') for (var k in base) base[k].x = W - base[k].x - base[k].w;   // the reading start holds the sources
     return base;
   }
@@ -361,15 +389,26 @@
 
   // ── painting ────────────────────────────────────────────────────────────────
   function paintAll() {
-    paintSources(); paintLayers(); paintTools(); paintBrain(); paintHealth(); paintSession(); paintPlayers(); paintMetrics(); paintHeat(); paintTeams();
+    paintSources(); paintLayers(); paintTools(); paintBrain(); paintHealth(); paintSession(); paintPlayers(); paintMetrics(); paintHeat(); paintTeams(); paintCover();
     paintTimeline(); paintVideoState(); ensure3D(); paintPlay();
   }
   function paintPlay() {
-    var b = $('[data-cvi-cmd="play"]'); if (!b) return;
     var can = VI.mode === 'recorded' && VI.ix && VI.ix.frames.length;
+    var b = $('[data-cvi-cmd="play"]'); if (!b) return;
     b.innerHTML = ic(VI.playing ? 'pause' : 'play'); attr(b, 'aria-label', VI.playing ? 'Pause' : 'Play');
-    'play prev next replay'.split(' ').forEach(function (k) { var x = $('[data-cvi-cmd="' + k + '"]'); if (x) x.disabled = !can; });
+    'play prev next back10 fwd10'.split(' ').forEach(function (k) { var x = $('[data-cvi-cmd="' + k + '"]'); if (x) x.disabled = !can; });
     var sc = $('[data-cvi-scrub]'); if (sc) sc.disabled = !can;
+    paintVBar();
+  }
+  // The control bar on the picture: play follows the timeline for a recording and the video element for live.
+  function paintVBar() {
+    var v = $('[data-cvi-video]'), vp = $('[data-cvi-cmd="vplay"]'), mu = $('[data-cvi-cmd="mute"]'); if (!vp || !v) return;
+    var live = VI.mode === 'live', on = live ? !!(VI.live.conn && !v.paused) : VI.playing;
+    vp.disabled = live ? !VI.live.conn : !(VI.ix && VI.ix.frames.length);
+    vp.innerHTML = ic(on ? 'pause' : 'play'); attr(vp, 'aria-label', on ? 'Pause' : 'Play');
+    if (mu) { mu.innerHTML = ic(v.muted ? 'mute' : 'vol'); mu.setAttribute('aria-pressed', v.muted ? 'true' : 'false'); mu.disabled = v.hidden; }
+    var res = live ? (v.videoHeight ? v.videoHeight + 'p' : '') : (VI.s && VI.s.summary.source && VI.s.summary.source.height ? VI.s.summary.source.height + 'p' : '');
+    var r = $('[data-cvi-slot="vres"]'); if (r) { r.textContent = res; r.hidden = !res; }
   }
   function paintFrame(force) {
     if (!VI.ix) { paintOverlay(); return; }
@@ -380,10 +419,12 @@
   function paintTime() {
     var ix = VI.mode === 'recorded' ? VI.ix : null;
     var n = $('[data-cvi-slot="now"]'); if (n) n.textContent = ix ? clock(VI.t - ix.t0) : '—';
-    var sc = $('[data-cvi-scrub]');
+    var sc = $('[data-cvi-scrub]'), bub = $('[data-cvi-slot="bubble"]');
     if (sc && !ix) { sc.value = '0'; sc.removeAttribute('aria-valuetext'); }
-    if (sc && ix && ix.duration > 0 && doc.activeElement !== sc) sc.value = String(Math.round((VI.t - VI.ix.t0) / VI.ix.duration * 1000));
+    var f = ix && ix.duration > 0 ? Math.max(0, Math.min(1, (VI.t - ix.t0) / ix.duration)) : null;
+    if (sc && f != null && doc.activeElement !== sc) sc.value = String(Math.round(f * 1000));
     if (sc && ix) sc.setAttribute('aria-valuetext', clock(VI.t - ix.t0) + ' / ' + clock(ix.duration));
+    if (bub) { bub.hidden = f == null; if (f != null) { bub.textContent = clock(VI.t - ix.t0); bub.style.left = 'calc(9px + (100% - 18px) * ' + f.toFixed(4) + ')'; } }
   }
 
   function paintSources() {
@@ -394,11 +435,11 @@
     if (!VI.s) return slot('sources', skel(3));
     var src = VI.s.summary.source || {}, assets = (VI.s.media && VI.s.media.assets) || [];
     var h = '<ul class="cvi-cams">'
-      + '<li><button type="button" class="cvi-cam' + (!VI.asset ? ' is-on' : '') + '" data-cvi-cam="" aria-pressed="' + (!VI.asset) + '"><span class="cvi-cam-dot cvi-cam-dot--trk" aria-hidden="true"></span><span class="cvi-cam-t"><b data-user-content>' + esc(src.displayName || VI.ref) + '</b><i>Engine detections · ' + esc(src.width && src.height ? src.width + '×' + src.height : '—') + '</i></span></button></li>';
+      + '<li><button type="button" class="cvi-cam' + (!VI.asset ? ' is-on' : '') + '" data-cvi-cam="" aria-pressed="' + (!VI.asset) + '"><span class="cvi-cam-dot cvi-cam-dot--trk" aria-hidden="true"></span><span class="cvi-cam-t"><b dir="auto" data-user-content>' + esc(src.displayName || VI.ref) + '</b><i><span>Engine detections</span> · ' + ltr(esc(src.width && src.height ? src.width + '×' + src.height : '—')) + '</i></span></button></li>';
     assets.forEach(function (a) {
       var tag = a.synchronised ? 'In sync with tracking' : a.playable ? 'Same fixture, not in sync' : 'Not ready to play';
       h += '<li><button type="button" class="cvi-cam' + (VI.asset && VI.asset.id === a.id ? ' is-on' : '') + '" data-cvi-cam="' + esc(a.id) + '"' + (a.playable ? '' : ' disabled') + ' aria-pressed="' + !!(VI.asset && VI.asset.id === a.id) + '">'
-        + '<span class="cvi-cam-dot' + (a.synchronised ? ' cvi-cam-dot--sync' : '') + '" aria-hidden="true"></span><span class="cvi-cam-t"><b data-user-content>' + esc(a.title || a.id) + '</b><i>' + tag + '</i></span></button></li>';
+        + '<span class="cvi-cam-dot' + (a.synchronised ? ' cvi-cam-dot--sync' : '') + '" aria-hidden="true"></span><span class="cvi-cam-t"><b dir="auto" data-user-content>' + esc(a.title || a.id) + '</b><i>' + tag + '</i></span></button></li>';
     });
     h += '</ul>';
     if (!assets.length) h += '<p class="cvi-note">No recording is filed against this session.</p>';
@@ -517,14 +558,14 @@
       host.innerHTML = '';
       var css = root.getComputedStyle(host);
       var api = ok && root.FamTactical3D ? root.FamTactical3D.mount(host, {
-        board: (VI.mode === 'live' ? null : boardNow()) || { players: [] }, view: 'broadcast',
+        board: (VI.mode === 'live' ? null : boardNow()) || { players: [] }, view: VI.view,
         colors: { home: css.getPropertyValue('--cvi-a').trim() || '#38bdf8', away: css.getPropertyValue('--cvi-b').trim() || '#f472b6', accent: css.getPropertyValue('--cvi-sel').trim() || '#a78bfa' },
         labels: { home: 'Team A', away: 'Team B', other: 'No team or official' },
         provenance: 'Tracking data · calibrated positions',
         onSelect: function (hit) { select(hit && hit.player ? hit.player.num : null, '3d'); },
       }) : null;
       if (!api) { VI.stageErr = true; host.innerHTML = empty('3D is not available on this device', 'The video view shows the same frame.'); return; }
-      VI.stage = api; paint3D();
+      VI.stage = api; paint3D(); paint3DBar();
     };
     if (typeof root._famLoad3DStage === 'function') root._famLoad3DStage(go); else go(false);
   }
@@ -535,6 +576,14 @@
     var i = -1; b.players.forEach(function (p, k) { if (p.num === VI.selected) i = k; });
     VI.stage.select(i);
     var meta = $('[data-cvi-slot="3dmeta"] [data-no-i18n]'); if (meta) meta.textContent = num(b.players.length);
+  }
+  function paint3DBar() {
+    $all('[data-cvi-view]').forEach(function (b) { var k = b.getAttribute('data-cvi-view'); b.disabled = !VI.stage; if (k !== 'reset') b.setAttribute('aria-pressed', VI.stage && VI.view === k ? 'true' : 'false'); });
+  }
+  function setView(k) {
+    if (!VI.stage || VI.stage.isDisposed()) return;
+    if (k === 'reset') { VI.stage.setView(VI.view); return; }
+    VI.view = k; prefs({ view: k }); VI.stage.setView(k); paint3DBar();
   }
   function dispose3D() { VI.stageToken++; if (VI.stage) { try { VI.stage.dispose(); } catch (e) { /* gone */ } VI.stage = null; } VI.stageErr = null; }
 
@@ -560,34 +609,40 @@
     var i = ids.indexOf(VI.selected); select(ids[(i + d + ids.length) % ids.length]);
   }
 
-  // ── right panel: intelligence, stream health, session ───────────────────────
+  // ── right column: intelligence, stream health, session ─────────────────────
+  // A measurement written left to right in every language: dimensions, rates and units keep their order inside Arabic text.
+  function ltr(s) { return '<bdi dir="ltr" data-no-i18n>' + s + '</bdi>'; }
+  function band(b) { var w = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }[String(b).toUpperCase()]; return w ? '<span>' + w + '</span>' : ltr(esc(String(b).replace(/_/g, ' '))); }
   function kv(k, v, cls) { return '<div class="cvi-kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + dash(v) + '</b></div>'; }
+  // A state row carries its word and a dot; the dot repeats the word, it never replaces it.
+  function kvState(k, word, level) { return kv(k, word ? '<i class="cvi-sd cvi-sd--' + level + '" aria-hidden="true"></i>' + word : null); }
   function paintBrain() {
     if (VI.mode === 'live') {
       var L = VI.live;
       if (!L.target) return slot('brain', empty('No live session open', 'Insights appear as the live channel publishes them.'));
       var rows = L.insights.slice(-6).reverse();
-      return slot('brain', rows.length ? '<ul class="cvi-ins">' + rows.map(function (x) { return '<li><b>' + esc(x.kind === 'AI_RECOMMENDATION' ? 'Recommendation' : 'Insight') + '</b><span data-user-content>' + esc(x.text) + '</span><time data-no-i18n>' + esc(x.at) + '</time></li>'; }).join('') + '</ul>'
+      return slot('brain', rows.length ? '<ul class="cvi-ins">' + rows.map(function (x) { return '<li><span class="cvi-ins-ic" aria-hidden="true">' + ic(x.kind === 'AI_RECOMMENDATION' ? 'tactical' : 'brain') + '</span><b>' + esc(x.kind === 'AI_RECOMMENDATION' ? 'Recommendation' : 'Insight') + '</b><span data-user-content>' + esc(x.text) + '</span><time data-no-i18n>' + esc(x.at) + '</time></li>'; }).join('') + '</ul>'
         : empty('No insight published yet', L.chan === 'open' ? 'The live channel is connected. Insights appear here as Familista Intelligence publishes them.' : 'The live channel is not connected yet. Insights appear here as Familista Intelligence publishes them.'));
     }
     if (!VI.s) return slot('brain', VI.loading ? skel(4) : empty('No session open', 'Open a session to read its findings.'));
     var ev = VI.s.evidence, types = VI.ix.eventTypes, keys = Object.keys(types);
-    var h = '<div class="cvi-bsec"><h4>Findings</h4>';
-    h += keys.length ? '<ul class="cvi-find">' + keys.map(function (k) { return '<li><span class="cvi-find-ic" aria-hidden="true"></span><span>' + esc(EVENT[k] || k) + '</span><b data-no-i18n>' + esc(num(types[k])) + '</b></li>'; }).join('') + '</ul>'
+    var h = '<div class="cvi-bsec"><h3>Findings</h3>';
+    h += keys.length ? '<ul class="cvi-find">' + keys.map(function (k) { return '<li><span class="cvi-find-ic cvi-mark-key cvi-mark--' + esc(k.toLowerCase()) + '" aria-hidden="true"></span><span>' + esc(EVENT[k] || k) + '</span><b data-no-i18n>' + esc(num(types[k])) + '</b></li>'; }).join('') + '</ul>'
       : '<p class="cvi-note">The engine recorded no football event in this session.</p>';
     h += '</div>';
     if (ev && ev.coverage) {
-      h += '<div class="cvi-bsec"><h4>What the evidence covers</h4>'
+      h += '<div class="cvi-bsec"><h3>What the evidence covers</h3>'
         + kv('Frames processed', num(ev.coverage.framesProcessed)) + kv('Observations', num(ev.coverage.observationsTotal))
         + kv('With a pitch position', num(ev.coverage.observationsWithMetricPosition)) + kv('Calibration coverage', pct(ev.coverage.calibrationCoverage))
         + kv('Ball observed', pct(ev.coverage.ballObservedCoverage)) + '</div>';
     }
     var un = ev && ev.unavailable ? Object.keys(ev.unavailable) : [];
-    if (un.length) h += '<div class="cvi-bsec"><h4>What this session cannot answer</h4><ul class="cvi-unav">' + un.map(function (k) { var u = UNAV[k] || [k.replace(/([a-z])([A-Z])/g, '$1 $2'), ev.unavailable[k]]; return '<li><b>' + esc(u[0]) + '</b><span>' + esc(u[1]) + '</span></li>'; }).join('') + '</ul></div>';
+    if (un.length) h += '<div class="cvi-bsec"><h3>What this session cannot answer</h3><ul class="cvi-unav">' + un.map(function (k) { var u = UNAV[k] || [k.replace(/([a-z])([A-Z])/g, '$1 $2'), ev.unavailable[k]]; return '<li><b>' + esc(u[0]) + '</b><span>' + esc(u[1]) + '</span></li>'; }).join('') + '</ul></div>';
     h += '<p class="cvi-note">Recommendations are not generated for recorded sessions yet. Findings above are the engine’s own, with no estimate added.</p>';
     slot('brain', h);
   }
   function stateWord(s) { return { connecting: 'Connecting', live: 'Live', stalled: 'Stalled', reconnecting: 'Reconnecting', unavailable: 'Unavailable', closed: 'Closed' }[s] || s; }
+  function stateLevel(s) { return s === 'live' ? 'ok' : s === 'connecting' || s === 'stalled' || s === 'reconnecting' ? 'warn' : 'off'; }
   function liveReason(r) {
     return {
       NOT_CONFIGURED: { t: 'Live video is not set up on this deployment', s: 'The media server has not been connected. Recorded sessions remain available.' },
@@ -597,23 +652,28 @@
   }
   function paintHealth() {
     if (VI.mode === 'live') {
-      var L = VI.live, st = L.stats || {};
+      var L = VI.live, st = L.stats || {}, v = $('[data-cvi-video]');
       if (!L.target) return slot('health', empty('No stream open', 'Choose a live session to see its connection.'));
-      return slot('health', kv('Video', L.state ? esc(stateWord(L.state)) : (L.desc && !L.desc.available ? 'Unavailable' : '—'))
-        + kv('Transport', st.transport === 'webrtc' ? 'WebRTC' : st.transport === 'll-hls' ? 'LL-HLS' : null)
-        + kv('Round trip', st.rttMs != null ? num(st.rttMs) + ' ms' : null) + kv('Jitter', st.jitterMs != null ? num(st.jitterMs, 1) + ' ms' : null)
-        + kv('Jitter buffer', st.jitterBufferMs != null ? num(st.jitterBufferMs) + ' ms' : null) + kv('Frame rate', st.fps != null ? num(st.fps) + ' fps' : null)
-        + kv('Dropped frames', st.framesDropped != null ? num(st.framesDropped) : null) + kv('Bitrate', st.bitrateKbps != null ? num(st.bitrateKbps) + ' kb/s' : null)
-        + kv('Telemetry channel', L.chan === 'open' ? 'Connected' : L.chan === 'error' ? 'Reconnecting' : 'Not connected') + kv('Sensor packets', num(L.packets)));
+      var res = v && v.videoWidth ? v.videoWidth + '×' + v.videoHeight : null;
+      slot('health', kvState('Video', L.state ? esc(stateWord(L.state)) : (L.desc && !L.desc.available ? 'Unavailable' : null), L.state ? stateLevel(L.state) : 'off')
+        + kv('Transport', st.transport === 'webrtc' ? ltr('WebRTC') : st.transport === 'll-hls' ? ltr('LL-HLS') : null)
+        + kv('Resolution', res ? ltr(res) : null) + kv('Frame rate', st.fps != null ? ltr(num(st.fps) + ' fps') : null)
+        + kv('Round trip', st.rttMs != null ? ltr(num(st.rttMs) + ' ms') : null) + kv('Jitter', st.jitterMs != null ? ltr(num(st.jitterMs, 1) + ' ms') : null)
+        + kv('Jitter buffer', st.jitterBufferMs != null ? ltr(num(st.jitterBufferMs) + ' ms') : null)
+        + kv('Dropped frames', st.framesDropped != null ? num(st.framesDropped) : null) + kv('Bitrate', st.bitrateKbps != null ? ltr(num(st.bitrateKbps) + ' kb/s') : null)
+        + kvState('Telemetry channel', L.chan === 'open' ? 'Connected' : L.chan === 'error' ? 'Reconnecting' : 'Not connected', L.chan === 'open' ? 'ok' : L.chan === 'error' ? 'warn' : 'off')
+        + kv('Sensor packets', num(L.packets)));
+      paintVBar(); return;
     }
     if (!VI.s) return slot('health', VI.loading ? skel(3) : empty('No session open', ''));
     var src = VI.s.summary.source || {}, a = VI.asset;
-    slot('health', kv('Source', src.width && src.height ? esc(src.width + '×' + src.height) : null) + kv('Frame rate', src.fps ? num(src.fps, 1) + ' fps' : null)
-      + kv('Source quality', src.qualityBand ? '<span data-no-i18n>' + esc(String(src.qualityBand).replace(/_/g, ' ')) + '</span>' : null)
-      + kv('Recording', a ? (a.synchronised ? (a.syncBasis === 'DECLARED' ? 'Declared as the processed file' : 'Checksum matches the processed file') : 'Not the processed file') : 'None filed')
+    slot('health', kv('Source', src.width && src.height ? ltr(esc(src.width + '×' + src.height)) : null) + kv('Frame rate', src.fps ? ltr(num(src.fps, 1) + ' fps') : null)
+      + kv('Source quality', src.qualityBand ? band(src.qualityBand) : null)
+      + kvState('Recording', a ? (a.synchronised ? (a.syncBasis === 'DECLARED' ? 'Declared as the processed file' : 'Checksum matches the processed file') : 'Not the processed file') : 'None filed', a ? (a.synchronised ? 'ok' : 'warn') : 'off')
       + kv('Frames with detections', num(VI.ix.frames.length)));
   }
   function paintSession() {
+    var rec = $('[data-cvi-cmd="record"]'); attr(rec, 'title', VI.mode === 'live' ? 'Recording is not enabled on this deployment' : 'Recording applies to live sessions');
     if (VI.mode === 'live') {
       var t = VI.live.target;
       return slot('session', t ? kv('Kind', t.kind === 'match' ? 'Match' : 'Training') + kv('Session', '<span data-user-content>' + esc(t.title || t.id) + '</span>')
@@ -628,63 +688,81 @@
       + kv('Tracked identities', num(s.identities)) + kv('Source checksum', s.source && s.source.sha256 ? '<span data-no-i18n>' + esc(String(s.source.sha256).slice(0, 12)) + '…</span>' : null));
   }
 
-  // ── lower panel: metrics, heatmap, team analytics ───────────────────────────
+  // ── analytics cards: team comparison, player, heatmap, tracking coverage ────
+  function sideKey(team) { return team === 'team_a' ? 'a' : team === 'team_b' ? 'b' : 'o'; }
   function paintMetrics() {
     if (VI.mode === 'live') return slot('metrics', empty('Metrics come from recorded sessions', 'Live player metrics need calibrated live positions, which this channel does not publish yet.'));
     if (!VI.s) return slot('metrics', VI.loading ? skel(3) : empty('No session open', ''));
     var p = VI.selected && VI.ix.byId[VI.selected];
     if (!p) return slot('metrics', empty('Select a player', 'Tap a player in the video or on the 3D pitch, or choose one from the list.'));
-    slot('metrics', '<div class="cvi-mhead"><span class="cvi-mnum cvi-pl--' + (p.team === 'team_a' ? 'a' : p.team === 'team_b' ? 'b' : 'o') + '" data-user-content>' + esc(p.identity) + '</span><div><b>' + esc(TEAM[p.team || 'UNASSIGNED'] || p.team) + '</b><i>' + esc(ROLE[p.role] || ROLE.UNKNOWN) + '</i></div></div>'
-      + '<div class="cvi-mgrid">'
-      + metric('Time tracked', p.trackedSec != null ? clock(p.trackedSec) : null, 'First to last observation')
-      + metric('Findings involving this player', num(p.findings), null)
-      + metric('Observations', num(p.obs), null)
-      + metric('With a pitch position', pct(p.calibratedShare), null)
-      + metric('Mean position error', p.meanErrorM != null ? '±' + num(p.meanErrorM, 1) + ' m' : null, 'From calibration')
-      + metric('Identity confidence', p.conf ? pct(p.conf) : null, 'Best classification')
+    slot('metrics', '<div class="cvi-mhead"><span class="cvi-avatar cvi-pl--' + sideKey(p.team) + '" aria-hidden="true">' + ic('user') + '<b data-user-content>' + esc(String(p.identity).split('#')[0]) + '</b></span>'
+      + '<div><b data-user-content>' + esc(p.identity) + '</b><i><span>' + esc(TEAM[p.team || 'UNASSIGNED'] || p.team) + '</span> · <span>' + esc(ROLE[p.role] || ROLE.UNKNOWN) + '</span></i></div></div>'
+      + '<div class="cvi-mlist">'
+      + kv('Time tracked', p.trackedSec != null ? clock(p.trackedSec) : null) + kv('Observations', num(p.obs))
+      + kv('With a pitch position', pct(p.calibratedShare)) + kv('Mean position error', p.meanErrorM != null ? '±' + num(p.meanErrorM, 1) + ' m' : null)
+      + kv('Findings involving this player', num(p.findings)) + kv('Identity confidence', p.conf ? pct(p.conf) : null)
       + '</div><p class="cvi-note">Speed and distance are not shown: the engine marks physical metrics as not validated.</p>');
   }
-  function metric(l, v, s) { return '<div class="cvi-m"><span>' + l + '</span><b>' + dash(v) + '</b>' + (s ? '<i>' + s + '</i>' : '') + '</div>'; }
   function paintHeat() {
     if (VI.mode === 'live' || !VI.s) return slot('heat', VI.mode === 'live' ? empty('Heatmaps come from recorded sessions', '') : (VI.loading ? skel(2) : empty('No session open', '')));
     var who = VI.selected ? { identity: VI.selected } : VI.team ? { team: VI.team } : null;
     var g = D().heat(VI.s, VI.ix, who), K = root.FamVisionKit, size = K.heatSize, P = K.pitch;
     var chips = '<div class="cvi-heat-who" role="group" aria-label="Heatmap for"><button type="button" class="cvi-chip" data-cvi-heat="" aria-pressed="' + (!who) + '">Everyone</button>'
-      + VI.ix.teams.filter(function (t) { return t.teamId !== 'UNASSIGNED'; }).map(function (t) { return '<button type="button" class="cvi-chip" data-cvi-heat="' + esc(t.teamId) + '" aria-pressed="' + (!VI.selected && VI.team === t.teamId) + '">' + esc(TEAM[t.teamId] || t.teamId) + '</button>'; }).join('')
-      + (VI.selected ? '<span class="cvi-chip is-on" aria-current="true">Track <span data-user-content>' + esc(VI.selected) + '</span></span>' : '') + '</div>';
+      + VI.ix.teams.filter(function (t) { return t.teamId !== 'UNASSIGNED'; }).sort(function (a, b) { return a.teamId < b.teamId ? -1 : 1; }).map(function (t) { return '<button type="button" class="cvi-chip" data-cvi-heat="' + esc(t.teamId) + '" aria-pressed="' + (!VI.selected && VI.team === t.teamId) + '">' + esc(TEAM[t.teamId] || t.teamId) + '</button>'; }).join('')
+      + '</div>';
     if (!g || !g.grid) return slot('heat', chips + empty('No calibrated positions', 'A heatmap needs positions on the pitch, and these tracks have none.'));
     var cw = P.lengthM / size.cx, ch = P.widthM / size.cy, cells = '';
     for (var y = 0; y < size.cy; y++) for (var x = 0; x < size.cx; x++) {
       var v = g.grid[y * size.cx + x]; if (!v) continue;
-      cells += '<rect x="' + (x * cw).toFixed(2) + '" y="' + (y * ch).toFixed(2) + '" width="' + cw.toFixed(2) + '" height="' + ch.toFixed(2) + '" fill-opacity="' + Math.pow(v / g.max, 0.58).toFixed(3) + '"/>';
+      var f = Math.pow(v / g.max, 0.58), band = f > 0.75 ? 4 : f > 0.5 ? 3 : f > 0.25 ? 2 : 1;
+      cells += '<rect class="cvi-hc' + band + '" x="' + (x * cw).toFixed(2) + '" y="' + (y * ch).toFixed(2) + '" width="' + cw.toFixed(2) + '" height="' + ch.toFixed(2) + '" fill-opacity="' + (0.35 + 0.65 * f).toFixed(3) + '"/>';
     }
-    slot('heat', chips + '<figure class="cvi-heat" aria-label="Heatmap of calibrated positions"><svg viewBox="-2 -2 109 72" aria-hidden="true" focusable="false"><rect class="cvi-heat-pitch" x="0" y="0" width="105" height="68" rx="1"/>'
-      + '<g class="cvi-heat-cells">' + cells + '</g>' + pitchLines() + '</svg><figcaption><span data-no-i18n>' + esc(num(g.n)) + '</span> <span>calibrated positions</span></figcaption></figure>');
+    slot('heat', chips + '<figure class="cvi-heat" aria-label="Heatmap of calibrated positions"><svg viewBox="-2 -2 109 72" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><rect class="cvi-heat-pitch" x="0" y="0" width="105" height="68" rx="1"/>'
+      + '<g class="cvi-heat-cells">' + cells + '</g>' + pitchLines() + '</svg><figcaption>' + (VI.selected ? '<span>Track</span> <span data-user-content>' + esc(VI.selected) + '</span> · ' : '') + '<span data-no-i18n>' + esc(num(g.n)) + '</span> <span>calibrated positions</span></figcaption></figure>');
   }
   function pitchLines() { return '<g class="cvi-heat-lines"><rect x="0" y="0" width="105" height="68"/><line x1="52.5" y1="0" x2="52.5" y2="68"/><circle cx="52.5" cy="34" r="9.15"/><rect x="0" y="13.84" width="16.5" height="40.32"/><rect x="88.5" y="13.84" width="16.5" height="40.32"/></g>'; }
+  // Team A against Team B, row by row, from what tracking counted. A bar is the share of the two counts, nothing more.
   function paintTeams() {
     if (VI.mode === 'live' || !VI.s) return slot('teams', VI.mode === 'live' ? empty('Team analytics come from recorded sessions', '') : (VI.loading ? skel(3) : empty('No session open', '')));
-    var rows = VI.ix.teams.slice().sort(function (a, b) { return String(a.teamId).localeCompare(String(b.teamId)); });
-    var maxObs = Math.max.apply(null, rows.map(function (r) { return r.observations; }).concat([1]));
-    slot('teams', '<table class="cvi-table"><caption class="fam-sr-only">Team analytics from tracking</caption><thead><tr><th scope="col">Team</th><th scope="col">Identities</th><th scope="col">Observations</th><th scope="col">With a pitch position</th><th scope="col">Findings</th></tr></thead><tbody>'
-      + rows.map(function (r) {
-        return '<tr><th scope="row"><span class="cvi-dot cvi-dot--' + (r.teamId === 'team_a' ? 'a' : r.teamId === 'team_b' ? 'b' : 'o') + '" aria-hidden="true"></span>' + esc(TEAM[r.teamId] || r.teamId) + '</th>'
-          + '<td>' + num(r.identities) + '</td><td><span class="cvi-meter"><i data-cvi-w="' + Math.round(r.observations / maxObs * 100) + '"></i></span>' + num(r.observations) + '</td>'
-          + '<td>' + dash(r.observations ? pct(r.calibrated / r.observations) : null) + '</td><td>' + num(r.events) + '</td></tr>';
-      }).join('') + '</tbody></table><p class="cvi-note">Team A and Team B are the engine’s own split by kit colour. They are not matched to a club until the owner files the session against a team.</p>');
+    var by = {}; VI.ix.teams.forEach(function (t) { by[t.teamId] = t; });
+    var A = by.team_a, B = by.team_b;
+    if (!A && !B) return slot('teams', empty('No team split', 'The engine did not separate the players into two teams in this session.'));
+    var rows = [['Identities', 'identities'], ['Observations', 'observations'], ['Findings', 'events']];
+    var h = '<div class="cvi-vs-h"><span><i class="cvi-dot cvi-dot--a" aria-hidden="true"></i>' + esc(TEAM.team_a) + '</span><span>' + esc(TEAM.team_b) + '<i class="cvi-dot cvi-dot--b" aria-hidden="true"></i></span></div>';
+    h += '<dl class="cvi-vs">' + rows.map(function (r) {
+      var a = A ? A[r[1]] || 0 : 0, b = B ? B[r[1]] || 0 : 0, tot = a + b, sa = tot ? Math.round(a / tot * 100) : 50;
+      return '<div class="cvi-vs-r"><dt>' + r[0] + '</dt><dd><b data-no-i18n>' + esc(num(a)) + '</b><span class="cvi-vs-bar" aria-hidden="true"><i class="cvi-vs-a" data-cvi-w="' + sa + '"></i><i class="cvi-vs-b" data-cvi-w="' + (100 - sa) + '"></i></span><b data-no-i18n>' + esc(num(b)) + '</b></dd></div>';
+    }).join('') + '</dl><p class="cvi-note">Team A and Team B are the engine’s own split by kit colour. They are not matched to a club until the owner files the session against a team.</p>';
+    slot('teams', h);
+  }
+  // Three rings: how much of this session the engine could place, attribute and see. Coverage, not performance.
+  function paintCover() {
+    if (VI.mode === 'live' || !VI.s) return slot('cover', VI.mode === 'live' ? empty('Tracking coverage comes from recorded sessions', '') : (VI.loading ? skel(3) : empty('No session open', '')));
+    var c = D().coverage(VI.s, VI.ix);
+    var ring = function (v, label, cls) {
+      var pctTxt = v == null ? '—' : num(v * 100, 0) + '%', d = v == null ? 0 : Math.max(0, Math.min(100, v * 100));
+      return '<div class="cvi-ring ' + cls + '"><svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="cvi-ring-bg" cx="22" cy="22" r="18"/><circle class="cvi-ring-fg" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="' + d.toFixed(1) + ' 100"/></svg>'
+        + '<b data-no-i18n>' + pctTxt + '</b><span>' + label + '</span></div>';
+    };
+    slot('cover', '<div class="cvi-rings">' + ring(c.calibrated, 'Calibrated', 'cvi-ring--cal') + ring(c.team, 'Assigned to a team', 'cvi-ring--team') + ring(c.ball, 'Ball observed', 'cvi-ring--ball') + '</div>');
   }
 
   // ── timeline ────────────────────────────────────────────────────────────────
+  function tickStep(d, w) { var want = Math.max(2, Math.floor(w / 72)), steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800]; for (var i = 0; i < steps.length; i++) if (d / steps[i] <= want) return steps[i]; return 3600; }
+  function tickLabel(t, step) { if (step >= 60) return Math.round(t / 60) + '′'; var m = Math.floor(t / 60), sec = Math.round(t - m * 60); return m + ':' + (sec < 10 ? '0' : '') + sec; }
   function paintTimeline() {
     var dur = $('[data-cvi-slot="dur"]'); if (dur) dur.textContent = VI.ix && VI.mode === 'recorded' ? clock(VI.ix.duration) : '—';
-    var rec = $('[data-cvi-cmd="record"]'); attr(rec, 'title', VI.mode === 'live' ? 'Recording is not enabled on this deployment' : 'Recording applies to live sessions');
-    if (!VI.ix || VI.mode !== 'recorded') { slot('marks', ''); slot('legend', VI.mode === 'live' ? '<span>Live video has no replay buffer on this deployment.</span>' : ''); paintTime(); return; }
+    if (!VI.ix || VI.mode !== 'recorded') { slot('marks', ''); slot('scale', ''); slot('tlf', ''); slot('legend', VI.mode === 'live' ? '<span>Live video has no replay buffer on this deployment.</span>' : ''); paintTime(); return; }
     var d = VI.ix.duration || 1, types = {};
+    VI.s.events.forEach(function (e) { types[e.type] = (types[e.type] || 0) + 1; });
+    if (VI.filter && !types[VI.filter]) VI.filter = null;
+    slot('tlf', '<button type="button" class="cvi-chip" data-cvi-filter="" aria-pressed="' + !VI.filter + '">All</button>'
+      + Object.keys(types).map(function (k) { return '<button type="button" class="cvi-chip" data-cvi-filter="' + esc(k) + '" aria-pressed="' + (VI.filter === k) + '"><i class="cvi-mark-key cvi-mark--' + esc(k.toLowerCase()) + '" aria-hidden="true"></i>' + esc(EVENT[k] || k) + '</button>'; }).join(''));
     // One target per finding, unless findings fall closer than a target's width: then they share one mark, which
     // seeks to the first of them. Every finding stays listed in the AI Tactical Brain.
     var lane = $('[data-cvi-slot="marks"]'), tw = (lane && lane.clientWidth) || 600, gap = coarse() ? 46 : 26, lastPx = -1e9, marks = [];
     VI.s.events.slice().sort(function (a, b) { return a.timestamp - b.timestamp; }).forEach(function (e) {
-      types[e.type] = 1;
+      if (VI.filter && e.type !== VI.filter) return;
       var x = Math.max(0, Math.min(100, (e.timestamp - VI.ix.t0) / d * 100)), px = x / 100 * tw;
       if (marks.length && px - lastPx < gap) { marks[marks.length - 1].n += 1; return; }
       lastPx = px; marks.push({ e: e, x: x, n: 1 });
@@ -693,8 +771,10 @@
       var e = m.e, x = m.x;
       return '<button type="button" class="cvi-mark cvi-mark--' + esc(String(e.type).toLowerCase()) + (m.n > 1 ? ' is-group' : '') + '" data-cvi-x="' + x.toFixed(2) + '" data-cvi-seek="' + e.timestamp + '" aria-label="' + esc((EVENT[e.type] || e.type) + ' at ' + clock(e.timestamp - VI.ix.t0)) + '" title="' + esc(EVENT[e.type] || e.type) + '"></button>';
     }).join(''));
-    slot('legend', Object.keys(types).map(function (k) { return '<span><i class="cvi-mark-key cvi-mark--' + esc(k.toLowerCase()) + '" aria-hidden="true"></i>' + esc(EVENT[k] || k) + '</span>'; }).join('')
-      + '<span class="cvi-legend-note">' + (VI.synced ? 'Video, tracking and timeline share one clock.' : 'Timeline at the engine’s timestamps.') + '</span>');
+    var step = tickStep(d, tw), sc = '';
+    for (var t = 0; t <= d + 1e-6; t += step) sc += '<span data-cvi-x="' + (t / d * 100).toFixed(2) + '" data-no-i18n>' + tickLabel(t, step) + '</span>';
+    slot('scale', sc);
+    slot('legend', '<span>' + (VI.synced ? 'Video, tracking and timeline share one clock.' : 'Timeline at the engine’s timestamps.') + '</span>');
     paintTime();
   }
 
@@ -824,15 +904,20 @@
       if (t.hasAttribute('data-cvi-cam')) { var id = t.getAttribute('data-cvi-cam'); pause(); releaseRecording(); if (id) { var a = ((VI.s.media && VI.s.media.assets) || []).filter(function (x) { return x.id === id; })[0]; if (a) { VI.asset = a; VI.synced = !!a.synchronised; attachRecording(a); } } paintSources(); paintVideoState(); paintHealth(); paintOverlay(); return; }
       if (t.hasAttribute('data-cvi-feed')) { startFeed(t.getAttribute('data-cvi-feed')); return; }
       if (t.hasAttribute('data-cvi-heat')) { VI.team = t.getAttribute('data-cvi-heat') || null; if (VI.selected) select(null); else paintHeat(); return; }
-      if (t.hasAttribute('data-cvi-tab')) return tab(t.getAttribute('data-cvi-tab'));
+      if (t.hasAttribute('data-cvi-filter')) { VI.filter = t.getAttribute('data-cvi-filter') || null; paintTimeline(); return; }
+      if (t.hasAttribute('data-cvi-view')) return setView(t.getAttribute('data-cvi-view'));
       if (t.hasAttribute('data-cvi-id')) { if (VI.tool === 'select') select(t.getAttribute('data-cvi-id') === VI.selected ? null : t.getAttribute('data-cvi-id'), 'video'); return; }
       var c = t.getAttribute('data-cvi-cmd');
       if (c === 'play') return VI.playing ? pause() : play();
       if (c === 'prev') return stepFrame(-1);
       if (c === 'next') return stepFrame(1);
-      if (c === 'replay') { seekTime(VI.t - 5); if (!VI.playing) play(); return; }
-      if (c === 'undo') { VI.drawings.pop(); paintDrawings(); return; }
-      if (c === 'clear') { VI.drawings = []; paintDrawings(); return; }
+      if (c === 'back10' || c === 'fwd10') { seekTime(VI.t + (c === 'fwd10' ? 10 : -10)); return; }
+      if (c === 'vplay') { if (VI.mode === 'live') { var lv = $('[data-cvi-video]'); if (lv.paused) lv.play().catch(function () {}); else lv.pause(); paintVBar(); return; } return VI.playing ? pause() : play(); }
+      if (c === 'mute') { var mv = $('[data-cvi-video]'); mv.muted = !mv.muted; paintVBar(); return; }
+      if (c === 'wsfull') { if (doc.fullscreenElement) doc.exitFullscreen().catch(function () {}); else if (VI.root.requestFullscreen) VI.root.requestFullscreen().catch(function () { say('Fullscreen is not available in this browser.'); }); return; }
+      if (c === 'undo') return undo();
+      if (c === 'redo') return redo();
+      if (c === 'clear') { if (VI.drawings.length) { VI.redo = VI.drawings.slice().reverse(); VI.drawings = []; paintDrawings(); } return; }
       if (c === 'layout') { $all('.cvi-p.is-max').forEach(unmax); placeAll(true); say('Layout reset'); return; }
       if (c === 'record') { say(t.title); return; }
     });
@@ -853,24 +938,22 @@
     st.addEventListener('pointercancel', onStageUp);
     var v = r.querySelector('[data-cvi-video]');
     v.addEventListener('loadedmetadata', function () { if (VI.mode === 'recorded' && VI.synced && VI.ix) { try { v.currentTime = VI.t - VI.ix.t0; } catch (e) { /* later */ } } paintVideoState(); });
+    'play pause volumechange resize loadeddata'.split(' ').forEach(function (n) { v.addEventListener(n, paintVBar); });
     v.addEventListener('error', function () { if (VI.mode === 'recorded' && VI.asset) { VI.videoErr = 'The recording could not be played.'; paintVideoState(); paintOverlay(); } });
     doc.addEventListener('fullscreenchange', function () { root.setTimeout(applyZoom, 60); });   // the 3D stage resizes itself (ResizeObserver)
   }
-  function tab(k) {
-    $all('[data-cvi-tab]').forEach(function (b) { var on = b.getAttribute('data-cvi-tab') === k; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
-    $all('.cvi-tp').forEach(function (p) { p.hidden = p.id !== 'cvi-tp-' + k; });
-    prefs({ tab: k });
-  }
+  function undo() { if (!VI.drawings.length) return; VI.redo.push(VI.drawings.pop()); paintDrawings(); }
+  function redo() { if (!VI.redo.length) return; VI.drawings.push(VI.redo.pop()); paintDrawings(); }
   function onKey(e) {
     var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && !(t.type === 'range' || t.type === 'checkbox'));
     if (t && t.matches && t.matches('[role="tab"]') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       var list = Array.prototype.slice.call(t.parentNode.querySelectorAll('[role="tab"]')), i = list.indexOf(t), d = (e.key === 'ArrowRight') !== (doc.documentElement.dir === 'rtl') ? 1 : -1;
       var nx = list[(i + d + list.length) % list.length]; nx.focus(); nx.click(); e.preventDefault(); return;
     }
-    if (typing || e.ctrlKey && e.key !== 'z' || e.metaKey || e.altKey) return;
+    if (typing || e.ctrlKey && !/^[zZy]$/.test(e.key) || e.metaKey || e.altKey) return;
     if (t && t.closest && t.closest('.glass-handle')) return;
     var k = e.key;
-    if (e.ctrlKey && k === 'z') { VI.drawings.pop(); paintDrawings(); e.preventDefault(); return; }
+    if (e.ctrlKey) { if (k === 'y' || k === 'Z') redo(); else undo(); e.preventDefault(); return; }
     if (t && t.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight')) return;
     if (t && t.closest && t.closest('[data-cvi-stage]') && VI.zoom.s > 1 && /^Arrow/.test(k)) { var m = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[k]; VI.zoom.x += m[0]; VI.zoom.y += m[1]; applyZoom(); e.preventDefault(); return; }
     var map = {}; [['v', 'select'], ['a', 'arrow'], ['l', 'line'], ['z', 'zone'], ['f', 'free'], ['s', 'spot']].forEach(function (x) { map[x[0]] = x[1]; });
@@ -882,7 +965,7 @@
     else if (map[k.toLowerCase()] && !e.shiftKey) { VI.tool = map[k.toLowerCase()]; paintTools(); }
   }
   function onStageDown(e) {
-    if (e.target.closest('button, select, input, .cvi-zctl, .cvi-vmsg')) return;   // the stage's own controls, not the picture
+    if (e.target.closest('button, select, input, .cvi-vbar, .cvi-vmsg')) return;   // the stage's own controls, not the picture
     var st = e.currentTarget; VI.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
     var ids = Object.keys(VI.pointers);
     if (ids.length === 2) {                       // pinch: zoom about the midpoint, whatever the tool
@@ -908,7 +991,7 @@
   function onStageUp(e) {
     delete VI.pointers[e.pointerId];
     if (Object.keys(VI.pointers).length < 2) VI.pinch = null;
-    if (VI.draft) { var p = VI.draft.p, a = p[0], b = p[p.length - 1]; if (VI.draft.k === 'free' ? p.length > 2 : Math.hypot(b.x - a.x, b.y - a.y) > 6) VI.drawings.push(VI.draft); VI.draft = null; paintDrawings(); }
+    if (VI.draft) { var p = VI.draft.p, a = p[0], b = p[p.length - 1]; if (VI.draft.k === 'free' ? p.length > 2 : Math.hypot(b.x - a.x, b.y - a.y) > 6) { VI.drawings.push(VI.draft); VI.redo = []; } VI.draft = null; paintDrawings(); }
     VI.pan = null;
   }
 
@@ -926,9 +1009,11 @@
       VI.bound = true; bind(); bindGlass();
       VI.mq = root.matchMedia ? root.matchMedia('(max-width: 980px), (max-height: 620px)') : null;
       if (VI.mq) { var on = function () { setCompact(); }; if (VI.mq.addEventListener) VI.mq.addEventListener('change', on); else VI.mq.addListener(on); }
+      if (root.ResizeObserver) { VI.ro = new root.ResizeObserver(function () { clearTimeout(VI.roTimer); VI.roTimer = setTimeout(function () { if (!VI.compact) { placeAll(false); applyZoom(); paintTimeline(); } }, 90); }); VI.ro.observe(VI.ws); }
       root.addEventListener('resize', function () { clearTimeout(VI.resizeTimer); VI.resizeTimer = setTimeout(function () { $all('.cvi-p.is-max').forEach(function (q) { var b = wsBox(); putLocal(q, { x: 0, y: 0, w: b.w, h: b.h }); }); applyZoom(); paintTimeline(); }, 120); });
     }
-    tab(p.tab || 'metrics');
+    if (p.view && /^(broadcast|tactical|top|behind)$/.test(p.view)) VI.view = p.view;
+    foldSidebar(true);
     setCompact();
     VI.mode = p.mode === 'live' ? 'live' : 'recorded';
     $all('[data-cvi-mode]').forEach(function (b) { var on = b.getAttribute('data-cvi-mode') === VI.mode; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
@@ -939,7 +1024,18 @@
     else loadSessions();
     if (VI.mode === 'live' && !VI.sessions) D().sessions().then(function (r) { VI.sessions = r.sessions; VI.sessionsErr = r.error || null; });
   }
+  // The approved workspace is full width: the app's sidebar folds to its icon rail while it is open, and comes back
+  // on leaving — unless the reader opened or closed it in the meantime, which is theirs to keep.
+  /* global State, toggleSidebar */
+  function foldSidebar(on) {
+    try {
+      if (typeof State === 'undefined' || typeof toggleSidebar !== 'function') return;
+      if (on && !State.sidebarCollapsed && root.innerWidth > 1100) { toggleSidebar(); VI.folded = true; }
+      else if (!on && VI.folded) { if (State.sidebarCollapsed) toggleSidebar(); VI.folded = false; }
+    } catch (e) { /* the shell keeps its own state */ }
+  }
   function teardown() {
+    foldSidebar(false);
     pause(); closeLive(); releaseRecording(); dispose3D();
     VI.s = null; VI.ix = null; VI.draft = null; VI.pointers = {};
     var dr = VI.root && VI.root.querySelector('[data-cvi-3d]'); if (dr) dr.innerHTML = '';

@@ -165,6 +165,15 @@
     var g = kit.heatGrid(pool); g.n = pool.length; return g;
   }
 
+  // How much of the session the engine could place on the pitch, give to a team and see the ball in: shares of its
+  // own counts, or null where it kept no count. Coverage, never a performance score.
+  function coverage(s, ix) {
+    var c = (s && s.evidence && s.evidence.coverage) || {}, obs = 0, teamed = 0;
+    ((ix && ix.teams) || []).forEach(function (t) { obs += t.observations || 0; if (t.teamId === 'team_a' || t.teamId === 'team_b') teamed += t.observations || 0; });
+    var share = function (v) { return typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(1, v)) : null; };
+    return { calibrated: share(c.calibrationCoverage), ball: share(c.ballObservedCoverage), team: obs ? teamed / obs : null };
+  }
+
   root.FamClubVIData = Object.freeze({ sessions: sessions, session: session, streamOf: streamOf, liveTargets: liveTargets,
-    playback: playback, liveRequest: liveRequest, index: index, heat: heat });
+    playback: playback, liveRequest: liveRequest, index: index, heat: heat, coverage: coverage });
 })(typeof window !== 'undefined' ? window : globalThis);
