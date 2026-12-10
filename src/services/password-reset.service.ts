@@ -6,8 +6,8 @@ import { logger } from '../utils/logger';
 import { sendPasswordResetEmail } from '../lib/email.adapter';
 import { BadRequestError } from '../utils/errors';
 import { hashPassword, verifyPassword } from '../utils/password';
+import { policyValue } from '../platform/people-access/policies';
 
-const TOKEN_TTL_MS  = 60 * 60 * 1000; // 1 hour
 const BCRYPT_ROUNDS = 12;
 
 function hashToken(raw: string): string {
@@ -40,7 +40,8 @@ export async function requestPasswordReset(email: string): Promise<{ devResetUrl
 
   const rawToken = randomBytes(32).toString('base64url');
   const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);
+  // The Owner's `recovery.resetLinkMinutes` policy (60 unless changed).
+  const expiresAt = new Date(Date.now() + (await policyValue('recovery.resetLinkMinutes')) * 60 * 1000);
 
   await prisma.passwordResetToken.create({
     data: { userId: user.id, tokenHash, expiresAt },

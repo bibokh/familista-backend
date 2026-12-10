@@ -40,7 +40,8 @@ const DS1B = '20261111100000_design_studio_persistence';
 const CLUB_PROJECTS = '20261122200000_design_studio_club_projects';
 // What a deploy applies to production's shape as it stood before PR #169: its two migrations, then every one after them.
 const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME, '20261201100000_club_design_studio_in_every_club',
-  '20261201200000_design_studio_catalogue_agents', '20261201300000_restore_algorithm_telemetry_checks'];
+  '20261201200000_design_studio_catalogue_agents', '20261201300000_restore_algorithm_telemetry_checks',
+  '20261209100000_people_access_center'];
 // The algorithm telemetry migration: production recorded it without running it too (the restore drill lists it), so its
 // table was the schema push's and its eight CHECK constraints were never created. 20261201300000 restores them.
 const TELEMETRY = '20261007100000_algorithm_runtime_telemetry';

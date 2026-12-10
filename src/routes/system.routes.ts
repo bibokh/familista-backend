@@ -11,6 +11,7 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/system.controller';
+import * as pa from '../controllers/people-access.controller';
 import { authenticate } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -73,6 +74,39 @@ router.post('/clubs/:clubId/restore',           ctrl.restoreClub);
 // real records rather than a warning in the abstract.
 router.get('/clubs/:clubId/dependencies',       ctrl.clubDependencies);
 router.delete('/clubs/:clubId',                 ctrl.deleteClubForever);
+
+// ── People & Access ─────────────────────────────────────────────────────────
+// Identity and access across the platform: accounts, sessions, presidents,
+// platform administrators, roles, policies and the security audit. Every
+// handler is the Platform Owner's; each service checks it again and records a
+// refused write. Club lifecycle stays above and is not reachable from here.
+router.get('/people-access/overview',                                pa.overview);
+router.get('/people-access/users',                                   pa.listUsers);
+router.get('/people-access/users/:userId',                           pa.userDetail);
+router.post('/people-access/users/:userId/suspend',                  pa.suspendUser);
+router.post('/people-access/users/:userId/reactivate',               pa.reactivateUser);
+router.post('/people-access/users/:userId/recovery',                 pa.sendRecovery);
+router.post('/people-access/users/:userId/sessions/end',             pa.endUserSessions);
+router.get('/people-access/sessions',                                pa.listSessions);
+router.post('/people-access/sessions/:sessionId/end',                pa.endSession);
+router.get('/people-access/presidents',                              pa.listPresidents);
+router.get('/people-access/presidents/history',                      pa.presidentHistory);
+router.post('/people-access/presidents/:clubId/appoint',             pa.appointPresident);
+router.post('/people-access/presidents/:clubId/replace',             pa.replacePresident);
+router.post('/people-access/presidents/:clubId/invite',              pa.inviteSuccessor);
+router.post('/people-access/presidential-invitations/:invitationId/resend', pa.resendPresidential);
+router.post('/people-access/presidential-invitations/:invitationId/revoke', pa.revokePresidential);
+router.get('/people-access/platform-admins',                         pa.listPlatformAdmins);
+router.post('/people-access/platform-admins',                        pa.appointPlatformAdmin);
+router.post('/people-access/platform-admins/:adminId/role',          pa.changePlatformAdminRole);
+router.post('/people-access/platform-admins/:adminId/suspend',       pa.suspendPlatformAdmin);
+router.post('/people-access/platform-admins/:adminId/reactivate',    pa.reactivatePlatformAdmin);
+router.post('/people-access/platform-admins/:adminId/revoke',        pa.revokePlatformAdmin);
+router.get('/people-access/roles',                                   pa.rolesSurface);
+router.get('/people-access/inspect',                                 pa.inspectAccess);
+router.get('/people-access/policies',                                pa.listPolicies);
+router.post('/people-access/policies/:key',                          pa.changePolicy);
+router.get('/people-access/audit',                                   pa.searchAudit);
 
 router.post('/agents/kill-switch',      ctrl.killSwitch);
 router.post('/flags/:key',              ctrl.setFlag);

@@ -31,11 +31,16 @@ import { assertMayAppointPresident, assertMayManageRoles, grantMembership, type 
 import { registerInvitedUser } from '../services/auth.service';
 import { deliverInvitation, type DeliveryOutcome } from './invitation-mail.service';
 import { consume } from './invitation-throttle';
+import { policyValue } from '../platform/people-access/policies';
 import { allTeamIds } from './invitation-teams';
 import { runInClubContext } from '../security/db-context';
 
 /** Seven days: long enough for somebody on holiday, short enough to expire. */
-const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How long an invitation can be accepted: the Owner's `invitation.ttlDays` policy (7 days unless changed). */
+async function inviteExpiry(): Promise<Date> {
+  return new Date(Date.now() + (await policyValue('invitation.ttlDays')) * DAY_MS);
+}
 
 export { allTeamIds } from './invitation-teams';
 
@@ -236,6 +241,7 @@ export async function createInvitation(
   if (open) throw new ConflictError('That email already has a pending invitation to this club');
 
   const { raw, hash } = mintToken();
+  const expiresAt = await inviteExpiry();
   const row = await prisma.$transaction(async (tx) => {
     const created = await tx.clubInvitation.create({
       data: {
@@ -245,7 +251,7 @@ export async function createInvitation(
         teamId: teamIds[0] ?? null,
         additionalTeamIds: teamIds.slice(1),
         tokenHash: hash,
-        expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+        expiresAt,
         invitedByUserId: actor.userId,
         message: dto.message ?? null,
       },
@@ -297,10 +303,11 @@ export async function resendInvitation(
   }
 
   const { raw, hash } = mintToken();
+  const expiresAt = await inviteExpiry();
   const row = await prisma.$transaction(async (tx) => {
     const updated = await tx.clubInvitation.update({
       where: { id },
-      data: { tokenHash: hash, expiresAt: new Date(Date.now() + INVITE_TTL_MS), status: 'PENDING' },
+      data: { tokenHash: hash, expiresAt, status: 'PENDING' },
     });
     await audit(tx, actor.clubId, actor.userId, MembershipAuditAction.INVITE_RESENT,
       { invitationId: id, email: updated.email },

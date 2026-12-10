@@ -1331,31 +1331,11 @@
       + capabilityTable('clubs');
   }
 
+  // People & Access is its own workspace (public/system/people-center.js): it
+  // keeps its own DOM, filters and page across SYSTEM repaints, and is handed
+  // this host after every paint by syncPeopleCenter() below.
   function peopleHtml() {
-    if (!SY.people) return moduleHeader('people') + skeleton();
-    var q = SY.search.toLowerCase();
-    var list = SY.people.filter(function (p) {
-      return !q || (p.name + ' ' + p.email).toLowerCase().indexOf(q) >= 0;
-    });
-    var rows = list.length
-      ? '<div class="sy-table-wrap"><table class="sy-table"><thead><tr>'
-        + '<th>Person</th><th>Account role</th><th>Memberships</th><th>Last sign-in</th></tr></thead><tbody>'
-        + list.map(function (p) {
-          var mem = p.memberships.length
-            ? p.memberships.map(function (m) {
-              return '<span class="sy-chip sy-chip--sensitive">' + esc(m.role) + (m.teamId ? ' · team' : ' · club-wide') + '</span>';
-            }).join(' ')
-            : '<span class="sy-chip sy-chip--none">viewer — no membership</span>';
-          return '<tr><td><b data-user-content>' + esc(p.name) + '</b><br><span data-fs="opacity:.6" data-user-content>'
-            + esc(p.email) + '</span></td>'
-            + '<td>' + esc(p.accountRole) + '</td><td>' + mem + '</td>'
-            + '<td>' + esc(p.lastLoginAt ? String(p.lastLoginAt).slice(0, 10) : 'never') + '</td></tr>';
-        }).join('') + '</tbody></table></div>'
-      : emptyState('Nobody matches', 'Try a different search.');
-    return moduleHeader('people')
-      + '<section class="sy-panel"><div class="sy-panel-h"><h2>People</h2>'
-      + '<span>' + list.length + ' of ' + SY.people.length + ' · no credential is ever read</span></div>'
-      + rows + '</section>' + capabilityTable('people');
+    return moduleHeader('people') + '<div id="pc-host"></div>';
   }
 
   /** The way into the AI Agents Operations Room: a room of its own, read-only, beside this one. */
@@ -1572,6 +1552,14 @@
     } catch (_) { /* the panel is optional; SYSTEM still works without it */ }
   }
 
+  /** The same hand-over for People & Access: mounted while it is the module, released otherwise. */
+  function syncPeopleCenter() {
+    try {
+      if (SY.module === 'people' && typeof window.pcMount === 'function') window.pcMount('pc-host');
+      else if (typeof window.pcUnmount === 'function') window.pcUnmount();
+    } catch (_) { /* the workspace is optional; SYSTEM still works without it */ }
+  }
+
   // ── data ──────────────────────────────────────────────────────────────────
   function load(module) {
     // Whoami decides WHICH screen is drawn, so it is settled before anything
@@ -1606,7 +1594,6 @@
       jobs.push(api('/system/analytics/product' + aq).then(function (d) { SY.productAnalytics = d; }));
     }
     if (module === 'clubs' && !SY.clubs) jobs.push(api('/system/clubs').then(function (d) { SY.clubs = d.clubs; }));
-    if (module === 'people' && !SY.people) jobs.push(api('/system/people').then(function (d) { SY.people = d.people; }));
     if ((module === 'agents' || module === 'intelligence' || module === 'models') && !SY.intelligence) {
       jobs.push(api('/system/intelligence').then(function (d) { SY.intelligence = d; }));
     }
@@ -1680,7 +1667,7 @@
     if (keep3d && keep3d.parentNode) keep3d.parentNode.removeChild(keep3d);
     host.innerHTML = '<div class="sy-shell" dir="' + SY_DIR + '" lang="' + SY_LANG + '">' + railHtml()
       + '<div class="sy-main">' + topHtml()
-      + '<div class="sy-body' + (SY.module === 'data-pulse' ? ' sy-body--flow' : '')
+      + '<div class="sy-body' + (SY.module === 'data-pulse' ? ' sy-body--flow' : SY.module === 'people' ? ' sy-body--pc' : '')
       + '" id="sy-body">' + contentHtml() + '</div></div>'
       + drawerHtml() + '</div>';
     // SYSTEM translates itself, from its own three-language catalogue. The
@@ -1693,6 +1680,7 @@
     // from measured node geometry, and measuring before layout reads a stale
     // box. Also what takes the stream down when the owner navigates away.
     try { syncDataPulse(); } catch (_) {}
+    try { syncPeopleCenter(); } catch (_) {}
     cap3dPlace(host, keep3d);
   }
 
@@ -2042,5 +2030,12 @@
 
   // One catalogue, two mount points.
   try { window.sySyncTranslate = syTranslate; } catch (_) {}
+  // What a SYSTEM workspace module needs from the shell: its catalogue, its
+  // authenticated client and its language. Nothing else is shared.
+  try {
+    window.syT = T;
+    window.syApi = api;
+    window.syLang = function () { return SY_LANG; };
+  } catch (_) {}
   try { window.__familistaSystem3d = { data: cap3dData, height: cap3dHeight }; } catch (_) {}
 }());

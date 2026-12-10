@@ -271,6 +271,7 @@ const tenancy = {
 // `authorizationMemberHandlers`, so a new handler that checks no role arrives
 // as a diff somebody reads. The platform-owner rooms are pinned whole.
 const OWNER_RE = /assertPlatformOwner\(|requirePlatformAuthority|hasPlatformAuthority\(|assertPlatformAuthority\(/;
+const OWNER_ASSERT_RE = /assertPlatformOwner\(|assertPlatformAuthority\(/;
 const fnBody = (src, name) => {
   const i = src.search(new RegExp(`export\\s+(?:async\\s+)?function\\s+${name}\\b|export\\s+const\\s+${name}\\s*=`));
   if (i < 0) return '';
@@ -313,10 +314,17 @@ function ownerViaCallPath(routeFile, routeSrc, handlerExpr) {
     const ssrc = (read(target.file) || '').replace(/\/\/[^\n]*/g, '');
     const sbody = fnBody(ssrc, target.name);
     if (OWNER_RE.test(sbody)) return true;
-    // …and one helper in the same service file (`transition()` in club-lifecycle).
+    // …and one helper, in the same service file (`transition()` in club-lifecycle)
+    // or imported by name from a sibling (`ownerWrite()` in people-access/shared).
+    // One hop either way: a helper's own calls are not followed. An imported
+    // helper counts only when it ASSERTS (throws): one that merely tests
+    // authority is an owner bypass inside a member handler, not a gate.
+    const sImports = importsOf(target.file, ssrc);
     for (const h of sbody.matchAll(/\b(\w+)\(/g)) {
       if (h[1] === target.name) continue;
       if (OWNER_RE.test(localFnBody(ssrc, h[1]))) return true;
+      const imp = sImports[h[1]];
+      if (imp && !imp.ns && imp.file && OWNER_ASSERT_RE.test(localFnBody((read(imp.file) || '').replace(/\/\/[^\n]*/g, ''), imp.name))) return true;
     }
   }
   return false;

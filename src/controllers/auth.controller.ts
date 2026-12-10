@@ -124,7 +124,10 @@ const loginMfaSchema = z.object({
 export async function loginMfa(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = await loginMfaSchema.parseAsync({ body: req.body ?? {} });
-    const result = await authService.completeMfaLogin(parsed.body.challenge, parsed.body.code);
+    const result = await authService.completeMfaLogin(parsed.body.challenge, parsed.body.code, {
+      ipAddress: req.ip ?? null,
+      userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'].slice(0, 256) : null,
+    });
     res.setHeader('Cache-Control', 'no-store');
     setAuthCookies(res, result.tokens);
     return sendSuccess(res, result, 'Login successful');

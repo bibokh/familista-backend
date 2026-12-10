@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T23:28:24.813Z",
+  "generatedAt": "2026-12-10T19:56:23.134Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 65,
-    "handlers": 964,
+    "handlers": 991,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -332,7 +332,7 @@
       {
         "path": "/system",
         "module": "system.routes",
-        "handlers": 33,
+        "handlers": 60,
         "public": 0,
         "routerWideAuth": true
       },
@@ -729,9 +729,9 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 490,
+      "idParameters": 506,
       "guarded": 219,
-      "exempt": 271,
+      "exempt": 287,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -959,7 +959,7 @@
         },
         "system.routes": {
           "guarded": 0,
-          "exempt": 14,
+          "exempt": 30,
           "unguarded": 0
         },
         "tactical-ai.routes": {
@@ -990,13 +990,13 @@
       }
     },
     "authorization": {
-      "handlers": 964,
+      "handlers": 991,
       "byKind": {
         "public": 35,
         "member": 352,
         "scoped": 60,
         "roles": 292,
-        "platform-owner": 163,
+        "platform-owner": 190,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1223,7 +1223,7 @@
         },
         "system.routes": {
           "member": 1,
-          "platform-owner": 32
+          "platform-owner": 59
         },
         "tactical-ai.routes": {
           "member": 2
@@ -1679,6 +1679,17 @@
         "GET /system/neural-twin": "platform-owner",
         "GET /system/overview": "platform-owner",
         "GET /system/people": "platform-owner",
+        "GET /system/people-access/audit": "platform-owner",
+        "GET /system/people-access/inspect": "platform-owner",
+        "GET /system/people-access/overview": "platform-owner",
+        "GET /system/people-access/platform-admins": "platform-owner",
+        "GET /system/people-access/policies": "platform-owner",
+        "GET /system/people-access/presidents": "platform-owner",
+        "GET /system/people-access/presidents/history": "platform-owner",
+        "GET /system/people-access/roles": "platform-owner",
+        "GET /system/people-access/sessions": "platform-owner",
+        "GET /system/people-access/users": "platform-owner",
+        "GET /system/people-access/users/:userId": "platform-owner",
         "GET /system/product-design/analytics": "platform-owner",
         "GET /system/product-design/billing": "platform-owner",
         "GET /system/product-design/catalogue/materials": "platform-owner",
@@ -2134,6 +2145,22 @@
         "POST /system/manufacturing/requests/:requestId/shipped": "platform-owner",
         "POST /system/manufacturing/suppliers": "platform-owner",
         "POST /system/manufacturing/suppliers/:supplierId/status": "platform-owner",
+        "POST /system/people-access/platform-admins": "platform-owner",
+        "POST /system/people-access/platform-admins/:adminId/reactivate": "platform-owner",
+        "POST /system/people-access/platform-admins/:adminId/revoke": "platform-owner",
+        "POST /system/people-access/platform-admins/:adminId/role": "platform-owner",
+        "POST /system/people-access/platform-admins/:adminId/suspend": "platform-owner",
+        "POST /system/people-access/policies/:key": "platform-owner",
+        "POST /system/people-access/presidential-invitations/:invitationId/resend": "platform-owner",
+        "POST /system/people-access/presidential-invitations/:invitationId/revoke": "platform-owner",
+        "POST /system/people-access/presidents/:clubId/appoint": "platform-owner",
+        "POST /system/people-access/presidents/:clubId/invite": "platform-owner",
+        "POST /system/people-access/presidents/:clubId/replace": "platform-owner",
+        "POST /system/people-access/sessions/:sessionId/end": "platform-owner",
+        "POST /system/people-access/users/:userId/reactivate": "platform-owner",
+        "POST /system/people-access/users/:userId/recovery": "platform-owner",
+        "POST /system/people-access/users/:userId/sessions/end": "platform-owner",
+        "POST /system/people-access/users/:userId/suspend": "platform-owner",
         "POST /system/product-design/billing/expire": "platform-owner",
         "POST /system/product-design/billing/grant": "platform-owner",
         "POST /system/product-design/billing/invoices/:invoiceId/void": "platform-owner",
@@ -2409,7 +2436,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 490 route id parameter(s) checked against the caller's club before the handler; 271 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 506 route id parameter(s) checked against the caller's club before the handler; 287 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2633,7 +2660,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "964 handler(s) classified: 35 public, 352 member, 60 scoped, 292 roles, 163 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "991 handler(s) classified: 35 public, 352 member, 60 scoped, 292 roles, 190 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

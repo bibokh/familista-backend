@@ -1,0 +1,230 @@
+/* Familista SYSTEM — People & Access (public/system/people-center.js)
+   ─────────────────────────────────────────────────────────────────────────────
+   Built on SYSTEM's own surfaces: .sy-panel, .sy-table, .sy-chip, .sy-btn,
+   .sy-drawer, .sy-empty and the --sy-* tokens. This file adds only what the
+   workspace needs on top: the tab rail, a fixed-height body that scrolls inside
+   itself, the figures, the toolbars and the account drawer's contents.
+
+   Nothing here moves what the reader did not move: the tab body is the only
+   region that scrolls, with a stable gutter; skeleton rows are the height of a
+   table row; the drawer is SYSTEM's fixed drawer and animates on opacity and
+   transform only. Below 980px wide or 620px tall the workspace stops claiming
+   the window and the page scrolls normally. */
+
+/* ── the workspace claims the window ─────────────────────────────────────── */
+.sy-body--pc { gap: 16px; }
+@supports selector(.sy-main:has(> .sy-body--pc)) {
+  .sy-main:has(> .sy-body--pc) { height: 100vh; overflow: hidden; }
+  .sy-main:has(> .sy-body--pc) > .sy-body--pc { flex: 1 1 auto; min-height: 0; padding-block-end: 18px; }
+  .sy-body--pc > #pc-host { flex: 1 1 auto; min-height: 0; display: flex; }
+  .sy-body--pc .pc-root { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .sy-body--pc .pc-ws { flex: 1 1 auto; min-height: 0; }
+  .sy-body--pc .pc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+}
+.pc-root { min-width: 0; }
+.pc-ws { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pc-body {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  padding-inline-end: 4px; padding-block-end: 6px;
+}
+.pc-body:focus-visible { outline: 2px solid var(--sy-accent); outline-offset: 2px; }
+
+/* ── tabs ─────────────────────────────────────────────────────────────────── */
+.pc-tabs {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; flex: none;
+  border-radius: 13px; border: 1px solid rgba(167, 139, 250, .16);
+  background: linear-gradient(135deg, rgba(30, 27, 75, .55), rgba(15, 23, 42, .7));
+  backdrop-filter: blur(10px);
+}
+.pc-tab {
+  padding: 8px 13px; border-radius: 9px; border: 1px solid transparent; cursor: pointer;
+  background: none; color: var(--sy-tx-2); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap;
+  transition: background var(--trans), color var(--trans), border-color var(--trans);
+}
+.pc-tab:hover { color: var(--sy-tx); background: rgba(255, 255, 255, .04); }
+.pc-tab[aria-selected="true"] {
+  color: #ede9fe; border-color: rgba(167, 139, 250, .42);
+  background: linear-gradient(135deg, rgba(124, 58, 237, .22), rgba(59, 130, 246, .14));
+}
+.pc-live { margin: 0; min-height: 16px; font-size: 11px; color: var(--sy-tx-2); flex: none; }
+
+/* ── glass panels ─────────────────────────────────────────────────────────── */
+.pc-panel {
+  background: linear-gradient(160deg, rgba(23, 27, 58, .74), rgba(13, 19, 36, .78));
+  border-color: rgba(129, 140, 248, .14);
+  backdrop-filter: blur(12px);
+}
+.pc-panel .sy-panel-h { flex-wrap: wrap; }
+.pc-panel .sy-panel-h span { margin-inline-start: auto; margin-left: 0; }
+.pc-callout {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 13px;
+  border: 1px solid var(--sy-line); border-inline-start: 2px solid var(--sy-violet);
+  background: rgba(167, 139, 250, .05); font-size: 11.5px; color: var(--sy-tx-2); line-height: 1.5;
+}
+.pc-callout b { color: var(--sy-tx); font-size: 12px; }
+
+/* ── figures ──────────────────────────────────────────────────────────────── */
+.pc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.pc-kpi {
+  display: flex; flex-direction: column; gap: 6px; padding: 13px 15px; border-radius: 13px; text-align: start;
+  border: 1px solid rgba(129, 140, 248, .14); color: var(--sy-tx); font: inherit;
+  background: linear-gradient(160deg, rgba(23, 27, 58, .7), rgba(13, 19, 36, .75));
+}
+button.pc-kpi { cursor: pointer; transition: border-color var(--trans), transform var(--trans); }
+button.pc-kpi:hover { border-color: rgba(167, 139, 250, .4); transform: translateY(-1px); }
+.pc-kpi-l { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sy-tx-3); }
+.pc-kpi-v { font-size: 22px; font-weight: 800; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.pc-kpi-s { font-size: 10.5px; color: var(--sy-tx-3); }
+.pc-kpi-v--warn { color: var(--sy-warn); }
+
+/* ── toolbars ─────────────────────────────────────────────────────────────── */
+.pc-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; flex: none; }
+.pc-search { flex: 1 1 240px; max-width: 420px; }
+.pc-select { display: flex; flex-direction: column; gap: 4px; font-size: 10px; font-weight: 700; color: var(--sy-tx-3); }
+.pc-select > span { letter-spacing: .06em; text-transform: uppercase; }
+.pc-select select, .pc-select input {
+  min-height: 36px; padding: 7px 10px; border-radius: 10px; font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--sy-tx); background: rgba(255, 255, 255, .04); border: 1px solid var(--sy-line-2);
+  color-scheme: dark;
+}
+.pc-select select option { background: #0b1220; color: var(--sy-tx); }
+
+/* ── tables and cells ─────────────────────────────────────────────────────── */
+.pc-table { min-width: 760px; }
+.pc-table td { vertical-align: top; }
+.pc-table time { white-space: nowrap; }
+/* Every role group is its own table; fixed columns keep them aligned from one group to the next. */
+.pc-table--roles { table-layout: fixed; }
+.pc-table--roles th:nth-child(1) { width: 40%; }
+.pc-table--roles th:nth-child(2) { width: 12%; }
+.pc-table--roles th:nth-child(3) { width: 24%; }
+.pc-table th { white-space: nowrap; }
+.pc-root .sy-shell[dir="rtl"] .pc-table th, [dir="rtl"] .pc-table th, [dir="rtl"] .pc-table td { text-align: right; }
+.pc-person { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pc-person b { color: var(--sy-tx); font-weight: 700; }
+.pc-person span { font-size: 11px; color: var(--sy-tx-3); overflow-wrap: anywhere; }
+.pc-link {
+  display: block; padding: 0; margin: 0; border: 0; background: none; cursor: pointer;
+  text-align: start; font: inherit; color: inherit; border-radius: 6px;
+}
+.pc-link:hover b { color: #c4b5fd; }
+.pc-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pc-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px;
+  font-size: 10.5px; color: var(--sy-tx-2); background: rgba(255, 255, 255, .05); border: 1px solid var(--sy-line);
+}
+.pc-tag--off { opacity: .55; }
+.pc-tag b { color: var(--sy-tx); }
+.pc-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pc-cellrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-block: 2px; }
+.pc-cellrow + .pc-cellrow { border-block-start: 1px solid rgba(255, 255, 255, .04); padding-block-start: 6px; margin-block-start: 4px; }
+.pc-dim { color: var(--sy-tx-3); font-size: 11px; }
+.pc-protected { font-size: 10.5px; color: var(--sy-tx-3); white-space: nowrap; }
+.pc-protected::before { content: "⚿ "; color: var(--sy-violet); }
+.pc-cell { text-align: center; }
+[dir="rtl"] .pc-table td.pc-cell { text-align: center; }
+.pc-yes { color: var(--sy-violet); font-weight: 800; }
+.pc-no { color: var(--sy-tx-3); }
+.pc-matrix .pc-table td:first-child { white-space: nowrap; }
+.pc-table code, .pc-list code, .pc-rules code, .pc-sub code {
+  font-size: 10.5px; color: var(--sy-tx-2); background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--sy-line); border-radius: 5px; padding: 1px 5px; unicode-bidi: plaintext;
+}
+.pc-top-btns { margin-block-end: 12px; }
+
+.pc-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-block-start: 12px; font-size: 11px; color: var(--sy-tx-3); }
+.pc-pager > span { margin-inline-end: auto; font-variant-numeric: tabular-nums; }
+.pc-pager .sy-btn { align-self: center; }
+
+/* ── lists, definitions, rules ────────────────────────────────────────────── */
+.pc-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.pc-dl > div { padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, .025); border: 1px solid var(--sy-line); min-width: 0; }
+.pc-dl dt { font-size: 10px; color: var(--sy-tx-3); margin-block-end: 3px; }
+.pc-dl dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--sy-tx); overflow-wrap: anywhere; }
+.pc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pc-list li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0;
+  border-block-end: 1px solid rgba(255, 255, 255, .04); font-size: 11.5px; color: var(--sy-tx-2);
+}
+.pc-list li:last-child { border-block-end: 0; }
+.pc-list li time { margin-inline-start: auto; font-size: 10.5px; color: var(--sy-tx-3); }
+.pc-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pc-rules li {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 12px; border-radius: 9px;
+  border-inline-start: 2px solid rgba(167, 139, 250, .55); background: rgba(255, 255, 255, .02);
+  font-size: 11.5px; color: var(--sy-tx-2); line-height: 1.5;
+}
+.pc-rules li code { margin-inline-start: auto; }
+.pc-group + .pc-group { margin-block-start: 16px; }
+.pc-group h3, .pc-sub {
+  margin: 0 0 8px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--sy-tx-3);
+}
+.pc-sub { margin-block-start: 12px; }
+
+/* ── policies ─────────────────────────────────────────────────────────────── */
+.pc-policies { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.pc-policy { display: flex; flex-direction: column; padding: 14px 16px; border-radius: 13px; border: 1px solid var(--sy-line); background: rgba(255, 255, 255, .02); min-width: 0; }
+.pc-policy header { display: flex; align-items: flex-start; gap: 10px; margin-block-end: 6px; }
+.pc-policy h3 { margin: 0; font-size: 13px; font-weight: 800; color: var(--sy-tx); }
+.pc-policy header .sy-btn { margin-inline-start: auto; flex: none; }
+.pc-policy > p { margin: 0 0 12px; font-size: 11.5px; color: var(--sy-tx-2); line-height: 1.5; }
+
+/* ── inspector ────────────────────────────────────────────────────────────── */
+.pc-inspect { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-block-end: 12px; }
+.pc-inspect .sy-field { flex: 1 1 260px; max-width: 420px; }
+.pc-inspect-out { display: flex; flex-direction: column; gap: 12px; }
+.pc-inspect-who { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pc-inherit { margin: 0; font-size: 11.5px; color: var(--sy-tx-2); }
+.pc-inherit b { color: var(--sy-tx); margin-inline-end: 6px; }
+.pc-inspect-club { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--sy-line); background: rgba(255, 255, 255, .02); }
+.pc-inspect-club h3 { margin: 0 0 10px; font-size: 13px; font-weight: 800; color: var(--sy-tx); }
+
+/* ── states ───────────────────────────────────────────────────────────────── */
+.pc-empty { margin: 0; }
+.pc-skel { display: flex; flex-direction: column; gap: 8px; }
+.pc-skel-row { height: 44px; }
+.pc-error { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12px; color: #fecaca; background: rgba(248, 113, 113, .08); border: 1px solid rgba(248, 113, 113, .3); }
+.pc-error-panel { display: flex; flex-direction: column; gap: 10px; }
+
+/* ── the account drawer ───────────────────────────────────────────────────── */
+.pc-drawer { width: min(540px, 100vw); }
+.pc-d-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pc-d-head .pc-person b { font-size: 15px; }
+.pc-d-actions { padding-block: 4px; }
+.pc-drawer section { min-width: 0; }
+
+/* ── focus ────────────────────────────────────────────────────────────────── */
+.pc-tab:focus-visible, .pc-link:focus-visible, .pc-kpi:focus-visible,
+.pc-select select:focus-visible, .pc-select input:focus-visible,
+.pc-root .sy-btn:focus-visible, .pc-root .sy-icon-btn:focus-visible,
+.pc-root .sy-table-wrap:focus-visible, .pc-drawer:focus-visible {
+  outline: 2px solid var(--sy-accent); outline-offset: 2px;
+}
+.pc-drawer:focus-visible { outline-offset: -2px; }
+
+/* ── the escape hatch: below this the page scrolls normally ───────────────── */
+@media (max-width: 980px), (max-height: 620px) {
+  .sy-main:has(> .sy-body--pc) { height: auto; overflow: visible; }
+  .sy-body--pc .pc-body { overflow: visible; }
+}
+@media (max-width: 640px) {
+  .pc-tabs { flex-wrap: wrap; }
+  .pc-tab { flex: 1 1 auto; }
+  .pc-search { max-width: none; flex-basis: 100%; }
+  .pc-select { flex: 1 1 140px; }
+  .pc-policies { grid-template-columns: 1fr; }
+  .pc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Touch layouts: 44 × 44 where a finger is the pointer (P35). */
+@media (pointer: coarse) {
+  .pc-tab, .pc-link, .pc-kpi, .pc-select select, .pc-select input, .pc-root .sy-btn { min-height: 44px; }
+  .pc-root .sy-btn--sm { min-width: 44px; }
+  .pc-root .sy-icon-btn { min-width: 44px; min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-tab, button.pc-kpi { transition: none; }
+  button.pc-kpi:hover { transform: none; }
+  .pc-skel .sy-skel { animation: none; }
+}

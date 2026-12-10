@@ -361,6 +361,11 @@ model RefreshToken {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  // Where the session was opened, as the sign-in request reported it, for the
+  // Owner's Active Sessions view. Null for a session opened before these
+  // columns existed, or where the request did not say — never guessed.
+  ipAddress String?
+  userAgent String?  @db.VarChar(512)
 
   @@index([userId])
   @@index([token])
@@ -11782,4 +11787,24 @@ model DesignWorkspaceSetting {
 
   @@unique([clubId, templateKey])
   @@unique([creatorId, templateKey])
+}
+
+/// People & Access — one version of one configurable access policy.
+///
+/// Append-only: a change writes the next version and never edits an earlier
+/// one, so the history is the table. The current value of a policy is its
+/// highest version; a policy with no row runs on the default its definition in
+/// src/platform/people-access/policies.ts declares. Immutable rules are not
+/// stored here at all — they live in code and cannot be configured.
+model AccessPolicyVersion {
+  id        String   @id @default(uuid())
+  key       String   @db.VarChar(64)
+  version   Int
+  value     Json
+  reason    String   @db.Text
+  changedBy String?
+  createdAt DateTime @default(now())
+
+  @@unique([key, version])
+  @@index([key, createdAt])
 }
