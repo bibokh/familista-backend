@@ -88,7 +88,7 @@ beforeEach(() => {
   // Platform authority is a PlatformAdmin row, never a club role. The president
   // below carries the same account role as the owner deliberately: if the guard
   // read that, this suite would not be able to tell them apart.
-  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'OWNER' }];
+  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'PLATFORM_OWNER' }];
 });
 afterEach(() => { _resetTracing(); });
 

@@ -7,7 +7,7 @@
 import { Prisma, MembershipAuditAction, MembershipRole } from '@prisma/client';
 import { prisma } from '../config/database';
 import { ForbiddenError, BadRequestError } from '../utils/errors';
-import { getActiveMembershipsForUser, hasActiveMembership } from './membership.service';
+import { getActiveMembershipsForUser, hasActiveMembership, manageableRolesBelow } from './membership.service';
 import {
   privateTeamScope, hasClubWideManageAuthority, isAcademyKind,
 } from '../identity/team-access.service';
@@ -355,6 +355,13 @@ export async function getContext(userId: string) {
        * the club who could hand it out.
        */
       canAppointPresident: platformOwner,
+      /**
+       * The club roles this account may hand out and manage here: every role
+       * for the Platform Owner, otherwise only those strictly below its own
+       * strongest role — `assertMayManageRoles` is the rule, this is its
+       * answer for the screen.
+       */
+      manageableRoles: platformOwner ? (Object.values(MembershipRole) as MembershipRole[]) : manageableRolesBelow(currentRoles),
       /**
        * The transfer workspace: scouting, search, shortlists, comparison — the
        * football work of finding a player, which is a coach's job. Reading the

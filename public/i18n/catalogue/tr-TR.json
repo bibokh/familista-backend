@@ -2215,5 +2215,7 @@
   "Engine detections": "Motor tespitleri",
   "Medium": "Orta",
   "Protected · managed by the Platform Owner": "Korumalı · Platform Sahibi tarafından yönetilir",
-  "Only the Platform Owner may change a club’s president": "Bir kulübün başkanını yalnızca Platform Sahibi değiştirebilir"
+  "Only the Platform Owner may change a club’s president": "Bir kulübün başkanını yalnızca Platform Sahibi değiştirebilir",
+  "Protected · managed by the club president": "Korumalı · kulüp başkanı tarafından yönetilir",
+  "Only a role above this one may change it": "Bunu yalnızca daha üst bir rol değiştirebilir"
 }

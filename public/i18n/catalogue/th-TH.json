@@ -2212,5 +2212,7 @@
   "Engine detections": "การตรวจจับของเอนจิน",
   "Medium": "ปานกลาง",
   "Protected · managed by the Platform Owner": "ได้รับการป้องกัน · จัดการโดยเจ้าของแพลตฟอร์ม",
-  "Only the Platform Owner may change a club’s president": "เฉพาะเจ้าของแพลตฟอร์มเท่านั้นที่เปลี่ยนประธานสโมสรได้"
+  "Only the Platform Owner may change a club’s president": "เฉพาะเจ้าของแพลตฟอร์มเท่านั้นที่เปลี่ยนประธานสโมสรได้",
+  "Protected · managed by the club president": "ได้รับการป้องกัน · จัดการโดยประธานสโมสร",
+  "Only a role above this one may change it": "เฉพาะบทบาทที่สูงกว่าเท่านั้นที่เปลี่ยนได้"
 }

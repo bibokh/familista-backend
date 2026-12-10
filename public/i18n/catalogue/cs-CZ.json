@@ -2215,5 +2215,7 @@
   "Engine detections": "Detekce enginu",
   "Medium": "Střední",
   "Protected · managed by the Platform Owner": "Chráněno · spravuje vlastník platformy",
-  "Only the Platform Owner may change a club’s president": "Prezidenta klubu může změnit pouze vlastník platformy"
+  "Only the Platform Owner may change a club’s president": "Prezidenta klubu může změnit pouze vlastník platformy",
+  "Protected · managed by the club president": "Chráněno · spravuje prezident klubu",
+  "Only a role above this one may change it": "Tuto roli může změnit pouze vyšší role"
 }

@@ -2212,5 +2212,7 @@
   "Engine detections": "引擎偵測",
   "Medium": "中",
   "Protected · managed by the Platform Owner": "受保護 · 由平台擁有者管理",
-  "Only the Platform Owner may change a club’s president": "只有平台擁有者可以更換俱樂部主席"
+  "Only the Platform Owner may change a club’s president": "只有平台擁有者可以更換俱樂部主席",
+  "Protected · managed by the club president": "受保護 · 由俱樂部主席管理",
+  "Only a role above this one may change it": "只有更高的角色可以變更此項"
 }

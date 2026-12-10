@@ -130,7 +130,7 @@ beforeEach(() => {
     { id: 'm-coach', userId: COACH, clubId: CLUB, teamId: T_FIRST, role: MembershipRole.HEAD_COACH, isActive: true, status: MembershipStatus.ACTIVE, joinedAt: new Date(), leftAt: null },
     { id: 'm-president', userId: PRESIDENT, clubId: CLUB, teamId: null, role: MembershipRole.CLUB_OWNER, isActive: true, status: MembershipStatus.ACTIVE, joinedAt: new Date(), leftAt: null },
   ];
-  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'OWNER' }];
+  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'PLATFORM_OWNER' }];
   state.audits = [];
 });
 

@@ -2212,5 +2212,7 @@
   "Engine detections": "Deteksi mesin",
   "Medium": "Sedang",
   "Protected · managed by the Platform Owner": "Dilindungi · dikelola oleh Pemilik Platform",
-  "Only the Platform Owner may change a club’s president": "Hanya Pemilik Platform yang dapat mengubah presiden klub"
+  "Only the Platform Owner may change a club’s president": "Hanya Pemilik Platform yang dapat mengubah presiden klub",
+  "Protected · managed by the club president": "Dilindungi · dikelola oleh presiden klub",
+  "Only a role above this one may change it": "Hanya peran yang lebih tinggi yang dapat mengubahnya"
 }

@@ -2215,5 +2215,7 @@
   "Engine detections": "Detecțiile motorului",
   "Medium": "Mediu",
   "Protected · managed by the Platform Owner": "Protejat · gestionat de proprietarul platformei",
-  "Only the Platform Owner may change a club’s president": "Doar proprietarul platformei poate schimba președintele unui club"
+  "Only the Platform Owner may change a club’s president": "Doar proprietarul platformei poate schimba președintele unui club",
+  "Protected · managed by the club president": "Protejat · gestionat de președintele clubului",
+  "Only a role above this one may change it": "Doar un rol superior îl poate modifica"
 }

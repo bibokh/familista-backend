@@ -314,7 +314,7 @@ beforeEach(() => {
   state.telemetry = [];
   state.players = [aPlayer()];
   state.audits = [];
-  state.platformAdmins = [{ userId: OWNER, isActive: true }];
+  state.platformAdmins = [{ userId: OWNER, isActive: true, role: 'PLATFORM_OWNER' }];
   state.clubs = [];
   state.users = 0;
   resetEcosystemCache();

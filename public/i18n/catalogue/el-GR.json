@@ -2215,5 +2215,7 @@
   "Engine detections": "Ανιχνεύσεις μηχανής",
   "Medium": "Μεσαίο",
   "Protected · managed by the Platform Owner": "Προστατευμένο · το διαχειρίζεται ο κάτοχος της πλατφόρμας",
-  "Only the Platform Owner may change a club’s president": "Μόνο ο κάτοχος της πλατφόρμας μπορεί να αλλάξει τον πρόεδρο ενός συλλόγου"
+  "Only the Platform Owner may change a club’s president": "Μόνο ο κάτοχος της πλατφόρμας μπορεί να αλλάξει τον πρόεδρο ενός συλλόγου",
+  "Protected · managed by the club president": "Προστατευμένο · το διαχειρίζεται ο πρόεδρος του συλλόγου",
+  "Only a role above this one may change it": "Μόνο ένας ανώτερος ρόλος μπορεί να το αλλάξει"
 }

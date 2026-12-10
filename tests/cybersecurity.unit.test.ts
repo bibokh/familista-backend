@@ -120,7 +120,7 @@ const db: Row = {
   user: model('user', { count: (a) => (a.where?.id ? 1 : 2) }),
   mFASetting: model('mFASetting', { findMany: () => [{ userId: OWNER, secretEncrypted: 'enc:SECRETSECRET' }] }),
   platformAdmin: {
-    findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true } : null),
+    findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true, role: 'PLATFORM_OWNER' } : null),
   },
   $queryRaw: async () => {
     sim.calls.push({ model: '$raw', op: '$queryRaw', args: {} });

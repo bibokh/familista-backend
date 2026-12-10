@@ -2215,5 +2215,7 @@
   "Engine detections": "Motorens deteksjoner",
   "Medium": "Middels",
   "Protected · managed by the Platform Owner": "Beskyttet · administreres av plattformeieren",
-  "Only the Platform Owner may change a club’s president": "Bare plattformeieren kan endre en klubbs president"
+  "Only the Platform Owner may change a club’s president": "Bare plattformeieren kan endre en klubbs president",
+  "Protected · managed by the club president": "Beskyttet · administreres av klubbens president",
+  "Only a role above this one may change it": "Bare en høyere rolle kan endre denne"
 }

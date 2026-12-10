@@ -2215,5 +2215,7 @@
   "Engine detections": "Motorens registreringer",
   "Medium": "Middel",
   "Protected · managed by the Platform Owner": "Beskyttet · administreres af platformens ejer",
-  "Only the Platform Owner may change a club’s president": "Kun platformens ejer kan ændre en klubs formand"
+  "Only the Platform Owner may change a club’s president": "Kun platformens ejer kan ændre en klubs formand",
+  "Protected · managed by the club president": "Beskyttet · administreres af klubbens formand",
+  "Only a role above this one may change it": "Kun en højere rolle kan ændre denne"
 }

@@ -35,7 +35,7 @@ type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 const OWNER = 'user-owner';
 const PRESIDENT = 'user-president';
 const db: Row = {
-  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true } : null) },
+  platformAdmin: { findUnique: async ({ where }: Row) => (where.userId === OWNER ? { isActive: true, role: 'PLATFORM_OWNER' } : null) },
   user: { findUnique: async () => null, findFirst: async () => null },
 };
 jest.mock('../src/config/database', () => ({ prisma: db, basePrisma: db }));

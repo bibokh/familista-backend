@@ -279,7 +279,7 @@ describe('the four access levels', () => {
     // A club owner is not a platform owner.
     expect(await isPlatformOwner({ userId: 'u-owner', clubId: CLUB, role: 'CLUB_ADMIN' })).toBe(false);
     // A platform owner is not a club owner.
-    state.platformAdmins.push({ userId: 'u-newbie', isActive: true });
+    state.platformAdmins.push({ userId: 'u-newbie', isActive: true, role: 'PLATFORM_OWNER' });
     const authority = await describeAuthority({ userId: 'u-newbie', clubId: CLUB });
     expect(authority).toMatchObject({ level: 'PLATFORM_OWNER', isPlatformOwner: true, isClubOwner: false });
     // SUPER_ADMIN remains the platform role, so nothing had to be renamed.

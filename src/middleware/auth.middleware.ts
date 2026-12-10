@@ -8,6 +8,7 @@ import { UnauthorizedError, ForbiddenError } from '../utils/errors';
 import { assertActingClubOperable } from './club-lifecycle.middleware';
 import { verifyToken } from '../security/jwt-tokens';
 import { assertSessionMayProceed, resolveSessionMfaState } from '../auth-prod/admin-mfa';
+import { isOwnerAssignment } from '../platform/access-levels';
 
 interface JwtPayload {
   sub: string;
@@ -38,7 +39,7 @@ type Identity = {
    * only thing that reads it is `hasPlatformAuthority`, and `assertPlatformOwner`
    * is untouched and still reads the row itself.
    */
-  platformAdmin: { isActive: boolean } | null;
+  platformAdmin: { isActive: boolean; role: string } | null;
 };
 const IDENTITY_TTL_MS = parseInt(process.env.AUTH_IDENTITY_TTL_MS ?? '5000', 10);
 const IDENTITY_MAX = 20000;
@@ -103,7 +104,7 @@ async function loadIdentity(userId: string): Promise<Identity | null> {
     select: {
       id: true, email: true, role: true, clubId: true, isActive: true,
       currentClubId: true, currentTeamId: true, tokenVersion: true,
-      platformAdmin: { select: { isActive: true } },
+      platformAdmin: { select: { isActive: true, role: true } },
     },
   }).then((row) => {
     if (identityCache.size >= IDENTITY_MAX) {
@@ -279,7 +280,9 @@ export async function authenticate(
       // Who this person is to FAMILISTA, carried beside — never merged into —
       // who they are to a club. A platform owner holds no club role by virtue
       // of this flag, and a club owner never acquires it.
-      isPlatformOwner: user.role === UserRole.SUPER_ADMIN || user.platformAdmin?.isActive === true,
+      // The Owner's authority only: an active PLATFORM_OWNER row or the platform
+      // account role. A scoped platform administrator is not the Owner.
+      isPlatformOwner: user.role === UserRole.SUPER_ADMIN || isOwnerAssignment(user.platformAdmin),
     } as Express.Request['user'];
     req.clubId = effectiveClubId;
     // The token version this request was accepted under, so an event stream it

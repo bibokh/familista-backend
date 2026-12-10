@@ -2212,5 +2212,7 @@
   "Engine detections": "Phát hiện của bộ máy",
   "Medium": "Trung bình",
   "Protected · managed by the Platform Owner": "Được bảo vệ · do Chủ sở hữu nền tảng quản lý",
-  "Only the Platform Owner may change a club’s president": "Chỉ Chủ sở hữu nền tảng mới có thể thay đổi chủ tịch câu lạc bộ"
+  "Only the Platform Owner may change a club’s president": "Chỉ Chủ sở hữu nền tảng mới có thể thay đổi chủ tịch câu lạc bộ",
+  "Protected · managed by the club president": "Được bảo vệ · do chủ tịch câu lạc bộ quản lý",
+  "Only a role above this one may change it": "Chỉ vai trò cao hơn mới có thể thay đổi"
 }

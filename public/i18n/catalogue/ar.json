@@ -2997,5 +2997,7 @@
   "Engine detections": "اكتشافات المحرك",
   "Medium": "متوسط",
   "Protected · managed by the Platform Owner": "محمي · يديره مالك المنصة",
-  "Only the Platform Owner may change a club’s president": "مالك المنصة وحده يمكنه تغيير رئيس النادي"
+  "Only the Platform Owner may change a club’s president": "مالك المنصة وحده يمكنه تغيير رئيس النادي",
+  "Protected · managed by the club president": "محمي · يديره رئيس النادي",
+  "Only a role above this one may change it": "لا يمكن تغيير هذا الدور إلا من دور أعلى منه"
 }

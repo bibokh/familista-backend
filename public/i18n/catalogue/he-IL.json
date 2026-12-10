@@ -2215,5 +2215,7 @@
   "Engine detections": "זיהויי המנוע",
   "Medium": "בינוני",
   "Protected · managed by the Platform Owner": "מוגן · מנוהל על ידי בעל הפלטפורמה",
-  "Only the Platform Owner may change a club’s president": "רק בעל הפלטפורמה יכול לשנות את נשיא המועדון"
+  "Only the Platform Owner may change a club’s president": "רק בעל הפלטפורמה יכול לשנות את נשיא המועדון",
+  "Protected · managed by the club president": "מוגן · מנוהל על ידי נשיא המועדון",
+  "Only a role above this one may change it": "רק תפקיד בכיר יותר יכול לשנות זאת"
 }

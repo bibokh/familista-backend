@@ -2215,5 +2215,7 @@
   "Engine detections": "Motorns detektioner",
   "Medium": "Medel",
   "Protected · managed by the Platform Owner": "Skyddad · hanteras av plattformsägaren",
-  "Only the Platform Owner may change a club’s president": "Endast plattformsägaren kan byta en klubbs ordförande"
+  "Only the Platform Owner may change a club’s president": "Endast plattformsägaren kan byta en klubbs ordförande",
+  "Protected · managed by the club president": "Skyddad · hanteras av klubbens ordförande",
+  "Only a role above this one may change it": "Endast en högre roll kan ändra den"
 }

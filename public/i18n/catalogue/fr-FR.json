@@ -2215,5 +2215,7 @@
   "Engine detections": "Détections du moteur",
   "Medium": "Moyen",
   "Protected · managed by the Platform Owner": "Protégé · géré par le propriétaire de la plateforme",
-  "Only the Platform Owner may change a club’s president": "Seul le propriétaire de la plateforme peut changer le président d’un club"
+  "Only the Platform Owner may change a club’s president": "Seul le propriétaire de la plateforme peut changer le président d’un club",
+  "Protected · managed by the club president": "Protégé · géré par le président du club",
+  "Only a role above this one may change it": "Seul un rôle supérieur peut modifier celui-ci"
 }

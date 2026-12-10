@@ -15,6 +15,7 @@ import { prisma } from '../config/database';
 import { NotFoundError, ConflictError, ForbiddenError, BadRequestError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
 import { forgetIdentity } from '../middleware/auth.middleware';
+import { ROLE_RANK } from '../middleware/tenant.middleware';
 
 export interface MembershipActor {
   userId:     string;
@@ -107,6 +108,7 @@ export async function grantMembership(
 ): Promise<Membership> {
   // Appointing a president is the Platform Owner's alone, whoever is named.
   if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+  await assertMayManageRoles(actor, [dto.role]);
 
   // Sanity: the target user must exist
   const user = await prisma.user.findUnique({ where: { id: dto.userId }, select: { id: true, isActive: true } });
@@ -219,6 +221,41 @@ export async function assertMayAlterMembership(
   target: Pick<Membership, 'role'>,
 ): Promise<void> {
   if (target.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+  await assertMayManageRoles(actor, [target.role]);
+}
+
+/**
+ * The club's administrative hierarchy, on every door that writes a membership
+ * or an invitation.
+ *
+ * A club account manages only roles strictly below its own strongest role in
+ * that club: a president manages administrators and staff, an administrator
+ * manages staff, and nobody manages a peer or themselves. Two administrators
+ * cannot suspend or remove each other, and nobody hands out a role equal to
+ * their own. The Platform Owner is above the hierarchy and is the only one who
+ * changes a presidency (`assertMayAppointPresident`).
+ *
+ * The rank is read from live memberships of the club the request acts for, so
+ * authority that was revoked a moment ago is gone on the next request.
+ */
+export async function assertMayManageRoles(actor: MembershipActor, roles: MembershipRole[]): Promise<void> {
+  if (await resolvePlatformAuthority({ userId: actor.userId, role: actor.role })) return;
+  const held = await prisma.membership.findMany({
+    where: { userId: actor.userId, clubId: actor.clubId, isActive: true },
+    select: { role: true },
+  });
+  const own = held.reduce((max, m) => Math.max(max, ROLE_RANK[m.role] ?? 0), 0);
+  for (const role of roles) {
+    if ((ROLE_RANK[role] ?? 0) >= own) {
+      throw new ForbiddenError('You can manage only roles below your own in this club');
+    }
+  }
+}
+
+/** The roles a club account may hand out or manage in its club: those below its own. */
+export function manageableRolesBelow(roles: MembershipRole[]): MembershipRole[] {
+  const own = roles.reduce((max, r) => Math.max(max, ROLE_RANK[r] ?? 0), 0);
+  return (Object.keys(ROLE_RANK) as MembershipRole[]).filter((r) => (ROLE_RANK[r] ?? 0) < own);
 }
 
 export async function assertNotLastOwner(clubId: string, membershipId: string): Promise<void> {
@@ -493,8 +530,12 @@ export async function changeRole(
   // changes the presidency — the Platform Owner's alone. Without this, an
   // administrator could hand themselves the role that outranks them by editing
   // a membership, or strip it from the person above them.
-  await assertMayAlterMembership(actor, existing);
-  if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
+  if (existing.role === MembershipRole.CLUB_OWNER || dto.role === MembershipRole.CLUB_OWNER) {
+    await assertMayAppointPresident(actor);
+  }
+  // Both ends of the change sit inside the hierarchy: the role somebody has
+  // and the role they are given must each be below the actor's own.
+  await assertMayManageRoles(actor, [existing.role, dto.role]);
 
   // Demoting the last owner leaves the club ownerless just as surely as
   // removing them does.

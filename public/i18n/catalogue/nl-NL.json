@@ -2215,5 +2215,7 @@
   "Engine detections": "Detecties van de engine",
   "Medium": "Gemiddeld",
   "Protected · managed by the Platform Owner": "Beschermd · beheerd door de platformeigenaar",
-  "Only the Platform Owner may change a club’s president": "Alleen de platformeigenaar kan de voorzitter van een club wijzigen"
+  "Only the Platform Owner may change a club’s president": "Alleen de platformeigenaar kan de voorzitter van een club wijzigen",
+  "Protected · managed by the club president": "Beschermd · beheerd door de clubvoorzitter",
+  "Only a role above this one may change it": "Alleen een hogere rol kan deze wijzigen"
 }

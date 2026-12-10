@@ -691,7 +691,7 @@ describe('the club screen shows what the server says, and offers only what it ma
 // ─────────────────────────────────────────────────────────────────────────────
 describe('the platform owner is untouched by any of this', () => {
   it('is still an explicit platform assignment and nothing else', async () => {
-    state.platformAdmins.push({ userId: PRESIDENT, isActive: true, role: 'OWNER' });
+    state.platformAdmins.push({ userId: PRESIDENT, isActive: true, role: 'PLATFORM_OWNER' });
     expect(await isPlatformOwner({ userId: PRESIDENT, role: UserRole.CLUB_ADMIN })).toBe(true);
 
     state.platformAdmins.length = 0;
