@@ -123,6 +123,16 @@ const ROLE_CAPABILITIES: Record<PlatformRole, ReadonlySet<Capability>> = {
   PLATFORM_READ_ONLY: new Set<Capability>(READ_CAPS),
 };
 
+/** Every capability and the platform roles that hold it — read by the Owner's Roles & Permissions view. */
+export function capabilityMatrix(): { capabilities: Capability[]; roles: Array<{ role: PlatformRole; capabilities: Capability[] }> } {
+  return {
+    capabilities: [...ALL_CAPS],
+    roles: (Object.keys(ROLE_CAPABILITIES) as PlatformRole[]).map((role) => ({
+      role, capabilities: ALL_CAPS.filter((c) => ROLE_CAPABILITIES[role].has(c)),
+    })),
+  };
+}
+
 export function hasCapability(role: PlatformRole, cap: Capability): boolean {
   return ROLE_CAPABILITIES[role]?.has(cap) ?? false;
 }

@@ -705,7 +705,10 @@
         "POST /system/clubs/:clubId/president/resend",
         "POST /system/clubs/:clubId/president/revoke",
         "POST /system/clubs/:clubId/reactivate",
-        "POST /system/clubs/:clubId/restore"
+        "POST /system/clubs/:clubId/restore",
+        "POST /system/people-access/presidents/:clubId/appoint",
+        "POST /system/people-access/presidents/:clubId/replace",
+        "POST /system/people-access/presidents/:clubId/invite"
       ]
     },
     "system.routes :id": {
@@ -719,7 +722,8 @@
       "basis": "not-an-identifier",
       "reason": "A feature-flag key, changed only by the platform owner (assertPlatformOwner).",
       "routes": [
-        "POST /system/flags/:key"
+        "POST /system/flags/:key",
+        "POST /system/people-access/policies/:key"
       ]
     },
     "transfer-market.routes :interestId": {
@@ -991,6 +995,42 @@
       "reason": "GET /training/:trainingId/live is mounted before router.use(authenticate) because EventSource cannot send headers; trainingLiveSse loads the session, refuses another club's and checks the team through mayWatchTrainingLive (live-access.ts) before opening the stream.",
       "routes": [
         "GET /training/:trainingId/live"
+      ]
+    },
+    "system.routes :userId": {
+      "basis": "platform-only",
+      "reason": "An account id in SYSTEM \u203a People & Access. Every handler asserts assertPlatformOwner (people-access/shared ownerRead/ownerWrite) before it reads or changes any account; a refused write is audited.",
+      "routes": [
+        "GET /system/people-access/users/:userId",
+        "POST /system/people-access/users/:userId/suspend",
+        "POST /system/people-access/users/:userId/reactivate",
+        "POST /system/people-access/users/:userId/recovery",
+        "POST /system/people-access/users/:userId/sessions/end"
+      ]
+    },
+    "system.routes :sessionId": {
+      "basis": "platform-only",
+      "reason": "A refresh-session id ended by the Platform Owner (assertPlatformOwner via people-access/shared ownerWrite); the session is looked up by id across the platform by design.",
+      "routes": [
+        "POST /system/people-access/sessions/:sessionId/end"
+      ]
+    },
+    "system.routes :invitationId": {
+      "basis": "platform-only",
+      "reason": "A presidential (CLUB_OWNER) invitation, resent or revoked only by the Platform Owner (assertPlatformOwner via ownerWrite); the service refuses any other invitation role.",
+      "routes": [
+        "POST /system/people-access/presidential-invitations/:invitationId/resend",
+        "POST /system/people-access/presidential-invitations/:invitationId/revoke"
+      ]
+    },
+    "system.routes :adminId": {
+      "basis": "platform-only",
+      "reason": "A PlatformAdmin row, changed only by the Platform Owner (assertPlatformOwner via ownerWrite); the Owner's own row and the last Owner are refused server-side.",
+      "routes": [
+        "POST /system/people-access/platform-admins/:adminId/role",
+        "POST /system/people-access/platform-admins/:adminId/suspend",
+        "POST /system/people-access/platform-admins/:adminId/reactivate",
+        "POST /system/people-access/platform-admins/:adminId/revoke"
       ]
     }
   },

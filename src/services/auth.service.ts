@@ -21,6 +21,7 @@ import {
   completeLoginSecondFactor, loginSecondFactor, LoginChallengeInvalidError, type LoginChallenge,
 } from '../auth-prod/mfa-enforcement.service';
 import { resolveSessionMfaState } from '../auth-prod/admin-mfa';
+import { policyValue } from '../platform/people-access/policies';
 
 export interface TokenPair {
   accessToken: string;
@@ -240,6 +241,7 @@ export async function loginUser(
   });
 
   const tokens = await issueTokens(user);
+  await noteSessionOrigin(tokens.refreshToken, ctx);
   logger.info('User logged in', { userId: user.id });
 
   // Only here. A failed password never reaches this line, so there is no path
@@ -256,7 +258,7 @@ export async function loginUser(
  * limit and single-use rule; the challenge is consumed once. Only then is this
  * a login — the same last-login, tokens and event as `loginUser`.
  */
-export async function completeMfaLogin(challenge: string, code: string): Promise<LoginSession> {
+export async function completeMfaLogin(challenge: string, code: string, ctx: LoginContext = {}): Promise<LoginSession> {
   const userId = await completeLoginSecondFactor(challenge, code);
   const user = await prisma.user.findFirst({
     where: { id: userId, isActive: true },
@@ -270,6 +272,7 @@ export async function completeMfaLogin(challenge: string, code: string): Promise
   });
 
   const tokens = await issueTokens(user, { passedCode: true });
+  await noteSessionOrigin(tokens.refreshToken, ctx);
   logger.info('User logged in', { userId: user.id, secondFactor: true });
   publishUserLogin({ userId: user.id, clubId: user.clubId });
 
@@ -313,7 +316,10 @@ export async function refreshTokens(token: string): Promise<TokenPair> {
   // exactly one wins; the other is a reuse, not a second session.
   const claimed = await prisma.refreshToken.deleteMany({ where: { id: stored.id } });
   if (claimed.count !== 1) throw reused();
-  return issueTokens(user, { passedCode: payload.mfa === true });
+  const next = await issueTokens(user, { passedCode: payload.mfa === true });
+  // A rotation keeps the session's place of origin; it is the same session.
+  await noteSessionOrigin(next.refreshToken, stored);
+  return next;
 }
 
 /**
@@ -377,6 +383,30 @@ export async function changePassword(
 
 // ── Helpers ───────────────────────────────────────────────
 
+/**
+ * Where a session was opened, kept on its refresh row for the Owner's Active
+ * Sessions view. Written after issuance so the issuing call keeps the one shape
+ * the MFA gate is pinned to. Metadata only: nothing here decides access.
+ */
+async function noteSessionOrigin(
+  refreshToken: string,
+  origin: { ipAddress?: string | null; userAgent?: string | null },
+): Promise<void> {
+  if (!origin.ipAddress && !origin.userAgent) return;
+  try {
+    await prisma.refreshToken.updateMany({
+      where: { tokenHash: hashRefreshToken(refreshToken) },
+      data: {
+        ipAddress: origin.ipAddress ?? null,
+        userAgent: origin.userAgent ? String(origin.userAgent).slice(0, 512) : null,
+      },
+    });
+  } catch (err) {
+    // A device label is never a reason to refuse a sign-in that passed.
+    logger.warn('Session origin not recorded', { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
 async function issueTokens(user: User, opts: { passedCode?: boolean } = {}): Promise<TokenPair> {
   const payload: JwtPayload = {
     sub: user.id,
@@ -401,6 +431,16 @@ async function issueTokens(user: User, opts: { passedCode?: boolean } = {}): Pro
       expiresAt: getRefreshExpiry(),
     },
   });
+
+  // The Owner's `session.maxPerAccount` policy: 0 (the default) keeps every
+  // session, as before; otherwise the newest N stay and the oldest end here.
+  const cap = await policyValue('session.maxPerAccount');
+  if (cap > 0) {
+    const keep = await prisma.refreshToken.findMany({
+      where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: cap, select: { id: true },
+    });
+    await prisma.refreshToken.deleteMany({ where: { userId: user.id, id: { notIn: keep.map((k) => k.id) } } });
+  }
 
   return { accessToken, refreshToken };
 }

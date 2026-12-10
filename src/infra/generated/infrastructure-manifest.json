@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-09T18:42:39.440Z",
+  "generatedAt": "2026-12-10T19:59:44.674Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -324,7 +324,7 @@
       "sourceEvidence": "prisma/schema.prisma — datasource provider",
       "dependencies": [],
       "healthKey": "database",
-      "note": "370 models, 229 enums, 66 migrations."
+      "note": "371 models, 229 enums, 67 migrations."
     },
     {
       "id": "prisma-orm",
@@ -1101,7 +1101,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 283 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 285 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1161,7 +1161,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "693 TypeScript modules under src/."
+      "note": "701 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1629,18 +1629,18 @@
     "serviceModules": 102,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 693,
-    "testSuites": 283,
-    "migrations": 66,
-    "prismaModels": 370,
+    "totalTypeScript": 701,
+    "testSuites": 285,
+    "migrations": 67,
+    "prismaModels": 371,
     "prismaEnums": 229
   },
   "database": {
     "provider": "postgresql",
-    "models": 370,
+    "models": 371,
     "enums": 229,
-    "migrations": 66,
-    "latestMigration": "20261201300000_restore_algorithm_telemetry_checks"
+    "migrations": 67,
+    "latestMigration": "20261209100000_people_access_center"
   },
   "typescript": {
     "target": "ES2020",
@@ -1859,8 +1859,8 @@
       "path": "/system",
       "router": "systemRoutes",
       "file": "src/routes/system.routes.ts",
-      "writes": 13,
-      "reads": 20
+      "writes": 29,
+      "reads": 31
     },
     {
       "path": "/system/trace",
