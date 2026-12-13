@@ -323,8 +323,7 @@
 
     return '<nav class="dv-rail" aria-label="Data Vault">'
       + '<div class="dv-rail-head">'
-      + '<button class="dv-rail-home" type="button" data-dv-home aria-label="Back to Familista home">'
-      + '<span aria-hidden="true">←</span><span class="dv-rail-text" data-no-i18n>Familista</span></button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-dv-home' }) : '')
       + '<div class="dv-rail-brand"><span class="dv-rail-mark" aria-hidden="true">⛁</span>'
       + '<span class="dv-rail-title" data-no-i18n>Data Vault</span></div>'
       + '</div>'

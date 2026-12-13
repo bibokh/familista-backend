@@ -137,7 +137,6 @@ describe('a back arrow follows the reading direction', () => {
       `_dirArrow(_lgIcon('back')) + '<span>Club Workspace</span>`, `_dirArrow(_lgIcon('back')) + '<span>' + (_MCC.returnTo`,
     ]) expect([s, APP.includes(s)]).toEqual([s, true]);
     expect((APP.match(/data-action="perfBackToList">\$\{_dirArrow\(\)\} Back<\/button>/g) || []).length).toBe(2);
-    expect(read('public/familista-vision/familista-vision.js')).toContain(`'<span class="vx-back-i fam-dir-ic" aria-hidden="true">' + ico('arrow') + '</span>'`);
     // A back button pinned to a corner sits where reading starts: left to left-to-right readers, right to right-to-left ones.
     expect(CSS).toContain('body.club-theme .cp-back{\n  position: absolute; inset-inline-start: 0; top: 0;');
     expect(CSS).toContain('.fam-back{ position:absolute; top:12px; inset-inline-start:14px;');
@@ -148,10 +147,11 @@ describe('a back arrow follows the reading direction', () => {
 
   it('every owner room mirrors its own back buttons right to left', () => {
     const found = ROOMS.flatMap((room) => roomBackButtons(roomFiles(room, '.js'), roomFiles(room, '.css')).map((b) => ({ room, ...b })));
-    expect(found.map((b) => b.cls).sort()).toEqual(['al-back', 'al-rail-home', 'ar-back', 'cs-back', 'cs-rail-home', 'ds-rail-home', 'dv-rail-home', 'ic-rail-home', 'nt-back', 'nt-tool.nt-tool--wide.nt-tool--back', 'sc-rail-home', 'su-back']);
+    expect(found.map((b) => b.cls).sort()).toEqual(['al-back', 'ar-back', 'cs-back', 'nt-tool.nt-tool--wide.nt-tool--back']);
     expect(found.filter((b) => !b.mirrored)).toEqual([]);
-    // Two rooms draw an icon instead of an arrow; both turn it.
-    expect(read('public/design-studio/studio.css')).toContain('#st-root[dir="rtl"] .st-home svg { transform: scaleX(-1); }');
+    // The way home is the shared Owner Home button (public/ui/fam-owner-home.js): a house, not an arrow, so it never
+    // turns, and it sits at the inline start of every room's head in either direction (tests/owner-home-nav.unit.test.ts).
+    expect(read('public/ui/fam-owner-home.css')).not.toMatch(/scaleX\(-1\)/);
   });
 
   it('the sign-in screen: the back links are written ← and every right-to-left catalogue turns them (see auth-reset-localization)', () => {

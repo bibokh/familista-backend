@@ -67,11 +67,6 @@ body.av-room-open { overflow: hidden; }
 }
 .av-top-l { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; }
 .av-rail { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-4); min-width: 0; }
-.av-back {
-  display: inline-flex; align-items: center; gap: var(--fam-space-2); background: none; border: 0; cursor: pointer; padding: 0;
-  color: var(--fam-text-secondary); font: inherit; font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-bold);
-}
-.av-back:hover { color: var(--fam-module-accent); }
 .av-ownernav { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--fam-radius-md); border: var(--fam-border-width-hairline) solid var(--fam-border-default); background: var(--fam-surface-tile); }
 .av-ownernav-btn {
   position: relative; display: inline-flex; align-items: center; gap: var(--fam-space-2); height: 26px; padding: 0 var(--fam-space-2);
@@ -131,7 +126,7 @@ body.av-room-open { overflow: hidden; }
 .av-link:hover { color: var(--fam-module-accent); text-decoration-color: currentColor; }
 
 /* the focus every control shows: one ring, the shared token */
-:is(.av-back, .av-ownernav-btn, .av-lang, .av-btn, .av-iconbtn, .av-input, .av-chip, .av-node, .av-twist, .av-seg, .av-camb, .av-band, .av-link,
+:is(.av-ownernav-btn, .av-lang, .av-btn, .av-iconbtn, .av-input, .av-chip, .av-node, .av-twist, .av-seg, .av-camb, .av-band, .av-link,
   .av-side-scroll, .av-outline, .av-insp-body, .av-insp-h):focus-visible {
   outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px;
 }
@@ -360,6 +355,6 @@ body.av-room-open { overflow: hidden; }
 /* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
    proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
-  .av-back, .av-btn, .av-chip, .av-input, .av-node, .av-band, .av-link { min-height: 44px; }
+  .av-btn, .av-chip, .av-input, .av-node, .av-band, .av-link { min-height: 44px; }
   .av-lang, .av-ownernav-btn, .av-iconbtn, .av-seg, .av-camb, .av-twist { min-width: 44px; min-height: 44px; }
 }

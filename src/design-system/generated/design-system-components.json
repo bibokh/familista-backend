@@ -7,8 +7,8 @@
    "id": "registry",
    "path": "tools/components/registry.json",
    "label": "The reviewed Components Registry",
-   "sha256": "b65bc7957d557f3764e120eed066f126b8188c90a98a07f39a5db6b502e08144",
-   "bytes": 36223,
+   "sha256": "fd6dc9ee114a7777e471220d4a3d70edbf5ab6a7c79547cd1d9e2ab7ee7f2db8",
+   "bytes": 36839,
    "basis": "file"
   },
   {
@@ -31,8 +31,8 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "2740c61a8d319f204aaec986227d318a8f7eb278972cd9aa9de8ed21122548a1",
-   "bytes": 6151,
+   "sha256": "8ff974a400a47dbd30ce92c77317322e4f6d3d509da91928bf72d3fbbe0758f6",
+   "bytes": 6264,
    "basis": "derived"
   }
  ],
@@ -185,18 +185,18 @@
   ]
  },
  "coverage": {
-  "total": 61,
+  "total": 62,
   "byKind": {
    "candidate": 7,
    "component": 12,
    "css-family": 7,
    "layout-utility": 2,
    "page-specific": 1,
-   "pattern": 6,
+   "pattern": 7,
    "primitive": 26
   },
   "byTier": {
-   "catalogued": 28,
+   "catalogued": 29,
    "listed": 15,
    "verified": 18
   },
@@ -207,11 +207,11 @@
    "families": 8,
    "identity": 5,
    "owner-kit": 13,
-   "shell": 5,
+   "shell": 6,
    "surfaces": 10
   },
   "withStories": 18,
-  "withVariants": 15,
+  "withVariants": 16,
   "withSource": 18
  },
  "components": [
@@ -1408,6 +1408,63 @@
    }
   },
   {
+   "id": "owner-home-button",
+   "name": "Owner Home",
+   "category": "shell",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "core",
+   "summary": "The Platform Owner’s one-click way back to the Owner Home dashboard: a home icon and the label, at the inline start of the top bar or a room’s head, on every Owner page but the dashboard.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/ui/fam-owner-home.css","rules":16,"sha256":"4046a984195ffafa9d6deb119e89d0a4a58ff2fb941b8a1ff56a8bac5293f692","bytes":2157}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".fam-oh",".fam-oh--float",".fam-oh-ic",".fam-oh-label",".fam-oh-slot",".fam-oh:active",".fam-oh:focus-visible",".fam-oh:hover",".fam-oh[hidden]",".header-left:has(> .fam-oh-slot > .fam-oh:not([hidden]))",".topbar:has(.fam-oh-slot > .fam-oh:not([hidden])) .ctx-select"],
+    "selectorsTotal": 11,
+    "rules": 16,
+    "states": [":active",":focus-visible",":hover"],
+    "mediaQueries": ["@media (max-width: 640px)","@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--bg","--sel-a","--sel-b","--sel-ink","--sel-ink-2","--shadow-lg"],
+    "customPropertiesTotal": 6,
+    "focusVisible": true,
+    "rtl": false,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"fam-oh-ic","rules":1,"emitted":null},
+    {"cls":"fam-oh-label","rules":2,"emitted":null},
+    {"cls":"fam-oh-slot","rules":3,"emitted":null}
+   ],
+   "variants": [
+    {"name":"float","class":"fam-oh--float","rules":1,"cases":[],"stories":[],"exercised":false}
+   ],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"focus-visible","label":"A rule styles :focus-visible.","evidence":"MEASURED","where":"stylesheet"},{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [
+    "public/index.html"
+   ],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "MEASURED",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
    "id": "toast",
    "name": "Toast",
    "category": "surfaces",
@@ -2208,11 +2265,11 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":27,"sha256":"154fe163f91b5fd0941232db0b58e993ab1f93634d87df0001262623869402b5","bytes":3852}],
+    "css": [{"file":"public/design-system/design-system.css","rules":27,"sha256":"3d5e202a02fac0f26ba1934a6ec32d01b87796896750abcc8998353370d164ec","bytes":3822}],
     "presence": []
    },
    "styling": {
-    "selectors": ["#ds-root[dir=\"rtl\"] .ds-rail-item.is-on",".ds-body",".ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item",".ds-main",".ds-rail",".ds-rail-body",".ds-rail-foot",".ds-rail-head",".ds-rail-item",".ds-rail-item.is-on",".ds-rail-item:hover",".ds-shell",".ds-top",".ds-top-l",".ds-top-r",".ds-top-title",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectors": ["#ds-root[dir=\"rtl\"] .ds-rail-item.is-on",".ds-body",".ds-btn, .ds-lang-pick, .ds-rail-item",".ds-main",".ds-rail",".ds-rail-body",".ds-rail-foot",".ds-rail-head",".ds-rail-item",".ds-rail-item.is-on",".ds-rail-item:hover",".ds-shell",".ds-top",".ds-top-l",".ds-top-r",".ds-top-title",":is(.ds-rail-item, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
     "selectorsTotal": 17,
     "rules": 27,
     "states": [".is-on",":focus-visible",":hover"],
@@ -2455,11 +2512,11 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":5,"sha256":"fbc92207e889877984dbadf37dd9e4bd565001cdf06e0210e8335e47ffe35f3f","bytes":888}],
+    "css": [{"file":"public/design-system/design-system.css","rules":5,"sha256":"5515f8fbd148e21287a02765a8f32c3d7570e4a0b6c83d2f6a4b02b265c0dedb","bytes":873}],
     "presence": []
    },
    "styling": {
-    "selectors": [".ds-seg",".ds-seg-b",".ds-seg-b + .ds-seg-b",".ds-seg-b.is-on",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectors": [".ds-seg",".ds-seg-b",".ds-seg-b + .ds-seg-b",".ds-seg-b.is-on",":is(.ds-rail-item, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
     "selectorsTotal": 5,
     "rules": 5,
     "states": [".is-on",":focus-visible"],
@@ -2510,11 +2567,11 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":6,"sha256":"358a4f3a30921f9d5de25bd7dbeb629f8e195751d622597256d5a3127dd09cab","bytes":863}],
+    "css": [{"file":"public/design-system/design-system.css","rules":6,"sha256":"a167bc1e492ed7e6ce9ef05fb9c61c00bb117af4f5cf143c872f332fe1e78661","bytes":848}],
     "presence": []
    },
    "styling": {
-    "selectors": [".ds-tab",".ds-tab.is-on",".ds-tab:hover",".ds-tabs",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectors": [".ds-tab",".ds-tab.is-on",".ds-tab:hover",".ds-tabs",":is(.ds-rail-item, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
     "selectorsTotal": 5,
     "rules": 6,
     "states": [".is-on",":focus-visible",":hover"],
@@ -2682,11 +2739,11 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":5,"sha256":"c67a9bc2cbc3ca0c17f44c56a10d6af4c5ccf880572205ddac30666145029c87","bytes":926}],
+    "css": [{"file":"public/design-system/design-system.css","rules":5,"sha256":"cbd0c53fe76932de1c5091d8ea28ec06e53254987458fecac77291d1b091fabe","bytes":896}],
     "presence": []
    },
    "styling": {
-    "selectors": [".ds-btn",".ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item",".ds-btn:hover:not([disabled])",".ds-btn[disabled]",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectors": [".ds-btn",".ds-btn, .ds-lang-pick, .ds-rail-item",".ds-btn:hover:not([disabled])",".ds-btn[disabled]",":is(.ds-rail-item, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
     "selectorsTotal": 5,
     "rules": 5,
     "states": [":focus-visible",":hover"],
@@ -2735,11 +2792,11 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":7,"sha256":"708af868b0ba5e626a5cf92e77fa8b84785534dc7aba13fb2fdf5b603894066e","bytes":893}],
+    "css": [{"file":"public/design-system/design-system.css","rules":7,"sha256":"cc33eb863e5d5c40d227b696b139a1a71b24662bb1b0013cf63cb4a873a7e884","bytes":878}],
     "presence": []
    },
    "styling": {
-    "selectors": [".ds-field",".ds-field, .ds-field--q",".ds-field--q",".ds-field-l",".ds-input",".ds-input::placeholder",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectors": [".ds-field",".ds-field, .ds-field--q",".ds-field--q",".ds-field-l",".ds-input",".ds-input::placeholder",":is(.ds-rail-item, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
     "selectorsTotal": 7,
     "rules": 7,
     "states": ["::placeholder",":focus-visible"],
@@ -2916,11 +2973,11 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/design-system/design-system.css","rules":11,"sha256":"1b4fb40e85ad74be99fb7f9b43dd41650525dc63926d086644729085d771a78f","bytes":2173}],
+    "css": [{"file":"public/design-system/design-system.css","rules":11,"sha256":"711b77752c637141cecaa11685adbb3422d315bbc9d3a5f5de0458153d42b807","bytes":2143}],
     "presence": []
    },
    "styling": {
-    "selectors": ["#ds-root[dir=\"rtl\"] .ds-lang.is-on",".ds-btn, .ds-lang-pick, .ds-rail-home, .ds-rail-item",".ds-lang",".ds-lang-menu",".ds-lang-pick",".ds-lang-pick:hover",".ds-lang.is-on",".ds-lang:hover",".ds-langs",".ds-langs.is-open .ds-lang-menu",":is(.ds-rail-item, .ds-rail-home, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
+    "selectors": ["#ds-root[dir=\"rtl\"] .ds-lang.is-on",".ds-btn, .ds-lang-pick, .ds-rail-item",".ds-lang",".ds-lang-menu",".ds-lang-pick",".ds-lang-pick:hover",".ds-lang.is-on",".ds-lang:hover",".ds-langs",".ds-langs.is-open .ds-lang-menu",":is(.ds-rail-item, .ds-btn, .ds-lang-pick, .ds-lang, .ds-tab, .ds-seg-b, .ds-input, .ds-body):focus-visible"],
     "selectorsTotal": 11,
     "rules": 11,
     "states": [".is-on",".is-open",":focus-visible",":hover"],

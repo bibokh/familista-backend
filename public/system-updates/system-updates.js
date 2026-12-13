@@ -287,7 +287,7 @@
     var mark = typeof window.famOwnerNavIcon === 'function' ? window.famOwnerNavIcon('system-updates', 'su-mark-ico') : '';
     return '<div class="su-shell">'
       + '<header class="su-top">'
-      + '<div class="su-top-l"><div class="su-rail"><button type="button" class="su-back" data-su-action="back"><span aria-hidden="true">←</span> ' + esc(T('Owner Control')) + '</button>' + ownerNav() + '</div>'
+      + '<div class="su-top-l"><div class="su-rail">' + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-su-action="back"' }) : '') + ownerNav() + '</div>'
       + '<div class="su-brand"><span class="su-mark" aria-hidden="true">' + mark + '</span><div class="su-brand-t">'
       + '<div class="su-eyebrow">' + esc(T('Familista · Platform owner')) + '</div>'
       + '<h1 class="su-title">' + esc(T('System Updates')) + '</h1>'

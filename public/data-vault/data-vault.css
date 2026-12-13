@@ -84,14 +84,6 @@ body.dv-vault-open { overflow: hidden; }
   border-inline-end: 1px solid var(--dv-line);
 }
 .dv-rail-head { padding: 18px 16px 12px; border-bottom: 1px solid var(--dv-line); }
-.dv-rail-home {
-  display: flex; align-items: center; gap: 8px;
-  background: none; border: 0; cursor: pointer;
-  color: var(--dv-tx-3); font-size: 11.5px; font-weight: 700;
-  letter-spacing: .4px; padding: 0 0 12px;
-}
-.dv-rail-home:hover { color: var(--dv-accent); }
-#pg-data-vault[dir="rtl"] .dv-rail-home span[aria-hidden] { transform: scaleX(-1); }
 .dv-rail-brand { display: flex; align-items: center; gap: 10px; }
 .dv-rail-mark {
   width: 30px; height: 30px; display: grid; place-items: center;

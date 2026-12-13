@@ -636,8 +636,7 @@
     }).join('');
     return '<nav class="al-rail" aria-label="' + esc(T('Algorithms')) + '">'
       + '<div class="al-rail-head">'
-      + '<button class="al-rail-home" type="button" data-al-home aria-label="' + esc(T('Back to Familista home')) + '">'
-      + '<span aria-hidden="true">←</span><span data-no-i18n>Familista</span></button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-al-home' }) : '')
       + '<div class="al-rail-brand"><span class="al-rail-mark" aria-hidden="true">' + markSvg(18) + '</span>'
       + '<span class="al-rail-title">' + esc(T('Algorithms')) + '</span></div>'
       + '</div>'

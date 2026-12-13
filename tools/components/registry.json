@@ -976,6 +976,33 @@
    ]
   },
   {
+   "id": "owner-home-button",
+   "name": "Owner Home",
+   "category": "shell",
+   "kind": "pattern",
+   "module": "core",
+   "summary": "The Platform Owner’s one-click way back to the Owner Home dashboard: a home icon and the label, at the inline start of the top bar or a room’s head, on every Owner page but the dashboard.",
+   "css": {
+    "classes": [
+     "fam-oh"
+    ],
+    "files": [
+     "public/ui/fam-owner-home.css"
+    ]
+   },
+   "variants": [
+    {
+     "name": "float",
+     "class": "fam-oh--float"
+    }
+   ],
+   "anatomy": [
+    "fam-oh-ic",
+    "fam-oh-label",
+    "fam-oh-slot"
+   ]
+  },
+  {
    "id": "toast",
    "name": "Toast",
    "category": "surfaces",

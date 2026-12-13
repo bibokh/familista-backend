@@ -63,15 +63,8 @@ body.nt-twin-open { overflow: hidden; }
   background: var(--fam-surface-canvas);
 }
 .nt-top-l { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; }
-.nt-back {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: var(--fam-space-2); background: none; border: 0; cursor: pointer; padding: 0;
-  color: var(--fam-text-secondary); font: inherit; font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-bold);
-}
-.nt-back:hover { color: var(--fam-module-accent); }
-.nt-root[dir="rtl"] .nt-back span[aria-hidden] { display: inline-block; transform: scaleX(-1); }
 /* the Platform Owner navigation (public/app.js, OWNER_NAV): this room's entry is the open one */
 .nt-rail { display: flex; align-items: center; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-4); min-width: 0; }
-.nt-rail .nt-back { align-self: center; }
 .nt-ownernav { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--fam-radius-md); border: var(--fam-border-width-hairline) solid var(--fam-border-default); background: var(--fam-surface-tile); }
 .nt-ownernav-btn {
   position: relative; display: inline-flex; align-items: center; gap: var(--fam-space-2); height: 26px; padding: 0 var(--fam-space-2);
@@ -113,7 +106,7 @@ body.nt-twin-open { overflow: hidden; }
   width: 100%; min-height: 34px; padding: 0 var(--fam-space-3); border-radius: var(--fam-radius-md);
   border: var(--fam-border-width-hairline) solid var(--fam-border-default); background: var(--fam-surface-tile); color: var(--fam-text-primary); font: inherit; font-size: var(--fam-font-size-sm);
 }
-:is(.nt-back, .nt-ownernav-btn, .nt-btn, .nt-lang, .nt-input, .nt-chip, .nt-row, .nt-twist, .nt-link, .nt-crumb, .nt-more, .nt-tool, .nt-range, .nt-legend-t, .nt-inspector, .nt-seg button, .nt-why):focus-visible,
+:is(.nt-ownernav-btn, .nt-btn, .nt-lang, .nt-input, .nt-chip, .nt-row, .nt-twist, .nt-link, .nt-crumb, .nt-more, .nt-tool, .nt-range, .nt-legend-t, .nt-inspector, .nt-seg button, .nt-why):focus-visible,
 .nt-canvas:focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
 .nt-canvas:focus-visible { outline-offset: -3px; }
 /* The inspector fills its column; the ring goes inside it, as the canvas's does, where the shell cannot clip it.
@@ -369,6 +362,6 @@ body.nt-twin-open { overflow: hidden; }
 /* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
    proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
-  .nt-back, .nt-btn, .nt-chip, .nt-input, .nt-range, .nt-row { min-height: 44px; }
+  .nt-btn, .nt-chip, .nt-input, .nt-range, .nt-row { min-height: 44px; }
   .nt-lang, .nt-ownernav-btn, .nt-tool, .nt-twist { min-width: 44px; min-height: 44px; }
 }

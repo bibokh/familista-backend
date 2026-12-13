@@ -73,12 +73,6 @@ body.ic-city-open { overflow: hidden; }
   border-inline-end: 1px solid var(--ic-line);
 }
 .ic-rail-head { padding: 18px 16px 12px; border-bottom: 1px solid var(--ic-line); }
-.ic-rail-home {
-  display: flex; align-items: center; gap: 8px; background: none; border: 0; cursor: pointer;
-  color: var(--ic-tx-3); font-size: 11.5px; font-weight: 700; letter-spacing: .4px; padding: 0 0 12px;
-}
-.ic-rail-home:hover { color: var(--ic-accent); }
-#pg-infrastructure-city[dir="rtl"] .ic-rail-home span[aria-hidden] { transform: scaleX(-1); }
 .ic-rail-brand { display: flex; align-items: center; gap: 10px; }
 .ic-rail-mark {
   width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; font-size: 15px;
@@ -766,7 +760,7 @@ button.ic-tr:hover { background: rgba(34, 211, 238, .05); color: var(--ic-tx); }
 /* Touch layouts: this room's controls are 44 × 44 where a finger is the pointer (WCAG 2.5.5, measured by the P35 browser
    proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
-  .ic-lang-pick, .ic-rail-home, .ic-rail-item, .ic-building { min-height: 44px; }
+  .ic-lang-pick, .ic-rail-item, .ic-building { min-height: 44px; }
 }
 
 /* 3D City (W7): a fixed-height stage inside the city panel; the layer never resizes its host. */

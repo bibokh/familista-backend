@@ -56,14 +56,17 @@ describe('the Interface Studio is preserved', () => {
   // Interface Studio, which DS-1a is not allowed to make; a later, approved change updates this list on purpose.
   const BASELINE: Record<string, string> = {
     'public/design-studio/studio-core.js': '284e991e09912dc1e608478772453de2385fd6827fbbe777aafd3eaceb392ba4',
-    'public/design-studio/studio.js': '7608a15ee9a3bec25d25009146cde842082483f18b0d0f1dd663984f39a2aaab',
+    // Owner Home (tests/owner-home-nav.unit.test.ts), approved 2026-12-13: the Studio's own home link became the platform's
+    // shared Owner Home button, carrying the same data-st-act="home" hook; the old link's rules (studio.css) and its
+    // now-unused "Owner Control" entry (each catalogue) went with it. Nothing else in the Studio changed.
+    'public/design-studio/studio.js': '3a744255180819b53ed40a572cffe8fb64b64c215758b6d5f3476095cdd2067e',
     'public/design-studio/studio-frame.css': '0777950598d1f4ef53472617b14e900b3678c5f0f05057978de04a9e77f43699',
-    'public/design-studio/studio.css': '04c4a74d3eca69f1ec82e62ded4d401052c4ff643750572a6b250eda915ef84d',
-    'public/design-studio/i18n/ar.json': '15e218edc21882e5b07564c48ca98eff4cc6d9a1d30194a5684b6112e9f8b15c',
-    'public/design-studio/i18n/de.json': '8349dc95de3dd1a11ba97442c381c661d4aa66a17fcfd46f7943ccd6846e4a10',
-    'public/design-studio/i18n/en.json': 'f509b1bfdc413dd0f645a06bbdd2e3228fa366051ade8609ec777f280ec29f54',
-    'public/design-studio/i18n/es.json': 'dc962dca0cf68c968bcfb1ac808410c96277e4da8f230a263c7683bd9c550fa0',
-    'public/design-studio/i18n/fr.json': '63aadf2fba89466c064d5c03da63c47e8871f7058d7374f7f25f0ddf4005342f',
+    'public/design-studio/studio.css': '39299f3ca1f72a03957f2fb128c8c13bf23c225fbb25a070c296458c9e8ab9cf',
+    'public/design-studio/i18n/ar.json': '6cd764e3d2e1ba2d70d36a91ba3bf9311238fa4d2cd70857e01def4a9ffeb8a0',
+    'public/design-studio/i18n/de.json': '58c44c26d260d5f272d6dda60fdcc57525a2b56bfaafd3b917687ec39c6c7e88',
+    'public/design-studio/i18n/en.json': '16693f640f43069779c6ef665278fbd4319e6af93f691f14826d0cc778b00ba1',
+    'public/design-studio/i18n/es.json': 'a107f88c2b13fabb5d19cbade24f58e6c8da4635e5fc82b0bce747a7ccdad6b1',
+    'public/design-studio/i18n/fr.json': '06cf8483a21454a48de2f3f22129472c945e635f59f7f13624a3ab71a538f7b4',
   };
 
   it('every file of the Interface Studio is byte-for-byte the approved baseline, and no file was added beside them', () => {

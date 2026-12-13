@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="/tokens/familista-tokens.css?v=20261110-tokens-3-2">
 <link rel="stylesheet" href="/app.css?v=20261103-owner-visual">
 <link rel="stylesheet" href="/ui/fam-dialog.css?v=20261201-dialog">
+<link rel="stylesheet" href="/ui/fam-owner-home.css?v=20261213-owner-home">
 <link rel="stylesheet" href="/tactical-3d/tactical-3d.css?v=20261202-tactical-3d">
 <link rel="stylesheet" href="/ui/glass-workspace.css?v=20261203-glass-workspace">
 <!-- SYSTEM — the platform owner's command centre. Its own stylesheet, because
@@ -333,6 +334,9 @@
         <button class="topbar-menu-btn" data-action="toggleSidebar" aria-label="Toggle navigation" data-i18n-aria="common.toggleNavigation" type="button">
           <svg width="20" height="20" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
         </button>
+        <!-- Owner Home — the Platform Owner's one click back to the dashboard from any page (public/ui/fam-owner-home.js
+             draws it here, hidden until /system/whoami says the reader is the Platform Owner, and on Owner Home itself). -->
+        <span class="fam-oh-slot" id="fam-oh-bar-slot"></span>
         <!-- Context Back button — JS toggles label & visibility per area -->
         <button class="topbar-back" id="topbar-back" data-action="topbarBack" type="button" data-fs="display:none;">
           <svg class="fam-dir-ic" aria-hidden="true" width="16" height="16" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9.707 14.707a1 1 0 01-1.414 0L3.586 10l4.707-4.707a1 1 0 011.414 1.414L7.414 9H17a1 1 0 110 2H7.414l2.293 2.293a1 1 0 010 1.414z" clip-rule="evenodd"/></svg>
@@ -1035,6 +1039,7 @@
 <!-- Model text is drawn as nodes, never HTML. Before app.js, which calls it. -->
 <script src="/ai-model-text.js?v=20261020-ai-safe-text" defer></script>
 <script src="/ui/fam-dialog.js?v=20261201-dialog" defer></script>
+<script src="/ui/fam-owner-home.js?v=20261213-owner-home" defer></script>
 <script src="/ui/glass-workspace.js?v=20261203-glass-workspace" defer></script>
 <script src="/app.js?v=20261103-owner-visual" defer></script>
 <!-- Settings · Account · two-step sign-in (Cyber Defense, Step 6). After app.js: it reads _isPlatformOwner. -->

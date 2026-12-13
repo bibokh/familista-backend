@@ -186,7 +186,7 @@
     var mark = typeof window.famOwnerNavIcon === 'function' ? window.famOwnerNavIcon('architecture', 'av-mark-ico') : '';
     return '<div class="av-shell">'
       + '<header class="av-top">'
-      + '<div class="av-top-l"><div class="av-rail"><button type="button" class="av-back" data-av-action="back">' + dirArrow() + ' ' + esc(T('Owner Control')) + '</button>' + ownerNav() + '</div>'
+      + '<div class="av-top-l"><div class="av-rail">' + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-av-action="back"' }) : '') + ownerNav() + '</div>'
       + '<div class="av-brand"><span class="av-mark" aria-hidden="true">' + mark + '</span><div class="av-brand-t">'
       + '<div class="av-eyebrow">' + esc(T('Familista · Platform owner')) + '</div>'
       + '<h1 class="av-title">' + esc(T('Architecture View')) + '</h1>'

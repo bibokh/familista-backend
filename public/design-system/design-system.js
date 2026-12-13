@@ -271,7 +271,7 @@
     var total = DS.data && DS.data.overview ? DS.data.overview.tokens.total : null;
     var commit = DS.data && DS.data.build ? DS.data.build.commit : null;
     return '<aside class="ds-rail"><div class="ds-rail-head">'
-      + '<button class="ds-rail-home" type="button" data-ds-home><span aria-hidden="true">←</span> ' + esc(T('Owner Control')) + '</button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-ds-home' }) : '')
       + '<div class="ds-rail-brand"><span class="ds-rail-mark" aria-hidden="true">'
       + '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
       + '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg></span>'

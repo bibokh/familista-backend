@@ -561,6 +561,7 @@
 
   function topHtml() {
     return '<header class="ar-top"><div class="ar-top-l">'
+      + (window.famOwnerHome ? window.famOwnerHome() : '')
       + '<button class="ar-back" type="button" data-ar-back><span aria-hidden="true">←</span> ' + esc(T('SYSTEM · AI Agent Control')) + '</button>'
       + '<div class="ar-brand"><span class="ar-mark" aria-hidden="true">'
       + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" focusable="false">'

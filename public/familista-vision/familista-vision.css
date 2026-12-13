@@ -191,26 +191,9 @@ body.fv-vision-open { overflow: hidden; }
 
 /* ═══ 2 · LEAVING THE WORKSPACE ═════════════════════════════════════════════
 
-   One control where a row of the platform's rooms used to be. It is quiet by
-   default and lights on hover: a way out should be findable without competing
-   with the work. The arrow is flipped rather than given its own glyph, so the
-   set of icons this module carries does not grow by one for a single use. */
+   The way out is the platform's shared Owner Home button (public/ui/fam-owner-home.css),
+   drawn first in the header; this room styles only the separator after it. */
 
-.vx-back {
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--v-2);
-  height: 32px; padding: 0 var(--v-3) 0 var(--v-2); border-radius: var(--v-r-sm);
-  border: 1px solid var(--v-line-2); background: rgba(255, 255, 255, .02);
-  color: var(--v-tx-2); font-size: 12px; font-weight: 600; cursor: pointer;
-  white-space: nowrap; transition: background var(--trans), color var(--trans), border-color var(--trans);
-}
-.vx-back:hover { background: rgba(255, 255, 255, .06); color: var(--v-tx); border-color: var(--v-line-3); }
-.vx-back:active { transform: translateY(0.5px); }
-.vx-back-i { display: grid; place-items: center; }
-.vx-back-i svg {
-  width: 15px; height: 15px; stroke: currentColor; fill: none;
-  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
-  transform: rotate(180deg);
-}
 .vx-top-sep {
   flex: 0 0 auto; width: 1px; height: 22px; background: var(--v-line);
 }
@@ -988,7 +971,7 @@ body.fv-vision-open { overflow: hidden; }
    proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
   /* Rows and fields: full width already, so only the height grows. */
-  .vx-back, .vx-item, .vx-layer, .vx-pick, .vx-select, .vx-input, .vx-node { min-height: 44px; }
+  .vx-item, .vx-layer, .vx-pick, .vx-select, .vx-input, .vx-node { min-height: 44px; }
   /* Buttons that can be narrower than a fingertip: an icon-only action on a phone, a stage mode, the transport. */
   .vx-btn, .vx-iconbtn, .vx-mode, .vx-tp-btn, .vx-chipid { min-width: 44px; min-height: 44px; }
   /* The scrubber and a timeline mark draw the same line at any size (their base rules): only the target grows. */

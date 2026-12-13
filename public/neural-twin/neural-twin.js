@@ -942,7 +942,7 @@
     }).join('');
     return '<div class="nt-shell">'
       + '<header class="nt-top">'
-      + '<div class="nt-top-l"><div class="nt-rail"><button type="button" class="nt-back" data-nt-action="back"><span aria-hidden="true">←</span> ' + esc(T('Owner Control')) + '</button>' + ownerNav() + '</div>'
+      + '<div class="nt-top-l"><div class="nt-rail">' + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-nt-action="back"' }) : '') + ownerNav() + '</div>'
       + '<div class="nt-brand"><span class="nt-mark" aria-hidden="true">' + markSvg() + '</span><div class="nt-brand-t">'
       + '<div class="nt-eyebrow">' + esc(T('Familista · Platform owner')) + '</div>'
       + '<h1 class="nt-title">' + esc(T('Neural Digital Twin')) + '</h1>'
