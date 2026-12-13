@@ -1,0 +1,55 @@
+/*
+ * Familista Owner Home — one button, the same in the top bar, in every Owner room's head and as the floating copy.
+ * public/ui/fam-owner-home.js draws it. The Owner's blue-violet accent, read from the platform's own selection palette
+ * (--sel-* in public/app.css), so it carries no colour of its own; a hairline and a whisper of tint, never a filled block. Logical properties only, so it sits at the inline start in Arabic too; the house has no direction,
+ * so nothing mirrors. Animates transform only, and not at all under prefers-reduced-motion.
+ */
+.fam-oh {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  width: max-content; max-width: 100%; height: 32px; padding-inline: 10px 12px; margin: 0;
+  border: 1px solid color-mix(in srgb, var(--sel-ink) 34%, transparent); border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sel-a) 18%, transparent), color-mix(in srgb, var(--sel-b) 12%, transparent));
+  color: var(--sel-ink-2); font: 650 12.5px/1 Inter, 'Noto Sans Arabic', system-ui, sans-serif; letter-spacing: .01em;
+  white-space: nowrap; cursor: pointer; text-decoration: none;
+  transition: transform 120ms ease;
+}
+.fam-oh[hidden] { display: none; }
+.fam-oh:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--sel-a) 30%, transparent), color-mix(in srgb, var(--sel-b) 20%, transparent));
+  border-color: color-mix(in srgb, var(--sel-ink) 55%, transparent);
+}
+.fam-oh:active { transform: translateY(.5px); }
+.fam-oh:focus-visible { outline: 2px solid var(--sel-ink); outline-offset: 2px; }
+.fam-oh-ic { flex: none; color: var(--sel-ink); }
+.fam-oh-label { overflow: hidden; text-overflow: ellipsis; }
+
+/* In the shell's top bar: beside the menu button, before the contextual Back. The bar's start group is allowed to
+   shrink to nothing (min-width: 0) when the bar is full, and the club selector sizes itself to the longest club name on
+   the platform, which can be eighty characters. While the button shows, the group's items sit directly in the bar, so
+   the button (flex: none) never shrinks and the brand alone gives way, as the whole group did before; and the selector
+   stops at a readable width (the chosen name is still its text and its options are whole), so the room the button
+   needs comes from the selector's empty space. Nothing slides over the button. */
+.fam-oh-slot { display: contents; }
+.header-left:has(> .fam-oh-slot > .fam-oh:not([hidden])) { display: contents; }
+.topbar:has(.fam-oh-slot > .fam-oh:not([hidden])) .ctx-select { max-width: 15rem; text-overflow: ellipsis; }
+
+/* The floating copy, for a page that hides the top bar and draws none of its own. Below the platform dialog. */
+.fam-oh--float {
+  position: fixed; z-index: 2147482000;
+  inset-block-start: calc(10px + env(safe-area-inset-top, 0px)); inset-inline-start: calc(12px + env(safe-area-inset-left, 0px));
+  background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* A phone: the house alone, the name still the button's accessible name (WCAG 2.5.3: it is the visible label's text). */
+@media (max-width: 640px) {
+  .fam-oh { width: 36px; height: 36px; padding: 0; justify-content: center; gap: 0; }
+  .fam-oh-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+@media (pointer: coarse) {
+  .fam-oh { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fam-oh { transition: none; }
+  .fam-oh:active { transform: none; }
+}

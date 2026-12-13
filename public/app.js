@@ -2495,7 +2495,10 @@ function _updateTopbarBack(page) {
   var lbl = document.getElementById('topbar-back-label');
   if (!btn) return;
   var area = _areaForPage(page);
-  if (area === 'home') {
+  // In the system area this button would lead to Owner Home, which the Owner's own Owner Home button
+  // (public/ui/fam-owner-home.js) already does from the same corner: one control per destination.
+  var ownerHomeShown = area === 'system' && !!(window.famOwnerHome && window.famOwnerHome.allowed());
+  if (area === 'home' || ownerHomeShown) {
     btn.style.display = 'none';
     return;
   }
@@ -3884,6 +3887,8 @@ function navTo(page, el, _opts) {
   try { _updateTopbarBack(page); } catch (_) {}
   // ── Platform Owner navigation — the open destination carries aria-current.
   try { _ownerNavSync(page); } catch (_) {}
+  // ── Owner Home — one click back to the dashboard, on every page but the dashboard (public/ui/fam-owner-home.js).
+  try { if (window.famOwnerHome) requestAnimationFrame(function () { window.famOwnerHome.sync(page); }); } catch (_) {}
   // ── Browser back/forward — push a hash-based history entry per nav.
   // Skip when this navigation is itself replaying a popstate event.
   if (!_opts.fromPopState && typeof window !== 'undefined' && window.history && typeof window.history.pushState === 'function') {
@@ -4426,7 +4431,7 @@ function _isPlatformOwner() {
   }).then(r => (r.ok ? r.json() : null))
     .then(b => !!(b && b.data && b.data.isPlatformOwner))
     .catch(() => false)
-    .then(function (yes) { _platformOwnerKnown = yes; _ownerHomeTitle(); if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} } return yes; });
+    .then(function (yes) { _platformOwnerKnown = yes; _ownerHomeTitle(); if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} try { if (window.famOwnerHome) { window.famOwnerHome.allow(); _updateTopbarBack(_famActivePage()); } } catch (_) {} } return yes; });
   return _platformAuthority;
 }
 var _platformOwnerKnown = null;   // the last whoami answer, for a title drawn before the promise settles

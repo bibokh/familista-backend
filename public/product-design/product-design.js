@@ -2441,7 +2441,10 @@
         h('span', { class: 'pd-owner-club', 'data-user-content': '', text: WS.clubName }),
         h('span', { class: 'pd-owner-role', text: WS.role === 'MANAGER' ? T('Club manager') : T('Club administrator') })])
       : h('span', { class: 'pd-owner' }, [h('span', { class: 'pd-owner-av', 'aria-hidden': 'true' }, [icon('crown', 14)]), h('span', { text: T('Platform Owner') })]);
+    // Owner Home — the shared one-click way back to the dashboard (public/ui/fam-owner-home.js). Never in a club.
+    var home = !tenantWorkspace() && window.famOwnerHome ? window.famOwnerHome.node() : null;
     return h('header', { class: 'pd-top', 'data-ds-region': 'R1' }, [
+      home,
       brandMark(T('Design Studio')),
       nav,
       h('div', { class: 'pd-top-end' }, [langs, who]),

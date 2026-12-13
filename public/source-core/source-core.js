@@ -273,8 +273,7 @@
 
     return '<nav class="sc-rail" aria-label="Source Core">'
       + '<div class="sc-rail-head">'
-      + '<button class="sc-rail-home" type="button" data-sc-home aria-label="Back to Familista home">'
-      + '<span aria-hidden="true">←</span><span class="sc-rail-text" data-no-i18n>Familista</span></button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-sc-home' }) : '')
       + '<div class="sc-rail-brand"><span class="sc-rail-mark" aria-hidden="true">◉</span>'
       + '<span class="sc-rail-title">' + esc(T('Source Core')) + '</span></div>'
       + '</div>'

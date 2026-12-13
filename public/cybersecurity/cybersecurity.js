@@ -333,8 +333,7 @@
 
     return '<nav class="cs-rail" aria-label="Cybersecurity">'
       + '<div class="cs-rail-head">'
-      + '<button class="cs-rail-home" type="button" data-cs-home aria-label="Back to Familista home">'
-      + '<span aria-hidden="true">←</span><span class="cs-rail-text" data-no-i18n>Familista</span></button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-cs-home' }) : '')
       + '<div class="cs-rail-brand"><span class="cs-rail-mark" aria-hidden="true">' + shieldSvg(18) + '</span>'
       + '<span class="cs-rail-title">' + esc(T('Cybersecurity')) + '</span></div>'
       + '</div>'

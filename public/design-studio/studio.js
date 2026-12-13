@@ -967,7 +967,7 @@
       langs.appendChild(h('button', { class: 'st-lang', type: 'button', 'data-st-lang': LOCALES[i][0], lang: LOCALES[i][0], 'aria-pressed': LOCALES[i][0] === LANG ? 'true' : 'false', text: LOCALES[i][1] }));
     }
     var top = h('header', { class: 'st-top' }, [
-      h('button', { class: 'st-home', type: 'button', 'data-st-act': 'home' }, [icon('back'), h('span', { text: T('Owner Control') })]),
+      window.famOwnerHome ? window.famOwnerHome.node({ hook: 'data-st-act="home"' }) : null,
       h('div', { class: 'st-brand' }, [h('span', { class: 'st-mark' }, [icon('mark')]), h('h1', { class: 'st-title', text: T('Design Studio') }), h('span', { class: 'st-badge', text: T('Preview') })]),
       E.docName,
       h('div', { class: 'st-top-end' }, [E.save, langs]),

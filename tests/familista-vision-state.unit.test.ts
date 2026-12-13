@@ -283,11 +283,12 @@ describe('Vision is a Vision workspace, not a second copy of the platform', () =
     const bar = JS.slice(JS.indexOf('function globalBar()'), JS.indexOf('function rail()'));
     // Two, and only two: the way back to the platform (which takes its
     // destination from the one constant that names it) and Settings.
-    const outs = [...bar.matchAll(/data-vx-platform="(?:' \+ esc\(([A-Z_]+)\) \+ '|([a-z-]+))"/g)]
+    const outs = [...bar.matchAll(/data-vx-platform="(?:' \+ (?:esc\()?([A-Z_]+)\)? \+ '|([a-z-]+))"/g)]
       .map((m) => m[1] || m[2]);
     expect(outs).toEqual(['PLATFORM_HOME', 'settings']);
     expect(JS).toContain("var PLATFORM_HOME = 'owner-home'");
-    expect(bar).toContain('vx-back');
+    // drawn by the platform's shared Owner Home button, carrying this room's own hook
+    expect(bar).toContain("window.famOwnerHome({ hook: 'data-vx-platform=\"' + PLATFORM_HOME + '\"' })");
   });
 
   it('routes the way out through the shell, never around it', () => {

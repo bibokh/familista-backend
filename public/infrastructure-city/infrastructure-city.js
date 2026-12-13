@@ -350,8 +350,7 @@
 
     return '<nav class="ic-rail" aria-label="Infrastructure City">'
       + '<div class="ic-rail-head">'
-      + '<button class="ic-rail-home" type="button" data-ic-home aria-label="Back to Familista home">'
-      + '<span aria-hidden="true">←</span><span class="ic-rail-text" data-no-i18n>Familista</span></button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-ic-home' }) : '')
       + '<div class="ic-rail-brand"><span class="ic-rail-mark" aria-hidden="true">◈</span>'
       + '<span class="ic-rail-title">' + esc(T('Infrastructure City')) + '</span></div>'
       + '</div>'

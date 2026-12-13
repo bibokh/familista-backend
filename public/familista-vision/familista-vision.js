@@ -617,10 +617,7 @@
       // It leads the header because leaving is the one platform action a
       // reader takes from inside a workspace, and a back control that has to
       // be hunted for is how a workspace starts to feel like a trap.
-      + '<button class="vx-back" type="button" data-vx-platform="' + esc(PLATFORM_HOME) + '"'
-      + ' title="Leave Familista Vision and return to the platform">'
-      + '<span class="vx-back-i fam-dir-ic" aria-hidden="true">' + ico('arrow') + '</span>'
-      + '<span class="vx-back-l">Platform</span></button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-vx-platform="' + PLATFORM_HOME + '"' }) : '')
 
       + '<span class="vx-top-sep" aria-hidden="true"></span>'
 

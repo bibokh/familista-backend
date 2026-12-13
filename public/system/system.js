@@ -322,8 +322,7 @@
     return '<aside class="sy-rail">'
       + '<div class="sy-brand"><div class="sy-brand-mark">F</div>'
       + '<div class="sy-brand-txt"><b>FAMILISTA</b><span>Football connects the world</span></div></div>'
-      + '<button class="sy-back" type="button" data-sy-home>'
-      + '<span class="sy-nav-ic">' + navIcon('__home', '←') + '</span>Back to Home</button>'
+      + (window.famOwnerHome ? window.famOwnerHome({ hook: 'data-sy-home' }) : '')
       + '<nav class="sy-nav">' + groups + '</nav>'
       // The build, pinned to the bottom of the rail. An operator reading a
       // screen in an incident needs to know which build they are reading.

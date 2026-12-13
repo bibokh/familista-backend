@@ -63,6 +63,9 @@
     "fam-dialog": {
       "public/ui/fam-dialog.css": 0
     },
+    "owner-home-button": {
+      "public/ui/fam-owner-home.css": 0
+    },
     "page": {
       "public/app.css": 0
     },
@@ -91,6 +94,7 @@
   "files": {
     "public/app.css": 6980,
     "public/design-system/design-system.css": 0,
-    "public/ui/fam-dialog.css": 0
+    "public/ui/fam-dialog.css": 0,
+    "public/ui/fam-owner-home.css": 0
   }
 }
