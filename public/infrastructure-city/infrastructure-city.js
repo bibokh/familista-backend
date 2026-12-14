@@ -1203,10 +1203,54 @@
     watchPlan(host);
   }
 
+  // ── keeping the keyboard's place ──────────────────────────────────────────
+  //
+  // A health frame repaints the body every INFRA_STREAM_MS (15 s by default),
+  // and the inspector with it. Replacing the element that holds focus drops
+  // focus to <body>, so a keyboard reader working through the plan was sent
+  // back to the start of the page every fifteen seconds (WCAG 2.4.3, 2.4.7).
+  // The place is recorded as what the control is (its tag, first class and
+  // first data-ic-* attribute, which is its identity) and which of the controls
+  // answering to that it was, then given back to the same control in the new
+  // markup. Nothing is focused that the reader had not focused.
+  var FOCUS_SCOPES = ['#ic-body', '.ic-insp'];
+
+  function cssEsc(v) { return window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'); }
+
+  function focusPlace(host) {
+    var el = document.activeElement;
+    if (!el || el === document.body || !host.contains(el)) return null;
+    for (var s = 0; s < FOCUS_SCOPES.length; s += 1) {
+      var scope = host.querySelector(FOCUS_SCOPES[s]);
+      if (!scope || !scope.contains(el)) continue;
+      var sel = el.tagName.toLowerCase() + (el.classList.length ? '.' + cssEsc(el.classList[0]) : '');
+      for (var a = 0; a < el.attributes.length; a += 1) {
+        var at = el.attributes[a];
+        if (at.name.indexOf('data-ic-') === 0) { sel += '[' + at.name + '="' + cssEsc(at.value) + '"]'; break; }
+      }
+      return { el: el, scope: FOCUS_SCOPES[s], sel: sel, nth: Array.prototype.indexOf.call(scope.querySelectorAll(sel), el) };
+    }
+    return null;
+  }
+
+  function restoreFocus(host, place) {
+    if (!place) return;
+    var now = document.activeElement;
+    if (now && now !== document.body && now !== place.el) return;   // focus went somewhere on its own: leave it there
+    var target = place.el.isConnected ? place.el : null;            // the 3D city is moved, not rebuilt
+    if (!target) {
+      var scope = host.querySelector(place.scope);
+      var same = scope ? scope.querySelectorAll(place.sel) : [];
+      target = same[place.nth] || same[0] || null;
+    }
+    if (target && target !== now) { try { target.focus({ preventScroll: true }); } catch (_) {} }
+  }
+
   /** Repaint the body only, so the rail keeps its scroll and nothing jumps. */
   function repaintBody(host) {
     var body = host.querySelector('#ic-body');
     if (!body) return paint(host);
+    var place = focusPlace(host);
     var keep3d = body.querySelector('.icx3d-host'); if (keep3d) keep3d.parentNode.removeChild(keep3d);   // the 3D city survives a repaint
     body.innerHTML = contentHtml();
     city3dPlace(host, body, keep3d);
@@ -1220,6 +1264,7 @@
       host.insertAdjacentHTML('beforeend', inspectorHtml());
       try { icTranslate(host.querySelector('.ic-insp')); } catch (_) {}
     }
+    restoreFocus(host, place);
     refreshChrome(host);
     // The body was replaced, so the plan element is new: re-measure, and point
     // the observer at the element that now exists rather than the detached one.
@@ -1767,8 +1812,13 @@
   };
 
   // Exposed for the test suite, which asserts the state vocabulary rather than
-  // trusting a comment about it.
+  // trusting a comment about it, and for the browser proof (P34), which lands a
+  // health frame while a building holds focus instead of waiting for one. The
+  // frame repaints from the data already on screen: it fetches nothing.
   try {
-    window.__IC_TEST__ = { stateKind: stateKind, SECTIONS: SECTIONS, IC: IC };
+    window.__IC_TEST__ = {
+      stateKind: stateKind, SECTIONS: SECTIONS, IC: IC,
+      healthFrame: function () { var h = document.getElementById('ic-root'); if (h && IC.health) onHealthFrame(h); },
+    };
   } catch (_) {}
 }());

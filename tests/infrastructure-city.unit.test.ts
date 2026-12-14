@@ -622,6 +622,23 @@ describe('the Infrastructure City interface', () => {
     expect(frame).toContain('refreshChrome(host)');
   });
 
+  it('gives the keyboard back the control it was on when a health frame repaints the body', () => {
+    // A frame replaces #ic-body (and the inspector) every INFRA_STREAM_MS. The
+    // element holding focus goes with it, so without this a keyboard reader was
+    // sent back to the start of the page every fifteen seconds. The place is
+    // read before the markup is replaced and restored after it is rebuilt; the
+    // browser proof (P34) lands a frame on a focused building and checks it.
+    const fn = code.slice(code.indexOf('function repaintBody'), code.indexOf('function city3dPlace'));
+    const read = fn.indexOf('var place = focusPlace(host)');
+    expect(read).toBeGreaterThan(-1);
+    expect(read).toBeLessThan(fn.indexOf('body.innerHTML = contentHtml()'));
+    expect(fn.indexOf('restoreFocus(host, place)')).toBeGreaterThan(fn.indexOf("insertAdjacentHTML('beforeend', inspectorHtml())"));
+    // It focuses only what the reader had focused, and never scrolls to it.
+    const restore = code.slice(code.indexOf('function restoreFocus'), code.indexOf('function repaintBody'));
+    expect(restore).toContain('preventScroll: true');
+    expect(restore).toMatch(/now !== document\.body && now !== place\.el\) return/);
+  });
+
   it('renders a measured zero as a zero and an unmeasured figure as a dash', () => {
     expect(code).toMatch(/function (fig|num|dash)/);
     expect(code).toContain("'—'");

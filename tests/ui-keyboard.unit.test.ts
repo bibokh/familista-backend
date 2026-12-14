@@ -116,8 +116,14 @@ describe('P34 proves it in a browser', () => {
   it('runs with the design proof, over a route of every area, against a baseline that is empty', () => {
     expect(read('tools/components/product-design-browser-proof.cjs')).toContain("if (want('P34')) await proofFocus();");
     const proof = read('tools/components/ui-focus-proof.cjs');
-    expect(proof).toContain('const on = await page.screenshot({ clip, animations: \'disabled\' });');
-    expect(proof).toContain("if (!state.still || !state.fv)");
+    expect(proof).toContain('on = await page.screenshot({ clip, animations: \'disabled\' });');
+    expect(proof).toContain('off = await page.screenshot({ clip, animations: \'disabled\' });');
+    expect(proof).toContain('if (on.equals(off)) {');
+    // A pair counts only if the control was focused and showing it, unmoved, through the first picture, and nothing held
+    // focus through the second; a spoiled pair is photographed again, and a kind spoiled every time fails the proof.
+    expect(proof).toContain("if (!now.connected || !now.focused || !now.visible || !sameBox(now.box, state.box)) spoiled = 'during the focused picture';");
+    expect(proof).toContain("if (!now.connected || now.focused || now.elsewhere) spoiled = 'during the unfocused picture';");
+    expect(proof).toMatch(/check\(`P34 every kind of control a keyboard reaches was photographed[^`]*`,\s*unmeasured\.length === 0/);
     const base = JSON.parse(read('tools/components/ui-focus-baseline.json')).entries;
     expect(Object.keys(base).length).toBeGreaterThanOrEqual(19);
     for (const [k, v] of Object.entries(base) as [string, { invisible: string[]; pointerOnly: string[] }][]) {
