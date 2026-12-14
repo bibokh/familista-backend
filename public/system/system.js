@@ -232,6 +232,7 @@
     ['overview', 'Overview', '◎', 'SYSTEM'],
     ['clubs', 'Club Management', '⬢', 'SYSTEM'],
     ['people', 'People & Access', '⚇', 'SYSTEM'],
+    ['events-control', 'Events Control Center', '◈', 'SYSTEM'],
     ['platform-analytics', 'Platform Analytics', '◫', 'INSIGHTS'],
     ['product-analytics', 'Product Analytics', '◪', 'INSIGHTS'],
     ['intelligence', 'Familista Intelligence', '✦', 'INTELLIGENCE'],
@@ -271,7 +272,7 @@
    * in the list above is the fallback for a browser that fails to load the set.
    */
   var NAV_ICON = {
-    infrastructure: 'infrastructure', overview: 'overview', clubs: 'clubs', people: 'users',
+    infrastructure: 'infrastructure', overview: 'overview', clubs: 'clubs', people: 'users', 'events-control': 'calendar',
     'platform-analytics': 'analytics', 'product-analytics': 'product',
     intelligence: 'ai', agents: 'agents', models: 'registry',
     governance: 'governance', approvals: 'approvals',
@@ -1337,6 +1338,12 @@
     return moduleHeader('people') + '<div id="pc-host"></div>';
   }
 
+  // The Events Control Center is a room of its own (public/events/events-control.js), handed this host after every
+  // paint by syncEventsControl() below, as People & Access is.
+  function eventsControlHtml() {
+    return moduleHeader('events-control') + '<div id="evc-host"></div>';
+  }
+
   /** The way into the AI Agents Operations Room: a room of its own, read-only, beside this one. */
   function agentsRoomLink() {
     return '<section class="sy-panel sy-room-link"><div class="sy-panel-h"><h2>AI Agents Operations Room</h2>'
@@ -1511,6 +1518,7 @@
       case 'product-analytics': return productAnalyticsHtml();
       case 'clubs': return clubsHtml();
       case 'people': return peopleHtml();
+      case 'events-control': return eventsControlHtml();
       case 'agents': case 'intelligence': case 'models': return agentsHtml();
       case 'flags': return flagsHtml();
       case 'experiments': return experimentsHtml();
@@ -1557,6 +1565,14 @@
       if (SY.module === 'people' && typeof window.pcMount === 'function') window.pcMount('pc-host');
       else if (typeof window.pcUnmount === 'function') window.pcUnmount();
     } catch (_) { /* the workspace is optional; SYSTEM still works without it */ }
+  }
+
+  /** And for the Events Control Center. */
+  function syncEventsControl() {
+    try {
+      if (SY.module === 'events-control' && typeof window.evcMount === 'function') window.evcMount('evc-host');
+      else if (typeof window.evcUnmount === 'function') window.evcUnmount();
+    } catch (_) { /* the room is optional; SYSTEM still works without it */ }
   }
 
   // ── data ──────────────────────────────────────────────────────────────────
@@ -1666,7 +1682,7 @@
     if (keep3d && keep3d.parentNode) keep3d.parentNode.removeChild(keep3d);
     host.innerHTML = '<div class="sy-shell" dir="' + SY_DIR + '" lang="' + SY_LANG + '">' + railHtml()
       + '<div class="sy-main">' + topHtml()
-      + '<div class="sy-body' + (SY.module === 'data-pulse' ? ' sy-body--flow' : SY.module === 'people' ? ' sy-body--pc' : '')
+      + '<div class="sy-body' + (SY.module === 'data-pulse' ? ' sy-body--flow' : SY.module === 'people' ? ' sy-body--pc' : SY.module === 'events-control' ? ' sy-body--evc' : '')
       + '" id="sy-body">' + contentHtml() + '</div></div>'
       + drawerHtml() + '</div>';
     // SYSTEM translates itself, from its own three-language catalogue. The
@@ -1680,6 +1696,7 @@
     // box. Also what takes the stream down when the owner navigates away.
     try { syncDataPulse(); } catch (_) {}
     try { syncPeopleCenter(); } catch (_) {}
+    try { syncEventsControl(); } catch (_) {}
     cap3dPlace(host, keep3d);
   }
 
