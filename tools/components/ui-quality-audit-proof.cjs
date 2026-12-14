@@ -22,7 +22,7 @@ const ROUTES = [
   ['owner', 'algorithms'], ['owner', 'neural-twin'], ['owner', 'architecture'], ['owner', 'system'], ['owner', 'familista-vision'], ['owner', 'product-design'],
   ['clubAdmin', 'club-home'], ['clubAdmin', 'squad'], ['clubAdmin', 'training'], ['clubAdmin', 'academy'],
   ['clubAdmin', 'video-intelligence'], ['clubAdmin', 'match-center'], ['clubAdmin', 'familista-league'], ['clubAdmin', 'transfers'],
-  ['clubAdmin', 'club-design'], ['clubAdmin', 'people-access'],
+  ['clubAdmin', 'club-design'], ['clubAdmin', 'people-access'], ['clubAdmin', 'events'],
 ];
 const VIEWS = [
   ['desktop', { width: 1440, height: 900 }, 'en-GB', false],
