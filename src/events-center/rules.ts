@@ -18,6 +18,7 @@
 import type {
   FamEventCategory, FamEventParticipation, FamEventPublication, FamEventScope,
   FamEventStatus, FamEventVisibility, TeamKind,
+  Prisma,
 } from '@prisma/client';
 
 export const CATEGORIES: readonly FamEventCategory[] = [
@@ -130,6 +131,30 @@ export function effectiveStatus(e: LifecycleFields, now: Date): FamEventStatus {
   if (now.getTime() >= e.startsAt.getTime()) return 'ACTIVE';
   if (registrationOpenAt(e, now)) return 'REGISTRATION_OPEN';
   return 'SCHEDULED';
+}
+
+/**
+ * The rows whose effectiveStatus(now) is `status`, as one query: what the Owner counts and filters by is the state a
+ * reader is shown, not the stored one the lifecycle worker moves on its next tick. Mirrors effectiveStatus case by case;
+ * tests/events-center.integration.test.ts proves the two agree on every row of a real database.
+ */
+export function effectiveStatusWhere(status: FamEventStatus, now: Date): Prisma.FamEventWhereInput {
+  const open: Prisma.FamEventWhereInput = { status: { in: ['SCHEDULED', 'REGISTRATION_OPEN', 'ACTIVE'] } };
+  const published: Prisma.FamEventWhereInput = { publishedAt: { lte: now } };
+  switch (status) {
+    case 'DRAFT': case 'CANCELLED': case 'ARCHIVED': return { status };
+    case 'COMPLETED': return { OR: [{ status: 'COMPLETED' }, { AND: [open, published, { endsAt: { lte: now } }] }] };
+    case 'ACTIVE': return { AND: [open, published, { startsAt: { lte: now } }, { endsAt: { gt: now } }] };
+    // Registration opens at publication unless set (publishedAt ≤ now here) and closes at kick-off unless set (startsAt > now here).
+    case 'REGISTRATION_OPEN': return { AND: [open, published, { startsAt: { gt: now } }, { endsAt: { gt: now } },
+      { OR: [{ registrationOpensAt: null }, { registrationOpensAt: { lte: now } }] },
+      { OR: [{ registrationClosesAt: null }, { registrationClosesAt: { gt: now } }] }] };
+    case 'SCHEDULED': return { AND: [open, { OR: [
+      { publishedAt: null }, { publishedAt: { gt: now } },
+      { AND: [published, { startsAt: { gt: now } }, { endsAt: { gt: now } }, { OR: [{ registrationOpensAt: { gt: now } }, { registrationClosesAt: { lte: now } }] }] },
+    ] }] };
+    default: { const never: never = status; throw new Error(`unknown status ${String(never)}`); }
+  }
 }
 
 /** States a person may move an event to, from the state it is in now. Time-driven moves are not here. */

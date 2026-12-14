@@ -17,23 +17,28 @@ import { auditWrite, type EventActor, notify, refuse } from './support';
 import { ORGANISER_SELECT, presentEvent } from './present';
 import { announce } from './manage.service';
 import { currentDesign } from './design.service';
-import { resolveStyle } from './rules';
+import { effectiveStatusWhere, resolveStyle } from './rules';
 
-async function ownerRead(actor: EventActor): Promise<void> {
+export async function ownerRead(actor: EventActor): Promise<void> {
   await assertPlatformOwner({ userId: actor.userId, role: actor.role ?? null, isPlatformOwner: actor.isPlatformOwner });
 }
 
-async function ownerWrite(actor: EventActor, action: string, id: string | null): Promise<void> {
+export async function ownerWrite(actor: EventActor, action: string, id: string | null): Promise<void> {
   try { await ownerRead(actor); } catch (err) { await refuse(actor, action, { id }, err as Error); }
 }
+
+const STATUSES: readonly FamEventStatus[] = ['DRAFT', 'SCHEDULED', 'REGISTRATION_OPEN', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'ARCHIVED'];
 
 export async function overview(actor: EventActor) {
   await ownerRead(actor);
   const { styles } = await currentDesign();
   const now = new Date();
   const week = new Date(now.getTime() + 7 * 86_400_000);
-  const [byStatus, byScope, byCategory, regs, pending, nextWeek, clubsTaking, top, awards] = await Promise.all([
-    prisma.famEvent.groupBy({ by: ['status'], _count: { _all: true } }),
+  // By the state a reader is shown now (effectiveStatus), as the club's Events page counts: never a stored status the
+  // lifecycle worker has not yet moved.
+  const byStatus = Object.fromEntries(await Promise.all(STATUSES.map(async (st) => [st, await prisma.famEvent.count({ where: effectiveStatusWhere(st, now) })] as const)));
+  const [total, byScope, byCategory, regs, pending, nextWeek, clubsTaking, top, awards] = await Promise.all([
+    prisma.famEvent.count(),
     prisma.famEvent.groupBy({ by: ['scope'], _count: { _all: true } }),
     prisma.famEvent.groupBy({ by: ['category'], _count: { _all: true }, _sum: { registeredCount: true, waitlistCount: true } }),
     prisma.famEventRegistration.groupBy({ by: ['status'], _count: { _all: true } }),
@@ -49,7 +54,7 @@ export async function overview(actor: EventActor) {
   const count = <K extends string>(rows: Array<Record<K, string> & { _count: { _all: number } }>, key: K) =>
     Object.fromEntries(rows.map((r) => [r[key], r._count._all]));
   return {
-    events: { total: byStatus.reduce((n, r) => n + r._count._all, 0), byStatus: count(byStatus, 'status'), byScope: count(byScope, 'scope') },
+    events: { total, byStatus: Object.fromEntries(Object.entries(byStatus).filter(([, n]) => n > 0)), byScope: count(byScope, 'scope') },
     entries: { byStatus: count(regs, 'status'), clubsTakingPart: clubsTaking.length },
     awards: count(awards, 'kind'),
     pendingApprovals: pending,
@@ -64,13 +69,15 @@ export async function overview(actor: EventActor) {
 export async function listAll(actor: EventActor, q: { status?: string; scope?: string; category?: string; publication?: string; q?: string; page: number; pageSize: number }) {
   await ownerRead(actor);
   const { styles } = await currentDesign();
+  const now = new Date();
   const where: Prisma.FamEventWhereInput = {};
-  if (q.status) where.status = q.status as FamEventStatus;
+  const and: Prisma.FamEventWhereInput[] = [];
+  if (q.status) and.push(effectiveStatusWhere(q.status as FamEventStatus, now));
   if (q.scope) where.scope = q.scope as Prisma.FamEventWhereInput['scope'];
   if (q.category) where.category = q.category as Prisma.FamEventWhereInput['category'];
   if (q.publication) where.publication = q.publication as Prisma.FamEventWhereInput['publication'];
-  if (q.q) where.OR = [{ title: { contains: q.q, mode: 'insensitive' } }, { ownerClub: { name: { contains: q.q, mode: 'insensitive' } } }];
-  const now = new Date();
+  if (q.q) and.push({ OR: [{ title: { contains: q.q, mode: 'insensitive' } }, { ownerClub: { name: { contains: q.q, mode: 'insensitive' } } }] });
+  if (and.length) where.AND = and;
   const [total, rows] = await Promise.all([
     prisma.famEvent.count({ where }),
     prisma.famEvent.findMany({ where, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { ownerClub: { select: ORGANISER_SELECT } } }),

@@ -70,14 +70,24 @@ export const issueAwards = h((req, a) => manage.issueAwards(a, id(req), awardsSc
 export const declineEntry = h((req, a) => manage.declineEntry(a, id(req), id(req, 'regId'), reasonSchema.parse(req.body ?? {}).reason));
 
 // ── The Owner's Global Events Control Center ────────────────────────────────
+// The Owner is checked before the request is read: anyone else is refused (a write's refusal audited) whatever they
+// sent, so a malformed body never answers 400 to a caller who may not ask at all. The services check again.
+const target = (req: Request): string | null => { const r = idParam.safeParse(req.params.id); return r.success ? r.data : null; };
 export const controlOverview = h((_req, a) => control.overview(a));
-export const controlList = h((req, a) => control.listAll(a, manageListSchema.parse(req.query)));
+export const controlList = h(async (req, a) => { await control.ownerRead(a); return control.listAll(a, manageListSchema.parse(req.query)); });
 export const controlApprovals = h((_req, a) => control.approvals(a));
-export const controlDecide = h((req, a) => { const b = publicationDecisionSchema.parse(req.body ?? {}); return control.decidePublication(a, id(req), b.decision, b.note); });
-export const controlTargets = h((req, a) => control.targets(a, z.string().trim().max(80).optional().parse(req.query.q)));
-export const controlTeams = h((req, a) => control.teamsOf(a, z.string().max(3500).optional().parse(req.query.clubIds)?.split(',').map((s) => idParam.parse(s)) ?? []));
+export const controlDecide = h(async (req, a) => {
+  await control.ownerWrite(a, 'publication-decision', target(req));
+  const b = publicationDecisionSchema.parse(req.body ?? {});
+  return control.decidePublication(a, id(req), b.decision, b.note);
+});
+export const controlTargets = h(async (req, a) => { await control.ownerRead(a); return control.targets(a, z.string().trim().max(80).optional().parse(req.query.q)); });
+export const controlTeams = h(async (req, a) => {
+  await control.ownerRead(a);
+  return control.teamsOf(a, z.string().max(3500).optional().parse(req.query.clubIds)?.split(',').map((s) => idParam.parse(s)) ?? []);
+});
 
 // ── The platform's event design (Design System Control) ─────────────────────
 // Read by any signed-in reader (it holds no club or personal data); changed by the Platform Owner alone.
 export const designRead = h(() => design.readDesign());
-export const designUpdate = h((req, a) => design.updateDesign(a, designSchema.parse(req.body)));
+export const designUpdate = h(async (req, a) => { await design.ownerDesignWrite(a); return design.updateDesign(a, designSchema.parse(req.body)); });

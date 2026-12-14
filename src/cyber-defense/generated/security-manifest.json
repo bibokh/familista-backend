@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T18:59:05.270Z",
+  "generatedAt": "2026-12-14T20:33:04.828Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1005,10 +1005,10 @@
       "handlers": 1022,
       "byKind": {
         "public": 35,
-        "member": 366,
+        "member": 365,
         "scoped": 71,
         "roles": 292,
-        "platform-owner": 196,
+        "platform-owner": 197,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1110,9 +1110,9 @@
           "roles": 5
         },
         "events.routes": {
-          "platform-owner": 6,
-          "member": 14,
-          "scoped": 11
+          "platform-owner": 7,
+          "scoped": 11,
+          "member": 13
         },
         "fabric.routes": {
           "platform-owner": 10
@@ -1958,7 +1958,7 @@
         "POST /edge/nodes/:id/sync-window": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /events/:id/registrations": "scoped:requireMembership",
         "POST /events/:id/registrations/:regId/withdraw": "scoped:requireMembership",
-        "POST /events/control/events/:id/publication": "member",
+        "POST /events/control/events/:id/publication": "platform-owner",
         "POST /events/manage": "member",
         "POST /events/manage/:id/archive": "member",
         "POST /events/manage/:id/awards": "member",
@@ -2708,7 +2708,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1022 handler(s) classified: 35 public, 366 member, 71 scoped, 292 roles, 196 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1022 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 197 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

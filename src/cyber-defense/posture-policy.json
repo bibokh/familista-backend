@@ -1625,7 +1625,6 @@
       "GET /events/manage/:id",
       "GET /events/manage/:id/participants",
       "PATCH /events/manage/:id",
-      "POST /events/control/events/:id/publication",
       "POST /events/manage",
       "POST /events/manage/:id/archive",
       "POST /events/manage/:id/awards",

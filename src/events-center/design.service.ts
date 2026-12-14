@@ -85,13 +85,18 @@ export async function readDesign() {
   return describeDesign(await currentDesign());
 }
 
-/** The Owner's change. The whole design is sent with the version it was read at; a stale version is refused. */
-export async function updateDesign(actor: EventActor, input: DesignInput) {
+/** The Owner alone changes the design; anyone else is refused, and the refusal is audited. */
+export async function ownerDesignWrite(actor: EventActor): Promise<void> {
   try {
     await assertPlatformOwner({ userId: actor.userId, role: actor.role ?? null, isPlatformOwner: actor.isPlatformOwner });
   } catch (err) {
     await refuse(actor, 'design.update', { id: 'design' }, err as Error);
   }
+}
+
+/** The Owner's change. The whole design is sent with the version it was read at; a stale version is refused. */
+export async function updateDesign(actor: EventActor, input: DesignInput) {
+  await ownerDesignWrite(actor);
   // Keep only what differs from nothing: a category with neither half set follows its built-in look.
   const styles: CategoryStyles = cleanStyles(input.styles);
   const current = await prisma.famEventDesign.findUnique({ where: { id: 1 } });

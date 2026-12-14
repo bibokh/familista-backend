@@ -197,9 +197,12 @@ suite('Events Center on real PostgreSQL', () => {
     // Another club's event does not exist for it: no existence is confirmed across clubs.
     expect((await as('adm2').patch(`${EV}/manage/${mine.id}`, { version: 1, title: 'Taken over' })).status).toBe(404);
     expect((await as('adm2').post(`${EV}/control/events/${mine.id}/publication`, { decision: 'APPROVED' })).status).toBe(403);
+    // The Owner is checked before the request is read: a malformed request from anyone else is a refusal, never a 400.
+    expect((await as('adm2').post(`${EV}/control/events/${mine.id}/publication`, { decision: 'MAYBE' })).status).toBe(403);
+    expect((await as('adm1').get(`${EV}/control/events?pageSize=99999`)).status).toBe(403);
     expect((await as('adm1').get(`${EV}/control/overview`)).status).toBe(403);
     expect((await as('player').get(`${EV}/history`)).status).toBe(403);
-    expect(await rejected()).toBe(before + 4);   // the four refused writes; refused reads answer 403 and write nothing
+    expect(await rejected()).toBe(before + 5);   // the five refused writes; refused reads answer 403 and write nothing
     // Optimistic edits: the second writer of the same version is refused.
     expect((await as('adm1').patch(`${EV}/manage/${mine.id}`, { version: 1, title: 'Friendly v2' })).status).toBe(200);
     expect((await as('adm1').patch(`${EV}/manage/${mine.id}`, { version: 1, title: 'Friendly stale' })).status).toBe(409);
@@ -333,6 +336,44 @@ suite('Events Center on real PostgreSQL', () => {
     expect((await as('adm1').get(`${EV}/calendar?from=${encodeURIComponent(hours(0))}&to=${encodeURIComponent(hours(24 * 90))}`)).status).toBe(400);
   });
 
+  it('the Owner counts and filters by the state a reader is shown now, not a stored status the worker has not moved yet', async () => {
+    /* eslint-disable @typescript-eslint/no-var-requires */
+    const { effectiveStatus, effectiveStatusWhere } = require('../src/events-center/rules');
+    /* eslint-enable @typescript-eslint/no-var-requires */
+    const now = new Date();
+    const h = (n: number) => new Date(now.getTime() + n * 3_600_000);
+    // Every stored state, at every place the clock can be: before publication, inside and outside the registration
+    // window, running, over. The stored status is deliberately stale for the time-driven ones.
+    const stored = ['DRAFT', 'SCHEDULED', 'REGISTRATION_OPEN', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'ARCHIVED'];
+    const shapes = [
+      { publishedAt: null, startsAt: h(48), endsAt: h(50) },
+      { publishedAt: h(5), startsAt: h(48), endsAt: h(50) },
+      { publishedAt: h(-5), startsAt: h(48), endsAt: h(50) },
+      { publishedAt: h(-5), startsAt: h(48), endsAt: h(50), registrationOpensAt: h(10) },
+      { publishedAt: h(-5), startsAt: h(48), endsAt: h(50), registrationClosesAt: h(-1) },
+      { publishedAt: h(-5), startsAt: h(48), endsAt: h(50), registrationOpensAt: h(-3), registrationClosesAt: h(20) },
+      { publishedAt: h(-5), startsAt: h(-1), endsAt: h(3) },
+      { publishedAt: h(-50), startsAt: h(-10), endsAt: h(-2) },
+    ];
+    await system(async (tx) => {
+      let i = 0;
+      for (const status of stored) for (const sh of shapes) {
+        await tx.famEvent.create({ data: { scope: 'PLATFORM', category: 'CUSTOM', participation: 'TEAM', visibility: 'PUBLIC', title: `Clock ${i++}`, status, ...sh } });
+      }
+    });
+    const rows = await system((tx) => tx.famEvent.findMany({ select: { status: true, publishedAt: true, startsAt: true, endsAt: true, registrationOpensAt: true, registrationClosesAt: true } }));
+    const expected: Record<string, number> = {};
+    for (const r of rows) { const st = effectiveStatus(r, now); expected[st] = (expected[st] ?? 0) + 1; }
+    // Every state is exercised, and the query agrees with the rule on every row of the database.
+    expect(Object.keys(expected).sort()).toEqual([...stored].sort());
+    for (const st of stored) expect([st, await system((tx) => tx.famEvent.count({ where: effectiveStatusWhere(st, now) }))]).toEqual([st, expected[st]]);
+    const ov = (await as('owner').get(`${EV}/control/overview`)).body.data;
+    for (const st of stored) expect([st, ov.events.byStatus[st] ?? 0]).toEqual([st, expected[st]]);
+    const live = (await as('owner').get(`${EV}/control/events?status=ACTIVE&q=Clock&pageSize=100`)).body.data;
+    expect(live.total).toBe(rows.length ? (await system((tx) => tx.famEvent.count({ where: { AND: [effectiveStatusWhere('ACTIVE', now), { title: { startsWith: 'Clock' } }] } }))) : 0);
+    expect(live.rows.every((e: Row) => e.status === 'ACTIVE')).toBe(true);
+  });
+
   it('the Owner\'s control room opens any event, a club\'s internal one included, through the same detail route', async () => {
     const internal = await createPublished('adm2', { scope: 'CLUB', category: 'TRAINING_CHALLENGE', participation: 'TEAM', visibility: 'CLUB_INTERNAL', title: 'Lisbon internal', startsAt: hours(30), endsAt: hours(40) });
     const d = await as('owner').get(`${EV}/${internal.id}`);
@@ -361,6 +402,9 @@ suite('Events Center on real PostgreSQL', () => {
     const refused = await as('adm1').put(`${EV}/control/design`, change);
     expect(refused.status).toBe(403);
     expect(await rejected()).toBe(before + 1);
+    // A malformed design from a club administrator is refused and audited, not answered with the schema's 400.
+    expect((await as('adm1').put(`${EV}/control/design`, {})).status).toBe(403);
+    expect(await rejected()).toBe(before + 2);
     expect((await as('coach').put(`${EV}/control/design`, change)).status).toBe(403);
     expect((await as('owner').put(`${EV}/control/design`, { ...change, styles: { TOURNAMENT: { accent: 'neon' } } })).status).toBe(400);
 
