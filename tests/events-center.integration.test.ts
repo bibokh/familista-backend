@@ -13,7 +13,8 @@
  *   · concurrency: eight clubs racing for three places get exactly three, the rest wait in order, and a withdrawal
  *     promotes the first of them;
  *   · results, leaderboard (another club's player minimised), certificates kept to their club;
- *   · notices in the inbox, the team's calendar entry, and the lifecycle worker.
+ *   · notices in the inbox, the team's calendar entry, and the lifecycle worker;
+ *   · the platform design: the Owner's alone, versioned, and drawn by every event that chose no look of its own.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on; CI requires it.
  */
 import path from 'path';
@@ -330,5 +331,51 @@ suite('Events Center on real PostgreSQL', () => {
     const up = (await as('adm1').get(`${EV}/upcoming?limit=10`)).body.data.rows as Row[];
     expect(up.every((e) => new Date(e.startsAt).getTime() > Date.now())).toBe(true);
     expect((await as('adm1').get(`${EV}/calendar?from=${encodeURIComponent(hours(0))}&to=${encodeURIComponent(hours(24 * 90))}`)).status).toBe(400);
+  });
+
+  it('the Owner\'s control room opens any event, a club\'s internal one included, through the same detail route', async () => {
+    const internal = await createPublished('adm2', { scope: 'CLUB', category: 'TRAINING_CHALLENGE', participation: 'TEAM', visibility: 'CLUB_INTERNAL', title: 'Lisbon internal', startsAt: hours(30), endsAt: hours(40) });
+    const d = await as('owner').get(`${EV}/${internal.id}`);
+    expect([d.status, d.body.data?.event?.title, d.body.data?.event?.canManage]).toEqual([200, 'Lisbon internal', true]);
+    expect((await as('owner').get(`${EV}/${internal.id}/leaderboard`)).status).toBe(200);
+    expect((await as('owner').get(`${EV}/manage/${internal.id}/participants`)).status).toBe(200);
+    // The reverse control: an administrator of another club still cannot find it.
+    expect((await as('adm1').get(`${EV}/${internal.id}`)).status).toBe(404);
+  });
+
+  it('the platform design: only the Owner changes it, a stale version is 409, events with no look of their own follow it', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { forgetDesign } = require('../src/events-center/design.service');
+    forgetDesign();
+    const built = (await as('adm1').get(`${EV}/design`)).body.data;
+    expect([built.version, built.defaultLayout]).toEqual([0, 'list']);
+    const builtTournament = built.categories.find((c: Row) => c.category === 'TOURNAMENT');
+    expect(builtTournament.source).toEqual({ accent: 'built-in', artwork: 'built-in' });
+
+    const follows = await createPublished('owner', platformEvent({ title: 'Design follower', accent: null, artwork: null }));
+    const own = await createPublished('owner', platformEvent({ title: 'Design own', accent: 'teal', artwork: 'sprint' }));
+    expect(follows.accent).toBe(builtTournament.accent);
+
+    const change = { version: 0, defaultLayout: 'grid', styles: { TOURNAMENT: { accent: 'rose', artwork: 'award' } } };
+    const before = await rejected();
+    const refused = await as('adm1').put(`${EV}/control/design`, change);
+    expect(refused.status).toBe(403);
+    expect(await rejected()).toBe(before + 1);
+    expect((await as('coach').put(`${EV}/control/design`, change)).status).toBe(403);
+    expect((await as('owner').put(`${EV}/control/design`, { ...change, styles: { TOURNAMENT: { accent: 'neon' } } })).status).toBe(400);
+
+    const saved = await as('owner').put(`${EV}/control/design`, change);
+    expect([saved.status, saved.body.data.version, saved.body.data.defaultLayout]).toEqual([200, 1, 'grid']);
+    expect(saved.body.data.categories.find((c: Row) => c.category === 'TOURNAMENT')).toMatchObject({ accent: 'rose', artwork: 'award', source: { accent: 'platform', artwork: 'platform' } });
+    // A second Owner session still holding version 0 cannot overwrite the change unseen.
+    expect((await as('owner').put(`${EV}/control/design`, { ...change, defaultLayout: 'list' })).status).toBe(409);
+    expect(await db.platformAuditLog.count({ where: { action: 'events.design.update', result: 'SUCCESS' } })).toBe(1);
+
+    // Every club now draws the follower in the platform's look; the organiser's own choice still wins.
+    const rows = (await as('adm2').get(`${EV}?tab=all&q=Design`)).body.data.rows as Row[];
+    expect(rows.find((r) => r.id === follows.id)).toMatchObject({ accent: 'rose', artwork: 'award' });
+    expect(rows.find((r) => r.id === own.id)).toMatchObject({ accent: 'teal', artwork: 'sprint' });
+    expect((await as('adm2').get(`${EV}/design`)).body.data.defaultLayout).toBe('grid');
+    forgetDesign();
   });
 });

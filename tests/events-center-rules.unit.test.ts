@@ -3,8 +3,8 @@
  * The database half (RLS, routes, concurrency) is tests/events-center.integration.test.ts.
  */
 import {
-  allowedActions, bandEligible, bandLabel, CATEGORIES, CATEGORY_DEFAULTS, countryKey, effectiveStatus, isExternal,
-  type LifecycleFields, participantKey, playerBand, registrationOpenAt, teamBand, visibleToClub, type VisibilityFields,
+  allowedActions, bandEligible, bandLabel, CATEGORIES, CATEGORY_DEFAULTS, cleanStyles, countryKey, effectiveStatus, isExternal,
+  type LifecycleFields, participantKey, playerBand, registrationOpenAt, resolveStyle, teamBand, visibleToClub, type VisibilityFields,
 } from '../src/events-center/rules';
 import { entrantName, minimisedName } from '../src/events-center/present';
 
@@ -112,5 +112,26 @@ describe('names and keys', () => {
     expect(participantKey('TEAM', 'x')).toBe('team:x');
     expect(participantKey('CLUB', 'x')).toBe('club:x');
     for (const c of CATEGORIES) expect(CATEGORY_DEFAULTS[c]).toEqual({ accent: expect.any(String), artwork: expect.any(String) });
+  });
+});
+
+describe('the look an event wears', () => {
+  it('the organiser\'s choice, else the platform design, else the built-in look — each half on its own', () => {
+    const builtIn = CATEGORY_DEFAULTS.TOURNAMENT;
+    expect(resolveStyle('TOURNAMENT', null, null, {})).toEqual({ accent: builtIn.accent, artwork: builtIn.artwork, follows: { accent: true, artwork: true } });
+    const styles = { TOURNAMENT: { accent: 'rose' as const } };
+    // The platform restyled only the colour: the artwork still comes from the built-in look.
+    expect(resolveStyle('TOURNAMENT', null, null, styles)).toMatchObject({ accent: 'rose', artwork: builtIn.artwork });
+    // An explicit choice wins over the platform design, and is reported as not following it.
+    expect(resolveStyle('TOURNAMENT', 'teal', 'sprint', styles)).toEqual({ accent: 'teal', artwork: 'sprint', follows: { accent: false, artwork: false } });
+    // A stored value the platform no longer knows is not drawn; the next layer answers.
+    expect(resolveStyle('TOURNAMENT', 'neon', 'unknown', styles)).toMatchObject({ accent: 'rose', artwork: builtIn.artwork, follows: { accent: true, artwork: true } });
+  });
+
+  it('a stored design keeps only known categories and values, and drops a category with nothing set', () => {
+    expect(cleanStyles(null)).toEqual({});
+    expect(cleanStyles([])).toEqual({});
+    expect(cleanStyles({ TOURNAMENT: { accent: 'rose', artwork: 'nope' }, NOT_A_KIND: { accent: 'rose' }, TRAINING_CHALLENGE: { accent: 7 } }))
+      .toEqual({ TOURNAMENT: { accent: 'rose' } });
   });
 });

@@ -25,11 +25,11 @@ export const CATEGORIES: readonly FamEventCategory[] = [
   'TRAINING_CAMP', 'COMMERCIAL_OFFER', 'REWARDS_CERTIFICATES', 'ADMINISTRATIVE_SOCIAL', 'CUSTOM',
 ];
 
-/** Design-system accents an event may wear (public/events/events.css, --ev-accent-*). */
+/** Design-system accents an event may wear (public/events/events.css, .ev-acc--*). */
 export const ACCENTS = ['amber', 'violet', 'green', 'blue', 'rose', 'teal', 'orange', 'slate'] as const;
 export type EventAccent = typeof ACCENTS[number];
 
-/** Banner artwork drawn by the Events design system (public/events/events-art.js). */
+/** Banner artwork drawn by the Events design system (public/events/events-kit.js, EMBLEM). */
 export const ARTWORKS = ['trophy', 'sprint', 'scout', 'ai', 'friendly', 'camp', 'offer', 'award', 'social', 'custom'] as const;
 export type EventArtwork = typeof ARTWORKS[number];
 
@@ -46,6 +46,47 @@ export const CATEGORY_DEFAULTS: Readonly<Record<FamEventCategory, { accent: Even
   ADMINISTRATIVE_SOCIAL: { accent: 'slate',  artwork: 'social' },
   CUSTOM:                { accent: 'amber',  artwork: 'custom' },
 });
+
+/** The layouts a club's Events page can open on: cinematic banners in a list, or a grid of cards. */
+export const LAYOUTS = ['list', 'grid'] as const;
+export type EventLayout = typeof LAYOUTS[number];
+
+/** The platform's event design as the services use it: a look per category, where the Owner set one. */
+export type CategoryStyles = Partial<Record<FamEventCategory, { accent?: EventAccent; artwork?: EventArtwork }>>;
+
+/**
+ * The look an event wears: its organiser's choice, else the platform's design for its category, else the category's
+ * built-in look. Each half (accent, artwork) is resolved on its own, so an Owner may restyle only the colour.
+ */
+export function resolveStyle(
+  category: FamEventCategory, accent: string | null | undefined, artwork: string | null | undefined, styles: CategoryStyles,
+): { accent: EventAccent; artwork: EventArtwork; follows: { accent: boolean; artwork: boolean } } {
+  const own = (list: readonly string[], v: string | null | undefined) => (v && list.indexOf(v) >= 0 ? v : null);
+  const platform = styles[category] || {};
+  const d = CATEGORY_DEFAULTS[category] || CATEGORY_DEFAULTS.CUSTOM;
+  const a = own(ACCENTS, accent), w = own(ARTWORKS, artwork);
+  return {
+    accent: (a || own(ACCENTS, platform.accent) || d.accent) as EventAccent,
+    artwork: (w || own(ARTWORKS, platform.artwork) || d.artwork) as EventArtwork,
+    follows: { accent: !a, artwork: !w },
+  };
+}
+
+/** Keep only what a stored design may hold: known categories, known accents and artworks. Anything else is dropped. */
+export function cleanStyles(v: unknown): CategoryStyles {
+  const out: CategoryStyles = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const c of CATEGORIES) {
+    const s = (v as Record<string, unknown>)[c];
+    if (!s || typeof s !== 'object') continue;
+    const accent = (s as { accent?: unknown }).accent, artwork = (s as { artwork?: unknown }).artwork;
+    const e: { accent?: EventAccent; artwork?: EventArtwork } = {};
+    if (typeof accent === 'string' && (ACCENTS as readonly string[]).includes(accent)) e.accent = accent as EventAccent;
+    if (typeof artwork === 'string' && (ARTWORKS as readonly string[]).includes(artwork)) e.artwork = artwork as EventArtwork;
+    if (e.accent || e.artwork) out[c] = e;
+  }
+  return out;
+}
 
 /** The age bands the platform plays in: U8 … U23. */
 export const AGE_BAND_MIN = 8;

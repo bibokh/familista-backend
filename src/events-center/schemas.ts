@@ -6,7 +6,7 @@
 // are the server's to set, and the services set them.
 
 import { z } from 'zod';
-import { ACCENTS, ARTWORKS, CATEGORIES, countryKey } from './rules';
+import { ACCENTS, ARTWORKS, CATEGORIES, countryKey, LAYOUTS } from './rules';
 
 const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, 'not an identifier');
 const when = z.coerce.date().refine((d) => !Number.isNaN(d.getTime()), 'not a date');
@@ -49,8 +49,9 @@ const fields = {
   ageMax: band.nullish(),
   ...targets,
   rewards: z.array(z.object({ label: text(80).min(1), detail: optText(160) })).max(10).nullish(),
-  accent: z.enum(ACCENTS).optional(),
-  artwork: z.enum(ARTWORKS).optional(),
+  // null: follow the platform's event design (Design System Control) for the category.
+  accent: z.enum(ACCENTS).nullish(),
+  artwork: z.enum(ARTWORKS).nullish(),
   reminderHours: z.number().int().min(1).max(336).nullish(),
   notifyOnPublish: z.boolean().optional(),
   competitionId: id.nullish(),
@@ -160,3 +161,15 @@ export const manageListSchema = z.object({
 });
 
 export const optionsQuerySchema = z.object({ q: text(80).optional() });
+
+/** The Owner's change to the platform's event design: the whole design, and the version it was read at. */
+export const designSchema = z.object({
+  version: z.number().int().min(0),
+  defaultLayout: z.enum(LAYOUTS),
+  // A category the design does not name keeps its built-in look (zod 4: a partial record, not an exhaustive one).
+  styles: z.partialRecord(z.enum(CATEGORIES as unknown as [string, ...string[]]), z.object({
+    accent: z.enum(ACCENTS).nullish(),
+    artwork: z.enum(ARTWORKS).nullish(),
+  }).strict()).default({}),
+}).strict();
+export type DesignInput = z.infer<typeof designSchema>;

@@ -16,6 +16,8 @@ import { assertPlatformOwner } from '../platform/system.service';
 import { auditWrite, type EventActor, notify, refuse } from './support';
 import { ORGANISER_SELECT, presentEvent } from './present';
 import { announce } from './manage.service';
+import { currentDesign } from './design.service';
+import { resolveStyle } from './rules';
 
 async function ownerRead(actor: EventActor): Promise<void> {
   await assertPlatformOwner({ userId: actor.userId, role: actor.role ?? null, isPlatformOwner: actor.isPlatformOwner });
@@ -27,6 +29,7 @@ async function ownerWrite(actor: EventActor, action: string, id: string | null):
 
 export async function overview(actor: EventActor) {
   await ownerRead(actor);
+  const { styles } = await currentDesign();
   const now = new Date();
   const week = new Date(now.getTime() + 7 * 86_400_000);
   const [byStatus, byScope, byCategory, regs, pending, nextWeek, clubsTaking, top, awards] = await Promise.all([
@@ -53,13 +56,14 @@ export async function overview(actor: EventActor) {
     startingThisWeek: nextWeek,
     byCategory: byCategory.map((c) => ({ category: c.category, events: c._count._all, registered: c._sum.registeredCount ?? 0, waitlisted: c._sum.waitlistCount ?? 0 }))
       .sort((a, b) => b.events - a.events),
-    mostEntered: top.map((t) => ({ ...t, startsAt: t.startsAt.toISOString() })),
+    mostEntered: top.map((t) => ({ ...t, accent: resolveStyle(t.category, t.accent, null, styles).accent, startsAt: t.startsAt.toISOString() })),
     serverNow: now.toISOString(),
   };
 }
 
 export async function listAll(actor: EventActor, q: { status?: string; scope?: string; category?: string; publication?: string; q?: string; page: number; pageSize: number }) {
   await ownerRead(actor);
+  const { styles } = await currentDesign();
   const where: Prisma.FamEventWhereInput = {};
   if (q.status) where.status = q.status as FamEventStatus;
   if (q.scope) where.scope = q.scope as Prisma.FamEventWhereInput['scope'];
@@ -71,21 +75,23 @@ export async function listAll(actor: EventActor, q: { status?: string; scope?: s
     prisma.famEvent.count({ where }),
     prisma.famEvent.findMany({ where, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { ownerClub: { select: ORGANISER_SELECT } } }),
   ]);
-  return { total, page: q.page, pageSize: q.pageSize, rows: rows.map((r) => presentEvent(r, { now, manager: true, viewerClubId: null })) };
+  return { total, page: q.page, pageSize: q.pageSize, rows: rows.map((r) => presentEvent(r, { now, styles, manager: true, viewerClubId: null })) };
 }
 
 export async function approvals(actor: EventActor) {
   await ownerRead(actor);
+  const { styles } = await currentDesign();
   const now = new Date();
   const rows = await prisma.famEvent.findMany({
     where: { publication: 'PENDING' }, orderBy: [{ updatedAt: 'asc' }], take: 100,
     include: { ownerClub: { select: ORGANISER_SELECT } },
   });
-  return { rows: rows.map((r) => presentEvent(r, { now, manager: true, viewerClubId: null })) };
+  return { rows: rows.map((r) => presentEvent(r, { now, styles, manager: true, viewerClubId: null })) };
 }
 
 /** Approve or refuse a club event's publication outside its club. */
 export async function decidePublication(actor: EventActor, id: string, decision: 'APPROVED' | 'REJECTED', note: string | null) {
+  const { styles } = await currentDesign();
   await ownerWrite(actor, 'publication-decision', id);
   const ev = await prisma.famEvent.findUnique({ where: { id } });
   if (!ev) throw new NotFoundError('Event');
@@ -110,7 +116,7 @@ export async function decidePublication(actor: EventActor, id: string, decision:
     setImmediate(() => { announce(id).catch(() => undefined); });
   }
   const fresh = await prisma.famEvent.findUniqueOrThrow({ where: { id }, include: { ownerClub: { select: ORGANISER_SELECT } } });
-  return presentEvent(fresh, { now: new Date(), manager: true, viewerClubId: null });
+  return presentEvent(fresh, { now: new Date(), styles, manager: true, viewerClubId: null });
 }
 
 /** What the Owner may target: clubs by name, the countries clubs are in, and one club's teams. */

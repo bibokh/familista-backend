@@ -8,7 +8,7 @@
 
 import type { FamEvent } from '@prisma/client';
 import {
-  allowedActions, bandLabel, CATEGORY_DEFAULTS, effectiveStatus, registrationOpenAt, registrationWindow,
+  allowedActions, bandLabel, type CategoryStyles, effectiveStatus, registrationOpenAt, registrationWindow, resolveStyle,
 } from './rules';
 
 export const ORGANISER_SELECT = { id: true, name: true, shortName: true, crestUrl: true, emblem: true, country: true } as const;
@@ -19,6 +19,8 @@ export interface PresentOptions {
   now: Date;
   manager: boolean;
   viewerClubId: string | null;
+  /** The platform's event design (design.service currentDesign().styles): the look of an event that chose none. */
+  styles: CategoryStyles;
 }
 
 function iso(d: Date | null | undefined): string | null {
@@ -34,7 +36,7 @@ function rewardsOf(v: unknown): Array<{ label: string; detail: string | null }> 
 
 export function presentEvent(e: EventRow, o: PresentOptions) {
   const w = registrationWindow(e);
-  const defaults = CATEGORY_DEFAULTS[e.category];
+  const look = resolveStyle(e.category, e.accent, e.artwork, o.styles);
   const spotsLeft = e.capacity == null ? null : Math.max(0, e.capacity - e.registeredCount);
   const base = {
     id: e.id,
@@ -63,8 +65,8 @@ export function presentEvent(e: EventRow, o: PresentOptions) {
     ageMax: e.ageMax,
     ageLabel: bandLabel(e.ageMin, e.ageMax),
     rewards: rewardsOf(e.rewards),
-    accent: e.accent || defaults.accent,
-    artwork: e.artwork || defaults.artwork,
+    accent: look.accent,
+    artwork: look.artwork,
     competitionId: e.competitionId,
     cancelReason: e.status === 'CANCELLED' ? e.cancelReason : null,
     organiser: e.scope === 'PLATFORM'

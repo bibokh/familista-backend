@@ -7,9 +7,10 @@ import * as catalogue from '../events-center/catalogue.service';
 import * as entries from '../events-center/entries.service';
 import * as manage from '../events-center/manage.service';
 import * as control from '../events-center/control.service';
+import * as design from '../events-center/design.service';
 import type { EventActor } from '../events-center/support';
 import {
-  awardsSchema, createEventSchema, listQuerySchema, manageListSchema, optionalReasonSchema, optionsQuerySchema,
+  awardsSchema, createEventSchema, designSchema, listQuerySchema, manageListSchema, optionalReasonSchema, optionsQuerySchema,
   pageQuerySchema, publicationDecisionSchema, publicationRequestSchema, publishSchema, rangeQuerySchema, reasonSchema,
   registerSchema, resultsSchema, updateEventSchema,
 } from '../events-center/schemas';
@@ -75,3 +76,8 @@ export const controlApprovals = h((_req, a) => control.approvals(a));
 export const controlDecide = h((req, a) => { const b = publicationDecisionSchema.parse(req.body ?? {}); return control.decidePublication(a, id(req), b.decision, b.note); });
 export const controlTargets = h((req, a) => control.targets(a, z.string().trim().max(80).optional().parse(req.query.q)));
 export const controlTeams = h((req, a) => control.teamsOf(a, z.string().max(3500).optional().parse(req.query.clubIds)?.split(',').map((s) => idParam.parse(s)) ?? []));
+
+// ── The platform's event design (Design System Control) ─────────────────────
+// Read by any signed-in reader (it holds no club or personal data); changed by the Platform Owner alone.
+export const designRead = h(() => design.readDesign());
+export const designUpdate = h((req, a) => design.updateDesign(a, designSchema.parse(req.body)));

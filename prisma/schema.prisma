@@ -11900,6 +11900,19 @@ enum FamEventAwardKind {
   REWARD
 }
 
+/// The Events Center's platform-wide design, set by the Platform Owner in Design System Control: one row (id = 1).
+/// `styles` is { [FamEventCategory]: { accent?, artwork? } } — the look a category's events wear when their organiser
+/// chose none; a category it does not name keeps its built-in look. Holds no club or personal data.
+model FamEventDesign {
+  id            Int      @id @default(1)
+  defaultLayout String   @default("list") @db.VarChar(8)
+  styles        Json     @default("{}")
+  version       Int      @default(1)
+  updatedById   String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
 model FamEvent {
   id                   String                @id @default(uuid())
   scope                FamEventScope
@@ -11940,8 +11953,9 @@ model FamEvent {
   targetTeamIds        String[]              @default([])
   /// [{ label, detail? }] — what the event awards, as the organiser wrote it.
   rewards              Json?
-  /// Design-system accent and artwork keys (public/events/events-tokens.js).
-  accent               String                @default("amber") @db.VarChar(16)
+  /// Design-system accent and artwork keys (public/events/events.css, events-kit.js). Null follows the platform's
+  /// event design (FamEventDesign), then the category's built-in look (src/events-center/rules.ts).
+  accent               String?               @db.VarChar(16)
   artwork              String?               @db.VarChar(32)
   reminderHours        Int?                  @default(24)
   notifyOnPublish      Boolean               @default(true)

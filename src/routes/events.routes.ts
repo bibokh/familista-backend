@@ -9,7 +9,9 @@
 //   the organiser                     /manage — a club administrator for the
 //                                     club's own events, the Platform Owner for
 //                                     platform events and any other;
-//   the Platform Owner                /control — the Global Events Control Center.
+//   the Platform Owner                /control — the Global Events Control Center, and
+//                                     /control/design — the platform's event design (Design System Control);
+//   any signed-in reader              /design — that design, to draw with.
 //
 // `requireMembership()` is the door for the club routes (platform authority
 // passes it); the services decide everything finer. Writes go through the
@@ -30,6 +32,8 @@ router.get('/control/approvals', ctrl.controlApprovals);
 router.post('/control/events/:id/publication', ctrl.controlDecide);
 router.get('/control/targets', ctrl.controlTargets);
 router.get('/control/teams', ctrl.controlTeams);
+// The platform's event design: Design System Control writes it (assertPlatformOwner in the service; refusals audited).
+router.put('/control/design', ctrl.designUpdate);
 
 // ── Organising ──
 router.get('/manage', requireMembership(), ctrl.manageList);
@@ -45,6 +49,9 @@ router.get('/manage/:id/participants', ctrl.participants);
 router.put('/manage/:id/results', ctrl.results);
 router.post('/manage/:id/awards', ctrl.issueAwards);
 router.post('/manage/:id/entries/:regId/decline', ctrl.declineEntry);
+
+// ── The platform's event design, read by every page that draws events (before /:id, which it would match) ──
+router.get('/design', ctrl.designRead);
 
 // ── The club's catalogue and entries ──
 router.get('/', requireMembership(), ctrl.list);

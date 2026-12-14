@@ -15,7 +15,8 @@ import type { FamEventCategory, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { runAsSystem } from '../security/db-context';
-import { type ClubLens, isExternal, visibleToClub } from './rules';
+import { type ClubLens, isExternal, resolveStyle, visibleToClub } from './rules';
+import { currentDesign } from './design.service';
 import { authorityOf, canManage, type EventActor, lensOf, requireClub } from './support';
 import { entrantName, ORGANISER_SELECT, presentEvent } from './present';
 import type { ListQuery } from './schemas';
@@ -68,6 +69,7 @@ async function managerFlags(actor: EventActor, rows: Array<{ scope: 'PLATFORM' |
 
 /** One page of the catalogue, and the size of every tab for the chips (page one only). */
 export async function listEvents(actor: EventActor, q: ListQuery) {
+  const { styles } = await currentDesign();
   const clubId = await requireClub(actor);
   const now = new Date();
   const lens = await lensOf(clubId);
@@ -90,13 +92,14 @@ export async function listEvents(actor: EventActor, q: ListQuery) {
   }
   const flags = await managerFlags(actor, rows);
   return {
-    rows: rows.map((r, i) => presentEvent(r, { now, manager: flags[i], viewerClubId: clubId })),
+    rows: rows.map((r, i) => presentEvent(r, { now, styles, manager: flags[i], viewerClubId: clubId })),
     total, page: q.page, pageSize: q.pageSize, counts, serverNow: now.toISOString(),
   };
 }
 
 /** The events overlapping a range, for the calendar: only what a day cell needs. */
 export async function calendar(actor: EventActor, from: Date, to: Date) {
+  const { styles } = await currentDesign();
   const clubId = await requireClub(actor);
   const now = new Date();
   const lens = await lensOf(clubId);
@@ -107,12 +110,13 @@ export async function calendar(actor: EventActor, from: Date, to: Date) {
   });
   return {
     from: from.toISOString(), to: to.toISOString(), serverNow: now.toISOString(),
-    events: rows.map((r) => ({ id: r.id, title: r.title, category: r.category, accent: r.accent, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), status: r.status === 'CANCELLED' ? 'CANCELLED' : null })),
+    events: rows.map((r) => ({ id: r.id, title: r.title, category: r.category, accent: resolveStyle(r.category, r.accent, null, styles).accent, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), status: r.status === 'CANCELLED' ? 'CANCELLED' : null })),
   };
 }
 
 /** The next events this club may see, soonest first. */
 export async function upcoming(actor: EventActor, limit: number) {
+  const { styles } = await currentDesign();
   const clubId = await requireClub(actor);
   const now = new Date();
   const lens = await lensOf(clubId);
@@ -121,7 +125,7 @@ export async function upcoming(actor: EventActor, limit: number) {
     orderBy: [{ startsAt: 'asc' }, { id: 'asc' }], take: Math.max(1, Math.min(10, limit)),
     include: { ownerClub: { select: ORGANISER_SELECT } },
   });
-  return { rows: rows.map((r) => presentEvent(r, { now, manager: false, viewerClubId: clubId })), serverNow: now.toISOString() };
+  return { rows: rows.map((r) => presentEvent(r, { now, styles, manager: false, viewerClubId: clubId })), serverNow: now.toISOString() };
 }
 
 /** Load one event the caller may see (or organise). A refusal is "no such event". */
@@ -137,6 +141,7 @@ export async function loadVisible(actor: EventActor, id: string) {
 
 /** One event, with this club's own entries in it. */
 export async function eventDetail(actor: EventActor, id: string) {
+  const { styles } = await currentDesign();
   const { ev, manager, clubId, now } = await loadVisible(actor, id);
   const a = await authorityOf(actor);
   const entries = a.staff
@@ -152,7 +157,7 @@ export async function eventDetail(actor: EventActor, id: string) {
     })
     : [];
   return {
-    event: presentEvent(ev, { now, manager, viewerClubId: clubId }),
+    event: presentEvent(ev, { now, styles, manager, viewerClubId: clubId }),
     entries: entries.map((r) => ({
       id: r.id, status: r.status, participantType: r.participantType,
       name: r.participantType === 'CLUB' ? null : entrantName(r),
@@ -207,6 +212,7 @@ function requireStaff(a: { staff: boolean }) {
 
 /** This club's participation history: every entry, its event, its result and its awards. */
 export async function history(actor: EventActor, page: number, pageSize: number) {
+  const { styles } = await currentDesign();
   const clubId = await requireClub(actor);
   requireStaff(await authorityOf(actor));
   const where = { clubId };
@@ -230,7 +236,7 @@ export async function history(actor: EventActor, page: number, pageSize: number)
     rows: rows.map((r) => ({
       id: r.id, status: r.status, participantType: r.participantType,
       name: r.participantType === 'CLUB' ? null : entrantName(r),
-      event: { id: r.event.id, title: r.event.title, category: r.event.category, startsAt: r.event.startsAt.toISOString(), endsAt: r.event.endsAt.toISOString(), accent: r.event.accent },
+      event: { id: r.event.id, title: r.event.title, category: r.event.category, startsAt: r.event.startsAt.toISOString(), endsAt: r.event.endsAt.toISOString(), accent: resolveStyle(r.event.category, r.event.accent, null, styles).accent },
       result: r.result, awards: r._count.awards, createdAt: r.createdAt.toISOString(),
     })),
   };
@@ -238,6 +244,7 @@ export async function history(actor: EventActor, page: number, pageSize: number)
 
 /** This club's certificates and rewards. */
 export async function awards(actor: EventActor, page: number, pageSize: number) {
+  const { styles } = await currentDesign();
   const clubId = await requireClub(actor);
   requireStaff(await authorityOf(actor));
   const where = { clubId, revokedAt: null };
@@ -256,7 +263,7 @@ export async function awards(actor: EventActor, page: number, pageSize: number) 
     rows: rows.map((w) => ({
       id: w.id, kind: w.kind, title: w.title, detail: w.detail, serial: w.serial, issuedAt: w.issuedAt.toISOString(),
       recipient: entrantName(w.registration),
-      event: { id: w.event.id, title: w.event.title, category: w.event.category, startsAt: w.event.startsAt.toISOString(), endsAt: w.event.endsAt.toISOString(), accent: w.event.accent },
+      event: { id: w.event.id, title: w.event.title, category: w.event.category, startsAt: w.event.startsAt.toISOString(), endsAt: w.event.endsAt.toISOString(), accent: resolveStyle(w.event.category, w.event.accent, null, styles).accent },
     })),
   };
 }

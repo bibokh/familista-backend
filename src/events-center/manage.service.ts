@@ -18,7 +18,8 @@ import { Prisma, type FamEvent } from '@prisma/client';
 import { prisma } from '../config/database';
 import { runAsSystem } from '../security/db-context';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
-import { allowedActions, CATEGORY_DEFAULTS, effectiveStatus, isExternal } from './rules';
+import { allowedActions, effectiveStatus, isExternal } from './rules';
+import { currentDesign } from './design.service';
 import {
   asOrganiser, auditWrite, authorityOf, canManage, clubLeadsOf, emit, entrantsOf, type EventActor, notify, refuse,
 } from './support';
@@ -37,8 +38,9 @@ async function loadManaged(actor: EventActor, id: string, action: string): Promi
 }
 
 async function present(actor: EventActor, id: string) {
+  const { styles } = await currentDesign();
   const ev = await prisma.famEvent.findUniqueOrThrow({ where: { id }, include: { ownerClub: { select: ORGANISER_SELECT } } });
-  return presentEvent(ev, { now: new Date(), manager: true, viewerClubId: actor.clubId });
+  return presentEvent(ev, { now: new Date(), styles, manager: true, viewerClubId: actor.clubId });
 }
 
 /** Targets must name things that exist; a typo is refused, not stored. */
@@ -61,6 +63,7 @@ function rewardsJson(r: CreateEventInput['rewards']): Prisma.InputJsonValue | ty
 
 /** The club's own events, every state, for its administrators. */
 export async function listOwn(actor: EventActor, q: { status?: string; category?: string; q?: string; page: number; pageSize: number }) {
+  const { styles } = await currentDesign();
   const a = await authorityOf(actor);
   if (!actor.clubId || !a.clubAdmin) throw new ForbiddenError('Organising the club\'s events is for its administrators');
   const where: Prisma.FamEventWhereInput = { ownerClubId: actor.clubId };
@@ -72,7 +75,7 @@ export async function listOwn(actor: EventActor, q: { status?: string; category?
     prisma.famEvent.count({ where }),
     prisma.famEvent.findMany({ where, orderBy: [{ updatedAt: 'desc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { ownerClub: { select: ORGANISER_SELECT } } }),
   ]);
-  return { total, page: q.page, pageSize: q.pageSize, rows: rows.map((r) => presentEvent(r, { now, manager: true, viewerClubId: actor.clubId })) };
+  return { total, page: q.page, pageSize: q.pageSize, rows: rows.map((r) => presentEvent(r, { now, styles, manager: true, viewerClubId: actor.clubId })) };
 }
 
 export async function getManaged(actor: EventActor, id: string) {
@@ -95,7 +98,6 @@ export async function createEvent(actor: EventActor, input: CreateEventInput) {
   if (visibility === 'TARGETED' && !hasTargets(input)) throw new BadRequestError('Name at least one club, country or team to target');
   await checkTargets(input);
   if (input.competitionId && !(await prisma.competition.count({ where: { id: input.competitionId } }))) throw new BadRequestError('That competition does not exist');
-  const d = CATEGORY_DEFAULTS[input.category as FamEvent['category']];
   const ev = await prisma.famEvent.create({
     data: {
       scope: input.scope,
@@ -111,7 +113,8 @@ export async function createEvent(actor: EventActor, input: CreateEventInput) {
       ageMin: input.ageMin ?? null, ageMax: input.ageMax ?? null,
       targetClubIds: input.targetClubIds ?? [], targetCountries: input.targetCountries ?? [], targetTeamIds: input.targetTeamIds ?? [],
       rewards: rewardsJson(input.rewards),
-      accent: input.accent ?? d.accent, artwork: input.artwork ?? d.artwork,
+      // Null follows the platform's event design for the category (design.service), so the Owner restyles it later.
+      accent: input.accent ?? null, artwork: input.artwork ?? null,
       reminderHours: input.reminderHours === undefined ? 24 : input.reminderHours,
       notifyOnPublish: input.notifyOnPublish ?? true,
       competitionId: input.competitionId ?? null,

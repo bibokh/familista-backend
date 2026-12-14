@@ -48,6 +48,8 @@ export const RESOURCE_CLASSIFICATION: Readonly<Record<string, DataClassification
   'competition.results': 'PUBLIC',
   'events.catalogue': 'PUBLIC',
   'events.standings': 'PUBLIC',
+  // The platform's event design (banner artwork, accents, layout): no club or personal data.
+  'events.design': 'PUBLIC',
   'player.public-profile': 'PUBLIC',
   'staff.published-profile': 'PUBLIC',
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T11:52:43.563Z",
+  "generatedAt": "2026-12-14T18:59:05.270Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 66,
-    "handlers": 1020,
+    "handlers": 1022,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -696,7 +696,7 @@
       {
         "path": "/events",
         "module": "events.routes",
-        "handlers": 29,
+        "handlers": 31,
         "public": 0,
         "routerWideAuth": true
       },
@@ -1002,13 +1002,13 @@
       }
     },
     "authorization": {
-      "handlers": 1020,
+      "handlers": 1022,
       "byKind": {
         "public": 35,
-        "member": 365,
+        "member": 366,
         "scoped": 71,
         "roles": 292,
-        "platform-owner": 195,
+        "platform-owner": 196,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1110,8 +1110,8 @@
           "roles": 5
         },
         "events.routes": {
-          "platform-owner": 5,
-          "member": 13,
+          "platform-owner": 6,
+          "member": 14,
           "scoped": 11
         },
         "fabric.routes": {
@@ -1423,6 +1423,7 @@
         "GET /events/control/overview": "platform-owner",
         "GET /events/control/targets": "platform-owner",
         "GET /events/control/teams": "platform-owner",
+        "GET /events/design": "member",
         "GET /events/history": "scoped:requireMembership",
         "GET /events/manage": "scoped:requireMembership",
         "GET /events/manage/:id": "member",
@@ -2267,6 +2268,7 @@
         "PUT /creator/brand-kit/colours": "creator",
         "PUT /creator/collections/:collectionId": "creator",
         "PUT /creator/rosters/:rosterId": "creator",
+        "PUT /events/control/design": "platform-owner",
         "PUT /events/manage/:id/results": "member",
         "PUT /matches/:id": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "PUT /matches/:id/lineups": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,ANALYST",
@@ -2706,7 +2708,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1020 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 195 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1022 handler(s) classified: 35 public, 366 member, 71 scoped, 292 roles, 196 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

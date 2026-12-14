@@ -1621,6 +1621,7 @@
       "POST /live-video/playback"
     ],
     "events.routes": [
+      "GET /events/design",
       "GET /events/manage/:id",
       "GET /events/manage/:id/participants",
       "PATCH /events/manage/:id",
