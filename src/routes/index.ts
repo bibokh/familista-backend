@@ -86,6 +86,8 @@ import clubRoutes from './club.routes';
 import homeRoutes from './home.routes';
 // Familista League — the competition between clubs on the platform (read-only).
 import familistaLeagueRoutes from './familista-league.routes';
+// Events Center — tournaments, challenges, talent days, camps, offers, rewards (club and platform events).
+import eventsRoutes from './events.routes';
 import matchCenterRoutes from './match-center.routes';
 import realtimeRoutes from './realtime.routes';
 import aiDataPolicyRoutes from './ai-data-policy.routes';
@@ -191,6 +193,7 @@ router.use('/tactical-ai',         tacticalAIRoutes);
 router.use('/clubs',               clubRoutes);
 router.use('/home',                homeRoutes);
 router.use('/familista-league',    familistaLeagueRoutes);
+router.use('/events',              eventsRoutes);
 router.use('/match-center',        matchCenterRoutes);
 
 // Health check

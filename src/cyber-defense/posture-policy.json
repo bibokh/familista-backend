@@ -1032,6 +1032,37 @@
         "POST /system/people-access/platform-admins/:adminId/reactivate",
         "POST /system/people-access/platform-admins/:adminId/revoke"
       ]
+    },
+    "events.routes :id": {
+      "basis": "service-scoped",
+      "reason": "Every event id is read under the caller's RLS context: FamEvent admits the caller's own club's events and published events that target it, nothing else, so another club's internal event is not found. Management then requires canManage (the Platform Owner for platform events, a club administrator of the organising club for club events); /control requires assertPlatformOwner. Refused writes are audited.",
+      "routes": [
+        "GET /events/:id",
+        "GET /events/:id/leaderboard",
+        "GET /events/:id/options",
+        "GET /events/manage/:id",
+        "GET /events/manage/:id/participants",
+        "PATCH /events/manage/:id",
+        "POST /events/:id/registrations",
+        "POST /events/:id/registrations/:regId/withdraw",
+        "POST /events/control/events/:id/publication",
+        "POST /events/manage/:id/archive",
+        "POST /events/manage/:id/awards",
+        "POST /events/manage/:id/cancel",
+        "POST /events/manage/:id/complete",
+        "POST /events/manage/:id/entries/:regId/decline",
+        "POST /events/manage/:id/publication-request",
+        "POST /events/manage/:id/publish",
+        "PUT /events/manage/:id/results"
+      ]
+    },
+    "events.routes :regId": {
+      "basis": "service-scoped",
+      "reason": "A registration is read with its event id and the caller's club: withdrawal accepts only the caller's own club's entry (and a team only by its coach or a club administrator); declining requires the organiser's authority over the event the registration belongs to.",
+      "routes": [
+        "POST /events/:id/registrations/:regId/withdraw",
+        "POST /events/manage/:id/entries/:regId/decline"
+      ]
     }
   },
   "ownerRooms": {
@@ -1588,6 +1619,21 @@
     ],
     "live-video.routes": [
       "POST /live-video/playback"
+    ],
+    "events.routes": [
+      "GET /events/manage/:id",
+      "GET /events/manage/:id/participants",
+      "PATCH /events/manage/:id",
+      "POST /events/control/events/:id/publication",
+      "POST /events/manage",
+      "POST /events/manage/:id/archive",
+      "POST /events/manage/:id/awards",
+      "POST /events/manage/:id/cancel",
+      "POST /events/manage/:id/complete",
+      "POST /events/manage/:id/entries/:regId/decline",
+      "POST /events/manage/:id/publication-request",
+      "POST /events/manage/:id/publish",
+      "PUT /events/manage/:id/results"
     ]
   },
   "rlsPilotTables": [
@@ -1626,7 +1672,11 @@
     "CommercialSubscription",
     "CommercialInvoice",
     "PaymentEvent",
-    "DesignWorkspaceSetting"
+    "DesignWorkspaceSetting",
+    "FamEvent",
+    "FamEventRegistration",
+    "FamEventResult",
+    "FamEventAward"
   ],
   "rlsSystemPaths": {
     "platform-owner": "A platform owner acts across clubs by role (authenticate); the owner rooms are pinned separately (owner-rooms-pinned).",
@@ -1638,6 +1688,11 @@
     "creator-session": "Refreshing, ending and checking a creator session reads CreatorAccount and CreatorSession by the presented token or the token\u2019s subject, never a club\u2019s row or another creator\u2019s Design Studio row.",
     "creator-account": "A creator\u2019s own account changes (profile, password, email links) on CreatorAccount, CreatorSession and CreatorEmailToken, by the signed-in creator\u2019s id or a one-time link\u2019s hash.",
     "payment-events": "A payment provider\u2019s verified report settles one invoice (P6): it reads that invoice and writes its PaymentEvent, the invoice\u2019s status and its subscription\u2019s period, and nothing else. No provider is configured, so nothing calls it in production.",
-    "public-offer": "The Creator Studio\u2019s sign-in page (P8): reads the plans offered to creators (names, features, limits, prices the Owner configured) and counts verified suppliers, to say whether quotations are available. It reads no account, club, request or person, and writes nothing."
+    "public-offer": "The Creator Studio\u2019s sign-in page (P8): reads the plans offered to creators (names, features, limits, prices the Owner configured) and counts verified suppliers, to say whether quotations are available. It reads no account, club, request or person, and writes nothing.",
+    "events-registration": "Entering or leaving an event counts its places across every club (no club may read another's entries), under the event's advisory lock; it runs only after the club, team, player and eligibility checks passed in the club's own context, and writes only that entry, the event's counters, the waitlist promotion and the entering clubs' calendar rows.",
+    "events-organizer": "An event's organiser (the Owner, or a club administrator of the organising club whose event the Owner approved for other clubs) reads and decides the entries, results and awards of that one event, after canManage said yes; another club's player is shown as a first name and initial.",
+    "events-standings": "A published event's leaderboard reads the recorded results of that one event across the clubs taking part, projected to club and team names and scores; another club's player is never named in full.",
+    "events-announce": "Publication, cancellation, reminder and result notices: reads the active memberships of the administrators and team coaches of the clubs an event reaches, and the people who made its entries, to write inbox rows. It writes no club row.",
+    "events-lifecycle": "The events lifecycle worker stores the clock's state transitions of published events and claims each event's publication notice and reminder once; it belongs to no club."
   }
 }

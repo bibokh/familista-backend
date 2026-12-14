@@ -1,0 +1,334 @@
+/**
+ * Events Center — on real PostgreSQL, through the real application, with row-level security on.
+ *
+ * A freshly migrated database owned by a role that is neither a superuser nor exempt from RLS. Pinned, each refusal
+ * beside the admission it mirrors:
+ *   · visibility: a draft and a scheduled publication reach nobody; a platform event reaches the clubs it targets
+ *     (by club, country or team) and a public one every club; a club's internal event never leaves the club — through
+ *     the routes and in the database itself;
+ *   · authority: only the Owner organises platform events and decides publication; only a club administrator
+ *     organises the club's events; a team coach enters only their team; every refused write is audited;
+ *   · lifecycle: publish, schedule, the clock's states, complete, cancel, archive; a stale edit is 409;
+ *   · eligibility: age bands, target teams, per-club limits, duplicates;
+ *   · concurrency: eight clubs racing for three places get exactly three, the rest wait in order, and a withdrawal
+ *     promotes the first of them;
+ *   · results, leaderboard (another club's player minimised), certificates kept to their club;
+ *   · notices in the inbox, the team's calendar entry, and the lifecycle worker.
+ * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on; CI requires it.
+ */
+import path from 'path';
+import { randomBytes } from 'crypto';
+import { spawnSync } from 'child_process';
+import request from 'supertest';
+import type { Application } from 'express';
+import { PrismaClient } from '@prisma/client';
+
+const ADMIN_URL = process.env.PRODUCT_DESIGN_DB_DATABASE_URL ?? '';
+if (!ADMIN_URL && process.env.PRODUCT_DESIGN_DB_REQUIRED === '1') throw new Error('PRODUCT_DESIGN_DB_DATABASE_URL is required');
+const suite = ADMIN_URL ? describe : describe.skip;
+
+const tag = randomBytes(4).toString('hex');
+const ROLE = `fam_ev_${tag}`, PASSWORD = `pw_${randomBytes(12).toString('hex')}`, DB = `fam_ev_${tag}`;
+const ROOT = path.join(__dirname, '..');
+const EV = '/api/v1/events';
+type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+function urlFor(database: string, user?: string, password?: string): string {
+  const u = new URL(ADMIN_URL || 'postgresql://placeholder@localhost:5432/postgres');
+  u.pathname = `/${database}`;
+  if (user) { u.username = user; u.password = password ?? ''; }
+  return u.toString();
+}
+
+const C1 = `ev-c1-${tag}`, C2 = `ev-c2-${tag}`, C3 = `ev-c3-${tag}`;
+const RACE = Array.from({ length: 8 }, (_, i) => `ev-r${i}-${tag}`);
+const T = { u12: `ev-t-u12-${tag}`, u19: `ev-t-u19-${tag}`, c2u13: `ev-t-c2u13-${tag}`, c3u15: `ev-t-c3u15-${tag}` };
+const P = { kid: `ev-p-kid-${tag}`, kid2: `ev-p-kid2-${tag}`, c2kid: `ev-p-c2kid-${tag}`, old: `ev-p-old-${tag}` };
+
+const U = {
+  owner:  { id: `ev-owner-${tag}`, role: 'SUPER_ADMIN', clubId: C1 },
+  adm1:   { id: `ev-adm1-${tag}`,  role: 'CLUB_ADMIN',  clubId: C1 },
+  coach:  { id: `ev-coach-${tag}`, role: 'HEAD_COACH',  clubId: C1 },
+  player: { id: `ev-plyr-${tag}`,  role: 'PLAYER',      clubId: C1 },
+  adm2:   { id: `ev-adm2-${tag}`,  role: 'CLUB_ADMIN',  clubId: C2 },
+  adm3:   { id: `ev-adm3-${tag}`,  role: 'CLUB_ADMIN',  clubId: C3 },
+  ...Object.fromEntries(RACE.map((c, i) => [`race${i}`, { id: `ev-race${i}-${tag}`, role: 'CLUB_ADMIN', clubId: c }])),
+} as Record<string, { id: string; role: string; clubId: string }>;
+
+const hours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+const dob = (age: number) => { const d = new Date(); d.setUTCFullYear(d.getUTCFullYear() - age); d.setUTCMonth(0, 1); return d; };
+
+suite('Events Center on real PostgreSQL', () => {
+  let admin: PrismaClient;
+  let db: PrismaClient;
+  let app: Application;
+  let signToken: (kind: string, claims: Row, opts: Row) => string;
+
+  const as = (who: string) => {
+    const auth = `Bearer ${signToken('access', { sub: U[who].id, role: U[who].role }, { expiresIn: '10m' })}`;
+    return {
+      get: (p: string) => request(app).get(p).set('Authorization', auth),
+      post: (p: string, b: Row = {}) => request(app).post(p).set('Authorization', auth).send(b),
+      patch: (p: string, b: Row = {}) => request(app).patch(p).set('Authorization', auth).send(b),
+      put: (p: string, b: Row = {}) => request(app).put(p).set('Authorization', auth).send(b),
+    };
+  };
+  const system = (fn: (tx: any) => Promise<any>): Promise<any> => db.$transaction(async (tx) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    await tx.$executeRaw`SELECT set_config('familista.rls_mode', 'system', true)`;
+    return fn(tx);
+  });
+  const asClub = (club: string, fn: (tx: any) => Promise<any>): Promise<any> => db.$transaction(async (tx) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    await tx.$executeRaw`SELECT set_config('familista.rls_mode', 'club', true), set_config('familista.club_id', ${club}, true)`;
+    return fn(tx);
+  });
+  const rejected = () => db.platformAuditLog.count({ where: { result: 'REJECTED', action: { startsWith: 'events.' } } });
+
+  const platformEvent = (over: Row = {}) => ({
+    scope: 'PLATFORM', category: 'TOURNAMENT', participation: 'TEAM', visibility: 'PUBLIC',
+    title: 'Familista Club Cup', subtitle: 'Official tournament', startsAt: hours(72), endsAt: hours(96), ...over,
+  });
+  async function createPublished(who: string, body: Row): Promise<Row> {
+    const c = await as(who).post(`${EV}/manage`, body);
+    expect([c.status, c.body.message]).toEqual([201, undefined]);
+    const p = await as(who).post(`${EV}/manage/${c.body.data.id}/publish`, {});
+    expect(p.status).toBe(200);
+    return p.body.data;
+  }
+
+  beforeAll(async () => {
+    admin = new PrismaClient({ datasources: { db: { url: ADMIN_URL } } });
+    await admin.$executeRawUnsafe(`CREATE ROLE "${ROLE}" LOGIN NOSUPERUSER NOBYPASSRLS CREATEDB PASSWORD '${PASSWORD}'`);
+    await admin.$executeRawUnsafe(`CREATE DATABASE "${DB}" OWNER "${ROLE}"`);
+    const url = urlFor(DB, ROLE, PASSWORD);
+    const m = spawnSync('npx', ['prisma', 'migrate', 'deploy', '--schema=prisma/schema.prisma'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url }, encoding: 'utf8', timeout: 180_000 });
+    if (m.status !== 0) throw new Error(`prisma migrate deploy failed: ${m.stderr}`);
+    db = new PrismaClient({ datasources: { db: { url } } });
+    await system(async (tx) => {
+      await tx.club.create({ data: { id: C1, name: 'Familista FC', city: 'Berlin', country: 'Germany' } });
+      await tx.club.create({ data: { id: C2, name: 'Lisboa SC', city: 'Lisbon', country: 'Portugal' } });
+      await tx.club.create({ data: { id: C3, name: 'Hamburg United', city: 'Hamburg', country: 'Germany' } });
+      for (const [i, c] of RACE.entries()) await tx.club.create({ data: { id: c, name: `Race Club ${i}`, city: 'X', country: 'Spain' } });
+      await tx.team.create({ data: { id: T.u12, clubId: C1, name: 'U13', kind: 'ACADEMY_U13' } });
+      await tx.team.create({ data: { id: T.u19, clubId: C1, name: 'U19', kind: 'ACADEMY_U19' } });
+      await tx.team.create({ data: { id: T.c2u13, clubId: C2, name: 'Sub-13', kind: 'ACADEMY_U13' } });
+      await tx.team.create({ data: { id: T.c3u15, clubId: C3, name: 'U15', kind: 'ACADEMY_U15' } });
+      for (const [i, c] of RACE.entries()) await tx.team.create({ data: { id: `ev-rt${i}-${tag}`, clubId: c, name: `U13 ${i}`, kind: 'ACADEMY_U13' } });
+      for (const [k, u] of Object.entries(U)) {
+        await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'EV', lastName: k, role: u.role } });
+      }
+      await tx.membership.create({ data: { userId: U.adm1.id, clubId: C1, role: 'CLUB_ADMIN' } });
+      await tx.membership.create({ data: { userId: U.coach.id, clubId: C1, teamId: T.u12, role: 'HEAD_COACH' } });
+      await tx.membership.create({ data: { userId: U.player.id, clubId: C1, role: 'PLAYER' } });
+      await tx.membership.create({ data: { userId: U.adm2.id, clubId: C2, role: 'CLUB_ADMIN' } });
+      await tx.membership.create({ data: { userId: U.adm3.id, clubId: C3, role: 'CLUB_ADMIN' } });
+      for (const [i, c] of RACE.entries()) await tx.membership.create({ data: { userId: U[`race${i}`].id, clubId: c, role: 'CLUB_ADMIN' } });
+      const player = (id: string, clubId: string, teamId: string, first: string, last: string, age: number) => tx.player.create({ data: {
+        id, clubId, teamId, firstName: first, lastName: last, number: 7, position: 'ST' as const, nationality: 'DE', flag: 'de', dateOfBirth: dob(age), height: 150, weight: 40,
+      } });
+      await player(P.kid, C1, T.u12, 'Lena', 'Kraus', 11);
+      await player(P.kid2, C1, T.u12, 'Jonas', 'Weber', 11);
+      await player(P.c2kid, C2, T.c2u13, 'Rui', 'Costa', 12);
+      await player(P.old, C1, T.u19, 'Max', 'Senior', 18);
+    });
+    process.env.DATABASE_URL = url; process.env.DIRECT_URL = url; process.env.DB_RLS_CONTEXT = 'on';
+    process.env.RATE_ACCOUNT_CAPACITY = '2000'; process.env.RATE_IP_CAPACITY = '5000'; process.env.RATE_TENANT_CAPACITY = '5000';
+    /* eslint-disable @typescript-eslint/no-var-requires */
+    signToken = require('../src/security/jwt-tokens').signToken;
+    app = require('../src/app').createApp();
+    /* eslint-enable @typescript-eslint/no-var-requires */
+  }, 240_000);
+
+  afterAll(async () => {
+    await db?.$disconnect();
+    await require('../src/config/database').prisma.$disconnect().catch(() => undefined); // eslint-disable-line @typescript-eslint/no-var-requires
+    await admin?.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${DB}" WITH (FORCE)`).catch(() => undefined);
+    await admin?.$executeRawUnsafe(`DROP ROLE IF EXISTS "${ROLE}"`).catch(() => undefined);
+    await admin?.$disconnect();
+  });
+
+  it('a draft reaches nobody; a published platform event reaches the clubs it targets, a public one every club', async () => {
+    expect((await request(app).get(EV)).status).toBe(401);
+    const draft = (await as('owner').post(`${EV}/manage`, platformEvent({ title: 'Draft cup' }))).body.data;
+    expect(draft.storedStatus).toBe('DRAFT');
+    expect((await as('adm1').get(`${EV}/${draft.id}`)).status).toBe(404);
+
+    const byCountry = await createPublished('owner', platformEvent({ title: 'German cup', visibility: 'TARGETED', targetCountries: ['germany'] }));
+    const byTeam = await createPublished('owner', platformEvent({ title: 'Lisbon U13 day', visibility: 'TARGETED', targetTeamIds: [T.c2u13] }));
+    const open = await createPublished('owner', platformEvent({ title: 'World open' }));
+    expect(byCountry.status).toBe('REGISTRATION_OPEN');
+
+    const titles = async (who: string) => ((await as(who).get(`${EV}?pageSize=50`)).body.data.rows as Row[]).map((r) => r.title).sort();
+    expect(await titles('adm1')).toEqual(['German cup', 'World open']);
+    expect(await titles('adm3')).toEqual(['German cup', 'World open']);
+    expect(await titles('adm2')).toEqual(['Lisbon U13 day', 'World open']);
+    expect((await as('adm2').get(`${EV}/${byCountry.id}`)).status).toBe(404);
+    expect((await as('player').get(`${EV}/${open.id}`)).status).toBe(200);
+    expect((await as('adm1').get(`${EV}/${byTeam.id}`)).status).toBe(404);
+
+    // A scheduled publication is unseen until its time.
+    const later = (await as('owner').post(`${EV}/manage`, platformEvent({ title: 'Later' }))).body.data;
+    const sch = await as('owner').post(`${EV}/manage/${later.id}/publish`, { publishAt: hours(24) });
+    expect(sch.body.data.storedStatus).toBe('SCHEDULED');
+    expect((await as('adm1').get(`${EV}/${later.id}`)).status).toBe(404);
+  });
+
+  it('a club\'s internal event never leaves the club — through the routes and in the database', async () => {
+    const ev = await createPublished('adm1', { category: 'ADMINISTRATIVE_SOCIAL', participation: 'INDIVIDUAL', title: 'Members evening', startsAt: hours(30), endsAt: hours(33) });
+    expect(ev.scope).toBe('CLUB');
+    expect((await as('player').get(`${EV}/${ev.id}`)).status).toBe(200);
+    expect((await as('adm2').get(`${EV}/${ev.id}`)).status).toBe(404);
+    expect((await as('adm2').get(`${EV}?pageSize=50`)).body.data.rows.map((r: Row) => r.id)).not.toContain(ev.id);
+    // Underneath the application: club mode for another club reads no row of it, and cannot write one.
+    expect(await asClub(C2, (tx) => tx.famEvent.count({ where: { id: ev.id } }))).toBe(0);
+    expect(await asClub(C1, (tx) => tx.famEvent.count({ where: { id: ev.id } }))).toBe(1);
+    await expect(asClub(C2, (tx) => tx.famEvent.update({ where: { id: ev.id }, data: { title: 'x' } }))).rejects.toThrow();
+    await expect(asClub(C2, (tx) => tx.famEvent.create({ data: { scope: 'PLATFORM', category: 'CUSTOM', title: 'forged', startsAt: new Date(), endsAt: new Date(Date.now() + 1000), visibility: 'PUBLIC' } }))).rejects.toThrow();
+    // No context at all is nothing.
+    expect(await db.famEvent.count()).toBe(0);
+  });
+
+  it('authority: only the Owner organises platform events and decides publication; only a club administrator organises the club\'s; refusals are audited', async () => {
+    const before = await rejected();
+    expect((await as('adm1').post(`${EV}/manage`, platformEvent())).status).toBe(403);
+    expect((await as('coach').post(`${EV}/manage`, { category: 'CUSTOM', participation: 'TEAM', title: 'Coach event', startsAt: hours(5), endsAt: hours(6) })).status).toBe(403);
+    expect((await as('player').post(`${EV}/manage`, { category: 'CUSTOM', participation: 'TEAM', title: 'Player event', startsAt: hours(5), endsAt: hours(6) })).status).toBe(403);
+    const mine = (await as('adm1').post(`${EV}/manage`, { category: 'FRIENDLY_MATCH', participation: 'TEAM', title: 'Friendly', startsAt: hours(5), endsAt: hours(6) })).body.data;
+    // Another club's event does not exist for it: no existence is confirmed across clubs.
+    expect((await as('adm2').patch(`${EV}/manage/${mine.id}`, { version: 1, title: 'Taken over' })).status).toBe(404);
+    expect((await as('adm2').post(`${EV}/control/events/${mine.id}/publication`, { decision: 'APPROVED' })).status).toBe(403);
+    expect((await as('adm1').get(`${EV}/control/overview`)).status).toBe(403);
+    expect((await as('player').get(`${EV}/history`)).status).toBe(403);
+    expect(await rejected()).toBe(before + 4);   // the four refused writes; refused reads answer 403 and write nothing
+    // Optimistic edits: the second writer of the same version is refused.
+    expect((await as('adm1').patch(`${EV}/manage/${mine.id}`, { version: 1, title: 'Friendly v2' })).status).toBe(200);
+    expect((await as('adm1').patch(`${EV}/manage/${mine.id}`, { version: 1, title: 'Friendly stale' })).status).toBe(409);
+    // Fields the server owns cannot be set by a client.
+    const forged = await as('adm1').post(`${EV}/manage`, { category: 'CUSTOM', participation: 'TEAM', title: 'Forged', startsAt: hours(5), endsAt: hours(6), ownerClubId: C2, status: 'ACTIVE', registeredCount: 99, publication: 'APPROVED' });
+    expect(forged.body.data).toMatchObject({ storedStatus: 'DRAFT', registeredCount: 0, publication: 'NONE', isOwnClub: true });
+  });
+
+  it('a club event goes outside its club only once the Owner approves', async () => {
+    const ev = await createPublished('adm1', { category: 'TALENT_DISCOVERY', participation: 'INDIVIDUAL', visibility: 'PUBLIC', title: 'Open trials', startsAt: hours(48), endsAt: hours(52), ageMin: 8, ageMax: 16 });
+    expect(ev.publication).toBe('PENDING');
+    expect((await as('adm2').get(`${EV}/${ev.id}`)).status).toBe(404);
+    expect((await as('owner').get(`${EV}/control/approvals`)).body.data.rows.map((r: Row) => r.id)).toContain(ev.id);
+    const ok = await as('owner').post(`${EV}/control/events/${ev.id}/publication`, { decision: 'APPROVED', note: 'Fine' });
+    expect(ok.body.data.publication).toBe('APPROVED');
+    expect((await as('adm2').get(`${EV}/${ev.id}`)).status).toBe(200);
+    // The organiser's creator is told.
+    expect(await db.userNotification.count({ where: { userId: U.adm1.id, kind: 'EVENT_UPDATED' } })).toBeGreaterThanOrEqual(1);
+  });
+
+  it('entering: a coach enters their own team, eligibility is checked, the team\'s calendar gets the event', async () => {
+    const ev = await createPublished('owner', platformEvent({ title: 'U12–U16 cup', ageMin: 12, ageMax: 16, capacity: 10, maxPerClub: 1 }));
+    const opts = (await as('coach').get(`${EV}/${ev.id}/options`)).body.data;
+    expect(opts.candidates.map((c: Row) => [c.id, c.eligible])).toEqual([[T.u12, true]]);   // only the coach's team
+    const adminOpts = (await as('adm1').get(`${EV}/${ev.id}/options`)).body.data.candidates as Row[];
+    expect(adminOpts.find((c) => c.id === T.u19)).toMatchObject({ eligible: false, reason: 'Outside the event\'s age groups' });
+    expect((await as('coach').post(`${EV}/${ev.id}/registrations`, { participantType: 'TEAM', teamId: T.u19 })).status).toBe(403);
+    expect((await as('adm1').post(`${EV}/${ev.id}/registrations`, { participantType: 'TEAM', teamId: T.u19 })).status).toBe(409);
+    expect((await as('adm1').post(`${EV}/${ev.id}/registrations`, { participantType: 'INDIVIDUAL', playerId: P.kid })).status).toBe(400);
+    expect((await as('adm2').post(`${EV}/${ev.id}/registrations`, { participantType: 'TEAM', teamId: T.u12 })).status).toBe(404);
+    const ok = await as('coach').post(`${EV}/${ev.id}/registrations`, { participantType: 'TEAM', teamId: T.u12 });
+    expect([ok.status, ok.body.data.status]).toEqual([201, 'REGISTERED']);
+    expect((await as('coach').post(`${EV}/${ev.id}/registrations`, { participantType: 'TEAM', teamId: T.u12 })).status).toBe(409);
+    const cal = await asClub(C1, (tx) => tx.clubCalendarEntry.findMany({ where: { externalRef: { startsWith: `fam-event:${ev.id}:` } } }));
+    expect(cal).toHaveLength(1);
+    expect(cal[0]).toMatchObject({ teamId: T.u12, title: 'U12–U16 cup' });
+    expect(await db.userNotification.count({ where: { userId: U.coach.id, kind: 'EVENT_REGISTRATION' } })).toBe(1);
+    const detail = (await as('coach').get(`${EV}/${ev.id}`)).body.data;
+    expect(detail.entries).toHaveLength(1);
+    expect(detail.event.registeredCount).toBe(1);
+    // Leaving takes the calendar entry away.
+    const w = await as('coach').post(`${EV}/${ev.id}/registrations/${ok.body.data.id}/withdraw`, { reason: 'Clash' });
+    expect(w.body.data.status).toBe('WITHDRAWN');
+    expect(await asClub(C1, (tx) => tx.clubCalendarEntry.count({ where: { externalRef: { startsWith: `fam-event:${ev.id}:` } } }))).toBe(0);
+  });
+
+  it('eight clubs racing for three places get exactly three; the rest wait in order; a withdrawal promotes the first', async () => {
+    const ev = await createPublished('owner', platformEvent({ title: 'Race cup', capacity: 3 }));
+    const results = await Promise.all(RACE.map((_, i) => as(`race${i}`).post(`${EV}/${ev.id}/registrations`, { participantType: 'TEAM', teamId: `ev-rt${i}-${tag}` })));
+    expect(results.every((r) => r.status === 201)).toBe(true);
+    const statuses = results.map((r) => r.body.data.status);
+    expect(statuses.filter((s) => s === 'REGISTERED')).toHaveLength(3);
+    expect(statuses.filter((s) => s === 'WAITLISTED')).toHaveLength(5);
+    const row = await system((tx) => tx.famEvent.findUnique({ where: { id: ev.id } }));
+    expect([row.registeredCount, row.waitlistCount]).toEqual([3, 5]);
+    const waiting = await system((tx) => tx.famEventRegistration.findMany({ where: { eventId: ev.id, status: 'WAITLISTED' }, orderBy: { waitlistedAt: 'asc' } }));
+    const winner = results.findIndex((r) => r.body.data.status === 'REGISTERED');
+    const w = await as(`race${winner}`).post(`${EV}/${ev.id}/registrations/${results[winner].body.data.id}/withdraw`, {});
+    expect(w.body.data.promoted).toBe(1);
+    const promoted = await system((tx) => tx.famEventRegistration.findUnique({ where: { id: waiting[0].id } }));
+    expect(promoted.status).toBe('REGISTERED');
+    const after = await system((tx) => tx.famEvent.findUnique({ where: { id: ev.id } }));
+    expect([after.registeredCount, after.waitlistCount]).toEqual([3, 4]);
+    // A club's entries are its own, in the database.
+    expect(await asClub(RACE[0], (tx) => tx.famEventRegistration.count({ where: { eventId: ev.id } }))).toBe(1);
+  });
+
+  it('results, a leaderboard that minimises another club\'s player, certificates kept to their club', async () => {
+    const ev = await createPublished('owner', platformEvent({
+      title: 'Skills day', category: 'TRAINING_CHALLENGE', participation: 'INDIVIDUAL', ageMin: 10, ageMax: 14,
+      startsAt: hours(-1), endsAt: hours(3), registrationClosesAt: hours(2),
+    }));
+    expect(ev.status).toBe('ACTIVE');
+    const r1 = (await as('adm1').post(`${EV}/${ev.id}/registrations`, { participantType: 'INDIVIDUAL', playerId: P.kid })).body.data;
+    const r2 = (await as('adm2').post(`${EV}/${ev.id}/registrations`, { participantType: 'INDIVIDUAL', playerId: P.c2kid })).body.data;
+    expect((await as('adm1').post(`${EV}/${ev.id}/registrations`, { participantType: 'INDIVIDUAL', playerId: P.old })).status).toBe(409);
+    expect((await as('adm1').put(`${EV}/manage/${ev.id}/results`, { entries: [{ registrationId: r1.id, rank: 1 }] })).status).toBe(403);
+    expect((await as('owner').put(`${EV}/manage/${ev.id}/results`, { entries: [
+      { registrationId: r2.id, rank: 1, score: 98.5, scoreUnit: 'pts' }, { registrationId: r1.id, rank: 2, score: 91, scoreUnit: 'pts' },
+    ] })).status).toBe(200);
+    const board = (await as('adm1').get(`${EV}/${ev.id}/leaderboard`)).body.data.rows as Row[];
+    expect(board.map((b) => [b.position, b.name, b.ownClub])).toEqual([[1, 'Rui C.', false], [2, 'Lena Kraus', true]]);
+    const asOwner = (await as('owner').get(`${EV}/manage/${ev.id}/participants`)).body.data.rows as Row[];
+    expect(asOwner.map((r) => r.player.name).sort()).toEqual(['Lena Kraus', 'Rui Costa']);
+
+    const aw = await as('owner').post(`${EV}/manage/${ev.id}/awards`, { registrationIds: [r1.id, r2.id], kind: 'CERTIFICATE', title: 'Participation certificate' });
+    expect(aw.body.data.issued).toBe(2);
+    expect((await as('owner').post(`${EV}/manage/${ev.id}/awards`, { registrationIds: [r1.id], kind: 'CERTIFICATE', title: 'Participation certificate' })).body.data.issued).toBe(0);
+    const mine = (await as('adm1').get(`${EV}/awards`)).body.data;
+    expect(mine.rows.map((w: Row) => w.recipient)).toEqual(['Lena Kraus']);
+    expect(mine.rows[0].serial).toMatch(/^FAM-[0-9A-F]{12}$/);
+    expect(await asClub(C2, (tx) => tx.famEventAward.count({ where: { eventId: ev.id } }))).toBe(1);
+    const hist = (await as('adm1').get(`${EV}/history`)).body.data;
+    expect(hist.rows.find((h: Row) => h.event.id === ev.id)).toMatchObject({ result: { rank: 2 }, awards: 1 });
+    expect(await db.userNotification.count({ where: { userId: U.adm2.id, kind: 'EVENT_RESULT' } })).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lifecycle: cancel tells the entrants, archive follows, the worker stores the clock\'s state and announces once', async () => {
+    const ev = await createPublished('owner', platformEvent({ title: 'Winter camp', category: 'TRAINING_CAMP', participation: 'CLUB', startsAt: hours(100), endsAt: hours(120) }));
+    expect((await as('coach').post(`${EV}/${ev.id}/registrations`, { participantType: 'CLUB' })).status).toBe(403);
+    expect((await as('adm3').post(`${EV}/${ev.id}/registrations`, { participantType: 'CLUB' })).status).toBe(201);
+    expect((await as('owner').post(`${EV}/manage/${ev.id}/archive`, {})).status).toBe(409);
+    expect((await as('owner').post(`${EV}/manage/${ev.id}/cancel`, { reason: 'Pitch closed' })).body.data.status).toBe('CANCELLED');
+    expect(await db.userNotification.count({ where: { userId: U.adm3.id, kind: 'EVENT_UPDATED', title: 'Cancelled: Winter camp' } })).toBe(1);
+    expect((await as('owner').post(`${EV}/manage/${ev.id}/archive`, {})).body.data.status).toBe('ARCHIVED');
+    expect((await as('adm3').get(`${EV}?tab=archive`)).body.data.rows.map((r: Row) => r.id)).toContain(ev.id);
+
+    // The worker: a published event whose start has passed is stored as ACTIVE; every announcement is sent once.
+    const live = await createPublished('owner', platformEvent({ title: 'Clock cup', startsAt: hours(1), endsAt: hours(5) }));
+    await system((tx) => tx.famEvent.update({ where: { id: live.id }, data: { startsAt: new Date(Date.now() - 60_000), reminderHours: 2 } }));
+    const { eventsLifecycleTick } = require('../src/workers/events-lifecycle.worker'); // eslint-disable-line @typescript-eslint/no-var-requires
+    await eventsLifecycleTick(new Date());
+    const stored = await system((tx) => tx.famEvent.findUnique({ where: { id: live.id } }));
+    expect(stored.status).toBe('ACTIVE');
+    expect(stored.announcedAt).not.toBeNull();
+    const notices = await db.userNotification.count({ where: { kind: 'EVENT_PUBLISHED', title: 'New event: Clock cup' } });
+    expect(notices).toBeGreaterThanOrEqual(3);
+    await eventsLifecycleTick(new Date());
+    expect(await db.userNotification.count({ where: { kind: 'EVENT_PUBLISHED', title: 'New event: Clock cup' } })).toBe(notices);
+  });
+
+  it('the Owner\'s overview counts rows; calendar and upcoming read the same visibility', async () => {
+    const ov = (await as('owner').get(`${EV}/control/overview`)).body.data;
+    expect(ov.events.total).toBe(await system((tx) => tx.famEvent.count()));
+    expect(ov.entries.byStatus.REGISTERED).toBe(await system((tx) => tx.famEventRegistration.count({ where: { status: 'REGISTERED' } })));
+    const cal = (await as('adm2').get(`${EV}/calendar?from=${encodeURIComponent(hours(-48))}&to=${encodeURIComponent(hours(24 * 30))}`)).body.data;
+    expect(cal.events.map((e: Row) => e.title)).not.toContain('German cup');
+    expect(cal.events.map((e: Row) => e.title)).toContain('World open');
+    const up = (await as('adm1').get(`${EV}/upcoming?limit=10`)).body.data.rows as Row[];
+    expect(up.every((e) => new Date(e.startsAt).getTime() > Date.now())).toBe(true);
+    expect((await as('adm1').get(`${EV}/calendar?from=${encodeURIComponent(hours(0))}&to=${encodeURIComponent(hours(24 * 90))}`)).status).toBe(400);
+  });
+});

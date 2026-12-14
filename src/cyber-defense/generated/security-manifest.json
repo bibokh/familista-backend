@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-10T19:56:23.134Z",
+  "generatedAt": "2026-12-14T11:52:43.563Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
     "version": "1.0.0"
   },
   "apiSurface": {
-    "mountedRouters": 65,
-    "handlers": 991,
+    "mountedRouters": 66,
+    "handlers": 1020,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -694,6 +694,13 @@
         "routerWideAuth": true
       },
       {
+        "path": "/events",
+        "module": "events.routes",
+        "handlers": 29,
+        "public": 0,
+        "routerWideAuth": true
+      },
+      {
         "path": "/match-center",
         "module": "match-center.routes",
         "handlers": 7,
@@ -729,9 +736,9 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 506,
+      "idParameters": 525,
       "guarded": 219,
-      "exempt": 287,
+      "exempt": 306,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -820,6 +827,11 @@
         "edge.routes": {
           "guarded": 5,
           "exempt": 0,
+          "unguarded": 0
+        },
+        "events.routes": {
+          "guarded": 0,
+          "exempt": 19,
           "unguarded": 0
         },
         "fabric.routes": {
@@ -990,13 +1002,13 @@
       }
     },
     "authorization": {
-      "handlers": 991,
+      "handlers": 1020,
       "byKind": {
         "public": 35,
-        "member": 352,
-        "scoped": 60,
+        "member": 365,
+        "scoped": 71,
         "roles": 292,
-        "platform-owner": 190,
+        "platform-owner": 195,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1096,6 +1108,11 @@
         "edge.routes": {
           "member": 2,
           "roles": 5
+        },
+        "events.routes": {
+          "platform-owner": 5,
+          "member": 13,
+          "scoped": 11
         },
         "fabric.routes": {
           "platform-owner": 10
@@ -1395,6 +1412,22 @@
         "GET /distributed/whoami": "member",
         "GET /edge/nodes": "member",
         "GET /edge/nodes/:id": "member",
+        "GET /events": "scoped:requireMembership",
+        "GET /events/:id": "scoped:requireMembership",
+        "GET /events/:id/leaderboard": "scoped:requireMembership",
+        "GET /events/:id/options": "scoped:requireMembership",
+        "GET /events/awards": "scoped:requireMembership",
+        "GET /events/calendar": "scoped:requireMembership",
+        "GET /events/control/approvals": "platform-owner",
+        "GET /events/control/events": "platform-owner",
+        "GET /events/control/overview": "platform-owner",
+        "GET /events/control/targets": "platform-owner",
+        "GET /events/control/teams": "platform-owner",
+        "GET /events/history": "scoped:requireMembership",
+        "GET /events/manage": "scoped:requireMembership",
+        "GET /events/manage/:id": "member",
+        "GET /events/manage/:id/participants": "member",
+        "GET /events/upcoming": "scoped:requireMembership",
         "GET /familista-league/fixtures/:fixtureId/match": "member",
         "GET /familista-league/leaderboards": "member",
         "GET /familista-league/manage": "member",
@@ -1764,6 +1797,7 @@
         "PATCH /automation/tasks/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PATCH /clubs/:clubId": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "PATCH /creator/me": "creator",
+        "PATCH /events/manage/:id": "member",
         "PATCH /familista-league/manage/fixtures/:fixtureId": "roles:SUPER_ADMIN",
         "PATCH /live-video/play/*": "public",
         "PATCH /matches/:id": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
@@ -1921,6 +1955,17 @@
         "POST /edge/nodes/:id/inference": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /edge/nodes/:id/retire": "roles:CLUB_ADMIN,HEAD_COACH",
         "POST /edge/nodes/:id/sync-window": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
+        "POST /events/:id/registrations": "scoped:requireMembership",
+        "POST /events/:id/registrations/:regId/withdraw": "scoped:requireMembership",
+        "POST /events/control/events/:id/publication": "member",
+        "POST /events/manage": "member",
+        "POST /events/manage/:id/archive": "member",
+        "POST /events/manage/:id/awards": "member",
+        "POST /events/manage/:id/cancel": "member",
+        "POST /events/manage/:id/complete": "member",
+        "POST /events/manage/:id/entries/:regId/decline": "member",
+        "POST /events/manage/:id/publication-request": "member",
+        "POST /events/manage/:id/publish": "member",
         "POST /familista-league/manage/participants": "roles:SUPER_ADMIN",
         "POST /familista-league/manage/schedule": "roles:SUPER_ADMIN",
         "POST /familista-vision/sessions": "member",
@@ -2222,6 +2267,7 @@
         "PUT /creator/brand-kit/colours": "creator",
         "PUT /creator/collections/:collectionId": "creator",
         "PUT /creator/rosters/:rosterId": "creator",
+        "PUT /events/manage/:id/results": "member",
         "PUT /matches/:id": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "PUT /matches/:id/lineups": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,ANALYST",
         "PUT /phase-q/transfer/contracts/:playerId": "member",
@@ -2247,14 +2293,14 @@
   },
   "architecture": {
     "components": {
-      "routers": 65,
-      "srcDomains": 79,
-      "prismaSections": 66,
+      "routers": 66,
+      "srcDomains": 80,
+      "prismaSections": 67,
       "packages": 29,
       "outboundCallSites": 6,
       "realtimeEndpoints": 7,
-      "leasedWorkers": 9,
-      "workerFiles": 9,
+      "leasedWorkers": 10,
+      "workerFiles": 10,
       "envVars": 58,
       "renderServices": 3,
       "workflows": 4,
@@ -2436,7 +2482,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 506 route id parameter(s) checked against the caller's club before the handler; 287 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 525 route id parameter(s) checked against the caller's club before the handler; 306 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2464,7 +2510,7 @@
       "id": "audit-hash-chain",
       "status": "PRESENT",
       "evidence": "src/security/audit-chain.service.ts",
-      "note": "93 call site(s) append to the chain."
+      "note": "94 call site(s) append to the chain."
     },
     {
       "id": "security-event-log",
@@ -2541,7 +2587,7 @@
       "id": "db-row-level-security",
       "status": "PRESENT",
       "evidence": "prisma/migrations",
-      "note": "Enforced by PostgreSQL on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting (20261006100000_rls_enforce, guarded: every table forced with its policy). The service's DB_RLS_CONTEXT and the database's switch and catalogue are verified live by the Cybersecurity control plane."
+      "note": "Enforced by PostgreSQL on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting, FamEvent, FamEventRegistration, FamEventResult, FamEventAward (20261006100000_rls_enforce, guarded: every table forced with its policy). The service's DB_RLS_CONTEXT and the database's switch and catalogue are verified live by the Cybersecurity control plane."
     },
     {
       "id": "db-audit-append-only",
@@ -2660,7 +2706,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "991 handler(s) classified: 35 public, 352 member, 60 scoped, 292 roles, 190 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1020 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 195 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
@@ -2720,13 +2766,13 @@
       "id": "db-rls-pilot",
       "status": "PRESENT",
       "evidence": "prisma/migrations/20261004100000_rls_pilot/migration.sql",
-      "note": "Row-level security policies on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting (forced, fail closed without a context), the request's club carried to PostgreSQL per transaction, backups read under the named system context, all proven on real PostgreSQL in CI. Table list is a ratchet in posture-policy.json."
+      "note": "Row-level security policies on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting, FamEvent, FamEventRegistration, FamEventResult, FamEventAward (forced, fail closed without a context), the request's club carried to PostgreSQL per transaction, backups read under the named system context, all proven on real PostgreSQL in CI. Table list is a ratchet in posture-policy.json."
     },
     {
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "10 named path(s) act across clubs (creator-account, creator-session, creator-signin, creator-signup, payment-events, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "15 named path(s) act across clubs (creator-account, creator-session, creator-signin, creator-signup, events-announce, events-lifecycle, events-organizer, events-registration, events-standings, payment-events, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",
@@ -2786,7 +2832,7 @@
       "id": "architecture-fully-mapped",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/coverage-map.json",
-      "note": "389 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
+      "note": "394 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
     {
       "id": "coverage-ratchet",
@@ -3382,6 +3428,7 @@
       "src/routes/device-session.routes.ts",
       "src/routes/distributed.routes.ts",
       "src/routes/edge.routes.ts",
+      "src/routes/events.routes.ts",
       "src/routes/fabric.routes.ts",
       "src/routes/familista-league.routes.ts",
       "src/routes/familista-vision.routes.ts",

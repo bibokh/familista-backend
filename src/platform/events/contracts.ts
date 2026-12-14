@@ -67,6 +67,8 @@ export const EVENT_NAMES = [
   'FeatureUsed', 'ExperimentStarted', 'ExperimentDecided', 'FeatureFlagChanged',
   // intelligence
   'AIActionRequested', 'AIActionExecuted', 'AIActionRefused', 'AIApprovalRequested',
+  // events center
+  'EventPublished', 'EventCancelled', 'EventRegistrationChanged', 'EventResultsRecorded',
 ] as const;
 
 export type PlatformEventName = typeof EVENT_NAMES[number];
@@ -106,6 +108,10 @@ export const EVENT_STREAM: Readonly<Record<PlatformEventName, 'AUDIT' | 'ANALYTI
   AIActionExecuted: 'AUDIT',
   AIActionRefused: 'AUDIT',
   AIApprovalRequested: 'AUDIT',
+  EventPublished: 'BOTH',
+  EventCancelled: 'AUDIT',
+  EventRegistrationChanged: 'AUDIT',
+  EventResultsRecorded: 'AUDIT',
 });
 
 /**
