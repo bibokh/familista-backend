@@ -8,7 +8,7 @@
 
    Everything is read from /api/v1/events (the server decides visibility, eligibility and authority; this file
    only draws what it is told). The kit (events-kit.js) draws the shared parts. Text is English in the markup and
-   translated by the catalogue (public/i18n/dom.js); names are data-user-content.
+   translated by the catalogue (public/i18n/dom.js); names are data-user-content dir="auto".
    ════════════════════════════════════════════════════════════════════════════ */
 (function (root) {
   'use strict';
@@ -78,10 +78,10 @@
       + '<button type="button" class="ev-view" data-ev-view="grid" aria-pressed="false" aria-label="Grid" title="Grid">' + ic('grid') + '</button></div>'
       + '<button type="button" class="lg-act lg-act--primary ev-new" data-ev-new hidden>' + ic('plus') + '<span>New event</span></button>'
       + '</header>';
-    var chips = '<div class="ev-chips" role="tablist" aria-label="Show">' + TABS.map(function (t, i) {
+    var chips = '<div class="ev-chips"><div class="ev-chips-l" role="tablist" aria-label="Show">' + TABS.map(function (t, i) {
       return '<button type="button" role="tab" class="ev-chip" data-ev-tab="' + t[0] + '" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '">'
         + (t[0] === 'live' ? '<i class="ev-live-dot" aria-hidden="true"></i>' : '') + '<span>' + t[1] + '</span> <b data-ev-count="' + t[0] + '" data-no-i18n></b></button>';
-    }).join('') + '<span class="ev-chips-meta" data-ev-slot="meta" aria-live="polite"></span></div>';
+    }).join('') + '</div><span class="ev-chips-meta" data-ev-slot="meta" aria-live="polite"></span></div>';
     var side = '<aside class="ev-side" aria-label="Calendar and upcoming events">'
       + '<section class="lg-panel ev-cal"><div class="ev-cal-h"><button type="button" class="ev-ib" data-ev-month="-1" aria-label="Previous month">' + arrow('←') + '</button>'
       + '<h2 data-ev-slot="month" data-no-i18n></h2><button type="button" class="ev-ib" data-ev-month="1" aria-label="Next month">' + arrow('→') + '</button></div>'
@@ -129,8 +129,8 @@
     host.innerHTML = '<section class="lg-panel"><div class="lg-panel-h"><h2><i class="lg-rule" aria-hidden="true"></i><span>Our entries</span></h2></div>'
       + '<table class="ev-table"><thead><tr><th scope="col">Event</th><th scope="col">Entry</th><th scope="col">Dates</th><th scope="col">State</th><th scope="col" class="ev-num">Result</th><th scope="col" class="ev-num">Certificates</th></tr></thead><tbody>'
       + d.rows.map(function (r) {
-        return '<tr><td><button type="button" class="ev-link" data-ev-open="' + esc(r.event.id) + '" data-user-content>' + esc(r.event.title) + '</button></td>'
-          + '<td>' + (r.participantType === 'CLUB' ? 'The whole club' : '<span data-user-content>' + esc(r.name || '—') + '</span>') + '</td>'
+        return '<tr><td><button type="button" class="ev-link" data-ev-open="' + esc(r.event.id) + '" data-user-content dir="auto">' + esc(r.event.title) + '</button></td>'
+          + '<td>' + (r.participantType === 'CLUB' ? 'The whole club' : '<span data-user-content dir="auto">' + esc(r.name || '—') + '</span>') + '</td>'
           + '<td>' + K().range(r.event.startsAt, r.event.endsAt) + '</td><td>' + K().entryChip(r.status) + '</td>'
           + '<td class="ev-num" data-no-i18n>' + esc(r.result && r.result.rank != null ? '#' + r.result.rank : '—') + '</td><td class="ev-num" data-no-i18n>' + esc(K().num(r.awards)) + '</td></tr>';
       }).join('') + '</tbody></table></section>';
@@ -142,8 +142,8 @@
     if (!d.rows.length) { host.innerHTML = K().empty('No certificates or rewards yet', 'They appear here when an organiser issues them to your club\'s entries.'); return; }
     host.innerHTML = '<div class="ev-awards">' + d.rows.map(function (w) {
       return '<article class="ev-award ev-acc--' + esc(w.event.accent || 'amber') + '"><span class="ev-award-ic">' + K().artwork(w.kind === 'CERTIFICATE' ? 'award' : 'offer', w.event.accent, 'sm') + '</span>'
-        + '<div><span class="lg-chip">' + (w.kind === 'CERTIFICATE' ? 'Certificate' : 'Reward') + '</span><h3 data-user-content>' + esc(w.title) + '</h3>'
-        + '<p><span data-user-content>' + esc(w.recipient || '—') + '</span> · <button type="button" class="ev-link" data-ev-open="' + esc(w.event.id) + '" data-user-content>' + esc(w.event.title) + '</button></p>'
+        + '<div><span class="lg-chip">' + (w.kind === 'CERTIFICATE' ? 'Certificate' : 'Reward') + '</span><h3 data-user-content dir="auto">' + esc(w.title) + '</h3>'
+        + '<p><span data-user-content dir="auto">' + esc(w.recipient || '—') + '</span> · <button type="button" class="ev-link" data-ev-open="' + esc(w.event.id) + '" data-user-content dir="auto">' + esc(w.event.title) + '</button></p>'
         + '<p class="ev-award-m">' + K().time(w.issuedAt, K().day(w.issuedAt)) + ' · <code data-no-i18n>' + esc(w.serial) + '</code></p></div></article>';
     }).join('') + '</div>';
   }
@@ -193,7 +193,7 @@
   function upRow(e) {
     return '<li><button type="button" class="ev-up-i ev-acc--' + esc(e.accent || 'amber') + '" data-ev-open="' + esc(e.id) + '">'
       + '<span class="ev-up-ic">' + K().artwork(e.artwork || K().ART_OF[e.category], e.accent, 'sm') + '</span>'
-      + '<span class="ev-up-t"><b data-user-content>' + esc(e.title) + '</b><i>' + K().range(e.startsAt, e.endsAt) + '</i></span>'
+      + '<span class="ev-up-t"><b data-user-content dir="auto">' + esc(e.title) + '</b><i>' + K().range(e.startsAt, e.endsAt) + '</i></span>'
       + '</button></li>';
   }
 

@@ -17,7 +17,7 @@
    SYSTEM repaints its host on navigation, so this room keeps its own DOM and is handed SYSTEM's host after every paint
    (window.evcMount), as People & Access is. A repaint here touches only the region that changed. Text is English in
    the markup and translated by SYSTEM's catalogue (window.syT, window.sySyncTranslate); names of events, clubs and
-   countries are data-user-content. A figure is a count the server read; a value it does not keep is "—".
+   countries are data-user-content dir="auto". A figure is a count the server read; a value it does not keep is "—".
    CSP-safe: no style attribute, no inline handler. Questions are window.famDialog.
    ════════════════════════════════════════════════════════════════════════════ */
 (function (root) {
@@ -123,7 +123,7 @@
         ? '<ol class="evc-top">' + o.mostEntered.map(function (e) {
           return '<li><button type="button" class="evc-top-i" data-evc-open="' + esc(e.id) + '">'
             + '<span class="evc-top-ic">' + K().emblem({ category: e.category, accent: e.accent }) + '</span>'
-            + '<span class="evc-top-t"><b data-user-content>' + esc(e.title) + '</b><i>' + K().catName(e.category) + ' · ' + K().time(e.startsAt, K().day(e.startsAt)) + '</i></span>'
+            + '<span class="evc-top-t"><b data-user-content dir="auto">' + esc(e.title) + '</b><i><span>' + K().catName(e.category) + '</span> · ' + K().time(e.startsAt, K().day(e.startsAt)) + '</i></span>'
             + '<span class="evc-top-v">' + num(e.registeredCount) + (e.capacity ? ' <span class="evc-of">/ ' + num(e.capacity) + '</span>' : '') + '</span>'
             + '<span class="evc-top-b">' + K().bar(e.registeredCount, e.capacity) + '</span></button></li>';
         }).join('') + '</ol>'
@@ -166,10 +166,10 @@
   }
   function orgName(e) { return e.organiser && e.organiser.club && e.organiser.club.name ? e.organiser.club.name : '—'; }
   function rowHtml(e) {
-    var org = e.scope === 'PLATFORM' ? '<span class="evc-org evc-org--fam">Familista</span>' : '<span class="evc-org" data-user-content>' + esc(orgName(e)) + '</span>';
+    var org = e.scope === 'PLATFORM' ? '<span class="evc-org evc-org--fam">Familista</span>' : '<span class="evc-org" data-user-content dir="auto">' + esc(orgName(e)) + '</span>';
     var pub = e.publication === 'PENDING' ? ' <span class="lg-chip lg-chip--warn">Waiting for approval</span>' : '';
     return '<tr class="evc-row" data-evc-open="' + esc(e.id) + '" tabindex="0" role="button" data-key-activate aria-label="' + esc(e.title) + '">'
-      + '<td><span class="evc-ev"><span class="evc-ev-ic">' + K().emblem(e) + '</span><span class="evc-ev-t"><b data-user-content>' + esc(e.title) + '</b><i>' + K().catName(e.category) + '</i></span></span></td>'
+      + '<td><span class="evc-ev"><span class="evc-ev-ic">' + K().emblem(e) + '</span><span class="evc-ev-t"><b data-user-content dir="auto">' + esc(e.title) + '</b><i>' + K().catName(e.category) + '</i></span></span></td>'
       + '<td>' + org + '</td>'
       + '<td>' + K().statusChip(e.status) + pub + '</td>'
       + '<td class="evc-dates">' + K().range(e.startsAt, e.endsAt) + '</td>'
@@ -195,7 +195,7 @@
     return '<p class="evc-note">A club event reaches other clubs only once Familista approves it. Open one to read it in full and decide.</p>'
       + '<ul class="evc-appr">' + C.appr.rows.map(function (e) {
         return '<li class="evc-appr-i"><div class="evc-ev"><span class="evc-ev-ic">' + K().emblem(e) + '</span><span class="evc-ev-t">'
-          + '<b data-user-content>' + esc(e.title) + '</b><i><span data-user-content>' + esc(orgName(e)) + '</span> · ' + K().catName(e.category) + ' · ' + K().range(e.startsAt, e.endsAt) + '</i></span></div>'
+          + '<b data-user-content dir="auto">' + esc(e.title) + '</b><i><span data-user-content dir="auto">' + esc(orgName(e)) + '</span> · <span>' + K().catName(e.category) + '</span> · ' + K().range(e.startsAt, e.endsAt) + '</i></span></div>'
           + '<button type="button" class="lg-act lg-act--primary" data-evc-open="' + esc(e.id) + '" data-evc-at="organise">Review</button></li>';
       }).join('') + '</ul>';
   }

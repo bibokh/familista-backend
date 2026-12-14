@@ -7,7 +7,7 @@
 
    Rules it keeps:
    · Everything shown comes from /api/v1/events. A value the event does not have is "—", never a guess.
-   · Names of clubs, teams, players and events are data: data-user-content, never translated.
+   · Names of clubs, teams, players and events are data: data-user-content dir="auto", never translated.
    · English in the markup; the club page is translated by the catalogue (public/i18n/dom.js), SYSTEM by its own
      (ctx.T for text JavaScript speaks, ctx.translate for a region painted after SYSTEM's paint).
    · No inline style (CSP). Widths are SVG attributes; colours are classes (ev-acc--<accent>).
@@ -279,14 +279,14 @@
     var n = ev.registeredCount || 0;
     out.push('<span class="ev-meta"><b data-no-i18n>' + esc(num(n)) + (ev.capacity != null ? ' / ' + esc(num(ev.capacity)) : '') + '</b> <span>' + unit(ev.participation, ev.capacity != null ? ev.capacity : n) + '</span></span>');
     out.push('<span class="ev-meta ev-meta--date">' + range(ev.startsAt, ev.endsAt) + '</span>');
-    if (ev.online) out.push('<span class="ev-meta">Online</span>');
-    else if (ev.location) out.push('<span class="ev-meta" data-user-content>' + esc(ev.location) + '</span>');
+    if (ev.online) out.push('<span class="ev-meta">Held online</span>');
+    else if (ev.location) out.push('<span class="ev-meta" data-user-content dir="auto">' + esc(ev.location) + '</span>');
     return out.join('');
   }
   function organiser(ev) {
     if (ev.organiser && ev.organiser.type === 'PLATFORM') return '<span class="ev-org">Familista</span>';
     var c = ev.organiser && ev.organiser.club;
-    return c ? '<span class="ev-org" data-user-content>' + esc(c.name) + '</span>' : '';
+    return c ? '<span class="ev-org" data-user-content dir="auto">' + esc(c.name) + '</span>' : '';
   }
   function primary(ev, canEnter) {
     if (ev.status === 'COMPLETED') return '<button class="lg-act ev-act" type="button" data-ev-open="' + esc(ev.id) + '" data-ev-tab="standings">View results</button>';
@@ -304,9 +304,9 @@
       + '<div class="ev-art">' + artwork(ev.artwork || ART_OF[ev.category], a) + '<span class="ev-art-cat">' + catName(ev.category) + '</span>' + countdownHtml(ev) + '</div>'
       + '<div class="ev-card-b">'
       + '<div class="ev-card-top">' + statusChip(ev.status) + (ev.isOwnClub ? '<span class="lg-chip ev-own">Your club</span>' : '') + organiser(ev) + '</div>'
-      + '<h3 class="ev-card-t" id="ev-t-' + esc(ev.id) + '"><button type="button" class="ev-card-open" data-ev-open="' + esc(ev.id) + '" data-user-content>' + esc(ev.title) + '</button></h3>'
-      + (ev.subtitle ? '<p class="ev-card-s" data-user-content>' + esc(ev.subtitle) + '</p>' : '')
-      + (ev.description && !o.grid ? '<p class="ev-card-d" data-user-content>' + esc(ev.description) + '</p>' : '')
+      + '<h3 class="ev-card-t" id="ev-t-' + esc(ev.id) + '"><button type="button" class="ev-card-open" data-ev-open="' + esc(ev.id) + '" data-user-content dir="auto">' + esc(ev.title) + '</button></h3>'
+      + (ev.subtitle ? '<p class="ev-card-s" data-user-content dir="auto">' + esc(ev.subtitle) + '</p>' : '')
+      + (ev.description && !o.grid ? '<p class="ev-card-d" data-user-content dir="auto">' + esc(ev.description) + '</p>' : '')
       + '<div class="ev-metas">' + metaChips(ev) + '</div>'
       + '<div class="ev-card-f">' + closesHtml(ev) + '<span class="ev-sp"></span>' + primary(ev, o.canEnter)
       + '<button class="lg-act ev-act" type="button" data-ev-open="' + esc(ev.id) + '">Details</button></div>'
@@ -328,7 +328,7 @@
   function bar(n, of, cls) {
     if (of == null || !(of > 0)) return '';
     var w = Math.max(0, Math.min(100, (n / of) * 100));
-    return '<svg class="ev-bar ' + (cls || '') + '" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" class="ev-bar-bg"/><rect width="' + w.toFixed(1) + '" height="6" rx="3" class="ev-bar-v"/></svg>';
+    return '<svg class="ev-meter ' + (cls || '') + '" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="6" rx="3" class="ev-meter-bg"/><rect width="' + w.toFixed(1) + '" height="6" rx="3" class="ev-meter-v"/></svg>';
   }
 
   // ── the event form (create and edit) ───────────────────────────────────────
@@ -359,24 +359,24 @@
       audience = '<div class="ev-aud" data-ev-aud' + (vis === 'TARGETED' ? '' : ' hidden') + '>'
         + '<div class="ev-aud-h">Countries</div><div class="ev-checks">' + (t.countries.length ? t.countries.map(function (c) {
           var k = String(c.country).trim().toLowerCase();
-          return '<label class="ev-check"><input type="checkbox" name="targetCountries" value="' + esc(k) + '"' + (have(ev.targetCountries, k) ? ' checked' : '') + '><span data-user-content>' + esc(c.country) + '</span> <b data-no-i18n>' + esc(num(c.clubs)) + '</b></label>';
+          return '<label class="ev-check"><input type="checkbox" name="targetCountries" value="' + esc(k) + '"' + (have(ev.targetCountries, k) ? ' checked' : '') + '><span data-user-content dir="auto">' + esc(c.country) + '</span> <b data-no-i18n>' + esc(num(c.clubs)) + '</b></label>';
         }).join('') : '<span class="ev-na">—</span>') + '</div>'
         + '<div class="ev-aud-h">Clubs</div><input class="ev-in" type="search" data-ev-club-q placeholder="Search clubs" aria-label="Search clubs" autocomplete="off">'
         + '<div class="ev-checks ev-checks--clubs" data-ev-clubs>' + clubChecks(t.clubs, ev.targetClubIds) + '</div>'
         + '</div>';
     }
     return '<form class="ev-form" data-ev-form novalidate>'
-      + sec('Event', field('title', 'Title', '<input class="ev-in" name="title" required maxlength="140" value="' + esc(ev.title || '') + '" data-user-content>')
-        + field('subtitle', 'Subtitle', '<input class="ev-in" name="subtitle" maxlength="200" value="' + esc(ev.subtitle || '') + '" data-user-content>')
+      + sec('Event', field('title', 'Title', '<input class="ev-in" name="title" required maxlength="140" value="' + esc(ev.title || '') + '" data-user-content dir="auto">')
+        + field('subtitle', 'Subtitle', '<input class="ev-in" name="subtitle" maxlength="200" value="' + esc(ev.subtitle || '') + '" data-user-content dir="auto">')
         + '<div class="ev-row">' + field('category', 'Type', '<select class="ev-in" name="category" data-ev-look>' + opts(CATEGORIES.map(function (c) { return [c[0], c[2]]; }), cat) + '</select>')
         + field('participation', 'Entered by', '<select class="ev-in" name="participation"' + (ev.registeredCount ? ' disabled' : '') + '>' + opts([['TEAM', 'Teams'], ['INDIVIDUAL', 'Players'], ['CLUB', 'Clubs']], ev.participation || 'TEAM') + '</select>') + '</div>'
-        + field('description', 'Description', '<textarea class="ev-in" name="description" rows="4" maxlength="5000" data-user-content>' + esc(ev.description || '') + '</textarea>'))
+        + field('description', 'Description', '<textarea class="ev-in" name="description" rows="4" maxlength="5000" data-user-content dir="auto">' + esc(ev.description || '') + '</textarea>'))
       + sec('When and where', '<div class="ev-row">' + field('startsAt', 'Starts', '<input class="ev-in" type="datetime-local" name="startsAt" required value="' + esc(toLocal(ev.startsAt)) + '">')
         + field('endsAt', 'Ends', '<input class="ev-in" type="datetime-local" name="endsAt" required value="' + esc(toLocal(ev.endsAt)) + '">') + '</div>'
         + '<div class="ev-row">' + field('registrationOpensAt', 'Registration opens', '<input class="ev-in" type="datetime-local" name="registrationOpensAt" value="' + esc(toLocal(ev.rawRegistrationOpensAt)) + '">', 'Empty: when it is published')
         + field('registrationClosesAt', 'Registration closes', '<input class="ev-in" type="datetime-local" name="registrationClosesAt" value="' + esc(toLocal(ev.rawRegistrationClosesAt)) + '">', 'Empty: when it starts') + '</div>'
-        + '<div class="ev-row">' + field('location', 'Location', '<input class="ev-in" name="location" maxlength="160" value="' + esc(ev.location || '') + '" data-user-content>')
-        + '<label class="ev-check ev-check--line"><input type="checkbox" name="online"' + (ev.online ? ' checked' : '') + '><span>Online</span></label></div>')
+        + '<div class="ev-row">' + field('location', 'Location', '<input class="ev-in" name="location" maxlength="160" value="' + esc(ev.location || '') + '" data-user-content dir="auto">')
+        + '<label class="ev-check ev-check--line"><input type="checkbox" name="online"' + (ev.online ? ' checked' : '') + '><span>Held online</span></label></div>')
       + sec('Who can take part', '<div class="ev-row">' + field('ageMin', 'Youngest age group (U)', '<input class="ev-in" type="number" name="ageMin" min="5" max="99" value="' + esc(ev.ageMin == null ? '' : ev.ageMin) + '">')
         + field('ageMax', 'Oldest age group (U)', '<input class="ev-in" type="number" name="ageMax" min="5" max="99" value="' + esc(ev.ageMax == null ? '' : ev.ageMax) + '">') + '</div>'
         + '<div class="ev-row">' + field('capacity', 'Places', '<input class="ev-in" type="number" name="capacity" min="1" max="100000" value="' + esc(ev.capacity == null ? '' : ev.capacity) + '">', 'Empty: no limit')
@@ -387,7 +387,7 @@
         + '<div class="ev-banner-prev" data-ev-prev>' + bannerPreview(cat, ev.rawAccent, ev.rawArtwork, o.design) + '</div>'
         + '<div class="ev-fs-b">' + field('artwork', 'Artwork', '<select class="ev-in" name="artwork" data-ev-look>' + opts([['', 'Platform style']].concat(ARTWORKS.map(function (a) { return [a, ARTWORK_NAMES[a]]; })), ev.rawArtwork || '') + '</select>')
         + field('accent', 'Colour', '<select class="ev-in" name="accent" data-ev-look>' + opts([['', 'Platform style']].concat(ACCENTS.map(function (a) { return [a, ACCENT_NAMES[a]]; })), ev.rawAccent || '') + '</select>', 'Platform style follows the Familista design for this type') + '</div></div>')
-      + sec('Rewards', field('rewards', 'One reward per line', '<textarea class="ev-in" name="rewards" rows="3" data-user-content>' + esc(rewards) + '</textarea>', 'Up to 10'))
+      + sec('Rewards', field('rewards', 'One reward per line', '<textarea class="ev-in" name="rewards" rows="3" data-user-content dir="auto">' + esc(rewards) + '</textarea>', 'Up to 10'))
       + '<p class="ev-form-err" data-ev-err="_" role="alert"></p>'
       + '</form>';
   }
@@ -401,7 +401,7 @@
   function clubChecks(clubs, chosen) {
     if (!clubs || !clubs.length) return '<span class="ev-na">—</span>';
     return clubs.map(function (c) {
-      return '<label class="ev-check"><input type="checkbox" name="targetClubIds" value="' + esc(c.id) + '"' + ((chosen || []).indexOf(c.id) >= 0 ? ' checked' : '') + '><span data-user-content>' + esc(c.name) + '</span></label>';
+      return '<label class="ev-check"><input type="checkbox" name="targetClubIds" value="' + esc(c.id) + '"' + ((chosen || []).indexOf(c.id) >= 0 ? ' checked' : '') + '><span data-user-content dir="auto">' + esc(c.name) + '</span></label>';
     }).join('');
   }
   /** Read the form into the API's shape; null fields are cleared. Returns { body, errors }. */
@@ -472,7 +472,7 @@
     function head(ev) {
       return '<div class="ev-dh ev-acc--' + acc(ev.accent) + '"><div class="ev-dh-art">' + artwork(ev.artwork || ART_OF[ev.category], ev.accent) + countdownHtml(ev) + '</div>'
         + '<div class="ev-dh-b"><div class="ev-card-top">' + statusChip(ev.status) + '<span class="lg-chip">' + catName(ev.category) + '</span>' + organiser(ev) + '</div>'
-        + '<h2 class="ev-dh-t" data-user-content>' + esc(ev.title) + '</h2>' + (ev.subtitle ? '<p class="ev-card-s" data-user-content>' + esc(ev.subtitle) + '</p>' : '')
+        + '<h2 class="ev-dh-t" data-user-content dir="auto">' + esc(ev.title) + '</h2>' + (ev.subtitle ? '<p class="ev-card-s" data-user-content dir="auto">' + esc(ev.subtitle) + '</p>' : '')
         + '<div class="ev-metas">' + metaChips(ev) + '</div></div></div>';
     }
     function html() {
@@ -494,13 +494,13 @@
         + metric('Waiting list', '<span data-no-i18n>' + esc(num(ev.waitlistCount || 0)) + '</span>')
         + metric('Age groups', ev.ageLabel ? '<span data-no-i18n>' + esc(ev.ageLabel) + '</span>' : 'All ages')
         + metric('Entries per club', ev.maxPerClub != null ? '<span data-no-i18n>' + esc(num(ev.maxPerClub)) + '</span>' : 'No limit')
-        + metric('Location', ev.online ? 'Online' : ev.location ? '<span data-user-content>' + esc(ev.location) + '</span>' : null)
-        + '</div>' + bar(ev.registeredCount, ev.capacity, 'ev-bar--places');
-      out += '<section class="ev-sec"><h3>About</h3>' + (ev.description ? '<p class="ev-prose" data-user-content>' + esc(ev.description) + '</p>' : '<p class="ev-na">The organiser has not described this event.</p>') + '</section>';
+        + metric('Location', ev.online ? 'Held online' : ev.location ? '<span data-user-content dir="auto">' + esc(ev.location) + '</span>' : null)
+        + '</div>' + bar(ev.registeredCount, ev.capacity, 'ev-meter--places');
+      out += '<section class="ev-sec"><h3>About</h3>' + (ev.description ? '<p class="ev-prose" data-user-content dir="auto">' + esc(ev.description) + '</p>' : '<p class="ev-na">The organiser has not described this event.</p>') + '</section>';
       out += '<section class="ev-sec"><h3>Rewards</h3>' + (ev.rewards && ev.rewards.length
-        ? '<ul class="ev-rewards">' + ev.rewards.map(function (r) { return '<li>' + emblemSmall('award', ev.accent) + '<span><b data-user-content>' + esc(r.label) + '</b>' + (r.detail ? '<i data-user-content>' + esc(r.detail) + '</i>' : '') + '</span></li>'; }).join('') + '</ul>'
+        ? '<ul class="ev-rewards">' + ev.rewards.map(function (r) { return '<li>' + emblemSmall('award', ev.accent) + '<span><b data-user-content dir="auto">' + esc(r.label) + '</b>' + (r.detail ? '<i data-user-content dir="auto">' + esc(r.detail) + '</i>' : '') + '</span></li>'; }).join('') + '</ul>'
         : '<p class="ev-na">No rewards are listed for this event.</p>') + '</section>';
-      if (ev.status === 'CANCELLED' && ev.cancelReason) out += '<section class="ev-sec"><h3>Why it was cancelled</h3><p class="ev-prose" data-user-content>' + esc(ev.cancelReason) + '</p></section>';
+      if (ev.status === 'CANCELLED' && ev.cancelReason) out += '<section class="ev-sec"><h3>Why it was cancelled</h3><p class="ev-prose" data-user-content dir="auto">' + esc(ev.cancelReason) + '</p></section>';
       return out;
     }
     function emblemSmall(kind, a) { return '<span class="ev-mini">' + artwork(kind, a, 'sm') + '</span>'; }
@@ -509,7 +509,7 @@
       var mine = S.d.entries || [];
       var out = '<section class="ev-sec"><h3>Your club\'s entries</h3>';
       out += mine.length ? '<ul class="ev-rows">' + mine.map(function (r) {
-        var name = r.participantType === 'CLUB' ? 'The whole club' : '<span data-user-content>' + esc(r.name || '—') + '</span>';
+        var name = r.participantType === 'CLUB' ? 'The whole club' : '<span data-user-content dir="auto">' + esc(r.name || '—') + '</span>';
         var can = (r.status === 'REGISTERED' || r.status === 'WAITLISTED') && ev.status !== 'COMPLETED' && ev.status !== 'CANCELLED' && ev.status !== 'ARCHIVED';
         return '<li class="ev-row-i"><span class="ev-row-n">' + name + '</span>' + entryChip(r.status)
           + (r.result && r.result.rank != null ? '<span class="lg-chip">#<b data-no-i18n>' + esc(r.result.rank) + '</b></span>' : '')
@@ -528,7 +528,7 @@
       if (!c.length) return out + '<p class="ev-na">Nothing in your club can be entered here.</p></section>';
       if (ev.participation === 'INDIVIDUAL') out += '<input class="ev-in" type="search" data-ev-opt-q placeholder="Search players" aria-label="Search players" autocomplete="off" value="' + esc(S.optQ || '') + '">';
       out += '<ul class="ev-rows">' + c.map(function (x) {
-        var label = x.type === 'CLUB' ? 'The whole club' : '<span data-user-content>' + esc(x.name) + '</span>';
+        var label = x.type === 'CLUB' ? 'The whole club' : '<span data-user-content dir="auto">' + esc(x.name) + '</span>';
         var right = x.entered ? '<span class="lg-chip lg-chip--live">Entered</span>'
           : x.eligible ? '<button class="lg-act lg-act--primary ev-act" type="button" data-ev-act="enter:' + esc(x.type) + ':' + esc(x.id) + '"' + (S.busy ? ' disabled' : '') + '>' + (ev.spotsLeft === 0 ? 'Join the waiting list' : 'Enter') + '</button>'
             : '<span class="ev-why">' + esc(x.reason || 'Not eligible') + '</span>';
@@ -544,7 +544,7 @@
       return '<table class="ev-table"><thead><tr><th scope="col">#</th><th scope="col">Entry</th><th scope="col">Club</th><th scope="col" class="ev-num">Score</th></tr></thead><tbody>'
         + rows.map(function (r) {
           return '<tr' + (r.ownClub ? ' class="is-own"' : '') + '><td class="ev-num" data-no-i18n>' + esc(r.position == null ? '—' : r.position) + '</td>'
-            + '<td data-user-content>' + esc(r.name || '—') + '</td><td data-user-content>' + esc(r.club ? r.club.name : '—') + '</td>'
+            + '<td data-user-content dir="auto">' + esc(r.name || '—') + '</td><td data-user-content dir="auto">' + esc(r.club ? r.club.name : '—') + '</td>'
             + '<td class="ev-num" data-no-i18n>' + esc(r.score == null ? '—' : num(r.score) + (r.scoreUnit ? ' ' + r.scoreUnit : '')) + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
@@ -556,7 +556,7 @@
         + metric('Published', ev.publishedAt ? time(ev.publishedAt, dayTime(ev.publishedAt)) : null)
         + metric('Audience', ev.visibility === 'CLUB_INTERNAL' ? 'This club only' : ev.visibility === 'PUBLIC' ? 'Every club' : 'Chosen audience', pub)
         + '</div>';
-      if (ev.publicationNote) out += '<p class="ev-note" data-user-content>' + esc(ev.publicationNote) + '</p>';
+      if (ev.publicationNote) out += '<p class="ev-note" data-user-content dir="auto">' + esc(ev.publicationNote) + '</p>';
       var btn = function (k, label, cls) { return '<button class="lg-act ev-act' + (cls ? ' ' + cls : '') + '" type="button" data-ev-act="' + k + '"' + (S.busy ? ' disabled' : '') + '>' + label + '</button>'; };
       var acts = [];
       if (a.publish) acts.push(btn('publish', 'Publish', 'lg-act--primary'));
@@ -576,7 +576,7 @@
         + S.parts.rows.map(function (r) {
           var name = r.participantType === 'CLUB' ? (r.club ? r.club.name : '—') : r.participantType === 'TEAM' ? (r.team ? r.team.name : '—') : (r.player ? r.player.name : '—');
           var live = r.status === 'REGISTERED' || r.status === 'WAITLISTED';
-          return '<tr><td data-user-content>' + esc(name) + '</td><td data-user-content>' + esc(r.club ? r.club.name : '—') + '</td><td>' + entryChip(r.status) + '</td>'
+          return '<tr><td data-user-content dir="auto">' + esc(name) + '</td><td data-user-content dir="auto">' + esc(r.club ? r.club.name : '—') + '</td><td>' + entryChip(r.status) + '</td>'
             + '<td class="ev-num" data-no-i18n>' + esc(r.result && r.result.rank != null ? '#' + r.result.rank : '—') + '</td>'
             + '<td>' + (live && a.edit ? '<button class="lg-act ev-act" type="button" data-ev-act="decline:' + esc(r.id) + '">Decline</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>';
