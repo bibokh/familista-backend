@@ -3023,10 +3023,10 @@
   "Blue": "Blau",
   "Rose": "Rosé",
   "Teal": "Petrol",
-  "Orange": "Orange",
+  "Orange": "Orangefarben",
   "Slate": "Schiefergrau",
   "Trophy": "Pokal",
-  "Sprint": "Sprint",
+  "Sprint": "Spurt",
   "AI analysis": "KI-Analyse",
   "Handshake": "Handschlag",
   "Camp": "Lager",
@@ -3074,7 +3074,7 @@
   "Keep a waiting list when it is full": "Bei voller Belegung eine Warteliste führen",
   "Audience": "Zielgruppe",
   "Who sees it": "Wer es sieht",
-  "Banner": "Banner",
+  "Banner": "Titelbild",
   "Artwork": "Motiv",
   "Platform style": "Plattform-Stil",
   "Colour": "Farbe",
@@ -3234,5 +3234,6 @@
   "Registration closes in \u0000 day": "Anmeldung schließt in \u0000 Tag",
   "Registration closes in \u0000 day|plural": "Anmeldung schließt in \u0000 Tag||Anmeldung schließt in \u0000 Tagen",
   "\u0000 events": "\u0000 Events",
-  "\u0000 events|plural": "\u0000 Event||\u0000 Events"
+  "\u0000 events|plural": "\u0000 Event||\u0000 Events",
+  "Held online": "Findet online statt"
 }

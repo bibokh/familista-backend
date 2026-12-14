@@ -2452,5 +2452,6 @@
   "Registration closes in \u0000 day": "Les inscriptions ferment dans \u0000 jour",
   "Registration closes in \u0000 day|plural": "Les inscriptions ferment dans \u0000 jour||Les inscriptions ferment dans \u0000 jours||Les inscriptions ferment dans \u0000 jours",
   "\u0000 events": "\u0000 événements",
-  "\u0000 events|plural": "\u0000 événement||\u0000 événements||\u0000 événements"
+  "\u0000 events|plural": "\u0000 événement||\u0000 événements||\u0000 événements",
+  "Held online": "Se déroule en ligne"
 }

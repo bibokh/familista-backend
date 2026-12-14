@@ -220,9 +220,7 @@
       "Tokens",
       "Version",
       "Zoom",
-      "prefers-reduced-motion: reduce",
-      "Orange",
-      "Sprint"
+      "prefers-reduced-motion: reduce"
     ],
     "design-system/ar": [
       "Familista Vision",
@@ -424,13 +422,7 @@
       "System",
       "Trend",
       "WAU",
-      "live",
-      "Event",
-      "Orange",
-      "Sprint",
-      "Online",
-      "Banner",
-      "Events"
+      "live"
     ],
     "system/ar": [
       "COUNT(Club)",
@@ -798,9 +790,6 @@
       "Phase",
       "Fusion",
       "Zone (Z)",
-      "Orange",
-      "Sprint",
-      "Banner",
       "Detail",
       "Events"
     ],

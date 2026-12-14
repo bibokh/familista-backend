@@ -1034,10 +1034,10 @@
   "Blue": "Blau",
   "Rose": "Rosé",
   "Teal": "Petrol",
-  "Orange": "Orange",
+  "Orange": "Orangefarben",
   "Slate": "Schiefergrau",
   "Trophy": "Pokal",
-  "Sprint": "Sprint",
+  "Sprint": "Spurt",
   "Scouting": "Spielerbeobachtung",
   "AI analysis": "KI-Analyse",
   "Handshake": "Handschlag",
@@ -1058,5 +1058,6 @@
   "One event in a floating panel: its banner header, then overview, entries, standings and organising tabs with the actions the reader may take.": "Ein Event in einem schwebenden Panel: Banner-Kopf, dann die Tabs Überblick, Anmeldungen, Rangliste und Organisation mit den Aktionen, die der Leser ausführen darf.",
   "Creating or editing an event in sections: the event, when and where, who can take part, audience, banner with a live preview, and rewards.": "Ein Event in Abschnitten erstellen oder bearbeiten: das Event, wann und wo, wer teilnehmen darf, Zielgruppe, Banner mit Live-Vorschau und Prämien.",
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "Stile der Events-Seite des Vereins und des Event-Kits, das sie mit dem Owner teilt.",
-  "Styles that belong to Design System Control's Events design section.": "Stile des Bereichs Event-Design in Design System Control."
+  "Styles that belong to Design System Control's Events design section.": "Stile des Bereichs Event-Design in Design System Control.",
+  "Grid": "Raster"
 }
