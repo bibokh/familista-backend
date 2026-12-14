@@ -75,7 +75,7 @@ export interface TelemetryContext {
 export const CLUB_MODULES: ReadonlySet<string> = new Set([
   'club-home', 'squad', 'training', 'training-centre', 'academy', 'academy-team',
   'video-intelligence', 'transfers', 'coach-market', 'coaches',
-  'familista-league', 'match-center', 'people-access', 'settings',
+  'familista-league', 'match-center', 'events', 'people-access', 'settings',
 ]);
 
 /**

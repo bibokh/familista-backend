@@ -119,7 +119,7 @@
     var c = EV.counts || {};
     TABS.forEach(function (t) { var b = $('[data-ev-count="' + t[0] + '"]'); if (b) b.textContent = c[t[0]] != null ? K().num(c[t[0]]) : ''; });
     var meta = $('[data-ev-slot="meta"]');
-    if (meta) meta.textContent = EV.rows && EV.mode === 'catalogue' ? (EV.total === 1 ? '1 event' : K().num(EV.total) + ' events') : '';
+    if (meta) meta.textContent = EV.rows && EV.mode === 'catalogue' ? (EV.total === 1 ? '1 event' : EV.total + ' events') : '';
   }
   function paintHistory(host) {
     var d = EV.side && EV.side.kind === 'history' ? EV.side.data : null;
@@ -326,12 +326,20 @@
       EV.bound = true;
       host.addEventListener('click', onClick); host.addEventListener('input', onInput); host.addEventListener('keydown', onKey);
     }
-    var p = prefs(); EV.view = p.view === 'grid' ? 'grid' : 'list';
-    Array.prototype.forEach.call(host.querySelectorAll('[data-ev-view]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-ev-view') === EV.view ? 'true' : 'false'); });
     var nb = host.querySelector('[data-ev-new]'); if (nb) nb.hidden = !canOrganise();
     if (!EV.month) EV.month = monthStart(new Date());
     paintCal(); paintSide();
-    reloadAll();
+    // The reader's own choice of layout, else the one the platform's design opens on. The design is read before the
+    // first paint of the list, so the list never redraws itself from one layout into the other under the reader.
+    var p = prefs(), seq = EV.seq;
+    var start = function (view) {
+      if (seq !== EV.seq || EV.root !== host) return;
+      EV.view = view;
+      Array.prototype.forEach.call(host.querySelectorAll('[data-ev-view]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-ev-view') === EV.view ? 'true' : 'false'); });
+      reloadAll();
+    };
+    if (p.view === 'grid' || p.view === 'list') start(p.view);
+    else K().design().then(function (d) { start(d && d.defaultLayout === 'grid' ? 'grid' : 'list'); });
     clearInterval(EV.timer);
     EV.timer = setInterval(function () {
       if (doc.hidden || !EV.root) return;

@@ -49,6 +49,24 @@
     return (b && (b.message || (b.error && b.error.message))) || (e && (e.userMessage || e.message)) || 'Something went wrong';
   }
 
+  // ── the platform's event design (Design System Control → Events design) ──────
+  // Read once and kept briefly: the layout a club's page opens on and, per kind of event, the banner its events wear
+  // when their organiser chose none. The server has already resolved every event's own look; this is for the places
+  // that draw a look before an event exists — the form's preview — and for the page's opening layout.
+  var designMemo = null;
+  function design(fresh) {
+    if (!fresh && designMemo && Date.now() - designMemo.at < 60000) return designMemo.p;
+    var p = get('/design', null, true).then(null, function () { return null; });
+    designMemo = { at: Date.now(), p: p };
+    return p;
+  }
+  function designLook(d, category) {
+    var c = d && d.categories ? d.categories.filter(function (x) { return x.category === category; })[0] : null;
+    // Without the design (it could not be read) the form still previews something honest: the kind's own emblem.
+    return c ? { accent: c.accent, artwork: c.artwork } : { accent: 'amber', artwork: ART_OF[category] || 'custom' };
+  }
+  function forgetDesign() { designMemo = null; }
+
   // ── words ──────────────────────────────────────────────────────────────────
   var CATEGORIES = [
     ['TOURNAMENT', 'Tournaments', 'Tournament'],
@@ -63,6 +81,10 @@
     ['CUSTOM', 'Custom events', 'Event'],
   ];
   var ART_OF = { TOURNAMENT: 'trophy', TRAINING_CHALLENGE: 'sprint', TALENT_DISCOVERY: 'scout', AI_TACTICAL_CHALLENGE: 'ai', FRIENDLY_MATCH: 'friendly', TRAINING_CAMP: 'camp', COMMERCIAL_OFFER: 'offer', REWARDS_CERTIFICATES: 'award', ADMINISTRATIVE_SOCIAL: 'social', CUSTOM: 'custom' };
+  // The names the Banner choices are offered under (form, Design System Control).
+  var ACCENT_NAMES = { amber: 'Amber', violet: 'Violet', green: 'Green', blue: 'Blue', rose: 'Rose', teal: 'Teal', orange: 'Orange', slate: 'Slate' };
+  var ARTWORKS = ['trophy', 'sprint', 'scout', 'ai', 'friendly', 'camp', 'offer', 'award', 'social', 'custom'];
+  var ARTWORK_NAMES = { trophy: 'Trophy', sprint: 'Sprint', scout: 'Scouting', ai: 'AI analysis', friendly: 'Handshake', camp: 'Camp', offer: 'Offer', award: 'Medal', social: 'Community', custom: 'Star' };
   function catName(c, plural) { for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i][0] === c) return CATEGORIES[i][plural ? 1 : 2]; return 'Event'; }
   // A state gets a colour only when it is an availability (open, live) or an outcome (cancelled): CLAUDE.md.
   var STATUS = {
@@ -123,7 +145,9 @@
     return '<span class="ev-closes">' + text + '</span>';
   }
   /** Repaint every countdown inside `el`, touching only the text that changed. */
-  function tick(el, byId) {
+  // `translate` (SYSTEM's catalogue) re-translates a countdown whose phrase changed; the club page's catalogue
+  // watches the DOM itself and needs none.
+  function tick(el, byId, translate) {
     if (!el) return;
     var nodes = el.querySelectorAll('[data-ev-cd]');
     for (var i = 0; i < nodes.length; i++) {
@@ -134,7 +158,7 @@
       var v = nodes[i].querySelector('.ev-cd-v');
       if (c.clock && v) { if (v.textContent !== c.clock) v.textContent = c.clock; continue; }
       var key = c.clock ? 'clock' : c.text;
-      if (nodes[i].getAttribute('data-ev-k') !== key) { nodes[i].setAttribute('data-ev-k', key); nodes[i].innerHTML = countdownInner(c); }
+      if (nodes[i].getAttribute('data-ev-k') !== key) { nodes[i].setAttribute('data-ev-k', key); nodes[i].innerHTML = countdownInner(c); if (translate) translate(nodes[i]); }
     }
   }
 
@@ -344,7 +368,7 @@
     return '<form class="ev-form" data-ev-form novalidate>'
       + sec('Event', field('title', 'Title', '<input class="ev-in" name="title" required maxlength="140" value="' + esc(ev.title || '') + '" data-user-content>')
         + field('subtitle', 'Subtitle', '<input class="ev-in" name="subtitle" maxlength="200" value="' + esc(ev.subtitle || '') + '" data-user-content>')
-        + '<div class="ev-row">' + field('category', 'Type', '<select class="ev-in" name="category">' + opts(CATEGORIES.map(function (c) { return [c[0], c[2]]; }), cat) + '</select>')
+        + '<div class="ev-row">' + field('category', 'Type', '<select class="ev-in" name="category" data-ev-look>' + opts(CATEGORIES.map(function (c) { return [c[0], c[2]]; }), cat) + '</select>')
         + field('participation', 'Entered by', '<select class="ev-in" name="participation"' + (ev.registeredCount ? ' disabled' : '') + '>' + opts([['TEAM', 'Teams'], ['INDIVIDUAL', 'Players'], ['CLUB', 'Clubs']], ev.participation || 'TEAM') + '</select>') + '</div>'
         + field('description', 'Description', '<textarea class="ev-in" name="description" rows="4" maxlength="5000" data-user-content>' + esc(ev.description || '') + '</textarea>'))
       + sec('When and where', '<div class="ev-row">' + field('startsAt', 'Starts', '<input class="ev-in" type="datetime-local" name="startsAt" required value="' + esc(toLocal(ev.startsAt)) + '">')
@@ -359,9 +383,20 @@
         + field('maxPerClub', 'Entries per club', '<input class="ev-in" type="number" name="maxPerClub" min="1" max="1000" value="' + esc(ev.maxPerClub == null ? '' : ev.maxPerClub) + '">', 'Empty: no limit') + '</div>'
         + '<label class="ev-check ev-check--line"><input type="checkbox" name="waitlist"' + (ev.waitlist === false ? '' : ' checked') + '><span>Keep a waiting list when it is full</span></label>')
       + sec('Audience', field('visibility', 'Who sees it', '<select class="ev-in" name="visibility" data-ev-vis>' + opts(visOpts, vis) + '</select>') + audience)
+      + sec('Banner', '<div class="ev-banner-pick">'
+        + '<div class="ev-banner-prev" data-ev-prev>' + bannerPreview(cat, ev.rawAccent, ev.rawArtwork, o.design) + '</div>'
+        + '<div class="ev-fs-b">' + field('artwork', 'Artwork', '<select class="ev-in" name="artwork" data-ev-look>' + opts([['', 'Platform style']].concat(ARTWORKS.map(function (a) { return [a, ARTWORK_NAMES[a]]; })), ev.rawArtwork || '') + '</select>')
+        + field('accent', 'Colour', '<select class="ev-in" name="accent" data-ev-look>' + opts([['', 'Platform style']].concat(ACCENTS.map(function (a) { return [a, ACCENT_NAMES[a]]; })), ev.rawAccent || '') + '</select>', 'Platform style follows the Familista design for this type') + '</div></div>')
       + sec('Rewards', field('rewards', 'One reward per line', '<textarea class="ev-in" name="rewards" rows="3" data-user-content>' + esc(rewards) + '</textarea>', 'Up to 10'))
       + '<p class="ev-form-err" data-ev-err="_" role="alert"></p>'
       + '</form>';
+  }
+  /** The banner an event of this kind will wear: the organiser's choice, else the platform design's. */
+  function bannerPreview(category, accent, art, d) {
+    var look = designLook(d, category);
+    var a = accent && ACCENTS.indexOf(accent) >= 0 ? accent : look.accent;
+    var w = art && ARTWORKS.indexOf(art) >= 0 ? art : look.artwork;
+    return '<div class="ev-art ev-art--prev ev-acc--' + acc(a) + '">' + artwork(w, a) + '<span class="ev-art-cat">' + catName(category) + '</span></div>';
   }
   function clubChecks(clubs, chosen) {
     if (!clubs || !clubs.length) return '<span class="ev-na">—</span>';
@@ -381,6 +416,8 @@
       location: v('location') || null, online: !!(form.elements.online && form.elements.online.checked),
       ageMin: int('ageMin'), ageMax: int('ageMax'), capacity: int('capacity'), maxPerClub: int('maxPerClub'),
       waitlist: !!(form.elements.waitlist && form.elements.waitlist.checked), visibility: v('visibility'),
+      // Empty: follow the platform's design for the type.
+      accent: v('accent') || null, artwork: v('artwork') || null,
     };
     if (form.elements.participation && !form.elements.participation.disabled) body.participation = v('participation');
     try { body.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { body.timezone = null; }
@@ -413,7 +450,7 @@
   // ── the event detail ───────────────────────────────────────────────────────
   // A controller over one container: the club page puts it in a floating panel, the Owner beside the list.
   function Detail(ctx) {
-    var S = { id: null, d: null, tab: 'overview', opts: null, board: null, parts: null, busy: false, err: null, form: false, targets: null };
+    var S = { id: null, d: null, tab: 'overview', opts: null, board: null, parts: null, busy: false, err: null, form: false, targets: null, design: null };
     var T = ctx.T || function (s) { return s; };
     function el() { return ctx.el(); }
     function paint() {
@@ -549,7 +586,7 @@
       var ev = S.form.ev;
       return '<div class="ev-pad"><h2 class="ev-form-t">' + (ev && ev.id ? 'Edit event' : (S.form.scope === 'PLATFORM' ? 'New platform event' : 'New club event')) + '</h2>'
         + (S.form.scope === 'CLUB' ? '<p class="ev-note">A club event is seen by this club. To show it to other clubs, Familista approves it first.</p>' : '')
-        + formHtml(ev, { scope: S.form.scope, targets: S.targets })
+        + formHtml(ev, { scope: S.form.scope, targets: S.targets, design: S.design })
         + '<div class="ev-acts ev-acts--form"><button class="lg-act" type="button" data-ev-act="form-cancel">Cancel</button>'
         + '<button class="lg-act lg-act--primary" type="button" data-ev-act="form-save"' + (S.busy ? ' disabled' : '') + '>' + (ev && ev.id ? 'Save changes' : 'Create draft') + '</button></div></div>';
     }
@@ -660,14 +697,20 @@
       if (!ev) { S.id = null; S.d = null; }
       S.form = { scope: scope, ev: ev || null }; S.err = null;
       paint();
+      if (!S.design) design().then(function (d) { S.design = d; if (S.form) syncLook(el() && el().querySelector('[data-ev-form]')); });
       if (scope === 'PLATFORM' && !S.targets) {
         get('/control/targets', null, true).then(function (t) { S.targets = t; if (S.form) { var keep = readKeep(); paint(); restore(keep); } }, function () { /* the form works without the list */ });
       }
     }
     // A repaint while the form is open keeps what was typed.
     function readKeep() { var f = el() && el().querySelector('[data-ev-form]'); if (!f) return null; var o = {}; Array.prototype.forEach.call(f.elements, function (x) { if (x.name && x.type !== 'checkbox') o[x.name] = x.value; }); return o; }
-    function restore(o) { var f = el() && el().querySelector('[data-ev-form]'); if (!f || !o) return; for (var k in o) if (f.elements[k] && f.elements[k].type !== 'checkbox') f.elements[k].value = o[k]; syncVis(f); }
+    function restore(o) { var f = el() && el().querySelector('[data-ev-form]'); if (!f || !o) return; for (var k in o) if (f.elements[k] && f.elements[k].type !== 'checkbox') f.elements[k].value = o[k]; syncVis(f); syncLook(f); }
     function syncVis(f) { var a = f.querySelector('[data-ev-aud]'); if (a) a.hidden = f.elements.visibility.value !== 'TARGETED'; }
+    function syncLook(f) {
+      var box = f && f.querySelector('[data-ev-prev]'); if (!box) return;
+      box.innerHTML = bannerPreview(f.elements.category.value, f.elements.accent.value, f.elements.artwork.value, S.design);
+      if (ctx.translate) ctx.translate(box);
+    }
     function save() {
       var f = el().querySelector('[data-ev-form]'); if (!f) return;
       var ev = S.form.ev, scope = S.form.scope;
@@ -712,6 +755,8 @@
         }, 300);
       } else if (t.matches && t.matches('[data-ev-vis]')) {
         syncVis(t.form);
+      } else if (t.matches && t.matches('[data-ev-look]')) {
+        syncLook(t.form);
       } else if (t.getAttribute && t.getAttribute('aria-invalid') === 'true') {
         t.removeAttribute('aria-invalid');
       }
@@ -729,7 +774,7 @@
       load: load, refresh: function () { return S.id ? refresh() : Promise.resolve(); }, openForm: openForm,
       bind: function (host) { host.addEventListener('click', onClick); host.addEventListener('input', onInput); host.addEventListener('change', onInput); host.addEventListener('keydown', onKey); },
       state: function () { return S; },
-      tick: function () { var host = el(); if (host && S.d) { var m = {}; m[S.d.event.id] = S.d.event; tick(host, m); } },
+      tick: function () { var host = el(); if (host && S.d) { var m = {}; m[S.d.event.id] = S.d.event; tick(host, m, ctx.translate); } },
     };
   }
 
@@ -738,7 +783,8 @@
     CATEGORIES: CATEGORIES, catName: catName, statusChip: statusChip, entryChip: entryChip, unit: unit,
     day: day, dayTime: dayTime, time: time, range: range,
     countdown: countdown, countdownHtml: countdownHtml, tick: tick,
-    artwork: artwork, emblem: emblem, ART_OF: ART_OF, ACCENTS: ACCENTS,
+    artwork: artwork, emblem: emblem, ART_OF: ART_OF, ACCENTS: ACCENTS, ARTWORKS: ARTWORKS, ACCENT_NAMES: ACCENT_NAMES, ARTWORK_NAMES: ARTWORK_NAMES,
+    design: design, designLook: designLook, forgetDesign: forgetDesign, bannerPreview: bannerPreview,
     card: card, skeleton: skeleton, empty: empty, metric: metric, bar: bar,
     formHtml: formHtml, readForm: readForm, Detail: Detail,
   });
