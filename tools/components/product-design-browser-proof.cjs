@@ -206,6 +206,7 @@ const budget = (name, values, ok, detail) => {
   async function proofFocus() { await require('./ui-focus-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
+  async function proofEvents() { await require('./events-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   const boxOf = (pg, sel) => pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
 
@@ -760,6 +761,7 @@ const budget = (name, values, ok, detail) => {
     if (want('P34')) await proofFocus();
   if (want('P35')) await proofTouch();
     if (want('P36')) await proofTactical3d();
+    if (want('P37')) await proofEvents();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {

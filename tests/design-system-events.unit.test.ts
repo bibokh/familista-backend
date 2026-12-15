@@ -98,7 +98,7 @@ describe('Design System Control: the Events design section', () => {
     expect(keys.length).toBeGreaterThan(50);
     const en = dict('en');
     expect(keys.filter((k) => !(k in en))).toEqual([]);
-    const SAME = ['Version', 'Orange', 'Sprint'];
+    const SAME = ['Version'];
     for (const c of officialCodes()) {
       const d = dict(c);
       expect([c, keys.filter((k) => !(typeof d[k] === 'string' && d[k].trim()))]).toEqual([c, []]);

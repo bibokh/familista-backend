@@ -421,7 +421,7 @@ describe('5 · and nothing else moved', () => {
   it('the coach\'s sidebar gains the Coach Market and nothing else', async () => {
     expect(await sidebarOf(COACH)).toEqual([
       'club-home', 'squad', 'training', 'video-intelligence',
-      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center',
+      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'events',
     ]);
     // Still not the club's own administration, and still not the platform's.
     for (const forbidden of ['academy', 'people-access', 'system', 'clubs']) {
@@ -432,7 +432,7 @@ describe('5 · and nothing else moved', () => {
   it('the president keeps the full navigation she had', async () => {
     expect(await sidebarOf(PRESIDENT)).toEqual([
       'club-home', 'squad', 'training', 'academy', 'video-intelligence', 'transfers',
-      'coach-market', 'coaches', 'familista-league', 'match-center', 'club-design', 'people-access',
+      'coach-market', 'coaches', 'familista-league', 'match-center', 'events', 'club-design', 'people-access',
     ]);
   });
 
