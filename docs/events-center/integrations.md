@@ -36,18 +36,21 @@ or opening a data flow that needs the Owner's decision first.
 
 ### Video Intelligence
 
-- **What it has.** `VideoAsset` and `VideoClip` are club-private under row-level security. A clip can be shared by
-  token (`shareToken`, `shareExpiresAt`) or with named users (`sharedWithIds`).
+- **What it has.** `VideoAsset` is club-private under FORCE row-level security. `VideoClip` is declared in the schema,
+  with sharing by token (`shareToken`, `shareExpiresAt`) or with named users (`sharedWithIds`). However, no migration
+  creates its table: `tests/production-shape-remediation.integration.test.ts` lists it as unmigrated, so production
+  has no clip table and no RLS policy for clips.
 - **Blocker.** An event's results are recorded by its organiser, often the platform or another club. Linking a result
   to a participant's clip would let the organiser read another club's video, frequently of minors. No consent flow
   covers that.
 - **What completing it needs:**
+  0. A migration creating `VideoClip` with club isolation under FORCE RLS, before any clip can be linked.
   1. A consent decision by the Owner and legal: who may attach, who may see, for how long, and whether minors' clips
      are allowed at all.
   2. A cross-club share grant on `VideoClip`, scoped to one event and revocable, with its own RLS policy and audit.
   3. A migration adding `FamEventResult.videoClipId`, validated against that grant.
   4. Integration tests for the refusal paths.
-- **Possible smaller scope.** A club's internal event linking only the club's own clips needs steps 3 and 4 alone.
+- **Possible smaller scope.** A club's internal event linking only the club's own clips needs steps 0, 3 and 4 alone.
 
 ### AI Tactical Brain
 
@@ -97,7 +100,7 @@ attendance, payments, invoices and calendar entries, and Events already uses its
 - **What completing it needs:**
   1. An Owner decision on which agent (for example the operations agent) may read events, and whether it may only
      draft or may also act.
-  2. A read tool, such as `getClubEvents`, implemented in `workers/agent-handlers.ts` over the existing club-lens
+  2. A read tool, such as `getClubEvents`, implemented in `src/workers/agent-handlers.ts` over the existing club-lens
      services, so it inherits their RLS.
   3. The manifest and read-policy changes in one reviewed PR, with the registry test updated.
   4. Any action, such as entering a team, kept behind the existing human-approval path (`autonomyCeiling: APPROVE`).
