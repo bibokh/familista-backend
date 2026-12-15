@@ -11853,7 +11853,7 @@ enum FamEventCategory {
 
 /// The stored lifecycle. DRAFT, CANCELLED, ARCHIVED and COMPLETED are set by a
 /// person; SCHEDULED, REGISTRATION_OPEN, ACTIVE and COMPLETED follow the clock
-/// once the event is published (src/events-center/lifecycle.ts computes them on
+/// once the event is published (effectiveStatus in src/events-center/rules.ts computes them on
 /// every read and the lifecycle worker stores them).
 enum FamEventStatus {
   DRAFT

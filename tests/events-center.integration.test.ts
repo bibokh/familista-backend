@@ -13,7 +13,7 @@
  *   · concurrency: eight clubs racing for three places get exactly three, the rest wait in order, and a withdrawal
  *     promotes the first of them;
  *   · results, leaderboard (another club's player minimised), certificates kept to their club;
- *   · notices in the inbox, the team's calendar entry, and the lifecycle worker;
+ *   · notices in the inbox, the team's calendar entry (it follows a move and leaves on cancel), and the lifecycle worker;
  *   · the platform design: the Owner's alone, versioned, and drawn by every event that chose no look of its own.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on; CI requires it.
  */
@@ -337,9 +337,18 @@ suite('Events Center on real PostgreSQL', () => {
     const ev = await createPublished('owner', platformEvent({ title: 'Winter camp', category: 'TRAINING_CAMP', participation: 'CLUB', startsAt: hours(100), endsAt: hours(120) }));
     expect((await as('coach').post(`${EV}/${ev.id}/registrations`, { participantType: 'CLUB' })).status).toBe(403);
     expect((await as('adm3').post(`${EV}/${ev.id}/registrations`, { participantType: 'CLUB' })).status).toBe(201);
+    // The organiser moves, renames and relocates it: the entered club's calendar follows, and cancelling takes it out.
+    const calOf = () => asClub(C3, (tx) => tx.clubCalendarEntry.findMany({ where: { externalRef: { startsWith: `fam-event:${ev.id}:` } } }));
+    expect((await calOf()).map((c: Row) => [c.title, c.startsAt.toISOString()])).toEqual([['Winter camp', ev.startsAt]]);
+    const [from, to] = [hours(110), hours(130)];
+    const edit = await as('owner').patch(`${EV}/manage/${ev.id}`, { version: ev.version, title: 'Winter camp, Porto', location: 'Porto', startsAt: from, endsAt: to });
+    expect(edit.status).toBe(200);
+    expect((await calOf()).map((c: Row) => [c.title, c.location, c.startsAt.toISOString(), c.endsAt.toISOString()]))
+      .toEqual([['Winter camp, Porto', 'Porto', from, to]]);
     expect((await as('owner').post(`${EV}/manage/${ev.id}/archive`, {})).status).toBe(409);
     expect((await as('owner').post(`${EV}/manage/${ev.id}/cancel`, { reason: 'Pitch closed' })).body.data.status).toBe('CANCELLED');
-    expect(await db.userNotification.count({ where: { userId: U.adm3.id, kind: 'EVENT_UPDATED', title: 'Cancelled: Winter camp' } })).toBe(1);
+    expect(await db.userNotification.count({ where: { userId: U.adm3.id, kind: 'EVENT_UPDATED', title: 'Cancelled: Winter camp, Porto' } })).toBe(1);
+    expect(await calOf()).toHaveLength(0);
     expect((await as('owner').post(`${EV}/manage/${ev.id}/archive`, {})).body.data.status).toBe('ARCHIVED');
     expect((await as('adm3').get(`${EV}?tab=archive`)).body.data.rows.map((r: Row) => r.id)).toContain(ev.id);
 

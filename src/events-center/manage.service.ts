@@ -25,7 +25,7 @@ import {
 } from './support';
 import { minimisedName, ORGANISER_SELECT, presentEvent } from './present';
 import { windowProblems, type CreateEventInput, type UpdateEventInput } from './schemas';
-import { rejectEntry } from './entries.service';
+import { followEventInCalendars, rejectEntry } from './entries.service';
 
 async function loadManaged(actor: EventActor, id: string, action: string): Promise<FamEvent> {
   const ev = await prisma.famEvent.findUnique({ where: { id } });
@@ -164,8 +164,11 @@ export async function updateEvent(actor: EventActor, id: string, input: UpdateEv
   if (fresh.publishedAt && eff !== fresh.status && fresh.status !== 'DRAFT') await prisma.famEvent.update({ where: { id }, data: { status: eff } });
 
   await auditWrite(actor, 'update', { id, ownerClubId: ev.ownerClubId }, { fields: Object.keys(patch).filter((k) => (patch as Record<string, unknown>)[k] !== undefined) });
-  const moved = ['startsAt', 'endsAt', 'location'].some((k) => (patch as Record<string, unknown>)[k] !== undefined
-    && String((patch as Record<string, unknown>)[k]) !== String((ev as unknown as Record<string, unknown>)[k]));
+  const changed = (k: string) => (patch as Record<string, unknown>)[k] !== undefined
+    && String((patch as Record<string, unknown>)[k]) !== String((ev as unknown as Record<string, unknown>)[k]);
+  const moved = ['startsAt', 'endsAt', 'location'].some(changed);
+  // The entered clubs' calendars show the event as it now is.
+  if (moved || changed('title')) await followEventInCalendars(fresh);
   if (moved && entries > 0) {
     await notify(await entrantsOf(id), 'EVENT_UPDATED', `Updated: ${fresh.title}`, 'The date, time or place of an event you entered has changed.', { eventId: id, link: 'events' });
   }
@@ -201,6 +204,7 @@ export async function cancelEvent(actor: EventActor, id: string, reason: string)
   if (!allowedActions(ev, new Date()).cancel) throw new ConflictError('This event cannot be cancelled now');
   const to = await entrantsOf(id);
   await prisma.famEvent.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason, version: { increment: 1 }, updatedById: actor.userId } });
+  await followEventInCalendars({ ...ev, status: 'CANCELLED' });
   await auditWrite(actor, 'cancel', { id, ownerClubId: ev.ownerClubId }, { reason, entries: to.length });
   emit('EventCancelled', actor, ev.ownerClubId, { eventId: id });
   await notify(to, 'EVENT_UPDATED', `Cancelled: ${ev.title}`, reason, { eventId: id, link: 'events' });

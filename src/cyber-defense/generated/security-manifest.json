@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T20:33:04.828Z",
+  "generatedAt": "2026-12-15T11:37:06.315Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -2774,7 +2774,7 @@
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "15 named path(s) act across clubs (creator-account, creator-session, creator-signin, creator-signup, events-announce, events-lifecycle, events-organizer, events-registration, events-standings, payment-events, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "16 named path(s) act across clubs (creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, payment-events, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",

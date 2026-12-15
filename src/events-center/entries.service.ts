@@ -186,6 +186,23 @@ async function syncCalendar(tx: Tx, reg: Pick<FamEventRegistration, 'id' | 'club
 }
 
 /**
+ * The organiser moved, renamed or cancelled the event: every entered club's calendar follows. A cancelled event
+ * leaves the calendars as a withdrawal does; any other change rewrites the entries in place. The entries are in
+ * the entering clubs' calendars, not the organiser's, so this runs as the system, after the organiser's own
+ * authority has been checked by the caller.
+ */
+export async function followEventInCalendars(ev: Pick<FamEvent, 'id' | 'title' | 'startsAt' | 'endsAt' | 'location' | 'status'>): Promise<number> {
+  return runAsSystem('events-calendar', async () => {
+    const regs = await prisma.famEventRegistration.findMany({ where: { eventId: ev.id, status: 'REGISTERED' }, select: { id: true, clubId: true } });
+    if (!regs.length) return 0;
+    const where = { clubId: { in: [...new Set(regs.map((r) => r.clubId))] }, externalRef: { in: regs.map((r) => `fam-event:${ev.id}:${r.id}`) } };
+    if (ev.status === 'CANCELLED') return (await prisma.clubCalendarEntry.deleteMany({ where })).count;
+    const data = { title: ev.title.slice(0, 140), startsAt: ev.startsAt, endsAt: ev.endsAt, location: ev.location };
+    return (await prisma.clubCalendarEntry.updateMany({ where, data })).count;
+  });
+}
+
+/**
  * Promote waitlisted entries into free places, oldest first. Under the event's lock.
  * Returns the promoted rows so their clubs can be told.
  */

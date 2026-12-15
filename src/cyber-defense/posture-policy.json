@@ -1693,6 +1693,7 @@
     "events-organizer": "An event's organiser (the Owner, or a club administrator of the organising club whose event the Owner approved for other clubs) reads and decides the entries, results and awards of that one event, after canManage said yes; another club's player is shown as a first name and initial.",
     "events-standings": "A published event's leaderboard reads the recorded results of that one event across the clubs taking part, projected to club and team names and scores; another club's player is never named in full.",
     "events-announce": "Publication, cancellation, reminder and result notices: reads the active memberships of the administrators and team coaches of the clubs an event reaches, and the people who made its entries, to write inbox rows. It writes no club row.",
-    "events-lifecycle": "The events lifecycle worker stores the clock's state transitions of published events and claims each event's publication notice and reminder once; it belongs to no club."
+    "events-lifecycle": "The events lifecycle worker stores the clock's state transitions of published events and claims each event's publication notice and reminder once; it belongs to no club.",
+    "events-calendar": "An event's organiser moved, renamed or cancelled it, after loadManaged said they may: reads that one event's active entries (club and id only) and rewrites or removes, by their exact external reference, the calendar rows those entries put in the entering clubs' calendars. It writes no other row."
   }
 }
