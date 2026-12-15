@@ -51,6 +51,8 @@ export const SYSTEM_MODULES: ReadonlyArray<SystemModule> = Object.freeze([
     backing: 'Club, Team, Membership' },
   { key: 'people',        label: 'People & Access',         group: 'PEOPLE',       readiness: 'LIVE',
     backing: 'User, Membership, ClubInvitation, MembershipAuditLog' },
+  { key: 'events-control', label: 'Events Control Center', group: 'COMMAND',      readiness: 'LIVE',
+    backing: 'FamEvent, FamEventRegistration, FamEventResult and FamEventAward, read live; the platform event design is FamEventDesign, set in Design System Control' },
   { key: 'platform-analytics', label: 'Platform Analytics', group: 'INSIGHT',      readiness: 'LIVE',
     backing: 'AnalyticsEvent and AnalyticsSession — unique users, sessions, peaks and cohort retention' },
   { key: 'product-analytics',  label: 'Product Analytics',  group: 'INSIGHT',      readiness: 'LIVE',
@@ -111,5 +113,5 @@ export const CLUB_MODULES: ReadonlyArray<string> = Object.freeze([
   'match-center', 'competitions', 'familista-league', 'medical-center', 'player-intelligence',
   'ai-coach', 'ai-tactical-brain', 'ai-scouting', 'video-intelligence', 'transfers',
   'coach-market', 'club-staff', 'club-people-access', 'club-analytics', 'reports',
-  'club-documents', 'club-history', 'club-notifications', 'club-settings', 'club-design',
+  'club-documents', 'club-history', 'club-notifications', 'club-settings', 'club-design', 'events',
 ]);

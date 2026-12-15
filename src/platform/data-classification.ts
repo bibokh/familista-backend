@@ -46,6 +46,10 @@ export const RESOURCE_CLASSIFICATION: Readonly<Record<string, DataClassification
   'competition.standings': 'PUBLIC',
   'competition.fixtures': 'PUBLIC',
   'competition.results': 'PUBLIC',
+  'events.catalogue': 'PUBLIC',
+  'events.standings': 'PUBLIC',
+  // The platform's event design (banner artwork, accents, layout): no club or personal data.
+  'events.design': 'PUBLIC',
   'player.public-profile': 'PUBLIC',
   'staff.published-profile': 'PUBLIC',
 
@@ -60,6 +64,8 @@ export const RESOURCE_CLASSIFICATION: Readonly<Record<string, DataClassification
   'video.intelligence': 'INTERNAL',
   'analytics.team': 'INTERNAL',
   'notes.coaching': 'INTERNAL',
+  'events.entries': 'INTERNAL',
+  'events.awards': 'INTERNAL',
 
   'contract.player': 'CONFIDENTIAL',
   'contract.staff': 'CONFIDENTIAL',

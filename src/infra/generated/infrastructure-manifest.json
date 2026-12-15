@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-13T20:47:48.081Z",
+  "generatedAt": "2026-12-14T11:50:50.335Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -282,7 +282,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "src/routes/index.ts",
-      "sourceEvidence": "src/routes/index.ts — 64 mounted routers",
+      "sourceEvidence": "src/routes/index.ts — 65 mounted routers",
       "dependencies": [
         "platform-core"
       ],
@@ -324,7 +324,7 @@
       "sourceEvidence": "prisma/schema.prisma — datasource provider",
       "dependencies": [],
       "healthKey": "database",
-      "note": "371 models, 229 enums, 67 migrations."
+      "note": "375 models, 237 enums, 68 migrations."
     },
     {
       "id": "prisma-orm",
@@ -1101,7 +1101,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 286 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 288 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1161,7 +1161,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "701 TypeScript modules under src/."
+      "note": "712 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1625,22 +1625,22 @@
     }
   ],
   "surface": {
-    "routeModules": 74,
+    "routeModules": 75,
     "serviceModules": 102,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 701,
-    "testSuites": 286,
-    "migrations": 67,
-    "prismaModels": 371,
-    "prismaEnums": 229
+    "totalTypeScript": 712,
+    "testSuites": 288,
+    "migrations": 68,
+    "prismaModels": 375,
+    "prismaEnums": 237
   },
   "database": {
     "provider": "postgresql",
-    "models": 371,
-    "enums": 229,
-    "migrations": 67,
-    "latestMigration": "20261209100000_people_access_center"
+    "models": 375,
+    "enums": 237,
+    "migrations": 68,
+    "latestMigration": "20261214100000_events_center"
   },
   "typescript": {
     "target": "ES2020",
@@ -2218,6 +2218,13 @@
       "file": "src/routes/familista-league.routes.ts",
       "writes": 4,
       "reads": 9
+    },
+    {
+      "path": "/events",
+      "router": "eventsRoutes",
+      "file": "src/routes/events.routes.ts",
+      "writes": 13,
+      "reads": 16
     },
     {
       "path": "/match-center",

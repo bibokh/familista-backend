@@ -197,10 +197,10 @@ const sidebarOf = async (userId: string) => sidebarFor((await getContext(userId)
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('1 · the final navigation for a First-Team head coach', () => {
-  it('is exactly Start, Squad, Training, Video, Transfers, Coaches, League, Match Center', async () => {
+  it('is exactly Start, Squad, Training, Video, Transfers, Coaches, League, Match Center, Events', async () => {
     expect(await sidebarOf(COACH)).toEqual([
       'club-home', 'squad', 'training', 'video-intelligence',
-      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center',
+      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'events',
     ]);
   });
 
@@ -348,7 +348,7 @@ describe('6-7 · and everyone else is where they were', () => {
   it('the president keeps the full club navigation', async () => {
     expect(await sidebarOf(PRESIDENT)).toEqual([
       'club-home', 'squad', 'training', 'academy', 'video-intelligence',
-      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'club-design', 'people-access',
+      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'events', 'club-design', 'people-access',
     ]);
   });
 
@@ -363,7 +363,7 @@ describe('6-7 · and everyone else is where they were', () => {
   it('an academy coach gets the academy, and the same football modules', async () => {
     expect(await sidebarOf(ACADEMY)).toEqual([
       'club-home', 'squad', 'training', 'academy', 'video-intelligence',
-      'transfers', 'coaches', 'familista-league', 'match-center',
+      'transfers', 'coaches', 'familista-league', 'match-center', 'events',
     ]);
     expect((await getContext(ACADEMY)).effectiveAccess.canManagePeople).toBe(false);
   });

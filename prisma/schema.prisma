@@ -280,6 +280,10 @@ model Club {
   manufacturingRequests   ManufacturingRequest[]
   designWorkspaceSettings DesignWorkspaceSetting[]
 
+  // Events Center: the events this club organises, and its entries in any event.
+  famEventsOwned        FamEvent[]             @relation("FamEventOwnerClub")
+  famEventRegistrations FamEventRegistration[] @relation("FamEventRegistrationClub")
+
   @@index([stripeCustomerId])
   @@index([franchiseUnitId])
 }
@@ -451,6 +455,7 @@ model Player {
   playerSeasonStats PlayerSeasonStats[]
   marketValues      PlayerMarketValue[]
   contractStatus    PlayerContractStatus?
+  famEventEntries   FamEventRegistration[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -533,10 +538,11 @@ model Team {
 
   players          Player[]
   memberships      Membership[]
-  currentUsers     User[]            @relation("UserCurrentTeam")
+  currentUsers     User[]                 @relation("UserCurrentTeam")
   matches          Match[]
   trainingSessions TrainingSession[]
   invitations      ClubInvitation[]
+  famEventEntries  FamEventRegistration[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5346,6 +5352,12 @@ enum UserNotificationKind {
   AUCTION_WON
   AUCTION_LOST
   TRANSFER_COMPLETED
+  // ── events center ──────────────────────────────────────────────────────
+  EVENT_PUBLISHED
+  EVENT_REGISTRATION
+  EVENT_REMINDER
+  EVENT_UPDATED
+  EVENT_RESULT
 }
 
 model Tournament {
@@ -11807,4 +11819,244 @@ model AccessPolicyVersion {
 
   @@unique([key, version])
   @@index([key, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Events Center
+// Tournaments, challenges, talent days, camps, offers and the rest, in every
+// club's workspace.
+// ─────────────────────────────────────────────────────────────────────────
+// An event is either the PLATFORM's (organised by the Platform Owner, no owning
+// club) or a CLUB's (organised by that club's administrators). A club event is
+// seen by its own club; it reaches other clubs only once the Owner approves its
+// publication. Participation is by a player, a team or a whole club, and every
+// entry belongs to the club that made it — RLS isolates entries, results and
+// awards by that club (20261214100000_events_center).
+
+enum FamEventScope {
+  PLATFORM
+  CLUB
+}
+
+enum FamEventCategory {
+  TOURNAMENT
+  TRAINING_CHALLENGE
+  TALENT_DISCOVERY
+  AI_TACTICAL_CHALLENGE
+  FRIENDLY_MATCH
+  TRAINING_CAMP
+  COMMERCIAL_OFFER
+  REWARDS_CERTIFICATES
+  ADMINISTRATIVE_SOCIAL
+  CUSTOM
+}
+
+/// The stored lifecycle. DRAFT, CANCELLED, ARCHIVED and COMPLETED are set by a
+/// person; SCHEDULED, REGISTRATION_OPEN, ACTIVE and COMPLETED follow the clock
+/// once the event is published (effectiveStatus in src/events-center/rules.ts computes them on
+/// every read and the lifecycle worker stores them).
+enum FamEventStatus {
+  DRAFT
+  SCHEDULED
+  REGISTRATION_OPEN
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  ARCHIVED
+}
+
+enum FamEventParticipation {
+  INDIVIDUAL
+  TEAM
+  CLUB
+}
+
+enum FamEventVisibility {
+  /// The organising club only (a platform event is never this).
+  CLUB_INTERNAL
+  /// The clubs, countries and teams named in the event's targets.
+  TARGETED
+  /// Every club on the platform.
+  PUBLIC
+}
+
+/// A club event's request to be seen outside its club, decided by the Owner.
+enum FamEventPublication {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum FamEventRegistrationStatus {
+  REGISTERED
+  WAITLISTED
+  WITHDRAWN
+  REJECTED
+}
+
+enum FamEventAwardKind {
+  CERTIFICATE
+  REWARD
+}
+
+/// The Events Center's platform-wide design, set by the Platform Owner in Design System Control: one row (id = 1).
+/// `styles` is { [FamEventCategory]: { accent?, artwork? } } — the look a category's events wear when their organiser
+/// chose none; a category it does not name keeps its built-in look. Holds no club or personal data.
+model FamEventDesign {
+  id            Int      @id @default(1)
+  defaultLayout String   @default("list") @db.VarChar(8)
+  styles        Json     @default("{}")
+  version       Int      @default(1)
+  updatedById   String?
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+model FamEvent {
+  id                   String                @id @default(uuid())
+  scope                FamEventScope
+  /// The organising club; null for a platform event.
+  ownerClubId          String?
+  ownerClub            Club?                 @relation("FamEventOwnerClub", fields: [ownerClubId], references: [id], onDelete: Cascade)
+  category             FamEventCategory
+  status               FamEventStatus        @default(DRAFT)
+  participation        FamEventParticipation @default(TEAM)
+  visibility           FamEventVisibility    @default(CLUB_INTERNAL)
+  publication          FamEventPublication   @default(NONE)
+  publicationNote      String?               @db.VarChar(500)
+  title                String                @db.VarChar(140)
+  subtitle             String?               @db.VarChar(200)
+  description          String?               @db.Text
+  location             String?               @db.VarChar(160)
+  online               Boolean               @default(false)
+  timezone             String?               @db.VarChar(64)
+  startsAt             DateTime
+  endsAt               DateTime
+  registrationOpensAt  DateTime?
+  registrationClosesAt DateTime?
+  /// When clubs may first see it. Null while it is a draft.
+  publishedAt          DateTime?
+  /// When the publication notices went out; null until they have.
+  announcedAt          DateTime?
+  capacity             Int?
+  maxPerClub           Int?
+  waitlist             Boolean               @default(true)
+  /// Kept under the event's registration lock, never computed by a reader.
+  registeredCount      Int                   @default(0)
+  waitlistCount        Int                   @default(0)
+  /// Age bands, U8 = 8 … U23 = 23. Null is open at that end.
+  ageMin               Int?
+  ageMax               Int?
+  targetClubIds        String[]              @default([])
+  targetCountries      String[]              @default([])
+  targetTeamIds        String[]              @default([])
+  /// [{ label, detail? }] — what the event awards, as the organiser wrote it.
+  rewards              Json?
+  /// Design-system accent and artwork keys (public/events/events.css, events-kit.js). Null follows the platform's
+  /// event design (FamEventDesign), then the category's built-in look (src/events-center/rules.ts).
+  accent               String?               @db.VarChar(16)
+  artwork              String?               @db.VarChar(32)
+  reminderHours        Int?                  @default(24)
+  notifyOnPublish      Boolean               @default(true)
+  reminderSentAt       DateTime?
+  /// Familista League / Match Center competition this event is played as.
+  competitionId        String?
+  createdById          String?
+  updatedById          String?
+  cancelledAt          DateTime?
+  cancelReason         String?               @db.VarChar(500)
+  completedAt          DateTime?
+  archivedAt           DateTime?
+  version              Int                   @default(1)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  registrations FamEventRegistration[]
+  results       FamEventResult[]
+  awards        FamEventAward[]
+
+  @@index([status, startsAt])
+  @@index([ownerClubId, status, startsAt])
+  @@index([scope, status, startsAt])
+  @@index([category, startsAt])
+  @@index([publication])
+  @@index([publishedAt])
+  @@index([targetClubIds], type: Gin)
+}
+
+model FamEventRegistration {
+  id              String                     @id @default(uuid())
+  eventId         String
+  event           FamEvent                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  /// The club that entered; RLS isolates the row by it.
+  clubId          String
+  club            Club                       @relation("FamEventRegistrationClub", fields: [clubId], references: [id], onDelete: Cascade)
+  participantType FamEventParticipation
+  /// player:<id> | team:<id> | club:<id> — one entry per participant per event.
+  participantKey  String                     @db.VarChar(80)
+  teamId          String?
+  team            Team?                      @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  playerId        String?
+  player          Player?                    @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  status          FamEventRegistrationStatus @default(REGISTERED)
+  waitlistedAt    DateTime?
+  note            String?                    @db.VarChar(500)
+  registeredById  String?
+  withdrawnById   String?
+  withdrawnAt     DateTime?
+  withdrawReason  String?                    @db.VarChar(500)
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  result FamEventResult?
+  awards FamEventAward[]
+
+  @@unique([eventId, participantKey])
+  @@index([eventId, status, createdAt])
+  @@index([clubId, status])
+  @@index([teamId])
+  @@index([playerId])
+}
+
+model FamEventResult {
+  id             String               @id @default(uuid())
+  eventId        String
+  event          FamEvent             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrationId String               @unique
+  registration   FamEventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  /// The participant's club, for RLS.
+  clubId         String
+  rank           Int?
+  score          Float?
+  scoreUnit      String?              @db.VarChar(16)
+  note           String?              @db.VarChar(300)
+  recordedById   String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@index([eventId, rank])
+  @@index([clubId])
+}
+
+model FamEventAward {
+  id             String               @id @default(uuid())
+  eventId        String
+  event          FamEvent             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrationId String
+  registration   FamEventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  /// The participant's club, for RLS.
+  clubId         String
+  kind           FamEventAwardKind
+  title          String               @db.VarChar(120)
+  detail         String?              @db.VarChar(300)
+  /// A random verification code printed on the certificate.
+  serial         String               @unique @db.VarChar(32)
+  issuedById     String?
+  issuedAt       DateTime             @default(now())
+  revokedAt      DateTime?
+
+  @@unique([registrationId, kind, title])
+  @@index([eventId])
+  @@index([clubId])
 }

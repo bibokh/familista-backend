@@ -34,6 +34,7 @@ import { stopNotificationDispatchWorker } from '../workers/notification-dispatch
 import { startHeartbeat, stopHeartbeat } from '../distributed/region.service';
 import { startHistoryRecovery, stopHistoryRecovery } from '../fabric/history/history-recovery.service';
 import { startSecurityAlerts, stopSecurityAlerts } from '../security/security-alerts';
+import { startEventsLifecycleWorker, stopEventsLifecycleWorker } from '../workers/events-lifecycle.worker';
 
 /**
  * The set that must run once across the whole deployment.
@@ -72,6 +73,7 @@ const OWNED: Array<{ label: string; start: () => void; stop: () => void | Promis
   // Cyber Defense R6: security signals emailed to the operator. Leased so one
   // process sends one email; unleased, every process would send its own copy.
   { label: 'security-alerts',     start: startSecurityAlerts,          stop: stopSecurityAlerts },
+  { label: 'events-lifecycle',    start: startEventsLifecycleWorker,   stop: stopEventsLifecycleWorker },
 ];
 
 let running = false;

@@ -472,13 +472,15 @@ describe('CSP, safety and public assets', () => {
   });
 
   it('ships nothing confidential: no manifest data, hash, token value table or environment name in public assets', () => {
-    const everything = [js, css, read('public/design-system/i18n/en.json'), read('public/design-system/i18n/de.json'), read('public/design-system/i18n/ar.json')].join('\n');
+    const everything = [js, css, read('public/design-system/i18n/en.json'), read('public/design-system/i18n/de.json'), read('public/design-system/i18n/ar.json'),
+      read('public/design-system/events-design.js'), read('public/design-system/events-design.css')].join('\n');
     expect(everything).not.toMatch(/\b[0-9a-f]{64}\b/);
     expect(everything).not.toMatch(/process\.env|JWT_|DATABASE_URL|RENDER_|ANTHROPIC|password|secret/i);
     expect(fs.existsSync(path.join(ROOT, 'public/design-system/design-system-manifest.json'))).toBe(false);
     // The Visual Explorer's (3.2.1) and the Components Library's (3.2.2) two files each, and the Specimen Lab's (3.2.3), loaded only when their section opens.
     // And the Product Design Studio section's two (product.*), the one section that changes something: a club's studio release.
-    expect(fs.readdirSync(path.join(ROOT, 'public/design-system')).sort()).toEqual(['components.css', 'components.js', 'design-system.css', 'design-system.js', 'explorer.css', 'explorer.js', 'i18n', 'lab-sanitize.js', 'lab-view.js', 'lab.css', 'lab.js', 'product.css', 'product.js']);
+    // And the Events design section's two (events-design.*): the platform's event banners and opening layout, set by the Owner.
+    expect(fs.readdirSync(path.join(ROOT, 'public/design-system')).sort()).toEqual(['components.css', 'components.js', 'design-system.css', 'design-system.js', 'events-design.css', 'events-design.js', 'explorer.css', 'explorer.js', 'i18n', 'lab-sanitize.js', 'lab-view.js', 'lab.css', 'lab.js', 'product.css', 'product.js']);
   });
 
   it('serves its assets from the real app as static files, with the strict CSP unchanged', async () => {

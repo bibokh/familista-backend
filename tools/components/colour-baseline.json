@@ -39,6 +39,33 @@
     "empty-legacy": {
       "public/app.css": 0
     },
+    "ev-banner": {
+      "public/events/events.css": 55
+    },
+    "ev-calendar": {
+      "public/events/events.css": 10
+    },
+    "ev-card": {
+      "public/events/events.css": 12
+    },
+    "ev-countdown": {
+      "public/events/events.css": 8
+    },
+    "ev-detail": {
+      "public/events/events.css": 5
+    },
+    "ev-form": {
+      "public/events/events.css": 4
+    },
+    "ev-rail": {
+      "public/events/events.css": 6
+    },
+    "ev-upcoming": {
+      "public/events/events.css": 5
+    },
+    "fam-dialog": {
+      "public/ui/fam-dialog.css": 0
+    },
     "filter-button": {
       "public/app.css": 0
     },
@@ -59,9 +86,6 @@
     },
     "modal": {
       "public/app.css": 6
-    },
-    "fam-dialog": {
-      "public/ui/fam-dialog.css": 0
     },
     "owner-home-button": {
       "public/ui/fam-owner-home.css": 0
@@ -94,6 +118,7 @@
   "files": {
     "public/app.css": 6980,
     "public/design-system/design-system.css": 0,
+    "public/events/events.css": 199,
     "public/ui/fam-dialog.css": 0,
     "public/ui/fam-owner-home.css": 0
   }

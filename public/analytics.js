@@ -182,7 +182,7 @@
   var CLUB_MODULES = {
     'club-home': 1, 'squad': 1, 'training': 1, 'training-centre': 1, 'academy': 1,
     'academy-team': 1, 'video-intelligence': 1, 'transfers': 1, 'coach-market': 1,
-    'coaches': 1, 'familista-league': 1, 'match-center': 1, 'people-access': 1,
+    'coaches': 1, 'familista-league': 1, 'match-center': 1, 'events': 1, 'people-access': 1,
     'settings': 1,
   };
 

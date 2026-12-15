@@ -1943,6 +1943,20 @@ var CLUB_NAV_ITEMS = [
     requires: 'canAccessTeamWorkspace',
   },
   {
+    // The Events Center: tournaments, challenges, talent days, camps, offers and
+    // the club's own events, in one module directly below Match Center. Every
+    // member of a club opens it (the server sends canAccessEvents); what each
+    // may do inside it is decided by the server on every call.
+    slug:    'events',
+    i18nKey: 'navigation.events',
+    label:   'Events',
+    svgPath: 'M5.75 2a.75.75 0 01.75.75V4h7V2.75a.75.75 0 011.5 0V4h.25A2.75 2.75 0 0118 6.75v8.5A2.75 2.75 0 0115.25 18H4.75A2.75 2.75 0 012 15.25v-8.5A2.75 2.75 0 014.75 4H5V2.75A.75.75 0 015.75 2zm-1 5.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h10.5c.69 0 1.25-.56 1.25-1.25v-6.5c0-.69-.56-1.25-1.25-1.25H4.75zM10 9.25l.94 1.9 2.1.31-1.52 1.48.36 2.09L10 14.04l-1.88.99.36-2.09-1.52-1.48 2.1-.31z',
+    color:   '#fb923c',
+    enabled: true,
+    order:   5.9,
+    requires: 'canAccessEvents',
+  },
+  {
     // Who can open this club, and what they may reach. The CLUB's access
     // screen — not the platform's, which lives in SYSTEM and shares no code
     // with it. It is administration, not club work, so it is drawn in the
@@ -2419,6 +2433,7 @@ var CHD_MODULE_NOTES = {
   'coaches':            'Who is coaching where, right now',
   'familista-league':   'Fixtures, standings and results',
   'match-center':       'The match calendar and match preparation',
+  'events':             'Tournaments, challenges and opportunities for the club',
   'club-design':        'Kits and the club’s visual identity',
   'people-access':      'Who can open this club and what they reach',
 };
@@ -3014,12 +3029,12 @@ function _loadDesignSystemRoom(done) {
     function one(ok) { if (!ok) failed = true; if (--pending === 0) finish(!failed); }
     var link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/design-system/design-system.css?v=20261201-design-system-product';
+    link.href = '/design-system/design-system.css?v=20261214-events';
     link.onload = function () { one(true); };
     link.onerror = function () { one(false); };
     document.head.appendChild(link);
     var script = document.createElement('script');
-    script.src = '/design-system/design-system.js?v=20261201-design-system-product';
+    script.src = '/design-system/design-system.js?v=20261214-events';
     script.onload = function () { one(true); };
     script.onerror = function () { one(false); };
     document.head.appendChild(script);
@@ -3475,6 +3490,10 @@ function navTo(page, el, _opts) {
     var _wasClubVI = document.body.classList.contains('cvi-open');
     document.body.classList.toggle('cvi-open', page === 'video-intelligence');
     if (_wasClubVI && page !== 'video-intelligence' && window.FamClubVI) window.FamClubVI.teardown();
+    // EVENTS CENTER (public/events/): a one-second countdown and a floating panel, released on the way out.
+    var _wasEvents = document.body.classList.contains('ev-open');
+    document.body.classList.toggle('ev-open', page === 'events');
+    if (_wasEvents && page !== 'events' && window.FamEvents) window.FamEvents.teardown();
     var _wasVision = document.body.classList.contains('fv-vision-open');
     document.body.classList.toggle('fv-vision-open', page === 'familista-vision');
     if (_wasVision && page !== 'familista-vision' && typeof window.teardownFamilistaVision === 'function') {
@@ -3665,6 +3684,8 @@ function navTo(page, el, _opts) {
     // The club's own People & Access. A club page like any other: the SYSTEM
     // allow-list above is a different set, and nothing here reaches it.
     'people-access': 1,
+    // The Events Center (public/events/): the club's events, directly below Match Center.
+    'events': 1,
     // Club Settings (reachable via Quick Actions on Home)
     'settings': 1,
   };
@@ -3748,6 +3769,9 @@ function navTo(page, el, _opts) {
   // is in the document and active. Mounting is idempotent and repaints from what it holds; leaving (above) pauses
   // playback, closes any live feed and channel, and releases the session's observations and the 3D stage.
   try { if (page === 'video-intelligence' && window.FamClubVI) window.FamClubVI.mount(document.getElementById('cvi-root')); } catch (_) {}
+  // EVENTS CENTER (public/events/events.js): mounted once its template is in the document; idempotent, and it reads
+  // its own data from /api/v1/events rather than Layer B.
+  try { if (page === 'events' && window.FamEvents) window.FamEvents.mount(document.getElementById('ev-root')); } catch (_) {}
   // Design System Control reads no club data, so it is not in _FAM_PAGE_RENDER
   // and a club-data change never redraws it: a redraw under the reader took the
   // click they were making and the scroll they were at. It is drawn here instead,
@@ -3856,7 +3880,7 @@ function navTo(page, el, _opts) {
     // ── Owner Control ──
     'owner-home':'Owner Control', clubs:'Clubs', 'data-vault':'Data Vault', 'infrastructure-city':'Infrastructure City', 'neural-twin':'Neural Digital Twin', 'system-updates':'System Updates', 'architecture':'Architecture View', 'source-core':'Source Core', 'familista-vision':'Familista Vision', 'cybersecurity':'Cybersecurity', 'algorithms':'Algorithms', 'design-system':'Design System', 'design-studio':'Design Studio', 'agents-room':'AI Agents Operations Room', 'product-design':'Design Studio',
     // ── Club Workspace ──
-    'club-home':'Club', 'squad':'Squad', 'training':'Training', 'academy':'Academy', 'academy-team':'Academy', 'video-intelligence':'Video Intelligence', 'transfers':'Transfers', 'coach-market':'Coach Market', 'coaches':'Coaches', 'familista-league':'Familista League', 'match-center':'Match Center', 'people-access':'People & Access',
+    'club-home':'Club', 'squad':'Squad', 'training':'Training', 'academy':'Academy', 'academy-team':'Academy', 'video-intelligence':'Video Intelligence', 'transfers':'Transfers', 'coach-market':'Coach Market', 'coaches':'Coaches', 'familista-league':'Familista League', 'match-center':'Match Center', 'events':'Events', 'people-access':'People & Access',
     // ── Platform (Phase B labels) ──
     'fos-core':'FOS Core', 'fos-observability':'Observability',
     'fos-security-center':'Security', 'fos-automation-center':'Automation',
@@ -3870,6 +3894,13 @@ function navTo(page, el, _opts) {
   };
   document.getElementById('page-title').textContent = titles[page] || page;
   document.getElementById('page-title').setAttribute('data-title-page', page);
+  // The Events module's name is its own bundle key (Events / Veranstaltungen / الأحداث), not the catalogue's bare
+  // "Events", which is Vision's and the audit trail's word for a happening. Every other page is the catalogue's.
+  (function (pt) {
+    if (page === 'events' && window.I18N && typeof window.I18N.t === 'function') {
+      pt.textContent = window.I18N.t('navigation.events'); pt.setAttribute('data-i18n', 'navigation.events'); pt.setAttribute('data-no-i18n', '');
+    } else { pt.removeAttribute('data-i18n'); pt.removeAttribute('data-no-i18n'); }
+  })(document.getElementById('page-title'));
   // The landing is Owner Control only for the platform owner; a club sees its Home. Owner naming never reaches a
   // club workspace. Unknown until /system/whoami answers (cached after the first answer): no title rather than a wrong one.
   if (page === 'owner-home') {
@@ -4164,6 +4195,7 @@ function _buildPageTemplateMap() {
     'academy':                     renderAcademyHTML,
     'academy-team':                renderAcademyTeamHTML,
     'video-intelligence':          renderVideoIntelligenceHTML,
+    'events':                      renderEventsHTML,
     'transfers':                   renderTransfersHTML,
     'coach-market':                renderCoachMarketHTML,
     'coaches':                     renderCoachesHTML,
@@ -51957,6 +51989,14 @@ function renderVideoIntelligenceHTML() {
   return '<div class="page" id="pg-video-intelligence">'
     + _famBackBtn()
     + (window.FamClubVI ? window.FamClubVI.html() : '<div id="cvi-root" class="cvi-host"></div>')
+    + '</div>';
+}
+// EVENTS CENTER — the template only; public/events/events.js draws and mounts the workspace (navTo, after this page
+// is in the document). `page`, not `page active`, for the reason given above.
+function renderEventsHTML() {
+  return '<div class="page" id="pg-events">'
+    + _famBackBtn()
+    + (window.FamEvents ? window.FamEvents.html() : '<div id="ev-root" class="ev-host"></div>')
     + '</div>';
 }
 // ── Shared "Back" button (Training Centre + Video Intelligence): returns to the

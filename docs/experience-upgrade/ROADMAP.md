@@ -493,3 +493,114 @@ What remains needs an input this repository does not hold, or is the long migrat
 2. W6 — Video Intelligence on the stage: needs an architecture decision on where tracked positions come from.
 3. W12 — realistic footballers (D3): needs licensed assets.
 4. W9 — pixel baselines: needs one pinned Chrome build (software rendering differs between builds).
+
+## 12 · Events Center — accepted future integrations (2026-12-15)
+
+PR #204 ships the Events Center integrated with Match Center fixtures, Training sessions, the club calendar,
+competitions, notifications, audit and Design System Control (`docs/events-center/integrations.md`). The Platform
+Owner accepted the four integrations below as future tasks on 2026-12-15. None is built, and none is approved by
+recording it here. PR #204 expands no AI permission and does not start Design Stage 2c.
+
+| ID | Integration | Status | Blocked on |
+| --- | --- | --- | --- |
+| E1 | Video Intelligence: a result linked to a participant's clip | **blocked** | `VideoClip` migration; consent decision (Owner, legal) |
+| E2 | AI Tactical Brain: scoring `AI_TACTICAL_CHALLENGE` entries | **blocked** | challenge format; evaluation algorithm approval |
+| E3 | Operations Research: tournament slots, facilities, resources | **blocked** | cross-club hand-off approval; facility and resource models |
+| E4 | Agents Operations Room: an agent that reads or drafts events | **blocked** | Owner decision on agent permissions |
+
+Each is a separate PR with its own Owner approval.
+Every one of them must leave CI green, including the PostgreSQL, authorization and browser-security suites.
+
+### E1 · Video Intelligence
+
+- **What exists.**
+  - `VideoAsset` is club-private under FORCE RLS.
+  - `VideoClip` is in the schema but not migrated: `tests/production-shape-remediation.integration.test.ts` lists it
+    as unmigrated, so production has no clip table.
+- **Dependencies, in order:**
+  0. A migration that creates `VideoClip` with club isolation under FORCE RLS.
+  1. An Owner and legal consent decision: who may attach a clip, who may see it, for how long, and whether clips of
+     minors are allowed at all.
+  2. A cross-club share grant on `VideoClip`, scoped to one event, revocable, with its own RLS policy and audit
+     record. The existing `shareToken` and `sharedWithIds` are not that grant.
+  3. A migration adding `FamEventResult.videoClipId`, validated against the grant.
+- **Smaller scope, if the Owner chooses it.** For a club's internal event, linking only the club's own clips needs
+  steps 0 and 3, plus the tests.
+- **Security requirements:**
+  - `VideoAsset` and the migrated `VideoClip` are club-private under FORCE RLS.
+  - The organiser reads a clip only through an unexpired, unrevoked grant for that event.
+  - Every grant, read and revocation is audited.
+  - A minor's clip follows the consent decision with no default allowance.
+- **Acceptance criteria:**
+  - Integration tests on real PostgreSQL prove the organiser is refused without a grant, after revocation, after
+    expiry and for another event.
+  - Each test has a negative control that fails when the policy is removed.
+  - The migration is additive and reversible.
+  - P37 shows the link in EN, DE and AR, at 1440 and 390.
+
+### E2 · AI Tactical Brain
+
+- **What exists.** `analyzeMatch` and `analyzeTeam` in `src/tactical/tactical-ai.service.ts`. There is no challenge,
+  submission or evaluation API.
+- **Dependencies, in order:**
+  1. A defined challenge format: what an entrant submits, for example a line-up and instructions against a fixed
+     scenario.
+  2. A deterministic evaluation function in the tactical module, registered in `src/algorithms/registry.ts`, with its
+     own tests and Owner approval.
+  3. A results writer that records the score through the Events `results` path, so it is audited like a human
+     organiser's result.
+- **Security requirements:**
+  - The evaluation reads only the submission and the published scenario, never another club's data.
+  - It writes nothing except through the results path.
+  - Until it is approved, `AI_TACTICAL_CHALLENGE` results come from the organiser, as now.
+- **Acceptance criteria:**
+  - The same submission always scores the same, tested.
+  - Scores are reproducible from the stored submission and the algorithm version.
+  - The algorithm registry test covers the new entry.
+  - The result shows the algorithm and its version, not "AI judgement".
+
+### E3 · Operations Research
+
+- **What exists.** `generateRoundRobinFixtures` in `src/competition/competition.service.ts` draws matchdays a number
+  of days apart. There is no in-day slot placement, no facility or venue model, and no resource model or solver.
+- **Dependencies, in order:**
+  1. **Tournament slot scheduling:**
+     - an approved hand-off from confirmed event entries to a competition's teams, which is a cross-club write;
+     - a slot scheduler over pitches × time slots with a minimum rest between a team's matches, registered as an
+       algorithm with tests;
+     - fixtures written through `createFixture`, so the Events clash detection sees them.
+  2. **Facility allocation:** a club-owned, bookable facility model with capacity, before any allocation.
+  3. **Resource optimisation** (staff, transport, equipment): resource models first, then a solver chosen against an
+     open-source option such as OR-Tools, measured, with any spend proposed and approved first. EUR 0 is the
+     default.
+- **Security requirements:**
+  - The hand-off writes only entries in `REGISTERED` status, for the event's own competition, through an audited
+    system path registered in `rlsSystemPaths`.
+  - Facilities are club-owned under RLS.
+  - The scheduler reads no data outside the event.
+- **Acceptance criteria:**
+  - The scheduler's tests prove no team plays two matches in one slot, the minimum rest holds and no pitch is
+    double-booked, each with a negative control.
+  - The schedule for 64 teams × 3 days is measured against a stated time budget.
+  - Generated fixtures appear in the Events clash list.
+
+### E4 · Agents Operations Room
+
+- **What exists.** `src/platform/agents/catalog.ts` registers ten running agents with
+  `autonomyCeiling: AutonomyLevel.APPROVE`. Their outputs are declared in `src/security/ai-read-policy.ts`, and
+  `tests/agents-registry.unit.test.ts` fails on drift.
+- **Dependencies, in order:**
+  1. An Owner decision on which agent may read events (for example the operations agent), and whether it may only
+     draft or may also act.
+  2. A read tool such as `getClubEvents` in `src/workers/agent-handlers.ts`, built over the existing club-lens
+     services so it inherits their RLS.
+  3. The manifest and read-policy changes in one reviewed PR, with the registry test updated.
+- **Security requirements:**
+  - The agent reads in the club's RLS context only.
+  - Any action, such as entering a team, stays behind the human-approval path (`APPROVE`).
+  - The agent gets no write tool without a separate Owner decision.
+  - No DRAFT manifest without a tool behind it.
+- **Acceptance criteria:**
+  - The registry and read-policy tests pass with the new declaration.
+  - An integration test proves the tool returns only the calling club's events and fails without the RLS context.
+  - An agent action reaches the approval queue and does nothing until a human approves it.

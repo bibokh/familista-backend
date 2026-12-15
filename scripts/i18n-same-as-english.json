@@ -265,7 +265,12 @@
       "Zoom",
       "Zoom %d%",
       "alias",
-      "prefers-reduced-motion: reduce"
+      "prefers-reduced-motion: reduce",
+      "%d types",
+      "Violet",
+      "Rose",
+      "Orange",
+      "Sprint"
     ],
     "design-system/es": [
       "%d bytes",
@@ -289,7 +294,8 @@
       "Zoom %d%",
       "alias",
       "prefers-reduced-motion: reduce",
-      "Antialiasing"
+      "Antialiasing",
+      "Sprint"
     ],
     "infrastructure-city/de": [
       "Deployment",
@@ -455,7 +461,16 @@
       "Source",
       "Sources",
       "Staff",
-      "WAU"
+      "WAU",
+      "Violet",
+      "Rose",
+      "Orange",
+      "Sprint",
+      "Type",
+      "Description",
+      "Places",
+      "club",
+      "clubs"
     ],
     "system/es": [
       "COUNT(Club)",
@@ -469,7 +484,10 @@
       "Feature Store",
       "GPS",
       "MAU",
-      "WAU"
+      "WAU",
+      "Sprint",
+      "Banner",
+      "club"
     ],
     "system-updates/de": [
       "Branch",
@@ -771,7 +789,8 @@
       "Snapshots",
       "Phase",
       "Fusion",
-      "Zone (Z)"
+      "Zone (Z)",
+      "Detail"
     ],
     "ar": [
       "Deep Space Neural",
@@ -869,7 +888,18 @@
       "Centre",
       "Box-to-box",
       "Intelligence",
-      "Zone (Z)"
+      "Zone (Z)",
+      "Violet",
+      "Rose",
+      "Orange",
+      "Sprint",
+      "Type",
+      "Description",
+      "Places",
+      "Participants",
+      "Dates",
+      "club",
+      "clubs"
     ],
     "es-ES": [
       "ACTOR",
@@ -904,7 +934,10 @@
       "URG %d",
       "VIDEO INTELLIGENCE",
       "Video Intelligence",
-      "Control"
+      "Control",
+      "Sprint",
+      "Banner",
+      "club"
     ],
     "da-DK": [
       "Fusion"

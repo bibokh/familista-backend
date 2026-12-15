@@ -45,6 +45,8 @@ const SOURCES = [
   'public/people-access.js',
   'public/club-lifecycle.js',
   'public/club-vi/club-vi.js',
+  'public/events/events-kit.js',
+  'public/events/events.js',
 ];
 const OUT = path.join(ROOT, 'public/i18n/catalogue/_source-inventory.json');
 

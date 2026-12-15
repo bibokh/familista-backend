@@ -24,7 +24,7 @@ const dict = (c: string) => JSON.parse(read(`public/design-system/i18n/${c}.json
 
 describe('Design System Control: the Product Design Studio section', () => {
   it('is a lazy section of the room, after the Specimen Lab, loaded only when it opens', () => {
-    expect(ROOM).toContain("['lab', 'Specimen Lab'], ['product', 'Product Design Studio']]");
+    expect(ROOM).toContain("['lab', 'Specimen Lab'], ['product', 'Product Design Studio'], ['events', 'Events design']]");
     expect(ROOM).toContain("api: 'FamilistaDesignProductAdmin'");
     expect(ROOM).toContain("css: '/design-system/product.css', js: '/design-system/product.js'");
     expect(JS).toContain('window.FamilistaDesignProductAdmin = { mount: mount, unmount: unmount, reset: reset };');

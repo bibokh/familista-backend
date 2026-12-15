@@ -264,8 +264,8 @@
       + '</div></div>';
   }
 
-  var SECTIONS = [['overview', 'Overview'], ['tokens', 'Design Tokens'], ['explorer', 'Visual Explorer'], ['components', 'Components'], ['lab', 'Specimen Lab'], ['product', 'Product Design Studio']];
-  var SECTION_TITLE = { overview: 'Overview', tokens: 'Design Tokens', explorer: 'Visual Explorer', components: 'Components', lab: 'Specimen Lab', product: 'Product Design Studio' };
+  var SECTIONS = [['overview', 'Overview'], ['tokens', 'Design Tokens'], ['explorer', 'Visual Explorer'], ['components', 'Components'], ['lab', 'Specimen Lab'], ['product', 'Product Design Studio'], ['events', 'Events design']];
+  var SECTION_TITLE = { overview: 'Overview', tokens: 'Design Tokens', explorer: 'Visual Explorer', components: 'Components', lab: 'Specimen Lab', product: 'Product Design Studio', events: 'Events design' };
 
   function railHtml() {
     var total = DS.data && DS.data.overview ? DS.data.overview.tokens.total : null;
@@ -299,7 +299,9 @@
       // The Product Design Studio section changes one thing, a club's studio release, through the audited Owner route.
       + '<div class="ds-top-r">' + (DS.section === 'product'
         ? chip('info', T('Changes are audited'), T('A club’s studio release is recorded in the platform audit log.'), 'ds-chip--sm')
-        : chip('info', T('Read-only'), T('Nothing in this room changes the design system.'), 'ds-chip--sm'))
+        : DS.section === 'events'
+          ? chip('info', T('Changes are audited'), T('A change to the event design is recorded in the platform audit log.'), 'ds-chip--sm')
+          : chip('info', T('Read-only'), T('Nothing in this room changes the design system.'), 'ds-chip--sm'))
       + languageSwitchHtml()
       + '<button class="ds-btn" type="button" data-ds-refresh' + (DS.refreshing ? ' disabled aria-busy="true"' : '') + '>'
       + esc(T(DS.refreshing ? 'Reading…' : 'Refresh')) + '</button></div></header>';
@@ -748,6 +750,13 @@
       css: '/design-system/product.css', js: '/design-system/product.js',
       failed: 'The Product Design Studio section could not be loaded',
     },
+    // How every club's events look: public/design-system/events-design.js, which reads GET /events/design and writes the
+    // platform's event design through the one audited Owner route (PUT /events/control/design).
+    events: {
+      host: 'ed-host', hostClass: 'ed-host', root: '.ed', api: 'FamilistaEventsDesign', v: '20261214-events',
+      css: '/design-system/events-design.css', js: '/design-system/events-design.js',
+      failed: 'The Events design section could not be loaded',
+    },
   };
   function loadAssets(key) {
     if (DS.assets[key]) return DS.assets[key];
@@ -969,6 +978,10 @@
     // navigation switch calls this one with the root element. Both must work.
     host = host || document.getElementById('ds-root');
     if (!host) return;
+    // Another Owner room may open this one on a section (SYSTEM's Events Control Center opens Events design): once.
+    var want = window.__famDesignSystemSection;
+    window.__famDesignSystemSection = null;
+    if (typeof want === 'string' && Object.prototype.hasOwnProperty.call(SECTION_TITLE, want)) DS.section = want;
     bind(host);
     setLocale(initialLocale()).then(function () {
       paint(host);

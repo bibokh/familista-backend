@@ -191,7 +191,7 @@ describe('1-6 · a First-Team-only head coach', () => {
     // head-coach-capability-model pins alongside this.
     expect(await sidebarOf(COACH)).toEqual([
       'club-home', 'squad', 'training', 'video-intelligence',
-      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center',
+      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'events',
     ]);
   });
 
@@ -261,7 +261,7 @@ describe('7-9 · and everybody else keeps what is theirs', () => {
     expect(ctx.effectiveAccess.hasClubWideManageAuthority).toBe(true);
     expect(await sidebarOf(PRESIDENT)).toEqual([
       'club-home', 'squad', 'training', 'academy', 'video-intelligence',
-      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'club-design', 'people-access',
+      'transfers', 'coach-market', 'coaches', 'familista-league', 'match-center', 'events', 'club-design', 'people-access',
     ]);
     // And still no platform authority: owning a club is not owning Familista.
     expect(ctx.effectiveAccess.isPlatformOwner).toBe(false);

@@ -7,8 +7,8 @@
    "id": "registry",
    "path": "tools/components/registry.json",
    "label": "The reviewed Components Registry",
-   "sha256": "fd6dc9ee114a7777e471220d4a3d70edbf5ab6a7c79547cd1d9e2ab7ee7f2db8",
-   "bytes": 36839,
+   "sha256": "e781b3ede4391ef1d4067ab02ec88ae6ab01f5a8169f57c003d10ce705fed56c",
+   "bytes": 42881,
    "basis": "file"
   },
   {
@@ -31,8 +31,8 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "8ff974a400a47dbd30ce92c77317322e4f6d3d509da91928bf72d3fbbe0758f6",
-   "bytes": 6264,
+   "sha256": "56d71a6e9fb4815ef79078a158f850a9f253150e7daa0f8ec2b2d4e78bbdb078",
+   "bytes": 7196,
    "basis": "derived"
   }
  ],
@@ -125,6 +125,10 @@
     "label": "Algorithms"
    },
    {
+    "id": "events",
+    "label": "Events Center"
+   },
+   {
     "id": "unclassified",
     "label": "Unclassified"
    }
@@ -185,33 +189,33 @@
   ]
  },
  "coverage": {
-  "total": 62,
+  "total": 73,
   "byKind": {
    "candidate": 7,
    "component": 12,
-   "css-family": 7,
+   "css-family": 10,
    "layout-utility": 2,
    "page-specific": 1,
-   "pattern": 7,
+   "pattern": 15,
    "primitive": 26
   },
   "byTier": {
-   "catalogued": 29,
-   "listed": 15,
+   "catalogued": 37,
+   "listed": 18,
    "verified": 18
   },
   "byCategory": {
    "candidates": 7,
-   "controls": 5,
-   "data-display": 8,
-   "families": 8,
-   "identity": 5,
+   "controls": 7,
+   "data-display": 12,
+   "families": 11,
+   "identity": 6,
    "owner-kit": 13,
    "shell": 6,
-   "surfaces": 10
+   "surfaces": 11
   },
   "withStories": 18,
-  "withVariants": 16,
+  "withVariants": 19,
   "withSource": 18
  },
  "components": [
@@ -3773,6 +3777,619 @@
    },
    "referencedIn": [
     "public/app.js"
+   ],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "NONE",
+    "styling": "NONE",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "NONE",
+    "dependencies": "NONE"
+   }
+  },
+  {
+   "id": "ev-card",
+   "name": "Event card",
+   "category": "data-display",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "One event as a cinematic horizontal banner beside its title, dates, audience, places and action; a grid variant stacks the banner above.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":26,"sha256":"98ea757ea17fd4298f2b54463dcdc9c4bbc2b48f36047e2a757cc69759034766","bytes":3045}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-art",".ev-art.ev-skel",".ev-art::after",".ev-card",".ev-card .ev-art::after",".ev-card--grid",".ev-card--grid .ev-art",".ev-card--grid .ev-art::after",".ev-card--grid .ev-card-t",".ev-card--skel",".ev-card-b",".ev-card-d",".ev-card-f",".ev-card-open",".ev-card-open:hover",".ev-card-s",".ev-card-t",".ev-card-top",".ev-card::after",".ev-card:hover",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-cal-d, .ev-act, .ev-tab, .ev-link, .ev-card-open, .ev-up-i, .ev-check, .ev-new, .evc-tab, .evc-row, .evc-top-i, .evc-link",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-card, .ev-cal-d, .ev-up-i, .ev-tab, .evc-tab, .evc-row, .evc-top-i","[dir=\"rtl\"] .ev-art::after"],
+    "selectorsTotal": 23,
+    "rules": 26,
+    "states": [":hover"],
+    "mediaQueries": ["@media (max-width:1280px)","@media (max-width:640px)","@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--ev-bg1","--ev-c1","--ev-c2","--lg-bd","--lg-glass","--lg-r","--lg-shadow","--tx-1","--tx-2"],
+    "customPropertiesTotal": 9,
+    "focusVisible": false,
+    "rtl": true,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"ev-art","rules":8,"emitted":null},
+    {"cls":"ev-card-b","rules":1,"emitted":null},
+    {"cls":"ev-card-top","rules":1,"emitted":null},
+    {"cls":"ev-card-t","rules":2,"emitted":null},
+    {"cls":"ev-card-s","rules":1,"emitted":null},
+    {"cls":"ev-card-d","rules":1,"emitted":null},
+    {"cls":"ev-card-f","rules":1,"emitted":null},
+    {"cls":"ev-card-open","rules":3,"emitted":null}
+   ],
+   "variants": [
+    {"name":"grid","class":"ev-card--grid","rules":4,"cases":[],"stories":[],"exercised":false},
+    {"name":"loading","class":"ev-card--skel","rules":1,"cases":[],"stories":[],"exercised":false}
+   ],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"rtl-rules","label":"A rule is written for right-to-left or Arabic.","evidence":"MEASURED","where":"stylesheet"},{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "MEASURED",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-banner",
+   "name": "Event banner",
+   "category": "identity",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "A floodlit pitch and a three-dimensional emblem per kind of event, coloured by its accent class; the platform's event design sets each kind's artwork and accent.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":20,"sha256":"0b879a776ba9cac84ce50887b298f8bbf0a133f778f8df0779a209df5c793308","bytes":2194}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-acc--amber",".ev-acc--blue",".ev-acc--green",".ev-acc--orange",".ev-acc--rose",".ev-acc--slate",".ev-acc--teal",".ev-acc--violet",".ev-art",".ev-art--prev",".ev-art-cat",".ev-art-svg",".ev-art.ev-skel",".ev-art::after",".ev-card .ev-art::after",".ev-card--grid .ev-art",".ev-card--grid .ev-art::after",".ev-emblem","[dir=\"rtl\"] .ev-art::after"],
+    "selectorsTotal": 19,
+    "rules": 20,
+    "states": [],
+    "mediaQueries": ["@media (max-width:640px)"],
+    "customProperties": ["--ev-bg1","--ev-c0"],
+    "customPropertiesTotal": 2,
+    "focusVisible": false,
+    "rtl": true,
+    "reducedMotion": false
+   },
+   "anatomy": [
+    {"cls":"ev-art-svg","rules":1,"emitted":null},
+    {"cls":"ev-art-cat","rules":1,"emitted":null},
+    {"cls":"ev-emblem","rules":1,"emitted":null}
+   ],
+   "variants": [
+    {"name":"amber accent","class":"ev-acc--amber","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"violet accent","class":"ev-acc--violet","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"green accent","class":"ev-acc--green","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"blue accent","class":"ev-acc--blue","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"rose accent","class":"ev-acc--rose","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"teal accent","class":"ev-acc--teal","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"orange accent","class":"ev-acc--orange","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"slate accent","class":"ev-acc--slate","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"preview","class":"ev-art--prev","rules":1,"cases":[],"stories":[],"exercised":false}
+   ],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"rtl-rules","label":"A rule is written for right-to-left or Arabic.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "MEASURED",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-countdown",
+   "name": "Event countdown",
+   "category": "data-display",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "Time to an event's start or end on the server-corrected clock: days, then a ticking clock in its last day.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":6,"sha256":"5f926cdc47e77c3c6e7a58251da4beb77e1224861f6904dbdd1f461f26994b6b","bytes":694}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-cd",".ev-cd--live",".ev-cd--off",".ev-cd--soon",".ev-cd-ic",".ev-cd-v"],
+    "selectorsTotal": 6,
+    "rules": 6,
+    "states": [],
+    "mediaQueries": [],
+    "customProperties": ["--tx-1","--tx-2"],
+    "customPropertiesTotal": 2,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": false
+   },
+   "anatomy": [
+    {"cls":"ev-cd-ic","rules":1,"emitted":null},
+    {"cls":"ev-cd-v","rules":1,"emitted":null}
+   ],
+   "variants": [
+    {"name":"live","class":"ev-cd--live","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"soon","class":"ev-cd--soon","rules":1,"cases":[],"stories":[],"exercised":false},
+    {"name":"finished","class":"ev-cd--off","rules":1,"cases":[],"stories":[],"exercised":false}
+   ],
+   "stories": null,
+   "accessibility": {
+    "facts": []
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "MEASURED",
+    "stories": "NONE",
+    "accessibility": "NONE",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-calendar",
+   "name": "Event calendar",
+   "category": "data-display",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "A month of days with a dot per event in its accent; a day opens its events.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":15,"sha256":"a9b50114bdd4f12b508888ade6d6049dea571480ac469c63d906691573238eb9","bytes":1715}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-cal",".ev-cal-d",".ev-cal-d.has-ev",".ev-cal-d.is-out",".ev-cal-d.is-sel",".ev-cal-d.is-today",".ev-cal-d:hover",".ev-cal-g",".ev-cal-h",".ev-cal-h h2",".ev-cal-wd",".ev-dot",".ev-dots",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-cal-d, .ev-act, .ev-tab, .ev-link, .ev-card-open, .ev-up-i, .ev-check, .ev-new, .evc-tab, .evc-row, .evc-top-i, .evc-link",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-card, .ev-cal-d, .ev-up-i, .ev-tab, .evc-tab, .evc-row, .evc-top-i"],
+    "selectorsTotal": 15,
+    "rules": 15,
+    "states": [".is-out",".is-sel",".is-today",":hover"],
+    "mediaQueries": ["@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--ev-c2","--tx-1","--tx-2","--tx-3"],
+    "customPropertiesTotal": 4,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"ev-cal-h","rules":2,"emitted":null},
+    {"cls":"ev-cal-wd","rules":1,"emitted":null},
+    {"cls":"ev-cal-g","rules":1,"emitted":null},
+    {"cls":"ev-cal-d","rules":8,"emitted":null},
+    {"cls":"ev-dots","rules":1,"emitted":null},
+    {"cls":"ev-dot","rules":1,"emitted":null}
+   ],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-upcoming",
+   "name": "Upcoming events",
+   "category": "data-display",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "The next events a club may see, soonest first, each with its emblem and date.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":13,"sha256":"8525e9831c26d7dafd678d0bc3dac4d2ced1843ae336a633dbe155af74c61ea5","bytes":1557}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-up",".ev-up .lg-panel-h",".ev-up-b",".ev-up-i",".ev-up-i:hover",".ev-up-ic",".ev-up-l",".ev-up-t",".ev-up-t b",".ev-up-t i",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-cal-d, .ev-act, .ev-tab, .ev-link, .ev-card-open, .ev-up-i, .ev-check, .ev-new, .evc-tab, .evc-row, .evc-top-i, .evc-link",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-card, .ev-cal-d, .ev-up-i, .ev-tab, .evc-tab, .evc-row, .evc-top-i"],
+    "selectorsTotal": 12,
+    "rules": 13,
+    "states": [":hover"],
+    "mediaQueries": ["@media (max-width:980px), (max-height:620px)","@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--ev-bg0","--ev-bg1","--lg-bd-soft","--lg-tile","--tx-1","--tx-3"],
+    "customPropertiesTotal": 6,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"ev-up-b","rules":2,"emitted":null},
+    {"cls":"ev-up-i","rules":4,"emitted":null},
+    {"cls":"ev-up-ic","rules":1,"emitted":null},
+    {"cls":"ev-up-t","rules":3,"emitted":null},
+    {"cls":"ev-up-l","rules":1,"emitted":null}
+   ],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-rail",
+   "name": "Event category rail",
+   "category": "controls",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "The kinds of event and the club's own history, awards and archive, as one vertical rail that becomes a row on small screens.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":14,"sha256":"bd79d0dbd7f12c4d67539142eb6c4478a16a4935bbc4b194c813d34afb3c58b4","bytes":1871}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-rail",".ev-rail ul",".ev-rail-h",".ev-rail-i",".ev-rail-i:hover",".ev-rail-i[aria-pressed=\"true\"]",".ev-rail-i[aria-pressed=\"true\"] .ev-ic",".ev-rail-i[aria-pressed=\"true\"]::before",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-cal-d, .ev-act, .ev-tab, .ev-link, .ev-card-open, .ev-up-i, .ev-check, .ev-new, .evc-tab, .evc-row, .evc-top-i, .evc-link",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-card, .ev-cal-d, .ev-up-i, .ev-tab, .evc-tab, .evc-row, .evc-top-i"],
+    "selectorsTotal": 10,
+    "rules": 14,
+    "states": [":hover"],
+    "mediaQueries": ["@media (max-width:980px), (max-height:620px)","@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--lg-accent","--tx-1","--tx-2","--tx-3"],
+    "customPropertiesTotal": 4,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"ev-rail-h","rules":2,"emitted":null},
+    {"cls":"ev-rail-i","rules":8,"emitted":null}
+   ],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-detail",
+   "name": "Event panel",
+   "category": "surfaces",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "One event in a floating panel: its banner header, then overview, entries, standings and organising tabs with the actions the reader may take.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":17,"sha256":"00af6ae704d4c29f067a9bcf33c9120f6d49262238737b44d74fa0cb6621ba23","bytes":1962}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-acts",".ev-dh",".ev-dh-art",".ev-dh-b",".ev-dh-t",".ev-facts",".ev-facts .lg-metric",".ev-tab",".ev-tab:hover",".ev-tab[aria-selected=\"true\"]",".ev-tab[aria-selected=\"true\"]::after",".ev-tabp",".ev-tabs",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-cal-d, .ev-act, .ev-tab, .ev-link, .ev-card-open, .ev-up-i, .ev-check, .ev-new, .evc-tab, .evc-row, .evc-top-i, .evc-link",".ev-view, .ev-ib, .ev-chip, .ev-rail-i, .ev-card, .ev-cal-d, .ev-up-i, .ev-tab, .evc-tab, .evc-row, .evc-top-i"],
+    "selectorsTotal": 15,
+    "rules": 17,
+    "states": [":hover"],
+    "mediaQueries": ["@media (max-width:980px), (max-height:620px)","@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
+    "customProperties": ["--ev-bg1","--lg-accent","--lg-bd","--lg-bd-soft","--lg-tile","--tx-1","--tx-2"],
+    "customPropertiesTotal": 7,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": true
+   },
+   "anatomy": [
+    {"cls":"ev-dh-art","rules":2,"emitted":null},
+    {"cls":"ev-dh-b","rules":1,"emitted":null},
+    {"cls":"ev-dh-t","rules":1,"emitted":null},
+    {"cls":"ev-tabs","rules":1,"emitted":null},
+    {"cls":"ev-tab","rules":6,"emitted":null},
+    {"cls":"ev-tabp","rules":1,"emitted":null},
+    {"cls":"ev-facts","rules":2,"emitted":null},
+    {"cls":"ev-acts","rules":1,"emitted":null}
+   ],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": [{"id":"reduced-motion","label":"A rule is written for prefers-reduced-motion.","evidence":"MEASURED","where":"stylesheet"}]
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "MEASURED",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-form",
+   "name": "Event form",
+   "category": "controls",
+   "kind": "pattern",
+   "tier": "catalogued",
+   "module": "events",
+   "summary": "Creating or editing an event in sections: the event, when and where, who can take part, audience, banner with a live preview, and rewards.",
+   "depth": "full",
+   "source": {
+    "js": null,
+    "css": [{"file":"public/events/events.css","rules":12,"sha256":"30864b2a261500c68dace539b4888d5e2771bee1b9d0d474cb2df4241ba7320f","bytes":1005}],
+    "presence": []
+   },
+   "styling": {
+    "selectors": [".ev-banner-pick",".ev-banner-prev",".ev-f",".ev-f-e, .ev-form-err",".ev-f-e:empty, .ev-form-err:empty",".ev-f-h",".ev-f-l",".ev-form",".ev-fs",".ev-fs legend",".ev-fs-b"],
+    "selectorsTotal": 11,
+    "rules": 12,
+    "states": [],
+    "mediaQueries": ["@media (max-width:640px)"],
+    "customProperties": ["--lg-bd","--lg-tile","--tx-2","--tx-3"],
+    "customPropertiesTotal": 4,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": false
+   },
+   "anatomy": [
+    {"cls":"ev-fs","rules":2,"emitted":null},
+    {"cls":"ev-fs-b","rules":1,"emitted":null},
+    {"cls":"ev-f","rules":1,"emitted":null},
+    {"cls":"ev-f-l","rules":1,"emitted":null},
+    {"cls":"ev-f-h","rules":1,"emitted":null},
+    {"cls":"ev-f-e","rules":2,"emitted":null},
+    {"cls":"ev-banner-pick","rules":2,"emitted":null},
+    {"cls":"ev-banner-prev","rules":1,"emitted":null},
+    {"cls":"ev-form-err","rules":2,"emitted":null}
+   ],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": []
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "MEASURED",
+    "styling": "MEASURED",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "NONE",
+    "dependencies": "MEASURED"
+   }
+  },
+  {
+   "id": "ev-family",
+   "name": "Events page",
+   "category": "families",
+   "kind": "css-family",
+   "tier": "listed",
+   "module": "events",
+   "summary": "Styles that belong to the club's Events page and the event kit it shares with the Owner.",
+   "depth": "presence",
+   "source": {
+    "js": null,
+    "css": [],
+    "presence": [{"file":"public/events/events.css","matched":true}]
+   },
+   "styling": {
+    "selectors": [],
+    "selectorsTotal": 0,
+    "rules": 0,
+    "states": [],
+    "mediaQueries": [],
+    "customProperties": [],
+    "customPropertiesTotal": 0,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": false
+   },
+   "anatomy": [],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": []
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [
+    "public/app.js"
+   ],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "NONE",
+    "styling": "NONE",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "NONE",
+    "dependencies": "NONE"
+   }
+  },
+  {
+   "id": "evc-family",
+   "name": "Events Control Center room",
+   "category": "families",
+   "kind": "css-family",
+   "tier": "listed",
+   "module": "events",
+   "summary": "Styles that belong to one Owner room.",
+   "depth": "presence",
+   "source": {
+    "js": null,
+    "css": [],
+    "presence": [{"file":"public/events/events.css","matched":true}]
+   },
+   "styling": {
+    "selectors": [],
+    "selectorsTotal": 0,
+    "rules": 0,
+    "states": [],
+    "mediaQueries": [],
+    "customProperties": [],
+    "customPropertiesTotal": 0,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": false
+   },
+   "anatomy": [],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": []
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [
+    "public/system/system.js"
+   ],
+   "sections": {
+    "overview": "RECORDED",
+    "anatomy": "NONE",
+    "styling": "NONE",
+    "source": "MEASURED",
+    "variants": "NONE",
+    "stories": "NONE",
+    "accessibility": "NONE",
+    "dependencies": "NONE"
+   }
+  },
+  {
+   "id": "ed-family",
+   "name": "Events design section",
+   "category": "families",
+   "kind": "css-family",
+   "tier": "listed",
+   "module": "design-system",
+   "summary": "Styles that belong to Design System Control's Events design section.",
+   "depth": "presence",
+   "source": {
+    "js": null,
+    "css": [],
+    "presence": [{"file":"public/design-system/events-design.css","matched":true}]
+   },
+   "styling": {
+    "selectors": [],
+    "selectorsTotal": 0,
+    "rules": 0,
+    "states": [],
+    "mediaQueries": [],
+    "customProperties": [],
+    "customPropertiesTotal": 0,
+    "focusVisible": false,
+    "rtl": false,
+    "reducedMotion": false
+   },
+   "anatomy": [],
+   "variants": [],
+   "stories": null,
+   "accessibility": {
+    "facts": []
+   },
+   "dependencies": {
+    "calls": [],
+    "calledBy": [],
+    "helpers": []
+   },
+   "referencedIn": [
+    "public/design-system/design-system.js"
    ],
    "sections": {
     "overview": "RECORDED",

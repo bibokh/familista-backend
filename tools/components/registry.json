@@ -89,6 +89,10 @@
    "label": "Algorithms"
   },
   {
+   "id": "events",
+   "label": "Events Center"
+  },
+  {
    "id": "unclassified",
    "label": "Unclassified"
   }
@@ -1926,6 +1930,306 @@
     ],
     "files": [
      "public/app.css"
+    ]
+   }
+  },
+  {
+   "id": "ev-card",
+   "name": "Event card",
+   "category": "data-display",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "One event as a cinematic horizontal banner beside its title, dates, audience, places and action; a grid variant stacks the banner above.",
+   "css": {
+    "classes": [
+     "ev-card"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "variants": [
+    {
+     "name": "grid",
+     "class": "ev-card--grid"
+    },
+    {
+     "name": "loading",
+     "class": "ev-card--skel"
+    }
+   ],
+   "anatomy": [
+    "ev-art",
+    "ev-card-b",
+    "ev-card-top",
+    "ev-card-t",
+    "ev-card-s",
+    "ev-card-d",
+    "ev-card-f",
+    "ev-card-open"
+   ]
+  },
+  {
+   "id": "ev-banner",
+   "name": "Event banner",
+   "category": "identity",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "A floodlit pitch and a three-dimensional emblem per kind of event, coloured by its accent class; the platform's event design sets each kind's artwork and accent.",
+   "css": {
+    "classes": [
+     "ev-art"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "variants": [
+    {
+     "name": "amber accent",
+     "class": "ev-acc--amber"
+    },
+    {
+     "name": "violet accent",
+     "class": "ev-acc--violet"
+    },
+    {
+     "name": "green accent",
+     "class": "ev-acc--green"
+    },
+    {
+     "name": "blue accent",
+     "class": "ev-acc--blue"
+    },
+    {
+     "name": "rose accent",
+     "class": "ev-acc--rose"
+    },
+    {
+     "name": "teal accent",
+     "class": "ev-acc--teal"
+    },
+    {
+     "name": "orange accent",
+     "class": "ev-acc--orange"
+    },
+    {
+     "name": "slate accent",
+     "class": "ev-acc--slate"
+    },
+    {
+     "name": "preview",
+     "class": "ev-art--prev"
+    }
+   ],
+   "anatomy": [
+    "ev-art-svg",
+    "ev-art-cat",
+    "ev-emblem"
+   ]
+  },
+  {
+   "id": "ev-countdown",
+   "name": "Event countdown",
+   "category": "data-display",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "Time to an event's start or end on the server-corrected clock: days, then a ticking clock in its last day.",
+   "css": {
+    "classes": [
+     "ev-cd"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "variants": [
+    {
+     "name": "live",
+     "class": "ev-cd--live"
+    },
+    {
+     "name": "soon",
+     "class": "ev-cd--soon"
+    },
+    {
+     "name": "finished",
+     "class": "ev-cd--off"
+    }
+   ],
+   "anatomy": [
+    "ev-cd-ic",
+    "ev-cd-v"
+   ]
+  },
+  {
+   "id": "ev-calendar",
+   "name": "Event calendar",
+   "category": "data-display",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "A month of days with a dot per event in its accent; a day opens its events.",
+   "css": {
+    "classes": [
+     "ev-cal"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "anatomy": [
+    "ev-cal-h",
+    "ev-cal-wd",
+    "ev-cal-g",
+    "ev-cal-d",
+    "ev-dots",
+    "ev-dot"
+   ]
+  },
+  {
+   "id": "ev-upcoming",
+   "name": "Upcoming events",
+   "category": "data-display",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "The next events a club may see, soonest first, each with its emblem and date.",
+   "css": {
+    "classes": [
+     "ev-up"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "anatomy": [
+    "ev-up-b",
+    "ev-up-i",
+    "ev-up-ic",
+    "ev-up-t",
+    "ev-up-l"
+   ]
+  },
+  {
+   "id": "ev-rail",
+   "name": "Event category rail",
+   "category": "controls",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "The kinds of event and the club's own history, awards and archive, as one vertical rail that becomes a row on small screens.",
+   "css": {
+    "classes": [
+     "ev-rail"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "anatomy": [
+    "ev-rail-h",
+    "ev-rail-i"
+   ]
+  },
+  {
+   "id": "ev-detail",
+   "name": "Event panel",
+   "category": "surfaces",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "One event in a floating panel: its banner header, then overview, entries, standings and organising tabs with the actions the reader may take.",
+   "css": {
+    "classes": [
+     "ev-dh"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "anatomy": [
+    "ev-dh-art",
+    "ev-dh-b",
+    "ev-dh-t",
+    "ev-tabs",
+    "ev-tab",
+    "ev-tabp",
+    "ev-facts",
+    "ev-acts"
+   ]
+  },
+  {
+   "id": "ev-form",
+   "name": "Event form",
+   "category": "controls",
+   "kind": "pattern",
+   "module": "events",
+   "summary": "Creating or editing an event in sections: the event, when and where, who can take part, audience, banner with a live preview, and rewards.",
+   "css": {
+    "classes": [
+     "ev-form"
+    ],
+    "files": [
+     "public/events/events.css"
+    ]
+   },
+   "anatomy": [
+    "ev-fs",
+    "ev-fs-b",
+    "ev-f",
+    "ev-f-l",
+    "ev-f-h",
+    "ev-f-e",
+    "ev-banner-pick",
+    "ev-banner-prev",
+    "ev-form-err"
+   ]
+  },
+  {
+   "id": "ev-family",
+   "name": "Events page",
+   "category": "families",
+   "kind": "css-family",
+   "module": "events",
+   "summary": "Styles that belong to the club's Events page and the event kit it shares with the Owner.",
+   "css": {
+    "classes": [],
+    "files": [
+     "public/events/events.css"
+    ],
+    "prefixes": [
+     "ev-"
+    ]
+   }
+  },
+  {
+   "id": "evc-family",
+   "name": "Events Control Center room",
+   "category": "families",
+   "kind": "css-family",
+   "module": "events",
+   "summary": "Styles that belong to one Owner room.",
+   "css": {
+    "classes": [],
+    "files": [
+     "public/events/events.css"
+    ],
+    "prefixes": [
+     "evc-"
+    ]
+   }
+  },
+  {
+   "id": "ed-family",
+   "name": "Events design section",
+   "category": "families",
+   "kind": "css-family",
+   "module": "design-system",
+   "summary": "Styles that belong to Design System Control's Events design section.",
+   "css": {
+    "classes": [],
+    "files": [
+     "public/design-system/events-design.css"
+    ],
+    "prefixes": [
+     "ed-"
     ]
    }
   }

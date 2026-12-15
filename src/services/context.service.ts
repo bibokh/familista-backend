@@ -418,6 +418,13 @@ export async function getContext(userId: string) {
       canAccessAcademy,
       /** Any team at all: the football modules need one team to be about. */
       canAccessTeamWorkspace: scope.unrestricted || scope.teamIds.length > 0,
+      /**
+       * The Events Center: every member of the club reads its catalogue.
+       * Mirrors requireMembership() on /api/v1/events.
+       */
+      canAccessEvents: platformOwner || currentRoles.length > 0,
+      /** Organising the club's own events and entering the whole club. Mirrors canManage in events-center/support.ts. */
+      canManageClubEvents: canManageClub,
       /** The teams this person may work with. Empty with `unrestricted`. */
       authorizedTeamIds: scope.unrestricted ? [] : scope.teamIds,
     },

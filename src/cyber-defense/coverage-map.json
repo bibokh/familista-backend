@@ -719,6 +719,11 @@
         16,
         17
       ],
+      "events.routes": [
+        4,
+        5,
+        6
+      ],
       "familista-league.routes": [
         4,
         5,
@@ -1233,6 +1238,11 @@
         6,
         18
       ],
+      "events-center": [
+        5,
+        6,
+        18
+      ],
       "transfer-market": [
         5,
         6,
@@ -1517,6 +1527,10 @@
         5,
         18
       ],
+      "Events Center": [
+        5,
+        18
+      ],
       "Share transfers (secondary)": [
         5,
         18
@@ -1713,6 +1727,10 @@
         11,
         33
       ],
+      "events-lifecycle": [
+        18,
+        33
+      ],
       "auction-settlement": [
         18,
         33
@@ -1755,6 +1773,10 @@
       ],
       "ai-agent.worker": [
         11,
+        33
+      ],
+      "events-lifecycle.worker": [
+        18,
         33
       ],
       "auction-settlement.worker": [
