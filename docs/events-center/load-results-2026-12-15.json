@@ -1,0 +1,1451 @@
+{
+  "startedAt": "2026-12-15T11:58:30.131Z",
+  "finishedAt": "2026-12-15T12:02:37.445Z",
+  "machine": {
+    "cpus": 4,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "memoryGb": 16,
+    "node": "v22.23.5",
+    "platform": "Linux 6.18.44-fc-v1782"
+  },
+  "isolation": {
+    "database": "fam_load_5acf6a",
+    "role": "fam_load_5acf6a (NOSUPERUSER NOBYPASSRLS)",
+    "rls": "DB_RLS_CONTEXT=on",
+    "production": "not touched"
+  },
+  "population": {
+    "clubs": 1000,
+    "registeredUsers": 20000,
+    "platformOwner": 1,
+    "rows": {
+      "club": 1000,
+      "team": 3000,
+      "user": 20001,
+      "membership": 20000,
+      "competition": 100,
+      "fixture": 12000,
+      "trainingSession": 72000,
+      "famEvent": 3060,
+      "famEventRegistration": 4200
+    }
+  },
+  "simultaneousUsers": [
+    25,
+    50,
+    100,
+    200
+  ],
+  "phaseSeconds": 40,
+  "phases": [
+    {
+      "name": "warm-up, 10 simultaneous users",
+      "seconds": 16.073,
+      "result": {
+        "seconds": 16.071,
+        "requests": 2631,
+        "rps": 164,
+        "routes": {
+          "owner.overview": {
+            "n": 10,
+            "ok": 10,
+            "unexpected": 0,
+            "statuses": {
+              "200": 10
+            },
+            "p50": 61.6,
+            "p95": 204.2,
+            "p99": 204.2,
+            "max": 204
+          },
+          "list": {
+            "n": 761,
+            "ok": 761,
+            "unexpected": 0,
+            "statuses": {
+              "200": 761
+            },
+            "p50": 79.9,
+            "p95": 111.3,
+            "p99": 263.5,
+            "max": 300
+          },
+          "owner.events": {
+            "n": 10,
+            "ok": 10,
+            "unexpected": 0,
+            "statuses": {
+              "200": 10
+            },
+            "p50": 28.1,
+            "p95": 74.8,
+            "p99": 74.8,
+            "max": 75
+          },
+          "detail": {
+            "n": 761,
+            "ok": 761,
+            "unexpected": 0,
+            "statuses": {
+              "200": 761
+            },
+            "p50": 40,
+            "p95": 66.7,
+            "p99": 79.2,
+            "max": 89
+          },
+          "upcoming": {
+            "n": 390,
+            "ok": 390,
+            "unexpected": 0,
+            "statuses": {
+              "200": 390
+            },
+            "p50": 34.7,
+            "p95": 52.4,
+            "p99": 60.5,
+            "max": 94
+          },
+          "calendar": {
+            "n": 371,
+            "ok": 371,
+            "unexpected": 0,
+            "statuses": {
+              "200": 371
+            },
+            "p50": 34.1,
+            "p95": 55.2,
+            "p99": 64.7,
+            "max": 79
+          },
+          "cross-club.detail": {
+            "n": 80,
+            "ok": 80,
+            "unexpected": 0,
+            "statuses": {
+              "404": 80
+            },
+            "p50": 23.7,
+            "p95": 42.5,
+            "p99": 48.9,
+            "max": 49
+          },
+          "options": {
+            "n": 162,
+            "ok": 162,
+            "unexpected": 0,
+            "statuses": {
+              "200": 162
+            },
+            "p50": 56.8,
+            "p95": 83.6,
+            "p99": 89.8,
+            "max": 108
+          },
+          "cross-club.options": {
+            "n": 80,
+            "ok": 80,
+            "unexpected": 0,
+            "statuses": {
+              "404": 80
+            },
+            "p50": 22.9,
+            "p95": 44.3,
+            "p99": 70.1,
+            "max": 70
+          },
+          "cross-club.register": {
+            "n": 6,
+            "ok": 6,
+            "unexpected": 0,
+            "statuses": {
+              "404": 6
+            },
+            "p50": 40.2,
+            "p95": 51.1,
+            "p99": 51.1,
+            "max": 51
+          }
+        }
+      },
+      "memory": {
+        "rssMaxMb": 335,
+        "heapUsedMaxMb": 200,
+        "rssEndMb": 335
+      },
+      "cpu": {
+        "userMs": 28420,
+        "systemMs": 4926,
+        "coreShare": 2.07
+      },
+      "eventLoop": {
+        "p50": 10.63,
+        "p99": 18.73,
+        "max": 34.34
+      }
+    },
+    {
+      "name": "read mix, 25 simultaneous users",
+      "seconds": 40.55,
+      "result": {
+        "seconds": 40.541,
+        "requests": 6397,
+        "rps": 158,
+        "routes": {
+          "owner.overview": {
+            "n": 24,
+            "ok": 24,
+            "unexpected": 0,
+            "statuses": {
+              "200": 24
+            },
+            "p50": 113.4,
+            "p95": 187.8,
+            "p99": 195.3,
+            "max": 195
+          },
+          "owner.events": {
+            "n": 24,
+            "ok": 24,
+            "unexpected": 0,
+            "statuses": {
+              "200": 24
+            },
+            "p50": 66.6,
+            "p95": 99.3,
+            "p99": 132.5,
+            "max": 132
+          },
+          "list": {
+            "n": 1868,
+            "ok": 1868,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1868
+            },
+            "p50": 218,
+            "p95": 314.7,
+            "p99": 356.7,
+            "max": 422
+          },
+          "detail": {
+            "n": 1868,
+            "ok": 1868,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1868
+            },
+            "p50": 134.3,
+            "p95": 212.6,
+            "p99": 251.8,
+            "max": 316
+          },
+          "calendar": {
+            "n": 927,
+            "ok": 927,
+            "unexpected": 0,
+            "statuses": {
+              "200": 927
+            },
+            "p50": 97.1,
+            "p95": 153.1,
+            "p99": 184,
+            "max": 231
+          },
+          "upcoming": {
+            "n": 941,
+            "ok": 941,
+            "unexpected": 0,
+            "statuses": {
+              "200": 941
+            },
+            "p50": 102.6,
+            "p95": 157.1,
+            "p99": 180.6,
+            "max": 236
+          },
+          "cross-club.detail": {
+            "n": 200,
+            "ok": 200,
+            "unexpected": 0,
+            "statuses": {
+              "404": 200
+            },
+            "p50": 75,
+            "p95": 122.1,
+            "p99": 145.1,
+            "max": 163
+          },
+          "options": {
+            "n": 337,
+            "ok": 337,
+            "unexpected": 0,
+            "statuses": {
+              "200": 337
+            },
+            "p50": 183.9,
+            "p95": 278.3,
+            "p99": 322.9,
+            "max": 389
+          },
+          "cross-club.options": {
+            "n": 200,
+            "ok": 200,
+            "unexpected": 0,
+            "statuses": {
+              "404": 200
+            },
+            "p50": 74.2,
+            "p95": 129.8,
+            "p99": 148.4,
+            "max": 153
+          },
+          "cross-club.register": {
+            "n": 8,
+            "ok": 8,
+            "unexpected": 0,
+            "statuses": {
+              "404": 8
+            },
+            "p50": 189.5,
+            "p95": 197.1,
+            "p99": 197.1,
+            "max": 197
+          }
+        }
+      },
+      "memory": {
+        "rssMaxMb": 342,
+        "heapUsedMaxMb": 90,
+        "rssEndMb": 335
+      },
+      "cpu": {
+        "userMs": 83368,
+        "systemMs": 13355,
+        "coreShare": 2.39
+      },
+      "eventLoop": {
+        "p50": 11.18,
+        "p99": 35.72,
+        "max": 79.56
+      }
+    },
+    {
+      "name": "read mix, 50 simultaneous users",
+      "seconds": 41.669,
+      "result": {
+        "seconds": 41.531,
+        "requests": 6171,
+        "rps": 149,
+        "routes": {
+          "owner.overview": {
+            "n": 23,
+            "ok": 23,
+            "unexpected": 0,
+            "statuses": {
+              "200": 23
+            },
+            "p50": 197.2,
+            "p95": 287.3,
+            "p99": 294.2,
+            "max": 294
+          },
+          "owner.events": {
+            "n": 23,
+            "ok": 23,
+            "unexpected": 0,
+            "statuses": {
+              "200": 23
+            },
+            "p50": 96.8,
+            "p95": 137.7,
+            "p99": 159.2,
+            "max": 159
+          },
+          "list": {
+            "n": 1785,
+            "ok": 1785,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1785
+            },
+            "p50": 468.9,
+            "p95": 612.2,
+            "p99": 678.8,
+            "max": 717
+          },
+          "detail": {
+            "n": 1785,
+            "ok": 1785,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1785
+            },
+            "p50": 296.4,
+            "p95": 414.6,
+            "p99": 465.1,
+            "max": 551
+          },
+          "upcoming": {
+            "n": 925,
+            "ok": 925,
+            "unexpected": 0,
+            "statuses": {
+              "200": 925
+            },
+            "p50": 217,
+            "p95": 298.3,
+            "p99": 338.3,
+            "max": 400
+          },
+          "calendar": {
+            "n": 860,
+            "ok": 860,
+            "unexpected": 0,
+            "statuses": {
+              "200": 860
+            },
+            "p50": 209.7,
+            "p95": 291.4,
+            "p99": 332.7,
+            "max": 355
+          },
+          "cross-club.detail": {
+            "n": 202,
+            "ok": 202,
+            "unexpected": 0,
+            "statuses": {
+              "404": 202
+            },
+            "p50": 157.6,
+            "p95": 228.6,
+            "p99": 260.8,
+            "max": 281
+          },
+          "options": {
+            "n": 357,
+            "ok": 357,
+            "unexpected": 0,
+            "statuses": {
+              "200": 357
+            },
+            "p50": 449.4,
+            "p95": 576.2,
+            "p99": 606.3,
+            "max": 656
+          },
+          "cross-club.options": {
+            "n": 202,
+            "ok": 202,
+            "unexpected": 0,
+            "statuses": {
+              "404": 202
+            },
+            "p50": 151.5,
+            "p95": 219.3,
+            "p99": 233.2,
+            "max": 256
+          },
+          "cross-club.register": {
+            "n": 9,
+            "ok": 9,
+            "unexpected": 0,
+            "statuses": {
+              "404": 9
+            },
+            "p50": 347.7,
+            "p95": 464.6,
+            "p99": 464.6,
+            "max": 465
+          }
+        }
+      },
+      "memory": {
+        "rssMaxMb": 340,
+        "heapUsedMaxMb": 103,
+        "rssEndMb": 340
+      },
+      "cpu": {
+        "userMs": 90076,
+        "systemMs": 13833,
+        "coreShare": 2.49
+      },
+      "eventLoop": {
+        "p50": 10.98,
+        "p99": 49.64,
+        "max": 125.11
+      }
+    },
+    {
+      "name": "read mix, 100 simultaneous users",
+      "seconds": 42.544,
+      "result": {
+        "seconds": 41.607,
+        "requests": 7280,
+        "rps": 175,
+        "routes": {
+          "owner.overview": {
+            "n": 21,
+            "ok": 21,
+            "unexpected": 0,
+            "statuses": {
+              "200": 21
+            },
+            "p50": 325.1,
+            "p95": 382.7,
+            "p99": 430.7,
+            "max": 431
+          },
+          "owner.events": {
+            "n": 21,
+            "ok": 21,
+            "unexpected": 0,
+            "statuses": {
+              "200": 21
+            },
+            "p50": 149.3,
+            "p95": 257.4,
+            "p99": 286.3,
+            "max": 286
+          },
+          "list": {
+            "n": 2125,
+            "ok": 2125,
+            "unexpected": 0,
+            "statuses": {
+              "200": 2125
+            },
+            "p50": 804,
+            "p95": 982.8,
+            "p99": 1475.2,
+            "max": 1490
+          },
+          "detail": {
+            "n": 2125,
+            "ok": 2125,
+            "unexpected": 0,
+            "statuses": {
+              "200": 2125
+            },
+            "p50": 499.3,
+            "p95": 701.8,
+            "p99": 769,
+            "max": 856
+          },
+          "calendar": {
+            "n": 1027,
+            "ok": 1027,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1027
+            },
+            "p50": 359.6,
+            "p95": 457.6,
+            "p99": 518.2,
+            "max": 615
+          },
+          "upcoming": {
+            "n": 1098,
+            "ok": 1098,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1098
+            },
+            "p50": 364.2,
+            "p95": 461.3,
+            "p99": 513.8,
+            "max": 602
+          },
+          "cross-club.detail": {
+            "n": 226,
+            "ok": 226,
+            "unexpected": 0,
+            "statuses": {
+              "404": 226
+            },
+            "p50": 254.1,
+            "p95": 319.5,
+            "p99": 357.9,
+            "max": 404
+          },
+          "options": {
+            "n": 403,
+            "ok": 403,
+            "unexpected": 0,
+            "statuses": {
+              "200": 403
+            },
+            "p50": 785,
+            "p95": 933.4,
+            "p99": 1014.1,
+            "max": 1130
+          },
+          "cross-club.options": {
+            "n": 226,
+            "ok": 226,
+            "unexpected": 0,
+            "statuses": {
+              "404": 226
+            },
+            "p50": 248.1,
+            "p95": 336.8,
+            "p99": 362.1,
+            "max": 371
+          },
+          "cross-club.register": {
+            "n": 8,
+            "ok": 8,
+            "unexpected": 0,
+            "statuses": {
+              "404": 8
+            },
+            "p50": 591,
+            "p95": 609.9,
+            "p99": 609.9,
+            "max": 610
+          }
+        }
+      },
+      "memory": {
+        "rssMaxMb": 350,
+        "heapUsedMaxMb": 158,
+        "rssEndMb": 350
+      },
+      "cpu": {
+        "userMs": 89817,
+        "systemMs": 14524,
+        "coreShare": 2.45
+      },
+      "eventLoop": {
+        "p50": 10.83,
+        "p99": 49.91,
+        "max": 123.6
+      }
+    },
+    {
+      "name": "read mix, 200 simultaneous users",
+      "seconds": 42.61,
+      "result": {
+        "seconds": 41.791,
+        "requests": 7181,
+        "rps": 172,
+        "routes": {
+          "owner.overview": {
+            "n": 17,
+            "ok": 17,
+            "unexpected": 0,
+            "statuses": {
+              "200": 17
+            },
+            "p50": 600.4,
+            "p95": 1032.7,
+            "p99": 1032.7,
+            "max": 1033
+          },
+          "owner.events": {
+            "n": 17,
+            "ok": 17,
+            "unexpected": 0,
+            "statuses": {
+              "200": 17
+            },
+            "p50": 302.6,
+            "p95": 507,
+            "p99": 507,
+            "max": 507
+          },
+          "list": {
+            "n": 2119,
+            "ok": 2119,
+            "unexpected": 0,
+            "statuses": {
+              "200": 2119
+            },
+            "p50": 1647.5,
+            "p95": 2349.5,
+            "p99": 2694.6,
+            "max": 2834
+          },
+          "detail": {
+            "n": 2119,
+            "ok": 2119,
+            "unexpected": 0,
+            "statuses": {
+              "200": 2119
+            },
+            "p50": 1032.5,
+            "p95": 1529.2,
+            "p99": 1710.4,
+            "max": 2062
+          },
+          "upcoming": {
+            "n": 1072,
+            "ok": 1072,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1072
+            },
+            "p50": 732.9,
+            "p95": 1047.4,
+            "p99": 1329.5,
+            "max": 1702
+          },
+          "calendar": {
+            "n": 1047,
+            "ok": 1047,
+            "unexpected": 0,
+            "statuses": {
+              "200": 1047
+            },
+            "p50": 705.2,
+            "p95": 1014.4,
+            "p99": 1272.8,
+            "max": 1586
+          },
+          "cross-club.detail": {
+            "n": 195,
+            "ok": 195,
+            "unexpected": 0,
+            "statuses": {
+              "404": 195
+            },
+            "p50": 529.6,
+            "p95": 853.5,
+            "p99": 1177.9,
+            "max": 1261
+          },
+          "options": {
+            "n": 397,
+            "ok": 397,
+            "unexpected": 0,
+            "statuses": {
+              "200": 397
+            },
+            "p50": 1569,
+            "p95": 2187.9,
+            "p99": 2362.1,
+            "max": 2471
+          },
+          "cross-club.options": {
+            "n": 195,
+            "ok": 195,
+            "unexpected": 0,
+            "statuses": {
+              "404": 195
+            },
+            "p50": 540.6,
+            "p95": 903.1,
+            "p99": 1209.8,
+            "max": 1230
+          },
+          "cross-club.register": {
+            "n": 3,
+            "ok": 3,
+            "unexpected": 0,
+            "statuses": {
+              "404": 3
+            },
+            "p50": 1305.3,
+            "p95": 1339.2,
+            "p99": 1339.2,
+            "max": 1339
+          }
+        }
+      },
+      "memory": {
+        "rssMaxMb": 488,
+        "heapUsedMaxMb": 283,
+        "rssEndMb": 488
+      },
+      "cpu": {
+        "userMs": 93041,
+        "systemMs": 15191,
+        "coreShare": 2.54
+      },
+      "eventLoop": {
+        "p50": 10.81,
+        "p99": 52.4,
+        "max": 201.98
+      }
+    },
+    {
+      "name": "registration storms under a 100-user read load",
+      "seconds": 26.644,
+      "result": {
+        "reads": {
+          "seconds": 26.276,
+          "requests": 2738,
+          "rps": 104,
+          "routes": {
+            "owner.overview": {
+              "n": 10,
+              "ok": 10,
+              "unexpected": 0,
+              "statuses": {
+                "200": 10
+              },
+              "p50": 401.3,
+              "p95": 3771.1,
+              "p99": 3771.1,
+              "max": 3771
+            },
+            "owner.events": {
+              "n": 10,
+              "ok": 10,
+              "unexpected": 0,
+              "statuses": {
+                "200": 10
+              },
+              "p50": 164.6,
+              "p95": 583.4,
+              "p99": 583.4,
+              "max": 583
+            },
+            "list": {
+              "n": 805,
+              "ok": 805,
+              "unexpected": 0,
+              "statuses": {
+                "200": 805
+              },
+              "p50": 989.6,
+              "p95": 4340.6,
+              "p99": 4962.3,
+              "max": 5645
+            },
+            "detail": {
+              "n": 805,
+              "ok": 805,
+              "unexpected": 0,
+              "statuses": {
+                "200": 805
+              },
+              "p50": 553.2,
+              "p95": 2777.9,
+              "p99": 3728.9,
+              "max": 4104
+            },
+            "upcoming": {
+              "n": 423,
+              "ok": 423,
+              "unexpected": 0,
+              "statuses": {
+                "200": 423
+              },
+              "p50": 420.4,
+              "p95": 2766.3,
+              "p99": 3546,
+              "max": 3834
+            },
+            "calendar": {
+              "n": 382,
+              "ok": 382,
+              "unexpected": 0,
+              "statuses": {
+                "200": 382
+              },
+              "p50": 409.3,
+              "p95": 2080.7,
+              "p99": 3099.8,
+              "max": 3639
+            },
+            "cross-club.detail": {
+              "n": 68,
+              "ok": 68,
+              "unexpected": 0,
+              "statuses": {
+                "404": 68
+              },
+              "p50": 281.2,
+              "p95": 1196.1,
+              "p99": 2867.1,
+              "max": 2867
+            },
+            "options": {
+              "n": 165,
+              "ok": 165,
+              "unexpected": 0,
+              "statuses": {
+                "200": 165
+              },
+              "p50": 855.3,
+              "p95": 4565.2,
+              "p99": 5711,
+              "max": 5715
+            },
+            "cross-club.options": {
+              "n": 68,
+              "ok": 68,
+              "unexpected": 0,
+              "statuses": {
+                "404": 68
+              },
+              "p50": 290.6,
+              "p95": 1272.4,
+              "p99": 1805.7,
+              "max": 1806
+            },
+            "cross-club.register": {
+              "n": 2,
+              "ok": 2,
+              "unexpected": 0,
+              "statuses": {
+                "404": 2
+              },
+              "p50": 765.1,
+              "p95": 765.1,
+              "p99": 765.1,
+              "max": 765
+            }
+          }
+        },
+        "storm": {
+          "seconds": 21.933,
+          "requests": 750,
+          "rps": 34,
+          "routes": {
+            "register.storm": {
+              "n": 500,
+              "ok": 500,
+              "unexpected": 0,
+              "statuses": {
+                "201": 500
+              },
+              "p50": 8177.5,
+              "p95": 9462.6,
+              "p99": 9611.4,
+              "max": 9653
+            },
+            "register.same-team": {
+              "n": 20,
+              "ok": 20,
+              "unexpected": 0,
+              "statuses": {
+                "201": 1,
+                "409": 19
+              },
+              "p50": 1265.9,
+              "p95": 1719.6,
+              "p99": 1719.6,
+              "max": 1720
+            },
+            "withdraw": {
+              "n": 30,
+              "ok": 30,
+              "unexpected": 0,
+              "statuses": {
+                "200": 30
+              },
+              "p50": 1852.6,
+              "p95": 3919,
+              "p99": 4030.4,
+              "max": 4030
+            },
+            "register.no-waitlist": {
+              "n": 200,
+              "ok": 200,
+              "unexpected": 0,
+              "statuses": {
+                "201": 10,
+                "409": 190
+              },
+              "p50": 2203.2,
+              "p95": 2654.5,
+              "p99": 2871.2,
+              "max": 2899
+            }
+          },
+          "checks": {
+            "storm": {
+              "clubs": 500,
+              "created": 500,
+              "registered": 64,
+              "waitlisted": 436,
+              "counters": {
+                "registeredCount": 64,
+                "waitlistCount": 436
+              },
+              "errors5xx": 0,
+              "ok": true
+            },
+            "sameTeam": {
+              "attempts": 20,
+              "created": 1,
+              "conflicts": 19,
+              "rows": 1,
+              "ok": true
+            },
+            "withdrawals": {
+              "withdrawn": 30,
+              "oldestThirtyPromoted": 30,
+              "registeredRows": 64,
+              "counters": {
+                "registeredCount": 64,
+                "waitlistCount": 406
+              },
+              "ok": true
+            },
+            "noWaitlist": {
+              "clubs": 200,
+              "created": 10,
+              "full": 190,
+              "rows": 10,
+              "errors5xx": 0,
+              "ok": true
+            }
+          }
+        }
+      },
+      "memory": {
+        "rssMaxMb": 508,
+        "heapUsedMaxMb": 204,
+        "rssEndMb": 508
+      },
+      "cpu": {
+        "userMs": 49506,
+        "systemMs": 8533,
+        "coreShare": 2.18
+      },
+      "eventLoop": {
+        "p50": 10.47,
+        "p99": 68.03,
+        "max": 272.37
+      }
+    }
+  ],
+  "memory": {
+    "heapAfterGcStartMb": 65,
+    "heapAfterGcEndMb": 60,
+    "gcExposed": true
+  },
+  "crossTenant": {
+    "rowsChecked": 437372,
+    "ownRows": 12771,
+    "foreignRows": 424601,
+    "violations": 0,
+    "controlFlagged": 12243,
+    "violationSamples": []
+  },
+  "integrity": {
+    "entriesOfAnotherClubsTeam": 0,
+    "eventsWithCountersOff": 0,
+    "duplicateActiveEntries": 0,
+    "calendarRowsInAnotherClub": 0,
+    "ok": true
+  },
+  "pgStatements": {
+    "available": true,
+    "rows": [
+      {
+        "query": "SELECT pg_advisory_xact_lock(hashtextextended($1, $2))",
+        "calls": 750,
+        "total_ms": 210130,
+        "mean_ms": 280.173,
+        "max_ms": 2449.4,
+        "rows": 750,
+        "hit": 0,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"publishedAt\" <= $2 AND (\"public\".\"FamEvent\".\"ownerClubId\" = $3 OR (\"public\".\"FamEvent\".\"scope\" = CAST($4::text AS \"public\".\"FamEventScope\") AND (\"public\".\"FamEvent",
+        "calls": 14379,
+        "total_ms": 25567.3,
+        "mean_ms": 1.778,
+        "max_ms": 15.8,
+        "rows": 14379,
+        "hit": 1396403,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"publishedAt\" <= $2 AND (\"public\".\"FamEvent\".\"ownerClubId\" = $3 OR (\"public\".\"FamEvent\".\"scope\" = CAST($4::text AS \"public\".\"FamEventScope\") AND (\"public\".\"FamEvent",
+        "calls": 10972,
+        "total_ms": 19557,
+        "mean_ms": 1.782,
+        "max_ms": 11.9,
+        "rows": 10972,
+        "hit": 1065545,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"publishedAt\" <= $2 AND (\"public\".\"FamEvent\".\"ownerClubId\" = $3 OR (\"public\".\"FamEvent\".\"scope\" = CAST($4::text AS \"public\".\"FamEventScope\") AND (\"public\".\"FamEvent",
+        "calls": 10939,
+        "total_ms": 17767,
+        "mean_ms": 1.624,
+        "max_ms": 16,
+        "rows": 10939,
+        "hit": 1062348,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"publishedAt\" <= $2 AND (\"public\".\"FamEvent\".\"ownerClubId\" = $3 OR (\"public\".\"FamEvent\".\"scope\" = CAST($4::text AS \"public\".\"FamEventScope\") AND (\"public\".\"FamEvent",
+        "calls": 9463,
+        "total_ms": 15180.1,
+        "mean_ms": 1.604,
+        "max_ms": 11.9,
+        "rows": 9463,
+        "hit": 918993,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"ownerClubId\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"participation\"::text, \"public\".\"FamEvent\".\"visibility\"::text, \"public\".\"FamEvent\".\"publication\"::text, \"public\".\"FamEvent\".\"publicationNote\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"subtitle\",",
+        "calls": 6358,
+        "total_ms": 12897.1,
+        "mean_ms": 2.028,
+        "max_ms": 18,
+        "rows": 37504,
+        "hit": 617846,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"ownerClubId\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"participation\"::text, \"public\".\"FamEvent\".\"visibility\"::text, \"public\".\"FamEvent\".\"publication\"::text, \"public\".\"FamEvent\".\"publicationNote\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"subtitle\",",
+        "calls": 4916,
+        "total_ms": 9843.8,
+        "mean_ms": 2.002,
+        "max_ms": 12.5,
+        "rows": 58992,
+        "hit": 477784,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"accent\", \"public\".\"FamEvent\".\"startsAt\", \"public\".\"FamEvent\".\"endsAt\", \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"publishedAt\", \"public\".\"FamEvent\".\"registrationOpensAt\", \"public\".\"FamEvent\".\"registrationClosesAt\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\"",
+        "calls": 4614,
+        "total_ms": 6069.3,
+        "mean_ms": 1.315,
+        "max_ms": 26.6,
+        "rows": 282177,
+        "hit": 449024,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"ownerClubId\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"participation\"::text, \"public\".\"FamEvent\".\"visibility\"::text, \"public\".\"FamEvent\".\"publication\"::text, \"public\".\"FamEvent\".\"publicationNote\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"subtitle\",",
+        "calls": 1476,
+        "total_ms": 2437.3,
+        "mean_ms": 1.651,
+        "max_ms": 7.6,
+        "rows": 7380,
+        "hit": 143465,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"Membership\".\"id\", \"public\".\"Membership\".\"role\"::text, \"public\".\"Membership\".\"teamId\" FROM \"public\".\"Membership\" WHERE (\"public\".\"Membership\".\"userId\" = $1 AND \"public\".\"Membership\".\"clubId\" = $2 AND \"public\".\"Membership\".\"isActive\" = $3) OFFSET $4",
+        "calls": 54477,
+        "total_ms": 1545,
+        "mean_ms": 0.028,
+        "max_ms": 6.5,
+        "rows": 54471,
+        "hit": 163882,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"Team\".\"id\" FROM \"public\".\"Team\" WHERE \"public\".\"Team\".\"clubId\" = $1 OFFSET $2",
+        "calls": 30804,
+        "total_ms": 711.4,
+        "mean_ms": 0.023,
+        "max_ms": 3.4,
+        "rows": 92412,
+        "hit": 93180,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"Club\".\"id\", \"public\".\"Club\".\"country\" FROM \"public\".\"Club\" WHERE (\"public\".\"Club\".\"id\" = $1 AND $4=$5) LIMIT $2 OFFSET $3",
+        "calls": 30804,
+        "total_ms": 599.9,
+        "mean_ms": 0.019,
+        "max_ms": 4.3,
+        "rows": 30804,
+        "hit": 92412,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"ownerClubId\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"participation\"::text, \"public\".\"FamEvent\".\"visibility\"::text, \"public\".\"FamEvent\".\"publication\"::text, \"public\".\"FamEvent\".\"publicationNote\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"subtitle\",",
+        "calls": 105,
+        "total_ms": 598.2,
+        "mean_ms": 5.697,
+        "max_ms": 11.9,
+        "rows": 2625,
+        "hit": 10063,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"ownerClubId\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"participation\"::text, \"public\".\"FamEvent\".\"visibility\"::text, \"public\".\"FamEvent\".\"publication\"::text, \"public\".\"FamEvent\".\"publicationNote\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"subtitle\",",
+        "calls": 14804,
+        "total_ms": 528.8,
+        "mean_ms": 0.036,
+        "max_ms": 2.9,
+        "rows": 12862,
+        "hit": 44709,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"publishedAt\" <= $2 AND (\"public\".\"FamEvent\".\"ownerClubId\" = $3 OR (\"public\".\"FamEvent\".\"scope\" = CAST($4::text AS \"public\".\"FamEventScope\") AND (\"public\".\"FamEvent",
+        "calls": 9463,
+        "total_ms": 511.9,
+        "mean_ms": 0.054,
+        "max_ms": 4.5,
+        "rows": 9463,
+        "hit": 66241,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"publishedAt\" <= $2 AND (\"public\".\"FamEvent\".\"ownerClubId\" = $3 OR (\"public\".\"FamEvent\".\"scope\" = CAST($4::text AS \"public\".\"FamEventScope\") AND (\"public\".\"FamEvent",
+        "calls": 11025,
+        "total_ms": 444.5,
+        "mean_ms": 0.04,
+        "max_ms": 5.5,
+        "rows": 11025,
+        "hit": 34439,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"Club\".\"id\", \"public\".\"Club\".\"name\", \"public\".\"Club\".\"shortName\", \"public\".\"Club\".\"crestUrl\", \"public\".\"Club\".\"emblem\", \"public\".\"Club\".\"country\" FROM \"public\".\"Club\" WHERE \"public\".\"Club\".\"id\" IN ($1,$2,$3,$4,$5,$6,$7,$8,$9) OFFSET $10",
+        "calls": 6529,
+        "total_ms": 395,
+        "mean_ms": 0.061,
+        "max_ms": 5.2,
+        "rows": 58761,
+        "hit": 174910,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE \"public\".\"FamEvent\".\"status\" = CAST($1::text AS \"public\".\"FamEventStatus\") OFFSET $2) AS \"sub\"",
+        "calls": 315,
+        "total_ms": 334.8,
+        "mean_ms": 1.063,
+        "max_ms": 7.9,
+        "rows": 315,
+        "hit": 29325,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"Club\".\"id\", \"public\".\"Club\".\"name\", \"public\".\"Club\".\"shortName\", \"public\".\"Club\".\"crestUrl\", \"public\".\"Club\".\"emblem\", \"public\".\"Club\".\"country\" FROM \"public\".\"Club\" WHERE \"public\".\"Club\".\"id\" IN ($1) OFFSET $2",
+        "calls": 13930,
+        "total_ms": 301.9,
+        "mean_ms": 0.022,
+        "max_ms": 5.1,
+        "rows": 13930,
+        "hit": 41790,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"User\".\"id\", \"public\".\"User\".\"email\", \"public\".\"User\".\"role\"::text, \"public\".\"User\".\"clubId\", \"public\".\"User\".\"isActive\", \"public\".\"User\".\"currentClubId\", \"public\".\"User\".\"currentTeamId\", \"public\".\"User\".\"tokenVersion\" FROM \"public\".\"User\" WHERE (\"public\".\"User\".\"id\" = $1 AND \"public\".\"User\".\"isActive\" = $2) LIMIT $3 OFFSET $4",
+        "calls": 10265,
+        "total_ms": 301.3,
+        "mean_ms": 0.029,
+        "max_ms": 2.3,
+        "rows": 10265,
+        "hit": 31360,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEventRegistration\".\"clubId\" FROM \"public\".\"FamEventRegistration\" WHERE \"public\".\"FamEventRegistration\".\"status\" IN (CAST($1::text AS \"public\".\"FamEventRegistrationStatus\"),CAST($2::text AS \"public\".\"FamEventRegistrationStatus\")) GROUP BY \"public\".\"FamEventRegistration\".\"clubId\" OFFSET $3",
+        "calls": 105,
+        "total_ms": 286.9,
+        "mean_ms": 2.732,
+        "max_ms": 10.3,
+        "rows": 105000,
+        "hit": 4138,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"registeredCount\", \"public\".\"FamEvent\".\"waitlistCount\", \"public\".\"FamEvent\".\"capacity\", \"public\".\"FamEvent\".\"startsAt\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"accent\" FROM \"public\".\"FamEvent\" WHERE \"public\".\"FamEvent\".\"status\" NOT IN (CAST($1::text AS \"public\".\"F",
+        "calls": 105,
+        "total_ms": 266.5,
+        "mean_ms": 2.538,
+        "max_ms": 7.8,
+        "rows": 525,
+        "hit": 9883,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" = CAST($1::text AS \"public\".\"FamEventStatus\") OR (\"public\".\"FamEvent\".\"status\" IN (CAST($2::text AS \"public\".\"FamEventStatus\"),CAST($3::text AS \"public\".\"FamEventStatus\"),CAST($4::text AS \"public\".\"FamEventStatus\")) AND \"public\".\"FamEvent\".\"publishedAt\" <= $5 AND \"public\".\"FamEvent\".\"",
+        "calls": 105,
+        "total_ms": 196.6,
+        "mean_ms": 1.872,
+        "max_ms": 5.2,
+        "rows": 105,
+        "hit": 9775,
+        "read": 0
+      },
+      {
+        "query": "SELECT \"public\".\"Club\".\"id\", \"public\".\"Club\".\"lifecycle\"::text FROM \"public\".\"Club\" WHERE (\"public\".\"Club\".\"id\" = $1 AND $4=$5) LIMIT $2 OFFSET $3",
+        "calls": 8813,
+        "total_ms": 190.7,
+        "mean_ms": 0.022,
+        "max_ms": 1.8,
+        "rows": 8813,
+        "hit": 26518,
+        "read": 0
+      },
+      {
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE $2=$3 OFFSET $1) AS \"sub\"",
+        "calls": 210,
+        "total_ms": 175.5,
+        "mean_ms": 0.836,
+        "max_ms": 4.1,
+        "rows": 210,
+        "hit": 19550,
+        "read": 0
+      }
+    ]
+  },
+  "plans": {
+    "available": true,
+    "statements": 978,
+    "slowestMs": 13.575,
+    "over10ms": [
+      {
+        "ms": 13.575,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" <> CAST($1::text AS \"public\".\"FamEventStatus\") AND \"public\".\"FamEvent\".\"publishedAt\" IS NOT NULL AND \"public\".\"FamEvent\".\"pub"
+      }
+    ],
+    "seqScansOnLargeTables": [
+      {
+        "ms": 8.428,
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"scope\"::text, \"public\".\"FamEvent\".\"ownerClubId\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"status\"::text, \"public\".\"FamEvent\".\"participation\"::text, \"public\".\"FamEvent\".",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..233.31 rows=16 width=2268) (actual time=0.012..4.744 rows=3063 loops=1)"
+      },
+      {
+        "ms": 7.254,
+        "query": "SELECT COUNT(*), \"public\".\"FamEvent\".\"scope\"::text FROM \"public\".\"FamEvent\" WHERE 1=1 GROUP BY \"public\".\"FamEvent\".\"scope\" OFFSET $1 Query Parameters: $1 = '0'",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..232.84 rows=16 width=4) (actual time=0.012..1.121 rows=3063 loops=1)"
+      },
+      {
+        "ms": 6.311,
+        "query": "SELECT COUNT(*), \"public\".\"FamEventRegistration\".\"status\"::text FROM \"public\".\"FamEventRegistration\" WHERE 1=1 GROUP BY \"public\".\"FamEventRegistration\".\"status\" OFFSET $1 Query Parameters: $1 = '0'",
+        "node": "Seq Scan on \"FamEventRegistration\"  (cost=0.00..243.55 rows=24 width=4) (actual time=0.010..5.547 rows=4711 loops=1)"
+      },
+      {
+        "ms": 4.91,
+        "query": "SELECT \"public\".\"FamEventRegistration\".\"clubId\" FROM \"public\".\"FamEventRegistration\" WHERE \"public\".\"FamEventRegistration\".\"status\" IN (CAST($1::text AS \"public\".\"FamEventRegistrationStatus\"),CAST($2::text AS \"public\".\"FamEventRegistrationS",
+        "node": "Seq Scan on \"FamEventRegistration\"  (cost=0.00..302.44 rows=16 width=9) (actual time=0.008..1.461 rows=4681 loops=1)"
+      },
+      {
+        "ms": 2.79,
+        "query": "SELECT \"public\".\"FamEvent\".\"id\", \"public\".\"FamEvent\".\"title\", \"public\".\"FamEvent\".\"category\"::text, \"public\".\"FamEvent\".\"registeredCount\", \"public\".\"FamEvent\".\"waitlistCount\", \"public\".\"FamEvent\".\"capacity\", \"public\".\"FamEvent\".\"startsAt\", ",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..271.17 rows=5 width=173) (actual time=0.010..2.166 rows=2063 loops=1)"
+      },
+      {
+        "ms": 2.372,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE \"public\".\"FamEvent\".\"status\" = CAST($1::text AS \"public\".\"FamEventStatus\") OFFSET $2) AS \"sub\" Query Parameters: $1 = 'CANCELLED', $2 = '0'",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..255.81 rows=5 width=32) (actual time=2.362..2.363 rows=0 loops=1)"
+      },
+      {
+        "ms": 1.915,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE (\"public\".\"FamEvent\".\"status\" = CAST($1::text AS \"public\".\"FamEventStatus\") OR (\"public\".\"FamEvent\".\"status\" IN (CAST($2::text AS \"public\".\"FamEventStatus\"",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..328.55 rows=5 width=32) (actual time=0.039..1.907 rows=10 loops=1)"
+      },
+      {
+        "ms": 1.702,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE \"public\".\"FamEvent\".\"status\" = CAST($1::text AS \"public\".\"FamEventStatus\") OFFSET $2) AS \"sub\" Query Parameters: $1 = 'ARCHIVED', $2 = '0'",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..255.81 rows=5 width=32) (actual time=1.697..1.697 rows=0 loops=1)"
+      },
+      {
+        "ms": 1.37,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE 1=1 OFFSET $1) AS \"sub\" Query Parameters: $1 = '0'",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..232.84 rows=16 width=32) (actual time=0.007..1.168 rows=3063 loops=1)"
+      },
+      {
+        "ms": 1.315,
+        "query": "SELECT COUNT(*), SUM(\"public\".\"FamEvent\".\"registeredCount\"), SUM(\"public\".\"FamEvent\".\"waitlistCount\"), \"public\".\"FamEvent\".\"category\"::text FROM \"public\".\"FamEvent\" WHERE 1=1 GROUP BY \"public\".\"FamEvent\".\"category\" OFFSET $1 Query Parameter",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..232.84 rows=16 width=12) (actual time=0.007..0.652 rows=3063 loops=1)"
+      },
+      {
+        "ms": 1.182,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE \"public\".\"FamEvent\".\"status\" = CAST($1::text AS \"public\".\"FamEventStatus\") OFFSET $2) AS \"sub\" Query Parameters: $1 = 'DRAFT', $2 = '0'",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..255.81 rows=5 width=32) (actual time=0.029..1.118 rows=1000 loops=1)"
+      },
+      {
+        "ms": 0.893,
+        "query": "SELECT COUNT(*) FROM (SELECT \"public\".\"FamEvent\".\"id\" FROM \"public\".\"FamEvent\" WHERE \"public\".\"FamEvent\".\"publication\" = CAST($1::text AS \"public\".\"FamEventPublication\") OFFSET $2) AS \"sub\" Query Parameters: $1 = 'PENDING', $2 = '0'",
+        "node": "Seq Scan on \"FamEvent\"  (cost=0.00..255.81 rows=5 width=32) (actual time=0.028..0.880 rows=100 loops=1)"
+      }
+    ]
+  },
+  "database": {
+    "database": "74 MB",
+    "tables": [
+      {
+        "table": "Club",
+        "rows": 1000,
+        "total": "296 kB"
+      },
+      {
+        "table": "ClubCalendarEntry",
+        "rows": 75,
+        "total": "256 kB"
+      },
+      {
+        "table": "FamEvent",
+        "rows": 3063,
+        "total": "1696 kB"
+      },
+      {
+        "table": "FamEventRegistration",
+        "rows": 4711,
+        "total": "2376 kB"
+      },
+      {
+        "table": "Fixture",
+        "rows": 12000,
+        "total": "3864 kB"
+      },
+      {
+        "table": "Membership",
+        "rows": 20000,
+        "total": "6816 kB"
+      },
+      {
+        "table": "PlatformAuditLog",
+        "rows": 547,
+        "total": "504 kB"
+      },
+      {
+        "table": "Team",
+        "rows": 3000,
+        "total": "704 kB"
+      },
+      {
+        "table": "TrainingSession",
+        "rows": 72000,
+        "total": "19 MB"
+      },
+      {
+        "table": "User",
+        "rows": 20001,
+        "total": "5560 kB"
+      },
+      {
+        "table": "UserNotification",
+        "rows": 13543,
+        "total": "4752 kB"
+      }
+    ],
+    "settings": [
+      {
+        "name": "effective_cache_size",
+        "setting": "524288",
+        "unit": "8kB"
+      },
+      {
+        "name": "max_connections",
+        "setting": "100",
+        "unit": null
+      },
+      {
+        "name": "server_version",
+        "setting": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+        "unit": null
+      },
+      {
+        "name": "shared_buffers",
+        "setting": "16384",
+        "unit": "8kB"
+      },
+      {
+        "name": "work_mem",
+        "setting": "4096",
+        "unit": "kB"
+      }
+    ]
+  }
+}
