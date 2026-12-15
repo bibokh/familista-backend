@@ -371,7 +371,8 @@ module.exports = async function p37(H) {
         await page.locator('[data-ed-acc="TOURNAMENT"][data-ed-v="rose"]').click();
         await shot(page, name + '-edited');
         await page.locator('[data-ed-act="save"]').click();
-        await page.waitForFunction(() => { const b = document.querySelector('[data-ed-act="save"]'); return !b || b.disabled; }, null, { timeout: 20000 });
+        // Saved means the status line says so (or reports an error): the button is disabled while the request is in flight too.
+        await page.waitForFunction(() => { const st = document.querySelector('[data-ed-state]'); return !!st && (st.classList.contains('ed-ok') || !!st.querySelector('.ed-err')); }, null, { timeout: 20000 });
         const g = await call('clubAdmin', 'GET', EV + '/design');
         const t = g.body && g.body.data && (g.body.data.categories || []).find((c) => c.category === 'TOURNAMENT');
         check('P37 the Owner\'s accent is saved for the tournament category', t && t.accent === 'rose', { accent: t && t.accent });
