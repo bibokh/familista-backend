@@ -2456,5 +2456,14 @@
   "Event details": "Λεπτομέρειες εκδήλωσης",
   "Clashes with": "Συμπίπτει με",
   "Event name": "Όνομα εκδήλωσης",
-  "Custom event": "Προσαρμοσμένη εκδήλωση"
+  "Custom event": "Προσαρμοσμένη εκδήλωση",
+  "Global events": "Παγκόσμιες εκδηλώσεις",
+  "Global event": "Παγκόσμια εκδήλωση",
+  "Targeted event": "Στοχευμένη εκδήλωση",
+  "Familista Platform": "Πλατφόρμα Familista",
+  "Publishes": "Δημοσιεύεται",
+  "Your club has no events yet.": "Ο σύλλογός σας δεν έχει ακόμη εκδηλώσεις.",
+  "Familista has not published an event for your club yet.": "Η Familista δεν έχει δημοσιεύσει ακόμη εκδήλωση για τον σύλλογό σας.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Δημιουργήστε μία με το «Νέα εκδήλωση». Παραμένει πρόχειρο, ορατό μόνο στους διοργανωτές του συλλόγου, μέχρι να τη δημοσιεύσετε.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Εδώ εμφανίζονται οι εκδηλώσεις που δημοσιεύει η Familista για όλους τους συλλόγους ή για τον δικό σας."
 }

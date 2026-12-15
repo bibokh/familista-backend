@@ -1168,5 +1168,9 @@
   "Registration closes in %d day": "يُغلق التسجيل خلال %d يوم",
   "Event details": "تفاصيل الفعالية",
   "Event name": "اسم الفعالية",
-  "Custom event": "فعالية مخصصة"
+  "Custom event": "فعالية مخصصة",
+  "Global event": "فعالية عامة",
+  "Targeted event": "فعالية موجّهة",
+  "Familista Platform": "منصة Familista",
+  "Publishes": "تُنشر في"
 }

@@ -608,7 +608,7 @@ jobs:
         if: matrix.shard == 'isolation'
         env:
           # 344 before the Events Center; P37 (tools/components/events-proof.cjs) adds 122 checks.
-          DESIGN_FLOOR: '466'
+          DESIGN_FLOOR: '514'
         run: |
           set -euo pipefail
           line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/design-proof.log" | tail -n 1)"

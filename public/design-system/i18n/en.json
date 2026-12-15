@@ -1006,7 +1006,6 @@
   "Try again": "Try again",
   "The answer did not carry the design.": "The answer did not carry the design.",
   "Something went wrong": "Something went wrong",
-  "Saved. Every club now draws its events with this design.": "Saved. Every club now draws its events with this design.",
   "Someone else changed the design meanwhile. Discard to read their version, then make your change again.": "Someone else changed the design meanwhile. Discard to read their version, then make your change again.",
   "Only the platform owner can change the event design.": "Only the platform owner can change the event design.",
   "The design could not be saved.": "The design could not be saved.",
@@ -1060,5 +1059,13 @@
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "Styles that belong to the club's Events page and the event kit it shares with the Owner.",
   "Styles that belong to Design System Control's Events design section.": "Styles that belong to Design System Control's Events design section.",
   "Grid": "Grid",
-  "Custom event": "Custom event"
+  "Custom event": "Custom event",
+  "A design is not an event": "A design is not an event",
+  "Saving a design changes how events look on every club's Events page. It does not create or publish an event, so a club with no published events still sees an empty page.": "Saving a design changes how events look on every club's Events page. It does not create or publish an event, so a club with no published events still sees an empty page.",
+  "Create a global or targeted event and publish it in the Global Events Control Center. Club presidents and administrators create their own club's events in the club workspace.": "Create a global or targeted event and publish it in the Global Events Control Center. Club presidents and administrators create their own club's events in the club workspace.",
+  "Open Global Events Control Center": "Open Global Events Control Center",
+  "Design saved as version %d. Every club's event cards use it within seconds. No event was created or published.": "Design saved as version %d. Every club's event cards use it within seconds. No event was created or published.",
+  "Artwork templates": "Artwork templates",
+  "Every banner is drawn from one of these templates, in the colour chosen for its event type. Assign them by type below; an organiser may pick one for a single event.": "Every banner is drawn from one of these templates, in the colour chosen for its event type. Assign them by type below; an organiser may pick one for a single event.",
+  "%d templates": "%d templates"
 }

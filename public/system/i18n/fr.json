@@ -1168,5 +1168,9 @@
   "Registration closes in %d day": "Les inscriptions ferment dans %d jour",
   "Event details": "Détails de l'événement",
   "Event name": "Nom de l'événement",
-  "Custom event": "Événement personnalisé"
+  "Custom event": "Événement personnalisé",
+  "Global event": "Événement global",
+  "Targeted event": "Événement ciblé",
+  "Familista Platform": "Plateforme Familista",
+  "Publishes": "Publication"
 }

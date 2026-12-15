@@ -131,7 +131,12 @@
 .ev-card-b{ min-width:0; display:flex; flex-direction:column; gap:6px; padding:14px 16px 14px; }
 .ev-card-top{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-height:22px; }
 .ev-own{ color:var(--lg-accent); border-color:rgba(251,191,36,.3); }
-.ev-org{ margin-inline-start:auto; font-size:11px; font-weight:700; color:var(--tx-3,#8b93a7); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:50%; }
+.ev-org{ margin-inline-start:auto; display:inline-flex; align-items:baseline; gap:5px; min-width:0; max-width:60%; font-size:11px; font-weight:700; color:var(--tx-3,#8b93a7); white-space:nowrap; }
+.ev-org-k{ flex:none; font-size:10px; letter-spacing:.06em; text-transform:uppercase; }
+.ev-org--global .ev-org-k{ color:var(--lg-accent); }
+.ev-org-d{ flex:none; opacity:.6; }
+.ev-org-n{ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.ev-pub time{ font:inherit; }
 .ev-card-t{ margin:2px 0 0; font:800 17px/1.25 Inter, "Noto Sans Arabic", system-ui; letter-spacing:-.2px; }
 .ev-card-open{ appearance:none; border:0; padding:0; background:none; color:var(--tx-1,#f1f5f9); font:inherit; text-align:start; cursor:pointer; }
 .ev-card-open:hover{ color:#fff; text-decoration:underline; text-decoration-color:rgba(255,255,255,.25); text-underline-offset:3px; }
@@ -362,7 +367,7 @@ textarea.ev-in{ resize:vertical; line-height:1.5; }
 .evc-row:hover{ background:var(--lg-tile); }
 .evc-ev{ display:flex; align-items:center; gap:10px; min-width:0; }
 .evc-ev-t{ display:flex; flex-direction:column; min-width:0; }
-.evc-org--fam{ color:var(--lg-accent); font-weight:700; }
+.evc-table .ev-org{ margin-inline-start:0; max-width:none; white-space:normal; }
 .evc-dates{ white-space:nowrap; color:var(--tx-2,#a9b5cf); }
 .evc-pager{ display:flex; align-items:center; justify-content:center; gap:12px; }
 .evc-page{ font-variant-numeric:tabular-nums; color:var(--tx-2,#a9b5cf); font-size:12.5px; }

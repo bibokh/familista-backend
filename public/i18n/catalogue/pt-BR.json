@@ -2456,5 +2456,14 @@
   "Event details": "Detalhes do evento",
   "Clashes with": "Coincide com",
   "Event name": "Nome do evento",
-  "Custom event": "Evento personalizado"
+  "Custom event": "Evento personalizado",
+  "Global events": "Eventos globais",
+  "Global event": "Evento global",
+  "Targeted event": "Evento direcionado",
+  "Familista Platform": "Plataforma Familista",
+  "Publishes": "Publicação",
+  "Your club has no events yet.": "Seu clube ainda não tem eventos.",
+  "Familista has not published an event for your club yet.": "A Familista ainda não publicou nenhum evento para o seu clube.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Crie um com Novo evento. Ele fica como rascunho, visível só para os organizadores do clube, até você publicá-lo.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Os eventos que a Familista publica para todos os clubes, ou para o seu, aparecem aqui."
 }

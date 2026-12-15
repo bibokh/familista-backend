@@ -2033,6 +2033,10 @@
     host = host || document.getElementById('sy-root');
     if (!host) return;
     bind(host);
+    // Another room may ask SYSTEM to open on one of its modules (Events design → the Events Control Center), once,
+    // and only on a module SYSTEM has.
+    var want = window.__famSystemModule; window.__famSystemModule = null;
+    if (want && MODULES.some(function (m) { return m[0] === want; })) { SY.module = want; SY.error = null; }
     // The language is settled before the first paint, so a German or Arabic
     // owner never sees a flash of English.
     setSystemLocale(storedSystemLocale()).then(function () {

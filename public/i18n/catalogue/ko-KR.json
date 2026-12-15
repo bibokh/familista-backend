@@ -2446,5 +2446,14 @@
   "Event details": "이벤트 세부 정보",
   "Clashes with": "일정 충돌",
   "Event name": "이벤트 이름",
-  "Custom event": "사용자 지정 이벤트"
+  "Custom event": "사용자 지정 이벤트",
+  "Global events": "글로벌 이벤트",
+  "Global event": "글로벌 이벤트",
+  "Targeted event": "대상 지정 이벤트",
+  "Familista Platform": "Familista 플랫폼",
+  "Publishes": "게시 예정",
+  "Your club has no events yet.": "우리 클럽에는 아직 이벤트가 없습니다.",
+  "Familista has not published an event for your club yet.": "Familista가 아직 우리 클럽에 이벤트를 게시하지 않았습니다.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "새 이벤트로 만드세요. 게시하기 전까지는 클럽 주최자만 볼 수 있는 초안으로 남습니다.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista가 모든 클럽 또는 우리 클럽에 게시한 이벤트가 여기에 표시됩니다."
 }

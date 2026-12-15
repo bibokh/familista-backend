@@ -2456,5 +2456,14 @@
   "Event details": "Etkinlik ayrıntıları",
   "Clashes with": "Çakışma",
   "Event name": "Etkinlik adı",
-  "Custom event": "Özel etkinlik"
+  "Custom event": "Özel etkinlik",
+  "Global events": "Küresel etkinlikler",
+  "Global event": "Küresel etkinlik",
+  "Targeted event": "Hedefli etkinlik",
+  "Familista Platform": "Familista Platformu",
+  "Publishes": "Yayımlanma",
+  "Your club has no events yet.": "Kulübünüzün henüz etkinliği yok.",
+  "Familista has not published an event for your club yet.": "Familista henüz kulübünüz için etkinlik yayımlamadı.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Yeni etkinlik ile oluşturun. Siz yayımlayana kadar yalnızca kulübün organizatörlerinin görebildiği bir taslak olarak kalır.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür."
 }

@@ -72,6 +72,13 @@ module.exports = async function p37(H) {
   const friendly = await made('clubAdmin', { category: 'FRIENDLY_MATCH', participation: 'TEAM', visibility: 'CLUB_INTERNAL', title: 'U13 friendly', location: 'Home ground', startsAt: at(3 * 24), endsAt: at(3 * 24 + 2) }, true);
   // A club's event for every club is published by the club and waits for Familista: until approved, it is the club's alone.
   const camp = await made('clubAdmin', { category: 'REWARDS_CERTIFICATES', participation: 'CLUB', visibility: 'PUBLIC', title: 'Home FC coaching certificates', startsAt: at(15 * 24), endsAt: at(15 * 24 + 4) }, true);
+  // Each club's own unpublished event: its organisers see it under "Club events"; nobody else sees it anywhere.
+  const homeDraft = await made('clubAdmin', { category: 'ADMINISTRATIVE_SOCIAL', participation: 'INDIVIDUAL', title: 'Home FC open evening', startsAt: at(9 * 24), endsAt: at(9 * 24 + 3) }, false);
+  const awayDraft = await made('otherAdmin', { category: 'ADMINISTRATIVE_SOCIAL', participation: 'INDIVIDUAL', title: 'Away FC members night', startsAt: at(9 * 24), endsAt: at(9 * 24 + 3) }, false);
+  if (awayDraft) {
+    const peek = await call('clubAdmin', 'GET', EV + '/' + awayDraft.id);
+    check('P37 another club\'s draft does not exist for this club (404)', peek.status === 404, { status: peek.status });
+  }
   if (camp) {
     check('P37 a club\'s event for every club waits for Familista\'s approval', camp.publication === 'PENDING', { publication: camp.publication });
     const hidden = await call('otherAdmin', 'GET', EV + '/' + camp.id);
@@ -210,6 +217,61 @@ module.exports = async function p37(H) {
     }
   }
 
+  // ── global and club events on one page: whose each event is, the Global and Club filters, the organiser's drafts ─────
+  const showTab = async (pg, tab) => {
+    await pg.locator('#ev-root .ev-chip[data-ev-tab="' + tab + '"]').click();
+    await pg.waitForFunction((t) => {
+      const c = document.querySelector('#ev-root .ev-chip[data-ev-tab="' + t + '"]');
+      return c && c.getAttribute('aria-selected') === 'true' && !document.querySelector('#ev-root [data-ev-slot="list"] .ev-card--skel')
+        && document.querySelectorAll('#ev-root [data-ev-slot="list"] [data-ev-open]').length > 0;
+    }, tab, { timeout: 20000 });
+    await pg.waitForTimeout(300);
+  };
+  const owned = (pg) => pg.evaluate(() => Array.from(document.querySelectorAll('#ev-root [data-ev-slot="list"] .ev-card .ev-org')).map((e) => ({
+    aud: e.getAttribute('data-ev-aud'), kind: ((e.querySelector('.ev-org-k') || {}).textContent || '').trim(), who: ((e.querySelector('.ev-org-n') || {}).textContent || '').trim() })));
+  for (const [locale, vp, mobile, tag] of [['en-GB', { width: 1440, height: 900 }, false, 'desktop'], ['de-DE', { width: 1440, height: 900 }, false, 'desktop'],
+    ['ar', { width: 1440, height: 900 }, false, 'desktop'], ['en-GB', { width: 390, height: 844 }, true, 'mobile'], ['ar', { width: 390, height: 844 }, true, 'mobile']]) {
+    const { ctx, page, log } = await openAt(vp, locale, 'clubAdmin', '/#events', mobile);
+    const name = 'publishing-' + tag + '-' + locale;
+    const cat = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/i18n/catalogue', locale + '.json'), 'utf8'));
+    try {
+      await waitPage(page);
+      await settle(page);
+      const all = await owned(page);
+      const g = all.find((o) => o.aud === 'GLOBAL'), c = all.find((o) => o.aud === 'CLUB');
+      check('P37 ' + name + ': "All" shows Familista\'s events beside the club\'s own, each labelled with its owner, in its language',
+        !!g && !!c && g.kind === cat['Global event'] && g.who === cat['Familista Platform'] && c.kind === cat['Club event'] && c.who === 'Home FC', { global: g, club: c });
+      const art = await page.evaluate(() => { const a = Array.from(document.querySelectorAll('#ev-root [data-ev-slot="list"] .ev-art .ev-art-svg'));
+        return { n: a.length, scenes: a.filter((x) => x.querySelectorAll('path, rect, circle, ellipse').length > 120).length, text: a.reduce((t, x) => t + x.querySelectorAll('text').length, 0) }; });
+      check('P37 ' + name + ': every card carries a stadium scene banner (no text drawn in the artwork)', art.n > 0 && art.scenes === art.n && art.text === 0, art);
+
+      await showTab(page, 'global');
+      const gl = await owned(page);
+      check('P37 ' + name + ': "Global events" holds Familista\'s events only', gl.length >= 3 && gl.every((o) => o.aud === 'GLOBAL' || o.aud === 'TARGETED'), gl.map((o) => o.aud));
+      await shot(page, name + '-global');
+
+      await showTab(page, 'club');
+      const cl = await page.evaluate((ids) => {
+        const list = document.querySelector('#ev-root [data-ev-slot="list"]');
+        const card = (id) => { const b = list.querySelector('[data-ev-open="' + id + '"]'); return b ? b.closest('.ev-card') : null; };
+        const d = ids.home && card(ids.home);
+        return { aud: Array.from(list.querySelectorAll('.ev-card .ev-org')).map((e) => e.getAttribute('data-ev-aud')),
+          draft: !!d, draftChip: d ? ((d.querySelector('.ev-status') || {}).textContent || '').trim() : '', draftPub: d ? d.querySelectorAll('[data-ev-pub]').length : -1,
+          published: list.querySelectorAll('[data-ev-pub="published"]').length, other: !!(ids.away && list.querySelector('[data-ev-open="' + ids.away + '"]')) };
+      }, { home: homeDraft && homeDraft.id, away: awayDraft && awayDraft.id });
+      check('P37 ' + name + ': "Club events" holds the club\'s own: its draft, marked Draft, and its published events marked Published',
+        cl.aud.length >= 2 && cl.aud.every((a) => a === 'CLUB') && cl.draft && cl.draftChip === cat['Draft'] && cl.draftPub === 0 && cl.published >= 1, cl);
+      check('P37 ' + name + ': the other club\'s draft is not on this club\'s page', !cl.other, { other: cl.other });
+      await shot(page, name + '-club');
+      const ax = await runAxe(page, '#ev-root');
+      check('P37 ' + name + ': axe finds no WCAG 2.2 AA violation on the filtered pages', ax.length === 0, ax);
+      check('P37 ' + name + ': nothing overflows sideways' + (locale === 'ar' ? ', and it runs right to left' : ''),
+        (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1 && (locale !== 'ar' || (await page.evaluate(() => document.documentElement.dir)) === 'rtl'));
+      check('P37 ' + name + ': no CSP violation and no page error', (await csp(page)).length === 0 && log.errors.length === 0, log.errors.slice(0, 3));
+    } catch (e) { await shot(page, name + '-error').catch(() => undefined); fail('P37 ' + name + ' could not be checked', String(e && e.message || e).slice(0, 400)); }
+    await ctx.close();
+  }
+
   // ── a club registers its team through the panel ──────────────────────────────────────────────────────────────────────
   if (cup) {
     const { ctx, page } = await openAt({ width: 1440, height: 900 }, 'en-GB', 'clubAdmin', '/#events', false);
@@ -300,6 +362,11 @@ module.exports = async function p37(H) {
       if (locale !== 'en-GB') check('P37 ' + name + ': the layout choices are translated', d.layouts.length === 2 && !d.layouts.includes('List') && !d.layouts.includes('Grid'), d.layouts);
       const ax = await runAxe(page, '[data-ed-card="TOURNAMENT"]');
       check('P37 ' + name + ': axe finds nothing in an Events design card', ax.length === 0, ax);
+      const dsCat = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/design-system/i18n', locale === 'ar' ? 'ar.json' : 'en.json'), 'utf8'));
+      const nb = await page.evaluate(() => ({ notice: ((document.querySelector('.ed-notice h3, .ed-notice-t') || {}).textContent || '').trim(), go: !!document.querySelector('.ed-notice [data-ed-act="control"]'),
+        tpls: document.querySelectorAll('.ed-tpls .ed-tpl').length, tplArt: document.querySelectorAll('.ed-tpls .ed-tpl svg').length }));
+      check('P37 ' + name + ': Events design says first that a design is not an event, with the way to the Control Center', nb.notice === dsCat['A design is not an event'] && nb.go, nb);
+      check('P37 ' + name + ': the ten artwork templates are shown, each drawn', nb.tpls === 10 && nb.tplArt === 10, nb);
       if (locale === 'en-GB') {
         await page.locator('[data-ed-acc="TOURNAMENT"][data-ed-v="rose"]').click();
         await shot(page, name + '-edited');
@@ -308,6 +375,19 @@ module.exports = async function p37(H) {
         const g = await call('clubAdmin', 'GET', EV + '/design');
         const t = g.body && g.body.data && (g.body.data.categories || []).find((c) => c.category === 'TOURNAMENT');
         check('P37 the Owner\'s accent is saved for the tournament category', t && t.accent === 'rose', { accent: t && t.accent });
+        const said = await page.evaluate(() => { const st = document.querySelector('[data-ed-state]'); return { text: st ? st.textContent.trim() : '', ok: !!(st && st.classList.contains('ed-ok')) }; });
+        check('P37 the save says it succeeded, and that no event was created or published', said.ok && /No event was created or published/.test(said.text), said);
+        await shot(page, name + '-saved');
+        await page.locator('.ed-notice [data-ed-act="control"]').click();
+        await page.waitForSelector('#evc-host .evc-table, #evc-host [data-evc-tab]', { timeout: 30000 });
+        const back = await page.evaluate(() => ({ hash: location.hash, active: !!document.querySelector('#evc-host') }));
+        check('P37 Events design opens the Global Events Control Center in one step', back.active && /system/.test(back.hash), back);
+        await page.locator('#evc-host .evc-tabs [data-evc-tab="events"]').click();
+        await page.waitForSelector('#evc-host .evc-table .ev-org', { timeout: 20000 });
+        await settle(page);
+        await shot(page, 'owner-en-GB-control-from-design');
+        const ownerRows = await page.evaluate(() => Array.from(document.querySelectorAll('#evc-host .ev-org')).map((e) => e.getAttribute('data-ev-aud')));
+        check('P37 the Control Center labels every event Global, Targeted or a club\'s', ownerRows.length > 0 && ownerRows.includes('GLOBAL') && ownerRows.includes('CLUB'), ownerRows);
       } else {
         await shot(page, name);
       }

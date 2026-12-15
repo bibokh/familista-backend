@@ -2456,5 +2456,14 @@
   "Event details": "Detaliile evenimentului",
   "Clashes with": "Se suprapune cu",
   "Event name": "Numele evenimentului",
-  "Custom event": "Eveniment personalizat"
+  "Custom event": "Eveniment personalizat",
+  "Global events": "Evenimente globale",
+  "Global event": "Eveniment global",
+  "Targeted event": "Eveniment țintit",
+  "Familista Platform": "Platforma Familista",
+  "Publishes": "Se publică",
+  "Your club has no events yet.": "Clubul tău nu are încă evenimente.",
+  "Familista has not published an event for your club yet.": "Familista nu a publicat încă niciun eveniment pentru clubul tău.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Creează unul cu Eveniment nou. Rămâne ciornă, vizibilă doar organizatorilor clubului, până când îl publici.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Aici apar evenimentele pe care Familista le publică pentru toate cluburile sau pentru clubul tău."
 }

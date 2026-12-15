@@ -753,7 +753,7 @@
     // How every club's events look: public/design-system/events-design.js, which reads GET /events/design and writes the
     // platform's event design through the one audited Owner route (PUT /events/control/design).
     events: {
-      host: 'ed-host', hostClass: 'ed-host', root: '.ed', api: 'FamilistaEventsDesign', v: '20261214-events',
+      host: 'ed-host', hostClass: 'ed-host', root: '.ed', api: 'FamilistaEventsDesign', v: '20261215-publishing',
       css: '/design-system/events-design.css', js: '/design-system/events-design.js',
       failed: 'The Events design section could not be loaded',
     },

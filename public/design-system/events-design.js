@@ -129,9 +129,28 @@
       + ' tabindex="' + (on ? '0' : '-1') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '" data-ed-acc="' + esc(cat) + '" data-ed-v="' + esc(value) + '">'
       + '<span class="ed-sw-c ev-acc--' + esc(accent) + '" aria-hidden="true"></span></button>';
   }
+  /** The template library: every artwork the Owner can give an event type, and an organiser one event, at a glance. */
+  var TEMPLATE_ACCENT = { trophy: 'violet', sprint: 'rose', scout: 'blue', ai: 'teal', friendly: 'green', camp: 'blue', offer: 'orange', award: 'amber', social: 'slate', custom: 'amber' };
+  function templatesHtml() {
+    var kit = E();
+    return panel('Artwork templates', '<p class="ed-p">' + esc(T('Every banner is drawn from one of these templates, in the colour chosen for its event type. Assign them by type below; an organiser may pick one for a single event.')) + '</p>'
+      + '<ul class="ed-tpls">' + kit.ARTWORKS.map(function (a) {
+        var acc = TEMPLATE_ACCENT[a] || 'slate';
+        return '<li class="ed-tpl"><div class="ev-art ed-tpl-art ev-acc--' + acc + '">' + kit.artwork(a, acc) + '</div><span class="ed-tpl-n">' + esc(T(kit.ARTWORK_NAMES[a])) + '</span></li>';
+      }).join('') + '</ul>', esc(K.tf('%d templates', kit.ARTWORKS.length)));
+  }
   function bannersHtml() {
     return panel('Banners by event type', '<p class="ed-p">' + esc(T('The banner an event wears when its organiser chose none. An organiser\'s own choice for an event always wins.')) + '</p>'
       + '<ul class="ed-cards">' + R.saved.categories.map(cardHtml).join('') + '</ul>', esc(K.tf('%d types', R.saved.categories.length)));
+  }
+  /** What a design is not: it creates no event and publishes nothing. Events are made in the Control Center. */
+  function noticeHtml() {
+    return '<section class="ed-notice" data-ed-notice aria-labelledby="ed-notice-t">'
+      + '<div class="ed-notice-b"><h3 class="ed-notice-t" id="ed-notice-t">' + esc(T('A design is not an event')) + '</h3>'
+      + '<p class="ed-p">' + esc(T('Saving a design changes how events look on every club\'s Events page. It does not create or publish an event, so a club with no published events still sees an empty page.')) + '</p>'
+      + '<p class="ed-p">' + esc(T('Create a global or targeted event and publish it in the Global Events Control Center. Club presidents and administrators create their own club\'s events in the club workspace.')) + '</p></div>'
+      + '<button class="ds-btn ed-notice-go" type="button" data-ed-act="control">' + esc(T('Open Global Events Control Center')) + '</button>'
+      + '</section>';
   }
   function howHtml() {
     return panel('How it applies', '<ul class="ed-how">'
@@ -148,7 +167,7 @@
     }
     if (!R.saved || !E()) { R.slot.innerHTML = K.skeleton(6, 'row'); return; }
     var y = (R.slot.querySelector('.ed-body') || {}).scrollTop || 0;
-    R.slot.innerHTML = '<div class="ed">' + barHtml() + '<div class="ed-body" data-ed-body>' + layoutHtml() + bannersHtml() + howHtml() + '</div></div>';
+    R.slot.innerHTML = '<div class="ed">' + barHtml() + '<div class="ed-body" data-ed-body>' + noticeHtml() + layoutHtml() + templatesHtml() + bannersHtml() + howHtml() + '</div></div>';
     var b = R.slot.querySelector('.ed-body'); if (b) b.scrollTop = y;
   }
   /** One card and the bar: a choice redraws what it changed and nothing else. */
@@ -187,7 +206,11 @@
         take(res.data);
         if (E() && E().forgetDesign) E().forgetDesign();
         paint();
-        var st = R.slot.querySelector('[data-ed-state]'); if (st) st.textContent = T('Saved. Every club now draws its events with this design.');
+        var st = R.slot.querySelector('[data-ed-state]');
+        if (st) {
+          st.textContent = T('Design saved as version %d. Every club\'s event cards use it within seconds. No event was created or published.').replace('%d', K.num(R.saved.version));
+          st.classList.add('ed-ok');
+        }
         return;
       }
       R.error = res.status === 409 ? T('Someone else changed the design meanwhile. Discard to read their version, then make your change again.')
@@ -221,6 +244,12 @@
     if (a === 'save') return save();
     if (a === 'discard') { take(R.saved); return paint(); }
     if (a === 'retry') return load();
+    if (a === 'control') return openControl();
+  }
+  /** SYSTEM, opened on its Events Control Center (system.js reads the request once). */
+  function openControl() {
+    window.__famSystemModule = 'events-control';
+    if (typeof window.navTo === 'function') window.navTo('system');
   }
   function onChange(e) {
     var t = e.target;

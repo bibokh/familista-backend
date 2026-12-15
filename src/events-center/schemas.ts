@@ -128,7 +128,7 @@ export const awardsSchema = z.object({
   detail: optText(300),
 });
 
-export const TABS = ['all', 'live', 'upcoming', 'completed', 'club', 'archive'] as const;
+export const TABS = ['all', 'global', 'live', 'upcoming', 'completed', 'club', 'archive'] as const;
 export const listQuerySchema = z.object({
   tab: z.enum(TABS).default('all'),
   category: category.optional(),

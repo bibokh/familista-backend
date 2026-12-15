@@ -2456,5 +2456,14 @@
   "Event details": "Evenemangsdetaljer",
   "Clashes with": "Krockar med",
   "Event name": "Evenemangets namn",
-  "Custom event": "Anpassat evenemang"
+  "Custom event": "Anpassat evenemang",
+  "Global events": "Globala evenemang",
+  "Global event": "Globalt evenemang",
+  "Targeted event": "Riktat evenemang",
+  "Familista Platform": "Familista-plattformen",
+  "Publishes": "Publiceras",
+  "Your club has no events yet.": "Din klubb har inga evenemang ännu.",
+  "Familista has not published an event for your club yet.": "Familista har inte publicerat något evenemang för din klubb ännu.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Skapa ett med Nytt evenemang. Det förblir ett utkast som bara klubbens arrangörer ser tills du publicerar det.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Evenemang som Familista publicerar för alla klubbar, eller för din, visas här."
 }

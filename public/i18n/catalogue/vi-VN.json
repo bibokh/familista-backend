@@ -2446,5 +2446,14 @@
   "Event details": "Chi tiết sự kiện",
   "Clashes with": "Trùng với",
   "Event name": "Tên sự kiện",
-  "Custom event": "Sự kiện tùy chỉnh"
+  "Custom event": "Sự kiện tùy chỉnh",
+  "Global events": "Sự kiện toàn cầu",
+  "Global event": "Sự kiện toàn cầu",
+  "Targeted event": "Sự kiện nhắm mục tiêu",
+  "Familista Platform": "Nền tảng Familista",
+  "Publishes": "Công bố lúc",
+  "Your club has no events yet.": "Câu lạc bộ của bạn chưa có sự kiện nào.",
+  "Familista has not published an event for your club yet.": "Familista chưa công bố sự kiện nào cho câu lạc bộ của bạn.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Hãy tạo bằng nút Sự kiện mới. Sự kiện vẫn là bản nháp, chỉ ban tổ chức câu lạc bộ thấy được, cho đến khi bạn công bố.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây."
 }

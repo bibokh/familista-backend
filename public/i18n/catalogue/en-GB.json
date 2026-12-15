@@ -2456,5 +2456,14 @@
   "Event details": "Event details",
   "Clashes with": "Clashes with",
   "Event name": "Event name",
-  "Custom event": "Custom event"
+  "Custom event": "Custom event",
+  "Global events": "Global events",
+  "Global event": "Global event",
+  "Targeted event": "Targeted event",
+  "Familista Platform": "Familista Platform",
+  "Publishes": "Publishes",
+  "Your club has no events yet.": "Your club has no events yet.",
+  "Familista has not published an event for your club yet.": "Familista has not published an event for your club yet.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here."
 }

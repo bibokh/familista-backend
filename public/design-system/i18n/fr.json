@@ -1006,7 +1006,6 @@
   "Try again": "Réessayer",
   "The answer did not carry the design.": "La réponse ne contenait pas le design.",
   "Something went wrong": "Une erreur s'est produite",
-  "Saved. Every club now draws its events with this design.": "Enregistré. Tous les clubs affichent désormais leurs événements avec ce design.",
   "Someone else changed the design meanwhile. Discard to read their version, then make your change again.": "Quelqu'un d'autre a modifié le design entre-temps. Annulez pour lire sa version, puis refaites votre modification.",
   "Only the platform owner can change the event design.": "Seul le propriétaire de la plateforme peut modifier le design des événements.",
   "The design could not be saved.": "Le design n'a pas pu être enregistré.",
@@ -1060,5 +1059,13 @@
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "Styles propres à la page Événements du club et au kit d'événements qu'elle partage avec le propriétaire.",
   "Styles that belong to Design System Control's Events design section.": "Styles propres à la section Design des événements de Design System Control.",
   "Grid": "Grille",
-  "Custom event": "Événement personnalisé"
+  "Custom event": "Événement personnalisé",
+  "A design is not an event": "Un design n'est pas un événement",
+  "Saving a design changes how events look on every club's Events page. It does not create or publish an event, so a club with no published events still sees an empty page.": "Enregistrer un design change l'apparence des événements sur la page Événements de chaque club. Cela ne crée ni ne publie aucun événement : un club sans événement publié voit toujours une page vide.",
+  "Create a global or targeted event and publish it in the Global Events Control Center. Club presidents and administrators create their own club's events in the club workspace.": "Créez un événement global ou ciblé et publiez-le dans le Centre de contrôle mondial des événements. Les présidents et administrateurs de club créent les événements de leur club dans l'espace du club.",
+  "Open Global Events Control Center": "Ouvrir le Centre de contrôle mondial des événements",
+  "Design saved as version %d. Every club's event cards use it within seconds. No event was created or published.": "Design enregistré en version %d. Les cartes d'événement de chaque club l'utilisent en quelques secondes. Aucun événement n'a été créé ni publié.",
+  "Artwork templates": "Modèles d'illustration",
+  "Every banner is drawn from one of these templates, in the colour chosen for its event type. Assign them by type below; an organiser may pick one for a single event.": "Chaque bannière est dessinée à partir de l'un de ces modèles, dans la couleur choisie pour son type d'événement. Attribuez-les par type ci-dessous ; un organisateur peut en choisir un pour un seul événement.",
+  "%d templates": "%d modèles"
 }

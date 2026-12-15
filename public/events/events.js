@@ -62,7 +62,8 @@
   function ic(k) { return '<svg class="ev-ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + IC[k] + '"/></svg>'; }
 
   // ── the shell ──────────────────────────────────────────────────────────────
-  var TABS = [['all', 'All'], ['live', 'Live now'], ['upcoming', 'Upcoming'], ['completed', 'Completed'], ['club', 'Club events']];
+  // All events, Familista's own (global and targeted), the club's own, then by time.
+  var TABS = [['all', 'All'], ['global', 'Global events'], ['club', 'Club events'], ['live', 'Live now'], ['upcoming', 'Upcoming'], ['completed', 'Completed']];
   function railBtn(key, label, icon, on) {
     return '<li><button type="button" class="ev-rail-i" data-ev-rail="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + ic(icon) + '<span>' + label + '</span></button></li>';
   }
@@ -110,8 +111,12 @@
     if (!EV.rows) { var s = ''; for (var i = 0; i < (grid ? 6 : 3); i++) s += K().skeleton(grid); host.innerHTML = s; return; }
     if (!EV.rows.length) {
       var why = EV.q ? 'No event matches this search.' : EV.tab === 'live' ? 'No event is running right now.' : EV.tab === 'completed' ? 'No event has finished yet.'
-        : EV.tab === 'club' ? 'Your club has not published an event yet.' : EV.tab === 'archive' ? 'Nothing has been archived.' : 'No event is open to your club yet.';
-      host.innerHTML = K().empty(why, canOrganise() && EV.tab === 'club' ? 'Create one with New event.' : 'Events published by Familista or your club appear here.');
+        : EV.tab === 'club' ? (canOrganise() ? 'Your club has no events yet.' : 'Your club has not published an event yet.')
+        : EV.tab === 'global' ? 'Familista has not published an event for your club yet.'
+        : EV.tab === 'archive' ? 'Nothing has been archived.' : 'No event is open to your club yet.';
+      host.innerHTML = K().empty(why, canOrganise() && EV.tab === 'club' ? 'Create one with New event. It stays a draft, seen only by the club\'s organisers, until you publish it.'
+        : EV.tab === 'global' ? 'Events Familista publishes for every club, or for yours, appear here.'
+        : 'Events published by Familista or your club appear here.');
       return;
     }
     var can = canEnter();
@@ -230,7 +235,10 @@
   function floatEl() { return EV.float && EV.float.querySelector('[data-ev-detail]'); }
   function openEvent(id, tab, opener) {
     if (!EV.detail) {
-      EV.detail = K().Detail({ el: floatEl, onChanged: function () { reloadAll(); }, onClose: closeEvent });
+      // A new event is a draft of the club's: show it where its organiser will look for it, under Club events.
+      EV.detail = K().Detail({ el: floatEl, onChanged: function () {
+        if (EV.creating && canOrganise()) { EV.creating = false; setTab('club'); loadCal(); loadUp(); } else reloadAll();
+      }, onClose: closeEvent });
     }
     if (!EV.float) {
       var bg = doc.createElement('div');
@@ -247,6 +255,7 @@
       bg.addEventListener('keydown', trap);
     }
     EV.opener = opener || doc.activeElement;
+    EV.creating = !id;
     if (id) EV.detail.load(id, tab);
     else EV.detail.openForm('CLUB', null);
     var x = EV.float.querySelector('[data-ev-close]'); if (x) x.focus();

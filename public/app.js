@@ -3029,12 +3029,12 @@ function _loadDesignSystemRoom(done) {
     function one(ok) { if (!ok) failed = true; if (--pending === 0) finish(!failed); }
     var link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = '/design-system/design-system.css?v=20261214-events';
+    link.href = '/design-system/design-system.css?v=20261215-publishing';
     link.onload = function () { one(true); };
     link.onerror = function () { one(false); };
     document.head.appendChild(link);
     var script = document.createElement('script');
-    script.src = '/design-system/design-system.js?v=20261214-events';
+    script.src = '/design-system/design-system.js?v=20261215-publishing';
     script.onload = function () { one(true); };
     script.onerror = function () { one(false); };
     document.head.appendChild(script);

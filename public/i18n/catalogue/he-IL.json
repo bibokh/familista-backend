@@ -2456,5 +2456,14 @@
   "Event details": "פרטי האירוע",
   "Clashes with": "מתנגש עם",
   "Event name": "שם האירוע",
-  "Custom event": "אירוע מותאם"
+  "Custom event": "אירוע מותאם",
+  "Global events": "אירועים גלובליים",
+  "Global event": "אירוע גלובלי",
+  "Targeted event": "אירוע ממוקד",
+  "Familista Platform": "פלטפורמת Familista",
+  "Publishes": "יפורסם",
+  "Your club has no events yet.": "למועדון שלך עדיין אין אירועים.",
+  "Familista has not published an event for your club yet.": "Familista עדיין לא פרסמה אירוע למועדון שלך.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "צרו אירוע באמצעות \"אירוע חדש\". הוא יישאר טיוטה שרק מארגני המועדון רואים, עד שתפרסמו אותו.",
+  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך."
 }

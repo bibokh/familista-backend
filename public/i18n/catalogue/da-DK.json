@@ -2456,5 +2456,14 @@
   "Event details": "Arrangementsdetaljer",
   "Clashes with": "Overlapper med",
   "Event name": "Arrangementets navn",
-  "Custom event": "Tilpasset arrangement"
+  "Custom event": "Tilpasset arrangement",
+  "Global events": "Globale arrangementer",
+  "Global event": "Globalt arrangement",
+  "Targeted event": "Målrettet arrangement",
+  "Familista Platform": "Familista-platformen",
+  "Publishes": "Offentliggøres",
+  "Your club has no events yet.": "Din klub har ingen arrangementer endnu.",
+  "Familista has not published an event for your club yet.": "Familista har ikke offentliggjort et arrangement for din klub endnu.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Opret et med Nyt arrangement. Det forbliver en kladde, som kun klubbens arrangører kan se, indtil du offentliggør det.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer, som Familista offentliggør for alle klubber eller for din, vises her."
 }
