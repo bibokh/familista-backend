@@ -29,6 +29,7 @@ import {
 } from './rules';
 import { authorityOf, auditWrite, emit, type EventActor, notify, refuse } from './support';
 import { loadVisible } from './catalogue.service';
+import { type Clash, teamClashes } from './clashes';
 
 type Tx = Prisma.TransactionClient;
 
@@ -47,6 +48,8 @@ export interface Candidate {
   eligible: boolean;
   reason: string | null;
   entered: boolean;
+  /** What the candidate's team already has while the event runs: Match Center fixtures and training sessions. */
+  clashes: Clash[];
 }
 
 async function lockEvent(tx: Tx, eventId: string): Promise<void> {
@@ -81,6 +84,7 @@ export async function options(actor: EventActor, eventId: string, q?: string): P
   })).map((r) => [r.participantKey, r.status]));
   const closed = open ? null : 'Registration is not open';
   const out: Candidate[] = [];
+  const teamOf: (string | null)[] = [];
 
   if (ev.participation === 'CLUB') {
     const club = await prisma.club.findUnique({ where: { id: clubId }, select: { id: true, name: true } });
@@ -90,13 +94,16 @@ export async function options(actor: EventActor, eventId: string, q?: string): P
         type: 'CLUB', id: club.id, name: club.name, detail: null, entered: entered.has(key),
         eligible: !!open && a.clubAdmin && !entered.has(key),
         reason: closed ?? (a.clubAdmin ? (entered.has(key) ? 'Already entered' : null) : 'Only a club administrator may enter the club'),
+        clashes: [],
       });
+      teamOf.push(null);
     }
   } else if (ev.participation === 'TEAM') {
     for (const t of await enterableTeams(actor, clubId)) {
       const key = participantKey('TEAM', t.id);
       const why = closed ?? (entered.has(key) ? 'Already entered' : null) ?? bandReason(teamBand(t.kind), ev) ?? teamTargetReason(t.id, ev);
-      out.push({ type: 'TEAM', id: t.id, name: t.name, detail: t.kind, entered: entered.has(key), eligible: !why, reason: why });
+      out.push({ type: 'TEAM', id: t.id, name: t.name, detail: t.kind, entered: entered.has(key), eligible: !why, reason: why, clashes: [] });
+      teamOf.push(t.id);
     }
   } else {
     const teams = await enterableTeams(actor, clubId);
@@ -115,10 +122,13 @@ export async function options(actor: EventActor, eventId: string, q?: string): P
       out.push({
         type: 'INDIVIDUAL', id: p.id, name: `${p.firstName} ${p.lastName}`,
         detail: [p.team?.name, band >= 99 ? null : `U${band}`].filter(Boolean).join(' · ') || null,
-        entered: entered.has(key), eligible: !why, reason: why,
+        entered: entered.has(key), eligible: !why, reason: why, clashes: [],
       });
+      teamOf.push(p.teamId);
     }
   }
+  const clashes = await teamClashes(teamOf, ev);
+  out.forEach((c, i) => { const t = teamOf[i]; if (t) c.clashes = clashes.get(t) ?? []; });
   return { participation: ev.participation, open, candidates: out };
 }
 

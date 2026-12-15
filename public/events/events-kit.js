@@ -532,7 +532,11 @@
         var right = x.entered ? '<span class="lg-chip lg-chip--live">Entered</span>'
           : x.eligible ? '<button class="lg-act lg-act--primary ev-act" type="button" data-ev-act="enter:' + esc(x.type) + ':' + esc(x.id) + '"' + (S.busy ? ' disabled' : '') + '>' + (ev.spotsLeft === 0 ? 'Join the waiting list' : 'Enter') + '</button>'
             : '<span class="ev-why">' + esc(x.reason || 'Not eligible') + '</span>';
-        return '<li class="ev-row-i"><span class="ev-row-n">' + label + (x.detail ? ' <i class="ev-row-d" data-no-i18n>' + esc(x.detail) + '</i>' : '') + '</span>' + right + '</li>';
+        // What the team already has then, from Match Center and Training: named, never in the way of entering.
+        var clash = !x.entered && x.clashes && x.clashes.length ? '<span class="ev-clash ev-why"><b>Clashes with</b> ' + x.clashes.map(function (k) {
+          return '<span class="ev-clash-i">' + (k.kind === 'MATCH' ? 'Match' : 'Training') + ' · <span data-user-content dir="auto">' + esc(k.title) + '</span> · ' + time(k.startsAt, dayTime(k.startsAt)) + '</span>';
+        }).join(' ') + '</span>' : '';
+        return '<li class="ev-row-i"><span class="ev-row-n">' + label + (x.detail ? ' <i class="ev-row-d" data-no-i18n>' + esc(x.detail) + '</i>' : '') + clash + '</span>' + right + '</li>';
       }).join('') + '</ul></section>';
       return out;
     }

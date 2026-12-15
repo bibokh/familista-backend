@@ -58,6 +58,12 @@ module.exports = async function p37(H) {
   const cup = await made('owner', platform({ category: 'TOURNAMENT', title: 'Familista Champions Cup', subtitle: 'The platform tournament for academy sides',
     description: 'Group stage and knockout rounds over three days.', location: 'Lisbon', startsAt: at(5 * 24), endsAt: at(7 * 24), registrationClosesAt: at(4 * 24),
     capacity: 32, maxPerClub: 2, rewards: [{ label: 'Winners trophy', detail: 'And a feature on the Familista Media Network' }] }), true);
+  // Match Center: the U13 team has a league match while the cup runs, so the entry list must name it before entering.
+  if (cup && !(await db.fixture.findFirst({ where: { id: 'ev-p37-fx' } }))) {
+    if (!(await db.team.findFirst({ where: { id: 'ev-c2-u13' } }))) await db.team.create({ data: { id: 'ev-c2-u13', clubId: 'club-2', name: 'Sub-13', kind: 'ACADEMY_U13' } });
+    if (!(await db.competition.findFirst({ where: { id: 'ev-p37-league' } }))) await db.competition.create({ data: { id: 'ev-p37-league', name: 'Berlin Youth League', code: 'P37-BYL', season: '2026' } });
+    await db.fixture.create({ data: { id: 'ev-p37-fx', competitionId: 'ev-p37-league', homeTeamId: 'ev-u13', awayTeamId: 'ev-c2-u13', scheduledAt: new Date(new Date(cup.startsAt).getTime() + 2 * 3600e3) } });
+  }
   const sprint = await made('owner', platform({ category: 'TRAINING_CHALLENGE', participation: 'INDIVIDUAL', title: 'Elite Speed Challenge', subtitle: '30 m sprint, recorded by wearables',
     online: true, startsAt: at(2), endsAt: at(30), ageMin: 10, ageMax: 18 }), true);
   await made('owner', platform({ category: 'AI_TACTICAL_CHALLENGE', title: 'AI Tactical Challenge', subtitle: 'Read the game, beat the model', online: true, startsAt: at(10 * 24), endsAt: at(10 * 24 + 3) }), true);
@@ -214,6 +220,9 @@ module.exports = async function p37(H) {
       await page.locator('.ev-float [data-ev-act="tab:entries"]').click();
       const enter = page.locator('.ev-float [data-ev-act^="enter:TEAM:ev-u13"]');
       await enter.waitFor({ timeout: 20000 });
+      const clash = ((await page.locator('.ev-float .ev-row-i:has([data-ev-act^="enter:TEAM:ev-u13"]) .ev-clash').textContent({ timeout: 5000 }).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+      check('P37 the entry list names the team\'s Match Center fixture while the cup runs, before it is entered', /Clashes with/.test(clash) && /Match/.test(clash) && /Berlin Youth League/.test(clash), { clash });
+      await shot(page, 'club-desktop-en-GB-clash');
       await enter.click();
       await page.waitForSelector('.ev-float [data-ev-act^="withdraw:"]', { timeout: 20000 });
       await shot(page, 'club-desktop-en-GB-registered');

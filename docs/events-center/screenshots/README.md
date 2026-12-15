@@ -12,6 +12,7 @@ same views as PNG to its output folder.
 | `p37-club-desktop-de-DE.webp` | The same page in German |
 | `p37-club-desktop-ar.webp` | The same page in Arabic, right to left |
 | `p37-club-desktop-{en-GB,de-DE,ar}-detail.webp` | The floating event panel in each language |
+| `p37-club-desktop-en-GB-clash.webp` | The entry list naming a Match Center fixture the team already has at that time |
 | `p37-club-desktop-en-GB-registered.webp` | After registering through the panel |
 | `p37-club-desktop-en-GB-after-design.webp` | The club card after the Owner changed the category's accent |
 | `p37-club-mobile-{en-GB,de-DE,ar}.webp` | The Events page at 390 px in each language |

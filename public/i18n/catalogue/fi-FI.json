@@ -2454,6 +2454,7 @@
   "\u0000 events|plural": "\u0000 tapahtuma||\u0000 tapahtumaa",
   "Held online": "Järjestetään verkossa",
   "Event details": "Tapahtuman tiedot",
+  "Clashes with": "Päällekkäin",
   "Event name": "Tapahtuman nimi",
   "Custom event": "Mukautettu tapahtuma"
 }

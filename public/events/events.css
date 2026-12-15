@@ -244,6 +244,9 @@
 .ev-row-n{ flex:1 1 auto; min-width:0; font-weight:700; color:var(--tx-1,#f1f5f9); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ev-row-d{ font-style:normal; font-weight:600; font-size:11px; color:var(--tx-3,#8b93a7); }
 .ev-why{ font-size:11.5px; color:var(--tx-3,#8b93a7); text-align:end; }
+.ev-clash{ display:block; text-align:start; margin-top:4px; font-size:12px; line-height:1.45; }
+.ev-clash b{ font-weight:700; margin-inline-end:4px; }
+.ev-clash-i{ display:inline-block; margin-inline-end:10px; }
 .ev-acts{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .ev-acts--form{ justify-content:flex-end; position:sticky; bottom:0; padding:12px 0 2px; background:linear-gradient(180deg, transparent, rgba(11,16,30,.96) 30%); }
 .ev-table{ width:100%; border-collapse:collapse; font-size:12.5px; }

@@ -223,6 +223,39 @@ suite('Events Center on real PostgreSQL', () => {
     expect(await db.userNotification.count({ where: { userId: U.adm1.id, kind: 'EVENT_UPDATED' } })).toBeGreaterThanOrEqual(1);
   });
 
+  it('the entry list names what each team already has then: its Match Center fixtures and training, never another club\'s', async () => {
+    const start = Date.now() + 30 * 3_600_000, end = start + 4 * 3_600_000, M = 60_000;
+    const comp = `ev-comp-${tag}`;
+    await system(async (tx) => {
+      await tx.competition.create({ data: { id: comp, name: 'Berlin Youth League', code: `BYL-${tag}`, season: '2026' } });
+      const fx = (id: string, home: string, away: string, kick: number, status = 'SCHEDULED') =>
+        tx.fixture.create({ data: { id: `${id}-${tag}`, competitionId: comp, homeTeamId: home, awayTeamId: away, scheduledAt: new Date(kick), status } });
+      await fx('fx-in', T.u12, T.c2u13, start + 60 * M);           // kicks off while the event runs
+      await fx('fx-before', T.c2u13, T.u12, start - 90 * M);       // still being played when it starts
+      await fx('fx-early', T.u12, T.c2u13, start - 180 * M);       // over before it starts
+      await fx('fx-off', T.u12, T.c2u13, start + 120 * M, 'CANCELLED');
+      await fx('fx-c3', T.c3u15, T.c2u13, start + 60 * M);         // another club's match: not this club's business
+      await tx.trainingSession.create({ data: { id: `ts-in-${tag}`, clubId: C1, teamId: T.u12, title: 'Finishing drills', scheduledAt: new Date(start + 30 * M), duration: 90 } });
+      await tx.trainingSession.create({ data: { id: `ts-after-${tag}`, clubId: C1, teamId: T.u12, title: 'Recovery', scheduledAt: new Date(end + M), duration: 60 } });
+      await tx.trainingSession.create({ data: { id: `ts-c2-${tag}`, clubId: C2, teamId: T.c2u13, title: 'Lisbon session', scheduledAt: new Date(start + 30 * M), duration: 60 } });
+    });
+    const ev = await createPublished('owner', platformEvent({ title: 'Clash check cup', ageMin: 12, ageMax: 16, startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() }));
+
+    const mine = (await as('coach').get(`${EV}/${ev.id}/options`)).body.data;
+    const u12 = (mine.candidates as Row[]).find((c) => c.id === T.u12) as Row;
+    expect((u12.clashes as Row[]).map((c) => [c.kind, c.id, c.title])).toEqual([
+      ['MATCH', `fx-before-${tag}`, 'Berlin Youth League'], ['TRAINING', `ts-in-${tag}`, 'Finishing drills'], ['MATCH', `fx-in-${tag}`, 'Berlin Youth League']]);
+    // nothing of the other clubs: not their teams, their sessions or their own matches
+    const text = JSON.stringify(mine);
+    for (const leak of [T.c2u13, T.c3u15, `ts-c2-${tag}`, `fx-c3-${tag}`, 'Lisbon session']) expect(text).not.toContain(leak);
+
+    // the other club sees its own team's side of the same fixtures, and its own session, and nothing of the first club's
+    const theirs = (await as('adm2').get(`${EV}/${ev.id}/options`)).body.data;
+    const c2 = (theirs.candidates as Row[]).find((c) => c.id === T.c2u13) as Row;
+    expect((c2.clashes as Row[]).map((c) => c.id)).toEqual([`fx-before-${tag}`, `ts-c2-${tag}`, `fx-c3-${tag}`, `fx-in-${tag}`]);
+    expect(JSON.stringify(theirs)).not.toContain('Finishing drills');
+  });
+
   it('entering: a coach enters their own team, eligibility is checked, the team\'s calendar gets the event', async () => {
     const ev = await createPublished('owner', platformEvent({ title: 'U12–U16 cup', ageMin: 12, ageMax: 16, capacity: 10, maxPerClub: 1 }));
     const opts = (await as('coach').get(`${EV}/${ev.id}/options`)).body.data;
