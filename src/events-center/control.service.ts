@@ -44,7 +44,8 @@ export async function overview(actor: EventActor) {
     prisma.famEventRegistration.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.famEvent.count({ where: { publication: 'PENDING' } }),
     prisma.famEvent.count({ where: { status: { notIn: ['DRAFT', 'CANCELLED', 'ARCHIVED'] }, startsAt: { gt: now, lte: week } } }),
-    prisma.famEventRegistration.findMany({ where: { status: { in: ['REGISTERED', 'WAITLISTED'] } }, distinct: ['clubId'], select: { clubId: true }, take: 20_000 }),
+    // One row per club, grouped by the database: bounded by the number of clubs, never by the number of entries.
+    prisma.famEventRegistration.groupBy({ by: ['clubId'], where: { status: { in: ['REGISTERED', 'WAITLISTED'] } } }),
     prisma.famEvent.findMany({
       where: { status: { notIn: ['DRAFT', 'ARCHIVED'] } }, orderBy: [{ registeredCount: 'desc' }, { startsAt: 'asc' }], take: 5,
       select: { id: true, title: true, category: true, registeredCount: true, waitlistCount: true, capacity: true, startsAt: true, scope: true, accent: true },

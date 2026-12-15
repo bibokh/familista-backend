@@ -370,6 +370,9 @@ suite('Events Center on real PostgreSQL', () => {
     const ov = (await as('owner').get(`${EV}/control/overview`)).body.data;
     expect(ov.events.total).toBe(await system((tx) => tx.famEvent.count()));
     expect(ov.entries.byStatus.REGISTERED).toBe(await system((tx) => tx.famEventRegistration.count({ where: { status: 'REGISTERED' } })));
+    const taking = await system((tx) => tx.$queryRawUnsafe(`SELECT count(DISTINCT "clubId")::int AS n FROM "FamEventRegistration" WHERE status IN ('REGISTERED', 'WAITLISTED')`));
+    expect(taking[0].n).toBeGreaterThan(1);
+    expect(ov.entries.clubsTakingPart).toBe(taking[0].n);
     const cal = (await as('adm2').get(`${EV}/calendar?from=${encodeURIComponent(hours(-48))}&to=${encodeURIComponent(hours(24 * 30))}`)).body.data;
     expect(cal.events.map((e: Row) => e.title)).not.toContain('German cup');
     expect(cal.events.map((e: Row) => e.title)).toContain('World open');
