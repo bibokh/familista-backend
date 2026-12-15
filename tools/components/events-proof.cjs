@@ -126,6 +126,11 @@ module.exports = async function p37(H) {
         return { tabsClipped: clipped, headerAboveTabs: !!(bar && chips && barItems.every((e) => e.bottom <= chips.top + 0.5)), backClear: !back || !title || back.width === 0 || back.bottom <= title.top + 0.5 || back.right <= title.left || back.left >= title.right,
           tabsOverlap: overlap, barH: bar && Math.round(bar.height) };
       })(),
+      // the module's name where a reader meets it: the sidebar tab, the top bar and the page heading, and the landmark
+      names: { tab: ((document.querySelector('.nav-item[data-page="events"] .nav-label') || {}).textContent || '').trim(),
+        top: ((document.getElementById('page-title') || {}).textContent || '').trim(),
+        h1: ((document.querySelector('#ev-root .ev-title h1') || {}).textContent || '').trim(),
+        main: ((document.querySelector('#ev-root main') || { getAttribute: () => '' }).getAttribute('aria-label') || '').trim() },
       venue: Array.from(q('.ev-meta')).map((e) => e.textContent.trim()).filter((t) => /online|line|网|線|オンライン|온라인|ออนไลน์|daring|talian|verkossa|nett|onlajn|онлайн|διαδικτυακά|çevrim|מקוון|trực tuyến|الإنترنت/i.test(t))[0] || '',
     };
   });
@@ -152,6 +157,10 @@ module.exports = async function p37(H) {
         else check('P37 ' + name + ': the venue is translated as a place, not a connection status', s.venue && s.venue !== 'Held online' && !/Erreichbar|متصل/.test(s.venue), { venue: s.venue });
         if (tag === 'desktop') check('P37 ' + name + ': the workspace scrolls inside itself, not the page', s.pageScroll <= 1, { pageScroll: s.pageScroll });
         check('P37 ' + name + ': exactly one main landmark', s.mains === 1, { mains: s.mains });
+        // The owner's decision: Events / Veranstaltungen / الأحداث, read from its own key wherever the module is named.
+        const OFFICIAL = { 'en-GB': 'Events', 'de-DE': 'Veranstaltungen', ar: 'الأحداث' }[locale];
+        check('P37 ' + name + ': the module is named ' + OFFICIAL + ' on its tab, in the top bar, in its heading and its landmark',
+          s.names.top === OFFICIAL && s.names.h1 === OFFICIAL && s.names.main === OFFICIAL && (mobile || s.names.tab === OFFICIAL), s.names);
         if (mobile) check('P37 ' + name + ': every control is at least 44 × 44 on a touch screen', s.smallN === 0, s.small);
         check('P37 ' + name + ': the document runs ' + (locale === 'ar' ? 'right to left' : 'left to right'), locale === 'ar' ? s.dir === 'rtl' : s.dir !== 'rtl', { dir: s.dir, lang: s.lang });
         if (locale !== 'en-GB') check('P37 ' + name + ': the page is translated (search, tabs, month)', s.search && s.search !== EN.search && s.chip && s.chip !== EN.chip, { search: s.search, chip: s.chip, month: s.month });

@@ -26,6 +26,9 @@
 
   function K() { return root.FamEventsKit; }
   function T(s) { try { return typeof root.syT === 'function' ? root.syT(s) : s; } catch (_) { return s; } }
+  // The module's name, from the bundle key the club sidebar reads (Events / Veranstaltungen / الأحداث); the SYSTEM
+  // catalogue's word for a happening is never borrowed for it.
+  function moduleName() { try { return root.I18N && typeof root.I18N.t === 'function' ? root.I18N.t('navigation.events') : 'Events'; } catch (_) { return 'Events'; } }
   function translate(el) { try { if (el && typeof root.sySyncTranslate === 'function') root.sySyncTranslate(el); } catch (_) { /* untranslated is still readable */ } }
   function lang() { try { return typeof root.syLang === 'function' ? root.syLang() : 'en'; } catch (_) { return 'en'; } }
   function esc(v) { return K().esc(v); }
@@ -94,7 +97,7 @@
     var st = o.events.byStatus || {}, sc = o.events.byScope || {}, en = o.entries.byStatus || {}, aw = o.awards || {};
     var g = function (m, k) { return m[k] || 0; };
     var metrics = '<div class="evc-metrics">'
-      + metric('Events', o.events.total, num(g(sc, 'PLATFORM')) + ' <span>Familista</span> · ' + num(g(sc, 'CLUB')) + ' <span>clubs</span>')
+      + metric('<span data-i18n="navigation.events" data-no-i18n>' + esc(moduleName()) + '</span>', o.events.total, num(g(sc, 'PLATFORM')) + ' <span>Familista</span> · ' + num(g(sc, 'CLUB')) + ' <span>clubs</span>')
       + metric('Live now', g(st, 'ACTIVE'), null)
       + metric('Registration open', g(st, 'REGISTRATION_OPEN'), null)
       + metric('Starting this week', o.startingThisWeek, null)

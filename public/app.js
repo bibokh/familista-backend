@@ -3894,6 +3894,13 @@ function navTo(page, el, _opts) {
   };
   document.getElementById('page-title').textContent = titles[page] || page;
   document.getElementById('page-title').setAttribute('data-title-page', page);
+  // The Events module's name is its own bundle key (Events / Veranstaltungen / الأحداث), not the catalogue's bare
+  // "Events", which is Vision's and the audit trail's word for a happening. Every other page is the catalogue's.
+  (function (pt) {
+    if (page === 'events' && window.I18N && typeof window.I18N.t === 'function') {
+      pt.textContent = window.I18N.t('navigation.events'); pt.setAttribute('data-i18n', 'navigation.events'); pt.setAttribute('data-no-i18n', '');
+    } else { pt.removeAttribute('data-i18n'); pt.removeAttribute('data-no-i18n'); }
+  })(document.getElementById('page-title'));
   // The landing is Owner Control only for the platform owner; a club sees its Home. Owner naming never reaches a
   // club workspace. Unknown until /system/whoami answers (cached after the first answer): no title rather than a wrong one.
   if (page === 'owner-home') {

@@ -26,6 +26,9 @@
   };
 
   function esc(v) { return K().esc(v); }
+  // The module's own name (Events / Veranstaltungen / الأحداث) is the bundle key the sidebar reads, never the
+  // catalogue's bare "Events": that word is Vision's, the audit trail's and the match feed's for a happening.
+  function moduleName() { try { return root.I18N && typeof root.I18N.t === 'function' ? root.I18N.t('navigation.events') : 'Events'; } catch (_) { return 'Events'; } }
   function $(s) { return EV.root ? EV.root.querySelector(s) : null; }
   function access(cap) { try { return typeof root._access === 'function' ? !!root._access(cap) : false; } catch (e) { return false; } }
   function canOrganise() { return access('canManageClubEvents'); }
@@ -71,7 +74,7 @@
       + railBtn('history', 'Our entries', 'history', false) + railBtn('awards', 'Certificates & rewards', 'awards', false) + railBtn('archive', 'Event archive', 'archive', false)
       + '</ul></nav>';
     var bar = '<header class="ev-bar">'
-      + '<div class="ev-title"><span class="ev-title-ic">' + ic('events') + '</span><div><h1>Events</h1><p class="ev-sub">Tournaments, challenges and opportunities for your club</p></div></div>'
+      + '<div class="ev-title"><span class="ev-title-ic">' + ic('events') + '</span><div><h1 data-i18n="navigation.events" data-no-i18n>' + esc(moduleName()) + '</h1><p class="ev-sub">Tournaments, challenges and opportunities for your club</p></div></div>'
       + '<label class="ev-search">' + ic('search') + '<input type="search" data-ev-q placeholder="Search events" aria-label="Search events" autocomplete="off" maxlength="80"></label>'
       + '<div class="ev-views" role="group" aria-label="Layout">'
       + '<button type="button" class="ev-view" data-ev-view="list" aria-pressed="true" aria-label="List" title="List">' + ic('list') + '</button>'
@@ -92,7 +95,7 @@
       + '</aside>';
     return '<div class="ev" data-ev-root>' + bar + chips
       + '<div class="ev-body">' + rail
-      + '<main class="ev-main" aria-label="Events"><div class="ev-list" data-ev-slot="list" data-ev-scroll tabindex="-1"></div></main>'
+      + '<main class="ev-main" aria-label="' + esc(moduleName()) + '" data-i18n-aria="navigation.events"><div class="ev-list" data-ev-slot="list" data-ev-scroll tabindex="-1"></div></main>'
       + side + '</div></div>';
   }
 
