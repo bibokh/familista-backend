@@ -60,7 +60,7 @@
           + '<span>' + t[1] + '</span>' + (t[0] === 'approvals' ? '<span class="evc-badge" data-evc-badge data-no-i18n hidden></span>' : '') + '</button>';
       }).join('') + '</div>'
       + '<div class="evc-acts">'
-      + '<button type="button" class="lg-act" data-evc-design>Event design</button>'
+      + '<button type="button" class="lg-act" data-evc-design>Events design</button>'
       + '<button type="button" class="lg-act lg-act--primary" data-evc-new>New platform event</button>'
       + '</div></div>'
       + '<div class="evc-body" id="evc-panel" role="tabpanel" aria-labelledby="evc-tab-' + C.tab + '" tabindex="-1" data-evc-body></div>'

@@ -56,4 +56,13 @@ describe('the Events module is named by its own key', () => {
     expect(ds.ar['Events design']).toContain('الأحداث');
     expect(ds.ar['Events Center']).toContain('الأحداث');
   });
+
+  it('names the Events design section the same in the Control Center as in Design System Control', () => {
+    expect(read('public/events/events-control.js')).toContain('data-evc-design>Events design</button>');
+    for (const tag of ['de', 'ar', 'fr', 'es']) {
+      const sys = entries(json(`public/system/i18n/${tag}.json`)), ds = entries(json(`public/design-system/i18n/${tag}.json`));
+      expect(sys['Event design']).toBeUndefined();
+      expect(sys['Events design']).toBe(ds['Events design']);
+    }
+  });
 });
