@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Înscrierile se închid în \u0000 zi||Înscrierile se închid în \u0000 zile||Înscrierile se închid în \u0000 de zile",
   "\u0000 events": "\u0000 evenimente",
   "\u0000 events|plural": "\u0000 eveniment||\u0000 evenimente||\u0000 de evenimente",
-  "Held online": "Se desfășoară online"
+  "Held online": "Se desfășoară online",
+  "Event details": "Detaliile evenimentului",
+  "Event name": "Numele evenimentului",
+  "Custom event": "Eveniment personalizat"
 }

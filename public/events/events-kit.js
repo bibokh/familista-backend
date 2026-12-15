@@ -78,7 +78,7 @@
     ['COMMERCIAL_OFFER', 'Offers & sponsorships', 'Offer'],
     ['REWARDS_CERTIFICATES', 'Rewards & certificates', 'Rewards'],
     ['ADMINISTRATIVE_SOCIAL', 'Club & social events', 'Club event'],
-    ['CUSTOM', 'Custom events', 'Event'],
+    ['CUSTOM', 'Custom events', 'Custom event'],
   ];
   var ART_OF = { TOURNAMENT: 'trophy', TRAINING_CHALLENGE: 'sprint', TALENT_DISCOVERY: 'scout', AI_TACTICAL_CHALLENGE: 'ai', FRIENDLY_MATCH: 'friendly', TRAINING_CAMP: 'camp', COMMERCIAL_OFFER: 'offer', REWARDS_CERTIFICATES: 'award', ADMINISTRATIVE_SOCIAL: 'social', CUSTOM: 'custom' };
   // The names the Banner choices are offered under (form, Design System Control).

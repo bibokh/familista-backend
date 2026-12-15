@@ -631,9 +631,7 @@ describe('the official languages — one catalogue each, in step', () => {
     // Stage 3.2.2: product names and technical terms that read the same in every language.
     'SHA-256', 'Symbol', 'System', 'Tablet', 'Stories', 'Data Vault', 'Infrastructure City', 'Source Core', 'Familista Vision',
     // Stage 3.2.3: terms that read the same in German.
-    'Build', 'Bytes', 'Server',
-    // Events design: a colour and an artwork named the same in German.
-    'Orange', 'Sprint']);
+    'Build', 'Bytes', 'Server']);
 
   it('has the same keys in all three, and English maps each key to itself', () => {
     expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());

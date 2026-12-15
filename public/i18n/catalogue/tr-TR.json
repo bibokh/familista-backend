@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Kayıt \u0000 gün sonra kapanıyor||Kayıt \u0000 gün sonra kapanıyor",
   "\u0000 events": "\u0000 etkinlik",
   "\u0000 events|plural": "\u0000 etkinlik||\u0000 etkinlik",
-  "Held online": "Çevrim içi yapılır"
+  "Held online": "Çevrim içi yapılır",
+  "Event details": "Etkinlik ayrıntıları",
+  "Event name": "Etkinlik adı",
+  "Custom event": "Özel etkinlik"
 }

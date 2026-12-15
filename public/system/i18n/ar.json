@@ -1166,5 +1166,8 @@
   "Ends in %d days": "تنتهي خلال %d يوم",
   "Ends in %d day": "تنتهي خلال %d يوم",
   "Registration closes in %d days": "يُغلق التسجيل خلال %d يوم",
-  "Registration closes in %d day": "يُغلق التسجيل خلال %d يوم"
+  "Registration closes in %d day": "يُغلق التسجيل خلال %d يوم",
+  "Event details": "تفاصيل الفعالية",
+  "Event name": "اسم الفعالية",
+  "Custom event": "فعالية مخصصة"
 }

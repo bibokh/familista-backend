@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Registration closes in \u0000 day|plural",
   "\u0000 events": "\u0000 events",
   "\u0000 events|plural": "\u0000 events|plural",
-  "Held online": "Held online"
+  "Held online": "Held online",
+  "Event details": "Event details",
+  "Event name": "Event name",
+  "Custom event": "Custom event"
 }

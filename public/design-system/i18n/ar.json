@@ -1059,5 +1059,6 @@
   "Creating or editing an event in sections: the event, when and where, who can take part, audience, banner with a live preview, and rewards.": "إنشاء فعالية أو تعديلها على أقسام: الفعالية، والزمان والمكان، ومن يمكنه المشاركة، والجمهور، واللافتة مع معاينة مباشرة، والمكافآت.",
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "أنماط تخص صفحة فعاليات النادي وحزمة الفعاليات التي تتشاركها مع المالك.",
   "Styles that belong to Design System Control's Events design section.": "أنماط تخص قسم تصميم الفعاليات في Design System Control.",
-  "Grid": "شبكة"
+  "Grid": "شبكة",
+  "Custom event": "فعالية مخصصة"
 }

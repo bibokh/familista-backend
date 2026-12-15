@@ -161,7 +161,7 @@
   function countText(n) { return n === 1 ? T('1 event') : T('%d events').replace('%d', K().num(n)); }
   function table(rows) {
     return '<div class="evc-table-w"><table class="evc-table"><thead><tr>'
-      + '<th scope="col">Event</th><th scope="col">Organiser</th><th scope="col">State</th><th scope="col">Dates</th><th scope="col" class="ev-num">Entries</th>'
+      + '<th scope="col">Event name</th><th scope="col">Organiser</th><th scope="col">State</th><th scope="col">Dates</th><th scope="col" class="ev-num">Entries</th>'
       + '</tr></thead><tbody>' + rows.map(rowHtml).join('') + '</tbody></table></div>';
   }
   function orgName(e) { return e.organiser && e.organiser.club && e.organiser.club.name ? e.organiser.club.name : '—'; }
@@ -262,7 +262,7 @@
       bg.className = 'lg-float-bg ev-float-bg evc-float-bg';
       bg.setAttribute('dir', doc.documentElement.getAttribute('data-sy-dir') || (lang() === 'ar' ? 'rtl' : 'ltr'));
       bg.innerHTML = '<div class="lg-float lg-float--lg ev-float" role="dialog" aria-modal="true" aria-labelledby="evc-float-t">'
-        + '<header class="lg-float-h"><div class="lg-float-id"><span class="lg-float-t" id="evc-float-t">Event</span></div>'
+        + '<header class="lg-float-h"><div class="lg-float-id"><span class="lg-float-t" id="evc-float-t">Event details</span></div>'
         + '<button class="lg-float-x" type="button" data-evc-close aria-label="Close">✕</button></header>'
         + '<div class="lg-float-b ev-float-b" data-ev-detail></div></div>';
       doc.body.appendChild(bg);

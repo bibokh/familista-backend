@@ -127,7 +127,7 @@
     if (!d) { host.innerHTML = K().skeleton(false); return; }
     if (!d.rows.length) { host.innerHTML = K().empty('Your club has not entered an event yet', 'Entries appear here with their results and certificates.'); return; }
     host.innerHTML = '<section class="lg-panel"><div class="lg-panel-h"><h2><i class="lg-rule" aria-hidden="true"></i><span>Our entries</span></h2></div>'
-      + '<table class="ev-table"><thead><tr><th scope="col">Event</th><th scope="col">Entry</th><th scope="col">Dates</th><th scope="col">State</th><th scope="col" class="ev-num">Result</th><th scope="col" class="ev-num">Certificates</th></tr></thead><tbody>'
+      + '<table class="ev-table"><thead><tr><th scope="col">Event name</th><th scope="col">Entry</th><th scope="col">Dates</th><th scope="col">State</th><th scope="col" class="ev-num">Result</th><th scope="col" class="ev-num">Certificates</th></tr></thead><tbody>'
       + d.rows.map(function (r) {
         return '<tr><td><button type="button" class="ev-link" data-ev-open="' + esc(r.event.id) + '" data-user-content dir="auto">' + esc(r.event.title) + '</button></td>'
           + '<td>' + (r.participantType === 'CLUB' ? 'The whole club' : '<span data-user-content dir="auto">' + esc(r.name || '—') + '</span>') + '</td>'
@@ -234,7 +234,7 @@
       bg.className = 'lg-float-bg ev-float-bg';
       bg.setAttribute('data-ev-float', '');
       bg.innerHTML = '<div class="lg-float lg-float--lg ev-float" role="dialog" aria-modal="true" aria-labelledby="ev-float-t">'
-        + '<header class="lg-float-h"><div class="lg-float-id"><span class="lg-float-t" id="ev-float-t">Event</span></div>'
+        + '<header class="lg-float-h"><div class="lg-float-id"><span class="lg-float-t" id="ev-float-t">Event details</span></div>'
         + '<button class="lg-float-x" type="button" data-ev-close aria-label="Close">✕</button></header>'
         + '<div class="lg-float-b ev-float-b" data-ev-detail></div></div>';
       doc.body.appendChild(bg);

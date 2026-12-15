@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Anmälan stänger om \u0000 dag||Anmälan stänger om \u0000 dagar",
   "\u0000 events": "\u0000 evenemang",
   "\u0000 events|plural": "\u0000 evenemang||\u0000 evenemang",
-  "Held online": "Hålls online"
+  "Held online": "Hålls online",
+  "Event details": "Evenemangsdetaljer",
+  "Event name": "Evenemangets namn",
+  "Custom event": "Anpassat evenemang"
 }

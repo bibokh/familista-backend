@@ -2443,5 +2443,8 @@
   "Registration closes in \u0000 days": "受付終了まであと\u0000日",
   "Registration closes in \u0000 day": "受付終了まであと\u0000日",
   "\u0000 events": "\u0000件のイベント",
-  "Held online": "オンライン開催"
+  "Held online": "オンライン開催",
+  "Event details": "イベントの詳細",
+  "Event name": "イベント名",
+  "Custom event": "カスタムイベント"
 }

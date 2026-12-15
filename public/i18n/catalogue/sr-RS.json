@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Prijave se zatvaraju za \u0000 dan||Prijave se zatvaraju za \u0000 dana||Prijave se zatvaraju za \u0000 dana",
   "\u0000 events": "\u0000 događaja",
   "\u0000 events|plural": "\u0000 događaj||\u0000 događaja||\u0000 događaja",
-  "Held online": "Održava se onlajn"
+  "Held online": "Održava se onlajn",
+  "Event details": "Detalji događaja",
+  "Event name": "Naziv događaja",
+  "Custom event": "Prilagođeni događaj"
 }

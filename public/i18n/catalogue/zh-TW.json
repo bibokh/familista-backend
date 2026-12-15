@@ -2443,5 +2443,8 @@
   "Registration closes in \u0000 days": "報名將在 \u0000 天後截止",
   "Registration closes in \u0000 day": "報名將在 \u0000 天後截止",
   "\u0000 events": "\u0000 個活動",
-  "Held online": "線上舉行"
+  "Held online": "線上舉行",
+  "Event details": "活動詳情",
+  "Event name": "活動名稱",
+  "Custom event": "自訂活動"
 }

@@ -1166,5 +1166,8 @@
   "Ends in %d days": "Ends in %d days",
   "Ends in %d day": "Ends in %d day",
   "Registration closes in %d days": "Registration closes in %d days",
-  "Registration closes in %d day": "Registration closes in %d day"
+  "Registration closes in %d day": "Registration closes in %d day",
+  "Event details": "Event details",
+  "Event name": "Event name",
+  "Custom event": "Custom event"
 }

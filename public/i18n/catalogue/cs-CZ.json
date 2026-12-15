@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Registrace se uzavře za \u0000 den||Registrace se uzavře za \u0000 dny||Registrace se uzavře za \u0000 dne||Registrace se uzavře za \u0000 dní",
   "\u0000 events": "\u0000 akcí",
   "\u0000 events|plural": "\u0000 akce||\u0000 akce||\u0000 akce||\u0000 akcí",
-  "Held online": "Probíhá online"
+  "Held online": "Probíhá online",
+  "Event details": "Podrobnosti akce",
+  "Event name": "Název akce",
+  "Custom event": "Vlastní akce"
 }

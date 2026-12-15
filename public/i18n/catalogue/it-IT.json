@@ -2453,5 +2453,8 @@
   "Registration closes in \u0000 day|plural": "Le iscrizioni chiudono tra \u0000 giorno||Le iscrizioni chiudono tra \u0000 giorni||Le iscrizioni chiudono tra \u0000 giorni",
   "\u0000 events": "\u0000 eventi",
   "\u0000 events|plural": "\u0000 evento||\u0000 eventi||\u0000 eventi",
-  "Held online": "Si svolge online"
+  "Held online": "Si svolge online",
+  "Event details": "Dettagli evento",
+  "Event name": "Nome evento",
+  "Custom event": "Evento personalizzato"
 }

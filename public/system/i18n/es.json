@@ -1166,5 +1166,8 @@
   "Ends in %d days": "Termina en %d días",
   "Ends in %d day": "Termina en %d día",
   "Registration closes in %d days": "La inscripción cierra en %d días",
-  "Registration closes in %d day": "La inscripción cierra en %d día"
+  "Registration closes in %d day": "La inscripción cierra en %d día",
+  "Event details": "Detalles del evento",
+  "Event name": "Nombre del evento",
+  "Custom event": "Evento personalizado"
 }

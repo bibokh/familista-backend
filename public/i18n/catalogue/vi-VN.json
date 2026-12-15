@@ -2443,5 +2443,8 @@
   "Registration closes in \u0000 days": "Đóng đăng ký sau \u0000 ngày",
   "Registration closes in \u0000 day": "Đóng đăng ký sau \u0000 ngày",
   "\u0000 events": "\u0000 sự kiện",
-  "Held online": "Tổ chức trực tuyến"
+  "Held online": "Tổ chức trực tuyến",
+  "Event details": "Chi tiết sự kiện",
+  "Event name": "Tên sự kiện",
+  "Custom event": "Sự kiện tùy chỉnh"
 }

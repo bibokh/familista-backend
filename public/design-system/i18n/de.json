@@ -1059,5 +1059,6 @@
   "Creating or editing an event in sections: the event, when and where, who can take part, audience, banner with a live preview, and rewards.": "Ein Event in Abschnitten erstellen oder bearbeiten: das Event, wann und wo, wer teilnehmen darf, Zielgruppe, Banner mit Live-Vorschau und Prämien.",
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "Stile der Events-Seite des Vereins und des Event-Kits, das sie mit dem Owner teilt.",
   "Styles that belong to Design System Control's Events design section.": "Stile des Bereichs Event-Design in Design System Control.",
-  "Grid": "Raster"
+  "Grid": "Raster",
+  "Custom event": "Eigenes Event"
 }

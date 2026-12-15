@@ -2443,5 +2443,8 @@
   "Registration closes in \u0000 days": "ปิดรับสมัครในอีก \u0000 วัน",
   "Registration closes in \u0000 day": "ปิดรับสมัครในอีก \u0000 วัน",
   "\u0000 events": "\u0000 กิจกรรม",
-  "Held online": "จัดแบบออนไลน์"
+  "Held online": "จัดแบบออนไลน์",
+  "Event details": "รายละเอียดกิจกรรม",
+  "Event name": "ชื่อกิจกรรม",
+  "Custom event": "กิจกรรมกำหนดเอง"
 }
