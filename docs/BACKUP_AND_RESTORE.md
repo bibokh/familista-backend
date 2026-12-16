@@ -385,7 +385,10 @@ The Platform Owner runs steps 1, 4 and 6.
    nothing queued before it.
 7. Keep the old database until the new one is confirmed, then retire it.
 
-**What this procedure does not close.** Between step 5 and step 6, agents can
-start new work, whether scheduled or asked for. Restored work cannot run,
-because step 4 ended it. L1.1 closes the window: a database that has not been
-verified will start with every agent stopped, until the Owner verifies it.
+**What this procedure does not close.** It is not a complete security
+solution. Between step 5 and step 6, workers that start against the restored
+database can take new agent work, whether scheduled or asked for. Restored
+work cannot run, because step 4 ended it. L1.1 closes this worker-startup
+exposure window: a database that has not been verified will start with every
+agent stopped, until the Owner verifies it. Until then, no effectful
+autonomous FLEAO workflow operates in production.

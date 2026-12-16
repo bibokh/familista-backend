@@ -91,8 +91,8 @@ differently from their wording below:
 - **A partial restart is covered.** While any process is still running, the version going backwards is detected
   and fails closed.
 
-**Gate.** L1.1 is a security milestone. No milestone enables an effectful autonomous workflow in production before
-L1.1 is implemented and verified. LAB work may continue.
+**Gate.** L1.1 is a security milestone. No effectful autonomous FLEAO workflow may operate in production before
+L1.1 is implemented and verified, and no milestone enables one. LAB work may continue.
 
 **Scope (the Owner's requirements, 2026-12-16):**
 1. Emergency-stop integrity across a database restore.
@@ -130,7 +130,9 @@ L1.1 is implemented and verified. LAB work may continue.
 
 **Until L1.1 is verified:** a production database restore is a security-sensitive operation. It needs an
 explicit agent shutdown and the Owner-controlled recovery steps in
-[BACKUP_AND_RESTORE.md, Recovery](../BACKUP_AND_RESTORE.md#recovery).
+[BACKUP_AND_RESTORE.md, Recovery](../BACKUP_AND_RESTORE.md#recovery). That interim procedure is not a complete
+security solution: workers that start after the redeploy and before the Owner re-engages the stops can still take
+new work. It narrows that exposure; only L1.1 closes it.
 
 ## L2 · Loops in the LAB: contract, budgets, termination, platform approvals
 
