@@ -69,6 +69,9 @@ export function presentEvent(e: EventRow, o: PresentOptions) {
     artwork: look.artwork,
     competitionId: e.competitionId,
     cancelReason: e.status === 'CANCELLED' ? e.cancelReason : null,
+    // Who an event belongs to and whom it reaches, for the label every screen prints: a Familista event for every
+    // club (GLOBAL), a Familista event for chosen clubs, countries or teams (TARGETED), or a club's own (CLUB).
+    audience: e.scope === 'CLUB' ? 'CLUB' as const : e.visibility === 'TARGETED' ? 'TARGETED' as const : 'GLOBAL' as const,
     organiser: e.scope === 'PLATFORM'
       ? { type: 'PLATFORM' as const, club: null }
       : { type: 'CLUB' as const, club: e.ownerClub ? { id: e.ownerClub.id, name: e.ownerClub.name, shortName: e.ownerClub.shortName, crestUrl: e.ownerClub.crestUrl ?? e.ownerClub.emblem ?? null } : null },

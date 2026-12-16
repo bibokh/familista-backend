@@ -47,6 +47,8 @@ export function tabWhere(tab: Tab, clubId: string, now: Date): Prisma.FamEventWh
     case 'live': return { status: { notIn: ['CANCELLED', 'ARCHIVED', 'COMPLETED'] }, startsAt: { lte: now }, endsAt: { gt: now } };
     case 'upcoming': return { status: { notIn: ['CANCELLED', 'ARCHIVED', 'COMPLETED'] }, startsAt: { gt: now } };
     case 'completed': return { status: { notIn: ['CANCELLED', 'ARCHIVED'] }, OR: [{ status: 'COMPLETED' }, { endsAt: { lte: now } }] };
+    // Familista's own events, for every club they reach: the "Global events" filter.
+    case 'global': return { scope: 'PLATFORM', status: { notIn: ['ARCHIVED', 'COMPLETED'] }, endsAt: { gt: now } };
     case 'club': return { ownerClubId: clubId, status: { not: 'ARCHIVED' } };
     case 'archive': return { status: 'ARCHIVED' };
     // Everything that is current or still to come, cancelled ones included so the change is seen.
@@ -74,9 +76,16 @@ export async function listEvents(actor: EventActor, q: ListQuery) {
   const now = new Date();
   const lens = await lensOf(clubId);
   const base = visibleWhere(lens, now);
-  const narrow: Prisma.FamEventWhereInput[] = [base, searchWhere(q.q)];
-  if (q.category) narrow.push({ category: q.category as FamEventCategory });
-  const where: Prisma.FamEventWhereInput = { AND: [...narrow, tabWhere(q.tab, clubId, now)] };
+  // The club's organisers see every event of their own club under "Club events", drafts and scheduled ones
+  // included, so an event they have just created is where they look for it. Members see only what is published.
+  // The database policy already lets a club read its own rows; this is the service deciding who is shown them.
+  const organiser = (await authorityOf(actor)).clubAdmin;
+  const narrowFor = (t: Tab): Prisma.FamEventWhereInput[] => {
+    const out: Prisma.FamEventWhereInput[] = [t === 'club' && organiser ? { ownerClubId: clubId } : base, searchWhere(q.q)];
+    if (q.category) out.push({ category: q.category as FamEventCategory });
+    return out;
+  };
+  const where: Prisma.FamEventWhereInput = { AND: [...narrowFor(q.tab), tabWhere(q.tab, clubId, now)] };
   const [total, rows] = await Promise.all([
     prisma.famEvent.count({ where }),
     prisma.famEvent.findMany({
@@ -86,8 +95,8 @@ export async function listEvents(actor: EventActor, q: ListQuery) {
   ]);
   let counts: Record<string, number> | null = null;
   if (q.page === 1) {
-    const tabs: Tab[] = ['all', 'live', 'upcoming', 'completed', 'club', 'archive'];
-    const n = await Promise.all(tabs.map((t) => prisma.famEvent.count({ where: { AND: [...narrow, tabWhere(t, clubId, now)] } })));
+    const tabs: Tab[] = ['all', 'global', 'live', 'upcoming', 'completed', 'club', 'archive'];
+    const n = await Promise.all(tabs.map((t) => prisma.famEvent.count({ where: { AND: [...narrowFor(t), tabWhere(t, clubId, now)] } })));
     counts = Object.fromEntries(tabs.map((t, i) => [t, n[i]]));
   }
   const flags = await managerFlags(actor, rows);

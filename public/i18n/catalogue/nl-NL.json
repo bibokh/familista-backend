@@ -2456,5 +2456,14 @@
   "Event details": "Evenementdetails",
   "Clashes with": "Overlapt met",
   "Event name": "Naam van het evenement",
-  "Custom event": "Aangepast evenement"
+  "Custom event": "Aangepast evenement",
+  "Global events": "Wereldwijde evenementen",
+  "Global event": "Wereldwijd evenement",
+  "Targeted event": "Gericht evenement",
+  "Familista Platform": "Familista-platform",
+  "Publishes": "Publicatie",
+  "Your club has no events yet.": "Je club heeft nog geen evenementen.",
+  "Familista has not published an event for your club yet.": "Familista heeft nog geen evenement voor je club gepubliceerd.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Maak er een met Nieuw evenement. Het blijft een concept dat alleen de organisatoren van de club zien, tot je het publiceert.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Evenementen die Familista voor alle clubs of voor jouw club publiceert, verschijnen hier."
 }

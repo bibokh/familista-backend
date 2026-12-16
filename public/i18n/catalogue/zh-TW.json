@@ -2446,5 +2446,14 @@
   "Event details": "活動詳情",
   "Clashes with": "時間衝突",
   "Event name": "活動名稱",
-  "Custom event": "自訂活動"
+  "Custom event": "自訂活動",
+  "Global events": "全球活動",
+  "Global event": "全球活動",
+  "Targeted event": "定向活動",
+  "Familista Platform": "Familista 平台",
+  "Publishes": "發布於",
+  "Your club has no events yet.": "你的俱樂部還沒有活動。",
+  "Familista has not published an event for your club yet.": "Familista 尚未為你的俱樂部發布活動。",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "透過「新活動」建立。在你發布之前，它會維持草稿狀態，只有俱樂部的主辦人看得到。",
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista 為所有俱樂部或你的俱樂部發布的活動會顯示在這裡。"
 }

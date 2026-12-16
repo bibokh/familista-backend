@@ -2456,5 +2456,14 @@
   "Event details": "Podrobnosti akce",
   "Clashes with": "Koliduje s",
   "Event name": "Název akce",
-  "Custom event": "Vlastní akce"
+  "Custom event": "Vlastní akce",
+  "Global events": "Globální akce",
+  "Global event": "Globální akce",
+  "Targeted event": "Cílená akce",
+  "Familista Platform": "Platforma Familista",
+  "Publishes": "Zveřejní se",
+  "Your club has no events yet.": "Váš klub zatím nemá žádné akce.",
+  "Familista has not published an event for your club yet.": "Familista zatím pro váš klub nezveřejnila žádnou akci.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Vytvořte ji tlačítkem Nová akce. Zůstane konceptem, který vidí jen organizátoři klubu, dokud ji nezveřejníte.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš."
 }

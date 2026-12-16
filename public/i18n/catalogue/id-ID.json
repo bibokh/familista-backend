@@ -2446,5 +2446,14 @@
   "Event details": "Detail acara",
   "Clashes with": "Bentrok dengan",
   "Event name": "Nama acara",
-  "Custom event": "Acara khusus"
+  "Custom event": "Acara khusus",
+  "Global events": "Acara global",
+  "Global event": "Acara global",
+  "Targeted event": "Acara tertarget",
+  "Familista Platform": "Platform Familista",
+  "Publishes": "Terbit",
+  "Your club has no events yet.": "Klub Anda belum memiliki acara.",
+  "Familista has not published an event for your club yet.": "Familista belum mempublikasikan acara untuk klub Anda.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Buat dengan Acara baru. Acara tetap menjadi draf yang hanya dilihat penyelenggara klub hingga Anda mempublikasikannya.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang dipublikasikan Familista untuk semua klub, atau untuk klub Anda, muncul di sini."
 }

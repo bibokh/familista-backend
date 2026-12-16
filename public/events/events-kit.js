@@ -261,6 +261,11 @@
     if (!big) {
       return '<svg class="ev-emblem ev-acc--' + acc(accent) + '" viewBox="0 0 120 120" aria-hidden="true" focusable="false">' + defs + emblem + '</svg>';
     }
+    // The cinematic scene (public/events/events-art.js); the emblem banner below stays as the fallback.
+    if (root.FamEventsArt && typeof root.FamEventsArt.scene === 'function') {
+      return '<svg class="ev-art-svg ev-acc--' + acc(accent) + '" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
+        + root.FamEventsArt.scene(kind, g) + '</svg>';
+    }
     return '<svg class="ev-art-svg ev-acc--' + acc(accent) + '" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">' + defs
       + '<rect width="320" height="180" fill="url(#' + g + 'k)"/>'
       + '<path d="M20 0L70 0L150 180H60z" fill="url(#' + g + 'b)" class="ev-beam"/><path d="M300 0L250 0L170 180H260z" fill="url(#' + g + 'b)" class="ev-beam"/>'
@@ -283,10 +288,26 @@
     else if (ev.location) out.push('<span class="ev-meta" data-user-content dir="auto">' + esc(ev.location) + '</span>');
     return out.join('');
   }
+  /**
+   * Whose event this is, and whom it reaches: "Global event · Familista Platform", "Targeted event · Familista
+   * Platform" or "Club event · <club>". The club's name is data and is never translated.
+   */
   function organiser(ev) {
-    if (ev.organiser && ev.organiser.type === 'PLATFORM') return '<span class="ev-org">Familista</span>';
+    var aud = ev.audience || (ev.organiser && ev.organiser.type === 'PLATFORM' ? 'GLOBAL' : 'CLUB');
+    var kind = aud === 'GLOBAL' ? 'Global event' : aud === 'TARGETED' ? 'Targeted event' : 'Club event';
     var c = ev.organiser && ev.organiser.club;
-    return c ? '<span class="ev-org" data-user-content dir="auto">' + esc(c.name) + '</span>' : '';
+    var who = aud === 'CLUB'
+      ? (c ? '<span class="ev-org-n" data-user-content dir="auto">' + esc(c.name) + '</span>' : '')
+      : '<span class="ev-org-n">Familista Platform</span>';
+    return '<span class="ev-org ev-org--' + aud.toLowerCase() + '" data-ev-aud="' + aud + '"><span class="ev-org-k">' + kind + '</span>' + (who ? '<span class="ev-org-d" aria-hidden="true">·</span>' + who : '') + '</span>';
+  }
+  /** For the club's organisers only: whether members can see the event yet. A draft already says so in its status. */
+  function publishedChip(ev) {
+    if (!ev.canManage || !('publishedAt' in ev) || ev.storedStatus === 'DRAFT') return '';
+    var pending = !ev.publishedAt || (ev.serverNow && ev.publishedAt > ev.serverNow);
+    return pending
+      ? '<span class="lg-chip lg-chip--warn ev-pub" data-ev-pub="scheduled">Publishes ' + time(ev.publishedAt, dayTime(ev.publishedAt)) + '</span>'
+      : '<span class="lg-chip ev-pub" data-ev-pub="published">Published</span>';
   }
   function primary(ev, canEnter) {
     if (ev.status === 'COMPLETED') return '<button class="lg-act ev-act" type="button" data-ev-open="' + esc(ev.id) + '" data-ev-tab="standings">View results</button>';
@@ -303,7 +324,7 @@
     return '<article class="ev-card ev-acc--' + a + (o.grid ? ' ev-card--grid' : '') + '" data-ev-card="' + esc(ev.id) + '" aria-labelledby="ev-t-' + esc(ev.id) + '">'
       + '<div class="ev-art">' + artwork(ev.artwork || ART_OF[ev.category], a) + '<span class="ev-art-cat">' + catName(ev.category) + '</span>' + countdownHtml(ev) + '</div>'
       + '<div class="ev-card-b">'
-      + '<div class="ev-card-top">' + statusChip(ev.status) + (ev.isOwnClub ? '<span class="lg-chip ev-own">Your club</span>' : '') + organiser(ev) + '</div>'
+      + '<div class="ev-card-top">' + statusChip(ev.status) + publishedChip(ev) + (ev.isOwnClub ? '<span class="lg-chip ev-own">Your club</span>' : '') + organiser(ev) + '</div>'
       + '<h3 class="ev-card-t" id="ev-t-' + esc(ev.id) + '"><button type="button" class="ev-card-open" data-ev-open="' + esc(ev.id) + '" data-user-content dir="auto">' + esc(ev.title) + '</button></h3>'
       + (ev.subtitle ? '<p class="ev-card-s" data-user-content dir="auto">' + esc(ev.subtitle) + '</p>' : '')
       + (ev.description && !o.grid ? '<p class="ev-card-d" data-user-content dir="auto">' + esc(ev.description) + '</p>' : '')
@@ -471,7 +492,7 @@
     }
     function head(ev) {
       return '<div class="ev-dh ev-acc--' + acc(ev.accent) + '"><div class="ev-dh-art">' + artwork(ev.artwork || ART_OF[ev.category], ev.accent) + countdownHtml(ev) + '</div>'
-        + '<div class="ev-dh-b"><div class="ev-card-top">' + statusChip(ev.status) + '<span class="lg-chip">' + catName(ev.category) + '</span>' + organiser(ev) + '</div>'
+        + '<div class="ev-dh-b"><div class="ev-card-top">' + statusChip(ev.status) + publishedChip(ev) + '<span class="lg-chip">' + catName(ev.category) + '</span>' + organiser(ev) + '</div>'
         + '<h2 class="ev-dh-t" data-user-content dir="auto">' + esc(ev.title) + '</h2>' + (ev.subtitle ? '<p class="ev-card-s" data-user-content dir="auto">' + esc(ev.subtitle) + '</p>' : '')
         + '<div class="ev-metas">' + metaChips(ev) + '</div></div></div>';
     }
@@ -784,7 +805,7 @@
 
   root.FamEventsKit = Object.freeze({
     esc: esc, num: num, dash: dash, get: get, send: send, now: now, errText: errText,
-    CATEGORIES: CATEGORIES, catName: catName, statusChip: statusChip, entryChip: entryChip, unit: unit,
+    CATEGORIES: CATEGORIES, catName: catName, statusChip: statusChip, entryChip: entryChip, unit: unit, organiser: organiser, publishedChip: publishedChip,
     day: day, dayTime: dayTime, time: time, range: range,
     countdown: countdown, countdownHtml: countdownHtml, tick: tick,
     artwork: artwork, emblem: emblem, ART_OF: ART_OF, ACCENTS: ACCENTS, ARTWORKS: ARTWORKS, ACCENT_NAMES: ACCENT_NAMES, ARTWORK_NAMES: ARTWORK_NAMES,

@@ -2446,5 +2446,14 @@
   "Event details": "イベントの詳細",
   "Clashes with": "重複",
   "Event name": "イベント名",
-  "Custom event": "カスタムイベント"
+  "Custom event": "カスタムイベント",
+  "Global events": "グローバルイベント",
+  "Global event": "グローバルイベント",
+  "Targeted event": "対象限定イベント",
+  "Familista Platform": "Familista プラットフォーム",
+  "Publishes": "公開予定",
+  "Your club has no events yet.": "あなたのクラブにはまだイベントがありません。",
+  "Familista has not published an event for your club yet.": "Familista はまだあなたのクラブ向けのイベントを公開していません。",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "「新しいイベント」から作成できます。公開するまでは下書きのままで、クラブの主催者だけが見られます。",
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista がすべてのクラブ、またはあなたのクラブ向けに公開したイベントがここに表示されます。"
 }

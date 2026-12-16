@@ -467,4 +467,102 @@ suite('Events Center on real PostgreSQL', () => {
     expect((await as('adm2').get(`${EV}/design`)).body.data.defaultLayout).toBe('grid');
     forgetDesign();
   });
+
+  it('global publishing and club events together: one Familista event in two clubs beside each club\'s own; drafts stay with their organisers', async () => {
+    const Q = 'Publishing';
+    const list = async (who: string, tab: string) => (await as(who).get(`${EV}?tab=${tab}&q=${Q}&pageSize=50`)).body.data as { rows: Row[]; counts: Record<string, number> };
+    const titles = async (who: string, tab: string) => (await list(who, tab)).rows.map((r) => r.title as string).sort();
+
+    // The Owner creates one global event; until it is published no club sees it.
+    const gDraft = (await as('owner').post(`${EV}/manage`, platformEvent({ title: 'Publishing global cup' }))).body.data;
+    expect([gDraft.storedStatus, gDraft.audience]).toEqual(['DRAFT', 'GLOBAL']);
+    expect(await titles('adm1', 'all')).toEqual([]);
+    expect(await titles('adm2', 'global')).toEqual([]);
+    const gp = await as('owner').post(`${EV}/manage/${gDraft.id}/publish`, {});
+    expect(gp.status).toBe(200);
+    expect(['DRAFT', 'SCHEDULED']).not.toContain(gp.body.data.storedStatus);
+
+    // Each club's administrator creates the club's own event: a draft first, seen by its organisers only.
+    const local = async (who: string, title: string) => {
+      const c = await as(who).post(`${EV}/manage`, { category: 'ADMINISTRATIVE_SOCIAL', participation: 'INDIVIDUAL', title, startsAt: hours(40), endsAt: hours(42) });
+      expect([c.status, c.body.data.scope, c.body.data.storedStatus, c.body.data.audience]).toEqual([201, 'CLUB', 'DRAFT', 'CLUB']);
+      return c.body.data as Row;
+    };
+    const l1 = await local('adm1', 'Publishing night Familista FC');
+    const l2 = await local('adm2', 'Publishing night Lisboa SC');
+    expect(await titles('adm1', 'club')).toEqual(['Publishing night Familista FC']);
+    const draftRow = (await list('adm1', 'club')).rows[0];
+    expect([draftRow.storedStatus, draftRow.canManage]).toEqual(['DRAFT', true]);
+    // Negative controls: a member of the club does not see the draft, nor does the club's "All", nor the other club.
+    expect(await titles('player', 'club')).toEqual([]);
+    expect(await titles('adm1', 'all')).toEqual(['Publishing global cup']);
+    expect(await titles('adm2', 'club')).toEqual(['Publishing night Lisboa SC']);
+    expect((await as('player').get(`${EV}/${l1.id}`)).status).toBe(404);
+
+    // Published, each club sees the global event beside its own, labelled by who it belongs to.
+    for (const [who, ev] of [['adm1', l1], ['adm2', l2]] as const) {
+      const p = await as(who).post(`${EV}/manage/${ev.id}/publish`, {});
+      expect(p.status).toBe(200);
+      expect(['DRAFT', 'SCHEDULED']).not.toContain(p.body.data.storedStatus);
+    }
+    expect(await titles('adm1', 'all')).toEqual(['Publishing global cup', 'Publishing night Familista FC']);
+    expect(await titles('adm2', 'all')).toEqual(['Publishing global cup', 'Publishing night Lisboa SC']);
+    expect(await titles('player', 'all')).toEqual(['Publishing global cup', 'Publishing night Familista FC']);
+    const rows = (await list('adm2', 'all')).rows;
+    expect(rows.find((r) => r.id === gDraft.id)).toMatchObject({ audience: 'GLOBAL', organiser: { type: 'PLATFORM', club: null }, isOwnClub: false, canManage: false });
+    expect(rows.find((r) => r.id === l2.id)).toMatchObject({ audience: 'CLUB', organiser: { type: 'CLUB', club: { name: 'Lisboa SC' } }, isOwnClub: true, canManage: true });
+    // A member is shown no publication bookkeeping; an organiser is.
+    expect('publishedAt' in (await list('player', 'all')).rows[0]).toBe(false);
+    expect(rows.find((r) => r.id === l2.id)?.publishedAt).toEqual(expect.any(String));
+    // The filters: "Global events" holds Familista's alone, "Club events" the club's alone; the chips count the same.
+    expect(await titles('adm1', 'global')).toEqual(['Publishing global cup']);
+    expect(await titles('adm2', 'club')).toEqual(['Publishing night Lisboa SC']);
+    const counts = (await list('adm1', 'all')).counts;
+    expect([counts.all, counts.global, counts.club]).toEqual([2, 1, 1]);
+    // A targeted Familista event says so.
+    const targeted = await createPublished('owner', platformEvent({ title: 'Publishing Lisbon day', visibility: 'TARGETED', targetClubIds: [C2] }));
+    expect(targeted.audience).toBe('TARGETED');
+    expect(await titles('adm2', 'global')).toEqual(['Publishing Lisbon day', 'Publishing global cup']);
+    expect(await titles('adm1', 'global')).toEqual(['Publishing global cup']);
+
+    // Isolation: neither club can see, edit, cancel or publish the other's event, through the routes or underneath them.
+    expect((await as('adm1').get(`${EV}/${l2.id}`)).status).toBe(404);
+    expect((await as('adm2').get(`${EV}/${l1.id}`)).status).toBe(404);
+    expect((await as('adm1').patch(`${EV}/manage/${l2.id}`, { version: l2.version, title: 'Taken' })).status).toBe(404);
+    expect((await as('adm2').post(`${EV}/manage/${l1.id}/cancel`, { reason: 'Not mine' })).status).toBe(404);
+    expect((await as('adm1').post(`${EV}/manage/${gDraft.id}/cancel`, { reason: 'Not mine' })).status).toBe(403);
+    expect(await asClub(C1, (tx) => tx.famEvent.count({ where: { id: l2.id } }))).toBe(0);
+
+    // The club edits and cancels its own; the cancellation shows, the other club's event is untouched.
+    const own = (await as('adm1').get(`${EV}/${l1.id}`)).body.data.event;
+    const edited = await as('adm1').patch(`${EV}/manage/${l1.id}`, { version: own.version, title: 'Publishing night Familista FC (moved)' });
+    expect([edited.status, edited.body.data.title]).toEqual([200, 'Publishing night Familista FC (moved)']);
+    expect((await as('adm1').post(`${EV}/manage/${l1.id}/cancel`, { reason: 'Hall unavailable' })).body.data.status).toBe('CANCELLED');
+    expect((await list('player', 'all')).rows.find((r) => r.id === l1.id)).toMatchObject({ status: 'CANCELLED' });
+    expect((await as('adm2').get(`${EV}/${l2.id}`)).body.data.event.status).not.toBe('CANCELLED');
+  });
+
+  it('a saved design survives a new session and a cold cache, reaches every club, and creates no event', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { forgetDesign } = require('../src/events-center/design.service');
+    const before = await system((tx) => tx.famEvent.count());
+    const cur = (await as('owner').get(`${EV}/design`)).body.data;
+    const saved = await as('owner').put(`${EV}/control/design`, { version: cur.version, defaultLayout: 'list', styles: { TOURNAMENT: { accent: 'violet', artwork: 'trophy' } } });
+    expect([saved.status, saved.body.data.version]).toEqual([200, cur.version + 1]);
+    // Nothing was created or published by saving a look.
+    expect(await system((tx) => tx.famEvent.count())).toBe(before);
+    // A cold worker (a refresh, another instance, a login tomorrow) reads it back from the database, not from memory.
+    forgetDesign();
+    const fresh = (await as('owner').get(`${EV}/design`)).body.data;
+    expect([fresh.version, fresh.defaultLayout]).toEqual([cur.version + 1, 'list']);
+    expect(fresh.categories.find((c: Row) => c.category === 'TOURNAMENT')).toMatchObject({ accent: 'violet', artwork: 'trophy' });
+    const row = await system((tx) => tx.famEventDesign.findUnique({ where: { id: 1 } }));
+    expect(row?.version).toBe(cur.version + 1);
+    // Both clubs draw the global event in the new look.
+    for (const who of ['adm1', 'adm2']) {
+      const r = ((await as(who).get(`${EV}?tab=global&q=Publishing global`)).body.data.rows as Row[])[0];
+      expect(r).toMatchObject({ title: 'Publishing global cup', accent: 'violet', artwork: 'trophy' });
+    }
+    forgetDesign();
+  });
 });

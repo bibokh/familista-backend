@@ -2446,5 +2446,14 @@
   "Event details": "รายละเอียดกิจกรรม",
   "Clashes with": "ชนกับ",
   "Event name": "ชื่อกิจกรรม",
-  "Custom event": "กิจกรรมกำหนดเอง"
+  "Custom event": "กิจกรรมกำหนดเอง",
+  "Global events": "กิจกรรมทั่วโลก",
+  "Global event": "กิจกรรมทั่วโลก",
+  "Targeted event": "กิจกรรมเฉพาะกลุ่ม",
+  "Familista Platform": "แพลตฟอร์ม Familista",
+  "Publishes": "เผยแพร่",
+  "Your club has no events yet.": "สโมสรของคุณยังไม่มีกิจกรรม",
+  "Familista has not published an event for your club yet.": "Familista ยังไม่ได้เผยแพร่กิจกรรมสำหรับสโมสรของคุณ",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "สร้างได้ที่ กิจกรรมใหม่ กิจกรรมจะเป็นฉบับร่างที่มีเพียงผู้จัดของสโมสรเห็น จนกว่าคุณจะเผยแพร่",
+  "Events Familista publishes for every club, or for yours, appear here.": "กิจกรรมที่ Familista เผยแพร่ให้ทุกสโมสรหรือสโมสรของคุณจะแสดงที่นี่"
 }

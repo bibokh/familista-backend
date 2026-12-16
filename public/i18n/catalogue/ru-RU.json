@@ -2456,5 +2456,14 @@
   "Event details": "Подробности мероприятия",
   "Clashes with": "Пересекается с",
   "Event name": "Название мероприятия",
-  "Custom event": "Особое мероприятие"
+  "Custom event": "Особое мероприятие",
+  "Global events": "Глобальные мероприятия",
+  "Global event": "Глобальное мероприятие",
+  "Targeted event": "Адресное мероприятие",
+  "Familista Platform": "Платформа Familista",
+  "Publishes": "Публикация",
+  "Your club has no events yet.": "У вашего клуба пока нет мероприятий.",
+  "Familista has not published an event for your club yet.": "Familista пока не опубликовала мероприятий для вашего клуба.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Создайте его кнопкой «Новое мероприятие». Оно останется черновиком, видимым только организаторам клуба, пока вы его не опубликуете.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Здесь появляются мероприятия, которые Familista публикует для всех клубов или для вашего."
 }

@@ -1006,7 +1006,6 @@
   "Try again": "Erneut versuchen",
   "The answer did not carry the design.": "Die Antwort enthielt das Design nicht.",
   "Something went wrong": "Etwas ist schiefgelaufen",
-  "Saved. Every club now draws its events with this design.": "Gespeichert. Alle Vereine zeigen ihre Events jetzt mit diesem Design.",
   "Someone else changed the design meanwhile. Discard to read their version, then make your change again.": "Jemand anderes hat das Design inzwischen geändert. Verwirf deine Änderung, um die neue Version zu lesen, und nimm deine Änderung dann erneut vor.",
   "Only the platform owner can change the event design.": "Nur der Plattform-Owner kann das Event-Design ändern.",
   "The design could not be saved.": "Das Design konnte nicht gespeichert werden.",
@@ -1060,5 +1059,13 @@
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "Stile der Veranstaltungsseite des Vereins und des Event-Kits, das sie mit dem Owner teilt.",
   "Styles that belong to Design System Control's Events design section.": "Stile des Bereichs Veranstaltungsdesign in Design System Control.",
   "Grid": "Raster",
-  "Custom event": "Eigenes Event"
+  "Custom event": "Eigenes Event",
+  "A design is not an event": "Ein Design ist keine Veranstaltung",
+  "Saving a design changes how events look on every club's Events page. It does not create or publish an event, so a club with no published events still sees an empty page.": "Das Speichern eines Designs ändert, wie Events auf der Veranstaltungsseite jedes Vereins aussehen. Es erstellt oder veröffentlicht kein Event – ein Verein ohne veröffentlichte Events sieht weiterhin eine leere Seite.",
+  "Create a global or targeted event and publish it in the Global Events Control Center. Club presidents and administrators create their own club's events in the club workspace.": "Globale oder gezielte Events erstellen und veröffentlichen Sie im globalen Kontrollzentrum für Veranstaltungen. Vereinspräsidenten und Administratoren erstellen die Events ihres Vereins im Vereinsbereich.",
+  "Open Global Events Control Center": "Globales Kontrollzentrum für Veranstaltungen öffnen",
+  "Design saved as version %d. Every club's event cards use it within seconds. No event was created or published.": "Design als Version %d gespeichert. Die Event-Karten aller Vereine verwenden es innerhalb von Sekunden. Es wurde kein Event erstellt oder veröffentlicht.",
+  "Artwork templates": "Motivvorlagen",
+  "Every banner is drawn from one of these templates, in the colour chosen for its event type. Assign them by type below; an organiser may pick one for a single event.": "Jedes Banner entsteht aus einer dieser Vorlagen, in der Farbe seiner Event-Art. Weisen Sie sie unten je Art zu; ein Veranstalter kann für ein einzelnes Event eine wählen.",
+  "%d templates": "%d Vorlagen"
 }

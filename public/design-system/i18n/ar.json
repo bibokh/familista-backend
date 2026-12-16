@@ -1006,7 +1006,6 @@
   "Try again": "حاول مجددًا",
   "The answer did not carry the design.": "لم يتضمن الرد التصميم.",
   "Something went wrong": "حدث خطأ ما",
-  "Saved. Every club now draws its events with this design.": "تم الحفظ. تعرض كل الأندية فعالياتها الآن بهذا التصميم.",
   "Someone else changed the design meanwhile. Discard to read their version, then make your change again.": "غيّر شخص آخر التصميم في هذه الأثناء. تجاهل تغييراتك لقراءة نسخته، ثم أعد إجراء تغييرك.",
   "Only the platform owner can change the event design.": "يمكن لمالك المنصة وحده تغيير تصميم الفعاليات.",
   "The design could not be saved.": "تعذّر حفظ التصميم.",
@@ -1060,5 +1059,13 @@
   "Styles that belong to the club's Events page and the event kit it shares with the Owner.": "أنماط تخص صفحة الأحداث في النادي وحزمة الفعاليات التي تتشاركها مع المالك.",
   "Styles that belong to Design System Control's Events design section.": "أنماط تخص قسم تصميم الأحداث في Design System Control.",
   "Grid": "شبكة",
-  "Custom event": "فعالية مخصصة"
+  "Custom event": "فعالية مخصصة",
+  "A design is not an event": "التصميم ليس حدثًا",
+  "Saving a design changes how events look on every club's Events page. It does not create or publish an event, so a club with no published events still sees an empty page.": "حفظ التصميم يغيّر مظهر الفعاليات في صفحة الأحداث لدى كل نادٍ، لكنه لا ينشئ فعالية ولا ينشرها؛ لذلك يرى النادي الذي لا توجد لديه فعاليات منشورة صفحةً فارغة.",
+  "Create a global or targeted event and publish it in the Global Events Control Center. Club presidents and administrators create their own club's events in the club workspace.": "أنشئ فعالية عامة أو موجّهة وانشرها من مركز التحكم العالمي بالأحداث. أمّا رؤساء الأندية ومسؤولوها فينشئون فعاليات أنديتهم من مساحة عمل النادي.",
+  "Open Global Events Control Center": "فتح مركز التحكم العالمي بالأحداث",
+  "Design saved as version %d. Every club's event cards use it within seconds. No event was created or published.": "حُفظ التصميم بوصفه الإصدار %d. تستخدمه بطاقات الفعاليات في كل نادٍ خلال ثوانٍ. لم تُنشأ أي فعالية ولم تُنشر.",
+  "Artwork templates": "قوالب الرسومات",
+  "Every banner is drawn from one of these templates, in the colour chosen for its event type. Assign them by type below; an organiser may pick one for a single event.": "تُرسم كل لافتة من أحد هذه القوالب، باللون المختار لنوع فعاليتها. خصّصها لكل نوع أدناه، ويمكن للمنظِّم اختيار قالب لفعالية واحدة.",
+  "%d templates": "%d قوالب"
 }

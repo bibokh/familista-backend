@@ -169,12 +169,12 @@
   }
   function orgName(e) { return e.organiser && e.organiser.club && e.organiser.club.name ? e.organiser.club.name : '—'; }
   function rowHtml(e) {
-    var org = e.scope === 'PLATFORM' ? '<span class="evc-org evc-org--fam">Familista</span>' : '<span class="evc-org" data-user-content dir="auto">' + esc(orgName(e)) + '</span>';
+    var org = K().organiser(e);
     var pub = e.publication === 'PENDING' ? ' <span class="lg-chip lg-chip--warn">Waiting for approval</span>' : '';
     return '<tr class="evc-row" data-evc-open="' + esc(e.id) + '" tabindex="0" role="button" data-key-activate aria-label="' + esc(e.title) + '">'
       + '<td><span class="evc-ev"><span class="evc-ev-ic">' + K().emblem(e) + '</span><span class="evc-ev-t"><b data-user-content dir="auto">' + esc(e.title) + '</b><i>' + K().catName(e.category) + '</i></span></span></td>'
       + '<td>' + org + '</td>'
-      + '<td>' + K().statusChip(e.status) + pub + '</td>'
+      + '<td>' + K().statusChip(e.status) + K().publishedChip(e) + pub + '</td>'
       + '<td class="evc-dates">' + K().range(e.startsAt, e.endsAt) + '</td>'
       + '<td class="ev-num">' + num(e.registeredCount) + (e.capacity ? ' <span class="evc-of">/ ' + num(e.capacity) + '</span>' : '') + '</td>'
       + '</tr>';

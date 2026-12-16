@@ -3238,5 +3238,14 @@
   "Event details": "تفاصيل الفعالية",
   "Clashes with": "يتعارض مع",
   "Event name": "اسم الفعالية",
-  "Custom event": "فعالية مخصصة"
+  "Custom event": "فعالية مخصصة",
+  "Global events": "الفعاليات العامة",
+  "Global event": "فعالية عامة",
+  "Targeted event": "فعالية موجّهة",
+  "Familista Platform": "منصة Familista",
+  "Publishes": "تُنشر في",
+  "Your club has no events yet.": "لا توجد فعاليات لناديك بعد.",
+  "Familista has not published an event for your club yet.": "لم تنشر Familista أي فعالية لناديك بعد.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "أنشئ واحدة عبر «فعالية جديدة». تبقى مسودة لا يراها إلا منظمو النادي حتى تنشرها.",
+  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك."
 }

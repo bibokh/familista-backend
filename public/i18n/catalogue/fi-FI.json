@@ -2456,5 +2456,14 @@
   "Event details": "Tapahtuman tiedot",
   "Clashes with": "Päällekkäin",
   "Event name": "Tapahtuman nimi",
-  "Custom event": "Mukautettu tapahtuma"
+  "Custom event": "Mukautettu tapahtuma",
+  "Global events": "Maailmanlaajuiset tapahtumat",
+  "Global event": "Maailmanlaajuinen tapahtuma",
+  "Targeted event": "Kohdennettu tapahtuma",
+  "Familista Platform": "Familista-alusta",
+  "Publishes": "Julkaistaan",
+  "Your club has no events yet.": "Seurallasi ei ole vielä tapahtumia.",
+  "Familista has not published an event for your club yet.": "Familista ei ole vielä julkaissut tapahtumaa seurallesi.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Luo sellainen painikkeella Uusi tapahtuma. Se pysyy luonnoksena, jonka vain seuran järjestäjät näkevät, kunnes julkaiset sen.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Tässä näkyvät tapahtumat, jotka Familista julkaisee kaikille seuroille tai sinun seurallesi."
 }

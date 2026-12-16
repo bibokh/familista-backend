@@ -2456,5 +2456,14 @@
   "Event details": "Detalji događaja",
   "Clashes with": "Poklapa se sa",
   "Event name": "Naziv događaja",
-  "Custom event": "Prilagođeni događaj"
+  "Custom event": "Prilagođeni događaj",
+  "Global events": "Globalni događaji",
+  "Global event": "Globalni događaj",
+  "Targeted event": "Ciljani događaj",
+  "Familista Platform": "Platforma Familista",
+  "Publishes": "Objavljuje se",
+  "Your club has no events yet.": "Vaš klub još nema događaja.",
+  "Familista has not published an event for your club yet.": "Familista još nije objavila nijedan događaj za vaš klub.",
+  "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Napravite ga dugmetom Novi događaj. Ostaje nacrt, vidljiv samo organizatorima kluba, dok ga ne objavite.",
+  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš."
 }
