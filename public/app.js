@@ -874,6 +874,8 @@ async function _completeSignIn(data, err) {
 
   State.token = at;   // in-memory for WS/SSE ?token= param
   State.user  = user;
+  // Who this is, as far as the platform is concerned, belonged to the session that just ended.
+  _famPlatformAuthorityReset();
 
   // Reported here and not on the button, because only this line knows the
   // sign-in worked. The queue kept anything recorded while signed out, so a
@@ -916,6 +918,8 @@ function famMfaSetupDone() {
   api('/auth/logout', { method: 'POST' }).catch(() => {});
   State.token = null;
   State.user  = null;
+  // Who this is, as far as the platform is concerned, belonged to the session that just ended.
+  _famPlatformAuthorityReset();
   _famMfaSetupShown = false;
   try { if (window.SettingsMfa) window.SettingsMfa.unmountRequired(); } catch (_) {}
   try { famClearLoginForm(); } catch (_) {}
@@ -1428,6 +1432,8 @@ function doLogout() {
   if (typeof _tfRtReset === 'function') { try { _tfRtReset(); } catch (_) {} }
   State.token = null;
   State.user  = null;
+  // Who this is, as far as the platform is concerned, belonged to the session that just ended.
+  _famPlatformAuthorityReset();
   // Which clubs exist, and what they look like, was this user's to know. The
   // next sign-in fills the registry from that user's own context, so nobody
   // inherits a crest for a club they have no membership in.
@@ -4452,21 +4458,42 @@ let _platformAuthority = null;
  * to read the same as "no". It only ever goes false → true.
  */
 let _platformAuthorityKnown = false;
+/** Whether this session has asked already: a later ask, after a room reset the answer, may go back to the server. */
+let _platformAuthorityAsked = false;
 function _isPlatformOwner() {
   if (_platformAuthority) return _platformAuthority;
-  const base = (typeof FAM_CONFIG !== 'undefined' && FAM_CONFIG.API_BASE) ? FAM_CONFIG.API_BASE : '/api/v1';
-  let token = '';
-  try { token = (window.State && window.State.token) || localStorage.getItem('familista_token') || ''; } catch (_) {}
-  _platformAuthority = fetch(base + '/system/whoami', {
-    headers: token ? { Authorization: 'Bearer ' + token } : {},
-    credentials: 'include',
-  }).then(r => (r.ok ? r.json() : null))
-    .then(b => !!(b && b.data && b.data.isPlatformOwner))
+  const again = _platformAuthorityAsked;
+  _platformAuthorityAsked = true;
+  let ask;
+  if (typeof window.famPlatformIdentity === 'function') {
+    // SYSTEM's question (public/system/system.js): one whoami for the whole page, shared with SYSTEM, bound to this
+    // session, and read strictly — only isPlatformOwner === true is a yes.
+    ask = window.famPlatformIdentity(again).then(who => !!(who && who.isPlatformOwner === true));
+  } else {
+    const base = (typeof FAM_CONFIG !== 'undefined' && FAM_CONFIG.API_BASE) ? FAM_CONFIG.API_BASE : '/api/v1';
+    let token = '';
+    try { token = (window.State && window.State.token) || localStorage.getItem('familista_token') || ''; } catch (_) {}
+    ask = fetch(base + '/system/whoami', {
+      headers: token ? { Authorization: 'Bearer ' + token } : {},
+      credentials: 'include',
+    }).then(r => (r.ok ? r.json() : null))
+      .then(b => !!(b && b.data && b.data.isPlatformOwner === true));
+  }
+  _platformAuthority = ask
     .catch(() => false)
     .then(function (yes) { _platformOwnerKnown = yes; _ownerHomeTitle(); if (yes) { try { _langSwitchShow(); } catch (_) {} try { _ownerNavShow(); } catch (_) {} try { if (window.famOwnerHome) { window.famOwnerHome.allow(); _updateTopbarBack(_famActivePage()); } } catch (_) {} } return yes; });
   return _platformAuthority;
 }
 var _platformOwnerKnown = null;   // the last whoami answer, for a title drawn before the promise settles
+/**
+ * Sign-in and sign-out end the session the answer above was about. The next reader is asked about afresh — by app.js
+ * and by SYSTEM, which share the one question — rather than inheriting the last one's yes or no.
+ */
+function _famPlatformAuthorityReset() {
+  _platformAuthority = null; _platformOwnerKnown = null;
+  _platformAuthorityKnown = false; _platformAuthorityAsked = false;
+  try { if (window.resetFamilistaSystem) window.resetFamilistaSystem(); } catch (_) {}
+}
 function _ownerHomeTitle() {     // the landing's title once the answer is known (see the page-title code)
   var t = document.getElementById('page-title');
   if (t && t.getAttribute('data-title-page') === 'owner-home' && _platformOwnerKnown !== null) t.textContent = _platformOwnerKnown ? 'Owner Control' : 'Home';

@@ -448,7 +448,8 @@ describe('9 · the guard is unchanged, and the platform owner is unaffected', ()
     }
     // And the SYSTEM page itself still draws its own refusal for them.
     const system = read('public/system/system.js');
-    expect(system).toContain("SY.who.isPlatformOwner === false");
+    expect(system).toContain("d.isPlatformOwner === true ? 'owner' : 'denied'");
+    expect(system).toContain("state === 'denied' ? deniedHtml()");
     expect(system).toContain('sy-shell--denied');
   });
 

@@ -176,7 +176,8 @@ describe('a refused account is not shown a workspace', () => {
   it('gets its own screen, drawn instead of the shell', () => {
     // The check comes first in paint, before any rail or top bar is built.
     const paint = SYS_JS.slice(SYS_JS.indexOf('function paint(host)'), SYS_JS.indexOf('function go(host, module)'));
-    const denyAt = paint.indexOf("SY.who.isPlatformOwner === false");
+    // Only a confirmed Owner gets past it: refused, signed out, unreachable, unreadable and unanswered all stop here.
+    const denyAt = paint.indexOf("if (SY.auth !== 'owner')");
     const railAt = paint.indexOf('railHtml()');
     expect(denyAt).toBeGreaterThan(-1);
     expect(denyAt).toBeLessThan(railAt);
@@ -191,12 +192,20 @@ describe('a refused account is not shown a workspace', () => {
   });
 
   it('asks the server for nothing else once it has been refused', () => {
-    const load = SYS_JS.slice(SYS_JS.indexOf('function load(module)'), SYS_JS.indexOf('function paint(host)'));
-    // Whoami is settled first and short-circuits: a refused account issues no
-    // overview, capabilities or signals request at all.
-    expect(load).toMatch(/if \(!SY\.who\) \{[\s\S]{0,400}\/system\/whoami/);
-    expect(load).toMatch(/if \(SY\.who && SY\.who\.isPlatformOwner === false\) return;/);
-    expect(load.indexOf('/system/whoami')).toBeLessThan(load.indexOf('/system/capabilities'));
+    const who = SYS_JS.slice(SYS_JS.indexOf('function whoami()'), SYS_JS.indexOf('function load(module)'));
+    const load = SYS_JS.slice(SYS_JS.indexOf('function load(module)'), SYS_JS.indexOf('function loadModule(module)'));
+    // Whoami is settled first, once, and only an explicit boolean true goes on: a refused account issues no
+    // overview, capabilities or signals request at all, and a failed answer is final for the load rather than a
+    // reason to call load() again (the loop that sent whoami in a tight circle from an anonymous page).
+    expect(who).toContain("api('/system/whoami')");
+    expect(who).toContain("typeof d.isPlatformOwner !== 'boolean'");
+    expect(who).toContain("d.isPlatformOwner === true ? 'owner' : 'denied'");
+    expect(who).toMatch(/status === 401 \? 'signed-out' : status === 403 \? 'refused'/);
+    expect(who).toContain('if (SY.auth !== \'unknown\') return SY.whoPending');
+    expect(load).toContain("SY.auth === 'owner' ? loadModule(module)");
+    expect(load).not.toMatch(/return load\(module\)/);
+    expect(SYS_JS.indexOf("api('/system/whoami')")).toBeLessThan(SYS_JS.indexOf("read('/system/capabilities'"));
+    // The behaviour itself, run against a scripted server, is tests/system-auth-session.unit.test.ts.
   });
 
   it('shows what the server resolved, so the refusal can be diagnosed', () => {

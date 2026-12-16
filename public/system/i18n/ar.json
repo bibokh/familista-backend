@@ -1172,5 +1172,15 @@
   "Global event": "فعالية عامة",
   "Targeted event": "فعالية موجّهة",
   "Familista Platform": "منصة Familista",
-  "Publishes": "تُنشر في"
+  "Publishes": "تُنشر في",
+  "Confirming access": "جارٍ التحقق من صلاحية الوصول",
+  "SYSTEM is checking this account's platform authority.": "يتحقق SYSTEM من صلاحية هذا الحساب على المنصة.",
+  "Your session has ended": "انتهت جلستك",
+  "Sign in again to open SYSTEM.": "سجّل الدخول مرة أخرى لفتح SYSTEM.",
+  "The server refused this session, so nothing was opened.": "رفض الخادم هذه الجلسة، لذلك لم يُفتح شيء.",
+  "SYSTEM could not reach the server": "تعذّر على SYSTEM الوصول إلى الخادم",
+  "Check the connection, then try again. Nothing was opened.": "تحقّق من الاتصال ثم حاول مرة أخرى. لم يُفتح شيء.",
+  "SYSTEM could not confirm this account's authority": "تعذّر على SYSTEM تأكيد صلاحية هذا الحساب",
+  "The server did not answer as expected, so nothing was opened. Try again in a moment.": "لم يُجب الخادم كما هو متوقع، لذلك لم يُفتح شيء. حاول مرة أخرى بعد قليل.",
+  "The server's answer was incomplete, so nothing was opened. Try again in a moment.": "كانت إجابة الخادم ناقصة، لذلك لم يُفتح شيء. حاول مرة أخرى بعد قليل."
 }

@@ -706,6 +706,21 @@ button.sy-kpi:hover .sy-kpi-go { opacity: 1; }
 .sy-diag-row > b.is-no { color: #fca5a5; }
 .sy-denied-card .sy-btn { margin-block-start: 6px; }
 
+/* The same card for every answer that is neither yes nor no: confirming, signed out, unreachable, unreadable.
+   Neutral rather than red — none of these is a refusal — and the same size as the refusal it may become, so the
+   answer arriving moves nothing. */
+.sy-gate-ic { background: rgba(148, 163, 184, .14); color: var(--sy-tx-2); }
+.sy-gate--refused .sy-gate-ic { background: rgba(248, 113, 113, .14); color: #fecaca; }
+.sy-gate-say { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.sy-gate-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-block-start: 6px; }
+.sy-gate-acts .sy-btn { margin-block-start: 0; }
+/* Confirming access usually takes a fraction of a second: the card waits before it appears, so an answer that comes
+   quickly goes straight to the screen it decides, with nothing flashed in between. Opacity only. */
+.sy-gate--checking { animation: sy-fade .2s ease .35s both; }
+@media (prefers-reduced-motion: reduce) {
+  .sy-gate--checking { animation: none; }
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    Analytics
    ───────────────────────────────────────────────────────────────────────────── */
