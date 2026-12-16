@@ -507,9 +507,12 @@ recording it here. PR #204 expands no AI permission and does not start Design St
 | E2 | AI Tactical Brain: scoring `AI_TACTICAL_CHALLENGE` entries | **blocked** | challenge format; evaluation algorithm approval |
 | E3 | Operations Research: tournament slots, facilities, resources | **blocked** | cross-club hand-off approval; facility and resource models |
 | E4 | Agents Operations Room: an agent that reads or drafts events | **blocked** | Owner decision on agent permissions |
-| E5 | Event Artwork Library: Owner-managed uploads, cinematic banners, realistic imagery, reusable templates | **accepted, not started** | licensing and image-rights decision (Owner, legal); asset pipeline type safety; storage migration under RLS |
+| E5 | Event Artwork Library: Owner-managed uploads, cinematic banners, realistic imagery, reusable templates | **accepted, postponed** (2026-12-16: FLEAO first) | licensing and image-rights decision (Owner, legal); asset pipeline type safety; storage migration under RLS |
 
 E5 was accepted on 2026-12-15, after PR #205 shipped the ten vector artwork templates; it is not part of that PR.
+On 2026-12-16 the Platform Owner made the Familista Loop Engineering & Agent Orchestration Engine (FLEAO,
+`docs/fleao/`) the highest-priority project. E5 stays accepted, and its plan below is unchanged, but it is postponed
+until FLEAO allows it.
 Each is a separate PR with its own Owner approval.
 Every one of them must leave CI green, including the PostgreSQL, authorization and browser-security suites.
 
