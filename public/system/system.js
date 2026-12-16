@@ -29,6 +29,16 @@
     cap3dPick: null,
     loading: false,
     who: null,
+    /** What the server said about this reader: see `whoami()` below. One answer per session, never a loop. */
+    auth: 'unknown',
+    /** Whose session `auth` describes: State.user's id, or 'anon' before the page knows (sessionKey()). */
+    authKey: null,
+    /** The one identity request in flight, shared by every caller that needs the answer. */
+    whoPending: null,
+    /** Bumped when the session SYSTEM knew ends: any answer that arrives for an older generation is dropped. */
+    gen: 0,
+    /** The protected reads in flight, by path: a second caller waits on the first request instead of sending another. */
+    reading: {},
     overview: null,
     signals: null,
     capabilities: null,
@@ -216,10 +226,19 @@
         token ? { Authorization: 'Bearer ' + token } : {},
       ),
       credentials: 'include',
-    }, opts || {})).then(function (r) {
+    }, opts || {})).catch(function (e) {
+      // The request never reached the server: said as such, not as a refusal or an unreadable answer.
+      try { e.network = true; } catch (_) { /* a frozen error still rejects */ }
+      throw e;
+    }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (body) {
-        if (!r.ok) throw new Error((body && (body.message || body.error)) || ('HTTP ' + r.status));
-        return body.data != null ? body.data : body;
+        if (!r.ok) {
+          // The status travels with the error: 401 and 403 end a load, and nothing retries them on its own.
+          var err = new Error((body && (body.message || body.error)) || ('HTTP ' + r.status));
+          err.status = r.status;
+          throw err;
+        }
+        return body && body.data != null ? body.data : body;
       });
     });
   }
@@ -1575,52 +1594,125 @@
     } catch (_) { /* the room is optional; SYSTEM still works without it */ }
   }
 
+  // ── who is asking ─────────────────────────────────────────────────────────
+  // SYSTEM asks the server who the reader is once per session, and nothing else
+  // is requested until the answer is an explicit yes. `SY.auth` is one of:
+  //   unknown    — not asked yet in this session
+  //   checking   — asked; one request, shared by every caller that is waiting
+  //   owner      — isPlatformOwner === true: the shell, and the reads behind it
+  //   denied     — isPlatformOwner === false
+  //   refused    — the server refused the question itself (403)
+  //   signed-out — the server does not know this session (401)
+  //   offline    — the request never reached the server
+  //   failed     — the server answered with an error
+  //   invalid    — the server answered without a boolean isPlatformOwner
+  // Every answer but `checking` holds for the session: nothing asks again until
+  // the reader presses Try again, signs out, or somebody else signs in. A failed
+  // answer used to send load() round again, which from an anonymous page meant
+  // thousands of whoami requests a minute (tools/components/system-auth-proof.cjs, P38).
+  // The server refuses every SYSTEM read regardless; this is what keeps the page
+  // from asking for them.
+  var SESSION_DATA = ['overview', 'signals', 'capabilities', 'intelligence', 'innovation', 'clubs', 'clubSetup',
+    'platformAnalytics', 'productAnalytics', 'people', 'security', 'audit', 'approvals'];
+  function sessionKey() {
+    try { var u = window.State && window.State.user; return u && u.id ? 'u:' + u.id : 'anon'; } catch (_) { return 'anon'; }
+  }
+  /** Forget the session: its answer, its question in flight, and everything it was allowed to read. */
+  function resetSession() {
+    SY.gen++;
+    SY.who = null; SY.auth = 'unknown'; SY.whoPending = null; SY.error = null; SY.reading = {};
+    SESSION_DATA.forEach(function (k) { SY[k] = null; });
+    SY.drawer = null; SY.created = null; SY.cap3dPick = null;
+  }
+  /** Bind what SYSTEM knows to the person the page is signed in as, and forget it when that changes. */
+  function settleSession() {
+    var key = sessionKey();
+    if (SY.authKey === key) return;
+    // Asked before the page learnt whose cookie it was (a deep link opens SYSTEM before the session is
+    // restored): the same session, so its answer stands. A failure does not: the sign-in asks afresh.
+    if (SY.authKey === 'anon' && (SY.auth === 'checking' || SY.auth === 'owner' || SY.auth === 'denied')) { SY.authKey = key; return; }
+    resetSession();
+    SY.authKey = key;
+  }
+  function whoami() {
+    if (SY.auth !== 'unknown') return SY.whoPending || Promise.resolve();
+    var gen = SY.gen;
+    SY.auth = 'checking';
+    SY.whoPending = api('/system/whoami').then(function (d) {
+      if (gen !== SY.gen) return;
+      // A yes or a no, stated as a boolean. Anything else is not an answer, and is not taken as one.
+      if (!d || typeof d !== 'object' || typeof d.isPlatformOwner !== 'boolean') { SY.auth = 'invalid'; return; }
+      SY.who = d;
+      SY.auth = d.isPlatformOwner === true ? 'owner' : 'denied';
+    }, function (e) {
+      if (gen !== SY.gen) return;
+      var status = e && e.status;
+      SY.auth = status === 401 ? 'signed-out' : status === 403 ? 'refused' : typeof status === 'number' ? 'failed'
+        : e && e.network ? 'offline' : 'invalid';
+    }).then(function () { if (gen === SY.gen) SY.whoPending = null; });
+    return SY.whoPending;
+  }
+
   // ── data ──────────────────────────────────────────────────────────────────
   function load(module) {
     // Whoami decides WHICH screen is drawn, so it is settled before anything
-    // else is requested. A refused account then asks the server for nothing
-    // else at all — not the overview, not the capabilities, not the signals.
-    if (!SY.who) {
-      return api('/system/whoami')
-        .then(function (d) { SY.who = d; })
-        .catch(function (e) {
-          SY.error = (e && e.message) || 'SYSTEM could not confirm this account\'s authority.';
-        })
-        .then(function () {
-          if (SY.who && SY.who.isPlatformOwner === false) return;
-          return load(module);
-        });
+    // else is requested. Only an explicit isPlatformOwner === true goes on: a
+    // refused, signed-out, unreachable or unreadable answer asks the server for
+    // nothing else at all — not the overview, not the capabilities, not the signals.
+    settleSession();
+    if (SY.auth === 'unknown' || SY.auth === 'checking') {
+      return whoami().then(function () { return SY.auth === 'owner' ? loadModule(module) : undefined; });
     }
+    return SY.auth === 'owner' ? loadModule(module) : Promise.resolve();
+  }
 
+  function loadModule(module) {
+    var gen = SY.gen;
     var jobs = [];
-    if (!SY.capabilities) jobs.push(api('/system/capabilities').then(function (d) { SY.capabilities = d; }));
+    // One request per path at a time: callers that arrive while it is in flight (several renders waiting on the same
+    // whoami, a deep link repaired during startup) wait on it. A read that lands after the session ended belongs to
+    // nobody on screen, and is dropped.
+    function read(path, keep) {
+      var pending = SY.reading[path];
+      if (!pending) {
+        var reading = SY.reading;
+        pending = reading[path] = api(path);
+        var done = function () { if (reading[path] === pending) delete reading[path]; };
+        pending.then(done, done);
+      }
+      jobs.push(pending.then(function (d) { if (gen === SY.gen) keep(d); }));
+    }
+    if (!SY.capabilities) read('/system/capabilities', function (d) { SY.capabilities = d; });
     if (module === 'overview' && !SY.overview) {
-      jobs.push(api('/system/overview').then(function (d) { SY.overview = d; }));
+      read('/system/overview', function (d) { SY.overview = d; });
     }
     // The top bar states whether the platform is healthy, on every screen, so
     // the signals behind that claim are read on every screen. One request per
     // session — they are cached on SY exactly like everything else here.
-    if (!SY.signals) jobs.push(api('/system/signals').then(function (d) { SY.signals = d.signals; }));
+    if (!SY.signals) read('/system/signals', function (d) { SY.signals = d.signals; });
     var aq = '?environment=' + encodeURIComponent(SY.analyticsEnv) + '&days=' + encodeURIComponent(SY.analyticsDays);
     if (module === 'platform-analytics' && !SY.platformAnalytics) {
-      jobs.push(api('/system/analytics/platform' + aq).then(function (d) { SY.platformAnalytics = d; }));
+      read('/system/analytics/platform' + aq, function (d) { SY.platformAnalytics = d; });
     }
     if (module === 'product-analytics' && !SY.productAnalytics) {
-      jobs.push(api('/system/analytics/product' + aq).then(function (d) { SY.productAnalytics = d; }));
+      read('/system/analytics/product' + aq, function (d) { SY.productAnalytics = d; });
     }
-    if (module === 'clubs' && !SY.clubs) jobs.push(api('/system/clubs').then(function (d) { SY.clubs = d.clubs; }));
+    if (module === 'clubs' && !SY.clubs) read('/system/clubs', function (d) { SY.clubs = d.clubs; });
     if ((module === 'agents' || module === 'intelligence' || module === 'models') && !SY.intelligence) {
-      jobs.push(api('/system/intelligence').then(function (d) { SY.intelligence = d; }));
+      read('/system/intelligence', function (d) { SY.intelligence = d; });
     }
     if ((module === 'flags' || module === 'experiments' || module === 'lab') && !SY.innovation) {
-      jobs.push(api('/system/innovation').then(function (d) { SY.innovation = d; }));
+      read('/system/innovation', function (d) { SY.innovation = d; });
     }
-    if (module === 'approvals' && !SY.approvals) jobs.push(api('/system/approvals').then(function (d) { SY.approvals = d; }));
-    if (module === 'security' && !SY.security) jobs.push(api('/system/security').then(function (d) { SY.security = d; }));
-    if (module === 'audit' && !SY.audit) jobs.push(api('/system/audit').then(function (d) { SY.audit = d; }));
+    if (module === 'approvals' && !SY.approvals) read('/system/approvals', function (d) { SY.approvals = d; });
+    if (module === 'security' && !SY.security) read('/system/security', function (d) { SY.security = d; });
+    if (module === 'audit' && !SY.audit) read('/system/audit', function (d) { SY.audit = d; });
 
     if (!jobs.length) return Promise.resolve();
     return Promise.all(jobs).catch(function (e) {
+      if (gen !== SY.gen) return;
+      // The session ended while SYSTEM was open: say so, and ask for nothing more.
+      if (e && e.status === 401) { SY.auth = 'signed-out'; return; }
       SY.error = (e && e.message) || 'This area is refused to accounts that do not own the platform.';
     });
   }
@@ -1657,8 +1749,50 @@
       + row('Platform assignment', String(d.platformAdminRow || 'NONE'), d.platformAdminRow === 'ACTIVE')
       + '</div>'
       + (d.remedy ? '<p class="sy-denied-fix">' + esc(d.remedy) + '</p>' : '')
-      + '<button class="sy-btn" type="button" data-sy-home>← Back to Home</button>'
+      + '<button class="sy-btn" type="button" data-sy-home>' + backArrow() + 'Back to Home</button>'
       + '</div></div>';
+  }
+
+  /** A back control's arrow, written once and mirrored by the stylesheet right to left (CLAUDE.md). */
+  function backArrow() {
+    return typeof window.famDirArrow === 'function' ? window.famDirArrow() + ' ' : '<span class="fam-dir-ic" aria-hidden="true">←</span> ';
+  }
+
+  /**
+   * Every answer that is not "this is the Owner" and not "this account is not",
+   * drawn as its own card in the refusal's place: what happened, that nothing
+   * was opened, and — where asking again could help — one button that asks
+   * again, once. No rail, no modules, no top bar, exactly as for a refusal.
+   */
+  var GATE = {
+    checking: ['◌', 'Confirming access', 'SYSTEM is checking this account\'s platform authority.', false],
+    'signed-out': ['⏻', 'Your session has ended', 'Sign in again to open SYSTEM.', true],
+    refused: ['⛨', 'SYSTEM is the platform owner\'s', 'The server refused this session, so nothing was opened.', true],
+    offline: ['⇋', 'SYSTEM could not reach the server', 'Check the connection, then try again. Nothing was opened.', true],
+    failed: ['!', 'SYSTEM could not confirm this account\'s authority', 'The server did not answer as expected, so nothing was opened. Try again in a moment.', true],
+    invalid: ['!', 'SYSTEM could not confirm this account\'s authority', 'The server\'s answer was incomplete, so nothing was opened. Try again in a moment.', true],
+  };
+  function gateHtml(state) {
+    var g = GATE[state] || GATE.checking;
+    return '<div class="sy-denied">'
+      + '<div class="sy-denied-card sy-gate sy-gate--' + esc(state) + '">'
+      + '<div class="sy-denied-ic sy-gate-ic" aria-hidden="true">' + g[0] + '</div>'
+      + '<div class="sy-gate-say" role="status"' + (state === 'checking' ? ' aria-busy="true"' : '') + '>'
+      + '<h1>' + esc(g[1]) + '</h1><p>' + esc(g[2]) + '</p></div>'
+      + (g[3]
+        ? '<div class="sy-gate-acts">'
+          + '<button class="sy-btn" type="button" data-sy-retry>Try again</button>'
+          + '<button class="sy-btn sy-btn--ghost" type="button" data-sy-home>' + backArrow() + 'Back to Home</button></div>'
+        : '')
+      + '</div></div>';
+  }
+
+  /** The rooms SYSTEM hosts hold streams and timers of their own; a screen without the shell holds none. */
+  function releaseRooms() {
+    try { if (typeof window.dpUnmount === 'function') window.dpUnmount(); } catch (_) { /* optional room */ }
+    try { if (typeof window.pcUnmount === 'function') window.pcUnmount(); } catch (_) { /* optional room */ }
+    try { if (typeof window.evcUnmount === 'function') window.evcUnmount(); } catch (_) { /* optional room */ }
+    cap3dDispose();
   }
 
   function drawerHtml() {
@@ -1668,19 +1802,22 @@
   }
 
   function paint(host) {
-    // Refused accounts never see the shell. Drawn before anything else so that
-    // no rail, no module list and no search box is ever built for somebody who
-    // cannot use one.
-    if (SY.who && SY.who.isPlatformOwner === false) {
-      host.innerHTML = '<div class="sy-shell sy-shell--denied" dir="' + SY_DIR + '" lang="' + SY_LANG + '">'
-        + deniedHtml() + '</div>';
+    // Only a confirmed Owner sees the shell. Everybody else — refused, signed
+    // out, unreachable, unreadable, or not answered yet — gets one card, drawn
+    // before anything else so that no rail, no module list and no search box is
+    // ever built for somebody who cannot use one.
+    if (SY.auth !== 'owner') {
+      var state = SY.auth === 'unknown' ? 'checking' : SY.auth;
+      releaseRooms();
+      host.innerHTML = '<div class="sy-shell sy-shell--denied" data-sy-auth="' + esc(state) + '" dir="' + SY_DIR + '" lang="' + SY_LANG + '">'
+        + (state === 'denied' ? deniedHtml() : gateHtml(state)) + '</div>';
       try { syTranslate(host); } catch (_) {}
       try { document.documentElement.setAttribute('data-sy-dir', SY_DIR); } catch (_) {}
       return;
     }
     var keep3d = host.querySelector('.sy-3d-host');
     if (keep3d && keep3d.parentNode) keep3d.parentNode.removeChild(keep3d);
-    host.innerHTML = '<div class="sy-shell" dir="' + SY_DIR + '" lang="' + SY_LANG + '">' + railHtml()
+    host.innerHTML = '<div class="sy-shell" data-sy-auth="owner" dir="' + SY_DIR + '" lang="' + SY_LANG + '">' + railHtml()
       + '<div class="sy-main">' + topHtml()
       + '<div class="sy-body' + (SY.module === 'data-pulse' ? ' sy-body--flow' : SY.module === 'people' ? ' sy-body--pc' : SY.module === 'events-control' ? ' sy-body--evc' : '')
       + '" id="sy-body">' + contentHtml() + '</div></div>'
@@ -1703,8 +1840,23 @@
   function go(host, module) {
     SY.module = module;
     SY.error = null;
+    settleSession();
     paint(host);
     load(module).then(function () { paint(host); });
+  }
+
+  function retryIdentity(host) {
+    if (SY.auth === 'checking') return;   // one question at a time
+    var key = SY.authKey;
+    resetSession();
+    SY.authKey = key;
+    paint(host);
+    load(SY.module).then(function () {
+      paint(host);
+      // Focus lands where the answer left the reader: on Try again, or in the shell that opened.
+      var f = host.querySelector('[data-sy-retry]') || host.querySelector('.sy-nav-item.is-on');
+      if (f) { try { f.focus(); } catch (_) {} }
+    });
   }
 
   // ── actions ───────────────────────────────────────────────────────────────
@@ -1922,6 +2074,10 @@
         return;
       }
 
+      // Asks the server once more, once: the only way an answer other than yes or no is asked again.
+      var retry = ev.target.closest('[data-sy-retry]');
+      if (retry) { ev.preventDefault(); retryIdentity(host); return; }
+
       var home = ev.target.closest('[data-sy-home]');
       if (home) { ev.preventDefault(); try { navTo('owner-home'); } catch (_) {} return; }
 
@@ -2040,6 +2196,7 @@
     // The language is settled before the first paint, so a German or Arabic
     // owner never sees a flash of English.
     setSystemLocale(storedSystemLocale()).then(function () {
+      settleSession();
       paint(host);
       return load(SY.module);
     }).then(function () { paint(host); });
@@ -2047,6 +2204,32 @@
 
   /** Torn down when the reader leaves SYSTEM, so no 3D stage outlives the page. */
   window.teardownFamilistaSystem = function () { cap3dDispose(); };
+
+  /**
+   * The page's one question about platform authority. app.js asks it for the club shell's owner controls
+   * (_isPlatformOwner), so a signed-in page sends one whoami, not one per consumer, and every consumer reads the
+   * answer as SYSTEM does: the identity when the server said isPlatformOwner as a boolean, otherwise null.
+   * `again` asks once more after a failure (unreachable, error, unreadable) — never after a yes, a no or a 401.
+   */
+  window.famPlatformIdentity = function (again) {
+    settleSession();
+    if (again && (SY.auth === 'offline' || SY.auth === 'failed' || SY.auth === 'invalid')) SY.auth = 'unknown';
+    return whoami().then(function () { return SY.auth === 'owner' || SY.auth === 'denied' ? SY.who : null; });
+  };
+
+  /**
+   * Sign-in and sign-out (app.js) end the session SYSTEM knew. Its answer, the
+   * question in flight and everything it read go with it, and so does the
+   * markup it drew: the next person in this tab is asked about afresh and is
+   * shown nothing the last one was.
+   */
+  window.resetFamilistaSystem = function () {
+    resetSession();
+    SY.authKey = null;
+    releaseRooms();
+    var host = document.getElementById('sy-root');
+    if (host) host.innerHTML = '';
+  };
 
   // One catalogue, two mount points.
   try { window.sySyncTranslate = syTranslate; } catch (_) {}

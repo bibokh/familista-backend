@@ -1172,5 +1172,15 @@
   "Global event": "Evento global",
   "Targeted event": "Evento dirigido",
   "Familista Platform": "Plataforma Familista",
-  "Publishes": "Se publica"
+  "Publishes": "Se publica",
+  "Confirming access": "Confirmando el acceso",
+  "SYSTEM is checking this account's platform authority.": "SYSTEM está comprobando la autoridad de esta cuenta en la plataforma.",
+  "Your session has ended": "Tu sesión ha finalizado",
+  "Sign in again to open SYSTEM.": "Vuelve a iniciar sesión para abrir SYSTEM.",
+  "The server refused this session, so nothing was opened.": "El servidor rechazó esta sesión, así que no se abrió nada.",
+  "SYSTEM could not reach the server": "SYSTEM no pudo conectar con el servidor",
+  "Check the connection, then try again. Nothing was opened.": "Comprueba la conexión y vuelve a intentarlo. No se abrió nada.",
+  "SYSTEM could not confirm this account's authority": "SYSTEM no pudo confirmar la autoridad de esta cuenta",
+  "The server did not answer as expected, so nothing was opened. Try again in a moment.": "El servidor no respondió como se esperaba, así que no se abrió nada. Vuelve a intentarlo en un momento.",
+  "The server's answer was incomplete, so nothing was opened. Try again in a moment.": "La respuesta del servidor estaba incompleta, así que no se abrió nada. Vuelve a intentarlo en un momento."
 }

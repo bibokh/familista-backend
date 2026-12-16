@@ -2422,7 +2422,7 @@ describe('the cockpit', () => {
     expect(body).toMatch(/Attention required/);
     expect(body).toMatch(/sig\.severity === 'WARNING' \|\| sig\.severity === 'ATTENTION'/);
     // Which means the signals are read on every screen, not only the Overview.
-    expect(src).toMatch(/if \(!SY\.signals\) jobs\.push\(api\('\/system\/signals'\)/);
+    expect(src).toMatch(/if \(!SY\.signals\) read\('\/system\/signals'/);
   });
 
   it('the controls are real: every one performs something or says why it cannot', () => {

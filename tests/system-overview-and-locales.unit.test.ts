@@ -369,7 +369,9 @@ describe('SYSTEM speaks the official languages, and only those', () => {
     // Real Arabic script, not a transliteration.
     expect(ar['Total Clubs']).toMatch(/[؀-ۿ]/);
     expect(ar['Quick Actions']).toMatch(/[؀-ۿ]/);
-    expect(SYS_JS).toContain("'<div class=\"sy-shell\" dir=\"' + SY_DIR + '\" lang=\"' + SY_LANG + '\">'");
+    expect(SYS_JS).toContain("'<div class=\"sy-shell\" data-sy-auth=\"owner\" dir=\"' + SY_DIR + '\" lang=\"' + SY_LANG + '\">'");
+    // And every screen that is not the shell — the refusal, signed out, unreachable — carries the same direction.
+    expect(SYS_JS).toContain("'<div class=\"sy-shell sy-shell--denied\" data-sy-auth=\"' + esc(state) + '\" dir=\"' + SY_DIR + '\" lang=\"' + SY_LANG + '\">'");
     expect(SYS_CSS).toContain('.sy-shell[dir="rtl"] { direction: rtl; }');
     // Logical properties are what make the rest of the sheet work in both
     // directions; a physical `left`/`right` in a layout rule would not.
