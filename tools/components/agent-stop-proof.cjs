@@ -23,8 +23,7 @@ const path = require('path');
 
 module.exports = async function p39(H) {
   const { open, check, fail, OUT, ROOT, db, BASE, TOKENS } = H;
-  const stopMod = require(path.join(ROOT, 'dist/platform/intelligence/emergency-stop'));
-  await stopMod.startEmergencyStop();
+  // The harness starts the authoritative stop at setup, as server.ts does in every process.
   const call = (who, method, url, body) => fetch(BASE + '/api/v1' + url, { method, headers: { Authorization: 'Bearer ' + TOKENS[who], 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     .then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
   const axeSrc = fs.readFileSync(process.env.AXE_CORE || path.join(ROOT, 'tools/components/node_modules/axe-core/axe.min.js'), 'utf8');
@@ -221,5 +220,4 @@ module.exports = async function p39(H) {
   // Leave nothing engaged for whatever runs next in this process.
   const cleared = await call('owner', 'POST', '/system/agents/stop', { action: 'RELEASE', scope: 'global', reason: 'P39 finished' });
   if (cleared.status !== 200) fail('P39 the proof could not release its own stop', { status: cleared.status, body: cleared.body });
-  stopMod.stopEmergencyStopSync();
 };
