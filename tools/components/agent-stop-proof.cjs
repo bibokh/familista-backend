@@ -63,8 +63,16 @@ module.exports = async function p39(H) {
     await t.page.waitForSelector('[data-sy-go="agents"]', { timeout: 30000 });
     await t.page.evaluate(() => { const b = document.querySelector('[data-sy-go="agents"]'); if (b) b.click(); });
     await t.page.waitForSelector('.sy-stop-table tbody tr', { timeout: 30000 });
+    // A deep link to SYSTEM makes the app shell load the club's data, draw every page again, navigate back to this
+    // one and only then greet the Owner (app.js boot): the greeting is the boot's last step. Wait for it, for its
+    // toasts to go and for the panel to be back, so every check and screenshot reads the page a person sees, not the
+    // moment between two drawings.
+    await t.page.waitForSelector('#toast-container .toast-success [data-user-content]', { state: 'attached', timeout: 30000 }).catch(() => undefined);
     await settle(t.page);
-    await t.page.evaluate(() => { const p = document.querySelector('.sy-stop'); if (p) p.scrollIntoView({ block: 'start' }); });
+    await t.page.waitForSelector('.sy-stop-table tbody tr', { state: 'visible', timeout: 30000 });
+    await settle(t.page);
+    // Clear of the fixed top bar, so the panel's own heading is in the shot (scroll-margin changes no layout).
+    await t.page.evaluate(() => { const p = document.querySelector('.sy-stop'); if (p) { p.style.scrollMarginTop = '128px'; p.scrollIntoView({ block: 'start' }); } });
     await t.page.waitForTimeout(200);
     return t;
   }
@@ -108,6 +116,7 @@ module.exports = async function p39(H) {
       const c = await csp(page);
       check(`P39 ${name}: no CSP violation from SYSTEM`, c.length === 0, c);
       check(`P39 ${name}: no page error`, log.errors.filter((e) => /pageerror/.test(e)).length === 0, log.errors.slice(0, 3));
+      await page.waitForSelector('.sy-stop-table tbody tr', { state: 'visible', timeout: 15000 });
       await shot(page, name);
     } finally { await ctx.close(); }
   }
