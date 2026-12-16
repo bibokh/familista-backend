@@ -88,7 +88,7 @@ describe('CI runs the Design Studio proof inside the required browser-proof job'
   const step = (name: string) => { const i = code.indexOf('- name: ' + name); expect(i).toBeGreaterThan(0); const j = code.indexOf('\n      - name: ', i + 1); return code.slice(i, j < 0 ? undefined : j); };
 
   it('on a real PostgreSQL 16, in the isolation shard, with timing report-only set on that one step and nowhere else', () => {
-    expect(code).toMatch(/\n {4}services:\n {6}postgres:\n {8}image: postgres:16-alpine\n/);
+    expect(code).toMatch(/\n {4}services:\n {6}postgres:\n {8}image: public\.ecr\.aws\/docker\/library\/postgres:16-alpine@sha256:[0-9a-f]{64}\n/);
     const run = step('Design Studio browser proof');
     expect(run).toContain("if: matrix.shard == 'isolation'");
     expect(run).toContain('PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres');
