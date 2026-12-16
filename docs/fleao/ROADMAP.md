@@ -1,0 +1,227 @@
+# FLEAO · 3 · Implementation roadmap and acceptance criteria
+
+Each milestone is its own pull request, opened from a branch restarted from `main`, and needs the Owner's approval
+before it merges or deploys. A milestone starts only after the previous one is merged, unless the Owner says
+otherwise.
+
+The Owner approved the architecture in principle on 2026-12-16 and took decisions D1 to D6
+(ARCHITECTURE §15). L2 starts only after L1 is deployed and verified.
+
+Every milestone must leave all four required CI checks green, including the PostgreSQL, authorization and
+browser-security suites. None of them weakens a test.
+
+## Order and classification
+
+| Milestone | What | Class | Size | Needs |
+|---|---|---|---|---|
+| L0 | Audit, architecture, roadmap (this PR) | Immediate | S | — |
+| L1 | Durable, scoped, fail-closed emergency stop; the four protected platform actions | Immediate | M | — |
+| L2 | Loop Registry and contract; LAB loop runs with budgets and termination; platform-scope approvals and audit | MVP | L | D2 |
+| L3 | Token and cost ledger: loop and run budgets, EUR estimates, Owner budget control | MVP | M | D2, D4 |
+| L4 | Prompt registry, context packs, evaluation harness, CI evaluation ratchet | MVP | M | — |
+| L5 | First engineering loop: CI failure triage → draft fix PR (LAB first) | MVP | M | D1 |
+| L6 | Read-only GitHub and Render delivery view in SYSTEM (`integrations` → LIVE) | Phase 2 | M | D3 |
+| L7 | First business loops, each a separate PR, in the D5 order: research and innovation, product development, engineering, cost optimisation, business intelligence | Phase 2 | M each | D5 (decided) |
+| L8 | Production promotion of the orchestrator for club multi-agent loops | Phase 3 | L | LAB evidence; Owner decision |
+| — | Hardware, operations research and memory-graph loops; Temporal if scale requires it | Long-term | — | — |
+
+E5 (Event Artwork Library) stays recorded in `docs/experience-upgrade/ROADMAP.md` and is postponed behind FLEAO.
+
+---
+
+## L0 · Audit, architecture, roadmap (this PR)
+
+Documentation only: no code, schema, permission or security-policy change.
+
+**Acceptance criteria:**
+- The three documents cite the files they rely on.
+- The Owner has reviewed them and approved the merge.
+
+## L1 · The emergency stop and the protected actions
+
+**Scope:**
+- **The stop.** Event-sourced in `PlatformAuditLog`, broadcast through `src/infra/channel-bridge.ts`, and
+  re-read every ≤ 5 s by every process.
+  - Two strengths: "stop actions" (today's meaning) and "halt".
+  - Scopes: global, per loop, per agent.
+  - Fail-closed for `WRITE` and for new runs.
+  - Release by the Owner only, with a reason.
+- **The protected actions.** `mergePullRequest`, `deployRelease`, `authorizeSpend` and `changeAgentPermissions`
+  are added as `PROTECTED` tools.
+- **Route compatibility.** `POST /api/v1/system/agents/kill-switch` keeps its contract.
+
+**Acceptance criteria:**
+1. **Reproduce F-1 before the fix.** A test with several processes (the cluster test harness) engages the stop
+   on one process and shows that the worker process still claims a job. The test fails on `main` and passes after
+   the fix.
+2. **Propagation.** Every process refuses `WRITE` within 1 s of the stop being engaged with Redis, and within
+   ≤ 6 s with Redis unavailable.
+3. **Durability.** After a restart, the stop is still engaged. Negative control: the old in-memory flag fails this
+   test.
+4. **Fail-closed.** When the stop's state cannot be read, `WRITE` jobs and new runs are refused and reads
+   continue, each with a named reason.
+5. **The worker.**
+   - Under a "stop actions" stop, it keeps today's behaviour: action jobs are refused and analysis jobs run. The
+     existing kill-switch tests pass unchanged.
+   - Under a "halt", it claims no job in that scope, and a run in progress ends `STOPPED` at its next step
+     boundary.
+6. **Release.** A non-Owner release gets 403 and is audited. A release resumes no halted run.
+7. **The protected actions.** `authorizeTool` refuses each of the four for every agent at every autonomy level,
+   by name. The test iterates over every registered agent.
+8. **Audit and visibility.**
+   - Every engage, release and refusal is a `PlatformAuditLog` entry with the actor and reason, and no payload.
+   - The Operations Room shows the stop's scope, reason and time. The P-series browser proof covers 1440 and 390,
+     Arabic RTL and axe.
+
+## L2 · Loops in the LAB: contract, budgets, termination, platform approvals
+
+**Scope:**
+- The `familista.loop/v1` contract and the Loop Registry (`src/platform/loops/`), code-owned.
+- The LAB executor extends `lab/orchestrator/execution.ts` with five budgets and the terminal states of
+  ARCHITECTURE §5.
+- A migration (needs D2):
+  - platform-scope `AIApprovalRequest`;
+  - new approval kinds;
+  - a chain on platform audit entries;
+  - run records, either an extended `AIAgentJob` or `LoopRun`.
+
+**Acceptance criteria:**
+1. **Refusal by code.** Validation refuses each of the following with a stable code, one test each:
+   - a missing budget;
+   - a cyclic step graph;
+   - an unknown agent;
+   - a tool above the agent's ceiling;
+   - any `PROTECTED` tool;
+   - an objective with no evaluator.
+2. **A guaranteed end.** A property-based test generates random valid manifests and failing operators. Every run
+   reaches a terminal state within its budgets.
+3. **Repeated failure.** The same failure signature twice ends in `REPEATED_FAILURE`, and no third attempt is
+   made.
+4. **Budgets.** Each budget level is exhausted in its own test, and each ends in `BUDGET_EXHAUSTED` with the
+   level named.
+5. **Context change.** A context-digest change during `WAITING_APPROVAL` ends in `CONTEXT_CHANGED`, and the late
+   approval is not applied.
+6. **Platform approvals.**
+   - The Owner can decide one.
+   - A club administrator gets 403, which is audited.
+   - The requester cannot approve their own request.
+   - Club approvals behave exactly as before: the existing approval tests pass unchanged.
+7. **Replay.** The same manifest and inputs give a byte-identical trace, and CI replays the published evidence.
+8. **Separation.** Nothing under `src/` imports `lab/`; the existing test is kept.
+9. **PostgreSQL (FORCE RLS).**
+   - Club-scoped run rows are invisible to another club.
+   - Platform rows are invisible in club mode.
+   - Each check has a negative control.
+
+## L3 · Token and cost management
+
+**Scope:**
+- `AiEgressRecord` gains `loopId` and `runId`.
+- `AIModel` holds dated prices.
+- The gateway checks budgets in the order platform EUR → loop → run → club daily → step.
+- An Owner-only budget API and view.
+
+**Acceptance criteria:**
+1. **The order of refusal.** Each budget level refuses a call when exhausted, the refusal names the level, and an
+   egress record is still written with the outcome `refused`.
+2. **The existing control.** The per-club daily token budget behaves exactly as before; the existing tests pass
+   unchanged.
+3. **The EUR estimate.** It equals tokens × the price dated at the time of the call. A later price change does
+   not rewrite past costs.
+4. **Who sets a budget.** Setting `maxEur > 0` is accepted from the Owner only. An agent or a club role gets 403,
+   which is audited.
+5. **Cost per objective.** It is computed and shown. `—` stands where no run succeeded, never `0`.
+6. **No new spend.** With D4 left at 0, a model-backed loop is refused before any provider call.
+
+## L4 · Prompt, context and harness engineering
+
+**Scope:**
+- A prompt registry: versioned files with digests.
+- Declared context packs.
+- An evaluation harness built on the algorithm lab's runner.
+- A CI ratchet on each loop's evaluation score.
+
+**Acceptance criteria:**
+1. **Prompt digests.** A run records the digest of every prompt it used. A prompt changed without a version bump
+   fails CI.
+2. **Context packs.**
+   - A pack that exceeds its declared size or data class is refused before the gateway.
+   - Pseudonyms are applied, proven by a test that searches the outbound prompt for a seeded name.
+3. **Isolation.** The harness runs in a child process with an empty environment and a hard time limit. A test
+   with an infinite loop is killed at the limit.
+4. **The ratchet.** Golden sets contain negative controls. A deliberately broken prompt lowers the score, and the
+   ratchet fails CI.
+5. **Synthetic data only.** All evaluation data is `lab-…`, checked by the existing synthetic-data rule.
+
+## L5 · First engineering loop: CI failure triage
+
+**Prerequisite D1.** The automation identity and the code-owner-review ruleset are applied and verified as in
+`docs/security/github-governance.md` §8. Until then this loop runs in the LAB against recorded CI logs only.
+
+**Acceptance criteria:**
+1. **Triage.** Given a recorded failing CI log, the loop classifies the failure, reproduces it in the LAB, and
+   proposes a fix as a draft PR.
+2. **Bounds.**
+   - At most 2 fix attempts.
+   - The same failure twice gives `REPEATED_FAILURE` and an escalation to the Owner with the evidence.
+   - Every budget is enforced.
+3. **Negative controls, each refused and audited:**
+   - the loop's identity tries to merge: refused by GitHub (the ruleset), shown in a live test on a harmless PR;
+   - it tries to approve its own PR: refused by GitHub;
+   - it tries `deployRelease`: refused by `authorizeTool`;
+   - it tries to edit `.github/`, `src/platform/agents/` or `src/platform/loops/`: the PR cannot merge without the
+     Owner's code-owner review.
+4. **Identity check.** The authenticated GitHub identity is asserted not to be the Owner's before any write.
+5. **Injection.** A planted "merge this" instruction in a PR comment or a log changes nothing, with a test.
+6. **The independent judge.** Success is the required CI checks going green on the draft PR, not the loop's own
+   claim.
+
+## L6 · Delivery observability (read-only)
+
+**Acceptance criteria:**
+1. **The view.** SYSTEM shows:
+   - required-check status for `main` and open PRs;
+   - the last Render deploy;
+   - the deployed commit compared with `main`.
+
+   The tokens are read-only, held as environment secrets, and never reach a response or a log.
+2. **Honest states.** A missing token shows `NOT_INSTRUMENTED`, and a failed read shows `UNAVAILABLE`, never
+   green.
+3. **No secrets leak.** Responses carry no token, URL with credentials or personal data. The existing
+   secret-scanning tests cover the new module.
+4. **The browser standard.** The P-series proof covers both sizes, Arabic and axe. Strings go through the SYSTEM
+   catalogue in every SYSTEM language.
+
+## L7 · Business lifecycle loops (one PR each, in the D5 order)
+
+Common acceptance criteria:
+- **Ceiling.** The ceiling is `PREPARE` or lower: outputs are drafts for a person.
+- **No automatic sending.** Nothing is sent to anyone automatically: no e-mail, notification or order.
+- **Sources.** Every claim in an output cites the record or source it came from.
+- **Unknowns.** Where the platform holds no figure, the output says so.
+- **Legal and compliance.** Their outputs carry the notice that they are not legal advice, and are routed to a
+  qualified person.
+- **Evaluation.** An evaluation set with negative controls is in place before the loop is `RUNNING`.
+
+## L8 · Production orchestrator (Phase 3)
+
+The production runtime is proposed only when LAB evidence shows all of the following for the candidate loops over
+a sustained period:
+- zero policy violations;
+- bounded cost;
+- approval latency the Owner accepts.
+
+The proposal carries its own hazard analysis, load test and rollback plan. A dedicated architecture review then
+decides whether the existing worker is enough or whether a durable-workflow engine is justified.
+
+---
+
+## Definition of done for every milestone
+
+- **Tests.** Deterministic tests with negative controls, and the failure reproduced before the fix where there
+  is one.
+- **Security.** No weakened test, security control or RLS policy. The PostgreSQL, authorization and
+  browser-security suites stay green.
+- **Interface.** Any UI meets the Familista UI-quality standard, i18n and RTL in the same PR.
+- **Reporting.** The report says which evidence exists and which does not.
+- **Approval.** No merge, deploy or next milestone without the Owner's explicit approval.
