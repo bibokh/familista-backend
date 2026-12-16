@@ -34,6 +34,7 @@ import { agentRuntimeView } from '../platform/intelligence/agent-runtime';
 import { publicationsRoomView } from '../platform/agents/execution-evidence';
 import { platformAgentRegistry } from '../platform/agents/catalog';
 import { NotFoundError } from '../utils/errors';
+import { readStopNow, stopView } from '../platform/intelligence/emergency-stop';
 
 const router = Router();
 router.use(authenticate);
@@ -81,6 +82,18 @@ router.get('/publications', (_req: Request, res: Response, next) => {
 router.get('/runtime', async (_req: Request, res: Response, next) => {
   try {
     res.json({ success: true, data: await agentRuntimeView() });
+  } catch (err) { next(err); }
+});
+
+/**
+ * FLEAO L1: the emergency stop — what is stopped, why, and how this process stays in step. Read only: it is changed
+ * with POST /system/agents/stop. Declared before /:agentId.
+ */
+router.get('/stop', async (_req: Request, res: Response, next) => {
+  try {
+    // Read from the record now: the Owner deciding on a stop sees the authoritative state, not a copy up to one poll old.
+    await readStopNow();
+    res.json({ success: true, data: stopView() });
   } catch (err) { next(err); }
 });
 

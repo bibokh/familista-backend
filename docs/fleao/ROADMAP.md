@@ -39,6 +39,12 @@ Documentation only: no code, schema, permission or security-policy change.
 
 ## L1 · The emergency stop and the protected actions
 
+**Status:** implemented in the L1 pull request, awaiting the Owner's approval to merge and deploy. What changed
+from the plan is recorded in [ARCHITECTURE §4.4](ARCHITECTURE.md), under "As built in L1". Two criteria are met
+differently from their wording below:
+- criterion 5: a halted job ends `CANCELLED`, with an error naming the stop, because L1 adds no migration;
+- criterion 4: while the state is unknown, reads by agents stop as well, because nothing is claimed.
+
 **Scope:**
 - **The stop.** Event-sourced in `PlatformAuditLog`, broadcast through `src/infra/channel-bridge.ts`, and
   re-read every ≤ 5 s by every process.

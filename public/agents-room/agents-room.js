@@ -293,6 +293,8 @@
       if (missing.length) { AR.data = null; AR.error = contractError('/system/agents', missing); return; }
       AR.data = {
         environment: d.environment, activation: d.activation, killSwitch: d.killSwitch,
+        // FLEAO L1: the emergency stop in full. Optional: a server that does not send it is said so, never guessed.
+        emergencyStop: d.emergencyStop || null,
         registry: d.registry, invariants: d.invariants || [], agents: d.agents,
       };
       AR.error = null;
@@ -574,6 +576,67 @@
       + esc(T(AR.refreshing ? 'Reading…' : 'Refresh')) + '</button></div></header>';
   }
 
+  // ── the emergency stop (FLEAO L1): seen here, changed in SYSTEM → AI Agent Control ──
+  //
+  // What every process obeys: the stops in force, their scope, strength and reason, and how this server keeps in
+  // step with the record. A reason is what the Platform Owner wrote: shown as written, never translated.
+
+  function stopGlobal(es) {
+    var a = es.active || [];
+    for (var i = 0; i < a.length; i++) if (a[i].scope === 'global') return a[i];
+    // What authorizeTool obeys is also reported as the kill switch; a server that says it is engaged is believed.
+    var ks = (AR.data && AR.data.killSwitch) || {};
+    return ks.engaged === true ? { scope: 'global', strength: 'ACTIONS', reason: ks.reason || '' } : null;
+  }
+  function stopChip(es) {
+    if (es.status !== 'KNOWN') return chip('crit', T('Every agent stopped: state unconfirmed'), '', 'ar-chip--sm');
+    var g = stopGlobal(es), n = (es.active || []).length;
+    if (g) return chip(g.strength === 'HALT' ? 'crit' : 'warn', g.strength === 'HALT' ? T('Halted: every agent') : T('Engaged: autonomous actions stopped'), '', 'ar-chip--sm');
+    if (n) return chip('warn', n === 1 ? T('One scoped stop engaged') : tf('%d scoped stops engaged', n), '', 'ar-chip--sm');
+    return chip('none', T('Not engaged'), '', 'ar-chip--sm');
+  }
+  function stopScopeHtml(scope) {
+    if (scope === 'global') return esc(T('Every agent'));
+    var isAgent = scope.indexOf('agent:') === 0;
+    var id = scope.slice(isAgent ? 6 : 5);
+    var m = isAgent ? summaryOf(id) : null;
+    return '<span class="ar-stop-kind">' + esc(isAgent ? T('Agent') : T('Loop')) + '</span> ' + (m ? '<b>' + esc(T(m.title)) + '</b> ' : '') + code(id);
+  }
+  function stopAge(ms) {
+    if (typeof ms !== 'number') return '—';
+    return ms < 1000 ? T('under a second ago') : tf('%d s ago', Math.round(ms / 1000));
+  }
+  function stopPanelHtml() {
+    var es = AR.data && AR.data.emergencyStop;
+    if (!es) {
+      return panel('Emergency stop', '<p class="ar-note">' + esc(T('This server did not report the emergency stop.')) + '</p>', '', 'ar-stop');
+    }
+    var g = stopGlobal(es), active = es.active || [];
+    var state = es.status !== 'KNOWN'
+      ? { kind: 'crit', head: T('Every agent is stopped: the stop\'s state cannot be confirmed.'), body: T('Fail-closed. Agents stay stopped until the record can be read and verified again; nothing resumes on its own.') }
+      : g && g.strength === 'HALT' ? { kind: 'crit', head: T('Every agent is halted.'), body: T('Agents stop at their next step, reading and drafting included.') }
+        : g ? { kind: 'warn', head: T('Autonomous actions are stopped on every agent.'), body: T('Reading and drafting continue; nothing is written on an agent\'s behalf.') }
+          : active.length ? { kind: 'warn', head: T('Some agents or loops are stopped.'), body: T('Everything else acts within its permissions.') }
+            : { kind: 'ok', head: T('No stop is engaged.'), body: T('Agents act within their permissions, and every action still waits for a person\'s approval.') };
+    var list = active.length
+      ? '<ul class="ar-stop-list">' + active.map(function (a) {
+        return '<li class="ar-stop-i"><div class="ar-stop-row"><span class="ar-stop-scope">' + stopScopeHtml(a.scope) + '</span>'
+          + chip(a.strength === 'HALT' ? 'crit' : 'warn', a.strength === 'HALT' ? T('Halt') : T('Stop actions'), '', 'ar-chip--xs') + '</div>'
+          + '<div class="ar-stop-why"><bdi data-user-content>' + esc(a.reason) + '</bdi></div>'
+          + '<div class="ar-stop-when">' + esc(T('Engaged')) + ' <span data-no-i18n>' + esc(String(a.engagedAt || '').slice(0, 16).replace('T', ' ')) + '</span> UTC</div></li>';
+      }).join('') + '</ul>'
+      : '';
+    var sync = es.sync === 'REDIS_AND_POLL' ? T('Redis at once, and a re-read on a timer') : es.sync === 'POLL' ? T('A re-read on a timer: Redis is not configured') : T('In memory: this process does not read the record');
+    return panel('Emergency stop',
+      '<div class="ar-stop-state ar-stop-state--' + state.kind + '" role="status"><b>' + esc(state.head) + '</b><span>' + esc(state.body) + '</span></div>'
+      + list
+      + kv('Kept in step', esc(sync))
+      + kv('Read', esc(stopAge(es.ageMs)))
+      + kv('Record', code('v' + es.version + (es.head ? ' · ' + short(es.head, 12) : '')))
+      + '<p class="ar-note ar-stop-note">' + esc(T('A release resumes nothing: work a stop covered stays stopped. Stops are engaged and released in SYSTEM → AI Agent Control, by the Platform Owner, with a reason.')) + '</p>',
+      '', 'ar-stop');
+  }
+
   /** The integrity rail: what the registry says about itself, one fact per cell. */
   function railHtml() {
     if (!AR.data) {
@@ -597,7 +660,8 @@
         esc(tf('%d of %d hold · computed on this read', inv.holding, inv.total)))
       + cell('Activation', chip(act.newAgentsActive === 0 ? 'none' : 'warn', act.newAgentsActive === 0 ? T('No new agent active') : tf('%d new agents active', act.newAgentsActive), '', 'ar-chip--sm'),
         esc(act.labRuntime === 'NOT_PRESENT' ? T('LAB runtime: not present') : T('LAB runtime: reported present')))
-      + cell('Kill switch', chip(ks.engaged === true ? 'warn' : 'none', ks.engaged === true ? T('Engaged: autonomous actions stopped') : ks.engaged === false ? T('Not engaged') : '—', '', 'ar-chip--sm'),
+      + cell('Emergency stop', d.emergencyStop ? stopChip(d.emergencyStop)
+        : chip(ks.engaged === true ? 'warn' : 'none', ks.engaged === true ? T('Engaged: autonomous actions stopped') : ks.engaged === false ? T('Not engaged') : '—', '', 'ar-chip--sm'),
         esc(T('State only. It is changed in SYSTEM → AI Agent Control.')))
       + cell('Environment', '<span class="ar-env">' + esc(label(ENV_LABEL, d.environment)) + '</span>', esc(T('As this server reports it')))
       + '</section>';
@@ -915,7 +979,8 @@
       : emptyState('No invariant was reported', T('The registry endpoint returned no invariant to show.'));
     var scopeRows = scopes().map(function (s) { return { label: label(SCOPE_LABEL, s), value: tally('byScope', s) }; });
     var lcRows = lifecycles().map(function (l) { return { label: label(LIFECYCLE_LABEL, l), value: tally('byLifecycle', l) }; });
-    return runtimePanelHtml()
+    return stopPanelHtml()
+      + runtimePanelHtml()
       + panel('Governance', rows, esc(T('Computed by the server on every read')))
       + panel('Composition', '<div class="ar-sub">' + esc(T('By scope')) + '</div>' + bars(scopeRows)
         + '<div class="ar-sub">' + esc(T('By lifecycle')) + '</div>' + bars(lcRows))

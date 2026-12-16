@@ -83,12 +83,15 @@ const SOURCE = executionSource(readOrNull) as ExecutionSource;
 /**
  * The first publication candidate, as this source computes it. CI reproduces these on another machine; a change
  * to the engine, the registry or the policies changes them, and the candidate is prepared again.
+ * Prepared again for FLEAO L1: the tool policy now holds the four platform actions no agent may ever take (merge,
+ * deploy, authorize spend, change permissions), so the security context, and with it the record and the dossier, moved.
+ * The execution itself (its id, routing, tasks and decisions) is unchanged.
  */
 const FIRST_CANDIDATE = {
   executionId: 'exec-4a69be628387d47063515727',
-  publicationId: 'pub-b17756e1c9ac716ead4d3dea',
-  recordDigest: '248305b5cb0fd39aecd220979f0f9883a54dbce36466fb9a83894c451598a5f8',
-  dossierDigest: '08c940c009450b20633008304c40ef4d8ba3b215de8a132b008b7fe7b0e2b0b0',
+  publicationId: 'pub-2322297e023b2535056412c9',
+  recordDigest: '75fd674b3e9a9ff53da70bcf10893e24d9098c06083f17b8bc56d89f23a8aed6',
+  dossierDigest: 'cb28e96ca06c651d5c54c47df862f2bfdcc399ef628a326140a6eba3ca9c36a8',
 };
 
 afterEach(() => { if (killSwitchEngaged()) releaseKillSwitch(); });

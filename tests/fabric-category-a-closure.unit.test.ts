@@ -603,8 +603,10 @@ describe('the catalogue after the closure', () => {
 
   it('every one of the five publishes below its own write', () => {
     const cases: Array<[string, string, string, string]> = [
-      ['src/services/ai-ops.service.ts', 'export async function createAlert', 'prisma.aIAlert.create(', 'publishAIAlertRaised('],
-      ['src/services/ai-ops.service.ts', 'export async function createRecommendation', 'prisma.aIRecommendation.create(', 'publishAIAnalysisCompleted('],
+      // FLEAO L1: these two can write inside the emergency stop's guard, so they write through `db` (the caller's
+      // transaction, or prisma) and announce through afterCommit(): asserted below, after the loop.
+      ['src/services/ai-ops.service.ts', 'export async function createAlert', 'db.aIAlert.create(', 'publishAIAlertRaised('],
+      ['src/services/ai-ops.service.ts', 'export async function createRecommendation', 'db.aIRecommendation.create(', 'publishAIAnalysisCompleted('],
       ['src/vision/event-stream.service.ts', 'export async function openStream', 'prisma.eventCameraStream.create(', 'publishCameraStreamStarted('],
       ['src/vision/event-stream.service.ts', 'export async function closeStream', 'prisma.eventCameraStream.update(', 'publishCameraStreamEnded('],
       ['src/staff-market/staff-market.service.ts', 'export async function moveStaffMember', 'prisma.$transaction(', 'publishCoachAssignmentChanged('],
@@ -622,6 +624,11 @@ describe('the catalogue after the closure', () => {
       );
       // One publish statement per flow.
       expect(body.match(new RegExp(publish.replace('(', '\\('), 'g')) ?? []).toHaveLength(1);
+      // A write that can run inside a caller's transaction publishes only once that transaction has committed.
+      if (file === 'src/services/ai-ops.service.ts') {
+        const held = body.indexOf('afterCommit(');
+        expect(`${fn}/${publish}: ${held > w && held < p ? 'after commit' : 'NOT HELD UNTIL COMMIT'}`).toBe(`${fn}/${publish}: after commit`);
+      }
     }
   });
 

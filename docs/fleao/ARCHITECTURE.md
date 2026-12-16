@@ -207,6 +207,25 @@ pattern for `deleteClub` and the other protected tools.
 - **Release.** Only the Platform Owner can release a stop, with a stated reason. A release resumes nothing:
   halted runs stay halted.
 
+**As built in L1.** Where the implementation differs from the plan above, the implementation is the record:
+- **Propagation** uses Redis publish/subscribe on the platform's shared Redis clients (`src/infra/redis.ts`), not
+  `channel-bridge.ts`. Every process also re-reads the stop from the database every 2 s, and treats a copy older than
+  6 s as unknown.
+- **Fail-closed is stricter than planned.** While the state is unknown, a process claims no job, and every agent
+  effect is refused, drafts included. A process that has not started the stop in production is unknown by
+  definition.
+- **Order.** A database lock orders each stop change against agent effects in flight. An effect either commits
+  before the change, or it is refused after it. Effects are checked immediately before they write, in the same
+  transaction as the write.
+- **Halted work** ends as `CANCELLED`, with an error that names the stop. The job status has no `STOPPED` value, and
+  L1 adds no migration (D2).
+- **Integrity.** The stop's entries form a hash chain. A process also remembers the highest version it has seen.
+  A broken chain, or a version going backwards, makes the state unknown, which fails closed. The chain is not keyed,
+  so it detects accidents and casual edits, not an attacker with write access to the database.
+- **A halt is never weakened in place.** Downgrading it to "stop actions" is refused; it is released first.
+- **The legacy route** `POST /api/v1/system/agents/kill-switch` writes the global "stop actions" through the same
+  record. A release now needs a reason there too (the Owner's L1 requirement).
+
 ### 4.5 Token and cost management (extend the AI Gateway, F-4)
 
 **Budget hierarchy.** A call is refused when any level that applies to it is exhausted:

@@ -1763,6 +1763,10 @@
       ]
     },
     "workerFiles": {
+      "agent-effects": [
+        11,
+        33
+      ],
       "agent-handlers": [
         11,
         33

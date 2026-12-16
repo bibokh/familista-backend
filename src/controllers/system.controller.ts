@@ -8,6 +8,9 @@ import * as system from '../platform/system.service';
 import { SYSTEM_MODULES } from '../platform/system-modules';
 import { describeAuthority, diagnosePlatformAuthority } from '../platform/access-levels';
 import { engageKillSwitch, releaseKillSwitch } from '../platform/intelligence/agents';
+import {
+  changeStop, recordStopRefusal, stopAuthoritative, stopView, validateChange, type StopChange,
+} from '../platform/intelligence/emergency-stop';
 import { defineFlag, listFlags, isEnabled, type FlagAudience } from '../platform/innovation/flags';
 import { decideExperiment, registerExperiment, listExperiments, type ExperimentStatus } from '../platform/innovation/experiments';
 import { currentEnvironment, type FamilistaEnvironment } from '../platform/environment';
@@ -397,23 +400,80 @@ export async function audit(req: Request, res: Response, next: NextFunction) {
 
 const AUDIENCES = ['OWNER_ONLY', 'INTERNAL', 'SELECTED_USERS', 'SELECTED_CLUBS', 'PERCENTAGE_ROLLOUT', 'PUBLIC'];
 
-/** Stop, or resume, autonomous AI actions across the platform. */
+/**
+ * Run the Platform Owner check the handler names, and write a refusal to the
+ * audit log when it fails (FLEAO L1): every attempt on the emergency stop
+ * leaves evidence, the refused ones included. The check itself stays visible
+ * in each handler, where the security inventory reads it.
+ */
+async function ownerOrRecordedRefusal(actor: ReturnType<typeof actorOf>, attempted: unknown, assertOwner: () => Promise<unknown>): Promise<void> {
+  try {
+    await assertOwner();
+  } catch (err) {
+    await recordStopRefusal({ userId: actor.userId || null }, attempted, 'NOT_PLATFORM_OWNER');
+    throw err;
+  }
+}
+
+/** The change, validated; an invalid one is recorded as refused before it is answered. */
+async function stopChangeOf(actor: ReturnType<typeof actorOf>, body: unknown): Promise<StopChange> {
+  try {
+    return validateChange(body);
+  } catch (err) {
+    await recordStopRefusal({ userId: actor.userId || null }, body, 'INVALID_REQUEST');
+    throw err;
+  }
+}
+
+/**
+ * Stop, or resume, autonomous AI actions across the platform: the global
+ * "stop actions" emergency stop (FLEAO L1). In a server process it is durable
+ * and shared by every process; only the Lab and tests, which never start the
+ * stop, keep the in-memory switch. A release states its reason too.
+ */
 export async function killSwitch(req: Request, res: Response, next: NextFunction) {
   try {
-    const actor = actorOf(req);
-    await system.assertPlatformOwner(actor);
     const engage = req.body?.engage !== false;
     const reason = String(req.body?.reason ?? '').trim();
-    if (engage && !reason) throw new BadRequestError('Say why: the reason is shown to anyone who finds an agent refused.');
+    const attempted = { action: engage ? 'ENGAGE' : 'RELEASE', scope: 'global', strength: 'ACTIONS', reason };
+    const actor = actorOf(req);
+    await ownerOrRecordedRefusal(actor, attempted, () => system.assertPlatformOwner(actor));
 
-    if (engage) engageKillSwitch(reason); else releaseKillSwitch();
+    if (stopAuthoritative() || currentEnvironment() === 'PRODUCTION') {
+      await changeStop({ userId: actor.userId }, await stopChangeOf(actor, attempted));
+    } else {
+      if (!reason) throw new BadRequestError('Say why: the reason is shown to anyone who finds an agent refused.');
+      if (engage) engageKillSwitch(reason); else releaseKillSwitch();
+    }
     publish({
       name: engage ? 'AIActionRefused' : 'AIActionExecuted',
       actor: { type: 'PLATFORM_OWNER', id: actor.userId },
-      payload: { control: 'kill-switch', engaged: engage, reason: engage ? reason : null },
+      payload: { control: 'kill-switch', engaged: engage, reason },
     });
     return sendSuccess(res, await system.intelligenceSurface(actor),
-      engage ? 'Autonomous AI actions stopped' : 'Autonomous AI actions resumed');
+      engage ? 'Autonomous AI actions stopped' : 'The stop is released. Stopped work stays stopped.');
+  } catch (err) { return next(err); }
+}
+
+/**
+ * FLEAO L1 — engage or release an emergency stop: global, for one agent or for
+ * one loop; "stop actions" (writes refused) or "halt" (agents stop at their next
+ * step). The Platform Owner only, a reason every time, one audit entry per
+ * change and one per refusal. A release resumes nothing.
+ */
+export async function agentStop(req: Request, res: Response, next: NextFunction) {
+  try {
+    const actor = actorOf(req);
+    await ownerOrRecordedRefusal(actor, req.body, () => system.assertPlatformOwner(actor));
+    const change = await stopChangeOf(actor, req.body);
+    const result = await changeStop({ userId: actor.userId }, change);
+    publish({
+      name: change.action === 'ENGAGE' ? 'AIActionRefused' : 'AIActionExecuted',
+      actor: { type: 'PLATFORM_OWNER', id: actor.userId },
+      payload: { control: 'emergency-stop', action: change.action, scope: change.scope, strength: change.strength ?? null, reason: change.reason },
+    });
+    return sendSuccess(res, { changed: result.changed, fenced: result.fenced, runningJobs: result.runningJobs, stop: stopView() },
+      change.action === 'ENGAGE' ? 'Emergency stop engaged' : 'Emergency stop released. Stopped work stays stopped.');
   } catch (err) { return next(err); }
 }
 

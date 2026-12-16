@@ -282,6 +282,25 @@ body.sy-system-open { overflow: hidden; }
 .sy-room-link-p { margin: 0 0 14px; font-size: 12px; line-height: 1.5; color: var(--sy-tx-2); max-width: 760px; }
 .sy-panel-h span { margin-left: auto; font-size: 10px; color: var(--sy-tx-3); }
 
+/* The emergency stop (FLEAO L1). A stopped state is an availability state: it reads as an edge and a whisper of
+   tint, never a filled block. The table and the controls sit in the panel's flow; nothing here moves on repaint. */
+.sy-stop-state {
+  display: grid; gap: 3px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 12px; line-height: 1.5;
+  border: 1px solid var(--sy-line); border-inline-start: 3px solid var(--sy-ok); background: rgba(52, 211, 153, .04);
+}
+.sy-stop-state b { color: var(--sy-tx); font-weight: 700; }
+.sy-stop-state span { color: var(--sy-tx-2); }
+.sy-stop-state code { justify-self: start; font-size: 10.5px; color: var(--sy-tx-3); }
+.sy-stop-state--warn { border-inline-start-color: var(--sy-warn); background: rgba(251, 191, 36, .04); }
+.sy-stop-state--crit { border-inline-start-color: var(--sy-danger); background: rgba(248, 113, 113, .05); }
+.sy-stop-table td:last-child { text-align: end; white-space: nowrap; }
+.sy-stop-table code { font-size: 11px; color: var(--sy-tx-3); }
+.sy-stop-kind { font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: var(--sy-tx-3); }
+.sy-stop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sy-stop-sync { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 12px 0 0; font-size: 11px; line-height: 1.5; color: var(--sy-tx-3); }
+.sy-stop-meta { font-variant-numeric: tabular-nums; }
+.sy-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
 .sy-bar-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 12px; }
 .sy-bar-row > span:first-child { width: 120px; color: var(--sy-tx-2); flex: none; }
 .sy-bar { flex: 1; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .06); overflow: hidden; }

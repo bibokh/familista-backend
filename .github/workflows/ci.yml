@@ -36,6 +36,17 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      # Only the emergency-stop integration test uses it (FLEAO L1): it proves that a change reaches every process over
+      # Redis at once, and that the database alone still carries it when Redis is cut. No other step is given its URL.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
 
     env:
       NODE_ENV:           test
@@ -321,6 +332,15 @@ jobs:
           PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
           PRODUCT_DESIGN_DB_REQUIRED: '1'
         run: npx jest --runInBand --ci tests/events-center.integration.test.ts
+
+      # FLEAO L1. Several real processes against one PostgreSQL and one Redis: the stop survives restarts, binds every
+      # process, fails closed when its record cannot be read, and no effect commits once it is engaged.
+      - name: Agent emergency stop (real PostgreSQL, real Redis, several processes)
+        env:
+          PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
+          PRODUCT_DESIGN_DB_REQUIRED: '1'
+          AGENT_STOP_REDIS_URL: redis://localhost:6379
+        run: npx jest --runInBand --ci tests/agent-emergency-stop.integration.test.ts
 
       # Blocking since Cyber Defense Step 9: a dependency with a known HIGH or
       # CRITICAL advisory stops the change from merging. Moderate and low are
@@ -608,8 +628,9 @@ jobs:
         if: matrix.shard == 'isolation'
         env:
           # 344 before the Events Center; P37 (tools/components/events-proof.cjs) adds 122 checks;
-          # P38 (tools/components/system-auth-proof.cjs, SYSTEM's one question about who the reader is) adds 37.
-          DESIGN_FLOOR: '551'
+          # P38 (tools/components/system-auth-proof.cjs, SYSTEM's one question about who the reader is) adds 37;
+          # P39 (tools/components/agent-stop-proof.cjs, the emergency stop in SYSTEM and the Operations Room) adds 62.
+          DESIGN_FLOOR: '613'
         run: |
           set -euo pipefail
           line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/design-proof.log" | tail -n 1)"

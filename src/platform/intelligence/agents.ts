@@ -88,7 +88,17 @@ export const TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   { key: 'changeClubOwner',       description: 'Change who owns a club',             effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
   { key: 'deleteUser',            description: 'Delete a person\'s account',         effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
   { key: 'changeGlobalPermissions', description: 'Change platform authorization',    effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
+  // FLEAO L1: the four platform actions no agent ever takes, at any autonomy, under any approval. The Platform
+  // Owner merges on GitHub, Render deploys main after CI, the Owner approves spend, and an agent's permissions
+  // change only in a reviewed pull request (src/platform/agents/catalog.ts).
+  { key: 'mergePullRequest',      description: 'Merge a change into production code', effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
+  { key: 'deployRelease',         description: 'Deploy a release to production',     effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
+  { key: 'authorizeSpend',        description: 'Authorise financial expenditure',    effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
+  { key: 'changeAgentPermissions', description: 'Change what an agent or person may do', effect: 'PROTECTED', minAutonomy: AutonomyLevel.PROTECTED, classification: 'RESTRICTED' },
 ]);
+
+/** The platform actions that stay a person's, permanently (FLEAO L1). Each is a PROTECTED tool above. */
+export const PROTECTED_PLATFORM_ACTIONS = Object.freeze(['mergePullRequest', 'deployRelease', 'authorizeSpend', 'changeAgentPermissions'] as const);
 
 export function tool(key: string): ToolDefinition | undefined {
   return TOOLS.find((t) => t.key === key);
@@ -99,12 +109,27 @@ export function tool(key: string): ToolDefinition | undefined {
 // One flag, and it stops autonomous ACTION only. Reading and recommending
 // continue, and Familista itself stays up: taking the platform offline to stop
 // an agent would mean the switch is never used.
+//
+// This flag is the in-memory switch the Lab and the unit tests use. A server
+// process starts the emergency stop (emergency-stop.ts), which installs a gate
+// here: then the authoritative, cross-process record decides as well, with its
+// scopes (global, agent, loop), its HALT strength and its fail-closed rule. The
+// two only add up: the gate can refuse what this flag allows, never the reverse.
 
 let actionsDisabled = false;
 let disabledReason: string | null = null;
 
-export function killSwitchEngaged(): boolean { return actionsDisabled; }
-export function killSwitchReason(): string | null { return disabledReason; }
+/** What the emergency stop says about one agent and one effect. */
+export interface StopGate {
+  verdict(agent: AgentIdentity, effect: ToolDefinition['effect'], loopId: string | null): { stopped: boolean; reason?: string };
+  global(): { engaged: boolean; reason: string | null };
+}
+let stopGate: StopGate | null = null;
+/** Installed once by emergency-stop.ts when a process starts it. */
+export function installStopGate(gate: StopGate | null): void { stopGate = gate; }
+
+export function killSwitchEngaged(): boolean { return actionsDisabled || (stopGate ? stopGate.global().engaged : false); }
+export function killSwitchReason(): string | null { return actionsDisabled ? disabledReason : (stopGate ? stopGate.global().reason : null); }
 
 export function engageKillSwitch(reason: string): void {
   actionsDisabled = true;
@@ -128,7 +153,7 @@ export interface ToolDecision {
  * Every refusal names itself. An agent that is told only "no" cannot be
  * debugged, and an audit trail that records only "refused" cannot be reviewed.
  */
-export function authorizeTool(agent: AgentIdentity, toolKey: string, env = currentEnvironment()): ToolDecision {
+export function authorizeTool(agent: AgentIdentity, toolKey: string, env = currentEnvironment(), opts: { loopId?: string | null } = {}): ToolDecision {
   const definition = tool(toolKey);
   if (!definition) return { allowed: false, requiresApproval: false, reason: `No tool is registered as "${toolKey}"` };
 
@@ -152,6 +177,10 @@ export function authorizeTool(agent: AgentIdentity, toolKey: string, env = curre
   const writes = definition.effect === 'WRITE';
   if (writes && actionsDisabled) {
     return { allowed: false, requiresApproval: false, reason: `Autonomous actions are stopped: ${disabledReason ?? 'kill switch engaged'}` };
+  }
+  if (stopGate) {
+    const stop = stopGate.verdict(agent, definition.effect, opts.loopId ?? null);
+    if (stop.stopped) return { allowed: false, requiresApproval: false, reason: stop.reason ?? 'Stopped by the emergency stop' };
   }
   if (writes && agent.autonomy === AutonomyLevel.APPROVE) {
     return { allowed: true, requiresApproval: true, reason: 'A person must approve this before it happens' };

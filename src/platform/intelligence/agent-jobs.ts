@@ -193,5 +193,34 @@ export function authorizeAgentJob(job: { agent: AIAgent; kind: string; input: Pr
     const refusal = RUNTIME.refused[job.agent] ?? { code: 'NOT_REGISTERED' as const, reason: REFUSAL_REASON.NOT_REGISTERED(String(job.agent)) };
     return { allowed: false, requiresApproval: false, reason: refusal.reason, registry: refusal.code, actionKind, toolKey, dataClass };
   }
-  return { ...authorizeTool(agentIdentity(job.agent, job.clubId), toolKey), actionKind, toolKey, dataClass };
+  return { ...authorizeTool(agentIdentity(job.agent, job.clubId), toolKey, undefined, { loopId: jobLoopId(job.input) }), actionKind, toolKey, dataClass };
+}
+
+/** An agent an emergency stop can name (FLEAO L1): its manifest id, its title and the runtime agent it binds. */
+export interface StopTarget { id: string; title: string; legacyAgent: string | null }
+let stopTargetList: readonly StopTarget[] | null = null;
+/**
+ * The agents an emergency stop can name: the runtime registry this module already enforces, read here so the
+ * registry keeps its few readers. An unreadable registry names none, and then no agent-scoped stop can be engaged;
+ * a global stop always can.
+ */
+export function stopTargets(): readonly StopTarget[] {
+  if (stopTargetList) return stopTargetList;
+  try {
+    stopTargetList = Object.freeze(runtimeAgentRegistry().list().map((m) => Object.freeze({ id: m.id, title: m.title, legacyAgent: m.binding?.legacyAgent ?? null })));
+  } catch {
+    stopTargetList = Object.freeze([]);
+  }
+  return stopTargetList;
+}
+
+const LOOP_ID = /^(club|platform)\.[a-z][a-z0-9-]{1,40}$/;
+/**
+ * The loop a job belongs to, when its input names one (FLEAO L1). Until loops
+ * have their own records (L2) this is where a per-loop emergency stop finds the
+ * jobs it covers. Naming a loop can only add a stop that applies; it lifts none.
+ */
+export function jobLoopId(input: unknown): string | null {
+  const v = input && typeof input === 'object' ? (input as { loopId?: unknown }).loopId : null;
+  return typeof v === 'string' && LOOP_ID.test(v) ? v : null;
 }
