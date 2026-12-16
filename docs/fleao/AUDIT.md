@@ -116,8 +116,9 @@ proposed.
 can count as prior art against Familista's own patent filings. Many jurisdictions, including the European Patent
 Office, give no grace period.
 
-The FLEAO documents therefore name patent candidates only by category ([`ARCHITECTURE.md`](ARCHITECTURE.md) §12).
-Mechanisms that may be inventive should be assessed with a patent professional **before** they are committed.
+The FLEAO documents therefore name no patent candidate (Owner decision D6, [`ARCHITECTURE.md`](ARCHITECTURE.md)
+§12). Mechanisms that may be inventive are assessed by an intellectual-property professional **before** they are
+committed.
 
 ## 4 · What the audit did not do
 

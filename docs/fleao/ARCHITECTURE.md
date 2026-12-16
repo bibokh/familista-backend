@@ -1,6 +1,6 @@
 # FLEAO · 2 · Architecture
 
-Familista Loop Engineering & Agent Orchestration Engine. Status: **proposed, not built.**
+Familista Loop Engineering & Agent Orchestration Engine. Status: **approved in principle by the Owner on 2026-12-16; not built.**
 
 This document is the architecture. It does not authorise building any part of it: each milestone in
 [`ROADMAP.md`](ROADMAP.md) is a separate pull request with its own Owner approval. The evidence behind every
@@ -53,7 +53,8 @@ would change something that matters.
 **Business value.**
 - **Operating leverage.** One person runs a multi-domain company.
 - **Verifiable governance.** An investor or auditor can check it from evidence, not from claims.
-- **A defensible core.** Governed autonomy, see §12.
+- **A defensible core.** Governed autonomy whose properties can be verified from evidence. Its IP is handled
+  privately (§12).
 
 **Non-goals.**
 - No autonomous merge, deploy, spend or permission change, ever. These are `PROTECTED` (§4.3).
@@ -451,17 +452,18 @@ It is built from the shared panels and chips, with:
 - 44 px touch targets;
 - P-series browser proofs, the same standard as every SYSTEM module.
 
-## 12 · Innovation and patent opportunities (categories only, see F-7)
+## 12 · Innovation and patent opportunities (see F-7 and D6)
 
-Candidate areas where Familista's combination may be novel include:
-- governed multi-agent execution bound to a security-context digest;
-- evidence publication approved by a merged review;
-- cost-per-objective budgeting across a hierarchy of tenants.
+Under Owner decision D6, possible patent candidates are not identified or described in this public repository.
+They are kept outside it until an appropriate intellectual-property review. Publication can destroy novelty, and
+the EPO allows no grace period.
 
-They are listed by category only, because this repository is public. **Before any inventive mechanism is
-described in more detail here, the Owner should have it assessed by a patent professional.** Publication can
-destroy novelty, and the EPO allows no grace period. The prior art in the field is dense, and these may not be
-patentable.
+This document describes only two kinds of mechanism:
+- those this repository already published before FLEAO, in AI-0.1 to AI-0.5;
+- standard engineering practice: event-sourced flags, publish/subscribe propagation, fail-closed checks,
+  hierarchical budgets.
+
+Any future FLEAO document must keep to the same rule.
 
 ## 13 · Cost
 
@@ -486,13 +488,16 @@ patentable.
 **Chosen:** extend the TypeScript policy core already in place. The safety properties (registry, tools, approval,
 gateway, audit) live in one reviewed place.
 
-## 15 · Owner decisions required
+## 15 · Owner decisions (taken 2026-12-16)
 
-| ID | Decision | Blocks |
+The Owner approved this architecture in principle on 2026-12-16 and took these decisions. Each later milestone
+still needs its own approval.
+
+| ID | Decision | Effect |
 |---|---|---|
-| D1 | Apply `docs/security/github-governance.md` §4–§6: the automation identity and the code-owner-review ruleset. | Any loop that writes to GitHub (L5). |
-| D2 | Approve the migrations in §9, one milestone at a time. | L2, L3 |
-| D3 | Read-only GitHub and Render tokens as environment secrets. | Delivery observability (L6), CI triage reading logs at runtime |
-| D4 | The platform monthly EUR ceiling for model-backed loops (default 0). | Model-backed evaluation and production loops |
-| D5 | Which first business loops to run in Phase 2. | L7 |
-| D6 | Patent assessment of the categories in §12 before detailed publication. | Detailed public docs on those mechanisms |
+| D1 | The principle of a separate GitHub automation identity is approved. No new write permission is activated without a separate Owner approval. | No loop writes to GitHub until that approval (L5). |
+| D2 | Every database migration needs approval for its own milestone. | L1 adds no migration. L2 and L3 each ask. |
+| D3 | External integrations begin read-only. | L6 is read-only. Any write integration is a later, separate decision. |
+| D4 | Additional spend stays at EUR 0 until explicitly approved. | Model-backed loops are refused until the Owner sets a budget. |
+| D5 | The first business workflows are research and innovation, product development, engineering, cost optimisation and business intelligence. | They come first in L7. |
+| D6 | Possibly patentable mechanisms are not published in the public repository before an intellectual-property review. | §12 lists none. Later documents follow the same rule. |

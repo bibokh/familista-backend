@@ -4,6 +4,9 @@ Each milestone is its own pull request, opened from a branch restarted from `mai
 before it merges or deploys. A milestone starts only after the previous one is merged, unless the Owner says
 otherwise.
 
+The Owner approved the architecture in principle on 2026-12-16 and took decisions D1 to D6
+(ARCHITECTURE §15). L2 starts only after L1 is deployed and verified.
+
 Every milestone must leave all four required CI checks green, including the PostgreSQL, authorization and
 browser-security suites. None of them weakens a test.
 
@@ -18,7 +21,7 @@ browser-security suites. None of them weakens a test.
 | L4 | Prompt registry, context packs, evaluation harness, CI evaluation ratchet | MVP | M | — |
 | L5 | First engineering loop: CI failure triage → draft fix PR (LAB first) | MVP | M | D1 |
 | L6 | Read-only GitHub and Render delivery view in SYSTEM (`integrations` → LIVE) | Phase 2 | M | D3 |
-| L7 | First business loops, each a separate PR: research digest, BI pack, quote comparison, and others | Phase 2 | M each | D5 |
+| L7 | First business loops, each a separate PR, in the D5 order: research and innovation, product development, engineering, cost optimisation, business intelligence | Phase 2 | M each | D5 (decided) |
 | L8 | Production promotion of the orchestrator for club multi-agent loops | Phase 3 | L | LAB evidence; Owner decision |
 | — | Hardware, operations research and memory-graph loops; Temporal if scale requires it | Long-term | — | — |
 
@@ -189,7 +192,7 @@ Documentation only: no code, schema, permission or security-policy change.
 4. **The browser standard.** The P-series proof covers both sizes, Arabic and axe. Strings go through the SYSTEM
    catalogue in every SYSTEM language.
 
-## L7 · Business lifecycle loops (one PR each, chosen by D5)
+## L7 · Business lifecycle loops (one PR each, in the D5 order)
 
 Common acceptance criteria:
 - **Ceiling.** The ceiling is `PREPARE` or lower: outputs are drafts for a person.
