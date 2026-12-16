@@ -1680,6 +1680,7 @@
   ],
   "rlsSystemPaths": {
     "platform-owner": "A platform owner acts across clubs by role (authenticate); the owner rooms are pinned separately (owner-rooms-pinned).",
+    "agent-stop-running-jobs": "After the Platform Owner engages or releases an emergency stop (FLEAO L1), counts the agent jobs running across every club, to tell the Owner how much work the change reached. It reads one number, no job's club, input or output, and writes nothing.",
     "transfer-settlement": "An accepted offer, a purchase or a settled auction moves a player from one club to another; authorization is checked before the move.",
     "staff-market-move": "A completed staff move ends a membership at one club and starts it at another; both clubs agreed before it runs.",
     "video-transcode": "The transcode worker and its callback belong to no club; keys are confined to the asset (worker-callback-authenticated).",

@@ -109,6 +109,8 @@ router.post('/people-access/policies/:key',                          pa.changePo
 router.get('/people-access/audit',                                   pa.searchAudit);
 
 router.post('/agents/kill-switch',      ctrl.killSwitch);
+// FLEAO L1: the emergency stop, scoped. Read in the Agents Operations Room (GET /system/agents/stop).
+router.post('/agents/stop',            ctrl.agentStop);
 router.post('/flags/:key',              ctrl.setFlag);
 router.post('/experiments',             ctrl.createExperiment);
 router.post('/experiments/:id/decide',  ctrl.decideExperimentState);

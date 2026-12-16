@@ -13,6 +13,7 @@
 
 import type { UserRole } from '@prisma/client';
 import { AutonomyLevel, killSwitchEngaged, tool } from '../intelligence/agents';
+import { stopView, type StopView } from '../intelligence/emergency-stop';
 import { AGENT_PROFILES, RUNTIME_AGENTS } from '../intelligence/agent-jobs';
 import { highest, type DataClass } from '../intelligence/data-classes';
 import { currentEnvironment, type FamilistaEnvironment } from '../environment';
@@ -34,6 +35,8 @@ export interface OperationsRoomOverview {
   /** The registry starts no agent: it lets run only the ones the platform already runs. */
   activation: { newAgentsActive: 0; labRuntime: 'NOT_PRESENT' };
   killSwitch: { engaged: boolean };
+  /** FLEAO L1: the emergency stop in full — scopes, strengths, reasons and how fresh this process's copy is. */
+  emergencyStop: StopView;
   registry: {
     digest: string;
     agents: number;
@@ -109,6 +112,7 @@ export function operationsRoomOverview(registry: AgentRegistry = runtimeAgentReg
     environment: currentEnvironment(),
     activation: { newAgentsActive: 0, labRuntime: 'NOT_PRESENT' },
     killSwitch: { engaged: killSwitchEngaged() },
+    emergencyStop: stopView(),
     registry: {
       digest: registry.digest(),
       agents: agents.length,

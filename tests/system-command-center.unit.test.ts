@@ -192,7 +192,9 @@ describe('SYSTEM is its own product, and is the way in', () => {
     expect(SYS_JS).toContain('Why are autonomous AI actions being stopped?');
     // asked in the platform's dialog: the field is required, and an empty reason is never sent
     expect(SYS_JS).toContain("fields: [{ name: 'reason', label: T('Why are autonomous AI actions being stopped?'), type: 'textarea', required: true }]");
-    expect(SYS_JS).toContain('if (engage && !String(reason).trim()) return;');
+    // FLEAO L1 (the Owner's rule): releasing needs a reason too, asked the same way, and nothing is sent without one.
+    expect(SYS_JS).toContain("fields: [{ name: 'reason', label: T('Why may it be released?'), type: 'textarea', required: true }]");
+    expect(SYS_JS).toContain('if (!reason) return; // the form requires it; nothing is sent without a reason');
     expect(SYS_JS).not.toMatch(/window\.(alert|confirm|prompt)\(/);
     expect(CTRL).toContain('Say why: the reason is shown to anyone who finds an agent refused.');
   });

@@ -145,6 +145,10 @@ const budget = (name, values, ok, detail) => {
   try { await prepareDatabase(); } catch (e) { console.log('FAIL the proof database could not be prepared :: ' + String(e && e.message || e).slice(0, 600)); await dropDatabase(); process.exit(1); }
   const mod = require(path.join(ROOT, 'dist/app'));
   const app = (mod.createApp || mod.default || mod.app)();
+  // The authoritative emergency stop, started as server.ts starts it in every process before any agent can run
+  // (FLEAO L1). Without it a production-mode process refuses every agent effect: the stop fails closed.
+  const agentStop = require(path.join(ROOT, 'dist/platform/intelligence/emergency-stop'));
+  await agentStop.startEmergencyStop();
   const server = http.createServer(app);
   await new Promise((ok) => server.listen(47934, '127.0.0.1', ok));
   const BASE = 'http://127.0.0.1:47934';
@@ -207,6 +211,7 @@ const budget = (name, values, ok, detail) => {
   async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofEvents() { await require('./events-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
+  async function proofAgentStop() { await require('./agent-stop-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofSystemAuth() { await require('./system-auth-proof.cjs')({ browser, check, OUT, ROOT, BASE, TOKENS, signToken }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   const boxOf = (pg, sel) => pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
@@ -764,10 +769,13 @@ const budget = (name, values, ok, detail) => {
     if (want('P36')) await proofTactical3d();
     if (want('P37')) await proofEvents();
     if (want('P38')) await proofSystemAuth();
+    // Last: it engages and releases real stops, and leaves nothing engaged when it is done.
+    if (want('P39')) await proofAgentStop();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {
     await browser.close();
+    agentStop.stopEmergencyStopSync();
     server.close();
     await dropDatabase();
     const n = (s) => results.filter((r) => r === s).length;

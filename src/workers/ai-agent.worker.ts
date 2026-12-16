@@ -25,7 +25,12 @@ import {
 import { runDeterministicHandler } from './agent-handlers';
 import { runInClubContext } from '../security/db-context';
 import { getJobApproval, requestApproval } from '../security/ai-approval.service';
-import { authorizeAgentJob } from '../platform/intelligence/agent-jobs';
+import { authorizeAgentJob, jobLoopId } from '../platform/intelligence/agent-jobs';
+import {
+  readStopNow, verdictFor, guardEffect, StoppedError,
+  type StopEffect, type StopSubject, type StopVerdict,
+} from '../platform/intelligence/emergency-stop';
+import { withEffectScope, type EffectScope } from './agent-effects';
 import { logSecurityEvent } from '../security/security-event.service';
 import { recordDecision, impactFor } from '../services/ai-agent-decision.service';
 import {
@@ -84,7 +89,8 @@ function pickSystemPrompt(agent: AIAgent, kind: string): string {
 
 // A claimed job. `triggeredBy` is the row's column, written from the
 // authenticated session by every enqueue path; `input` is caller-supplied JSON.
-type ClaimedJob = { id: string; agent: AIAgent; kind: string; input: Prisma.JsonValue; clubId: string; triggeredBy: string | null };
+// `createdAt` is when it was queued: an emergency stop engaged at or after it covers the job for good (FLEAO L1).
+type ClaimedJob = { id: string; agent: AIAgent; kind: string; input: Prisma.JsonValue; clubId: string; triggeredBy: string | null; createdAt: Date };
 
 async function pickOneJob(): Promise<ClaimedJob | null> {
   // Atomic claim — single SQL update guarded by status=PENDING.
@@ -114,7 +120,7 @@ async function pickOneJob(): Promise<ClaimedJob | null> {
     j.agent,
   );
 
-  return { id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy };
+  return { id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy, createdAt: j.createdAt };
 }
 
 async function reapStalled(): Promise<void> {
@@ -140,12 +146,29 @@ async function reapStalled(): Promise<void> {
 }
 
 async function runOne(job: ClaimedJob): Promise<void> {
+  const subject: StopSubject = { agentId: `agent:${job.agent}`, loopId: jobLoopId(job.input), createdAt: job.createdAt };
   try {
+    // FLEAO L1 — the emergency stop, read from the database now rather than
+    // from this process's copy. A state that cannot be confirmed decides
+    // nothing: the job goes back to the queue untouched. A stop that covers the
+    // job ends it for good (CANCELLED); it is never picked up again on release.
+    const stopState = await readStopNow();
+    if (stopState.status !== 'KNOWN') {
+      await prisma.aIAgentJob.updateMany({ where: { id: job.id, status: AutomationStatus.RUNNING }, data: { status: AutomationStatus.PENDING, startedAt: null } });
+      return;
+    }
+    const halted = verdictFor(stopState, subject, 'READ');
+    if (halted.stopped) { await stopJob(job, halted); return; }
+
     // Cyber Defense, R8 — what this job may do at all, as this agent: an
     // action outside the agent's profile, a PROTECTED action, or any action
     // while the kill switch is engaged is refused here, before an approval is
     // even asked for (platform/intelligence/agent-jobs.ts).
     const authz = authorizeAgentJob(job);
+    // An action writes; anything else is a draft for a person to read.
+    const effect: StopEffect = authz.actionKind ? 'WRITE' : 'DRAFT';
+    const stopped = verdictFor(stopState, subject, effect);
+    if (stopped.stopped) { await stopJob(job, stopped); return; }
     if (!authz.allowed) {
       await prisma.aIAgentJob.update({
         where: { id: job.id },
@@ -230,24 +253,24 @@ async function runOne(job: ClaimedJob): Promise<void> {
     // external API key configured (the user's constraint #5).
     // R14: a job reads its own club's data, as that club — not as a system
     // path, and not with no context (which row-level security refuses).
-    const deterministic = await runInClubContext(job.clubId, null, async () => await runDeterministicHandler({
+    // FLEAO L1: every record the handler writes is checked against the stop in
+    // the same transaction (workers/agent-effects.ts); once one is refused,
+    // nothing further is written and the job is cancelled.
+    const scope: EffectScope = { subject, effect, stopped: null };
+    const deterministic = await withEffectScope(scope, () => runInClubContext(job.clubId, null, async () => await runDeterministicHandler({
       jobId:  job.id,
       clubId: job.clubId,
       agent:  job.agent,
       kind:   job.kind,
       input:  job.input,
-    }));
+    })));
+    if (scope.stopped) { await stopJob(job, scope.stopped); return; }
     if (deterministic) {
-      await prisma.aIAgentJob.update({
-        where: { id: job.id },
-        data: {
-          status:     AutomationStatus.SUCCESS,
-          finishedAt: new Date(),
-          output:     { text: deterministic.text, payload: deterministic.payload, model: deterministic.model, backend: 'deterministic' } as Prisma.InputJsonValue,
-          model:      deterministic.model,
-          costTokens: deterministic.tokensIn + deterministic.tokensOut,
-          costCents:  deterministic.costCents,
-        },
+      await commitOutcome(job, subject, effect, {
+        output:     { text: deterministic.text, payload: deterministic.payload, model: deterministic.model, backend: 'deterministic' } as Prisma.InputJsonValue,
+        model:      deterministic.model,
+        costTokens: deterministic.tokensIn + deterministic.tokensOut,
+        costCents:  deterministic.costCents,
       });
       logger.info('[ai-worker] deterministic job done', { id: job.id, agent: job.agent });
       publishAIAgentCompleted(
@@ -275,7 +298,6 @@ async function runOne(job: ClaimedJob): Promise<void> {
       } catch (err) {
         logger.warn('[ai-worker] decision record failed', { id: job.id, err: (err as Error).message });
       }
-      await markApprovalExecutedIfAny(job.id);
       return;
     }
 
@@ -292,6 +314,11 @@ async function runOne(job: ClaimedJob): Promise<void> {
       : JSON.stringify(job.input ?? {}, null, 2);
     const system = pickSystemPrompt(job.agent, job.kind);
 
+    // A model call costs money and leaves the platform: the stop is read again,
+    // immediately before it.
+    const beforeCall = verdictFor(await readStopNow(), subject, effect);
+    if (beforeCall.stopped) { await stopJob(job, beforeCall); return; }
+
     // The model invocation is published by `llmCall` itself, from the one
     // place every caller goes through. It is told which piece of work it
     // belongs to and nothing else about it.
@@ -305,16 +332,11 @@ async function runOne(job: ClaimedJob): Promise<void> {
       dataClasses: [authz.dataClass],
     });
 
-    await prisma.aIAgentJob.update({
-      where: { id: job.id },
-      data: {
-        status:     AutomationStatus.SUCCESS,
-        finishedAt: new Date(),
-        output:     { text: result.text, model: result.model, backend: result.backend } as Prisma.InputJsonValue,
-        model:      result.model,
-        costTokens: result.tokensIn + result.tokensOut,
-        costCents:  result.costCents,
-      },
+    await commitOutcome(job, subject, effect, {
+      output:     { text: result.text, model: result.model, backend: result.backend } as Prisma.InputJsonValue,
+      model:      result.model,
+      costTokens: result.tokensIn + result.tokensOut,
+      costCents:  result.costCents,
     });
     logger.info('[ai-worker] llm job done', { id: job.id, agent: job.agent, tokens: result.tokensIn + result.tokensOut, cents: result.costCents });
     publishAIAgentCompleted(agentCtx(job), job.agent, result.backend, result.tokensIn + result.tokensOut);
@@ -338,8 +360,8 @@ async function runOne(job: ClaimedJob): Promise<void> {
     } catch (err) {
       logger.warn('[ai-worker] decision record (llm) failed', { id: job.id, err: (err as Error).message });
     }
-    await markApprovalExecutedIfAny(job.id);
   } catch (err) {
+    if (err instanceof StoppedError) { await stopJob(job, err.verdict); return; }
     await prisma.aIAgentJob.update({
       where: { id: job.id },
       data: {
@@ -374,22 +396,52 @@ function agentCtx(job: { id: string; clubId: string }) {
   return { runId: job.id, clubId: job.clubId, correlationId: job.id, sourceType: 'WORKER' as const };
 }
 
-/** Phase I — flip any approval gating this job to EXECUTED. Best-effort. */
-async function markApprovalExecutedIfAny(jobId: string): Promise<void> {
-  try {
-    await prisma.aIApprovalRequest.updateMany({
-      where: { jobId, status: 'APPROVED' },
-      data:  { status: 'EXECUTED' },
-    });
-  } catch (err) {
-    logger.warn('[ai-worker] markApprovalExecuted failed', { jobId, err: (err as Error).message });
-  }
+/**
+ * The job's outcome, and (Phase I) the approval that gated it marked EXECUTED,
+ * committed together under the emergency stop's fence (FLEAO L1): either both
+ * are written before a stop is engaged, or neither is and StoppedError is
+ * thrown, which runOne turns into a cancelled job.
+ */
+async function commitOutcome(
+  job: ClaimedJob, subject: StopSubject, effect: StopEffect,
+  outcome: { output: Prisma.InputJsonValue; model: string; costTokens: number; costCents: number },
+): Promise<void> {
+  await guardEffect(subject, effect, async (db) => {
+    await db.aIAgentJob.update({ where: { id: job.id }, data: { status: AutomationStatus.SUCCESS, finishedAt: new Date(), ...outcome } });
+    await db.aIApprovalRequest.updateMany({ where: { jobId: job.id, status: 'APPROVED' }, data: { status: 'EXECUTED' } });
+  });
 }
+
+/**
+ * End a job the emergency stop covers: CANCELLED, with the stop's reason, and
+ * never resumed (a released stop still covers work queued before it was
+ * released: emergency-stop.ts verdictFor). An approval that gated it is left
+ * as it is, for the audit trail.
+ */
+async function stopJob(job: ClaimedJob, verdict: StopVerdict): Promise<void> {
+  const reason = verdict.reason ?? 'Stopped by the emergency stop';
+  await prisma.aIAgentJob.updateMany({
+    where: { id: job.id, status: AutomationStatus.RUNNING },
+    data:  { status: AutomationStatus.CANCELLED, finishedAt: new Date(), error: `Stopped: ${reason}`.slice(0, 4000) },
+  });
+  logger.warn('[ai-worker] job stopped by the emergency stop', { id: job.id, agent: job.agent, scope: verdict.scope ?? null, cause: verdict.cause ?? null });
+  publishAIAgentFailed(agentCtx(job), job.agent, { message: 'not authorised: stopped by the emergency stop' });
+}
+
+let lastUnknownLog = 0;
 
 async function tick(): Promise<void> {
   if (!_running) return;
   try {
     await reapStalled();
+    // FLEAO L1, fail-closed: while the emergency stop's state cannot be
+    // confirmed, nothing is claimed. The queue waits; nothing is lost.
+    const stopState = await readStopNow();
+    if (stopState.status !== 'KNOWN') {
+      const now = Date.now();
+      if (now - lastUnknownLog > 60_000) { lastUnknownLog = now; logger.warn('[ai-worker] emergency stop state unknown: claiming nothing', { cause: stopState.cause }); }
+      return;
+    }
     let processed = 0;
     // Drain up to 5 jobs per tick before yielding back to the timer.
     for (let i = 0; i < 5; i++) {
@@ -417,7 +469,7 @@ export async function runAgentJobNow(jobId: string): Promise<boolean> {
   const j = await prisma.aIAgentJob.findUnique({ where: { id: jobId } });
   if (!j) return false;
   publishAIAgentStarted({ runId: j.id, clubId: j.clubId, teamId: j.teamId, correlationId: j.id, sourceType: 'USER' }, j.agent);
-  await runOne({ id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy });
+  await runOne({ id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy, createdAt: j.createdAt });
   return true;
 }
 

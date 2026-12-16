@@ -511,7 +511,7 @@
         : 'Agents may act within their autonomy level. Reading and recommending are never stopped.') + '</p>'
       + '<button class="sy-btn ' + (ks.engaged ? 'sy-btn--ok' : 'sy-btn--danger') + '" type="button"'
       + ' data-sy-kill="' + (ks.engaged ? 'release' : 'engage') + '">'
-      + (ks.engaged ? 'Resume autonomous actions' : 'Stop autonomous actions') + '</button></div>';
+      + (ks.engaged ? 'Release the stop' : 'Stop autonomous actions') + '</button></div>';
 
     var envW = '<div class="sy-widget"><div class="sy-widget-h"><b>Environment</b></div>'
       + '<div class="sy-envs">' + envs.map(function (e) {
@@ -1372,25 +1372,69 @@
       + '<button class="sy-btn" type="button" data-sy-room="agents-room">Open the Operations Room</button></section>';
   }
 
+  // ── the emergency stop (FLEAO L1) ─────────────────────────────────────────
+  // Global, per agent or per loop; "stop actions" refuses writes, "halt" stops agents at their next step. Every
+  // process reads it from the database (GET /system/agents/stop), so what is drawn here is what every worker obeys.
+  // Engaging needs a reason; so does releasing, and a release resumes nothing.
+  function stopScopeHtml(scope, st) {
+    if (scope === 'global') return '<b>Every agent</b>';
+    var isAgent = scope.indexOf('agent:') === 0;
+    var id = scope.slice(isAgent ? 6 : 5);
+    var a = isAgent ? ((st && st.agents) || []).filter(function (x) { return x.id === id; })[0] : null;
+    return '<span class="sy-stop-kind">' + (isAgent ? 'Agent' : 'Loop') + '</span> '
+      + (a ? '<b data-user-content>' + esc(a.title) + '</b> ' : '') + '<code>' + esc(id) + '</code>';
+  }
+  function stopWhen(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '—';
+    try { return d.toLocaleString(SY_LANG, { dateStyle: 'medium', timeStyle: 'short' }); } catch (_) { return d.toISOString().slice(0, 16).replace('T', ' '); }
+  }
+  function emergencyStopHtml() {
+    var st = SY.stop;
+    var head = '<div class="sy-panel-h"><h2>Emergency stop</h2><span class="sy-chip sy-chip--critical">CRITICAL</span></div>';
+    if (!st) return '<section class="sy-panel sy-stop" aria-busy="true">' + head + skeleton(172) + '</section>';
+    var active = st.active || [];
+    var unknown = st.status !== 'KNOWN';
+    var global = active.filter(function (a) { return a.scope === 'global'; })[0] || null;
+    var state = unknown
+      ? '<p class="sy-stop-state sy-stop-state--crit" role="status"><b>Every agent is stopped: the stop\'s state cannot be confirmed.</b>'
+        + '<span>Fail-closed. Agents stay stopped until the record can be read and verified again; nothing resumes on its own.</span>'
+        + '<code>' + esc(st.cause || 'UNAVAILABLE') + '</code></p>'
+      : global
+        ? '<p class="sy-stop-state sy-stop-state--crit" role="status"><b>' + (global.strength === 'HALT' ? 'Every agent is halted.' : 'Autonomous actions are stopped on every agent.') + '</b>'
+          + '<span>' + (global.strength === 'HALT' ? 'Agents stop at their next step, reading and drafting included.' : 'Reading and drafting continue; nothing is written on an agent\'s behalf.') + '</span></p>'
+        : active.length
+          ? '<p class="sy-stop-state sy-stop-state--warn" role="status"><b>Some agents or loops are stopped.</b><span>Everything else acts within its permissions.</span></p>'
+          : '<p class="sy-stop-state" role="status"><b>No stop is engaged.</b><span>Agents act within their permissions, and every action still waits for a person\'s approval.</span></p>';
+    var rows = active.length
+      ? '<div class="sy-table-wrap"><table class="sy-table sy-stop-table"><thead><tr><th>Scope</th><th>Strength</th><th>Reason</th><th>Engaged</th><th><span class="sy-sr">Release</span></th></tr></thead><tbody>'
+        + active.map(function (a) {
+          return '<tr><td>' + stopScopeHtml(a.scope, st) + '</td>'
+            + '<td><span class="sy-chip ' + (a.strength === 'HALT' ? 'sy-chip--critical' : 'sy-chip--none') + '">' + (a.strength === 'HALT' ? 'Halt' : 'Stop actions') + '</span></td>'
+            + '<td data-user-content>' + esc(a.reason) + '</td>'
+            + '<td data-no-i18n>' + esc(stopWhen(a.engagedAt)) + '</td>'
+            + '<td><button class="sy-btn sy-btn--sm" type="button" data-sy-stop-release="' + esc(a.scope) + '" aria-label="' + esc(T('Release this stop')) + '">Release</button></td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '';
+    var controls = '<div class="sy-stop-actions">'
+      + (global ? '' : '<button class="sy-btn sy-btn--danger" type="button" data-sy-kill="engage">Stop autonomous actions</button>')
+      + (global && global.strength === 'HALT' ? '' : '<button class="sy-btn sy-btn--danger" type="button" data-sy-stop-halt>Halt every agent</button>')
+      + '<button class="sy-btn" type="button" data-sy-stop-scoped>Stop one agent or loop</button></div>';
+    var sync = '<p class="sy-stop-sync">'
+      + '<span>' + (st.sync === 'REDIS_AND_POLL' ? 'Every process reads this from the database. Redis carries a change at once, and each process re-reads it on a timer.'
+        : st.sync === 'POLL' ? 'Every process reads this from the database and re-reads it on a timer. Redis is not configured, so a change takes up to one timer to arrive.'
+          : 'This process holds the stop in memory only.') + '</span>'
+      + '<span class="sy-stop-meta" data-no-i18n>v' + esc(String(st.version)) + (st.head ? ' · ' + esc(String(st.head).slice(0, 12)) : '') + '</span></p>';
+    return '<section class="sy-panel sy-stop" aria-labelledby="sy-stop-h">'
+      + head.replace('<h2>', '<h2 id="sy-stop-h">') + state + rows + controls + sync + '</section>';
+  }
+
   function agentsHtml() {
     var i = SY.intelligence;
-    if (!i) return moduleHeader('agents') + agentsRoomLink() + skeleton();
-    var ks = i.killSwitch || {};
+    if (!i) return moduleHeader('agents') + agentsRoomLink() + emergencyStopHtml() + skeleton();
     var jobs = i.jobs;
     return moduleHeader('agents') + agentsRoomLink()
-      + '<section class="sy-panel"><div class="sy-panel-h"><h2>Global AI action kill switch</h2>'
-      + '<span class="sy-chip sy-chip--critical">CRITICAL</span></div>'
-      + '<p data-fs="margin:0 0 14px;font-size:12px;color:var(--sy-tx-2)">'
-      + (ks.engaged
-        ? '<span>Autonomous actions are stopped. Reading and recommending continue, and Familista is up.</span>'
-          + (ks.reason ? '<span data-user-content> — ' + esc(ks.reason) + '</span>' : '')
-        : '<span>Autonomous actions are running. Engaging the switch stops every agent action platform-wide; '
-          + 'reading and recommending continue and the platform stays up.</span>')
-      + '</p>'
-      + (ks.engaged
-        ? '<button class="sy-btn" type="button" data-sy-kill="release">Resume autonomous actions</button>'
-        : '<button class="sy-btn sy-btn--danger" type="button" data-sy-kill="engage">Stop autonomous actions</button>')
-      + '</section>'
+      + emergencyStopHtml()
       + '<div class="sy-grid sy-grid--2">'
       + '<section class="sy-panel"><div class="sy-panel-h"><h2>Agent work</h2><span>recorded jobs</span></div>'
       + (jobs
@@ -1701,6 +1745,9 @@
     if ((module === 'agents' || module === 'intelligence' || module === 'models') && !SY.intelligence) {
       read('/system/intelligence', function (d) { SY.intelligence = d; });
     }
+    if ((module === 'agents' || module === 'intelligence' || module === 'models') && !SY.stop) {
+      read('/system/agents/stop', function (d) { SY.stop = d; });
+    }
     if ((module === 'flags' || module === 'experiments' || module === 'lab') && !SY.innovation) {
       read('/system/innovation', function (d) { SY.innovation = d; });
     }
@@ -1801,7 +1848,17 @@
     return '';
   }
 
+  // The page can be drawn again while SYSTEM is open (app.js re-renders it), and SYSTEM is then mounted into a new
+  // #sy-root. An answer that arrives afterwards (an action's, a load's) still holds the element it started from, now
+  // detached: it paints the host in the document instead, so what the Owner changed is what the Owner sees.
+  function liveHost(host) {
+    if (host && host.isConnected) return host;
+    var current = document.getElementById('sy-root');
+    return current && current.__syBound ? current : host;
+  }
+
   function paint(host) {
+    host = liveHost(host);
     // Only a confirmed Owner sees the shell. Everybody else — refused, signed
     // out, unreachable, unreadable, or not answered yet — gets one card, drawn
     // before anything else so that no rail, no module list and no search box is
@@ -2089,21 +2146,67 @@
       if (kill) {
         ev.preventDefault();
         var engage = kill.getAttribute('data-sy-kill') === 'engage';
+        // A release states its reason too, and resumes nothing: work the stop covered stays stopped.
         var asked = engage
           ? askForm({ title: T('Stop autonomous actions'), message: T('The reason is shown to anyone who finds an agent refused, and is recorded.'),
               submitLabel: T('Stop autonomous actions'), danger: true,
               fields: [{ name: 'reason', label: T('Why are autonomous AI actions being stopped?'), type: 'textarea', required: true }] })
-              .then(function (v) { return v ? v.reason : null; })
-          : confirmCritical(T('Resume autonomous AI actions across the platform?'), null, T('Resume autonomous actions'))
-              .then(function (ok) { return ok ? '' : null; });
-        asked.then(function (reason) {
-          if (reason === null) return;
-          if (engage && !String(reason).trim()) return; // the form requires it; nothing is sent without a reason
+          : askForm({ title: T('Release the emergency stop'), message: T('Releasing resumes nothing: work the stop covered stays stopped. The reason is recorded with your name.'),
+              submitLabel: T('Release the stop'),
+              fields: [{ name: 'reason', label: T('Why may it be released?'), type: 'textarea', required: true }] });
+        asked.then(function (v) {
+          var reason = v ? String(v.reason || '').trim() : '';
+          if (!reason) return; // the form requires it; nothing is sent without a reason
           kill.disabled = true;
           api('/system/agents/kill-switch', {
-            method: 'POST', body: JSON.stringify({ engage: engage, reason: String(reason).trim() }),
-          }).then(function (d) { SY.intelligence = d; paint(host); })
+            method: 'POST', body: JSON.stringify({ engage: engage, reason: reason }),
+          }).then(function (d) { SY.intelligence = d; SY.stop = null; SY.capabilities = null; go(host, SY.module); })
             .catch(function (e) { failed(e); kill.disabled = false; });
+        });
+        return;
+      }
+
+      // The emergency stop, scoped (FLEAO L1). Each change is the Platform Owner's, with a reason, and recorded.
+      var stopRelease = ev.target.closest('[data-sy-stop-release]');
+      var stopHalt = ev.target.closest('[data-sy-stop-halt]');
+      var stopScoped = ev.target.closest('[data-sy-stop-scoped]');
+      if (stopRelease || stopHalt || stopScoped) {
+        ev.preventDefault();
+        var stopBtn = stopRelease || stopHalt || stopScoped;
+        var stopAgents = (SY.stop && SY.stop.agents) || [];
+        var stopAsk = stopRelease
+          ? askForm({ title: T('Release this stop'), subject: stopRelease.getAttribute('data-sy-stop-release'),
+              message: T('Releasing resumes nothing: work the stop covered stays stopped. The reason is recorded with your name.'),
+              submitLabel: T('Release the stop'),
+              fields: [{ name: 'reason', label: T('Why may it be released?'), type: 'textarea', required: true }] })
+              .then(function (v) { return v ? { action: 'RELEASE', scope: stopRelease.getAttribute('data-sy-stop-release'), reason: v.reason } : null; })
+          : stopHalt
+            ? askForm({ title: T('Halt every agent'), message: T('Every agent stops at its next step, reading and drafting included. Work it stops is never resumed.'),
+                submitLabel: T('Halt every agent'), danger: true,
+                fields: [{ name: 'reason', label: T('Why are the agents being halted?'), type: 'textarea', required: true }] })
+                .then(function (v) { return v ? { action: 'ENGAGE', scope: 'global', strength: 'HALT', reason: v.reason } : null; })
+            : askForm({ title: T('Stop one agent or loop'), message: T('Only what you name is stopped; a wider stop already engaged still applies.'),
+                submitLabel: T('Engage the stop'), danger: true,
+                fields: [
+                  { name: 'target', label: T('What to stop'), type: 'select', required: true,
+                    options: stopAgents.map(function (a) { return ['agent:' + a.id, a.title + ' · ' + a.id, true]; }).concat([['loop', T('A loop, named below')]]) },
+                  { name: 'loop', label: T('Loop id, when stopping a loop'), type: 'text' },
+                  { name: 'strength', label: T('Strength'), type: 'select', required: true,
+                    options: [['ACTIONS', T('Stop actions: writes are refused')], ['HALT', T('Halt: the agent stops at its next step')]] },
+                  { name: 'reason', label: T('Why is it being stopped?'), type: 'textarea', required: true },
+                ] })
+                .then(function (v) {
+                  if (!v) return null;
+                  var scope = v.target === 'loop' ? 'loop:' + String(v.loop || '').trim() : v.target;
+                  return { action: 'ENGAGE', scope: scope, strength: v.strength, reason: v.reason };
+                });
+        stopAsk.then(function (change) {
+          if (!change || !String(change.reason || '').trim()) return;
+          change.reason = String(change.reason).trim();
+          stopBtn.disabled = true;
+          api('/system/agents/stop', { method: 'POST', body: JSON.stringify(change) })
+            .then(function (d) { SY.stop = d.stop; SY.intelligence = null; SY.capabilities = null; go(host, SY.module); })
+            .catch(function (e) { failed(e); stopBtn.disabled = false; });
         });
         return;
       }

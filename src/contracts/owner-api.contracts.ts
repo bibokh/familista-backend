@@ -1540,6 +1540,23 @@ export const AgentsRoomSummarySchema = z.object({
   tools: Count, dataCeiling: z.string().min(1), outputs: Count, supervisor: z.string().min(1),
   runtimeAgent: z.string().min(1).nullable(), digest: z.string().regex(/^[0-9a-f]{12}$/),
 }).strict();
+// The emergency stop (FLEAO L1, platform/intelligence/emergency-stop.ts): every stop in force with the Owner's reason,
+// whether this process could read and verify the record, and how a change reaches every process. Agents appear by
+// registry id and title only; no job, club, person, input or output is part of the shape.
+const StopStrengthSchema = z.enum(['ACTIONS', 'HALT']);
+export const AgentStopViewSchema = z.object({
+  mode: z.enum(['AUTHORITATIVE', 'MEMORY']),
+  status: z.enum(['KNOWN', 'UNAVAILABLE']),
+  cause: z.enum(['NOT_STARTED', 'NOT_LOADED', 'READ_FAILED', 'STALE', 'INTEGRITY']).nullable(),
+  global: z.object({ engaged: z.boolean(), strength: StopStrengthSchema.nullable(), reason: z.string().nullable() }).strict(),
+  active: z.array(z.object({
+    scope: z.string().min(1), kind: z.enum(['GLOBAL', 'LOOP', 'AGENT']), id: z.string().min(1).nullable(),
+    strength: StopStrengthSchema, reason: z.string(), engagedAt: z.string(), version: Count,
+  }).strict()),
+  version: Count, head: Sha256.nullable(), readAt: z.string().nullable(), ageMs: Count.nullable(),
+  pollMs: Count, staleAfterMs: Count, sync: z.enum(['REDIS_AND_POLL', 'POLL', 'NONE']),
+  agents: z.array(z.object({ id: z.string().min(1), title: z.string().min(1) }).strict()),
+}).strict();
 export const AgentsRoomOverviewSchema = z.object({
   environment: z.enum(['PRODUCTION', 'STAGING', 'LAB', 'PREVIEW']),
   activation: z.object({ newAgentsActive: z.literal(0), labRuntime: z.literal('NOT_PRESENT') }).strict(),
@@ -1550,6 +1567,7 @@ export const AgentsRoomOverviewSchema = z.object({
   }).strict(),
   invariants: z.array(z.object({ id: z.string().min(1), holds: z.boolean(), detail: z.string().min(1) }).strict()),
   agents: z.array(AgentsRoomSummarySchema),
+  emergencyStop: AgentStopViewSchema,
 }).strict();
 // The agent runtime the room draws beside the registry (platform/intelligence/agent-runtime.ts):
 // whether the runtime enforces the registry, and what its agents did in the last 24 hours, as totals
@@ -2024,7 +2042,12 @@ export const OWNER_API_CONTRACTS: ApiContract[] = [
   {
     endpoint: '/system/agents', module: 'AI Agents Operations Room',
     schema: AgentsRoomOverviewSchema, consumer: 'public/agents-room/agents-room.js',
-    reads: ['environment', 'activation', 'killSwitch', 'registry', 'invariants', 'agents'],
+    reads: ['environment', 'activation', 'killSwitch', 'registry', 'invariants', 'agents', 'emergencyStop'],
+  },
+  {
+    endpoint: '/system/agents/stop', module: 'AI Agent Control',
+    schema: AgentStopViewSchema, consumer: 'public/system/system.js',
+    reads: ['status', 'cause', 'active', 'version', 'head', 'sync', 'agents'],
   },
   {
     endpoint: '/system/agents/runtime', module: 'AI Agents Operations Room',
@@ -2144,6 +2167,9 @@ void [_gIndex, _gView, _gOne, _gSummary, _gNode, _gEdge, _gSource];
 import type { AgentRuntimeView } from '../platform/intelligence/agent-runtime';
 const _agentRuntime: Exact<z.infer<typeof AgentsRoomRuntimeSchema>, AgentRuntimeView> = true;
 void [_agentRuntime];
+import type { StopView } from '../platform/intelligence/emergency-stop';
+const _agentStop: Exact<z.infer<typeof AgentStopViewSchema>, StopView> = true;
+void [_agentStop];
 const _cIndex: Exact<z.infer<typeof DesignSystemComponentsIndexSchema>, DesignSystemComponentsIndex> = true;
 const _cDetail: Exact<z.infer<typeof DesignSystemComponentDetailSchema>, DesignSystemComponentDetail> = true;
 const _cRecord: Exact<z.infer<typeof ComponentRecordSchema>, ComponentRecord> = true;

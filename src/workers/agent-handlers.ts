@@ -25,6 +25,8 @@ import { AIAgent, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import * as aiOps from '../services/ai-ops.service';
+// FLEAO L1: each record a handler writes is checked against the emergency stop in the same transaction.
+import { guardedAgentWrite } from './agent-effects';
 
 export interface AgentJobContext {
   jobId:   string;
@@ -127,7 +129,7 @@ async function emitRecommendation(
   score?: number,
 ): Promise<void> {
   try {
-    await aiOps.createRecommendation({ clubId, matchId, agent, kind, title, content, score });
+    await guardedAgentWrite((db) => aiOps.createRecommendation({ clubId, matchId, agent, kind, title, content, score }, db));
   } catch (err) { logger.warn('[agent-handler] recommendation emit failed', { err: (err as Error).message }); }
 }
 
@@ -141,7 +143,7 @@ async function emitReport(
   payload?: Prisma.InputJsonValue,
 ): Promise<void> {
   try {
-    await aiOps.createReport({ clubId, matchId, agent, kind, title, content, payload });
+    await guardedAgentWrite((db) => aiOps.createReport({ clubId, matchId, agent, kind, title, content, payload }, db));
   } catch (err) { logger.warn('[agent-handler] report emit failed', { err: (err as Error).message }); }
 }
 
@@ -235,7 +237,7 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
 
   for (const p of at_risk.filter((x) => x.score >= 0.85)) {
     try {
-      await aiOps.createAlert({
+      await guardedAgentWrite((db) => aiOps.createAlert({
         clubId:   ctx.clubId,
         teamId:   teamId,
         playerId: p.id,
@@ -245,7 +247,7 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
         title:    `${p.firstName} ${p.lastName} — high injury risk`,
         message:  `Composite risk score ${(p.score * 100).toFixed(0)}% (condition ${p.condition ?? '—'}, status ${p.isInjured ? 'INJURED' : p.medicalStatus ?? 'HEALTHY'}).`,
         payload:  { score: p.score, condition: p.condition, isInjured: p.isInjured, medicalStatus: p.medicalStatus } as Prisma.InputJsonValue,
-      });
+      }, db));
     } catch (_) {/* swallow */}
   }
 
@@ -439,11 +441,11 @@ async function runFinanceHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
   // Emit alerts on every anomaly so they reach the AI Ops queue.
   for (const a of anomalies) {
     try {
-      await aiOps.createAlert({
+      await guardedAgentWrite((db) => aiOps.createAlert({
         clubId: ctx.clubId, agent: 'FINANCE', kind: 'FINANCE_ANOMALY', severity: 'WARN',
         title: 'Finance anomaly detected', message: a,
         payload: { detected: a, at: now.toISOString() } as Prisma.InputJsonValue,
-      });
+      }, db));
     } catch (_) { /* swallow */ }
   }
 

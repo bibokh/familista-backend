@@ -179,6 +179,9 @@ body.ar-agents-open { overflow: hidden; }
   text-transform: uppercase; color: var(--fam-text-secondary);
 }
 .ar-cell-v { display: flex; align-items: center; min-height: 32px; min-width: 0; }
+/* A state chip in a rail cell wraps inside its cell rather than running into the next one, in every language
+   (the emergency stop's "Engaged: autonomous actions stopped" did at 1440). */
+.ar-cell-v .ar-chip { max-width: 100%; white-space: normal; line-height: var(--fam-font-line-height-snug); }
 .ar-cell-v code { font-size: var(--fam-font-size-md); color: var(--fam-text-primary); }
 .ar-cell-sub { font-size: var(--fam-font-size-xs); color: var(--fam-text-secondary); line-height: var(--fam-font-line-height-snug); }
 .ar-big { font-size: var(--fam-font-size-3xl); font-weight: var(--fam-font-weight-black); line-height: var(--fam-font-line-height-none); font-variant-numeric: tabular-nums; }
@@ -234,6 +237,25 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--fam-space-3); margin-bottom: var(--fam-space-3); flex-wrap: wrap; }
 .ar-panel-title { font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-extrabold); letter-spacing: var(--fam-font-tracking-label); text-transform: uppercase; }
 .ar-panel-note { font-size: var(--fam-font-size-xs); color: var(--fam-text-secondary); }
+
+/* The emergency stop (FLEAO L1): a state, drawn as an edge and a hairline, never a filled block. */
+.ar-stop-state {
+  display: grid; gap: 2px; margin-bottom: var(--fam-space-3); padding: var(--fam-space-2) var(--fam-space-3);
+  border-radius: var(--fam-radius-md); border: var(--fam-border-width-hairline) solid var(--fam-border-default);
+  border-inline-start: 3px solid var(--fam-status-success); font-size: var(--fam-font-size-sm); line-height: 1.45;
+}
+.ar-stop-state b { font-weight: var(--fam-font-weight-bold); color: var(--fam-text-primary); }
+.ar-stop-state span { color: var(--fam-text-secondary); }
+.ar-stop-state--warn { border-inline-start-color: var(--fam-status-warning); }
+.ar-stop-state--crit { border-inline-start-color: var(--fam-status-critical); }
+.ar-stop-list { list-style: none; margin: 0 0 var(--fam-space-3); padding: 0; display: grid; gap: var(--fam-space-2); }
+.ar-stop-i { padding: var(--fam-space-2) 0; border-bottom: var(--fam-border-width-hairline) solid var(--fam-border-subtle); }
+.ar-stop-row { display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-2); min-width: 0; }
+.ar-stop-scope { min-width: 0; overflow-wrap: anywhere; font-size: var(--fam-font-size-sm); }
+.ar-stop-kind { font-size: var(--fam-font-size-2xs); text-transform: uppercase; letter-spacing: var(--fam-font-tracking-label); color: var(--fam-text-secondary); }
+.ar-stop-why { margin-top: 2px; font-size: var(--fam-font-size-sm); color: var(--fam-text-primary); overflow-wrap: anywhere; }
+.ar-stop-when { margin-top: 2px; font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); }
+.ar-stop-note { margin-top: var(--fam-space-3); }
 .ar-note { margin: 0; font-size: var(--fam-font-size-md); color: var(--fam-text-secondary); line-height: var(--fam-font-line-height-relaxed); }
 .ar-sub {
   margin: var(--fam-space-3) 0 var(--fam-space-2); font-size: var(--fam-font-size-xs); font-weight: var(--fam-font-weight-extrabold);
