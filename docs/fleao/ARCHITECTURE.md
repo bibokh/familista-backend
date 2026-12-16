@@ -218,10 +218,15 @@ pattern for `deleteClub` and the other protected tools.
   before the change, or it is refused after it. Effects are checked immediately before they write, in the same
   transaction as the write.
 - **Halted work** ends as `CANCELLED`, with an error that names the stop. The job status has no `STOPPED` value, and
-  L1 adds no migration (D2).
+  L1 adds no migration (D2). Work queued at any time before a stop is released, before it was engaged or while it was
+  in force, never runs after the release. A database outage or a restart releases nothing: the stop is read back
+  from the record.
 - **Integrity.** The stop's entries form a hash chain. A process also remembers the highest version it has seen.
   A broken chain, or a version going backwards, makes the state unknown, which fails closed. The chain is not keyed,
-  so it detects accidents and casual edits, not an attacker with write access to the database.
+  so it detects accidents and casual edits, not an attacker with write access to the database. The highest version
+  lives in process memory only: a database restored to a point before a stop is caught while any process is still
+  running, but not when every process restarts with the restore. Then the stop, like everything else after that
+  point, is gone and must be engaged again. Closing that gap is a proposal for the Owner (ROADMAP, L1 status).
 - **A halt is never weakened in place.** Downgrading it to "stop actions" is refused; it is released first.
 - **The legacy route** `POST /api/v1/system/agents/kill-switch` writes the global "stop actions" through the same
   record. A release now needs a reason there too (the Owner's L1 requirement).

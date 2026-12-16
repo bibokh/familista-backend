@@ -450,6 +450,49 @@ suite('Agents emergency stop, across processes, on real PostgreSQL', () => {
       await w.stop();
     }, 180_000);
 
+    it('an Owner halt outlasts a database outage and a restart, and the work it held never resumes on its own', async () => {
+      await releaseAll(api);
+      const pg = new URL(ADMIN_URL);
+      const gate = await new Gate(pg.hostname === 'localhost' ? '127.0.0.1' : pg.hostname, Number(pg.port || 5432)).open();
+      gates.push(gate);
+      const viaGate = new URL(urlFor(DB, ROLE, PASSWORD)); viaGate.hostname = '127.0.0.1'; viaGate.port = String(gate.port);
+      const env = { DATABASE_URL: viaGate.toString(), DIRECT_URL: viaGate.toString() };
+      let w = await start('worker', env);
+      const snapshot = async (): Promise<Row> => (await w.send('stop-state')).snapshot as Row;
+      const halts = (s: Row): string[] => (s.active as Row[]).map((a) => `${a.scope}/${a.strength}`);
+
+      const queuedBefore = await analysisJob();
+      expect((await stopCall(api, 'owner', { action: 'ENGAGE', scope: 'global', strength: 'HALT', reason: 'halt through an outage' })).status).toBe(200);
+      await waitFor('the worker to see the halt', async () => { const s = await snapshot(); return s.status === 'KNOWN' && halts(s).includes('global/HALT') ? s : null; }, 20_000, 50);
+      // Queued while the halt is in force and left waiting: nothing runs it until after the release.
+      const queuedDuring = await analysisJob();
+
+      // The database goes away and comes back: the halt is read back from the record, not released.
+      await gate.cut();
+      await waitFor('the stop to become unavailable', async () => (await snapshot()).status === 'UNAVAILABLE', 20_000, 50);
+      await gate.open();
+      const recovered = await waitFor('the stop to be readable again', async () => { const s = await snapshot(); return s.status === 'KNOWN' ? s : null; }, 30_000, 50);
+      expect(halts(recovered)).toEqual(['global/HALT']);
+      const refused = (await w.send('authorize', { agent: 'CLUB_MANAGER', clubId: CLUB, tool: 'createReport' })).decision as Row;
+      expect([refused.allowed, refused.reason]).toEqual([false, expect.stringMatching(/halted by the emergency stop/)]);
+
+      // The worker is restarted: the halt is read at boot.
+      await w.stop();
+      w = await start('worker', env);
+      const booted = await snapshot();
+      expect([booted.status, halts(booted)]).toEqual(['KNOWN', ['global/HALT']]);
+
+      // Only the Owner's release ends it, and the release resumes nothing it held, even work nothing had run yet.
+      expect((await stopCall(api, 'owner', { action: 'RELEASE', scope: 'global', reason: 'outage over, review complete' })).status).toBe(200);
+      await waitFor('the worker to see the release', async () => { const s = await snapshot(); return s.status === 'KNOWN' && halts(s).length === 0 ? s : null; }, 20_000, 50);
+      const queuedAfter = await analysisJob();
+      await w.send('run-jobs', { jobIds: [queuedBefore, queuedDuring, queuedAfter] });
+      const rows = [await jobRow(queuedBefore), await jobRow(queuedDuring), await jobRow(queuedAfter)];
+      expect(rows.map((r) => r.status)).toEqual(['CANCELLED', 'CANCELLED', 'SUCCESS']);
+      expect([rows[0].error, rows[1].error]).toEqual([expect.stringMatching(/never resumed/), expect.stringMatching(/never resumed/)]);
+      await w.stop();
+    }, 240_000);
+
     it('a change reaches every process at once over Redis, and within one poll when Redis is down', async () => {
       await releaseAll(api);
       let redisUrl = process.env.AGENT_STOP_REDIS_URL ?? '';

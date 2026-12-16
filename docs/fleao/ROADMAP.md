@@ -45,6 +45,12 @@ differently from their wording below:
 - criterion 5: a halted job ends `CANCELLED`, with an error naming the stop, because L1 adds no migration;
 - criterion 4: while the state is unknown, reads by agents stop as well, because nothing is claimed.
 
+**Open proposal for the Owner (not built in L1):** a database restored to a point before a stop, together with a
+restart of every process, loses the stop with everything else after that point (ARCHITECTURE §4.4, Integrity).
+Closing it would keep the highest stop version outside the database, for example in the production Redis, and
+would add an Owner acknowledgement for a restore that is meant. It changes how the stop proves its own integrity,
+so it waits for the Owner's decision.
+
 **Scope:**
 - **The stop.** Event-sourced in `PlatformAuditLog`, broadcast through `src/infra/channel-bridge.ts`, and
   re-read every ≤ 5 s by every process.

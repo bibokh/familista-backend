@@ -115,11 +115,18 @@ describe('verdictFor: who is stopped, by what, for which effect', () => {
     expect(verdictFor(mixed, { agentId: 'agent:TACTICAL' }, 'DRAFT').scope).toBe('agent:club.tactical');
   });
 
-  it('never resumes: work queued before a stop stays stopped after its release; work queued after runs', () => {
+  it('never resumes: work queued before a stop is released stays stopped after it; work queued after runs', () => {
     const released = state([['ENGAGED', 'global', 'HALT', T1], ['RELEASED', 'global', null, T2]]);
     const before = verdictFor(released, { agentId: 'agent:CLUB_MANAGER', createdAt: new Date(T0) }, 'DRAFT');
     expect([before.stopped, before.reason]).toEqual([true, expect.stringMatching(/never resumed/)]);
     expect(verdictFor(released, { agentId: 'agent:CLUB_MANAGER', createdAt: new Date('2026-12-16T10:15:00Z') }, 'DRAFT').stopped).toBe(false);
+    // Work queued while the halt was in force, and left waiting because nothing ran it then, stays stopped too.
+    const during = verdictFor(released, { agentId: 'agent:CLUB_MANAGER', createdAt: new Date('2026-12-16T10:07:00Z') }, 'DRAFT');
+    expect([during.stopped, during.scope, during.reason]).toEqual([true, 'global', expect.stringMatching(/never resumed/)]);
+    // A stop engaged, released and engaged again: each window covers only what was queued before its own release.
+    const twice = state([['ENGAGED', 'global', 'HALT', T0], ['RELEASED', 'global', null, T1], ['ENGAGED', 'global', 'HALT', T2], ['RELEASED', 'global', null, '2026-12-16T10:20:00.000Z']]);
+    expect(verdictFor(twice, { createdAt: new Date('2026-12-16T10:06:00Z') }, 'DRAFT').stopped).toBe(true);
+    expect(verdictFor(twice, { createdAt: new Date('2026-12-16T10:25:00Z') }, 'DRAFT').stopped).toBe(false);
     // A released "stop actions" covers only the writes it stopped.
     const actions = state([['ENGAGED', 'global', 'ACTIONS', T1], ['RELEASED', 'global', null, T2]]);
     expect(verdictFor(actions, { createdAt: new Date(T0) }, 'DRAFT').stopped).toBe(false);

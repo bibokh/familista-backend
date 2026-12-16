@@ -83,8 +83,12 @@ export interface ActiveStop {
   version: number;
 }
 
-/** Every engagement ever recorded, so work queued before one never runs after it is released. */
-interface Engagement { scope: string; strength: StopStrength; at: number }
+/**
+ * Every engagement ever recorded, with when it was released (null while it is
+ * in force), so that work queued before a release, whether before the stop was
+ * engaged or while it was in force, never runs after it.
+ */
+interface Engagement { scope: string; strength: StopStrength; at: number; until: number | null }
 
 export interface StopState {
   status: 'KNOWN' | 'UNAVAILABLE';
@@ -102,7 +106,7 @@ export interface StopSubject {
   /** A registry manifest id (`club.tactical`), a runtime identity (`agent:TACTICAL`) or a LAB one (`lab:id@version`). */
   agentId?: string | null;
   loopId?: string | null;
-  /** When the work was queued. A stop engaged at or after it covers the work for good. */
+  /** When the work was queued. A stop that covered it at any time before its release covers it for good. */
   createdAt?: Date | null;
 }
 
@@ -178,11 +182,12 @@ export function verdictFor(state: StopState, subject: StopSubject, effect: StopE
   }
   if (subject.createdAt) {
     const queued = subject.createdAt.getTime();
-    const earlier = state.engagements.find((e) => e.at >= queued && applies(e.scope, subject) && (e.strength === 'HALT' || effect === 'WRITE'));
+    // Only a released engagement can be left here (one in force answered above): it covers what was queued before its release.
+    const earlier = state.engagements.find((e) => e.until !== null && e.until >= queued && applies(e.scope, subject) && (e.strength === 'HALT' || effect === 'WRITE'));
     if (earlier) {
       return {
         stopped: true, scope: earlier.scope, strength: earlier.strength,
-        reason: `An emergency stop (${earlier.scope}) was engaged after this work was queued; stopped work is never resumed`,
+        reason: `An emergency stop (${earlier.scope}) covered this work before it was released; stopped work is never resumed`,
       };
     }
   }
@@ -246,9 +251,11 @@ export function fold(raw: unknown[], readAt: Date = new Date()): StopState {
         scope: e.scope, kind, id: kind === 'GLOBAL' ? null : e.scope.slice(e.scope.indexOf(':') + 1),
         strength: e.strength, reason: e.reason, engagedAt: e.at, version: e.version,
       });
-      engagements.push({ scope: e.scope, strength: e.strength, at: Date.parse(e.at) });
+      engagements.push({ scope: e.scope, strength: e.strength, at: Date.parse(e.at), until: null });
     } else if (e.state === 'RELEASED') {
       active.delete(e.scope);
+      const releasedAt = Date.parse(e.at);
+      for (const g of engagements) if (g.scope === e.scope && g.until === null) g.until = releasedAt;
     } else {
       return unavailable('INTEGRITY');
     }
