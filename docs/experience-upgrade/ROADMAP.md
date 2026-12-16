@@ -507,7 +507,9 @@ recording it here. PR #204 expands no AI permission and does not start Design St
 | E2 | AI Tactical Brain: scoring `AI_TACTICAL_CHALLENGE` entries | **blocked** | challenge format; evaluation algorithm approval |
 | E3 | Operations Research: tournament slots, facilities, resources | **blocked** | cross-club hand-off approval; facility and resource models |
 | E4 | Agents Operations Room: an agent that reads or drafts events | **blocked** | Owner decision on agent permissions |
+| E5 | Event Artwork Library: Owner-managed uploads, cinematic banners, realistic imagery, reusable templates | **accepted, not started** | licensing and image-rights decision (Owner, legal); asset pipeline type safety; storage migration under RLS |
 
+E5 was accepted on 2026-12-15, after PR #205 shipped the ten vector artwork templates; it is not part of that PR.
 Each is a separate PR with its own Owner approval.
 Every one of them must leave CI green, including the PostgreSQL, authorization and browser-security suites.
 
@@ -604,3 +606,69 @@ Every one of them must leave CI green, including the PostgreSQL, authorization a
   - The registry and read-policy tests pass with the new declaration.
   - An integration test proves the tool returns only the calling club's events and fails without the RLS context.
   - An agent action reaches the approval queue and does nothing until a human approves it.
+
+### E5 · Event Artwork Library (Owner-managed)
+
+- **What exists.**
+  - PR #205 draws every banner from one of ten vector templates in `public/events/events-art.js` (a floodlit
+    stadium, a pitch, rim-lit players, a trophy, a podium and so on). The Owner assigns one per event type in
+    Events design (`FamEventDesign`, which is versioned and audited); an organiser may choose one for a single
+    event (the `ARTWORKS` enum in `src/events-center/rules.ts`). These are illustrations, not photographs.
+  - An upload pipeline already exists for white-label assets: `src/services/admin-asset.service.ts`, with a MIME
+    whitelist, size caps, a sha256 checksum, the local or S3 storage adapter (`src/lib/storage/`) and an audit
+    entry. Storage keys are guarded by `src/security/storage-keys.ts`. The pipeline is scoped to one club and
+    marked `@ts-nocheck`.
+  - The CSP's `img-src` already allows `'self'`, `data:`, `blob:` and `https:`.
+- **Dependencies, in order:**
+  1. **An Owner decision on licensing and image rights:**
+     - which sources are allowed: commissioned, licensed stock or club-owned;
+     - who may upload: the Owner only, or clubs too;
+     - what is kept with each image: the licence, its holder, its expiry and the credit line.
+     Realistic imagery of identifiable players needs image rights and consent, so this is a legal decision as
+     well as a product one.
+  2. **Asset pipeline type safety:** export `PayloadTooLargeError` and `UnsupportedMediaTypeError` from
+     `src/utils/errors`, then remove `@ts-nocheck`. Then extend the pipeline to a platform scope, rather than
+     building a second one beside it.
+  3. **A migration for a platform-scoped library** (for example `FamEventArtwork`):
+     - fields for the template or image kind, storage key, content type, size, dimensions, checksum, licence,
+       status and version;
+     - FORCE RLS: every club can read it; only the Owner, in system mode, can write it.
+     - Events and the design refer to a library item by id beside today's enum, so existing events keep
+       working unchanged.
+  4. **Server-side processing:**
+     - re-encode every upload, which also strips EXIF and GPS metadata;
+     - derive 16:9 WebP or AVIF sizes for 640, 1280 and 1920 px;
+     - enforce byte and pixel limits. `sharp` is already an optional dependency.
+  5. **Delivery:** from S3-compatible storage through the existing adapter, same-origin or by signed URL, with
+     cache headers. No new third-party origin.
+  6. **UI:**
+     - Owner, in Events design: upload, preview on a real card at 1440 and 390 px, set the crop focal point,
+       assign to an event type, retire.
+     - Club organiser: picks from the library for a single event.
+- **Security requirements:**
+  - Only the Owner writes to the library. Every change is audited (`events.artwork.*`), and so is every refusal.
+    Clubs only read.
+  - Uploads are checked by their content (magic bytes), not by the type the client declares.
+  - SVG uploads are refused, because SVG can carry script.
+  - Byte and pixel limits are enforced, and re-encoding removes metadata.
+  - Storage keys sit under a platform root asserted by `storage-keys.ts`. No club can write or overwrite one.
+  - The CSP stays the same or gets narrower.
+  - Retiring an image never breaks an event: the event falls back to its template.
+- **Acceptance criteria:**
+  - **PostgreSQL integration test:**
+    - the Owner uploads and assigns an image, and both test clubs' cards draw it;
+    - a club administrator's upload is refused with 403 and audited;
+    - a write in club-mode RLS is denied;
+    - a retired image falls back to its template.
+  - **Hostile uploads:** SVG, polyglot, oversized and EXIF/GPS-carrying files are refused or stripped, each
+    with a negative control.
+  - **Browser proof (P37 style):**
+    - EN, DE and AR at 1440 and 390 px;
+    - the banner keeps its fixed 16:9 box, so the page does not shift as it loads;
+    - axe finds nothing; there is no CSP violation;
+    - the banner stays decorative (`aria-hidden`), as it is today.
+  - **Budget:** a banner is at most 150 KB as WebP at 1280 px, and the Events page's largest-contentful-paint
+    time does not regress.
+  - An image cannot be assigned until its licence fields are filled.
+- **Cost:** EUR 0 to build on the existing storage and pipeline. Licensed photography or commissioned 3D artwork
+  is a spend that the Owner approves first.
