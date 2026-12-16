@@ -344,12 +344,48 @@ writes nothing to production.
 ## Recovery
 
 Never restore over the live database (`scripts/rollback.sh` refuses to).
-Instead:
 
-1. Create a new, empty PostgreSQL database, **version 17 or newer** (Render:
+**Agents first: the FLEAO L1.1 interim rule.** Until milestone L1.1
+(`docs/fleao/ROADMAP.md`) is implemented and verified, a production restore is
+a security-sensitive operation, for two reasons:
+- The agents' emergency stop lives in the database being replaced, so a
+  restore can erase a stop.
+- It can bring back agent work that a stop had ended.
+
+The Platform Owner runs steps 1, 4 and 6.
+
+1. **Shut the agents down.** In SYSTEM → AI Agent Control, engage **Halt every
+   agent**, giving the restore as the reason. Write down every stop in force
+   (scope, strength and reason) and the record's version shown under the panel
+   (`v<number> · <hash>`). You will engage them again in step 6.
+2. Create a new, empty PostgreSQL database, **version 17 or newer** (Render:
    new database, same region — see *Versions* above).
-2. Run the drill above with `DRILL_DATABASE_URL` pointing at it.
-3. Check the report, then point the service's `DATABASE_URL` / `DIRECT_URL`
+3. Run the drill above with `DRILL_DATABASE_URL` pointing at it.
+4. **Reconcile the restored agent work** in the new database, before any
+   service points at it. Agent jobs that had not finished when the backup was
+   taken are ended, so none of them runs again:
+
+   ```sql
+   UPDATE "AIAgentJob"
+      SET status = 'CANCELLED', "finishedAt" = now(),
+          error = 'Stopped: the database was restored; only the Owner reactivates agents (FLEAO L1.1 interim procedure)'
+    WHERE status IN ('PENDING', 'RUNNING');
+   ```
+
+   Keep the number of rows it reports with the record of the restore.
+5. Check the report, then point the service's `DATABASE_URL` / `DIRECT_URL`
    at the new database and redeploy. `prisma migrate deploy` on start applies
    any migrations newer than the backup.
-4. Keep the old database until the new one is confirmed, then retire it.
+6. **Engage the stops again at once.** The restored record does not have them.
+   As soon as SYSTEM answers:
+   - engage **Halt every agent** again;
+   - engage every stop written down in step 1.
+
+   Release them only after reviewing the restored state. A release resumes
+   nothing queued before it.
+7. Keep the old database until the new one is confirmed, then retire it.
+
+**What this procedure does not close.** Between step 5 and step 6, agents can
+start new work, whether scheduled or asked for. Restored work cannot run,
+because step 4 ended it. L1.1 closes the window: a database that has not been
+verified will start with every agent stopped, until the Owner verifies it.
