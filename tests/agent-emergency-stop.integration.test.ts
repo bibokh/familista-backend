@@ -153,7 +153,8 @@ suite('Agents emergency stop, across processes, on real PostgreSQL', () => {
         method, headers: { authorization: bearer(who), 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
         signal: abort.signal,
       });
-      return { status: r.status, body: await r.json().catch(() => ({})) };
+      const parsed: unknown = await r.json().catch(() => ({}));
+      return { status: r.status, body: parsed && typeof parsed === 'object' ? (parsed as Row) : {} };
     } catch (err) {
       throw new Error(`${method} ${route} on ${p.role} failed (${(err as Error).message}); its log ends: ${p.log.join('').slice(-3000)}`);
     } finally { clearTimeout(timer); }
