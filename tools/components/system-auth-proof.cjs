@@ -41,11 +41,14 @@ module.exports = async function proofSystemAuth({ browser, check, OUT, ROOT, BAS
     if (opts.token) await ctx.addCookies([{ name: 'access_token', value: opts.token, domain: '127.0.0.1', path: '/', httpOnly: true }]);
     await ctx.addInitScript((l) => { try { localStorage.setItem('familista.locale', l); localStorage.setItem('familista_token', ''); } catch (_) { /* private mode */ } }, opts.locale || 'en-GB');
     if (opts.whoami) await ctx.route('**' + WHOAMI, opts.whoami);
+    // app.js's session restore (tryAutoLogin asks /auth/me first): held back to put it after SYSTEM's first paint.
+    if (opts.restore) await ctx.route('**/api/v1/auth/me', opts.restore);
+    for (const [pattern, handler] of opts.routes || []) await ctx.route(pattern, handler);
     const page = await ctx.newPage();
-    const seen = { whoami: 0, protected: [], whoamiStatus: [], errors: [] };
+    const seen = { whoami: 0, whoamiAt: [], protected: [], whoamiStatus: [], errors: [], t0: Date.now() };
     page.on('request', (r) => {
       const p = new URL(r.url()).pathname;
-      if (p === WHOAMI) seen.whoami++;
+      if (p === WHOAMI) { seen.whoami++; seen.whoamiAt.push(Date.now() - seen.t0); }
       else if (isProtected(p)) seen.protected.push(p);
     });
     page.on('response', (r) => { if (new URL(r.url()).pathname === WHOAMI) seen.whoamiStatus.push(r.status()); });
@@ -155,6 +158,54 @@ module.exports = async function proofSystemAuth({ browser, check, OUT, ROOT, BAS
     check('P38 in Arabic the card is right to left and in Arabic, and its way back points back',
       ar.dir === 'rtl' && ar.h1 === AR['SYSTEM could not reach the server'] && ar.retry === AR['Try again'] && /matrix\(-1/.test(String(ar.arrow)) && !ar.overflow, ar);
     await shot(s.page, 'offline-ar-390');
+    await s.ctx.close();
+  }
+
+  {
+    // The same card when the platform's Arabic arrives after SYSTEM has drawn (its bundle held back 3 s): SYSTEM follows
+    // the platform's language when it settles, rather than staying on the fallback it was first drawn in.
+    const slowArabic = ['**/i18n/locales/ar.json', (route) => sleep(3000).then(() => route.continue()).catch(() => {})];
+    const s = await session(MOBILE, { token: TOKENS.owner, locale: 'ar', routes: [slowArabic], whoami: (route) => route.abort('internetdisconnected') });
+    await s.page.waitForSelector('#sy-root [data-sy-auth="offline"]', { timeout: 15000 }).catch(() => {});
+    await sleep(4500);
+    const late = await s.page.evaluate(() => {
+      const shell = document.querySelector('#sy-root [data-sy-auth]');
+      const h1 = shell && shell.querySelector('h1');
+      return { platform: window.I18N && window.I18N.locale(), dir: shell && shell.getAttribute('dir'), lang: shell && shell.getAttribute('lang'), h1: h1 && h1.textContent.trim() };
+    });
+    check('P38 in Arabic, when the platform\'s language arrives after SYSTEM is drawn, the card follows it: right to left, in Arabic, one whoami',
+      late.platform === 'ar' && late.dir === 'rtl' && late.lang === 'ar' && late.h1 === AR['SYSTEM could not reach the server'] && s.seen.whoami === 1, { ...late, whoami: s.seen.whoami });
+    await s.ctx.close();
+  }
+
+  // ── 4c · the session is restored after SYSTEM's first paint ──────────────────────────────────────────────────────
+  // A deep link draws SYSTEM at DOMContentLoaded; app.js restores the session from its cookie afterwards. In CI the
+  // order was luck, and three runs lost it (2026-12-16): whoami asked about "nobody yet" failed, the restore asked
+  // again, two whoami. Holding /auth/me back makes the order certain. SYSTEM waits for the restore, within a bound.
+  const lateRestore = (ms) => (route) => sleep(ms).then(() => route.continue()).catch(() => {});
+  const LATE = [
+    ['a network failure', (route) => route.abort('internetdisconnected'), 'offline'],
+    ['a malformed identity', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { isPlatformOwner: 'true' } }) }), 'invalid'],
+    ['the Owner', null, 'owner'],
+  ];
+  for (const [label, whoami, want] of LATE) {
+    const s = await session(DESKTOP, { token: TOKENS.owner, restore: lateRestore(1500), ...(whoami ? { whoami } : {}) });
+    await sleep(6000);
+    const st = await state(s.page);
+    const owner = want === 'owner';
+    check(`P38 a session restored 1.5 s after SYSTEM is drawn, then ${label}: one whoami, sent after the restore`,
+      s.seen.whoami === 1 && s.seen.whoamiAt[0] >= 1500 && st.auth === want && st.rail === owner && (owner ? s.seen.protected.length > 0 : s.seen.protected.length === 0),
+      { whoami: s.seen.whoami, at: s.seen.whoamiAt, st, protected: s.seen.protected.length });
+    await s.ctx.close();
+  }
+  {
+    // A restore that never answers: SYSTEM waits no longer than its bound (4 s), then asks once.
+    const s = await session(DESKTOP, { restore: () => {} });
+    await sleep(8000);
+    const st = await state(s.page);
+    check('P38 a session restore that never answers holds SYSTEM for at most its bound, then one whoami settles it',
+      s.seen.whoami === 1 && s.seen.whoamiAt[0] >= 3800 && s.seen.whoamiAt[0] < 7000 && st.auth === 'signed-out' && !st.rail && s.seen.protected.length === 0,
+      { whoami: s.seen.whoami, at: s.seen.whoamiAt, st });
     await s.ctx.close();
   }
 

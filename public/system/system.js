@@ -125,6 +125,28 @@
     SY_DIR = loc[2];
     return loadSystemDict(SY_LANG);
   }
+  // The platform settles its language after the page starts (public/i18n/i18n.js reads the bundle, then its locale
+  // changes), and a deep link draws SYSTEM before that, so the first render can read the fallback. Now that the first
+  // whoami waits for the session restore, SYSTEM's last render can land on either side of that moment. SYSTEM
+  // therefore follows the platform's language when it settles or is switched elsewhere (the top bar): the same
+  // language rule as its own switch, applied to its mounted host only, and it asks the server for nothing.
+  var followsPlatformLocale = false;
+  function followPlatformLocale() {
+    if (followsPlatformLocale || !window.I18N || typeof window.I18N.onChange !== 'function') return;
+    followsPlatformLocale = true;
+    window.I18N.onChange(function () {
+      var tag = storedSystemLocale();
+      if (localeOf(tag)[0] === SY_LANG) return;
+      setSystemLocale(tag).then(function () {
+        var host = document.getElementById('sy-root');
+        if (!host || !host.__syBound || !host.isConnected) return;
+        // Not while the reader is elsewhere: SYSTEM's next render reads the language anyway.
+        var page = host.closest ? host.closest('.page') : null;
+        if (page && !page.classList.contains('active')) return;
+        paint(host);
+      });
+    });
+  }
   /** This room's own switch: the room changes language, and the platform follows (public/i18n/i18n.js, roomChoose). */
   function chooseSetSystemLocale(code) {
     var ready = setSystemLocale(code);
@@ -1678,21 +1700,43 @@
     resetSession();
     SY.authKey = key;
   }
+  // A deep link draws SYSTEM at DOMContentLoaded, before app.js has restored the session from its cookie
+  // (tryAutoLogin). Asked then, whoami was about "nobody yet", and a failed answer is not carried to the restored
+  // session, so the restore asked a second time (P38, 2026-12-16). The one question therefore waits until the
+  // restore has decided (window.famSessionRestored, which app.js settles) and never longer than RESTORE_WAIT_MS:
+  // a restore that does not answer cannot hold SYSTEM on "checking". A page without app.js has nothing to wait for.
+  var RESTORE_WAIT_MS = 4000;
+  function sessionRestored() {
+    var restore = window.famSessionRestored;
+    if (!restore || typeof restore.then !== 'function') return Promise.resolve();
+    return new Promise(function (done) {
+      var bound = setTimeout(done, RESTORE_WAIT_MS);
+      var settled = function () { clearTimeout(bound); done(); };
+      restore.then(settled, settled);
+    });
+  }
   function whoami() {
     if (SY.auth !== 'unknown') return SY.whoPending || Promise.resolve();
     var gen = SY.gen;
     SY.auth = 'checking';
-    SY.whoPending = api('/system/whoami').then(function (d) {
+    SY.whoPending = sessionRestored().then(function () {
       if (gen !== SY.gen) return;
-      // A yes or a no, stated as a boolean. Anything else is not an answer, and is not taken as one.
-      if (!d || typeof d !== 'object' || typeof d.isPlatformOwner !== 'boolean') { SY.auth = 'invalid'; return; }
-      SY.who = d;
-      SY.auth = d.isPlatformOwner === true ? 'owner' : 'denied';
-    }, function (e) {
+      // Bound to the session the restore decided on before it is sent, so the answer belongs to that session: a
+      // question still checking is carried across the restore (settleSession); a different person ends it unsent.
+      settleSession();
       if (gen !== SY.gen) return;
-      var status = e && e.status;
-      SY.auth = status === 401 ? 'signed-out' : status === 403 ? 'refused' : typeof status === 'number' ? 'failed'
-        : e && e.network ? 'offline' : 'invalid';
+      return api('/system/whoami').then(function (d) {
+        if (gen !== SY.gen) return;
+        // A yes or a no, stated as a boolean. Anything else is not an answer, and is not taken as one.
+        if (!d || typeof d !== 'object' || typeof d.isPlatformOwner !== 'boolean') { SY.auth = 'invalid'; return; }
+        SY.who = d;
+        SY.auth = d.isPlatformOwner === true ? 'owner' : 'denied';
+      }, function (e) {
+        if (gen !== SY.gen) return;
+        var status = e && e.status;
+        SY.auth = status === 401 ? 'signed-out' : status === 403 ? 'refused' : typeof status === 'number' ? 'failed'
+          : e && e.network ? 'offline' : 'invalid';
+      });
     }).then(function () { if (gen === SY.gen) SY.whoPending = null; });
     return SY.whoPending;
   }
@@ -2297,7 +2341,8 @@
     var want = window.__famSystemModule; window.__famSystemModule = null;
     if (want && MODULES.some(function (m) { return m[0] === want; })) { SY.module = want; SY.error = null; }
     // The language is settled before the first paint, so a German or Arabic
-    // owner never sees a flash of English.
+    // owner never sees a flash of English, and followed if the platform settles later.
+    followPlatformLocale();
     setSystemLocale(storedSystemLocale()).then(function () {
       settleSession();
       paint(host);
