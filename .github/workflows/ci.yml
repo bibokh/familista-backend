@@ -24,7 +24,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        # Docker Official Image from Amazon ECR Public, pinned by digest: docs/CI_CONTAINER_IMAGES.md
+        image: public.ecr.aws/docker/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
         env:
           POSTGRES_DB: familista_ci
           POSTGRES_USER: familista_ci
@@ -39,7 +40,8 @@ jobs:
       # Only the emergency-stop integration test uses it (FLEAO L1): it proves that a change reaches every process over
       # Redis at once, and that the database alone still carries it when Redis is cut. No other step is given its URL.
       redis:
-        image: redis:7-alpine
+        # Docker Official Image from Amazon ECR Public, pinned by digest: docs/CI_CONTAINER_IMAGES.md
+        image: public.ecr.aws/docker/library/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 6379:6379
         options: >-
@@ -496,7 +498,8 @@ jobs:
     # Only the Design Studio proof uses it (the Lab and the twin stub their data); it is the validate job's PostgreSQL 16.
     services:
       postgres:
-        image: postgres:16-alpine
+        # Docker Official Image from Amazon ECR Public, pinned by digest: docs/CI_CONTAINER_IMAGES.md
+        image: public.ecr.aws/docker/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
         env:
           POSTGRES_DB: familista_ci
           POSTGRES_USER: familista_ci

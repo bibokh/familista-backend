@@ -1450,6 +1450,19 @@ function doLogout() {
 // ── COOKIE SESSION RESTORE ──
 // The access_token HttpOnly cookie is sent automatically; the server validates
 // it and returns the current user profile. No localStorage involved.
+//
+// The restore is announced: window.famSessionRestored settles once, when this
+// page load's restore has decided (signed in, no session, unreachable), or at
+// once when the load restores nothing (a password-reset link). A deep link
+// draws its page at DOMContentLoaded, before the restore has answered; SYSTEM's
+// one whoami (public/system/system.js) waits for this, so it asks about the
+// restored session instead of "nobody yet" and is not asked twice (P38). SYSTEM
+// bounds its own wait, so a restore that never answers holds nothing for long.
+let _famSessionRestoredDone = null;
+window.famSessionRestored = new Promise(function (resolve) { _famSessionRestoredDone = resolve; });
+function _famSessionRestoreSettled() {
+  if (_famSessionRestoredDone) { _famSessionRestoredDone(); _famSessionRestoredDone = null; }
+}
 async function tryAutoLogin() {
   // One-time cleanup of orphaned tokens from the pre-cookie auth model.
   // Older builds stored JWTs in localStorage (fam_token / fam_refresh / fam_user).
@@ -1525,6 +1538,9 @@ async function tryAutoLogin() {
     console.log('[AutoLogin] No valid session.');
   } catch (err) {
     console.warn('[AutoLogin] Network error.', err.message);
+  } finally {
+    // Every way out of the restore — a session, none, an error — settles it, once.
+    _famSessionRestoreSettled();
   }
 }
 
@@ -47877,6 +47893,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // If present, skip auto-login and enter the reset flow directly.
   const resetToken = new URLSearchParams(location.search).get('token');
   if (resetToken) {
+    _famSessionRestoreSettled();   // this load restores no session, so nothing waits for one
     checkResetToken(resetToken);
   } else {
     // Legacy hooks (kept)

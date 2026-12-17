@@ -24,7 +24,7 @@ const OWNER = { level: 'PLATFORM_OWNER', isPlatformOwner: true, platformAuthorit
 const CLUB = { level: 'CLUB_OWNER', isPlatformOwner: false, platformAuthority: { accountRole: 'CLUB_ADMIN', accountRoleGrants: false, platformAdminRow: 'NONE' } };
 
 /** The real system.js, a host element that records what was drawn, and a fetch that records what was asked. */
-function boot(server: Server, user: { id: string } | null = null) {
+function boot(server: Server, user: { id: string } | null = null, extra: Record<string, unknown> = {}) {
   const sent: string[] = [];
   const clicks: Array<(ev: unknown) => void> = [];
   let html = '';
@@ -78,6 +78,7 @@ function boot(server: Server, user: { id: string } | null = null) {
     location: { hash: '#system' },
     NodeFilter: { SHOW_TEXT: 4 },
   };
+  Object.assign(sandbox, extra);
   sandbox.window = sandbox;
   vm.runInNewContext(JS, sandbox);
   const settle = () => new Promise((r) => setTimeout(r, 0)).then(() => new Promise((r) => setTimeout(r, 0)));
@@ -319,5 +320,169 @@ describe('the reads behind the shell', () => {
     for (const p of ['capabilities', 'overview', 'signals']) {
       expect(`${p}:${sent.filter((x) => x === '/api/v1/system/' + p).length}`).toBe(`${p}:1`);
     }
+  });
+});
+
+// The race this pins (CI, 2026-12-16, three times): a deep link draws SYSTEM at DOMContentLoaded, before app.js has
+// restored the session from its cookie, so whoami was asked about "nobody yet". A failed answer (unreachable,
+// malformed) is not carried to the restored session, so the restore asked a second time: two whoami where there must
+// be one. SYSTEM now waits for app.js to say the restore has decided (window.famSessionRestored), within a bound.
+describe('a deep link asks whoami once, after the session restore has decided', () => {
+  /** app.js still restoring: SYSTEM is drawn first, and the cookie's user arrives when the test says so. */
+  function lateRestore(s: ReturnType<typeof boot>) {
+    let decide!: () => void;
+    s.sandbox.famSessionRestored = new Promise<void>((done) => { decide = done; });
+    return async (user: { id: string } | null) => {
+      s.sandbox.State.user = user;
+      decide();
+      for (let i = 0; i < 6; i++) await s.settle();
+    };
+  }
+
+  it('asks nothing while the restore is undecided, and says it is checking', async () => {
+    const s = boot(answering({ body: { success: true, data: OWNER } }), null);
+    const restored = lateRestore(s);
+    await s.render(); await s.render();
+    expect(s.whoami()).toBe(0);
+    expect(s.auth()).toBe('checking');
+    expect(s.isProtected()).toEqual([]);
+    await restored({ id: 'u-owner' });
+    await s.render();
+    expect(s.whoami()).toBe(1);
+    expect(s.auth()).toBe('owner');
+  });
+
+  it('a network failure after a late restore is one whoami, the unreachable card, and nothing protected', async () => {
+    const s = boot(answering({ network: true }), null);
+    const restored = lateRestore(s);
+    await s.render();
+    await restored({ id: 'u-owner' });
+    for (let i = 0; i < 3; i++) await s.render();   // app.js draws the page again once it has booted
+    expect(s.whoami()).toBe(1);
+    expect(s.auth()).toBe('offline');
+    expect(s.isProtected()).toEqual([]);
+  });
+
+  it('a malformed identity after a late restore is one whoami, rejected, and nothing protected', async () => {
+    for (const data of [{ isPlatformOwner: 'true' }, { level: 'PLATFORM_OWNER' }]) {
+      const s = boot(answering({ body: { success: true, data } }), null);
+      const restored = lateRestore(s);
+      await s.render();
+      await restored({ id: 'u-owner' });
+      for (let i = 0; i < 3; i++) await s.render();
+      expect(s.whoami()).toBe(1);
+      expect(s.auth()).toBe('invalid');
+      expect(s.isProtected()).toEqual([]);
+    }
+  });
+
+  it('a restore that finds no session is one whoami, refused (401), the signed-out card', async () => {
+    const s = boot(answering({ status: 401, body: { success: false } }), null);
+    const restored = lateRestore(s);
+    await s.render();
+    await restored(null);
+    await s.render();
+    expect(s.whoami()).toBe(1);
+    expect(s.auth()).toBe('signed-out');
+  });
+
+  it('a restore that fails (its promise rejects) is a decided restore: one whoami', async () => {
+    const s = boot(answering({ network: true }), null);
+    s.sandbox.famSessionRestored = Promise.reject(new Error('restore failed'));
+    s.sandbox.famSessionRestored.catch(() => undefined);
+    await s.render(); await s.render();
+    expect(s.whoami()).toBe(1);
+    expect(s.auth()).toBe('offline');
+  });
+
+  it('a restore that never decides holds SYSTEM for at most the bound, then asks once', async () => {
+    const s = boot(answering({ status: 401, body: { success: false } }), null);
+    s.sandbox.famSessionRestored = new Promise<void>(() => undefined);   // never settles
+    const t0 = Date.now();
+    await s.render();
+    expect(s.whoami()).toBe(0);
+    while (s.whoami() === 0 && Date.now() - t0 < 10_000) await new Promise((r) => setTimeout(r, 50));
+    const waited = Date.now() - t0;
+    for (let i = 0; i < 6; i++) await s.settle();
+    await s.render();
+    expect(waited).toBeGreaterThanOrEqual(3_900);
+    expect(waited).toBeLessThan(6_000);
+    expect(s.whoami()).toBe(1);
+    expect(s.auth()).toBe('signed-out');
+  }, 15_000);
+
+  it('a sign-in while the restore is undecided ends that question unsent; the new person is asked once', async () => {
+    const s = boot(answering({ body: { success: true, data: CLUB } }), null);
+    const restored = lateRestore(s);
+    await s.render();
+    s.sandbox.resetFamilistaSystem(); s.sandbox.State.user = { id: 'u-cadmin' };   // app.js: _completeSignIn
+    await restored({ id: 'u-cadmin' });
+    await s.render();
+    expect(s.whoami()).toBe(1);
+    expect(s.auth()).toBe('denied');
+    expect(s.isProtected()).toEqual([]);
+  });
+
+  it('after a late restore, sign-out and a switch to another account are each asked about once, and nothing carries over', async () => {
+    const who: Record<string, Reply> = {
+      'u-owner': { body: { success: true, data: OWNER } },
+      anon: { status: 401, body: { success: false } },
+      'u-cadmin': { body: { success: true, data: CLUB } },
+    };
+    let current = 'u-owner';
+    const s = boot((p) => (p === WHOAMI ? who[current] : REST), null);
+    const restored = lateRestore(s);
+    await s.render();
+    await restored({ id: 'u-owner' });
+    await s.render();
+    expect([s.whoami(), s.auth()]).toEqual([1, 'owner']);
+    const ownerReads = s.isProtected().length;
+    expect(ownerReads).toBeGreaterThan(0);
+
+    current = 'anon';   // app.js: doLogout
+    s.sandbox.resetFamilistaSystem(); s.sandbox.State.user = null;
+    await s.render(); await s.render();
+    expect([s.whoami(), s.auth()]).toEqual([2, 'signed-out']);
+
+    current = 'u-cadmin';   // app.js: _completeSignIn, a different account in the same tab
+    s.sandbox.resetFamilistaSystem(); s.sandbox.State.user = { id: 'u-cadmin' };
+    await s.render(); await s.render();
+    expect([s.whoami(), s.auth()]).toEqual([3, 'denied']);
+    expect(s.isProtected().length).toBe(ownerReads);   // the club account is sent nothing the Owner read
+  });
+
+  it('the card follows the platform language when it settles after SYSTEM was drawn, and asks the server nothing for it', async () => {
+    let room = 'en';
+    const listeners: Array<(tag: string) => void> = [];
+    const I18N = {
+      roomLocales: () => [['en', 'English (UK)', 'ltr', 'en-GB'], ['ar', 'العربية', 'rtl', 'ar']],
+      roomLocale: () => room,
+      onChange: (fn: (tag: string) => void) => { listeners.push(fn); return () => undefined; },
+    };
+    const s = boot(answering({ network: true }), null, { I18N });
+    s.host.isConnected = true;
+    const restored = lateRestore(s);
+    await s.render();
+    await restored({ id: 'u-owner' });
+    await s.render();
+    expect(s.html()).toContain('dir="ltr"');
+    expect(listeners).toHaveLength(1);   // one subscription, however often SYSTEM is drawn
+    room = 'ar';                          // the platform's Arabic bundle has loaded
+    listeners.forEach((fn) => fn('ar'));
+    for (let i = 0; i < 6; i++) await s.settle();
+    expect(s.html()).toContain('dir="rtl"');
+    expect(s.html()).toContain('lang="ar"');
+    expect(s.auth()).toBe('offline');
+    expect(s.whoami()).toBe(1);
+    expect(s.isProtected()).toEqual([]);
+  });
+
+  it('app.js says when its restore has decided: on every way out of tryAutoLogin, and at once when there is none', () => {
+    const APP = fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8');
+    expect(APP).toContain('window.famSessionRestored = new Promise(');
+    const restore = APP.slice(APP.indexOf('async function tryAutoLogin()'), APP.indexOf('\n}\n', APP.indexOf('async function tryAutoLogin()')));
+    expect(restore).toMatch(/\} finally \{[^}]*_famSessionRestoreSettled\(\);\s*\}\s*$/);
+    const boot = APP.slice(APP.indexOf('if (resetToken) {'), APP.indexOf('} else {', APP.indexOf('if (resetToken) {')));
+    expect(boot).toContain('_famSessionRestoreSettled();');
   });
 });

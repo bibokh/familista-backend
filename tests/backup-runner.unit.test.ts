@@ -427,7 +427,8 @@ describe('ci.yml: the PostgreSQL client matches the service it restores into', (
   /** What is wrong with a workflow's PostgreSQL client wiring; empty when it is right. */
   function clientWiringProblems(ci: string): string[] {
     const problems: string[] = [];
-    const service = /image:\s*postgres:(\d+)(?:[-.][\w.-]*)?\s*$/m.exec(ci);
+    // The service may name its registry and pin a digest (docs/CI_CONTAINER_IMAGES.md); the major is still read from the tag.
+    const service = /image:\s*(?:[\w.-]+\/)*postgres:(\d+)(?:[-.][\w.-]*)?(?:@sha256:[0-9a-f]{64})?\s*$/m.exec(ci);
     if (!service) return ['no postgres service image with a major version'];
     const major = service[1];
     const pinStep = ci.indexOf(`- name: PostgreSQL ${major} client`);
@@ -456,7 +457,7 @@ describe('ci.yml: the PostgreSQL client matches the service it restores into', (
 
   it('(control) a service on another major, a missing pin and a softened drill are each reported', () => {
     const ci = fs.readFileSync(CI_PATH, 'utf8');
-    expect(clientWiringProblems(ci.replace('image: postgres:16-alpine', 'image: postgres:17-alpine')).length).toBeGreaterThan(0);
+    expect(clientWiringProblems(ci.replace('/postgres:16-alpine@', '/postgres:17-alpine@')).length).toBeGreaterThan(0);
     expect(clientWiringProblems(ci.replace('- name: PostgreSQL 16 client', '- name: Something else'))).toContain('no step installs the PostgreSQL 16 client');
     expect(clientWiringProblems(ci.replace("BACKUP_DRILL_REQUIRED: '1'", "BACKUP_DRILL_REQUIRED: '0'"))).toContain('the drill is no longer required');
     expect(clientWiringProblems(ci.replace('echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"', 'true'))).toContain('the pinned client is not put on PATH for the rest of the job');
