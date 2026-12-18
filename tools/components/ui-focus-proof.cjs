@@ -70,6 +70,16 @@ async function cityFrames(H) {
   const ctx = await browser.newContext({ viewport: VP, deviceScaleFactor: 1 });
   const held = [];
   await ctx.route('**/api/v1/system/infrastructure/stream', (route) => { held.push(route); });
+  // Choosing a language in the city saves it on the account (PATCH /me/settings), which every later proof signs in as.
+  // This case answers that write itself, so nothing it does outlives its own browser context.
+  const settingsWrites = [];
+  await ctx.route('**/api/v1/me/settings', (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    let locale = null;
+    try { locale = JSON.parse(route.request().postData() || '{}').locale; } catch (_) { /* not JSON */ }
+    settingsWrites.push(locale);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { locale } }) });
+  });
   const { page } = await open(VP, 'en-GB', { as: 'owner', hash: '/#infrastructure-city', wait: false, ctx });
   try {
     await page.waitForSelector('#ic-body button.ic-building', { timeout: 30000 });
@@ -95,6 +105,8 @@ async function cityFrames(H) {
     const healthRes = await ctx.request.get(origin + '/api/v1/system/infrastructure/health');
     const healthBody = await healthRes.json();
     const health = healthBody && healthBody.data != null ? healthBody.data : healthBody;
+    const storedLocale = async () => { const r = await ctx.request.get(origin + '/api/v1/me/settings'); const b = await r.json(); return (b && b.data ? b.data : b).locale; };
+    const localeBefore = await storedLocale();
     let frames = 0;
     /** Release one health frame and wait until the city has redrawn the control the keyboard was on. */
     const frame = async () => {
@@ -231,6 +243,9 @@ async function cityFrames(H) {
       lang: await page.evaluate(() => document.getElementById('ic-root').getAttribute('lang')) };
     check('P34 the city language menu keeps the keyboard on its button when it opens, and gives it back there once a language is chosen and the city redrawn',
       lang.sameRoot && /data-ic-langs/.test(lang.menu) && lang.menuFv && /^de/.test(lang.lang) && /data-ic-langs/.test(lang.chosen) && lang.chosenFv, lang);
+    const localeAfter = await storedLocale();
+    check('P34 the city case changed nothing outside its own browser: the account language is what it was, and the city\'s language write was answered in the test',
+      localeAfter === localeBefore && settingsWrites.length >= 1, { localeBefore, localeAfter, settingsWrites });
     check('P34 the city case ran on held frames only (none from the live stream)', frames >= kinds.length + 2, { frames, kinds: kinds.length });
   } finally { await ctx.close(); }
 }
