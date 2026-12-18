@@ -46,6 +46,7 @@
 # the Lab from production, and the owner-only routes the Operations Room reads.
 /src/platform/agents/               @bibokh
 /src/platform/intelligence/         @bibokh
+/src/platform/loops/                @bibokh
 /src/platform/environment.ts        @bibokh
 /src/routes/agents-room.routes.ts   @bibokh
 /src/contracts/                     @bibokh
