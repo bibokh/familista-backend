@@ -16,6 +16,7 @@ browser-security suites. None of them weakens a test.
 |---|---|---|---|---|
 | L0 | Audit, architecture, roadmap (this PR) | Immediate | S | — |
 | L1 | Durable, scoped, fail-closed emergency stop; the four protected platform actions | Immediate | M | — |
+| L1.1 | Disaster recovery and emergency-stop integrity: the stop survives a database restore; only the Owner reactivates agents | Immediate (security) | M | D2 if a migration is needed. Must be verified before any effectful autonomous workflow runs in production |
 | L2 | Loop Registry and contract; LAB loop runs with budgets and termination; platform-scope approvals and audit | MVP | L | D2 |
 | L3 | Token and cost ledger: loop and run budgets, EUR estimates, Owner budget control | MVP | M | D2, D4 |
 | L4 | Prompt registry, context packs, evaluation harness, CI evaluation ratchet | MVP | M | — |
@@ -39,17 +40,14 @@ Documentation only: no code, schema, permission or security-policy change.
 
 ## L1 · The emergency stop and the protected actions
 
-**Status:** implemented in the L1 pull request, awaiting the Owner's approval to merge and deploy. What changed
-from the plan is recorded in [ARCHITECTURE §4.4](ARCHITECTURE.md), under "As built in L1". Two criteria are met
+**Status:** merged in #209 (`40a588f`). What changed from the plan is recorded in
+[ARCHITECTURE §4.4](ARCHITECTURE.md), under "As built in L1". Two criteria are met
 differently from their wording below:
 - criterion 5: a halted job ends `CANCELLED`, with an error naming the stop, because L1 adds no migration;
 - criterion 4: while the state is unknown, reads by agents stop as well, because nothing is claimed.
 
-**Open proposal for the Owner (not built in L1):** a database restored to a point before a stop, together with a
-restart of every process, loses the stop with everything else after that point (ARCHITECTURE §4.4, Integrity).
-Closing it would keep the highest stop version outside the database, for example in the production Redis, and
-would add an Owner acknowledgement for a restore that is meant. It changes how the stop proves its own integrity,
-so it waits for the Owner's decision.
+**Not closed by L1:** a database restored to a point before a stop, together with a restart of every process
+(ARCHITECTURE §4.4, Integrity). That case is milestone L1.1 below.
 
 **Scope:**
 - **The stop.** Event-sourced in `PlatformAuditLog`, broadcast through `src/infra/channel-bridge.ts`, and
@@ -84,6 +82,57 @@ so it waits for the Owner's decision.
    - Every engage, release and refusal is a `PlatformAuditLog` entry with the actor and reason, and no payload.
    - The Operations Room shows the stop's scope, reason and time. The P-series browser proof covers 1440 and 390,
      Arabic RTL and axe.
+
+## L1.1 · Disaster recovery and emergency-stop integrity
+
+**Why.** L1 keeps the stop in the database it protects.
+- **A full restart is where it breaks.** Restore the database to a point before a stop and restart every process:
+  the stop is lost, along with everything after that point. Jobs that a stop had ended come back as waiting work.
+- **A partial restart is covered.** While any process is still running, the version going backwards is detected
+  and fails closed.
+
+**Gate.** L1.1 is a security milestone. No effectful autonomous FLEAO workflow may operate in production before
+L1.1 is implemented and verified, and no milestone enables one. LAB work may continue.
+
+**Scope (the Owner's requirements, 2026-12-16):**
+1. Emergency-stop integrity across a database restore.
+2. Independent, durable verification of the stop state, kept outside the database it protects.
+3. Restore authorisation and reconciliation: the Owner declares a restore, and restored agent work is reconciled
+   before any agent runs.
+4. Detection of a database rollback, across a full restart as well.
+5. Prevention of unauthorised agent reactivation.
+6. Fail-closed start-up after an unverified restore.
+7. Mandatory Owner approval before any affected workflow is reactivated.
+
+**Acceptance criteria** (a draft; refined in the L1.1 design before implementation):
+1. **Reproduce first.** An integration test restores the database to a point before a stop and restarts every
+   process. It shows that agents run. The test fails on `main` and passes after the fix.
+2. **Rollback across a restart.** At boot, a stop record older than the independent record of it makes the state
+   unknown. Every agent stops and nothing is claimed.
+3. **Unverified restore.** A production process that cannot verify the stop's record against its independent copy
+   starts stopped. Whether the independent copy being unreachable, on its own, also fails closed is an Owner
+   decision taken in the design.
+4. **Restore authorisation.**
+   - Only the Platform Owner acknowledges a restore, with a reason.
+   - Every attempt is audited.
+   - A non-Owner gets 403, which is audited.
+5. **Reconciliation.** Restored agent jobs that had not finished are never run. They end `CANCELLED`, with an
+   error naming the restore.
+6. **Reactivation.** After the acknowledgement, agents stay halted until the Owner releases the halt.
+7. **Verification.** Real PostgreSQL and Redis, several processes, the loss of each store, and the Owner and
+   non-Owner paths, each with a negative control.
+8. **Drill.** The restore drill (`scripts/restore.sh`) runs the whole procedure on an isolated database.
+
+**Needs:**
+- D2, only if a migration is needed.
+- EUR 0: the production Redis already exists.
+- No new external service (D3).
+
+**Until L1.1 is verified:** a production database restore is a security-sensitive operation. It needs an
+explicit agent shutdown and the Owner-controlled recovery steps in
+[BACKUP_AND_RESTORE.md, Recovery](../BACKUP_AND_RESTORE.md#recovery). That interim procedure is not a complete
+security solution: workers that start after the redeploy and before the Owner re-engages the stops can still take
+new work. It narrows that exposure; only L1.1 closes it.
 
 ## L2 · Loops in the LAB: contract, budgets, termination, platform approvals
 
