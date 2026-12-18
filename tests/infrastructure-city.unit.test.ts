@@ -986,3 +986,59 @@ describe('Phase 0 — the manifest claims only what the repository proves', () =
     expect(code.match(/writeFileSync\(/g)!.length).toBe(1);
   });
 });
+
+// ── keyboard focus across a redraw ───────────────────────────────────────────
+//
+// A live health frame redraws the body and the inspector, and with them the
+// control a keyboard reader is on. These pin the order that keeps the reader in
+// place; P34 (tools/components/ui-focus-proof.cjs) proves the behaviour in a
+// browser on held frames, including the control a fixture without the fix fails.
+
+describe('a redraw keeps the keyboard on the control it was on (WCAG 2.2 SC 2.4.3)', () => {
+  const js = codeOf(read(CITY_JS));
+  const fn = (name: string) => {
+    const at = js.indexOf('function ' + name + '(');
+    expect(at).toBeGreaterThan(-1);
+    return js.slice(at, js.indexOf('\n  }\n', at));
+  };
+  const order = (src: string, ...marks: string[]) => marks.map((m) => {
+    const i = src.indexOf(m);
+    expect(`${m}: ${i > -1}`).toBe(`${m}: true`);
+    return i;
+  });
+
+  it('notes the focused control before anything is detached, and gives it back after the body and inspector are drawn', () => {
+    const [mark, detach3d, body, insp, restore] = order(fn('repaintBody'),
+      'focusMark(host)', 'removeChild(keep3d)', 'body.innerHTML = contentHtml()', 'inspectorHtml()', 'focusRestore(host, mark');
+    expect(mark).toBeLessThan(detach3d);
+    expect(detach3d).toBeLessThan(body);
+    expect(body).toBeLessThan(insp);
+    expect(insp).toBeLessThan(restore);
+  });
+
+  it('does the same for a full paint', () => {
+    const [mark, html, restore] = order(fn('paint'), 'focusMark(host)', 'host.innerHTML =', 'focusRestore(host, mark');
+    expect(mark).toBeLessThan(html);
+    expect(html).toBeLessThan(restore);
+  });
+
+  it('finds the control again by what it is, and focuses it without scrolling and with the ring it had', () => {
+    const markSrc = fn('focusMark');
+    expect(markSrc).toMatch(/data-ic-/);
+    expect(markSrc).toMatch(/:focus-visible/);
+    expect(fn('focusRestore')).toMatch(/focus\(\{\s*preventScroll:\s*true,\s*focusVisible:\s*mark\.visible\s*\}\)/);
+  });
+
+  it('moves the keyboard into the inspector when it opens, and back to the building that opened it when it closes', () => {
+    expect(js).toMatch(/IC\.inspectOpener = focusMark\(host\);[\s\S]{0,200}repaintBody\(host, \{ mark: IC\.inspectOpener, into: '\.ic-insp \.ic-insp-x' \}\)/);
+    expect(js).toMatch(/var opener = IC\.inspectOpener;[\s\S]{0,120}repaintBody\(host, opener \? \{ mark: opener \} : null\)/);
+  });
+
+  it('is proven in a browser on held frames, where a control replaced mid-measurement is unsteady rather than invisible', () => {
+    const proof = read(path.join(ROOT, 'tools/components/ui-focus-proof.cjs'));
+    expect(proof).toMatch(/ctx\.route\('\*\*\/api\/v1\/system\/infrastructure\/stream'/);
+    expect(proof).toMatch(/const kept = await page\.evaluate\(\(el\) => el\.isConnected, handle\);/);
+    expect(proof).toMatch(/if \(!kept\) return \{ result: 'unsteady'/);
+    expect(proof).toMatch(/race\[1\]\.result !== 'invisible'/);
+  });
+});
