@@ -68,6 +68,7 @@
     loading: false,
     error: null,
     inspect: null,             // component id
+    inspectOpener: null,       // the control that opened the inspector, so closing it can give the keyboard back
     focusDistrict: null,       // set by clicking an alert
     focusComponent: null,
     focusPaths: [],            // relationship keys to highlight
@@ -1185,10 +1186,49 @@
     }
   }
 
+  // ── keyboard focus across a redraw ────────────────────────────────────────
+  //
+  // A health frame redraws the body and the inspector every few seconds, and a
+  // redraw replaces the very control a keyboard reader is on. Left alone, focus
+  // falls back to the page and the reader starts again from the top on every
+  // frame (WCAG 2.2 SC 2.4.3). So a redraw notes the control by what it is (its
+  // tag and its `data-ic-*` identity, and which of the controls answering to
+  // that it was) and gives focus back to the same control once it is drawn
+  // again: without scrolling, and with the focus ring it had.
+
+  function attrValue(v) { return String(v).replace(/["\\]/g, '\\$&').replace(/\n/g, '\\a '); }
+
+  function focusMark(host) {
+    var el = document.activeElement;
+    if (!el || el === document.body || !host.contains(el)) return null;
+    var sel = el.tagName.toLowerCase();
+    for (var i = 0; i < el.attributes.length; i += 1) {
+      var a = el.attributes[i];
+      if (a.name === 'id' || a.name.indexOf('data-ic-') === 0) sel += '[' + a.name + '="' + attrValue(a.value) + '"]';
+    }
+    var visible = false;
+    try { visible = el.matches(':focus-visible'); } catch (_) { /* a browser without :focus-visible */ }
+    return { el: el, sel: sel, nth: Array.prototype.indexOf.call(host.querySelectorAll(sel), el), visible: visible };
+  }
+
+  /** Focus `into` when it is given and drawn, else the control `mark` noted, if it still exists. */
+  function focusRestore(host, mark, into) {
+    if (!mark) return;
+    var target = into ? host.querySelector(into) : null;
+    if (!target) {
+      if (document.activeElement === mark.el) return;
+      target = mark.el.isConnected && host.contains(mark.el) ? mark.el : host.querySelectorAll(mark.sel)[Math.max(0, mark.nth)];
+    }
+    if (!target || typeof target.focus !== 'function') return;
+    try { target.focus({ preventScroll: true, focusVisible: mark.visible }); } catch (_) { target.focus(); }
+  }
+
   // ── painting ──────────────────────────────────────────────────────────────
 
-  function paint(host) {
+  /** `focus.into` moves the keyboard to a control the redraw draws; `focus.mark` restores a control noted earlier. */
+  function paint(host, focus) {
     if (!host) return;
+    var mark = (focus && focus.mark) || focusMark(host);
     host.setAttribute('dir', IC_DIR);
     host.setAttribute('lang', IC_LANG);
     city3dDispose();   // a full paint replaces everything, the 3D city included
@@ -1201,12 +1241,14 @@
     city3dPlace(host, host.querySelector('#ic-body'), null);
     scheduleRoads(host);
     watchPlan(host);
+    focusRestore(host, mark, focus && focus.into);
   }
 
-  /** Repaint the body only, so the rail keeps its scroll and nothing jumps. */
-  function repaintBody(host) {
+  /** Repaint the body only, so the rail keeps its scroll and nothing jumps. `focus` as for paint(). */
+  function repaintBody(host, focus) {
     var body = host.querySelector('#ic-body');
-    if (!body) return paint(host);
+    if (!body) return paint(host, focus);
+    var mark = (focus && focus.mark) || focusMark(host);   // before anything is detached, the 3D city included
     var keep3d = body.querySelector('.icx3d-host'); if (keep3d) keep3d.parentNode.removeChild(keep3d);   // the 3D city survives a repaint
     body.innerHTML = contentHtml();
     city3dPlace(host, body, keep3d);
@@ -1227,6 +1269,7 @@
     host.__icPlanObserver = null;
     scheduleRoads(host);
     watchPlan(host);
+    focusRestore(host, mark, focus && focus.into);
   }
 
   // ── 3D CITY (docs/experience-upgrade/ROADMAP.md, W7) ─────────────────────────
@@ -1671,7 +1714,8 @@
       var lang = t.closest('[data-ic-lang]');
       if (lang) {
         IC.langOpen = false;
-        chooseSetLocale(lang.getAttribute('data-ic-lang')).then(function () { paint(host); });
+        var langMark = focusMark(host);
+        chooseSetLocale(lang.getAttribute('data-ic-lang')).then(function () { paint(host, { mark: langMark, into: '[data-ic-langs]' }); });
         return;
       }
 
@@ -1680,11 +1724,18 @@
 
       var comp = t.closest('[data-ic-component]');
       if (comp) {
+        // The dialog takes the keyboard; closing it gives the keyboard back to the building that opened it.
+        IC.inspectOpener = focusMark(host);
         IC.inspect = comp.getAttribute('data-ic-component');
-        repaintBody(host);
+        repaintBody(host, { mark: IC.inspectOpener, into: '.ic-insp .ic-insp-x' });
         return;
       }
-      if (t.closest('[data-ic-close-insp]')) { IC.inspect = null; repaintBody(host); return; }
+      if (t.closest('[data-ic-close-insp]')) {
+        var opener = IC.inspectOpener; IC.inspectOpener = null;
+        IC.inspect = null;
+        repaintBody(host, opener ? { mark: opener } : null);
+        return;
+      }
 
       var loc = t.closest('[data-ic-locate]');
       if (loc) { locate(host, loc.getAttribute('data-ic-locate')); return; }
