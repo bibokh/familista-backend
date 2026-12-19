@@ -6,7 +6,7 @@
  *   · the simulation opens on the 3D pitch, under the production CSP without one violation, drawing every player of the
  *     formation model the 2D board plays, and labelled as a model, not tracking data;
  *   · the camera presets in the dock work and say which one is on;
- *   · stepping to the next scene moves the 3D board with the 2D one;
+ *   · Pause stops the simulation, and with it stopped, stepping to the next scene moves the 3D board with the 2D one;
  *   · 2D hands back to the 2D board without moving the stage, the choice survives a reload, and 3D comes back;
  *   · Arabic mirrors the dock and translates it, German translates it, a phone has no sideways overflow and 44 px targets;
  *   · with no WebGL the 2D board stays and says why (negative control).
@@ -72,11 +72,28 @@ module.exports = async function p36app(H) {
       await page.click('.t3d-cams [data-view="tactical"]'); await sleep(1500);
       await shot(page, 'desktop-3d-tactical');
 
-      // the next scene moves the 3D board too
-      const before = await page.evaluate(() => ({ idx: window._sqSim.idx, frames: window._SQ3D.api.stats().frames }));
-      await page.click('.sqcc-ctl [data-ctl="next"]'); await sleep(2500);
-      const after = await page.evaluate(() => ({ idx: window._sqSim.idx, frames: window._SQ3D.api.stats().frames }));
-      check('P36-app the next scene redraws the 3D board', after.idx === before.idx + 1 && after.frames > before.frames, { before, after });
+      // the next scene moves the 3D board too. The simulation plays itself (a scene lasts about 2.5–3.6 s, app.js
+      // _sqSimLoop), so a scene could end on its own between reading the index and clicking Next, or while waiting after
+      // it, and one click would read as two steps. The coach's own Pause stops that clock first, and the 3D stage, which
+      // renders on demand, is let come to rest: the one step and every frame counted after the click are the click's.
+      // Each wait is for a condition, and bounded.
+      const sim = () => page.evaluate(() => ({ idx: window._sqSim.idx, playing: window._sqSim.playing, frames: window._SQ3D.api.stats().frames }));
+      const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 10000, polling: 50 }).then(() => true, () => false);
+      await page.click('.sqcc-ctl [data-ctl="pause"][data-role="play"]');
+      const paused = await until(() => window._sqSim.playing === false);
+      const rest = await until(() => {   // no new 3D frame for 400 ms
+        const f = window._SQ3D.api.stats().frames, now = performance.now(), w = window.__p36rest;
+        if (!w || w.f !== f) { window.__p36rest = { f, t: now }; return false; }
+        return now - w.t >= 400;
+      });
+      const before = await sim();
+      check('P36-app Pause stops the simulation and the 3D board comes to rest, so the step below is the click\'s alone', paused && rest && !before.playing, { paused, rest, before });
+      await page.click('.sqcc-ctl [data-ctl="next"]');
+      await until((b) => window._sqSim.idx !== b.idx && window._SQ3D.api.stats().frames > b.frames, before);
+      const after = await sim();
+      check('P36-app the next scene redraws the 3D board', after.idx === before.idx + 1 && after.frames > before.frames && !after.playing, { before, after });
+      await page.click('.sqcc-ctl [data-ctl="pause"][data-role="play"]');
+      check('P36-app Play resumes the simulation', await until(() => window._sqSim.playing === true));
 
       // 2D hands back without moving the stage, and the choice is remembered
       const r3 = (await stage3d(page)).rect;
