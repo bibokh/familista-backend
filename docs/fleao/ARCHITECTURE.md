@@ -226,7 +226,8 @@ pattern for `deleteClub` and the other protected tools.
   so it detects accidents and casual edits, not an attacker with write access to the database. The highest version
   lives in process memory only: a database restored to a point before a stop is caught while any process is still
   running, but not when every process restarts with the restore. Then the stop, like everything else after that
-  point, is gone and must be engaged again. Closing that gap is a proposal for the Owner (ROADMAP, L1 status).
+  point, is gone and must be engaged again. Closing that gap is milestone L1.1 (ROADMAP); until then a production
+  restore follows the interim procedure in `docs/BACKUP_AND_RESTORE.md`.
 - **A halt is never weakened in place.** Downgrading it to "stop actions" is refused; it is released first.
 - **The legacy route** `POST /api/v1/system/agents/kill-switch` writes the global "stop actions" through the same
   record. A release now needs a reason there too (the Owner's L1 requirement).
