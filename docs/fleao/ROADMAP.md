@@ -158,8 +158,10 @@ new work. It narrows that exposure; only L1.1 closes it.
    reaches a terminal state within its budgets.
 3. **Repeated failure.** The same failure signature twice ends in `REPEATED_FAILURE`, and no third attempt is
    made.
-4. **Budgets.** Each budget level is exhausted in its own test, and each ends in `BUDGET_EXHAUSTED` with the
-   level named.
+4. **Budgets.** Each budget level is exhausted in its own test, and each ending names its level:
+   - tokens, euros, wall-clock time and retries per step end in `BUDGET_EXHAUSTED`;
+   - the iteration budget ends in `ITERATION_LIMIT`, its own terminal state (ARCHITECTURE §5), because an
+     objective still unmet after `maxIterations` is a different finding from a budget spent mid-run.
 5. **Context change.** A context-digest change during `WAITING_APPROVAL` ends in `CONTEXT_CHANGED`, and the late
    approval is not applied.
 6. **Platform approvals.**
