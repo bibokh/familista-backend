@@ -20,6 +20,8 @@ import path from 'path';
 const drillCi = require('../scripts/restore-drill-ci.js');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const checks = require('../scripts/lib/workflow-checks');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const auditVerify = require('../scripts/restore-drill/audit.js');
 import { RLS_PILOT_MODELS } from '../src/security/db-context';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -182,7 +184,8 @@ function dbFor(over: Row = {}) {
   for (const t of ['User', 'Club', 'Team', '_prisma_migrations']) tableState.set(t, { rls: false, forced: false, policies: 0 });
   const rows: Record<string, number> = { User: 41, Club: 4, Team: 9 };
   for (const t of RLS) rows[t] = t === 'Player' ? 212 : t === 'Membership' ? 57 : 0;
-  return { tables: 360, head: HEAD, tableState, rows, ...over };
+  const audit = auditVerify.verifyAudit({ securityEvents: [], securityHeads: [], stopEvents: [] });
+  return { tables: 360, head: HEAD, tableState, rows, audit, ...over };
 }
 
 describe('the verdict', () => {
@@ -198,7 +201,22 @@ describe('the verdict', () => {
       'Core row counts match the drill',
       'Core tables hold rows (Player and Membership are row-level-security protected)',
       'Row-level security restored on every protected table',
+      'Security audit chains verify from genesis to head',
+      'Emergency-stop chain verifies',
     ]);
+  });
+
+  it('fails when the audit records were not verified, or a chain does not verify, and names no record', () => {
+    expect(run(REPORT, dbFor({ audit: undefined })).checks.find((c: Row) => !c.ok)).toMatchObject({ name: 'Audit records verified' });
+    const heads = [{ clubId: 'club-secret-1', nextPosition: '2', lastHash: 'f'.repeat(64) }];
+    const broken = auditVerify.verifyAudit({ securityEvents: [], securityHeads: heads, stopEvents: [] });
+    const v = run(REPORT, dbFor({ audit: broken }));
+    expect(v.pass).toBe(false);
+    const failed = v.checks.find((c: Row) => !c.ok);
+    expect(failed).toMatchObject({ name: 'Security audit chains verify from genesis to head', detail: '1 chain(s) broken (missing)' });
+    const text = drillCi.render({ mode: 'latest', ...v, report: REPORT, db: dbFor({ audit: broken }), expectedHead: HEAD, rlsTables: RLS, exactCounts: false });
+    expect(text.lines.join('\n')).toMatch(/Security audit chains: FAILED/);
+    expect(`${text.lines.join('\n')}${text.summary}`).not.toMatch(/club-secret-1|ffffffff/);
   });
 
   it('fails on a failed drill, with its reason', () => {
@@ -314,7 +332,7 @@ describe('the Design Studio protections audit', () => {
 
 interface Call { args: string[]; files: Record<string, string>; input?: string }
 
-function fakeDocker(opts: { publishLeak?: boolean; notEmpty?: boolean; drillReport?: Row; listing?: Row; noDocker?: boolean } = {}) {
+function fakeDocker(opts: { publishLeak?: boolean; notEmpty?: boolean; drillReport?: Row; listing?: Row; noDocker?: boolean; auditBroken?: boolean } = {}) {
   const calls: Call[] = [];
   let label = '';
   const docker = (args: string[], o: Row = {}) => {
@@ -334,6 +352,11 @@ function fakeDocker(opts: { publishLeak?: boolean; notEmpty?: boolean; drillRepo
     if (args[0] === 'exec' && args[1] === '-i') {
       const sql = String(o.input);
       if (/NOT IN \('pg_catalog'/.test(sql)) return ok(`tables|${opts.notEmpty ? '3' : '0'}\n`);
+      if (/'l2' \|\| chr\(9\)/.test(sql)) return ok(`l2\t${JSON.stringify({ chain: false, head: false, runs: false })}\n`);
+      if (/'securityEvents' \|\| chr\(9\)/.test(sql)) {
+        const heads = opts.auditBroken ? [{ clubId: 'c', nextPosition: '1', lastHash: 'x' }] : [];
+        return ok(`securityEvents\t[]\nsecurityHeads\t${JSON.stringify(heads)}\nstopEvents\t[]\n`);
+      }
       if (/migration_head/.test(sql)) {
         const tables = [...RLS.map((t) => `table:${t}|rls:forced:2`), 'table:User|plain:unforced:0', 'table:Club|plain:unforced:0', 'table:Team|plain:unforced:0'];
         return ok(['public_tables|360', `migration_head|${HEAD}`, ...tables].join('\n'));
@@ -371,7 +394,9 @@ describe('a whole drill run', () => {
     const r = await runMain(SECRETS, d);
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/^RESTORE DRILL: PASS$/m);
-    expect(r.out).toMatch(/Checks: 6 of 6 passed/);
+    expect(r.out).toMatch(/Checks: 8 of 8 passed/);
+    expect(r.out).toMatch(/Security audit chains: verified/);
+    expect(r.out).toMatch(/Audit limits: .*bulk wipe of PlatformAuditLog/);
     expect(r.leftovers).toEqual([]);
 
     const target = d.calls.find((c) => c.args[0] === 'run' && c.args[1] === '-d')!;
@@ -414,6 +439,13 @@ describe('a whole drill run', () => {
     expect(listEnv).toContain('BACKUP_S3_ACCESS_KEY_ID=');
     expect(listEnv).not.toMatch(/BACKUP_ENCRYPTION_PRIVATE_KEY|DRILL_DATABASE_URL/);
     expect(d.calls.find((c) => c.args[0] === 'rm')!.args).toEqual(['rm', '-f', '-v', name]);
+  });
+
+  it('fails the whole drill when a restored audit chain does not verify', async () => {
+    const r = await runMain(SECRETS, fakeDocker({ auditBroken: true }));
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/^RESTORE DRILL: FAIL$/m);
+    expect(r.out).toMatch(/Reason: Security audit chains verify from genesis to head — 1 chain\(s\) broken/);
   });
 
   it('shows exact counts only when the repository allows it', async () => {

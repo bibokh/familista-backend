@@ -46,6 +46,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
+const audit = require('./restore-drill/audit.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const RUNNER_IMAGE = 'familista-restore-drill-runner:pg18';
@@ -422,6 +423,35 @@ function inspectRestored(docker, target, rlsTables) {
     recordedWithoutRunning: (meta.get('recorded_without_running') || '').split(',').filter((n) => MIGRATION_NAME.test(n)) };
 }
 
+/** A whole psql script in one session; its output as text. Nothing it reads is printed. */
+function psqlScript(docker, target, sql) {
+  const r = docker(['exec', '-i', target.name, 'psql', '-U', PG_USER, '-d', target.db, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], { input: sql });
+  if (r.code !== 0) throw new DrillError('the restored audit records could not be read');
+  return r.stdout;
+}
+
+/**
+ * The audit evidence of the restored database, verified (scripts/restore-drill/audit.js). The rows are read into this
+ * process and never printed. `prelude` runs first in the same session, inside a transaction that is rolled back: the
+ * self-test uses it to tamper with the throwaway copy and show the verification fails.
+ */
+function inspectAudit(docker, target, prelude = '') {
+  let l2;
+  try {
+    l2 = audit.parseTagged(psqlScript(docker, target, audit.L2_PROBE_SQL)).l2;
+  } catch (err) {
+    if (err instanceof DrillError) throw err;
+    throw new DrillError('the restored schema could not be probed for the audit chains');
+  }
+  const sql = prelude ? `BEGIN;\n${prelude}\n${audit.auditSql(l2)}ROLLBACK;\n` : audit.auditSql(l2);
+  try {
+    return audit.verifyAudit(audit.auditData(audit.parseTagged(psqlScript(docker, target, sql)), l2));
+  } catch (err) {
+    if (err instanceof DrillError) throw err;
+    throw new DrillError('the restored audit records could not be read whole');
+  }
+}
+
 // ── the verdict ──────────────────────────────────────────────────────────────
 
 /** Every check, each with what it found. PASS only when the drill succeeded and the database agrees with it. */
@@ -454,6 +484,9 @@ function evaluate({ report, db, expectedHead, rlsTables }) {
   ].filter(Boolean);
   check('Row-level security restored on every protected table', problems.length === 0,
     problems.length ? problems.join('; ') : `${rlsTables.length} of ${rlsTables.length} forced, each with its policies`);
+  // Mandatory: a restore whose audit evidence was not verified, or does not verify, fails.
+  if (!db.audit || !db.audit.ran) check('Audit records verified', false, 'the audit chains were not read');
+  else for (const c of db.audit.checks) check(c.name, c.ok, audit.describeCheck(c, false));
   return { pass: checks.every((c) => c.ok), checks };
 }
 
@@ -490,8 +523,10 @@ function render(result) {
     if (Array.isArray(db.recordedWithoutRunning)) lines.push(describeRecordedWithoutRunning(db.recordedWithoutRunning));
     if ('design' in db) lines.push(...describeDesignProtections(db.design));
     if ('telemetry' in db) lines.push(...describeTelemetryProtections(db.telemetry));
+    if ('audit' in db) lines.push(...audit.describeAudit(db.audit, exactCounts));
   }
   if (tamper) lines.push(`Tamper check: ${tamper}`);
+  if (result.auditTamper) lines.push(`Audit tamper check: ${result.auditTamper}`);
   lines.push('Production database: not contacted — no production setting was present; the only database written was the throwaway container');
   if (checks && checks.length) lines.push(`Checks: ${checks.filter((c) => c.ok).length} of ${checks.length} passed`);
 
@@ -551,6 +586,7 @@ function drill(ctx, { storeEnv, storeMount, keysFile, rlsTables }) {
   if (run.code !== 0 && report.ok) report = { ok: false, error: `the drill exited ${run.code}` };
   if (!report.ok) report = { ...report, error: ctx.redact(report.error) };
   const db = report.ok ? inspectRestored(ctx.docker, target, rlsTables) : null;
+  if (db) db.audit = inspectAudit(ctx.docker, target);
   return { objectKey, report, db, target, mount };
 }
 
@@ -588,6 +624,7 @@ async function selfTestBackup(ctx) {
           dateOfBirth: new Date('2000-01-01T00:00:00Z'), height: 180, weight: 75, clubId: club.id, teamId: team.id },
       });
     }
+    await seedAuditChains(prisma, { clubId: club.id, userId: user.id });
   } finally {
     await prisma.$disconnect();
   }
@@ -608,6 +645,59 @@ async function selfTestBackup(ctx) {
   const made = lastJsonLine(r.stdout);
   if (r.code !== 0 || !made || made.ok !== true) throw new DrillError(`the self-test backup failed: ${ctx.redact((made && made.error) || `exit ${r.code}`)}`);
   return { store, keysFile: path.join(keysDir, 'offline-restore.env') };
+}
+
+/** A club's security chain of three events with its head, and a stop engaged then released: what the drill must verify. */
+async function seedAuditChains(prisma, { clubId, userId }) {
+  let prev = audit.SECURITY_GENESIS;
+  for (let i = 0; i < 3; i++) {
+    const createdAt = new Date(Date.UTC(2026, 0, 1, 10, 0, i, 123));
+    const row = { clubId, actorId: userId, action: `drill.event.${i}`, entityType: 'Drill', entityId: null,
+      payloadHash: audit.sha256(`payload ${i}`), previousHash: prev, createdAt: createdAt.toISOString() };
+    const currentHash = audit.securityRowHash(row);
+    await prisma.securityAuditEvent.create({ data: { ...row, chainPosition: BigInt(i), currentHash, createdAt } });
+    prev = currentHash;
+  }
+  await prisma.securityChainHead.create({ data: { clubId, nextPosition: BigInt(3), lastHash: prev } });
+  let stopPrev = audit.STOP_GENESIS;
+  for (const [version, state] of [[1, 'ENGAGED'], [2, 'RELEASED']]) {
+    const body = { contract: audit.STOP_CONTRACT, version, state, scope: 'global', strength: state === 'ENGAGED' ? 'ACTIONS' : null,
+      reason: `drill ${state.toLowerCase()}`, at: new Date(Date.UTC(2026, 0, 1, 11, version)).toISOString(), prevHash: stopPrev };
+    const event = { ...body, hash: audit.stopEventHash(body) };
+    await prisma.platformAuditLog.create({ data: {
+      userId, action: state === 'ENGAGED' ? 'agents.stop.engaged' : 'agents.stop.released', category: 'PLATFORM_ADMIN',
+      resourceType: 'agent-stop', resourceId: 'global', metadata: event, result: 'SUCCESS', message: body.reason,
+    } });
+    stopPrev = event.hash;
+  }
+}
+
+/** Ways to tamper with the restored copy, each inside a rolled-back transaction, and the chain that must then fail. */
+const AUDIT_TAMPERING = Object.freeze([
+  { name: 'a security record edited', chain: 'Security', sql: 'UPDATE "SecurityAuditEvent" SET "action" = "action" || \'.x\' WHERE "chainPosition" = 1;' },
+  { name: 'a security record removed', chain: 'Security', sql: 'DELETE FROM "SecurityAuditEvent" WHERE "chainPosition" = 1;' },
+  { name: 'the newest security record removed', chain: 'Security', sql: 'DELETE FROM "SecurityAuditEvent" WHERE "chainPosition" = 2;' },
+  { name: 'two security records swapped', chain: 'Security', sql: [
+    'UPDATE "SecurityAuditEvent" SET "chainPosition" = 99 WHERE "chainPosition" = 0;',
+    'UPDATE "SecurityAuditEvent" SET "chainPosition" = 0 WHERE "chainPosition" = 1;',
+    'UPDATE "SecurityAuditEvent" SET "chainPosition" = 1 WHERE "chainPosition" = 99;'].join('\n') },
+  { name: 'a stop event edited', chain: 'Emergency-stop', sql: 'UPDATE "PlatformAuditLog" SET "metadata" = jsonb_set("metadata"::jsonb, \'{reason}\', \'"edited"\') WHERE "action" = \'agents.stop.released\';' },
+  { name: 'a stop event removed', chain: 'Emergency-stop', sql: 'DELETE FROM "PlatformAuditLog" WHERE "action" = \'agents.stop.engaged\';' },
+  { name: 'a stop event duplicated', chain: 'Emergency-stop', sql: 'INSERT INTO "PlatformAuditLog" ("id", "userId", "action", "category", "resourceType", "resourceId", "metadata", "result", "message", "createdAt") SELECT gen_random_uuid()::text, "userId", "action", "category", "resourceType", "resourceId", "metadata", "result", "message", now() FROM "PlatformAuditLog" WHERE "action" = \'agents.stop.engaged\';' },
+]);
+
+/** The audit verification must fail on every one of AUDIT_TAMPERING, in the chain that was tampered with, and only there. */
+function auditTamperCheck(ctx, target) {
+  const missed = [];
+  for (const t of AUDIT_TAMPERING) {
+    const prelude = `SET LOCAL session_replication_role = replica;\n${t.sql}`;
+    const v = inspectAudit(ctx.docker, target, prelude);
+    const failed = v.checks.filter((c) => !c.ok).map((c) => c.name);
+    if (!(failed.length === 1 && failed[0].startsWith(t.chain))) missed.push(t.name);
+  }
+  const ok = missed.length === 0;
+  return { ok, detail: ok ? `each of ${AUDIT_TAMPERING.length} kinds of tampering failed the verification of its own chain: ${AUDIT_TAMPERING.map((t) => t.name).join('; ')}`
+    : `NOT detected: ${missed.join('; ')}` };
 }
 
 /** The same drill must refuse a backup with one byte changed — before anything reaches the target. */
@@ -688,6 +778,9 @@ async function main(argv = process.argv.slice(2), env = process.env, deps = {}) 
       const t = tamperCheck(ctx, { store, keysFile, objectKey: d.objectKey, target: d.target });
       result.checks.push({ name: 'A tampered backup is refused', ok: t.ok, detail: t.detail });
       result.tamper = t.detail;
+      const a = auditTamperCheck(ctx, d.target);
+      result.checks.push({ name: 'Tampered audit records fail the verification', ok: a.ok, detail: a.detail });
+      result.auditTamper = a.detail;
       result.pass = result.checks.every((c) => c.ok);
     }
   } catch (err) {
@@ -709,7 +802,7 @@ async function main(argv = process.argv.slice(2), env = process.env, deps = {}) 
 module.exports = {
   main, evaluate, render, postgresImageFrom, refuseProductionSettings, refuseSecretsInSelfTest, realSettings, isBackupKey,
   targetUrl, assertLoopbackTarget, proveIsolated, latestMigration, protectedTables, redactor, writeEnvFile,
-  runnerArgs, lastJsonLine, inspectRestored, DrillError, designProtectionSql, describeDesignProtections, DESIGN_PROTECTIONS,
+  runnerArgs, lastJsonLine, inspectRestored, inspectAudit, AUDIT_TAMPERING, DrillError, designProtectionSql, describeDesignProtections, DESIGN_PROTECTIONS,
   telemetryProtectionSql, describeTelemetryProtections, TELEMETRY_PROTECTIONS,
   describeRecordedWithoutRunning, RECONCILE_BEFORE,
   PRODUCTION_SETTINGS, STORE_SETTINGS, KEY_SETTINGS, CORE_TABLES, MUST_HAVE_ROWS, PG_IMAGE, LABEL,
