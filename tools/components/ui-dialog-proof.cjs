@@ -40,6 +40,19 @@ module.exports = async function p33(H) {
     const r = await window.axe.run({ include: [['#fam-dialog-host']] }, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] });
     return r.violations.map((v) => ({ id: v.id, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')) }));
   }, fs.readFileSync(axePath, 'utf8'));
+  // The dialog and its backdrop fade in from opacity 0 (fam-dialog.css: .16 s and .18 s), and axe blends every colour
+  // with its ancestors' opacity: an audit taken mid-fade measures a half-transparent dialog and reports a contrast the
+  // finished dialog does not have. So the audit waits, condition-based and bounded, until nothing in the host is
+  // running or pending and the card and backdrop are fully opaque. A fade still unfinished after the bound is a
+  // failure of its own, never a reason to audit early or to look away.
+  const settled = (pg) => pg.waitForFunction(() => {
+    const host = document.getElementById('fam-dialog-host');
+    const parts = host ? [...host.querySelectorAll('.fam-dlg, .fam-dlg-backdrop')] : [];
+    return parts.length > 0 && parts.every((e) => getComputedStyle(e).opacity === '1'
+      && e.getAnimations().every((a) => a.playState !== 'running' && a.playState !== 'pending'));
+  }, null, { timeout: 5000, polling: 50 }).then(() => ({ ok: true }), (e) => pg.evaluate(() => [...document.querySelectorAll('#fam-dialog-host .fam-dlg, #fam-dialog-host .fam-dlg-backdrop')]
+    .map((x) => ({ cls: x.className, opacity: getComputedStyle(x).opacity, animations: x.getAnimations().map((a) => a.animationName + ':' + a.playState) })))
+    .then((parts) => ({ ok: false, error: String(e && e.message || e).split('\n')[0], parts }), () => ({ ok: false, error: String(e && e.message || e).split('\n')[0] })));
 
   // ── 1. a destructive confirmation, in English, at 1440 ──────────────────────────────────────────────────────────────
   {
@@ -64,6 +77,8 @@ module.exports = async function p33(H) {
       await page.keyboard.press('Shift+Tab');
       const t3 = await page.evaluate(() => document.activeElement.className);
       check('P33 Tab stays inside the dialog: Cancel → Delete → Cancel, and back', /fam-dlg-ok/.test(t1) && /fam-dlg-cancel/.test(t2) && /fam-dlg-ok/.test(t3), [t1, t2, t3]);
+      const still = await settled(page);
+      check('P33 the dialog has finished appearing before it is audited: card and backdrop fully opaque, nothing animating', still.ok, still);
       const v = fs.existsSync(axePath) ? await runAxe(page) : [];
       check('P33 axe (WCAG 2.2 AA) on the dialog: no violation', v.length === 0, v);
       await shot(page, 'confirm-en');
