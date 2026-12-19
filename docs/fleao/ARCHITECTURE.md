@@ -89,7 +89,7 @@ A **loop** is declared in a manifest, the same pattern as an agent manifest: val
 Changing it takes a reviewed pull request on a code-owned path.
 
 ```ts
-// Proposed contract (familista.loop/v1). Design only: not in the codebase.
+// The familista.loop/v1 contract, as designed. Implemented in src/platform/loops/manifest.ts (L2).
 interface LoopManifest {
   id: string;                     // 'platform.ci-triage', 'club.matchday-brief'
   version: string;                // semver

@@ -492,6 +492,8 @@ describe('the lab stays out of production', () => {
       '../../src/platform/agents/execution-evidence',
       // Provenance: the record production requires beside a dossier; `module` lists Node's built-ins for the source walk.
       '../../src/platform/agents/execution-provenance', 'module',
+      // FLEAO L2: the loop contract and the Loop Registry, both pure, so the Lab runs only loops production's validation accepts.
+      '../../src/platform/loops/manifest', '../../src/platform/loops/registry',
     ]);
     // git, read-only, from the two command lines only: the rules themselves are given their git and never run it.
     const cliOnly: Record<string, string[]> = { 'publish-cli.ts': ['child_process'], 'gate-cli.ts': ['child_process'] };

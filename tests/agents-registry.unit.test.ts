@@ -302,7 +302,7 @@ describe('isolation', () => {
     }
   });
 
-  it('the registry is read in three places only: the agent job profiles the worker enforces, the Operations Room, and the Neural Digital Twin\'s composer', () => {
+  it('the registry is read in four places only: the agent job profiles the worker enforces, the Operations Room, the Neural Digital Twin\'s composer, and the Loop Registry', () => {
     const users: string[] = [];
     const walk = (dir: string) => {
       for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -317,7 +317,15 @@ describe('isolation', () => {
     walk('src');
     // The twin's composer reads the catalog at build time to describe each agent (its manifest, its tools) in the
     // architecture graph; like the Operations Room it runs nothing and holds no registry of its own.
-    expect(users.sort()).toEqual(['src/platform/intelligence/agent-jobs.ts', 'src/platform/neural-twin/compose.ts', 'src/routes/agents-room.routes.ts']);
+    expect(users.sort()).toEqual(['src/platform/intelligence/agent-jobs.ts', 'src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts',
+      'src/platform/neural-twin/compose.ts', 'src/routes/agents-room.routes.ts']);
+    // The Loop Registry (FLEAO L2) validates a loop's steps against an Agent Registry its caller passes in. It never
+    // builds one from the catalog, so it cannot widen what runs, and it imports nothing that runs an agent.
+    for (const f of ['src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts']) {
+      const from = [...read(f).matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]);
+      expect([f, from.filter((x) => !['../agents/manifest', '../agents/registry', '../agents/trace-chain'].includes(x))]).toEqual([f, []]);
+      expect([f, /platformAgentRegistry|runtimeAgentRegistry|authorizeAgentJob|agents\/catalog/.test(read(f))]).toEqual([f, false]);
+    }
     expect([...read('src/platform/neural-twin/compose.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/catalog']);
     expect(read('src/platform/neural-twin/compose.ts')).not.toMatch(/platformAgentRegistry|authorizeAgentJob|AgentRegistry/);
     // The runtime takes the catalog's registry and nothing else from the module.

@@ -79,13 +79,15 @@ export type ManifestIssueCode =
 
 export interface ManifestIssue { code: ManifestIssueCode; message: string }
 
-const ID = /^(club|platform)\.[a-z][a-z0-9-]{1,40}$/;
+/** A manifest id: `club.…` or `platform.…`. The Loop Registry (platform/loops) names loops the same way. */
+export const MANIFEST_ID = /^(club|platform)\.[a-z][a-z0-9-]{1,40}$/;
+const ID = MANIFEST_ID;
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const DATA_CLASSES: readonly DataClass[] = ['PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'RESTRICTED'];
 const ORDER: Record<DataClass, number> = { PUBLIC: 0, INTERNAL: 1, CONFIDENTIAL: 2, RESTRICTED: 3 };
 const LIFECYCLES: readonly AgentLifecycle[] = ['DRAFT', 'LAB', 'RUNNING', 'RETIRED'];
 /** The club roles that may answer for an agent. Players and parents answer for none. */
-const CLUB_SUPERVISORS: readonly string[] = ['CLUB_ADMIN', 'MANAGER', 'HEAD_COACH', 'ASSISTANT_COACH', 'COACH', 'ANALYST', 'MEDICAL_STAFF', 'SCOUT'];
+export const CLUB_SUPERVISORS: readonly string[] = ['CLUB_ADMIN', 'MANAGER', 'HEAD_COACH', 'ASSISTANT_COACH', 'COACH', 'ANALYST', 'MEDICAL_STAFF', 'SCOUT'];
 const LEGACY_AGENTS: ReadonlySet<string> = new Set(['CLUB_MANAGER', 'TACTICAL', 'MEDICAL', 'SCOUTING', 'FINANCE', 'TRAINING', 'MATCH_OPS', 'COMMS', 'DEVICE_MGMT', 'BIG_DATA',
   // The Design Studio's six, run by the same worker through workers/design-agent-handlers.ts.
   'DESIGN_INTELLIGENCE', 'DESIGN_BRAND', 'DESIGN_QUALITY', 'DESIGN_MATERIALS', 'DESIGN_PRICING', 'DESIGN_ANALYTICS']);
