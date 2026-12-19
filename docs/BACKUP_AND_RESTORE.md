@@ -201,6 +201,32 @@ restore-drill → Run workflow** (on `main`). `scripts/restore-drill-ci.js`:
    newest migration; `User`, `Club`, `Player` and `Membership` hold rows; and
    every row-level-security table (the list in `src/security/db-context.ts`)
    restored, forced, with its policies;
+6a. verifies the audit evidence in the restored copy
+   (`scripts/restore-drill/audit.js`). Every hash chain the platform keeps is
+   walked from its genesis to its head, every link and hash is recomputed, and
+   every head is compared with its last record. A chain that does not verify
+   fails the drill:
+   - each club's `SecurityAuditEvent` chain against its `SecurityChainHead`;
+   - the emergency stop's record in `PlatformAuditLog`;
+   - with FLEAO L2 in the restored schema, also the platform governance chain
+     against `PlatformChainHead`, and each `LoopRunEvent` chain against its
+     `LoopRun`.
+
+   A break is named as missing, duplicated, reordered, modified, a head that
+   does not match, or no head. Rows are read only into the drill process, and
+   the output never shows a record, an id or a value from one. Positions and
+   counts appear only where `RESTORE_DRILL_SHOW_COUNTS` allows.
+   The verifier implements each hash a second time, so it does not share the
+   writer's code; `tests/restore-drill-audit.unit.test.ts` pins each hash to
+   the application's own.
+   **What it cannot detect** (these risks stay open):
+   - a chain removed together with its head;
+   - the newest stop events: the stop keeps no head in the database (FLEAO L1.1);
+   - a chain rewritten consistently by someone holding the database owner's
+     credentials (external anchoring is L1.1's);
+   - a bulk wipe of `PlatformAuditLog`, which nothing in the database refuses yet.
+
+   Entries that are not chained rest on the signed backup's SHA-256 alone;
 7. prints one verdict and writes the job summary, then removes the containers
    and every temporary file:
 
@@ -215,8 +241,12 @@ Schema head: <newest migration> (the repository's newest migration)
 Tables restored: <n>
 Core rows: User present, Club present, Team present, Player present, Membership present
 Row-level security tables: 18; Player present, Membership present; the other 16: …
+Security audit chains: verified — records present; every link and hash recomputed, every head matches
+Emergency-stop chain: verified — records present; every link and hash recomputed, every head matches
+Audit schema: before FLEAO L2
+Audit limits: a chain removed with its head, the newest stop events (no head; FLEAO L1.1), … are not detectable here; …
 Production database: not contacted — …
-Checks: 6 of 6 passed
+Checks: 8 of 8 passed
 ```
 
 The repository is public, so its Actions logs are too: exact row counts are
@@ -236,7 +266,12 @@ Pull requests that touch the drill run its **self-test** instead: the same
 script, containers and checks on a synthetic database migrated with the
 repository's migrations, backed up by the repository's runner (pg_dump 18)
 with throwaway keys — and a copy with one byte changed must be refused. The
-self-test has no secret and reads no bucket.
+synthetic database also holds a security audit chain and a stop engaged then
+released. After the drill passes, the self-test tampers with its restored copy
+in seven ways, each inside a rolled-back transaction: a security record edited,
+removed or swapped, the newest one removed, and a stop event edited, removed or
+duplicated. Each must fail the verification of its own chain, and only that
+chain. The self-test has no secret and reads no bucket.
 
 ### Setup (the owner, once)
 
