@@ -5,6 +5,11 @@ Owner approves this milestone's migration (D2). Approving this document approves
 applying and deploying the migration each need their own approval. The L1.1 gate still holds: persistent run
 records do not allow effectful autonomous workflows in production, and L2 loops still run in the LAB only.
 
+**Decided in principle by the Owner (19 December 2026), architecture only:** the separate `PlatformApprovalRequest`
+table, the dedicated `LoopRun` and `LoopRunEvent` tables, and a hash chain on the agent-governance audit categories.
+The Owner's review then asked for five corrections, made in this revision and listed in
+[Review findings addressed](#review-findings-addressed).
+
 It covers the four things ROADMAP L2 lists under "A migration (needs D2)", plus how to undo them and how they will
 be tested:
 
@@ -16,8 +21,8 @@ be tested:
 6. acceptance tests.
 
 ARCHITECTURE §9 proposed the shape of each change and left two choices to "measurement in L2". Those
-measurements are below. In both cases they point away from the shape §9 preferred, so each is set out as a decision
-for the Owner, not taken here.
+measurements are below. In both cases they point away from the shape §9 preferred, so each was put to the Owner as a
+decision. The Owner chose the recommendation each time ([Decided](#decided)).
 
 ## What was measured (main at `2f240e2`)
 
@@ -43,7 +48,7 @@ for the Owner, not taken here.
 - It adds three permanent values to a shared enum.
 - Row-level security on the table would be a retrofit onto live club paths.
 
-**Option B, recommended.** A new table, `PlatformApprovalRequest`, for the Owner's scope only. It reuses the same
+**Option B, decided.** A new table, `PlatformApprovalRequest`, for the Owner's scope only. It reuses the same
 rules, never a second copy of them. The executor's decision rules (`decideLoopApproval`) move into one module
 that both scopes call:
 
@@ -73,6 +78,7 @@ model PlatformApprovalRequest {
   agentId       String           // registry id, familista.agent/v1
   loopId        String?          // the loop and run that raised it, when one did
   loopRunId     String?
+  loopRunScope  LoopRunScope     @default(PLATFORM)   // CHECK = PLATFORM: with loopRunId, a foreign key to a platform run
   requesterId   String           // never the decider (CHECK below)
   contextDigest String           // the security context when requested; a decision under another is discarded
   dossier       Json             // what is decided, the evidence, cost so far, what happens on yes and on no
@@ -88,20 +94,46 @@ model PlatformApprovalRequest {
 }
 ```
 
-The database enforces two `CHECK`s:
+The database enforces two `CHECK`s and one foreign key:
 
 - `"decidedBy" IS NULL OR "decidedBy" <> "requesterId"`;
-- `"expiresAt" <= "createdAt" + interval '24 hours'`.
+- `"expiresAt" <= "createdAt" + interval '24 hours'`;
+- `("loopRunId", "loopRunScope")` references `LoopRun ("id", "scope")`, with `"loopRunScope" = 'PLATFORM'`: a platform
+  approval can name a platform run only, never a club's.
 
 Row-level security is on from creation: `ENABLE` and `FORCE`, with one policy `FOR ALL` whose `USING` and
 `WITH CHECK` are both `familista_rls_club_ok(NULL)`. That is the existing helper, which already makes a row with no
 club reachable on the system path only, as for a `VideoAsset` with no club. No new function is added, and the Stage 3
-rollback file covers it unchanged. A club request can neither read nor write a platform approval. The API answers a club administrator 403 before the database is asked, and
-audits it.
+rollback file covers it unchanged. A club request can neither read nor write a platform approval.
+
+**Owner authorization, enforced in addition to the system context.** The system path is not the Owner: workers, the
+backup runner and other named system paths run there too. So a decision is checked at three layers, and the
+database refuses it even when the two above are bypassed:
+
+1. **The route.** Every platform-approval endpoint calls the existing `assertPlatformOwner`. A club administrator
+   gets 403, and the refusal is audited.
+2. **The context.** A new `runAsOwner(actor, reason)` in `src/security/db-context.ts` calls `assertPlatformOwner`
+   itself, so it cannot be entered without the check. It is the system mode plus one more transaction-local setting,
+   `familista.actor_id`, the verified user. `dbSettings` sets that setting to `''` in every other context, as it does
+   for the others, so none leaks between transactions.
+3. **The database.** A new function, `familista_is_platform_owner(user_id)`, returns true for exactly what
+   `isPlatformOwner` accepts in code: an active `PlatformAdmin` row with role `PLATFORM_OWNER`, or a user with role
+   `SUPER_ADMIN`. A test pins the two together over the same cases. A trigger on `PlatformApprovalRequest` then allows
+   only these state changes:
+   - `PENDING` → `APPROVED` or `REJECTED`: only when `decidedBy` equals `familista.actor_id`, that user is the Owner,
+     is not the requester, and `now()` is before `expiresAt`;
+   - `PENDING` → `EXPIRED`: only once `now()` has reached `expiresAt`, with no decider;
+   - `APPROVED` → `EXECUTED`: the decider unchanged;
+   - every other change of status refused, and every column other than the status and decision fields immutable.
+
+   A row is inserted only as `PENDING` with no decider, and `DELETE` is refused. Starting a platform run carries
+   the same rule: a `PLATFORM` row in `LoopRun` is inserted only when `requesterId` equals `familista.actor_id`
+   and that user is the Owner. A run's later steps and events are then written on the system path by the executor.
+   Every sensitive step still stops at a `PlatformApprovalRequest` that only the Owner can decide.
 
 ## 2 · Platform audit chain
 
-**Proposed.** Platform audit entries in the agent categories are chained, using the method `SecurityAuditEvent`
+**Decided.** Platform audit entries in the agent categories are chained, using the method `SecurityAuditEvent`
 already uses for clubs (`src/security/audit-chain.service.ts`): a head row locked and bumped in the same
 transaction as the insert. Those entries are the stop engaged, released or refused; an approval requested or decided;
 a run started or ended.
@@ -113,6 +145,9 @@ a run started or ended.
   column is still detected against the digest.
 - **`PlatformChainHead`:** one row (`id = 'platform'`, `nextPosition`, `lastHash`), with
   `UNIQUE (chainPosition) WHERE chainPosition IS NOT NULL` on the log.
+- **Positions without gaps.** A trigger on insert locks the head row, refuses any `chainPosition` other than its
+  `nextPosition` and any `previousHash` other than its `lastHash`, and then advances the head. That is the same rule as
+  run events (§3), so a concurrent writer waits and then takes the next position, and no position can be skipped.
 - **The hash** reuses `chainHash` from `src/platform/agents/trace-chain.ts`, with the same canonical form and
   1-based sequence as the LAB trace, so one verifier (`verifyChainFrom`) checks both.
 - **What it proves and what it does not.** The chain makes an edit, deletion or reorder of a chained entry
@@ -124,7 +159,7 @@ a run started or ended.
 
 ## 3 · Persistent run records
 
-**Proposed: two new tables.** ARCHITECTURE §9 preferred extending `AIAgentJob`. The measurement above says that
+**Decided: two new tables.** ARCHITECTURE §9 preferred extending `AIAgentJob`. The measurement above says that
 extension cannot hold a run:
 
 - `AIAgentJob` has no field for the run's state;
@@ -160,14 +195,17 @@ model LoopRun {                      // one row per run: lab/orchestrator/loop-e
   endedAt       DateTime?
 
   @@unique([loopId, runKey])
+  @@unique([id, scope])              // targets of the events' and approvals' composite foreign keys
+  @@unique([id, clubId])
   @@index([clubId, createdAt])
   @@index([state])
 }
 
 model LoopRunEvent {                 // append-only, hash-chained per run
   runId   String
-  seq     Int                        // 1-based, as verifyChainFrom expects
-  clubId  String?                    // copied from the run, so the policy needs no join
+  seq     Int                        // 1-based, as verifyChainFrom expects; exactly the run's eventCount + 1
+  scope   LoopRunScope               // the parent's, held by a foreign key (below)
+  clubId  String?                    // the parent's, held by a foreign key, so the policy needs no join
   type    String
   stepId  String?
   agentId String?
@@ -181,16 +219,41 @@ model LoopRunEvent {                 // append-only, hash-chained per run
 }
 ```
 
-- **Database invariants.** A terminal state has `endedAt`. `WAITING_APPROVAL` and `RUNNING` do not.
-  `(runId, seq)` is the primary key, so a gap or a duplicate cannot be inserted silently. A trigger refuses
-  `UPDATE` and `DELETE` on `LoopRunEvent`, on the system path too, as the Design Studio's collection trigger holds a
-  roster to its club. A run's state changes only through its row in `LoopRun`.
+- **Gap-free sequencing, under concurrent writes.** The primary key `(runId, seq)` refuses a duplicate but not a
+  missing number, so a `BEFORE INSERT` trigger on `LoopRunEvent` does the rest:
+  1. It locks the parent run (`SELECT … FOR UPDATE`).
+  2. It refuses the event unless `seq = eventCount + 1` and `prev = lastHash`.
+  3. It refuses any event on a run already in a terminal state.
+  4. It advances `eventCount` and `lastHash` to the new event's, in the same transaction.
+
+  Writers to one run are serialized on that row lock. A second writer that read the same count waits, and is then
+  refused, because the count has moved on. It retries, up to a stated bound, with the next number. Events are never
+  updated or deleted, so `seq` is always exactly `1 … eventCount`.
+
+  The trigger checks the link, not the hash's content. The database does not recompute the canonical-JSON SHA-256;
+  `verifyChainFrom` does, in the tests and in a periodic verification.
+- **The event matches its run, tenant and scope included.** The same `CHECK` sits on both tables:
+  `("scope" = 'PLATFORM') = ("clubId" IS NULL)`. The event then carries two composite foreign keys onto its run:
+  - `("runId", "scope")` references `LoopRun ("id", "scope")`. Both columns are never null, so it is always checked,
+    and a platform event can only belong to a platform run.
+  - `("runId", "clubId")` references `LoopRun ("id", "clubId")`. PostgreSQL checks it whenever `clubId` is set, so a
+    club's event can only belong to a run of the same club.
+
+  Together they leave no mismatch: a platform event on a club run, a club event on a platform run and one club's
+  event on another club's run are all refused. A run's identity columns (`id`, `scope`, `clubId`, `loopId`,
+  `loopVersion`, `loopDigest`, `runKey`, `requesterId`, `contextDigest`, `createdAt`) are immutable, by trigger.
+- **Only the event trigger moves the chain head.** `eventCount` and `lastHash` change only inside the event trigger
+  (`pg_trigger_depth() > 1`). A direct `UPDATE` of either is refused, so no one can skip numbers by moving the count.
+- **Append-only.** A trigger refuses `UPDATE` and `DELETE` on `LoopRunEvent` on every path, the system path included,
+  as the Design Studio's collection trigger holds a roster to its club.
+- **Terminal means final.** A terminal state has `endedAt`; `WAITING_APPROVAL` and `RUNNING` do not. A run in a
+  terminal state cannot change state again.
 - **Replay as an acceptance test.** A `LoopRunRecord` written and read back must give the same replay digest as
   the LAB. AC7's recorded digest stays the reference.
 
 ## 4 · Tenant isolation
 
-All three new tables are created with row-level security already on: `ENABLE` and `FORCE` in the same migration,
+All four new tables are created with row-level security already on: `ENABLE` and `FORCE` in the same migration,
 like the Design Studio tables, so there is no window without it.
 
 | Table | Policy | Effect |
@@ -202,7 +265,8 @@ like the Design Studio tables, so there is no window without it.
 
 `docs/security/row-level-security.md` gains the four tables, and `scripts/security-discover.js` is re-run so the Cyber
 Defense posture reflects them. Every path that writes them runs `runInClubContext` or
-`runAsSystem(reason)`, so a path with no context sees nothing and fails closed.
+`runAsSystem(reason)`, so a path with no context sees nothing and fails closed. A decision on a platform approval, and
+the start of a platform run, also need `runAsOwner`, as set out in §1.
 
 ## 5 · Rollback
 
@@ -218,7 +282,7 @@ so the order of undoing is the reverse of doing:
    existing backup runner) before anyone decides to remove it.
 3. **The schema.** Dropping the new tables and columns is a separate, reviewed, forward migration, made only after
    that export, under its own D2 approval. The new enums (`PlatformApprovalKind`, `LoopRunScope`, `LoopRunState`)
-   go with their tables. Option B adds no value to any existing enum, so nothing permanent is left behind. Option A
+   go with their tables, and so do their triggers and the new function `familista_is_platform_owner`. Option B adds no value to any existing enum, so nothing permanent is left behind. Option A
    would leave three values in `AIApprovalKind` for good.
 4. **A database restore** to before the migration is covered by the L1.1 interim procedure: an explicit agent
    shutdown and the Owner-controlled recovery. The redeploy re-applies migrations before serving
@@ -259,7 +323,35 @@ Before the migration PR asks for approval:
   - a `LoopRunRecord` persists and reloads to the identical replay digest;
   - every terminal state round-trips;
   - `UPDATE` and `DELETE` on `LoopRunEvent` are refused on the club path and the system path alike;
-  - a terminal run without `endedAt` is refused.
+  - a terminal run without `endedAt` is refused, and so is any state change after a terminal state.
+- **Gap-free sequencing,** each refusal tested on the system path, where row-level security gives no help:
+  - an event with `seq = eventCount + 2`, a repeated `seq`, and a `prev` other than the run's `lastHash` are each
+    refused;
+  - a direct `UPDATE` of `eventCount` or `lastHash` is refused;
+  - an event on a run in a terminal state is refused;
+  - 20 concurrent writers append to one run: the result is exactly `1 … 20`, `count(*) = eventCount`, and
+    `verifyChainFrom` passes;
+  - **negative control:** on a scratch database with the trigger disabled, events `1, 2, 4` are accepted, and the
+    gap query and the verifier both report the missing 3. This proves the tests can see a gap, and that the trigger
+    is what prevents one.
+  - The same set runs against the platform audit chain's head.
+- **Event and run consistency,** each refused, with a valid event accepted as the positive control:
+  - a platform event on a club run;
+  - a club event on a platform run;
+  - club B's event on club A's run, on the system path, so the foreign key and not row-level security refuses it;
+  - an event whose `scope` and `clubId` disagree (the `CHECK`);
+  - changing a run's `scope`, `clubId` or any other identity column;
+  - a platform approval that names a club run.
+- **Owner authorization,** each refused, with the Owner's own decision applied as the positive control:
+  - a decision on the system path with no actor, as a worker would make it;
+  - a decision by an active `PLATFORM_ADMIN`, by an inactive `PLATFORM_OWNER`, and by a club administrator;
+  - an actor that differs from `decidedBy`;
+  - the Owner deciding their own request;
+  - a decision after `expiresAt`, and `EXPIRED` set before it;
+  - any status change outside the four allowed;
+  - a `PLATFORM` run started without the Owner as actor;
+  - `familista_is_platform_owner` and `isPlatformOwner` give the same answer for every case in one shared table:
+    an active owner row, an inactive one, an admin row, a `SUPER_ADMIN` user, an ordinary user, and no user.
 - **Separation:** nothing under `src/` imports `lab/`, unchanged.
 
 ## 7 · Risks
@@ -269,15 +361,35 @@ Before the migration PR asks for approval:
 | A worker writes a new table with no context and silently sees nothing. | Fail closed is intended. A test runs each writer with no context and expects a refusal, not an empty success. |
 | Two approval tables drift in their rules. | One decision module for both, and a single test table run against both scopes. |
 | The chain head becomes a hot row. | Only governance actions are chained; contention is measured in §6. |
+| Concurrent writers to one run are refused and retry. | That is the price of having no gaps. Writers to one run are few, since a run is sequential; the retry bound is stated and tested. |
+| Owner rules in SQL drift from the code's. | `familista_is_platform_owner` is pinned to `isPlatformOwner` by a shared table of cases. A change to either fails CI. |
+| Logic in triggers is harder to see than in services. | Each trigger does one thing and has its own refusal test on the system path. The service checks first, so a trigger refusal means a bug or a bypass, and is audited. |
 | A restore rolls the chain back to an earlier valid state. | Not detectable from inside the database. External anchoring is L1.1's and is recorded there. |
 | The migration runs on production before its code is approved. | The tables are inert until the L2 promotion. The migration still needs its own D2 approval and the usual backup. |
 
-## What the Owner decides
+## Decided
 
-1. **Approvals:** Option B (new table, recommended) or Option A (extend `AIApprovalRequest`).
-2. **Run records:** new `LoopRun` and `LoopRunEvent` tables (recommended) or the `AIAgentJob` extension of §9.
-3. **The chain:** chain the agent-governance categories of `PlatformAuditLog` (recommended), or every new platform
-   audit entry.
+The Owner approved all three recommendations in principle on 19 December 2026, as architecture only:
 
-Then, separately: approval to write the migration and its tests in a PR, and later approval to merge and apply it
-(D2). ARCHITECTURE §9 is updated to the decisions taken, in that PR.
+1. **Approvals:** the separate `PlatformApprovalRequest` table (Option B).
+2. **Run records:** the dedicated `LoopRun` and `LoopRunEvent` tables.
+3. **The chain:** a hash chain on the agent-governance categories of `PlatformAuditLog` only.
+
+ARCHITECTURE §4.6 and §9 now record these decisions.
+
+## Review findings addressed
+
+| Finding | Where it is answered |
+|---|---|
+| The document said three new tables in one place and listed four. | §4: four tables, `PlatformApprovalRequest`, `PlatformChainHead`, `LoopRun` and `LoopRunEvent`. |
+| A composite primary key stops duplicates but not missing numbers. | §3, "Gap-free sequencing": the trigger locks the run and requires `eventCount + 1`; tested in §6 with a negative control. The same rule holds for the platform chain (§2). |
+| An event must match its run, tenant and scope included, in the database. | §3, "The event matches its run": a `CHECK` on both tables, two composite foreign keys, and immutable run identity. A platform approval can name only a platform run (§1). |
+| The Owner's authority must be enforced, not only the system context. | §1, "Owner authorization": the route, `runAsOwner`, and the database trigger with `familista_is_platform_owner`. |
+| Negative tests for each of the above. | §6: one group per requirement, each with a positive control, run on the system path where row-level security does not help. |
+
+## Still to approve, separately
+
+1. Writing the migration and its tests, in a PR.
+2. Merging and applying that migration (D2), with the usual backup and verified restore first.
+
+The L1.1 requirements are unchanged: external anchoring of the chain head and the production safety gate.

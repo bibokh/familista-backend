@@ -140,12 +140,13 @@ new work. It narrows that exposure; only L1.1 closes it.
 - The `familista.loop/v1` contract and the Loop Registry (`src/platform/loops/`), code-owned.
 - The LAB executor extends `lab/orchestrator/execution.ts` with five budgets and the terminal states of
   ARCHITECTURE §5.
-- A migration (needs D2):
-  - platform-scope `AIApprovalRequest`;
-  - new approval kinds;
-  - a chain on platform audit entries;
-  - run records, either an extended `AIAgentJob` or `LoopRun`.
-- The migration's design, measured and awaiting the Owner's decisions: [L2-MIGRATION.md](L2-MIGRATION.md).
+- A migration (needs D2). Its shape was decided in principle on 19 December 2026; see
+  [L2-MIGRATION.md](L2-MIGRATION.md):
+  - a separate `PlatformApprovalRequest` table with its own kinds, and decisions enforced as the Owner's in the
+    database;
+  - a chain on the agent-governance platform audit entries;
+  - run records in `LoopRun` and `LoopRunEvent`, with event numbers that have no gaps and events that match their run's
+    tenant and scope.
 
 **Acceptance criteria:**
 1. **Refusal by code.** Validation refuses each of the following with a stable code, one test each:
@@ -174,6 +175,12 @@ new work. It narrows that exposure; only L1.1 closes it.
    - Club-scoped run rows are invisible to another club.
    - Platform rows are invisible in club mode.
    - Each check has a negative control.
+10. **Integrity in the database itself, on the system path too.**
+    - Event numbers stay without gaps under concurrent writes.
+    - An event that does not match its run's tenant and scope is refused.
+    - A platform approval is decided only by the Owner.
+
+    Each rule has a negative test and a positive control ([L2-MIGRATION.md](L2-MIGRATION.md) §6).
 
 ## L3 · Token and cost management
 

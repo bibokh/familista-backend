@@ -261,9 +261,13 @@ pattern for `deleteClub` and the other protected tools.
 
 ### 4.6 Approval gates (extend the AI Approval Gate, F-3)
 
-- **Platform scope.** `AIApprovalRequest` gains a platform scope (`scope = PLATFORM`, `clubId` null), and
-  `AIApprovalKind` gains `PLATFORM_CHANGE`, `BUDGET` and `LOOP_PROMOTION`. This is a migration, so it needs its
-  own Owner approval at L2.
+- **Platform scope (decided in principle, 19 December 2026; [L2-MIGRATION.md](L2-MIGRATION.md) §1).** Platform
+  approvals get their own table, `PlatformApprovalRequest`, with its own kinds: `PLATFORM_CHANGE`, `BUDGET` and
+  `LOOP_PROMOTION`. `AIApprovalRequest` and the club approval path are unchanged.
+  - The table is reachable on the system path only.
+  - A decision also needs the Owner, checked three times: `assertPlatformOwner` on the route, `runAsOwner` for the
+    database context, and a trigger that calls `familista_is_platform_owner` on the recorded decider.
+  - It is a migration, so it still needs its own Owner approval at L2.
 - **Kept rules.** No self-approval, the approver role, the 24 h expiry, and invalidation when the security
   context changes.
 - **The dossier.** Each approval carries what was decided, the evidence (CI run, replay digest, metric), the
@@ -440,9 +444,9 @@ change. Each one is introduced with its first `DRAFT` or `LAB` agent, never empt
 | Change | Milestone | Note |
 |---|---|---|
 | None for the stop | L1 | Event-sourced in `PlatformAuditLog`. |
-| `LoopRun`, `LoopStep` tables (FORCE RLS; a platform or club scope) | L2 | Or `AIAgentJob` gains `loopId`, `runId` and `step`. The choice is made in L2 by measurement, preferring the extension. |
-| `AIApprovalRequest.scope`; nullable `clubId` for platform scope; new `AIApprovalKind` values | L2 | Existing club approvals are unchanged. |
-| Hash chain on platform-scope audit entries | L2 | Additive columns. |
+| `LoopRun` and `LoopRunEvent` tables, FORCE RLS, a platform or a club scope | L2 | Decided over extending `AIAgentJob`, after measurement. Events are append-only and hash-chained, without gaps under concurrent writes (a trigger locks the run and requires the next number). Each event matches its run, tenant and scope by `CHECK` and composite foreign keys. [L2-MIGRATION.md](L2-MIGRATION.md) §3. |
+| `PlatformApprovalRequest` table, system path only, Owner-enforced decisions | L2 | Decided over a platform scope on `AIApprovalRequest`, which, with its kinds, is unchanged. [L2-MIGRATION.md](L2-MIGRATION.md) §1. |
+| Hash chain on the agent-governance categories of `PlatformAuditLog` | L2 | Decided. Additive nullable columns and a head row; positions without gaps. External anchoring of the head stays with L1.1. [L2-MIGRATION.md](L2-MIGRATION.md) §2. |
 | `AiEgressRecord.loopId`, `runId`; dated prices on `AIModel` | L3 | Additive. |
 
 ## 10 · API design (proposed; Owner-only, under `/api/v1/system/`, `assertPlatformOwner` on each)
