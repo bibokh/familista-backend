@@ -31,11 +31,12 @@
 // request handler does by construction, since it runs inside `authenticate`.
 
 import { AsyncLocalStorage } from 'async_hooks';
+import { ForbiddenError } from '../utils/errors';
 
 export type DbContext =
   | { mode: 'club'; clubId: string | null; userId?: string | null }
   | { mode: 'creator'; creatorId: string }
-  | { mode: 'system'; reason: string };
+  | { mode: 'system'; reason: string; actorId?: string };
 
 type Held = DbContext & { inTransaction?: boolean };
 
@@ -48,7 +49,7 @@ export type RlsContextMode = 'off' | 'observe' | 'on';
  * revisions (20261122200000_design_studio_club_projects), its brand kits (20261123100000), its team rosters
  * (20261123200000) and its collections (20261123210000); and manufacturing's requests, events and quotations
  * (20261123220000); and design reviews and approvals (20261124100000); and creators' shares (20261125200000); and the Events Center's events, entries, results and awards
- * (20261214100000). Extended table by table; the
+ * (20261214100000); and FLEAO L2's platform approvals, chain head, loop runs and run events (20261219100000). Extended table by table; the
  * posture check holds this list and the migrations to each other.
  */
 export const RLS_PILOT_MODELS: ReadonlySet<string> = new Set([
@@ -60,9 +61,11 @@ export const RLS_PILOT_MODELS: ReadonlySet<string> = new Set([
   'ManufacturingRequest', 'ManufacturingRequestEvent', 'ManufacturingQuote', 'DesignReviewComment', 'DesignApproval', 'ManufacturingRequestPerson',
   'DesignShare', 'CommercialSubscription', 'CommercialInvoice', 'PaymentEvent', 'DesignWorkspaceSetting',
   'FamEvent', 'FamEventRegistration', 'FamEventResult', 'FamEventAward',
+  'PlatformApprovalRequest', 'PlatformChainHead', 'LoopRun', 'LoopRunEvent',
 ]);
 
 const store = new AsyncLocalStorage<Held>();
+const REASON = /^[a-z][a-z0-9:-]{2,63}$/;
 
 export function rlsContextMode(env: Record<string, string | undefined> = process.env): RlsContextMode {
   const v = (env.DB_RLS_CONTEXT ?? '').trim().toLowerCase();
@@ -103,8 +106,28 @@ export function runInCreatorContext<T>(creatorId: string, fn: () => T): T {
  * literal, so every path that steps outside a club can be found and reviewed.
  */
 export function runAsSystem<T>(reason: string, fn: () => T): T {
-  if (!/^[a-z][a-z0-9:-]{2,63}$/.test(reason)) throw new Error(`runAsSystem needs a literal reason, got ${JSON.stringify(reason)}`);
+  if (!REASON.test(reason)) throw new Error(`runAsSystem needs a literal reason, got ${JSON.stringify(reason)}`);
   return store.run({ mode: 'system', reason }, fn);
+}
+
+/**
+ * Run `fn` as the platform Owner, in person (FLEAO L2, docs/fleao/L2-MIGRATION.md §1).
+ *
+ * The system context plus one more transaction-local setting, familista.actor_id:
+ * the user whose Owner authority was just verified from stored rows (the user's
+ * own role and PlatformAdmin row, never a role the caller supplies). It cannot be
+ * entered without that check. The database checks the same user again
+ * (familista_is_platform_owner) before it applies a platform decision or starts a
+ * platform run, so a path that skips this function is refused there too.
+ */
+export async function runAsOwner<T>(reason: string, actor: { userId: string } | null | undefined, fn: () => Promise<T>): Promise<T> {
+  if (!REASON.test(reason)) throw new Error(`runAsOwner needs a literal reason, got ${JSON.stringify(reason)}`);
+  const userId = actor?.userId;
+  if (typeof userId !== 'string' || userId === '') throw new ForbiddenError('Only the platform Owner can do this.');
+  // Loaded here, not at the top: access-levels reads the database client, which is built on this module.
+  const { isPlatformOwnerUser } = await import('../platform/access-levels');
+  if (!(await isPlatformOwnerUser(userId))) throw new ForbiddenError('Only the platform Owner can do this.');
+  return store.run({ mode: 'system', reason, actorId: userId }, fn);
 }
 
 /** The context an interactive transaction's queries run under: already set inside it. */
@@ -113,9 +136,9 @@ export function runInTransaction<T>(ctx: Held | undefined, fn: () => T): T {
 }
 
 /** The settings PostgreSQL reads, for the context (or for none). Every one is always set, so none leaks from before. */
-export function dbSettings(ctx: DbContext | undefined): { mode: string; clubId: string; creatorId: string } {
-  if (!ctx) return { mode: '', clubId: '', creatorId: '' };
-  if (ctx.mode === 'system') return { mode: 'system', clubId: '', creatorId: '' };
-  if (ctx.mode === 'creator') return { mode: 'creator', clubId: '', creatorId: ctx.creatorId };
-  return { mode: 'club', clubId: ctx.clubId ?? '', creatorId: '' };
+export function dbSettings(ctx: DbContext | undefined): { mode: string; clubId: string; creatorId: string; actorId: string } {
+  if (!ctx) return { mode: '', clubId: '', creatorId: '', actorId: '' };
+  if (ctx.mode === 'system') return { mode: 'system', clubId: '', creatorId: '', actorId: ctx.actorId ?? '' };
+  if (ctx.mode === 'creator') return { mode: 'creator', clubId: '', creatorId: ctx.creatorId, actorId: '' };
+  return { mode: 'club', clubId: ctx.clubId ?? '', creatorId: '', actorId: '' };
 }

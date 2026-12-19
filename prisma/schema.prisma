@@ -6014,6 +6014,15 @@ model PlatformAuditLog {
 
   createdAt DateTime @default(now())
 
+  /// FLEAO L2: the agent-governance hash chain (docs/fleao/L2-MIGRATION.md §2). Null on every entry
+  /// outside that chain. Set once, by src/platform/governance/audit-chain.ts, and only at the chain
+  /// head's next position (trigger PlatformAuditLog_chain_guard); a chained entry is never edited.
+  chainPosition BigInt? @unique
+  previousHash  String?
+  currentHash   String?
+  /// SHA-256 of clubId and adminId as they were when chained: a later SET NULL does not break the chain.
+  subjectDigest String?
+
   @@index([adminId])
   @@index([clubId])
   @@index([creatorId])
@@ -6021,6 +6030,143 @@ model PlatformAuditLog {
   @@index([category])
   @@index([result])
   @@index([createdAt])
+}
+
+// ─── FLEAO L2 · platform approvals, the governance chain head, persistent loop runs ───
+// docs/fleao/L2-MIGRATION.md; migration 20261219100000_fleao_l2_loops. Row-level security is forced on
+// all four from creation, and triggers hold the rules the services also check: Owner-only decisions,
+// gap-free per-run sequencing, an event that matches its run's tenant and scope, append-only events.
+
+/// What a platform-scope approval decides. A club's approvals stay in AIApprovalRequest, unchanged.
+enum PlatformApprovalKind {
+  PLATFORM_CHANGE
+  BUDGET
+  LOOP_PROMOTION
+}
+
+enum LoopRunScope {
+  CLUB
+  PLATFORM
+}
+
+/// lab/orchestrator/loop-execution.ts LoopRunState, and RUNNING. Nine states are terminal.
+enum LoopRunState {
+  RUNNING
+  WAITING_APPROVAL
+  SUCCEEDED
+  REJECTED
+  EXPIRED
+  BUDGET_EXHAUSTED
+  REPEATED_FAILURE
+  ITERATION_LIMIT
+  STOPPED
+  CONTEXT_CHANGED
+  REFUSED
+}
+
+/// The Owner's approvals: system path only, and decided only by the Owner (trigger
+/// PlatformApprovalRequest_guard with familista_is_platform_owner). Never deleted.
+model PlatformApprovalRequest {
+  id             String               @id @default(uuid())
+  kind           PlatformApprovalKind
+  /// Registry id, familista.agent/v1.
+  agentId        String
+  loopId         String?
+  loopRunId      String?
+  /// Always PLATFORM (CHECK): with loopRunId, the foreign key reaches a platform run only.
+  loopRunScope   LoopRunScope         @default(PLATFORM)
+  loopRun        LoopRun?             @relation(fields: [loopRunId, loopRunScope], references: [id, scope], onDelete: Restrict, onUpdate: Restrict)
+  /// Never the decider (CHECK).
+  requesterId    String
+  /// The security context when requested; a decision under another is discarded.
+  contextDigest  String
+  /// What is decided, the evidence, the cost so far, and what happens on yes and on no.
+  dossier        Json
+  status         AIApprovalStatus     @default(PENDING)
+  decidedBy      String?
+  decidedAt      DateTime?            @db.Timestamptz(3)
+  rejectedReason String?
+  /// At most 24 hours after createdAt (CHECK).
+  expiresAt      DateTime             @db.Timestamptz(3)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(3)
+
+  @@index([status, expiresAt])
+  @@index([loopRunId])
+}
+
+/// The governance chain's head: one row, id 'platform', moved only by the PlatformAuditLog chain trigger.
+model PlatformChainHead {
+  id           String   @id
+  nextPosition BigInt
+  lastHash     String
+  updatedAt    DateTime @default(now()) @db.Timestamptz(3)
+}
+
+/// One loop run: lab/orchestrator/loop-execution.ts LoopRunRecord without its events. Identity is
+/// immutable, eventCount and lastHash move only with an event, and a terminal state is final.
+model LoopRun {
+  id            String       @id @default(uuid())
+  scope         LoopRunScope
+  /// Null exactly when scope is PLATFORM (CHECK).
+  clubId        String?
+  loopId        String
+  loopVersion   String
+  loopDigest    String
+  /// The idempotency key.
+  runKey        String
+  requesterId   String
+  /// The requester's role when the run started, as the LAB record keeps it.
+  requesterRole String
+  contextDigest String
+  state         LoopRunState
+  endingCode    String?
+  /// The budget level, for BUDGET_EXHAUSTED and ITERATION_LIMIT.
+  endingLevel   String?
+  endingMessage String?
+  /// iterations, attempts, tokens, eur, wallClockMs
+  usage         Json
+  cursor        Json
+  signatures    String[]
+  pending       Json?
+  eventCount    Int          @default(0)
+  /// The head of this run's own chain; the contract's hash before the first event.
+  lastHash      String
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  endedAt       DateTime?    @db.Timestamptz(3)
+
+  events     LoopRunEvent[]            @relation("LoopRunEventScope")
+  clubEvents LoopRunEvent[]            @relation("LoopRunEventClub")
+  approvals  PlatformApprovalRequest[]
+
+  @@unique([loopId, runKey])
+  @@unique([id, scope])
+  @@unique([id, clubId])
+  @@index([clubId, createdAt])
+  @@index([state])
+}
+
+/// A run's events: append-only, hash-chained per run, seq exactly the run's eventCount + 1.
+model LoopRunEvent {
+  runId   String
+  /// 1-based, as verifyChainFrom expects.
+  seq     Int
+  /// The run's, held by the foreign key on (runId, scope).
+  scope   LoopRunScope
+  /// The run's, held by the foreign key on (runId, clubId), so the policy needs no join.
+  clubId  String?
+  type    String
+  stepId  String?
+  agentId String?
+  code    String?
+  detail  String
+  prev    String
+  hash    String
+  at      DateTime @default(now()) @db.Timestamptz(3)
+
+  run     LoopRun  @relation("LoopRunEventScope", fields: [runId, scope], references: [id, scope], onDelete: Restrict, onUpdate: Restrict)
+  runClub LoopRun? @relation("LoopRunEventClub", fields: [runId, clubId], references: [id, clubId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([runId, seq])
 }
 
 // Familista — Franchise Expansion Engine

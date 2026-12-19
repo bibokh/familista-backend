@@ -1,8 +1,10 @@
 # FLEAO L2 · database migration proposal
 
-**Status: a proposal, not applied.** Nothing here is in `prisma/migrations/`, and no schema changes until the
-Owner approves this milestone's migration (D2). Approving this document approves the design only; writing,
-applying and deploying the migration each need their own approval. The L1.1 gate still holds: persistent run
+**Status: written and tested, not applied.** The Owner approved writing and testing the migration on 19 December
+2026. It is `prisma/migrations/20261219100000_fleao_l2_loops/migration.sql`, tested on scratch databases only by
+`tests/fleao-l2-db.integration.test.ts`. Merging it applies it to production (`scripts/render-start.sh` runs
+`prisma migrate deploy`), so merging and deploying each need the Owner's separate approval (D2). Where the build
+differs from the proposal below, [As built](#as-built) is the record. The L1.1 gate still holds: persistent run
 records do not allow effectful autonomous workflows in production, and L2 loops still run in the LAB only.
 
 **Decided in principle by the Owner (19 December 2026), architecture only:** the separate `PlatformApprovalRequest`
@@ -112,7 +114,7 @@ database refuses it even when the two above are bypassed:
 
 1. **The route.** Every platform-approval endpoint calls the existing `assertPlatformOwner`. A club administrator
    gets 403, and the refusal is audited.
-2. **The context.** A new `runAsOwner(actor, reason)` in `src/security/db-context.ts` calls `assertPlatformOwner`
+2. **The context.** A new `runAsOwner(reason, actor, fn)` in `src/security/db-context.ts` checks the Owner
    itself, so it cannot be entered without the check. It is the system mode plus one more transaction-local setting,
    `familista.actor_id`, the verified user. `dbSettings` sets that setting to `''` in every other context, as it does
    for the others, so none leaks between transactions.
@@ -291,14 +293,21 @@ so the order of undoing is the reverse of doing:
 A backup is taken and its restore verified immediately before production applies the migration, as for any
 migration.
 
+**Prepared, not a migration:** `scripts/fleao/l2-rollback.sql` undoes step 3 in one transaction (the trigger on
+`PlatformAuditLog`, the four tables, the check, index and columns on `PlatformAuditLog`, the seven new functions and
+the three enums). It keeps `familista_audit_refuse`, which predates L2. It drops chain positions and run history, so
+it is run only after the export in step 2 and under its own approval. A test applies it to a migrated database
+holding rows, re-applies the migration, and finds the pre-existing rows unchanged.
+
 ## 6 · Acceptance tests
 
 Before the migration PR asks for approval:
 
-- **The migration is generated, not hand-written.**
-  - The committed SQL is what `prisma migrate diff` writes; `tests/migration-replay.unit.test.ts` enforces this.
-  - It applies to an empty database, to a copy of the current schema, and twice in a row (the idempotent guards on
-    policies).
+- **The migration matches the schema, and replays.**
+  - The SQL is written by hand, because Prisma cannot express the triggers, checks, policies or composite foreign
+    keys. Every statement is guarded (`IF NOT EXISTS`, or a catalogue check), so it can run again safely. A test runs
+    `prisma migrate diff` from the migrated database to `schema.prisma` and requires that it names no L2 object.
+  - It applies to an empty database, to a database with existing rows, and twice in a row.
   - It contains no statement that changes existing rows.
 - **AC6, platform approvals,** on real PostgreSQL:
   - the Owner decides one;
@@ -354,6 +363,34 @@ Before the migration PR asks for approval:
     an active owner row, an inactive one, an admin row, a `SUPER_ADMIN` user, an ordinary user, and no user.
 - **Separation:** nothing under `src/` imports `lab/`, unchanged.
 
+## As built
+
+Where the migration differs from the proposal above, this is the record.
+
+- **Chaining is a step after the write, not part of the insert** (§2). An entry is inserted unchained. Chaining it
+  locks the head, takes the oldest unchained governance entry by `(createdAt, id)`, and sets its position, hashes and
+  `subjectDigest`. The trigger `PlatformAuditLog_chain_guard` refuses any other position or previous hash, any change
+  of content while chaining, and any later edit or deletion of a chained entry. This let the emergency stop be
+  chained after its commit, an exception the Owner approved with seven safeguards (ARCHITECTURE §4.7). Platform
+  approvals chain in their own transaction. Run records and the stop are chained by the post-commit chainer, which
+  is off unless `FLEAO_AUDIT_CHAIN=on`.
+- **`subjectDigest` and a deleted club or admin.** A referential `SET NULL` on `clubId` or `adminId` must stay
+  possible, so the trigger allows exactly that change to a chained entry, and the verifier accepts a digest mismatch
+  on an entry where either is now null. It lists those positions (`nulledReferences`) instead of failing. The
+  residual risk: a direct `UPDATE` that nulls one of those two columns is reported, not refused.
+- **`LoopRun` holds the whole LAB record,** so a stored run reloads to the identical replay digest. Beyond §3 it has
+  `requesterRole`, `endingMessage`, `signatures String[]` and `pending Json?`. `requesterRole` is immutable.
+- **`runAsOwner(reason, actor, fn)`** reads the actor's role and `PlatformAdmin` row from the database
+  (`isPlatformOwnerUser`), never from the caller's token, and sets `familista.actor_id` for the trigger. Its reason
+  is reviewed by name in `rlsSystemPaths`, as `runAsSystem`'s are.
+- **Append-only `LoopRunEvent`** is held twice. There is no `UPDATE` or `DELETE` policy, so either statement touches
+  no row on any path. With row-level security lifted, as a table owner could, the trigger refuses it. The test proves
+  both, the second in a rolled-back transaction.
+- **No route yet.** L2 adds no HTTP endpoint: the stores are reached from the LAB and the tests only. The route
+  check (`assertPlatformOwner`) arrives with the first endpoint; the context and trigger checks are in place now.
+- **The chain index** on `PlatformAuditLog` is a plain unique index on `chainPosition`. PostgreSQL treats nulls as
+  distinct, so it behaves as the partial index §2 proposed.
+
 ## 7 · Risks
 
 | Risk | Mitigation |
@@ -389,7 +426,8 @@ ARCHITECTURE §4.6 and §9 now record these decisions.
 
 ## Still to approve, separately
 
-1. Writing the migration and its tests, in a PR.
+1. ~~Writing the migration and its tests, in a PR.~~ Approved 19 December 2026; done, in its own PR.
 2. Merging and applying that migration (D2), with the usual backup and verified restore first.
+3. Turning on the platform audit chainer in production (`FLEAO_AUDIT_CHAIN=on`).
 
 The L1.1 requirements are unchanged: external anchoring of the chain head and the production safety gate.

@@ -19,9 +19,23 @@ import {
 
 export type MissingContextReporter = (model: string, operation: string) => void;
 
-function settingsQuery(client: PrismaClient) {
+export function settingsQuery(client: PrismaClient) {
   const s = dbSettings(currentDbContext());
-  return client.$executeRaw`SELECT set_config('familista.rls_mode', ${s.mode}, true), set_config('familista.club_id', ${s.clubId}, true), set_config('familista.creator_id', ${s.creatorId}, true)`;
+  return client.$executeRaw`SELECT set_config('familista.rls_mode', ${s.mode}, true), set_config('familista.club_id', ${s.clubId}, true), set_config('familista.creator_id', ${s.creatorId}, true), set_config('familista.actor_id', ${s.actorId}, true)`;
+}
+
+/**
+ * An interactive transaction that carries the caller's context to PostgreSQL first, whichever client it is
+ * given: the wrapped one (which also applies it; setting it twice is harmless) or a plain one, as in tests and
+ * when DB_RLS_CONTEXT is off. For code that must hold its context in every mode (FLEAO L2's stores and chain).
+ */
+export function inContextTransaction<T>(
+  db: PrismaClient, fn: (tx: Prisma.TransactionClient) => Promise<T>, options?: { maxWait?: number; timeout?: number },
+): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await settingsQuery(tx as unknown as PrismaClient);
+    return fn(tx);
+  }, options);
 }
 
 /**

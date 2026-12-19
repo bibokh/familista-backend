@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T15:59:27.449Z",
+  "generatedAt": "2026-12-19T20:59:45.934Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -2520,7 +2520,7 @@
       "id": "security-event-log",
       "status": "PRESENT",
       "evidence": "src/security/security-event.service.ts",
-      "note": "24 call site(s) record security events."
+      "note": "25 call site(s) record security events."
     },
     {
       "id": "ai-action-approval-gate",
@@ -2591,7 +2591,7 @@
       "id": "db-row-level-security",
       "status": "PRESENT",
       "evidence": "prisma/migrations",
-      "note": "Enforced by PostgreSQL on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting, FamEvent, FamEventRegistration, FamEventResult, FamEventAward (20261006100000_rls_enforce, guarded: every table forced with its policy). The service's DB_RLS_CONTEXT and the database's switch and catalogue are verified live by the Cybersecurity control plane."
+      "note": "Enforced by PostgreSQL on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting, FamEvent, FamEventRegistration, FamEventResult, FamEventAward, PlatformApprovalRequest, PlatformChainHead, LoopRun, LoopRunEvent (20261006100000_rls_enforce, guarded: every table forced with its policy). The service's DB_RLS_CONTEXT and the database's switch and catalogue are verified live by the Cybersecurity control plane."
     },
     {
       "id": "db-audit-append-only",
@@ -2770,13 +2770,13 @@
       "id": "db-rls-pilot",
       "status": "PRESENT",
       "evidence": "prisma/migrations/20261004100000_rls_pilot/migration.sql",
-      "note": "Row-level security policies on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting, FamEvent, FamEventRegistration, FamEventResult, FamEventAward (forced, fail closed without a context), the request's club carried to PostgreSQL per transaction, backups read under the named system context, all proven on real PostgreSQL in CI. Table list is a ratchet in posture-policy.json."
+      "note": "Row-level security policies on Player, Membership, PlayerInjury, VideoAsset, BiochemicalSignal, HydrationEstimate, StressIndex, NeuromuscularLoad, TendonRiskEstimate, PlayerGuardianLink, PlayerContractRecord, PlayerEvaluationRecord, PlayerOnboardingStep, TrainingAttendanceRecord, MatchAttendanceRecord, OperationsPayment, ClubCalendarEntry, StaffClubNote, DesignProject, DesignRevision, DesignBrandKit, DesignBrandAsset, DesignRoster, DesignCollection, DesignCollectionItem, ManufacturingRequest, ManufacturingRequestEvent, ManufacturingQuote, DesignReviewComment, DesignApproval, ManufacturingRequestPerson, DesignShare, CommercialSubscription, CommercialInvoice, PaymentEvent, DesignWorkspaceSetting, FamEvent, FamEventRegistration, FamEventResult, FamEventAward, PlatformApprovalRequest, PlatformChainHead, LoopRun, LoopRunEvent (forced, fail closed without a context), the request's club carried to PostgreSQL per transaction, backups read under the named system context, all proven on real PostgreSQL in CI. Table list is a ratchet in posture-policy.json."
     },
     {
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "17 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, payment-events, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "20 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",

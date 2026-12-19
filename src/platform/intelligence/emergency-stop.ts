@@ -42,6 +42,7 @@ import { prisma } from '../../config/database';
 import { getRedis, redisConfigured, rkey } from '../../infra/redis';
 import { INSTANCE_ID } from '../../infra/leader';
 import { logger } from '../../utils/logger';
+import { kickPlatformAuditChain } from '../governance/platform-audit-chainer';
 import { BadRequestError, ConflictError } from '../../utils/errors';
 import { runAsSystem } from '../../security/db-context';
 import { currentEnvironment } from '../environment';
@@ -529,6 +530,9 @@ export async function changeStop(actor: { userId: string }, change: StopChange):
     return { changed: true, fenced, state: fold([...(await readEvents(tx))], now) };
   }, { maxWait: 10_000, timeout: 60_000 });
 
+  // FLEAO L2: the committed entry joins the governance chain afterwards. Never awaited and never throws, so the
+  // chain being slow or unavailable cannot delay or undo a stop (ARCHITECTURE §4.6, post-commit chaining).
+  if (result.changed) kickPlatformAuditChain();
   if (result.changed) announce(result.state.version);
   await refreshStop();
   const runningJobs = await runAsSystem('agent-stop-running-jobs', () => prisma.aIAgentJob.count({ where: { status: 'RUNNING' } }))
@@ -546,6 +550,7 @@ export async function recordStopRefusal(actor: { userId: string | null }, attemp
       metadata: { code, action: typeof a.action === 'string' ? a.action.slice(0, 16) : null } as Prisma.InputJsonValue,
       result: 'REJECTED', message: code,
     } });
+    kickPlatformAuditChain();
   } catch (err) {
     logger.error('[agent-stop] a refused change could not be recorded', { err: (err as Error).message });
   }

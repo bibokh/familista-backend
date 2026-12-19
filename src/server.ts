@@ -31,6 +31,7 @@ import { startChannelBridge, stopChannelBridge } from './infra/channel-bridge';
 import { startClusterPrimary, workerIndex } from './infra/cluster';
 import { verifyRedis, redisConfigured, closeRedis } from './infra/redis';
 import { startEmergencyStop, stopEmergencyStopSync } from './platform/intelligence/emergency-stop';
+import { startPlatformAuditChain, stopPlatformAuditChain } from './platform/governance/platform-audit-chainer';
 import { MIN_PG_DUMP_MAJOR, pgToolVersion } from './security/backup/pg-process';
 import { startAlgorithmTelemetry, stopAlgorithmTelemetry } from './algorithms/telemetry-store';
 
@@ -158,6 +159,11 @@ async function bootstrap() {
     // (fail-closed) until it can be.
     await startEmergencyStop();
 
+    // FLEAO L2: the governance chain's worker, in every process (chaining is serialized on the head's lock, so
+    // processes never conflict). Off unless FLEAO_AUDIT_CHAIN=on; when on, its first sweep chains whatever a
+    // crash or the previous deploy left unchained.
+    startPlatformAuditChain();
+
     // The six background timers, in ONE process. With Redis that is whichever
     // process wins the lease; without it, this one, because there is no other.
     try { startOwnedWorkers(); } catch (err) {
@@ -202,6 +208,7 @@ async function bootstrap() {
     // should not cost thirty seconds of nobody settling auctions.
     try { await stopOwnedWorkers();  } catch (_) {}
     stopEmergencyStopSync();
+    stopPlatformAuditChain();
     try { await stopChannelBridge(); } catch (_) {}
     server.close(async () => {
       // The last minute of algorithm telemetry, written while the database is

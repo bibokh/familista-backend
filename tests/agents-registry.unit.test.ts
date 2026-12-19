@@ -317,11 +317,14 @@ describe('isolation', () => {
     walk('src');
     // The twin's composer reads the catalog at build time to describe each agent (its manifest, its tools) in the
     // architecture graph; like the Operations Room it runs nothing and holds no registry of its own.
-    expect(users.sort()).toEqual(['src/platform/intelligence/agent-jobs.ts', 'src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts',
+    // FLEAO L2: the governance chain and the run store hash with the trace's own rule (trace-chain, and the registry's
+    // canonical form); they import nothing else of the agents module (pinned below with the Loop Registry's files).
+    expect(users.sort()).toEqual(['src/platform/governance/platform-audit-chain.ts', 'src/platform/intelligence/agent-jobs.ts',
+      'src/platform/loop-runs/run-store.ts', 'src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts',
       'src/platform/neural-twin/compose.ts', 'src/routes/agents-room.routes.ts']);
     // The Loop Registry (FLEAO L2) validates a loop's steps against an Agent Registry its caller passes in. It never
     // builds one from the catalog, so it cannot widen what runs, and it imports nothing that runs an agent.
-    for (const f of ['src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts']) {
+    for (const f of ['src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts', 'src/platform/loop-runs/run-store.ts', 'src/platform/governance/platform-audit-chain.ts']) {
       const from = [...read(f).matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]);
       expect([f, from.filter((x) => !['../agents/manifest', '../agents/registry', '../agents/trace-chain'].includes(x))]).toEqual([f, []]);
       expect([f, /platformAgentRegistry|runtimeAgentRegistry|authorizeAgentJob|agents\/catalog/.test(read(f))]).toEqual([f, false]);

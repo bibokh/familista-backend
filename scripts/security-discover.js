@@ -1583,7 +1583,8 @@ function rlsStatus() {
 /** Every named system path in the source, and the reviewed list in the policy. */
 function rlsSystemPaths() {
   const used = new Set();
-  for (const src of allSrc) for (const m of src.matchAll(/runAsSystem\(\s*'([a-z][a-z0-9:-]+)'/g)) used.add(m[1]);
+  // runAsOwner (FLEAO L2) is the system path with a verified Owner as actor: its reasons are reviewed by name too.
+  for (const src of allSrc) for (const m of src.matchAll(/runAs(?:System|Owner)\(\s*'([a-z][a-z0-9:-]+)'/g)) used.add(m[1]);
   const reviewed = posturePolicyForScan.rlsSystemPaths || {};
   return {
     used: [...used].sort(),

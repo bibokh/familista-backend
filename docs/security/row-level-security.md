@@ -75,6 +75,17 @@ its request's club by a composite key. `ManufacturingRequestPerson_erase_only`
 lets a kept name only become erased, and refuses DELETE and TRUNCATE except with
 the request itself.
 
+FLEAO L2 (`20261219100000_fleao_l2_loops`, docs/fleao/L2-MIGRATION.md) adds
+four tables, forced from the migration on. `LoopRun` is isolated by its own
+`clubId` both ways; a platform run has no club, so only the system path reaches
+it, and starting one also needs the Owner as `familista.actor_id`.
+`LoopRunEvent` has a `SELECT` and an `INSERT` policy on its own `clubId` and no
+`UPDATE` or `DELETE` policy; a trigger refuses both as well, and two composite
+foreign keys hold each event to its run's scope and club.
+`PlatformApprovalRequest` and `PlatformChainHead` are system-only
+(`familista_rls_club_ok(NULL)`). A decision on an approval needs `runAsOwner`,
+and a trigger checks the recorded decider against `familista_is_platform_owner`.
+
 The AI agent worker runs each job's deterministic handler in that job's own
 club context (`runInClubContext(job.clubId, …)`), not on a system path: the
 finance agent reads `OperationsPayment` as the club it works for.
@@ -88,13 +99,14 @@ migrations.
 
 ## How it works
 
-PostgreSQL reads three transaction-local settings:
+PostgreSQL reads four transaction-local settings:
 
 | Setting | Values |
 |---|---|
 | `familista.rls_mode` | `club` — a request inside one club; `creator` — a signed-in creator's request (Creator Studio, P2); `system` — an explicit, named path that acts across clubs |
 | `familista.club_id` | the club, in `club` mode |
 | `familista.creator_id` | the creator, in `creator` mode |
+| `familista.actor_id` | the verified Platform Owner, set only by `runAsOwner` (FLEAO L2); `''` otherwise |
 
 The Design Studio and manufacturing tables have two possible owners, a club or a creator (`20261125100000_creator_tenancy`):
 every row has exactly one (`<Table>_one_owner`, or `DesignProject_owner_shape` by its kind), each child names its parent

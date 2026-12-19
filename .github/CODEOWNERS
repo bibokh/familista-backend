@@ -47,6 +47,10 @@
 /src/platform/agents/               @bibokh
 /src/platform/intelligence/         @bibokh
 /src/platform/loops/                @bibokh
+# FLEAO L2: persisted loop runs and the Owner's platform approvals, and the governance audit chain.
+/src/platform/loop-runs/            @bibokh
+/src/platform/governance/platform-audit-chain.ts   @bibokh
+/src/platform/governance/platform-audit-chainer.ts @bibokh
 /src/platform/environment.ts        @bibokh
 /src/routes/agents-room.routes.ts   @bibokh
 /src/contracts/                     @bibokh
