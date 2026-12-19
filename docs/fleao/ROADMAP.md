@@ -145,6 +145,7 @@ new work. It narrows that exposure; only L1.1 closes it.
   - new approval kinds;
   - a chain on platform audit entries;
   - run records, either an extended `AIAgentJob` or `LoopRun`.
+- The migration's design, measured and awaiting the Owner's decisions: [L2-MIGRATION.md](L2-MIGRATION.md).
 
 **Acceptance criteria:**
 1. **Refusal by code.** Validation refuses each of the following with a stable code, one test each:
