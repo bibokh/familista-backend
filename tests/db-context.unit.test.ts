@@ -11,7 +11,7 @@
  */
 
 import {
-  currentDbContext, dbSettings, RLS_PILOT_MODELS, rlsContextMode, rlsModeStartupLine, runAsSystem, runInClubContext, runInCreatorContext,
+  currentDbContext, dbSettings, RLS_PILOT_MODELS, rlsContextMode, rlsModeStartupLine, runAsOwner, runAsSystem, runInClubContext, runInCreatorContext,
 } from '../src/security/db-context';
 
 describe('the mode switch', () => {
@@ -108,14 +108,24 @@ describe('the context', () => {
   });
 
   it('no context and a club without a club id map to settings the database refuses', () => {
-    expect(dbSettings(undefined)).toEqual({ mode: '', clubId: '', creatorId: '' });
-    expect(dbSettings({ mode: 'club', clubId: null })).toEqual({ mode: 'club', clubId: '', creatorId: '' });
-    expect(dbSettings({ mode: 'club', clubId: 'c1' })).toEqual({ mode: 'club', clubId: 'c1', creatorId: '' });
-    expect(dbSettings({ mode: 'system', reason: 'video-transcode' })).toEqual({ mode: 'system', clubId: '', creatorId: '' });
+    expect(dbSettings(undefined)).toEqual({ mode: '', clubId: '', creatorId: '', actorId: '' });
+    expect(dbSettings({ mode: 'club', clubId: null })).toEqual({ mode: 'club', clubId: '', creatorId: '', actorId: '' });
+    expect(dbSettings({ mode: 'club', clubId: 'c1' })).toEqual({ mode: 'club', clubId: 'c1', creatorId: '', actorId: '' });
+    expect(dbSettings({ mode: 'system', reason: 'video-transcode' })).toEqual({ mode: 'system', clubId: '', creatorId: '', actorId: '' });
+  });
+
+  it('only runAsOwner names an actor (FLEAO L2), and only after the Owner is verified', async () => {
+    expect(dbSettings({ mode: 'system', reason: 'platform-approval-decide', actorId: 'u1' }))
+      .toEqual({ mode: 'system', clubId: '', creatorId: '', actorId: 'u1' });
+    // Every other context sets the actor to '', so it never leaks from one transaction into the next.
+    expect(dbSettings({ mode: 'creator', creatorId: 'k1' }).actorId).toBe('');
+    await expect(runAsOwner('Bad Reason', { userId: 'u1' }, async () => 0)).rejects.toThrow(/literal reason/);
+    await expect(runAsOwner('platform-approval-decide', null, async () => 0)).rejects.toThrow(/Only the platform Owner/);
+    await expect(runAsOwner('platform-approval-decide', { userId: '' }, async () => 0)).rejects.toThrow(/Only the platform Owner/);
   });
 
   it('a creator context names its creator and no club; it needs the creator', () => {
-    expect(dbSettings({ mode: 'creator', creatorId: 'k1' })).toEqual({ mode: 'creator', clubId: '', creatorId: 'k1' });
+    expect(dbSettings({ mode: 'creator', creatorId: 'k1' })).toEqual({ mode: 'creator', clubId: '', creatorId: 'k1', actorId: '' });
     expect(runInCreatorContext('k1', () => currentDbContext())).toEqual({ mode: 'creator', creatorId: 'k1' });
     expect(() => runInCreatorContext('', () => 0)).toThrow(/needs the creator/);
   });

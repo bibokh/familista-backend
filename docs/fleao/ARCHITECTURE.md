@@ -231,6 +231,8 @@ pattern for `deleteClub` and the other protected tools.
 - **A halt is never weakened in place.** Downgrading it to "stop actions" is refused; it is released first.
 - **The legacy route** `POST /api/v1/system/agents/kill-switch` writes the global "stop actions" through the same
   record. A release now needs a reason there too (the Owner's L1 requirement).
+- **The platform audit chain (L2)** chains the stop's entries after its transaction commits, never inside it. This
+  is an approved exception, with its safeguards in §4.7. The stop's own hash chain above is unchanged.
 
 ### 4.5 Token and cost management (extend the AI Gateway, F-4)
 
@@ -282,6 +284,45 @@ pattern for `deleteClub` and the other protected tools.
 - **Run traces.** Each run's trace uses the LAB's hash chain (`src/platform/agents/trace-chain.ts`).
 - **A platform chain.** Platform-scope entries gain the same chaining as `SecurityAuditEvent`, so the platform
   has one chain beside the per-club chains.
+- **As built in L2** (migration `20261219100000_fleao_l2_loops`; [L2-MIGRATION.md](L2-MIGRATION.md) §2). Only the
+  agent-governance actions are chained (`GOVERNANCE_ACTIONS` in `src/platform/governance/platform-audit-chain.ts`):
+  the stop engaged, released or refused; a platform approval requested, decided, refused, expired or executed; a run
+  started or ended.
+  - An entry is always written unchained. Chaining it is a separate step: lock the head row `PlatformChainHead`,
+    take the oldest unchained entry by `(createdAt, id)`, and give it the head's next position and hash. A trigger
+    refuses any other position or previous hash, any change to the entry's content, and any edit or deletion of a
+    chained entry. So positions run `1 … n` with no gap and no duplicate, under any number of concurrent chainers.
+  - A position records the order of chaining, which is the order of writing except when two writers commit close
+    together.
+  - Platform approvals are chained inside their own transaction. Run records and the emergency stop are chained after
+    their transaction commits, by the chainer in `platform-audit-chainer.ts`. Run records cannot do it inline,
+    because a club's context cannot reach the system-only head.
+- **The emergency stop is chained after commit: an approved exception** (the Owner, 19 December 2026). Chaining
+  inside the stop's transaction would make engaging the stop wait on the head's lock, and fail if chaining failed.
+  The exception keeps seven safeguards:
+  1. **Atomic state is unchanged.** The stop's state and its original audit entry are still written in one
+     transaction, under the same locks, exactly as in L1. The chain adds no statement to that transaction.
+  2. **Never in the way.** After the commit, the stop only kicks the chainer. The kick never throws, never awaits,
+     and does nothing while the chainer is off. A stop engaged while another session holds the head's lock, with no
+     end in sight, still commits at once (tested; about 20 ms locally).
+  3. **Durable recovery.** An unchained entry is just a row with no position, so nothing is lost when a process
+     crashes, restarts or is redeployed. Every chainer sweeps at start, then every minute, and picks up whatever is
+     still unchained, whichever process wrote it (tested by killing a chainer inside its transaction).
+  4. **Idempotent and ordered.** Each step chains one entry under the head's lock and only if it is still
+     unchained, the trigger demands the head's next position, and positions are unique. Three chainers sweeping the
+     same backlog chain each entry exactly once, in `(createdAt, id)` order.
+  5. **Detected, bounded and escalated.** `platformAuditChainStatus()` reports the state, the number pending and the
+     oldest one's age. A failing sweep is retried at most five times with exponential backoff, and waits for the
+     next sweep, rather than retrying again at once. An entry left unchained for 15 minutes raises one CRITICAL
+     security event (`PLATFORM_AUDIT_CHAIN_STALLED`) per episode, and recovery clears it.
+  6. **Tested** on real PostgreSQL with several processes: the chain unavailable, two processes stopping and
+     releasing concurrently, a worker killed mid-transaction and its recovery, idempotent chainers, and an
+     unreachable database (`tests/fleao-l2-db.integration.test.ts`).
+  7. **Recorded** here, in [L2-MIGRATION.md](L2-MIGRATION.md) §2, and in the chainer's header.
+
+  The chainer is off unless `FLEAO_AUDIT_CHAIN=on`. L2 is LAB-only, so production keeps the stop exactly as L1
+  shipped it, and its entries stay unchained until the Owner turns the chain on. Turning it on needs no migration,
+  and chains the earlier entries too.
 - **What is never recorded:** prompts, answers, personal data and secrets. This is the gateway's rule, kept.
 
 ### 4.8 Monitoring and observability (extend)
@@ -446,7 +487,7 @@ change. Each one is introduced with its first `DRAFT` or `LAB` agent, never empt
 | None for the stop | L1 | Event-sourced in `PlatformAuditLog`. |
 | `LoopRun` and `LoopRunEvent` tables, FORCE RLS, a platform or a club scope | L2 | Decided over extending `AIAgentJob`, after measurement. Events are append-only and hash-chained, without gaps under concurrent writes (a trigger locks the run and requires the next number). Each event matches its run, tenant and scope by `CHECK` and composite foreign keys. [L2-MIGRATION.md](L2-MIGRATION.md) §3. |
 | `PlatformApprovalRequest` table, system path only, Owner-enforced decisions | L2 | Decided over a platform scope on `AIApprovalRequest`, which, with its kinds, is unchanged. [L2-MIGRATION.md](L2-MIGRATION.md) §1. |
-| Hash chain on the agent-governance categories of `PlatformAuditLog` | L2 | Decided. Additive nullable columns and a head row; positions without gaps. External anchoring of the head stays with L1.1. [L2-MIGRATION.md](L2-MIGRATION.md) §2. |
+| Hash chain on the agent-governance categories of `PlatformAuditLog` | L2 | Decided. Additive nullable columns and a head row; positions without gaps. The stop and run records are chained after commit (§4.7). External anchoring of the head stays with L1.1. [L2-MIGRATION.md](L2-MIGRATION.md) §2. |
 | `AiEgressRecord.loopId`, `runId`; dated prices on `AIModel` | L3 | Additive. |
 
 ## 10 · API design (proposed; Owner-only, under `/api/v1/system/`, `assertPlatformOwner` on each)

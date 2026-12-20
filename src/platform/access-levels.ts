@@ -120,6 +120,18 @@ export async function isPlatformOwner(actor: PlatformActor): Promise<boolean> {
 }
 
 /**
+ * Whether a stored user is the Owner now, from stored rows only: the user's own
+ * role and PlatformAdmin row, never a role a caller supplies. The database's
+ * familista_is_platform_owner answers the same for every case
+ * (tests/fleao-l2-db.integration.test.ts pins the two together).
+ */
+export async function isPlatformOwnerUser(userId: string): Promise<boolean> {
+  if (typeof userId !== 'string' || userId === '') return false;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return isPlatformOwner({ userId, role: user?.role ?? null });
+}
+
+/**
  * Whether a platform assignment carries the Owner's authority.
  *
  * Only an active PLATFORM_OWNER row does. The other platform roles (admin,

@@ -41,7 +41,8 @@ const CLUB_PROJECTS = '20261122200000_design_studio_club_projects';
 // What a deploy applies to production's shape as it stood before PR #169: its two migrations, then every one after them.
 const PENDING = ['20261130110000_club_manufacturing_closed_by_default', REPLAY_NAME, '20261201100000_club_design_studio_in_every_club',
   '20261201200000_design_studio_catalogue_agents', '20261201300000_restore_algorithm_telemetry_checks',
-  '20261209100000_people_access_center', '20261214100000_events_center', '20261214180000_events_design'];
+  '20261209100000_people_access_center', '20261214100000_events_center', '20261214180000_events_design',
+  '20261219100000_fleao_l2_loops'];
 // The algorithm telemetry migration: production recorded it without running it too (the restore drill lists it), so its
 // table was the schema push's and its eight CHECK constraints were never created. 20261201300000 restores them.
 const TELEMETRY = '20261007100000_algorithm_runtime_telemetry';
@@ -173,9 +174,11 @@ suite('the production shape (schema pushed, migrations recorded without running)
 
   it('reproduces what the 30 November drill found: the same fifteen tables, and a session with no tenant context reading every row', () => {
     // The schema is pushed from today's models, so a table added after the drill (DesignWorkspaceSetting, 20261201200000;
-    // the four Events Center tables, 20261214100000) is pushed without its policy too; its own migration installs it, and
-    // the later tests prove that (no table fails the drill's check after the deploy).
-    const AFTER_DRILL = ['DesignWorkspaceSetting', 'FamEvent', 'FamEventAward', 'FamEventRegistration', 'FamEventResult'];
+    // the four Events Center tables, 20261214100000; the four FLEAO L2 tables, 20261219100000) is pushed without its
+    // policy too; its own migration installs it, and the later tests prove that (no table fails the drill's check after
+    // the deploy).
+    const AFTER_DRILL = ['DesignWorkspaceSetting', 'FamEvent', 'FamEventAward', 'FamEventRegistration', 'FamEventResult',
+      'LoopRun', 'LoopRunEvent', 'PlatformApprovalRequest', 'PlatformChainHead'];
     expect(before.drill.filter((t: string) => !AFTER_DRILL.includes(t))).toEqual(FIFTEEN);
     // and the push really did leave them open, so the deploy's repair of them below is a repair, not a no-op.
     expect(before.drill).toEqual(expect.arrayContaining(AFTER_DRILL));

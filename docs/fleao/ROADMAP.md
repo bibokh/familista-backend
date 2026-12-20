@@ -147,6 +147,9 @@ new work. It narrows that exposure; only L1.1 closes it.
   - a chain on the agent-governance platform audit entries;
   - run records in `LoopRun` and `LoopRunEvent`, with event numbers that have no gaps and events that match their run's
     tenant and scope.
+  - Written and tested on 19 December 2026 (`20261219100000_fleao_l2_loops`, on scratch databases only). Merging it
+    applies it to production, so the merge needs its own approval. The stop's governance entries are chained after
+    commit, an approved exception (ARCHITECTURE §4.7); the chainer is off unless `FLEAO_AUDIT_CHAIN=on`.
 
 **Acceptance criteria:**
 1. **Refusal by code.** Validation refuses each of the following with a stable code, one test each:
