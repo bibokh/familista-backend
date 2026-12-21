@@ -12,7 +12,9 @@
       "Scouting",
       "Training",
       "Version",
-      "Vision"
+      "Vision",
+      "DevOps",
+      "Marketing"
     ],
     "agents-room/fr": [
       "%d min",
@@ -36,14 +38,28 @@
       "Trace",
       "Validation",
       "Version",
-      "Vision"
+      "Vision",
+      "Verdict",
+      "Collaboration",
+      "Organisation",
+      "Commercial",
+      "Clubs",
+      "Parents",
+      "DevOps",
+      "Marketing",
+      "Infrastructure",
+      "Notifications"
     ],
     "agents-room/es": [
       "%d min",
       "Big Data",
       "Club",
       "LAB",
-      "Supervisor"
+      "Supervisor",
+      "Tokens",
+      "Normal",
+      "DevOps",
+      "Marketing"
     ],
     "architecture-view/de": [
       "Details",

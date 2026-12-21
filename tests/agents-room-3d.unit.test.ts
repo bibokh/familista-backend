@@ -235,7 +235,7 @@ describe('one district engine for the owner rooms', () => {
   });
 
   it('reaches the 3D view by keyboard, in the tab order', () => {
-    expect(JS).toContain("var order = ['map', 'ops3d', 'catalogue', 'workflows'];");
+    expect(JS).toContain("var order = ['map', 'ops3d', 'catalogue', 'workflows', 'office'];");
     expect(JS).toContain("tab('ops3d', 'Registry in 3D')");
   });
 });

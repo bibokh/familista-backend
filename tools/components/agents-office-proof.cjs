@@ -1,0 +1,304 @@
+/**
+ * P40 — the AI Agents Office in the browser (Office M1): the AI Agents Operations Room's "AI Office" tab, where the
+ * Platform Owner sets an objective, five Lab agents work it and the Owner decides it. On the compiled app, a real
+ * PostgreSQL and the production Content-Security-Policy, with the emergency stop started as server.ts starts it.
+ *
+ *   · the server under test runs in the Lab (FAMILISTA_ENV=LAB) for this section only, and the environment is put back
+ *     when it ends; the office refuses to run anywhere else, which the last part proves;
+ *   · the Owner sets an objective in the form; it is recorded as one platform loop run with eight hash-chained events,
+ *     five completed agent tasks and one approval requested by the Executive Director, waiting for the Owner;
+ *   · the task board, a task's deliverable, the organisation (18 departments, 5 with a Lab agent) and the capability
+ *     table are drawn from what the server recorded; at 1440 and 390 in English and at 1440 in German and Arabic:
+ *     nothing overflows sideways, Arabic runs right to left, German and Arabic are translated, axe (WCAG 2.2 AA) finds
+ *     nothing in the office, the Owner's words are printed as written, touch targets are 44 × 44, no CSP violation;
+ *   · deciding goes through the platform's dialog, which moves nothing underneath; approving closes the run as
+ *     SUCCEEDED; rejecting without a reason sends nothing, and with one closes the run as REJECTED, reason recorded;
+ *   · a coach and a club administrator can neither read nor write the office (negative control);
+ *   · outside the Lab the office shows its organisation and says that work runs in the Lab only; a new objective is
+ *     refused with 409 and nothing is written (negative control).
+ *
+ * Run by tools/components/product-design-browser-proof.cjs (PROOF_ONLY=P40). Screenshots: p40-*.png, at device scale 2.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+module.exports = async function p40(H) {
+  const { open, check, OUT, ROOT, db, BASE, TOKENS } = H;
+  const call = (who, method, url, body) => fetch(BASE + '/api/v1' + url, { method, headers: { Authorization: 'Bearer ' + TOKENS[who], 'Content-Type': 'application/json', Accept: 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    .then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+  const axeSrc = fs.readFileSync(process.env.AXE_CORE || path.join(ROOT, 'tools/components/node_modules/axe-core/axe.min.js'), 'utf8');
+  const runAxe = (pg, scope) => pg.evaluate(async ([src, sel]) => {
+    if (!window.axe) (0, eval)(src); // eslint-disable-line no-eval -- this script's own tool, never the page's code
+    const el = document.querySelector(sel);
+    if (!el) return [{ id: 'scope-missing', n: 1, at: [sel] }];
+    const r = await window.axe.run(el, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+    return r.violations.map((v) => ({ id: v.id, n: v.nodes.length, at: v.nodes.slice(0, 2).map((x) => x.target.join(' ')) }));
+  }, [axeSrc, scope]);
+  const csp = (pg) => pg.evaluate(() => (window.__csp || []).filter((c) => /agents-room/.test(c.src + ' ' + c.uri)).slice(0, 5));
+  const shot = (pg, name) => pg.screenshot({ path: path.join(OUT, 'p40-' + name + '.png') });
+  const settle = async (pg) => { await pg.waitForFunction(() => !document.querySelector('#toast-container .toast:not([data-gone])'), null, { timeout: 12000 }).catch(() => undefined); await pg.waitForTimeout(400); };
+  const runs = () => db.loopRun.count({ where: { loopId: 'platform.office-objective' } });
+
+  let BROWSER = null;
+  async function openAt(viewport, locale, mobile) {
+    if (!BROWSER) { const t = await open({ width: 800, height: 600 }, 'en-GB', { as: 'owner', hash: '/#system', wait: false }); BROWSER = t.ctx.browser(); await t.ctx.close(); }
+    const ctx = await BROWSER.newContext({ viewport, deviceScaleFactor: 2, isMobile: !!mobile, hasTouch: !!mobile });
+    await ctx.addInitScript((l) => {
+      try { if (l && !sessionStorage.getItem('__seeded')) { localStorage.setItem('familista.locale', l); sessionStorage.setItem('__seeded', '1'); } localStorage.setItem('familista_token', ''); } catch (_) { /* private mode */ }
+      window.__csp = [];
+      document.addEventListener('securitypolicyviolation', (e) => window.__csp.push({ d: e.violatedDirective, uri: String(e.blockedURI).slice(0, 80), src: String(e.sourceFile || '').slice(-60), line: e.lineNumber }));
+    }, locale);
+    return open(viewport, locale, { ctx, as: 'owner', hash: '/#agents-room', wait: false });
+  }
+  /** The room, its AI Office tab, and the office drawn (its section control is the office's first control). */
+  async function openOffice(viewport, locale, mobile) {
+    const t = await openAt(viewport, locale, mobile);
+    await t.page.waitForSelector('[data-ar-view="office"]', { timeout: 30000 });
+    await settle(t.page);
+    await t.page.click('[data-ar-view="office"]');
+    await t.page.waitForSelector('#ar-office [data-of-section]', { timeout: 30000 });
+    await settle(t.page);
+    return t;
+  }
+  const office$ = (pg) => pg.evaluate(() => {
+    const root = document.querySelector('#ar-office');
+    const q = (s) => Array.from(root.querySelectorAll(s));
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const small = coarse ? q('button, select, input, textarea').filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length : 0;
+    return {
+      sections: q('[data-of-section]').length, items: q('[data-of-run]').length, steps: q('[data-of-task]').length,
+      decide: q('[data-of-decide]').length, title: ((root.querySelector('.ar-wf-title') || {}).textContent || '').trim(),
+      typed: q('[data-user-content]').map((e) => e.textContent.trim()),
+      heading: ((root.querySelector('.ar-panel-title') || {}).textContent || '').trim(),
+      dir: (document.querySelector('#ar-root') || document.documentElement).closest('[dir]') ? document.querySelector('#ar-root').closest('[dir]').getAttribute('dir') : 'ltr',
+      // Against the device's width, not innerWidth: on a phone the layout viewport widens to fit content that overflows,
+      // so innerWidth grows with it and hides the overflow. A page panned sideways counts too.
+      sideways: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth) - screen.width + Math.abs(scrollX), small,
+      vp: [innerWidth, screen.width, document.documentElement.scrollWidth, document.body.scrollWidth, scrollX, visualViewport ? Math.round(visualViewport.pageLeft) : null, visualViewport ? Math.round(visualViewport.width) : null, document.documentElement.clientWidth],
+      mains: Array.from(document.querySelectorAll('main, [role="main"]')).filter((m) => m.getClientRects().length > 0).length,
+    };
+  });
+
+  const before = process.env.FAMILISTA_ENV;
+  process.env.FAMILISTA_ENV = 'LAB';
+  try {
+    // ── the Owner sets an objective in the form, in English at 1440 ──────────────────────────────────────────────────
+    const deadline = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+    const TITLE = 'Pilot the squad readiness dashboard with three clubs';
+    let runId = null;
+    {
+      const { ctx, page, log } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+      try {
+        const empty = await page.evaluate(() => ({ none: !!document.querySelector('#ar-office .ar-empty'), items: document.querySelectorAll('#ar-office [data-of-run]').length }));
+        check('P40 the office opens in the Lab with no objective yet, and says what would fill it', empty.none && empty.items === 0, empty);
+        await shot(page, 'empty-1440-en');
+        await page.click('[data-of-new]');
+        await page.waitForSelector('#ar-of-new #ar-of-title', { timeout: 10000 });
+        // An incomplete objective is refused in the form, and nothing is sent.
+        let posted = 0;
+        page.on('request', (r) => { if (r.method() === 'POST' && /\/system\/agents\/office\/objectives$/.test(r.url())) posted += 1; });
+        await page.click('#ar-of-new [type="submit"]');
+        await page.waitForSelector('#ar-of-new .ar-of-error', { timeout: 10000 });
+        check('P40 an incomplete objective is refused in the form and nothing is sent', posted === 0, { posted });
+        await page.fill('#ar-of-title', TITLE);
+        await page.fill('#ar-of-desc', 'Prove the dashboard earns its place before it is offered to every club.');
+        await page.selectOption('#ar-of-priority', 'HIGH');
+        await page.fill('#ar-of-deadline', deadline);
+        await page.fill('#ar-of-criteria', 'Three pilot clubs open the dashboard every week for 6 weeks\nReadiness data present for 90% of each pilot squad');
+        await page.fill('#ar-of-constraints', 'No paid services\nSynthetic data only');
+        await shot(page, 'form-1440-en');
+        const created = page.waitForResponse((r) => r.request().method() === 'POST' && /\/system\/agents\/office\/objectives$/.test(r.url()), { timeout: 30000 });
+        await page.click('#ar-of-new [type="submit"]');
+        const res = await created;
+        const body = ((await res.json().catch(() => null)) || {}).data || {};
+        runId = body.runId;
+        check('P40 the objective runs through the five agents to the Owner\'s gate', res.status() === 201 && body.state === 'WAITING_APPROVAL' && typeof body.approvalId === 'string', { status: res.status(), state: body.state, verdict: body.verdict });
+        await page.waitForSelector('[data-of-decide="APPROVED"]', { timeout: 30000 });
+        await settle(page);
+        const run = await db.loopRun.findUnique({ where: { id: runId } });
+        const events = await db.loopRunEvent.count({ where: { runId } });
+        const approval = await db.platformApprovalRequest.findFirst({ where: { loopRunId: runId } });
+        check('P40 it is recorded as one platform run, eight chained events and one pending approval by the Executive Director',
+          !!run && run.state === 'WAITING_APPROVAL' && run.requesterId === 'u-owner' && events === 8 && !!approval && approval.status === 'PENDING' && approval.requesterId === 'platform.office-executive',
+          { state: run && run.state, events, approval: approval && { status: approval.status, requester: approval.requesterId } });
+        const o = await office$(page);
+        check('P40 the task board shows six tasks, the decision, and the Owner\'s words as written', o.steps === 6 && o.decide === 2 && o.title === TITLE && o.typed.includes('No paid services'), o);
+        const chain = await page.evaluate(() => ((document.querySelector('#ar-office .ar-of-obj .ar-chip--ok') || {}).textContent || '').trim());
+        check('P40 the history is shown as verified, from the server\'s own chain check', chain === 'History verified', { chain });
+        await shot(page, 'report-1440-en');
+        // A task's deliverable, with its evidence and its limits.
+        await page.click('[data-of-task="engineering"]');
+        await page.waitForSelector('[data-of-task="engineering"][aria-pressed="true"]', { timeout: 10000 });
+        const task = await page.evaluate(() => (document.querySelector('#ar-of-task') || {}).textContent || '');
+        check('P40 a task opens its deliverable in place, with evidence and limits', /Evidence/.test(task) && /Limits/.test(task), { text: task.slice(0, 200) });
+        await page.evaluate(() => { const t = document.querySelector('#ar-of-task'); if (t) t.scrollIntoView({ block: 'start' }); });
+        await shot(page, 'task-1440-en');
+        const ax = await runAxe(page, '#ar-office');
+        check('P40 1440-en: axe (WCAG 2.2 AA) finds nothing in the office', ax.length === 0, ax);
+        // The organisation and the capabilities, drawn from the registry and the server.
+        await page.click('[data-of-section="organisation"]');
+        await page.waitForSelector('#ar-office .ar-of-dept', { timeout: 10000 });
+        const org = await page.evaluate(() => ({ depts: document.querySelectorAll('#ar-office .ar-of-dept').length, active: document.querySelectorAll('#ar-office .ar-of-dept--active').length }));
+        check('P40 the organisation shows 18 departments, five of them with a Lab agent', org.depts === 18 && org.active === 5, org);
+        await shot(page, 'organisation-1440-en');
+        await page.click('[data-of-section="capabilities"]');
+        await page.waitForSelector('#ar-office .ar-of-table, #ar-office table', { timeout: 10000 });
+        const caps = await page.evaluate(() => document.querySelectorAll('#ar-office table tbody tr').length);
+        check('P40 the capability table says what is implemented, Lab only, planned and unavailable', caps >= 6, { rows: caps });
+        await shot(page, 'capabilities-1440-en');
+        const c = await csp(page);
+        check('P40 1440-en: no CSP violation from the room or the office', c.length === 0, c);
+        check('P40 1440-en: no page error', log.errors.filter((e) => /pageerror/.test(e)).length === 0, log.errors.slice(0, 3));
+      } finally { await ctx.close(); }
+    }
+
+    // ── German and Arabic at 1440, English at 390: the same objective, translated and laid out ─────────────────────────
+    for (const [name, viewport, locale, mobile] of [
+      ['390-en', { width: 390, height: 844 }, 'en-GB', true],
+      ['1440-de', { width: 1440, height: 900 }, 'de-DE', false],
+      ['1440-ar', { width: 1440, height: 900 }, 'ar', false],
+    ]) {
+      const { ctx, page, log } = await openOffice(viewport, locale, mobile);
+      try {
+        await page.click('[data-of-run="' + runId + '"]');
+        await page.waitForSelector('[data-of-decide="APPROVED"]', { timeout: 30000 });
+        await settle(page);
+        const o = await office$(page);
+        check(`P40 ${name}: the objective, its six tasks and the Owner's words as written`, o.steps === 6 && o.title === TITLE, { steps: o.steps, title: o.title });
+        check(`P40 ${name}: nothing overflows sideways, one main landmark`, o.sideways <= 0 && o.mains === 1, { sideways: o.sideways, mains: o.mains, vp: o.vp });
+        if (mobile) check(`P40 ${name}: every control in the office is at least 44 × 44 on touch`, o.small === 0, { small: o.small });
+        if (locale === 'ar') check(`P40 ${name}: right to left`, o.dir === 'rtl', { dir: o.dir });
+        // Nothing inside the room is pushed or scrolled sideways either: a region that clips its overflow hides it from the
+        // document-level check above, and a tap on a tab can scroll such a region without the page moving.
+        // Every element of the page is looked at for a sideways scroll: the app shell around the room clips its overflow, and
+        // a focus or a tap on a tab past its edge scrolls that clipped ancestor without the document growing.
+        const shifted = await page.evaluate(() => Array.from(document.querySelectorAll('*')).filter((e) => {
+          const cs = getComputedStyle(e);
+          if (e.scrollLeft !== 0) return true;
+          if (!e.closest('#ar-root')) return false;
+          // A container that clips or scrolls (not a visually hidden label, nor one that ends its text with an ellipsis).
+          return cs.overflowX !== 'visible' && e.clientWidth > 100 && cs.textOverflow !== 'ellipsis' && !e.matches('.ar-sr, .ar-table-wrap')
+            && e.scrollWidth > e.clientWidth + 1;
+        }).slice(0, 5).map((e) => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]) + ' ' + e.scrollLeft + '/' + (e.scrollWidth - e.clientWidth)));
+        check(`P40 ${name}: no region of the room is scrolled or pushed sideways`, shifted.length === 0, { shifted });
+        const inner = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-office .ar-table-wrap')).filter((w) => w.scrollWidth > w.clientWidth + 1).length);
+        check(`P40 ${name}: every table in the office fits its column (no scrolling inside it)`, inner === 0, { overflowing: inner });
+        if (locale !== 'en-GB') {
+          const words = await page.evaluate(() => ({ board: Array.from(document.querySelectorAll('#ar-office .ar-panel-title')).map((e) => e.textContent.trim()), seg: Array.from(document.querySelectorAll('#ar-office [data-of-section]')).map((e) => e.textContent.trim()) }));
+          check(`P40 ${name}: the office is translated`, !words.board.includes('Task board') && !words.seg.includes('Organisation') && !words.board.includes('Decisions waiting'), words);
+        }
+        const ax = await runAxe(page, '#ar-office');
+        check(`P40 ${name}: axe (WCAG 2.2 AA) finds nothing in the office`, ax.length === 0, ax);
+        const c = await csp(page);
+        check(`P40 ${name}: no CSP violation`, c.length === 0, c);
+        check(`P40 ${name}: no page error`, log.errors.filter((e) => /pageerror/.test(e)).length === 0, log.errors.slice(0, 3));
+        await shot(page, 'report-' + name);
+        await page.click('[data-of-section="organisation"]');
+        await page.waitForSelector('#ar-office .ar-of-dept', { timeout: 10000 });
+        await settle(page);
+        const o2 = await office$(page);
+        check(`P40 ${name}: the organisation does not overflow sideways`, o2.sideways <= 0, { sideways: o2.sideways });
+        await shot(page, 'organisation-' + name);
+      } finally { await ctx.close(); }
+    }
+
+    // ── deciding: the platform's dialog; approving closes the run; rejecting needs a reason ──────────────────────────────
+    {
+      const { ctx, page, log } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+      try {
+        await page.click('[data-of-run="' + runId + '"]');
+        await page.waitForSelector('[data-of-decide="APPROVED"]', { timeout: 30000 });
+        await settle(page);
+        const box = () => page.evaluate(() => { const r = document.querySelector('#ar-office').getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; });
+        // The button is brought into view first, as a click would bring it: the measurement then compares the page a
+        // person sees before and after the dialog opens, not the scroll the click itself causes.
+        await page.locator('[data-of-decide="APPROVED"]').scrollIntoViewIfNeeded();
+        await page.waitForTimeout(200);
+        const b0 = await box();
+        await page.click('[data-of-decide="APPROVED"]');
+        await page.waitForSelector('.fam-dlg', { timeout: 10000 });
+        await page.waitForTimeout(250);
+        const b1 = await box();
+        check('P40 opening the decision dialog moves nothing underneath', JSON.stringify(b0) === JSON.stringify(b1), { b0, b1 });
+        const dlg = await page.evaluate(() => ({ title: (document.querySelector('.fam-dlg-title') || {}).textContent, subject: (document.querySelector('.fam-dlg-subject') || {}).textContent }));
+        check('P40 the dialog names the objective it decides', dlg.title === 'Approve this objective?' && dlg.subject === TITLE, dlg);
+        const axd = await runAxe(page, '.fam-dlg');
+        check('P40 axe (WCAG 2.2 AA) finds nothing in the decision dialog', axd.length === 0, axd);
+        await shot(page, 'approve-dialog');
+        const decided = page.waitForResponse((r) => r.request().method() === 'POST' && /\/system\/agents\/office\/decisions\//.test(r.url()), { timeout: 30000 });
+        await page.click('.fam-dlg .fam-dlg-ok');
+        const res = await decided;
+        await page.waitForFunction(() => !document.querySelector('#ar-office [data-of-decide]'), null, { timeout: 30000 }).catch(() => undefined);
+        await settle(page);
+        const run = await db.loopRun.findUnique({ where: { id: runId } });
+        const ap = await db.platformApprovalRequest.findFirst({ where: { loopRunId: runId } });
+        const events = await db.loopRunEvent.count({ where: { runId } });
+        check('P40 approving closes the run as SUCCEEDED, decided by the Owner, with the decision chained', res.status() === 200 && run.state === 'SUCCEEDED' && ap.status === 'APPROVED' && ap.decidedBy === 'u-owner' && events === 9,
+          { status: res.status(), state: run.state, approval: ap.status, decidedBy: ap.decidedBy, events });
+        await shot(page, 'approved-1440-en');
+
+        // A second objective, set through the same API the form uses, rejected in the screen.
+        const second = await call('owner', 'POST', '/system/agents/office/objectives', { title: 'Open a paid creator tier', priority: 'NORMAL', deadline, successCriteria: ['Ten creators sign up in the first month'], constraints: [] });
+        check('P40 a second objective is set by the Owner', second.status === 201 && second.body.data && second.body.data.state === 'WAITING_APPROVAL', { status: second.status });
+        const id2 = second.body.data.runId;
+        await page.reload();
+        await page.waitForSelector('[data-ar-view="office"]', { timeout: 30000 });
+        await settle(page);
+        await page.click('[data-ar-view="office"]');
+        await page.waitForSelector('[data-of-run="' + id2 + '"]', { timeout: 30000 });
+        await page.click('[data-of-run="' + id2 + '"]');
+        await page.waitForSelector('[data-of-decide="REJECTED"]', { timeout: 30000 });
+        let posted = 0;
+        page.on('request', (r) => { if (r.method() === 'POST' && /\/system\/agents\/office\/decisions\//.test(r.url())) posted += 1; });
+        await page.click('[data-of-decide="REJECTED"]');
+        await page.waitForTimeout(300);
+        const asked = await page.evaluate(() => !!document.querySelector('.fam-dlg'));
+        check('P40 a rejection without a reason asks nothing and sends nothing', !asked && posted === 0, { asked, posted });
+        await page.fill('#ar-of-reason', 'Not before the company exists and can sign creator contracts.');
+        await page.click('[data-of-decide="REJECTED"]');
+        await page.waitForSelector('.fam-dlg', { timeout: 10000 });
+        const rejected = page.waitForResponse((r) => r.request().method() === 'POST' && /\/system\/agents\/office\/decisions\//.test(r.url()), { timeout: 30000 });
+        await page.click('.fam-dlg .fam-dlg-ok');
+        const rr = await rejected;
+        await settle(page);
+        const run2 = await db.loopRun.findUnique({ where: { id: id2 } });
+        const ap2 = await db.platformApprovalRequest.findFirst({ where: { loopRunId: id2 } });
+        check('P40 a rejection with a reason closes the run as REJECTED, the reason recorded as written', rr.status() === 200 && run2.state === 'REJECTED' && ap2.status === 'REJECTED' && ap2.rejectedReason === 'Not before the company exists and can sign creator contracts.',
+          { status: rr.status(), state: run2.state, approval: ap2.status, reason: ap2.rejectedReason });
+        check('P40 deciding: no page error', log.errors.filter((e) => /pageerror/.test(e)).length === 0, log.errors.slice(0, 3));
+      } finally { await ctx.close(); }
+    }
+
+    // ── club users: no office, read or write (negative control) ──────────────────────────────────────────────────────
+    {
+      const n0 = await runs();
+      const res = [];
+      for (const who of ['coach', 'clubAdmin']) {
+        res.push(['GET', who, (await call(who, 'GET', '/system/agents/office')).status]);
+        res.push(['POST', who, (await call(who, 'POST', '/system/agents/office/objectives', { title: 'Not mine', priority: 'LOW', deadline, successCriteria: ['x 1'] })).status]);
+      }
+      check('P40 a coach and a club administrator can neither read nor write the office, and nothing is written', res.every((r) => r[2] === 403) && (await runs()) === n0, res);
+    }
+
+    // ── outside the Lab: the organisation, no work, and a refusal (negative control) ─────────────────────────────────────
+    process.env.FAMILISTA_ENV = 'PRODUCTION';
+    {
+      const n0 = await runs();
+      const view = await call('owner', 'GET', '/system/agents/office');
+      const post = await call('owner', 'POST', '/system/agents/office/objectives', { title: 'Run me in production', priority: 'HIGH', deadline, successCriteria: ['Ten clubs 10'] });
+      check('P40 outside the Lab the office shows no work and refuses an objective with 409; nothing is written',
+        view.status === 200 && view.body.data.lab === false && view.body.data.work === null && post.status === 409 && (await runs()) === n0,
+        { view: view.status, lab: view.body.data && view.body.data.lab, post: post.status });
+      const { ctx, page } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+      try {
+        const t = await page.evaluate(() => ({ empty: ((document.querySelector('#ar-office .ar-empty-title') || {}).textContent || '').trim(), news: document.querySelectorAll('#ar-office [data-of-new]').length }));
+        check('P40 outside the Lab the screen says that work runs in the Lab only, and offers no new objective', t.empty === 'Work runs in the Lab only' && t.news === 0, t);
+        await shot(page, 'production-1440-en');
+      } finally { await ctx.close(); }
+    }
+  } finally {
+    if (before === undefined) delete process.env.FAMILISTA_ENV; else process.env.FAMILISTA_ENV = before;
+  }
+};

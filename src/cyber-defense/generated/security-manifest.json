@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-19T20:59:45.934Z",
+  "generatedAt": "2026-12-21T09:17:34.701Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
     "version": "1.0.0"
   },
   "apiSurface": {
-    "mountedRouters": 66,
-    "handlers": 1024,
+    "mountedRouters": 67,
+    "handlers": 1028,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -393,6 +393,13 @@
         "routerWideAuth": true
       },
       {
+        "path": "/system/agents/office",
+        "module": "agents-office.routes",
+        "handlers": 4,
+        "public": 0,
+        "routerWideAuth": true
+      },
+      {
         "path": "/system/agents",
         "module": "agents-room.routes",
         "handlers": 6,
@@ -736,14 +743,19 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 525,
+      "idParameters": 527,
       "guarded": 219,
-      "exempt": 306,
+      "exempt": 308,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
       "unknownTenantResources": [],
       "byRouter": {
+        "agents-office.routes": {
+          "guarded": 0,
+          "exempt": 2,
+          "unguarded": 0
+        },
         "agents-room.routes": {
           "guarded": 0,
           "exempt": 1,
@@ -1002,19 +1014,22 @@
       }
     },
     "authorization": {
-      "handlers": 1024,
+      "handlers": 1028,
       "byKind": {
         "public": 35,
         "member": 365,
         "scoped": 71,
         "roles": 292,
-        "platform-owner": 199,
+        "platform-owner": 203,
         "creator": 62
       },
       "memberUnreviewed": [],
       "memberStale": [],
       "ownerRoomViolations": [],
       "byRouter": {
+        "agents-office.routes": {
+          "platform-owner": 4
+        },
         "agents-room.routes": {
           "platform-owner": 6
         },
@@ -1644,6 +1659,8 @@
         "GET /staff-market/summary": "member",
         "GET /system/agents": "platform-owner",
         "GET /system/agents/:agentId": "platform-owner",
+        "GET /system/agents/office": "platform-owner",
+        "GET /system/agents/office/objectives/:runId": "platform-owner",
         "GET /system/agents/orchestration": "platform-owner",
         "GET /system/agents/publications": "platform-owner",
         "GET /system/agents/runtime": "platform-owner",
@@ -2167,6 +2184,8 @@
         "POST /staff-market/external": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
         "POST /staff-market/needs": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
         "POST /system/agents/kill-switch": "platform-owner",
+        "POST /system/agents/office/decisions/:approvalId": "platform-owner",
+        "POST /system/agents/office/objectives": "platform-owner",
         "POST /system/agents/stop": "platform-owner",
         "POST /system/clubs": "platform-owner",
         "POST /system/clubs/:clubId/archive": "platform-owner",
@@ -2297,7 +2316,7 @@
   },
   "architecture": {
     "components": {
-      "routers": 66,
+      "routers": 67,
       "srcDomains": 80,
       "prismaSections": 67,
       "packages": 29,
@@ -2486,7 +2505,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 525 route id parameter(s) checked against the caller's club before the handler; 306 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 527 route id parameter(s) checked against the caller's club before the handler; 308 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2710,13 +2729,13 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1024 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 199 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1028 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 203 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "13 platform-owner room(s) mounted where pinned, every handler in them owner-only."
+      "note": "14 platform-owner room(s) mounted where pinned, every handler in them owner-only."
     },
     {
       "id": "worker-callback-authenticated",
@@ -2776,7 +2795,7 @@
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "20 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "27 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-objective-close, office-objective-start, office-read-facts, office-read-objective, office-read-work, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",
@@ -2836,7 +2855,7 @@
       "id": "architecture-fully-mapped",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/coverage-map.json",
-      "note": "395 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
+      "note": "396 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
     {
       "id": "coverage-ratchet",
@@ -3408,6 +3427,7 @@
       "src/realtime/match-ws.ts",
       "src/realtime/session-watch.ts",
       "src/realtime/ws-ticket.ts",
+      "src/routes/agents-office.routes.ts",
       "src/routes/agents-room.routes.ts",
       "src/routes/ai-data-policy.routes.ts",
       "src/routes/ai-ops.routes.ts",

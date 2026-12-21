@@ -1,0 +1,151 @@
+// The AI Office: its departments, its agents, and what each can do today
+// ─────────────────────────────────────────────────────────────────────────────
+// Familista is in its pre-company stage. These are working departments of the
+// Owner's office, not a company's legal structure: no department signs, buys,
+// sells or speaks for Familista outside the Owner's own screen.
+//
+// Eighteen departments are declared. Five form the first working group and each
+// has one agent identity, registered here as a PLATFORM agent in the LAB
+// lifecycle: it answers to the Platform Owner, reads and writes INTERNAL data at
+// most (manifest.ts refuses more for a platform agent), holds one tool — a report
+// for a person to read — and can be run only in the Lab (authorizeTool refuses a
+// LAB identity anywhere else).
+//
+// The registry was searched first. Its sixteen agents are all CLUB agents: each
+// serves one club's staff with that club's data. Where one does a similar job it
+// is named as a related club capability, never borrowed: an office task run by a
+// club agent would read club data for the platform, which tenant isolation exists
+// to prevent.
+//
+// The capability statuses are the office's own honesty: IMPLEMENTED runs in every
+// environment, LAB_ONLY runs only in the Lab, SIMULATED is a deterministic stand-in
+// that says so, PLANNED has no implementation, UNAVAILABLE is refused by design.
+
+import { AutonomyLevel } from '../intelligence/agents';
+import type { AgentManifest } from '../agents/manifest';
+import { AgentRegistry } from '../agents/registry';
+
+export const OFFICE_CONTRACT = 'familista.office/v1' as const;
+
+export type CapabilityStatus = 'IMPLEMENTED' | 'LAB_ONLY' | 'SIMULATED' | 'PLANNED' | 'UNAVAILABLE';
+export type DepartmentStatus = 'LAB_ACTIVE' | 'PLANNED';
+
+export interface OfficeDepartment {
+  id: string;
+  title: string;
+  mandate: string;
+  /** Who it reports to: another department's id, or null for the Executive Director. */
+  reportsTo: string | null;
+  status: DepartmentStatus;
+  /** The office agent that staffs it, when it has one. */
+  agentId: string | null;
+  /** Existing CLUB agents with a related job: shown, never used by the office. */
+  relatedClubAgents: string[];
+  /** SYSTEM modules this department's work touches (system-modules.ts keys). */
+  relatedModules: string[];
+}
+
+const D = (d: OfficeDepartment): OfficeDepartment => d;
+
+/** The eighteen departments, the Executive Director first. The first five active ones are milestone 1. */
+export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
+  D({ id: 'executive', title: 'Executive Director', reportsTo: null, status: 'LAB_ACTIVE', agentId: 'platform.office-executive',
+    mandate: 'Turns the Owner\'s objective into a plan, consolidates what the departments produce and asks the Owner for the decision.',
+    relatedClubAgents: [], relatedModules: ['overview', 'governance'] }),
+  D({ id: 'project-management', title: 'Project Manager', reportsTo: 'executive', status: 'LAB_ACTIVE', agentId: 'platform.office-project',
+    mandate: 'Breaks the plan into tasks with owners, priorities, dependencies and dates, and finds the critical path.',
+    relatedClubAgents: [], relatedModules: ['releases'] }),
+  D({ id: 'software-engineering', title: 'Software Engineering', reportsTo: 'project-management', status: 'LAB_ACTIVE', agentId: 'platform.office-engineering',
+    mandate: 'Assesses what the platform already has for an objective, what is partial and what would have to be built.',
+    relatedClubAgents: [], relatedModules: ['infrastructure', 'releases', 'lab'] }),
+  D({ id: 'quality-assurance', title: 'Quality Assurance', reportsTo: 'executive', status: 'LAB_ACTIVE', agentId: 'platform.office-quality',
+    mandate: 'Reviews every deliverable against the objective\'s success criteria and the office\'s rules before the Owner sees it.',
+    relatedClubAgents: [], relatedModules: ['audit'] }),
+  D({ id: 'business-development', title: 'Business Development', reportsTo: 'executive', status: 'LAB_ACTIVE', agentId: 'platform.office-business',
+    mandate: 'Assesses who an objective serves, which recorded plans it belongs to and what commercial evidence is still missing.',
+    relatedClubAgents: [], relatedModules: ['product-analytics', 'platform-analytics'] }),
+  D({ id: 'ai-engineering', title: 'AI Engineering', reportsTo: 'software-engineering', status: 'PLANNED', agentId: null,
+    mandate: 'Models, prompts, evaluation and the agent runtime.', relatedClubAgents: [], relatedModules: ['models', 'agents', 'intelligence'] }),
+  D({ id: 'cybersecurity', title: 'Cybersecurity', reportsTo: 'executive', status: 'PLANNED', agentId: null,
+    mandate: 'Threats, controls and the security posture.', relatedClubAgents: [], relatedModules: ['security', 'audit'] }),
+  D({ id: 'devops', title: 'DevOps', reportsTo: 'software-engineering', status: 'PLANNED', agentId: null,
+    mandate: 'Builds, deployments, backups and the running infrastructure.', relatedClubAgents: [], relatedModules: ['infrastructure', 'health', 'backup', 'releases'] }),
+  D({ id: 'design', title: 'Design', reportsTo: 'project-management', status: 'PLANNED', agentId: null,
+    mandate: 'The design system, interfaces and product design.',
+    relatedClubAgents: ['club.design-intelligence', 'club.design-brand', 'club.design-quality'], relatedModules: ['product-design'] }),
+  D({ id: 'sports-science', title: 'Sports Science', reportsTo: 'research-innovation', status: 'PLANNED', agentId: null,
+    mandate: 'Load, readiness, injury risk and the science behind the platform\'s methods.',
+    relatedClubAgents: ['club.medical', 'club.training'], relatedModules: ['intelligence'] }),
+  D({ id: 'operations-research', title: 'Operations Research', reportsTo: 'research-innovation', status: 'PLANNED', agentId: null,
+    mandate: 'Optimisation, scheduling and decision models.', relatedClubAgents: [], relatedModules: ['intelligence', 'experiments'] }),
+  D({ id: 'hardware-iot', title: 'Hardware & IoT', reportsTo: 'software-engineering', status: 'PLANNED', agentId: null,
+    mandate: 'Wearables, the smart ball, field sensors and their data.',
+    relatedClubAgents: ['club.device-mgmt'], relatedModules: ['integrations'] }),
+  D({ id: 'marketing', title: 'Marketing', reportsTo: 'business-development', status: 'PLANNED', agentId: null,
+    mandate: 'Positioning, campaigns and content.', relatedClubAgents: ['club.comms'], relatedModules: ['product-analytics'] }),
+  D({ id: 'sales', title: 'Sales', reportsTo: 'business-development', status: 'PLANNED', agentId: null,
+    mandate: 'Pipeline, offers and contracts, once a company can sign them.', relatedClubAgents: [], relatedModules: [] }),
+  D({ id: 'financial', title: 'Financial', reportsTo: 'executive', status: 'PLANNED', agentId: null,
+    mandate: 'Budgets, costs and forecasts. It never authorises a spend: that stays the Owner\'s.',
+    relatedClubAgents: ['club.finance', 'club.design-pricing'], relatedModules: [] }),
+  D({ id: 'legal-compliance', title: 'Legal & Compliance', reportsTo: 'executive', status: 'PLANNED', agentId: null,
+    mandate: 'Privacy, consumer, child-safety and intellectual-property obligations.', relatedClubAgents: [], relatedModules: ['governance', 'data-archive'] }),
+  D({ id: 'customer-success', title: 'Customer Success', reportsTo: 'business-development', status: 'PLANNED', agentId: null,
+    mandate: 'Onboarding, adoption and support for clubs and creators.', relatedClubAgents: [], relatedModules: ['clubs', 'notifications'] }),
+  D({ id: 'research-innovation', title: 'Research & Innovation', reportsTo: 'executive', status: 'PLANNED', agentId: null,
+    mandate: 'New methods, experiments and what could be patented.', relatedClubAgents: [], relatedModules: ['lab', 'experiments'] }),
+]);
+
+const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>): AgentManifest => ({
+  ...m,
+  version: '1.0.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
+  autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport'],
+  data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] },
+  outputs: [], supervisor: 'PLATFORM_OWNER',
+});
+
+/** The five office agents of milestone 1. LAB: they run in the Lab only, and only as the office loop's steps. */
+export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
+  officeAgent({ id: 'platform.office-executive', title: 'Executive Director',
+    purpose: 'Plans the Owner\'s objective into workstreams and risks, then consolidates the departments\' results into one report and one decision for the Owner.' }),
+  officeAgent({ id: 'platform.office-project', title: 'Project Manager',
+    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, and finds the critical path.' }),
+  officeAgent({ id: 'platform.office-engineering', title: 'Software Engineering',
+    purpose: 'Matches the objective against the platform\'s module catalogue: what is live, what is partial and what would be new.' }),
+  officeAgent({ id: 'platform.office-quality', title: 'Quality Assurance',
+    purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits.' }),
+  officeAgent({ id: 'platform.office-business', title: 'Business Development',
+    purpose: 'Names the audiences an objective serves and the recorded plans it relates to, and says which commercial evidence does not exist yet.' }),
+]);
+
+let registry: AgentRegistry | null = null;
+/** The office's agents, validated as every agent is. A manifest that does not validate stops it here. */
+export function officeAgentRegistry(): AgentRegistry {
+  if (registry) return registry;
+  const r = new AgentRegistry();
+  for (const m of OFFICE_AGENT_MANIFESTS) r.register(m);
+  registry = r;
+  return r;
+}
+
+export interface OfficeCapability { key: string; label: string; status: CapabilityStatus; note: string }
+
+/** What the office can do, and how far. The route adds whether this process is the Lab. */
+export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
+  { key: 'organisation', label: 'Organisation, departments and agent profiles', status: 'IMPLEMENTED',
+    note: 'Read from this file and the Agent Registry in every environment.' },
+  { key: 'objectives', label: 'Objectives: create, plan, organise, review and report', status: 'LAB_ONLY',
+    note: 'Runs as the office loop in the Lab, recorded as a platform loop run with a hash-chained history.' },
+  { key: 'agent-work', label: 'Agent work', status: 'SIMULATED',
+    note: 'Deterministic rules over the platform\'s own catalogues. No language model is called, so no token is spent.' },
+  { key: 'decisions', label: 'Owner decisions', status: 'LAB_ONLY',
+    note: 'A platform approval the Owner alone decides; nothing is carried out automatically after it.' },
+  { key: 'emergency-stop', label: 'Emergency stop', status: 'IMPLEMENTED',
+    note: 'A HALT on everything, or on loop:platform.office-objective, stops the next step. A stop for one office agent is planned.' },
+  { key: 'costs', label: 'Cost and resources', status: 'IMPLEMENTED',
+    note: 'Measured per run: steps, wall-clock time, tokens and euros. The budget is EUR 0.' },
+  { key: 'remaining-departments', label: 'The other thirteen departments', status: 'PLANNED',
+    note: 'Declared with their mandates; no agent identity until the first group has proved itself.' },
+  { key: 'external-actions', label: 'External actions: email, purchases, contracts, deployments', status: 'UNAVAILABLE',
+    note: 'Refused by design. The office prepares; a person acts.' },
+]);

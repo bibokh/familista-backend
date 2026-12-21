@@ -541,12 +541,69 @@ describe('the Runtime panel: what the registry’s agents actually did', () => {
   });
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// The AI Agents Office (Office M1): its own script, mounted by the room with the room's kit.
+
+describe('the AI Agents Office tab: one writer, two calls, the room\'s catalogue and design', () => {
+  const OFFICE = read('public/agents-room/office.js');
+  const OCODE = OFFICE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const en = json('public/agents-room/i18n/en.json') as Record<string, string>;
+
+  it('is a tab of the room, loaded on demand, and torn down with it', () => {
+    expect(CODE).toContain("tab('office', 'AI Office')");
+    expect(CODE).toMatch(/var OFFICE_SRC = '\/agents-room\/office\.js\?v=[0-9a-z-]+';/);
+    expect(CODE).toContain('window._famScript(OFFICE_SRC, go);');
+    expect(CODE).toContain('if (window.FamAgentsOffice) window.FamAgentsOffice.teardown();');
+    expect(CODE).toContain("emptyState('The AI Office could not be loaded', T('Its script did not arrive. Refresh to try again.'))");
+    // The room's own reader stays read-only: the office writes through its own script, never through the room.
+    expect(CODE.match(/\bfetch\(/g)).toHaveLength(2);
+  });
+
+  it('has one writer, which sends GET or POST to the office only, and nothing else leaves the page', () => {
+    expect(OCODE.match(/\bfetch\(/g)).toHaveLength(1);
+    expect(OCODE).toContain("return fetch(K.apiBase() + '/system/agents/office' + path, {");
+    expect(OCODE).not.toMatch(/\b(XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/);
+    const calls = [...OCODE.matchAll(/\bcall\('([A-Z]+)', ('[^']*'(?: \+ encodeURIComponent\(id\))?)/g)].map((m) => `${m[1]} ${m[2]}`);
+    expect(OCODE.match(/(?<![.\w])call\(/g)).toHaveLength(calls.length + 1); // + its definition
+    expect(calls.sort()).toEqual(["GET ''", "GET '/objectives/' + encodeURIComponent(id)", "POST '/decisions/' + encodeURIComponent(id)", "POST '/objectives'"].sort());
+    // A decision is asked through the shared dialog, never a native one.
+    expect(OCODE).toContain('window.famDialog.confirm(');
+    expect(OCODE).not.toMatch(/(?<![.\w])(alert|confirm|prompt)\(/);
+  });
+
+  it('writes no inline style, no inline handler, no script and no eval, and prints what the Owner typed as text', () => {
+    expect(OCODE).not.toMatch(/style="/);
+    expect(OCODE).not.toMatch(/\.style\b/);
+    expect(OCODE).not.toMatch(/\son[a-z]+=/i);
+    expect(OCODE).not.toMatch(/<script|\beval\(|new Function\(/);
+    expect(OCODE).toContain("function user(v) { return '<bdi dir=\"auto\" data-user-content>' + esc(v) + '</bdi>'; }");
+  });
+
+  it('covers every literal it draws, and every label in its maps, in the room\'s catalogue', () => {
+    const calls = [...OCODE.matchAll(/\b(?:T|tf|ts|panel|kv|emptyState|lines|chip\([^,]+,|field\('[^']+',)\(?\s*'((?:[^'\\]|\\.)*)'/g)].map((m) => m[1].replace(/\\'/g, "'"));
+    const maps = [...OCODE.matchAll(/^ {2}var [A-Z_]+_(?:LABEL|TEXT) = \{([\s\S]*?)\n?\s*\};/gm)]
+      .flatMap((m) => [...m[1].matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)].map((x) => x[1].replace(/\\'/g, "'")));
+    const keys = [...new Set([...calls, ...maps])].filter((k) => /[A-Za-z]{2}/.test(k));
+    expect(maps.length).toBeGreaterThan(80);
+    expect(keys.length).toBeGreaterThan(150);
+    expect(keys.filter((k) => !(k in en))).toEqual([]);
+  });
+
+  it('draws with the room\'s tokens and keeps the touch, focus and layout rules', () => {
+    expect(CSS).toContain('.ar-of-seg, .ar-of-step, .ar-wf-run { min-width: 44px; min-height: 44px; }');
+    expect(CSS).toContain(':is(.ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-error):focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }');
+    const narrow = CSS.slice(CSS.indexOf('@media (max-width: 1160px) {'), CSS.indexOf('@media', CSS.indexOf('@media (max-width: 1160px) {') + 10));
+    expect(narrow).toContain('.ar-of-grid, .ar-of-cols { grid-template-columns: minmax(0, 1fr); }');
+    expect(CSS).not.toMatch(/\.ar-of-[^{]*\{[^}]*(animation|transition)/);
+  });
+});
+
 describe('English, German and Arabic — one catalogue each, in step', () => {
   const dict = (t: string) => json(`public/agents-room/i18n/${t}.json`) as Record<string, string>;
   const en = dict('en'); const de = dict('de'); const ar = dict('ar');
   const slots = (s: string) => (s.match(/%d/g) || []).length;
   // Identifiers and words that are the same in the target language.
-  const SAME = new Set(['LAB', 'Agent', 'Analyst', 'Big Data', 'Governance', 'Manager', 'Scout', 'Scouting', 'Training', 'Version', 'Vision']);
+  const SAME = new Set(['LAB', 'Agent', 'Analyst', 'Big Data', 'Governance', 'Manager', 'Scout', 'Scouting', 'Training', 'Version', 'Vision', 'Marketing', 'DevOps', '%d ms']);
 
   it('has the same keys in all three, and English maps each key to itself', () => {
     expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());

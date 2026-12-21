@@ -828,6 +828,20 @@
         "GET /system/agents/:agentId"
       ]
     },
+    "agents-office.routes :runId": {
+      "basis": "platform-only",
+      "reason": "The AI Agents Office is behind assertPlatformOwner and runs only in the Lab; a run id names a platform-scope LoopRun of the office loop (src/platform/office/views.ts refuses any other loop), not a club row.",
+      "routes": [
+        "GET /system/agents/office/objectives/:runId"
+      ]
+    },
+    "agents-office.routes :approvalId": {
+      "basis": "platform-only",
+      "reason": "The AI Agents Office is behind assertPlatformOwner and runs only in the Lab; an approval id names a PlatformApprovalRequest of the office loop (src/platform/office/runner.ts refuses any other), decided by the Owner alone under the L2 database guards, not a club row.",
+      "routes": [
+        "POST /system/agents/office/decisions/:approvalId"
+      ]
+    },
     "product-design.routes :id": {
       "basis": "platform-only",
       "reason": "The platform owner's Design Studio routes are behind authenticate and assertPlatformOwner (src/routes/product-design.routes.ts). A project id names a PLATFORM-owned design, which has no club: src/platform/product-design/service.ts reaches only the PLATFORM scope on these routes, and row-level security admits a club-less project only on the system path. A club's designs are reached only through /club-design, behind tenantParam('designProject'). On /workspaces/:kind/:id the id names a club or a creator by design: the Owner administers every workspace from Design System Control, reading counts and design metadata (never a document) and setting one workspace's catalogue override, audited with the club (src/platform/product-design/admin-http.ts).",
@@ -1098,6 +1112,9 @@
     },
     "agents-room.routes": {
       "mount": "/system/agents"
+    },
+    "agents-office.routes": {
+      "mount": "/system/agents/office"
     },
     "neural-twin.routes": {
       "mount": "/system/neural-twin"
@@ -1702,6 +1719,13 @@
     "events-standings": "A published event's leaderboard reads the recorded results of that one event across the clubs taking part, projected to club and team names and scores; another club's player is never named in full.",
     "events-announce": "Publication, cancellation, reminder and result notices: reads the active memberships of the administrators and team coaches of the clubs an event reaches, and the people who made its entries, to write inbox rows. It writes no club row.",
     "events-lifecycle": "The events lifecycle worker stores the clock's state transitions of published events and claims each event's publication notice and reminder once; it belongs to no club.",
-    "events-calendar": "An event's organiser moved, renamed or cancelled it, after loadManaged said they may: reads that one event's active entries (club and id only) and rewrites or removes, by their exact external reference, the calendar rows those entries put in the entering clubs' calendars. It writes no other row."
+    "events-calendar": "An event's organiser moved, renamed or cancelled it, after loadManaged said they may: reads that one event's active entries (club and id only) and rewrites or removes, by their exact external reference, the calendar rows those entries put in the entering clubs' calendars. It writes no other row.",
+    "office-read-facts": "AI Agents Office (Lab only): reads the platform's module catalogue and the active CommercialPlan rows (names, features, whether priced) so Business Development can relate an objective to recorded plans; no club, member or player row.",
+    "office-objective-start": "AI Agents Office (Lab only, runAsOwner): the verified platform Owner records an objective as one platform-scope LoopRun with its hash-chained events; the LoopRun guard admits it only with actor = Owner = requester.",
+    "office-approval-request": "AI Agents Office (Lab only): the Executive Director's identity requests the Owner's decision on an office run as one PlatformApprovalRequest (TTL at most 24 hours, never decidable by its requester).",
+    "office-approval-read": "AI Agents Office (Lab only): before deciding, reads one PlatformApprovalRequest's id, loop and run to confirm it belongs to the office loop; the decision itself is the L2 service's (platform-approval-decide).",
+    "office-objective-close": "AI Agents Office (Lab only): after the Owner decided (or the decision expired), appends the decision to that office run's chain and sets its terminal state; terminal states stay final under the LoopRun guard.",
+    "office-read-work": "AI Agents Office (Lab only): reads the latest office loop runs, their events and approvals to draw the queue, the objectives, each agent's work and the cost; platform-scope rows of one loop only.",
+    "office-read-objective": "AI Agents Office (Lab only): reads one office run with its events (the chain is verified on read) and its approval; any other loop's run is refused as not found."
   }
 }

@@ -1731,6 +1731,52 @@ export const AgentsRoomPublicationsSchema = z.object({
     }).strict(),
   }).strict()),
 }).strict();
+// The AI Agents Office (office/views.ts): the organisation everywhere; the recorded work in the Lab only.
+const OfficeCapabilityStatus = z.enum(['IMPLEMENTED', 'LAB_ONLY', 'SIMULATED', 'PLANNED', 'UNAVAILABLE']);
+const OfficeObjectiveSummarySchema = z.object({
+  runId: z.string().guid(), key: z.string().min(1), state: z.string().min(1), createdAt: z.string().min(1), endedAt: z.string().nullable(),
+  title: z.string().nullable(), priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']).nullable(), deadline: z.string().nullable(),
+  verdict: z.enum(['PASS', 'CONDITIONAL', 'FAIL']).nullable(), recommendation: z.enum(['APPROVE', 'APPROVE_WITH_CONDITIONS', 'REVISE']).nullable(),
+  steps: Count, ending: z.string().nullable(),
+  approval: z.object({ id: z.string().guid(), status: z.string().min(1), expiresAt: z.string().min(1), expired: z.boolean() }).strict().nullable(),
+}).strict();
+export const AgentsOfficeOverviewSchema = z.object({
+  contract: z.literal('familista.office/v1'),
+  environment: z.enum(['PRODUCTION', 'STAGING', 'LAB', 'PREVIEW']),
+  lab: z.boolean(),
+  preCompany: z.literal(true),
+  agentsDigest: Sha256, loopDigest: Sha256,
+  capabilities: z.array(z.object({ key: z.string().min(1), label: z.string().min(1), status: OfficeCapabilityStatus, note: z.string().min(1) }).strict()).min(1),
+  departments: z.array(z.object({
+    id: z.string().min(1), title: z.string().min(1), mandate: z.string().min(1), reportsTo: z.string().nullable(),
+    status: z.enum(['LAB_ACTIVE', 'PLANNED']), agentId: z.string().nullable(),
+    relatedClubAgents: z.array(z.object({ id: z.string().min(1), title: z.string().nullable(), lifecycle: z.string().nullable() }).strict()),
+    relatedModules: z.array(z.object({ key: z.string().min(1), label: z.string().nullable(), readiness: z.string().nullable() }).strict()),
+  }).strict()).min(1),
+  agents: z.array(z.object({
+    id: z.string().min(1), version: z.string().min(1), title: z.string().min(1), purpose: z.string().min(1), department: z.string().nullable(),
+    lifecycle: z.enum(['DRAFT', 'LAB', 'RUNNING', 'RETIRED']), autonomy: Count, tools: z.array(z.string().min(1)),
+    reads: z.array(z.string().min(1)), writes: z.array(z.string().min(1)), supervisor: z.string().min(1), identity: z.string().min(1),
+  }).strict()).min(1),
+  loop: z.object({
+    id: z.string().min(1), version: z.string().min(1), digest: Sha256,
+    objective: z.object({ metric: z.string().min(1), target: z.string().min(1), evaluator: z.string().min(1) }).strict(),
+    budgets: z.object({ maxIterations: Count, maxRetriesPerStep: Count, maxTokens: Count, maxEur: Count, maxWallClockMs: Count }).strict(),
+    gates: z.array(z.object({ step: z.string().min(1), approvers: z.array(z.string().min(1)) }).strict()),
+    steps: z.array(z.object({
+      id: z.string().min(1), agentId: z.string().nullable(), department: z.string().nullable(), tool: z.string().nullable(),
+      operation: z.string().nullable(), dependsOn: z.array(z.string().min(1)),
+    }).strict()).min(1),
+  }).strict(),
+  stop: z.object({ stopped: z.boolean(), reason: z.string().nullable(), status: z.enum(['KNOWN', 'UNAVAILABLE']), scope: z.string().min(1) }).strict(),
+  work: z.object({
+    now: z.string().min(1), total: Count, window: Count,
+    objectives: z.array(OfficeObjectiveSummarySchema), queue: z.array(OfficeObjectiveSummarySchema),
+    states: z.record(z.string(), Count),
+    performance: z.array(z.object({ agentId: z.string().min(1), department: z.string().nullable(), completed: Count, refused: Count, avgMs: z.number().nonnegative().nullable() }).strict()),
+    cost: z.object({ tokens: Count, eur: z.number().nonnegative(), wallClockMs: Count, steps: Count }).strict(),
+  }).strict().nullable(),
+}).strict();
 export const AgentsRoomDetailSchema = z.object({
   agent: z.object({
     id: z.string().min(1), version: z.string().min(1), title: z.string().min(1), purpose: z.string().min(1),
@@ -2063,6 +2109,11 @@ export const OWNER_API_CONTRACTS: ApiContract[] = [
     endpoint: '/system/agents/orchestration', module: 'AI Agents Operations Room',
     schema: AgentsRoomOrchestrationSchema, consumer: 'public/agents-room/agents-room.js',
     reads: ['state', 'reason', 'notice', 'evidenceDigest', 'registry', 'agents', 'operations', 'runs'],
+  },
+  {
+    endpoint: '/system/agents/office', module: 'AI Agents Office',
+    schema: AgentsOfficeOverviewSchema, consumer: 'public/agents-room/office.js',
+    reads: ['lab', 'capabilities', 'departments', 'agents', 'loop', 'stop', 'work'],
   },
   {
     endpoint: '/system/agents/publications', module: 'AI Agents Operations Room',
