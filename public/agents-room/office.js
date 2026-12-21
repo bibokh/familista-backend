@@ -70,10 +70,16 @@
     REVISE: 'The Executive Director recommends revising the objective before approving it.',
   };
   var PRIORITY_LABEL = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', CRITICAL: 'Critical' };
+  var KIND_LABEL = { GENERAL: 'Plan new work', RELEASE_READINESS: 'Review release readiness', AGENT_HEALTH: 'Review agent health' };
+  var TOOL_LABEL = {
+    readModuleCatalogue: 'Module catalogue', readCommercialPlans: 'Commercial plans', readSecurityPosture: 'Security posture',
+    readAgentRuntime: 'Agent runtime', readLoopRuns: 'Loop runs and decisions',
+  };
+  var GAP_LABEL = { NOT_GENERATED: 'Not generated for this build', UNREADABLE: 'Could not be read' };
   var APPROVAL_LABEL = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', EXPIRED: 'Expired', EXECUTED: 'Executed' };
   var EVENT_LABEL = {
     'run.started': 'Objective set', 'step.completed': 'Task completed', 'step.refused': 'Task refused',
-    'approval.requested': 'Decision requested', 'approval.decided': 'Decision recorded',
+    'approval.requested': 'Decision requested', 'approval.decided': 'Decision recorded', 'tool.read': 'Read with a tool',
   };
   var MILESTONE_LABEL = { build: 'Build', validate: 'Validate', verify: 'Verify', decide: 'Decide' };
   var WORKSTREAM_LABEL = { engineering: 'Engineering', commercial: 'Commercial', quality: 'Quality' };
@@ -137,22 +143,61 @@
     ENGINEERING_GROUNDED: 'Engineering is grounded in existing modules',
     COMMERCIAL_EVIDENCE_READ: 'The commercial plans were read',
     APPROVE_PLAN: 'Approve the plan and its follow-up work',
+    READING_UNAVAILABLE: 'Could not be read',
+    DECISIONS_WAITING: '%d decisions already wait for you, the oldest for %d days.',
+    NO_DECISION_WAITING: 'No other decision waits for you.',
+    DECISIONS_EXPIRED: '%d decisions expired without an answer.',
+    RUNS_ENDED_BADLY: '%d platform loop runs in the last %d days ended stopped, refused or failed.',
+    SECURITY_CONTROLS: '%d of %d security controls present, %d partial, %d absent.',
+    SECURITY_CONTROL_ABSENT: 'Security control absent',
+    SECURITY_CONTROL_PARTIAL: 'Security control partial',
+    TENANCY_UNGUARDED: '%d id parameters are not guarded by tenancy.',
+    TENANCY_ALL_GUARDED: 'Every id parameter is guarded: %d guarded, %d reviewed exemptions.',
+    AGENT_JOBS: '%d agent jobs in %d hours: %d succeeded, %d failed.',
+    AGENT_JOBS_STALLED: '%d agent jobs have stalled.',
+    KILL_SWITCH_ENGAGED: 'The kill switch is engaged.',
+    POSTURE_AS_GENERATED: 'The security posture is the manifest generated with this build, not a live scan.',
+    RUNTIME_TOTALS_ONLY: 'Agent runtime totals only: no single job is read.',
+    CLOSE_SECURITY_GAP: 'Close the absent security control',
+    COMPLETE_SECURITY_CONTROL: 'Complete the partial security control',
+    GUARD_TENANCY: 'Guard the unguarded id parameters',
+    INVESTIGATE_AGENT_FAILURES: 'Investigate the failed agent jobs',
+    CLEAR_STALLED_JOBS: 'Clear the stalled agent jobs',
+    EVERY_READING_TRACED: 'Every figure traces to a recorded reading',
+    READINGS_AVAILABLE: 'Every reading the review needs was available',
+    NO_ABSENT_SECURITY_CONTROL: 'No security control is absent',
+    NO_PARTIAL_SECURITY_CONTROL: 'No security control is partial',
+    TENANCY_GUARDED: 'Every id parameter is guarded',
+    AGENT_JOBS_NOT_FAILING: 'No agent job failed in the last day',
+    AGENT_QUEUE_NOT_STALLED: 'No agent job is stalled',
+    KILL_SWITCH_RELEASED: 'The kill switch is released',
+    LOOP_RUNS_ENDED_CLEANLY: 'Every recent loop run ended cleanly',
   };
   var CODE_ARGS = {
     DEADLINE_NOT_IN_FUTURE: ['days'], SCHEDULE_TIGHT: ['days'], CRITERION_NOT_MEASURABLE: ['#index'], CONSTRAINT: ['#index'],
     OBJECTIVE_AS_WRITTEN: ['criteria', 'constraints'], BACK_SCHEDULED: ['days'], MODULE_CATALOGUE: ['modules', 'matched'],
     PLANS_RECORDED: ['plans', 'priced'], RELATED_PLANS: ['plans'], PLAN_CATALOGUE: ['plans'], CHECKS_RUN: ['checks'],
     DELIVERABLES_CONSOLIDATED: ['deliverables', 'followUps'],
+    DECISIONS_WAITING: ['count', 'days'], DECISIONS_EXPIRED: ['count'], RUNS_ENDED_BADLY: ['count', 'days'],
+    SECURITY_CONTROLS: ['present', 'total', 'partial', 'absent'], TENANCY_UNGUARDED: ['count'], TENANCY_ALL_GUARDED: ['guarded', 'exempt'],
+    AGENT_JOBS: ['queued', 'hours', 'succeeded', 'failed'], AGENT_JOBS_STALLED: ['stalled'],
   };
   /** One coded line: its sentence, its numbers, and the identifiers it names, which stay as they are. */
   function said(c) {
     if (!c || !c.code) return '—';
+    // A citation: which tool's reading, recorded as which event, with which digest (Quality Assurance traces it).
+    if (c.code === 'TOOL_READING') {
+      return esc(lbl(TOOL_LABEL, c.tool)) + ' · ' + esc(tf('event %d', c.seq)) + ' ' + code(K.short(c.digest, 10))
+        + (c.available ? '' : ' ' + chip('warn', T('Could not be read'), '', 'ar-chip--xs'));
+    }
     if (!Object.prototype.hasOwnProperty.call(CODE_TEXT, c.code)) return code(c.code);
     var args = (CODE_ARGS[c.code] || []).map(function (k) { return k.charAt(0) === '#' ? Number(c[k.slice(1)]) + 1 : c[k]; });
     var s = esc(tf.apply(null, [CODE_TEXT[c.code]].concat(args)));
     if (c.module) s += ': ' + code(c.module);
     if (c.readiness) s += ' ' + chip('none', lbl(READINESS_LABEL, c.readiness), '', 'ar-chip--xs');
     if (c.audience) s += ': ' + esc(lbl(AUDIENCE_LABEL, c.audience));
+    if (c.control) s += ': ' + code(c.control);
+    if (c.tool) s += ': ' + esc(lbl(TOOL_LABEL, c.tool));
     return s;
   }
   function lines(items, empty) {
@@ -233,7 +278,7 @@
       + (stop.stopped ? chip('warn', T('Emergency stop engaged'), stop.reason || '') : chip('none', T('Emergency stop: clear'), stop.scope))
       + chip('none', cost ? tf('EUR %d · %d tokens', cost.eur, cost.tokens) : tf('EUR %d budget', 0), T('The agents apply rules; no language model is called.'))
       + '</div></div>'
-      + '<p class="ar-wf-notice">' + esc(T('The five Lab agents apply deterministic rules to the platform’s own catalogues. No language model is called, nothing leaves the platform, and nothing is carried out without your decision.')) + '</p>';
+      + '<p class="ar-wf-notice">' + esc(T('The five Lab agents read the platform through read-only tools and apply deterministic rules to what they read. No language model is called, nothing leaves the platform, and nothing is carried out without your decision.')) + '</p>';
   }
 
   function paint() {
@@ -280,7 +325,7 @@
       + '<span class="ar-wf-run-t">' + (o.title ? user(o.title) : code(o.key)) + '</span>'
       + '<span class="ar-wf-run-m">' + chip(STATE_KIND[o.state] || 'none', lbl(STATE_LABEL, o.state), '', 'ar-chip--xs')
       + (o.verdict ? chip(VERDICT_KIND[o.verdict] || 'none', lbl(VERDICT_LABEL, o.verdict), '', 'ar-chip--xs') : '') + '</span>'
-      + '<span class="ar-wf-run-d">' + esc(lbl(PRIORITY_LABEL, o.priority)) + ' · ' + esc(day(o.deadline)) + '</span>'
+      + '<span class="ar-wf-run-d">' + esc(lbl(KIND_LABEL, o.kind || 'GENERAL')) + ' · ' + esc(lbl(PRIORITY_LABEL, o.priority)) + ' · ' + esc(day(o.deadline)) + '</span>'
       + (extra ? '<span class="ar-wf-run-d">' + esc(extra) + '</span>' : '') + '</button></li>';
   }
   function queueHtml() {
@@ -335,6 +380,7 @@
     var o = r.objective || {}, done = r.tasks.filter(function (t) { return t.status === 'COMPLETED' || t.status === 'AWAITING_DECISION'; }).length;
     var head = '<section class="ar-panel ar-of-obj"><div class="ar-wf-head"><div><h2 class="ar-wf-title">' + user(o.title || r.key) + '</h2>'
       + '<div class="ar-wf-meta">' + chip(STATE_KIND[r.state] || 'none', lbl(STATE_LABEL, r.state), '', 'ar-chip--sm')
+      + '<span>' + esc(lbl(KIND_LABEL, o.kind || 'GENERAL')) + '</span>'
       + '<span>' + esc(T('Priority')) + ': ' + esc(lbl(PRIORITY_LABEL, o.priority)) + '</span>'
       + '<span>' + esc(T('Deadline')) + ': ' + esc(day(o.deadline)) + '</span>'
       + '<span>' + esc(T('Set')) + ': ' + esc(when(r.createdAt)) + '</span></div></div>'
@@ -406,8 +452,30 @@
     var body = !o ? '<p class="ar-of-quiet">' + esc(t.reason ? T('Refused') + ': ' : T('Not run: an earlier task did not complete.')) + (t.reason ? esc(t.reason) : '') + '</p>' : deliverableHtml(t.id, o);
     return '<section class="ar-panel ar-of-task"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(lbl(STEP_LABEL, t.id)) + '</h2>'
       + '<span class="ar-panel-note">' + esc(T('Deliverable')) + '</span></div><div class="ar-of-cols"><div>' + meta + '</div><div>' + body + '</div></div>'
+      + readingsHtml(t.readings || [])
       + (o && o.evidence ? '<div class="ar-of-cols"><div><h3 class="ar-of-h">' + esc(T('Evidence')) + '</h3>' + lines(o.evidence, 'None recorded.')
         + '</div><div><h3 class="ar-of-h">' + esc(T('Limits')) + '</h3>' + lines(o.limitations, 'None recorded.') + '</div></div>' : '') + '</section>';
+  }
+  /** What the agent read for this task: each reading's tool, what it found, where it came from and where it is recorded. */
+  function readingsHtml(rs) {
+    if (!rs.length) return '';
+    return '<h3 class="ar-of-h">' + esc(T('Read with its tools')) + '</h3><ul class="ar-of-reads">' + rs.map(function (r) {
+      return '<li class="ar-of-read"><div class="ar-of-read-h"><span class="ar-of-read-t">' + esc(lbl(TOOL_LABEL, r.tool)) + '</span>'
+        + (r.available ? chip('neutral', T('Available'), '', 'ar-chip--xs') : chip('warn', lbl(GAP_LABEL, r.reason || 'UNREADABLE'), '', 'ar-chip--xs')) + '</div>'
+        + (r.available ? '<p class="ar-of-read-v">' + esc(figures(r.tool, r.value)) + '</p>' : '')
+        + '<p class="ar-of-read-m">' + code(r.source) + ' · ' + esc(tf('event %d', r.seq)) + ' · ' + code(K.short(r.digest, 10))
+        + (r.ms === null ? '' : ' · ' + esc(tf('%d ms', r.ms))) + '</p></li>';
+    }).join('') + '</ul>';
+  }
+  /** The figures a reading returned, in one line. Identifiers stay as they are; nothing is estimated. */
+  function figures(tool, v) {
+    if (!v) return '—';
+    if (tool === 'readModuleCatalogue') return tf('%d modules', v.length);
+    if (tool === 'readCommercialPlans') return tf('%d active plans, %d priced', v.length, v.filter(function (p) { return p.priced; }).length);
+    if (tool === 'readSecurityPosture') return tf('%d of %d controls present · %d partial · %d absent · %d unguarded id parameters', v.controls.present, v.controls.total, v.controls.partial, v.controls.absent, v.tenancy.unguarded);
+    if (tool === 'readAgentRuntime') return tf('%d jobs in %d hours · %d failed · %d stalled', v.totals.queued, v.windowHours, v.totals.failed, v.queue.stalled);
+    if (tool === 'readLoopRuns') return tf('%d loop runs in %d days · %d decisions waiting', v.runs, v.windowDays, v.pendingDecisions);
+    return '—';
   }
   function deliverableHtml(step, o) {
     if (step === 'plan') {
@@ -416,7 +484,8 @@
         + '<h3 class="ar-of-h">' + esc(T('Risks')) + '</h3>' + lines(o.risks, 'No risk found by the rules.');
     }
     if (step === 'organise') {
-      return kv('Feasible', esc(o.feasible ? T('Yes') : T('No: fewer than three days')))
+      return (o.findings ? '<h3 class="ar-of-h">' + esc(T('Findings')) + '</h3>' + lines(o.findings, 'None recorded.') : '')
+        + kv('Feasible', esc(o.feasible ? T('Yes') : T('No: fewer than three days')))
         + kv('Critical path', o.criticalPath.map(function (m) { return esc(lbl(MILESTONE_LABEL, m)); }).join(' · '))
         + '<div class="ar-table-wrap"><table class="ar-table ar-of-table"><thead><tr><th scope="col">' + esc(T('Milestone')) + '</th><th scope="col">' + esc(T('Department'))
         + '</th><th scope="col">' + esc(T('Start')) + '</th><th scope="col">' + esc(T('Due')) + '</th></tr></thead><tbody>'
@@ -460,6 +529,9 @@
     return '<section class="ar-panel ar-of-form"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('New objective')) + '</h2>'
       + '<span class="ar-panel-note">' + esc(tf('Runs once in the Lab · EUR %d · your decision at the end', p.budgets.maxEur)) + '</span></div>'
       + '<form id="ar-of-new" novalidate>'
+      + field('ar-of-kind', 'What the office should do', '<select class="ar-input" id="ar-of-kind" name="kind">' + ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH'].map(function (k) {
+        return '<option value="' + k + '"' + (k === 'GENERAL' ? ' selected' : '') + '>' + esc(lbl(KIND_LABEL, k)) + '</option>';
+      }).join('') + '</select>')
       + field('ar-of-title', 'Title', '<input class="ar-input" id="ar-of-title" name="title" maxlength="120" required autocomplete="off">')
       + field('ar-of-desc', 'What it is and why', '<textarea class="ar-input ar-of-text" id="ar-of-desc" name="description" rows="3" maxlength="2000"></textarea>')
       + '<div class="ar-of-cols">'
@@ -544,7 +616,7 @@
     if (OF.busy) return;
     var f = form.elements;
     var body = {
-      title: f.title.value.trim(), description: f.description.value.trim(), priority: f.priority.value, deadline: f.deadline.value,
+      kind: f.kind.value, title: f.title.value.trim(), description: f.description.value.trim(), priority: f.priority.value, deadline: f.deadline.value,
       successCriteria: linesOf(f.criteria.value), constraints: linesOf(f.constraints.value),
     };
     if (body.title.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(body.deadline) || !body.successCriteria.length) {

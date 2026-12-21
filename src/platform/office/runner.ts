@@ -7,9 +7,13 @@
 //
 // One objective is one platform loop run (LoopRun, scope PLATFORM). It is started
 // under runAsOwner by the Owner, in person, as its requester (the database's
-// LoopRun_guard insists), and every step is one hash-chained LoopRunEvent. Before
-// each step the emergency stop is read and the step's one tool is authorised;
-// a HALT on everything, or on this loop, ends the run STOPPED at that step.
+// LoopRun_guard insists), and every step is hash-chained LoopRunEvents. Before
+// each step the emergency stop is read and the step's report tool is authorised,
+// then each read-only tool the step needs for this kind of objective (loop.ts
+// OFFICE_READS) is stopped, authorised and read in turn, and every reading is
+// recorded as a tool.read event before the step's operation uses it. A HALT on
+// everything, or on this loop, ends the run STOPPED; a tool the agent does not
+// hold, or any other refusal, ends it REFUSED. Either is recorded at that step.
 //
 // The consolidated report waits at the loop's gate as a PlatformApprovalRequest,
 // requested by the Executive Director agent on a named system path. The Owner
@@ -28,10 +32,10 @@ import { decidePlatformApproval, requestPlatformApproval, type DecisionResult } 
 import { runAsOwner, runAsSystem } from '../../security/db-context';
 import { inContextTransaction } from '../../security/rls-client';
 import { ConflictError, NotFoundError } from '../../utils/errors';
-import { SYSTEM_MODULES } from '../system-modules';
 import { OFFICE_CONTRACT, officeAgentRegistry } from './organisation';
-import { OFFICE_LOOP_ID, officeLoop, type OfficeStepId } from './loop';
-import { runOperation, type Objective, type PlatformFacts, type StepOutputs } from './operations';
+import { OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
+import { factsOn, runOperation, withReading, type Objective, type StepOutputs } from './operations';
+import { readTool, type ToolReading } from './tools';
 
 /** Who requests the Owner's decision: the Executive Director agent, never the Owner (no one decides their own request). */
 export const OFFICE_APPROVAL_REQUESTER = 'platform.office-executive' as const;
@@ -48,28 +52,27 @@ export function officeContextDigest(): string {
   return digestOf({ contract: OFFICE_CONTRACT, agents: officeAgentRegistry().digest(), loop: `${loop.id}@${loop.version}:${loop.digest}` });
 }
 
-/** What the agents may read: the platform's own catalogues and the date, read once, on the database's clock. */
-export async function readPlatformFacts(db: PrismaClient): Promise<PlatformFacts> {
+/** The date the work is planned from, on the database's clock. Everything else the agents know, their tools read. */
+export async function readToday(db: PrismaClient): Promise<string> {
   const [{ now }] = await db.$queryRaw<Array<{ now: Date }>>`SELECT now() AS now`;
-  let plans: PlatformFacts['plans'] = [];
-  let plansReadable = true;
-  try {
-    const rows = await db.commercialPlan.findMany({
-      where: { active: true }, orderBy: [{ audience: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }], take: 200,
-      select: { key: true, audience: true, name: true, features: true, priceMinor: true },
-    });
-    plans = rows.map((p) => ({ key: p.key, audience: String(p.audience), name: p.name, features: [...p.features], priced: (p.priceMinor ?? 0) > 0 }));
-  } catch {
-    plansReadable = false;
-  }
-  return {
-    today: now.toISOString().slice(0, 10),
-    modules: SYSTEM_MODULES.map((m) => ({ key: m.key, label: m.label, group: m.group, readiness: m.readiness, backing: m.backing })),
-    plans, plansReadable,
-  };
+  return now.toISOString().slice(0, 10);
 }
 
-const identityOf = (agentId: string): AgentIdentity => {
+export type ReadOutcome = { refused: { code: 'STOPPED' | 'REFUSED'; reason: string } } | { reading: ToolReading };
+
+/**
+ * One agent reads with one tool: the emergency stop first (a HALT stops reading too), then authorizeTool (the tool is
+ * registered, held, LAB in the Lab, within the agent's autonomy), then the read. Nothing is read when either refuses.
+ */
+export async function readAsAgent(db: PrismaClient, identity: AgentIdentity, toolKey: string, loopId: string = OFFICE_LOOP_ID): Promise<ReadOutcome> {
+  const stop = verdictFor(await readStopNow(), { agentId: identity.agentId, loopId }, 'READ');
+  if (stop.stopped) return { refused: { code: 'STOPPED', reason: stop.reason ?? 'Stopped by the emergency stop' } };
+  const allowed = authorizeTool(identity, toolKey, currentEnvironment(), { loopId });
+  if (!allowed.allowed) return { refused: { code: 'REFUSED', reason: allowed.reason ?? 'Refused' } };
+  return { reading: await readTool(db, toolKey) };
+}
+
+export const identityOf = (agentId: string): AgentIdentity => {
   const a = officeAgentRegistry().get(agentId);
   if (!a) throw new Error(`No office agent is registered as "${agentId}"`);
   return { agentId: `lab:${a.id}@${a.version}`, type: a.domain, name: a.title, status: 'ACTIVE', environment: 'LAB',
@@ -92,10 +95,10 @@ export interface StartResult { runId: string; state: string; approvalId: string 
 export async function startObjective(db: PrismaClient, owner: { userId: string }, objective: Objective, now: () => number = Date.now): Promise<StartResult> {
   assertOfficeLab();
   const loop = officeLoop();
-  const facts = await runAsSystem('office-read-facts', () => readPlatformFacts(db));
+  const kind = objective.kind ?? 'GENERAL';
+  let facts = factsOn(await runAsSystem('office-read-facts', () => readToday(db)));
   const events: Event[] = [];
-  append(events, { type: 'run.started', taskId: null, agentId: null, code: 'OBJECTIVE', detail: { objective, facts: {
-    today: facts.today, modules: facts.modules.length, plans: facts.plans.length, plansReadable: facts.plansReadable } } });
+  append(events, { type: 'run.started', taskId: null, agentId: null, code: 'OBJECTIVE', detail: { objective: { ...objective, kind }, facts: { today: facts.today, kind } } });
 
   const outputs: StepOutputs = {};
   const started = now();
@@ -116,6 +119,21 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
       break;
     }
     const t0 = now();
+    let refusal: { code: 'STOPPED' | 'REFUSED'; reason: string; tool: string } | null = null;
+    for (const toolKey of readsFor(kind, stepId)) {
+      const r0 = now();
+      const read = await readAsAgent(db, identity, toolKey, loop.id);
+      if ('refused' in read) { refusal = { ...read.refused, tool: toolKey }; break; }
+      const { tool, source, available, reason, digest, value } = read.reading;
+      append(events, { type: 'tool.read', taskId: stepId, agentId: step.agent, code: tool,
+        detail: { tool, source, available, reason, digest, value, ms: Math.max(0, now() - r0) } });
+      facts = withReading(facts, read.reading, events.length);
+    }
+    if (refusal) {
+      append(events, { type: 'step.refused', taskId: stepId, agentId: step.agent, code: refusal.code, detail: { reason: refusal.reason, tool: refusal.tool } });
+      state = refusal.code; ending = { code: refusal.code, level: 'step', message: `${stepId}: ${refusal.tool}: ${refusal.reason}`.slice(0, 500) };
+      break;
+    }
     const output = runOperation(stepId, objective, facts, outputs);
     (outputs as Record<string, unknown>)[stepId] = output;
     append(events, { type: 'step.completed', taskId: stepId, agentId: step.agent, code: step.operation,

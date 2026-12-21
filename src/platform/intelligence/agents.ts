@@ -73,6 +73,13 @@ export const TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   { key: 'analyzeOpponent',    description: 'Analyse an opponent from recorded data', effect: 'READ',     minAutonomy: AutonomyLevel.RECOMMEND, classification: 'INTERNAL' },
   { key: 'createTrainingDraft', description: 'Draft a training session, committing nothing', effect: 'DRAFT', minAutonomy: AutonomyLevel.PREPARE, classification: 'INTERNAL' },
   { key: 'createReport',       description: 'Write a report for a person to read',   effect: 'DRAFT',     minAutonomy: AutonomyLevel.PREPARE,   classification: 'INTERNAL' },
+  // The platform's own records, read: the AI Agents Office's tools (platform/office/tools.ts). Totals and catalogue
+  // entries only, never a club's rows, a person or a secret; they read and change nothing.
+  { key: 'readModuleCatalogue',  description: 'Read the platform\'s module catalogue and each module\'s readiness', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readCommercialPlans',  description: 'Read the commercial plans recorded on the platform', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readSecurityPosture',  description: 'Read the platform\'s security controls and their status', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readAgentRuntime',     description: 'Read the agent runtime\'s last 24 hours: jobs, failures and the queue', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readLoopRuns',         description: 'Read the platform loop runs and the decisions waiting for the Owner', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'sendNotification',   description: 'Notify a person',                       effect: 'WRITE',     minAutonomy: AutonomyLevel.ACT,       classification: 'INTERNAL' },
   { key: 'updateAllowedResource', description: 'Update a resource on an allowlist',  effect: 'WRITE',     minAutonomy: AutonomyLevel.ACT,       classification: 'INTERNAL' },
   // Cyber Defense, R8: the actions an agent JOB can ask for, one per approval

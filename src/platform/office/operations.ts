@@ -1,9 +1,12 @@
 // What each office agent does: deterministic rules, written down
 // ─────────────────────────────────────────────────────────────────────────────
 // Each operation is a pure function of the Owner's objective, what the steps
-// before it produced and the platform facts the runner read once at the start
-// (its own catalogues and the date). Nothing here reads a clock, calls a model
-// or touches a database, so the same objective and facts give the same results.
+// before it produced and the platform facts: the date the runner read at the
+// start, and what each agent's read-only tools returned (tools.ts), recorded as
+// events before the step ran. Nothing here reads a clock, calls a model or
+// touches a database, so the same objective and facts give the same results.
+// A deliverable cites each reading it used by its event and digest; Quality
+// Assurance traces every citation back to the recorded reading.
 //
 // Results are structured — codes and parameters, never prose — so the office
 // draws them in the Owner's language; the only free text is what the Owner typed.
@@ -11,7 +14,8 @@
 // checks before the Owner sees anything. These are rules, not judgement: the
 // office says so wherever it shows them (capability "agent-work", SIMULATED).
 
-import type { OfficeStepId } from './loop';
+import type { ObjectiveKind, OfficeStepId } from './loop';
+import type { LoopRunsReading, ModuleRow, OfficeReadTool, PlanRow, PostureReading, RuntimeReading, ToolReading } from './tools';
 
 export type Priority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
 
@@ -23,15 +27,54 @@ export interface Objective {
   deadline: string;
   successCriteria: string[];
   constraints: string[];
+  /** Absent on objectives recorded before milestone 2: those read as GENERAL. */
+  kind?: ObjectiveKind;
 }
+
+/** One recorded reading, as a deliverable cites it. */
+export interface Citation { tool: OfficeReadTool; seq: number; digest: string; available: boolean }
 
 export interface PlatformFacts {
   /** YYYY-MM-DD, from the database's clock. */
   today: string;
-  modules: Array<{ key: string; label: string; group: string; readiness: string; backing: string }>;
-  plans: Array<{ key: string; audience: string; name: string; features: string[]; priced: boolean }>;
+  modules: ModuleRow[];
+  plans: PlanRow[];
   plansReadable: boolean;
+  posture: PostureReading | null;
+  runtime: RuntimeReading | null;
+  loopRuns: LoopRunsReading | null;
+  /** Every reading recorded so far in this run, in order. */
+  readings: Citation[];
 }
+
+/** The facts before any tool has read anything: only the date. */
+export function factsOn(today: string): PlatformFacts {
+  return { today, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, readings: [] };
+}
+
+/** The facts with one more recorded reading: what it returned, and where it was recorded (its event's seq). */
+export function withReading(f: PlatformFacts, r: ToolReading, seq: number): PlatformFacts {
+  const next: PlatformFacts = { ...f, readings: [...f.readings, { tool: r.tool, seq, digest: r.digest, available: r.available }] };
+  switch (r.tool) {
+    case 'readModuleCatalogue': next.modules = (r.value as ModuleRow[] | null) ?? []; break;
+    case 'readCommercialPlans': next.plans = (r.value as PlanRow[] | null) ?? []; next.plansReadable = r.available; break;
+    case 'readSecurityPosture': next.posture = r.value as PostureReading | null; break;
+    case 'readAgentRuntime': next.runtime = r.value as RuntimeReading | null; break;
+    case 'readLoopRuns': next.loopRuns = r.value as LoopRunsReading | null; break;
+    default: break;
+  }
+  return next;
+}
+
+const kindOf = (o: Objective): ObjectiveKind => o.kind ?? 'GENERAL';
+const wasRead = (f: PlatformFacts, t: OfficeReadTool): boolean => f.readings.some((r) => r.tool === t);
+/** The evidence lines citing this run's readings of these tools, in the order they were recorded. */
+const cite = (f: PlatformFacts, ...tools: OfficeReadTool[]): Coded[] => f.readings
+  .filter((r) => tools.includes(r.tool))
+  .map((r) => ({ code: 'TOOL_READING', tool: r.tool, seq: r.seq, digest: r.digest, available: r.available }));
+const unread = (f: PlatformFacts, ...tools: OfficeReadTool[]): Coded[] => f.readings
+  .filter((r) => tools.includes(r.tool) && !r.available)
+  .map((r) => ({ code: 'READING_UNAVAILABLE', tool: r.tool }));
 
 export interface Coded { code: string; [param: string]: unknown }
 
@@ -43,6 +86,7 @@ export interface PlanResult {
   limitations: Coded[];
 }
 export interface OrganiseResult {
+  findings: Coded[];
   tasks: Array<{ id: OfficeStepId; agentId: string; priority: Priority; dependsOn: string[]; criteria: number[] }>;
   schedule: Array<{ id: Milestone; department: string; start: string; due: string; dependsOn: Milestone[] }>;
   criticalPath: Milestone[];
@@ -52,7 +96,7 @@ export interface OrganiseResult {
   limitations: Coded[];
 }
 export type Milestone = 'build' | 'validate' | 'verify' | 'decide';
-export interface WorkItem { id: string; code: string; milestone: Milestone; criteria: number[]; module?: string; audience?: string }
+export interface WorkItem { id: string; code: string; milestone: Milestone; criteria: number[]; module?: string; audience?: string; control?: string }
 export interface EngineeringResult {
   keywords: string[];
   matches: Array<{ key: string; label: string; readiness: string; backing: string; score: number }>;
@@ -186,6 +230,14 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
   const buildDue = feasible ? addDays(start, build) : o.deadline;
   const verifyDue = feasible ? addDays(buildDue, verify) : o.deadline;
   const commercialWork = crit('commercial').length > 0;
+  // What already waits on the Owner, from the Project Manager's own reading of the platform's loop runs.
+  const lr = f.loopRuns;
+  const findings: Coded[] = unread(f, 'readLoopRuns');
+  if (lr) {
+    findings.push(lr.pendingDecisions ? { code: 'DECISIONS_WAITING', count: lr.pendingDecisions, days: lr.oldestPendingDays ?? 0 } : { code: 'NO_DECISION_WAITING' });
+    if (lr.expiredUndecided) findings.push({ code: 'DECISIONS_EXPIRED', count: lr.expiredUndecided });
+    if (lr.endedBadly) findings.push({ code: 'RUNS_ENDED_BADLY', count: lr.endedBadly, days: lr.windowDays });
+  }
   const schedule: OrganiseResult['schedule'] = [
     { id: 'build', department: 'software-engineering', start, due: buildDue, dependsOn: [] },
     { id: 'validate', department: 'business-development', start, due: buildDue, dependsOn: [] },
@@ -193,9 +245,9 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
     { id: 'decide', department: 'executive', start: verifyDue, due: o.deadline, dependsOn: ['verify'] },
   ];
   return {
-    tasks, schedule, feasible, daysAvailable: days,
+    findings, tasks, schedule, feasible, daysAvailable: days,
     criticalPath: [commercialWork && crit('engineering').length === 0 ? 'validate' : 'build', 'verify', 'decide'],
-    evidence: [{ code: 'BACK_SCHEDULED', from: o.deadline, days }],
+    evidence: [{ code: 'BACK_SCHEDULED', from: o.deadline, days }, ...cite(f, 'readLoopRuns')],
     limitations: [{ code: 'FIXED_PHASE_SHARES' }],
   };
 }
@@ -226,11 +278,42 @@ export function engineering(o: Objective, f: PlatformFacts, org: OrganiseResult)
     findings.push({ code: 'NO_MODULE_MATCHED' });
     workItems.push({ id: 'eng-specify', code: 'SPECIFY_NEW_MODULE', milestone: 'build', criteria });
   }
+  const kind = kindOf(o);
+  const limitations: Coded[] = [{ code: 'KEYWORD_MATCH_ONLY' }, ...(keywords.length === 0 ? [{ code: 'NO_KEYWORDS' }] : [])];
+  findings.push(...unread(f, 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime'));
+
+  // The security posture, as CI generated it: every control's status and whether each id parameter is guarded.
+  const p = f.posture;
+  if (p) {
+    findings.push({ code: 'SECURITY_CONTROLS', present: p.controls.present, total: p.controls.total, partial: p.controls.partial, absent: p.controls.absent });
+    for (const g of p.gaps.slice(0, 5)) findings.push({ code: g.status === 'ABSENT' ? 'SECURITY_CONTROL_ABSENT' : 'SECURITY_CONTROL_PARTIAL', control: g.id });
+    findings.push(p.tenancy.unguarded ? { code: 'TENANCY_UNGUARDED', count: p.tenancy.unguarded } : { code: 'TENANCY_ALL_GUARDED', guarded: p.tenancy.guarded, exempt: p.tenancy.exempt });
+    if (kind === 'RELEASE_READINESS') {
+      for (const g of p.gaps.slice(0, 5)) {
+        workItems.push({ id: `eng-control-${g.id}`, code: g.status === 'ABSENT' ? 'CLOSE_SECURITY_GAP' : 'COMPLETE_SECURITY_CONTROL', control: g.id, milestone: 'build', criteria });
+      }
+      if (p.tenancy.unguarded) workItems.push({ id: 'eng-guard-tenancy', code: 'GUARD_TENANCY', milestone: 'build', criteria });
+    }
+    limitations.push({ code: 'POSTURE_AS_GENERATED' });
+  }
+
+  // The agent runtime: what the platform's agents did in the last 24 hours, in totals.
+  const rt = f.runtime;
+  if (rt && rt.totals && rt.queue) {
+    findings.push({ code: 'AGENT_JOBS', queued: rt.totals.queued, succeeded: rt.totals.succeeded, failed: rt.totals.failed, hours: rt.windowHours });
+    if (rt.queue.stalled) findings.push({ code: 'AGENT_JOBS_STALLED', stalled: rt.queue.stalled });
+    if (rt.killSwitch) findings.push({ code: 'KILL_SWITCH_ENGAGED' });
+    if (kind !== 'GENERAL' && rt.totals.failed) workItems.push({ id: 'eng-agent-failures', code: 'INVESTIGATE_AGENT_FAILURES', milestone: 'build', criteria });
+    if (kind !== 'GENERAL' && rt.queue.stalled) workItems.push({ id: 'eng-agent-stalled', code: 'CLEAR_STALLED_JOBS', milestone: 'build', criteria });
+    limitations.push({ code: 'RUNTIME_TOTALS_ONLY' });
+  }
+
   workItems.push({ id: 'eng-verify', code: 'TESTS_I18N_ACCESSIBILITY', milestone: 'verify', criteria });
   return {
     keywords, matches, findings, workItems,
-    evidence: [{ code: 'MODULE_CATALOGUE', modules: f.modules.length, matched: matches.length }],
-    limitations: [{ code: 'KEYWORD_MATCH_ONLY' }, ...(keywords.length === 0 ? [{ code: 'NO_KEYWORDS' }] : [])],
+    evidence: [{ code: 'MODULE_CATALOGUE', modules: f.modules.length, matched: matches.length },
+      ...cite(f, 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime')],
+    limitations,
   };
 }
 
@@ -274,7 +357,7 @@ export function commercial(o: Objective, f: PlatformFacts, org: OrganiseResult):
     : { id: 'biz-define-offer', code: 'DEFINE_OFFER', milestone: 'validate', criteria });
   return {
     audiences, plans, findings, workItems,
-    evidence: f.plansReadable ? [{ code: 'PLAN_CATALOGUE', plans: f.plans.length }] : [{ code: 'PLAN_CATALOGUE_UNREADABLE' }],
+    evidence: [f.plansReadable ? { code: 'PLAN_CATALOGUE', plans: f.plans.length } : { code: 'PLAN_CATALOGUE_UNREADABLE' }, ...cite(f, 'readCommercialPlans')],
     limitations: [{ code: 'NO_MARKET_DATA' }, { code: 'PRE_COMPANY' }],
   };
 }
@@ -302,8 +385,39 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
   check('EVERY_CRITERION_HAS_WORK', idle.length === 0, 'WARNING', { missing: idle });
   const vague = o.successCriteria.map((c, i) => (measurable(c) ? -1 : i)).filter((i) => i >= 0);
   check('CRITERIA_MEASURABLE', vague.length === 0, 'WARNING', { criteria: vague });
-  check('ENGINEERING_GROUNDED', out.engineering.matches.length > 0, 'WARNING', { matched: out.engineering.matches.length });
+  const kind = kindOf(o);
+  // A review assesses the platform as it is, so matching it to a module is not expected of it.
+  if (kind === 'GENERAL') check('ENGINEERING_GROUNDED', out.engineering.matches.length > 0, 'WARNING', { matched: out.engineering.matches.length });
   check('COMMERCIAL_EVIDENCE_READ', f.plansReadable, 'WARNING');
+
+  // Provenance: every reading a deliverable cites is a recorded reading of this run with the same digest, and every
+  // recorded reading is cited. A figure that cannot be traced to its record is not evidence.
+  const cited = [out.plan, out.organise, out.engineering, out.commercial].flatMap((d) => d.evidence.filter((e) => e.code === 'TOOL_READING'));
+  const untraced = cited.filter((c) => !f.readings.some((r) => r.seq === c.seq && r.tool === c.tool && r.digest === c.digest)).map((c) => Number(c.seq));
+  const uncited = f.readings.filter((r) => !cited.some((c) => c.seq === r.seq)).map((r) => r.seq);
+  check('EVERY_READING_TRACED', untraced.length === 0 && uncited.length === 0, 'BLOCKING', { cited: cited.length, recorded: f.readings.length, untraced, uncited });
+
+  // The two reviews judge the platform by what the tools read: no reading, no verdict.
+  if (kind !== 'GENERAL') {
+    const missing = f.readings.filter((r) => !r.available).map((r) => r.tool);
+    check('READINGS_AVAILABLE', missing.length === 0, 'BLOCKING', { tools: missing });
+  }
+  const p = f.posture;
+  const rt = f.runtime && f.runtime.totals && f.runtime.queue ? f.runtime : null;
+  const failed = rt?.totals?.failed ?? null;
+  if (kind === 'RELEASE_READINESS') {
+    check('NO_ABSENT_SECURITY_CONTROL', !!p && p.controls.absent === 0, 'BLOCKING', { absent: p?.controls.absent ?? null });
+    check('NO_PARTIAL_SECURITY_CONTROL', !!p && p.controls.partial === 0, 'WARNING', { partial: p?.controls.partial ?? null });
+    check('TENANCY_GUARDED', !!p && p.tenancy.unguarded === 0, 'BLOCKING', { unguarded: p?.tenancy.unguarded ?? null });
+    check('AGENT_JOBS_NOT_FAILING', failed === 0, 'WARNING', { failed });
+  }
+  if (kind === 'AGENT_HEALTH') {
+    const lr = f.loopRuns;
+    check('AGENT_JOBS_NOT_FAILING', failed === 0, 'BLOCKING', { failed });
+    check('AGENT_QUEUE_NOT_STALLED', !!rt && rt.queue?.stalled === 0, 'BLOCKING', { stalled: rt?.queue?.stalled ?? null });
+    check('KILL_SWITCH_RELEASED', !!rt && !rt.killSwitch, 'WARNING');
+    check('LOOP_RUNS_ENDED_CLEANLY', !!lr && lr.endedBadly === 0, 'WARNING', { count: lr?.endedBadly ?? null, days: lr?.windowDays ?? null });
+  }
 
   const blocking = checks.filter((c) => !c.ok && c.severity === 'BLOCKING').length;
   const warnings = checks.filter((c) => !c.ok && c.severity === 'WARNING').length;

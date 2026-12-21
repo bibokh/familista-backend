@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-21T09:17:34.701Z",
+  "generatedAt": "2026-12-21T19:08:44.387Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -2795,7 +2795,7 @@
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "27 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-objective-close, office-objective-start, office-read-facts, office-read-objective, office-read-work, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "30 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-objective-close, office-objective-start, office-read-facts, office-read-objective, office-read-work, office-tool-agent-runtime, office-tool-commercial-plans, office-tool-loop-runs, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",

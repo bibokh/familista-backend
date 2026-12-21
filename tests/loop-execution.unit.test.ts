@@ -408,7 +408,10 @@ describe('AC2 · a guaranteed end: random valid loops and failing worlds', () =>
 describe('AC7 · replay against the recorded evidence', () => {
   /** The matchday run's record digest, recorded when this test was written. A change to the executor, the
    *  registries or the policy changes it: that is a reviewed change to this line, with the reason. */
-  const RECORDED = '8a07f6ed66080a1926e7d478951772f41a05894e7184126229119f88099cd7d8';
+  // Office M2 (slice A): five READ tools joined the tool registry, which the Lab security context digests
+  // (lab/orchestrator/execution.ts securityContext: every tool's key, effect, autonomy and class). With the
+  // previous registry this run still replays to 8a07f6ed66080a1926e7d478951772f41a05894e7184126229119f88099cd7d8.
+  const RECORDED = 'ab9cbf9398a4f97c5554b269300d6723f8c11cfbf0529d14fb799a818ac78c03';
   const matchday = () => {
     const { deps } = setup([clubLoop()], scripted({ session: [{ fail: 'E_TIMEOUT' }, {}] }).world);
     return decideLoopApproval(start(deps).record!, { by: NORTH_ADMIN, decision: 'APPROVED', waitedMs: 90_000 }, deps).record!;

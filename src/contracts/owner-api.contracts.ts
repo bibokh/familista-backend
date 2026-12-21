@@ -1735,6 +1735,7 @@ export const AgentsRoomPublicationsSchema = z.object({
 const OfficeCapabilityStatus = z.enum(['IMPLEMENTED', 'LAB_ONLY', 'SIMULATED', 'PLANNED', 'UNAVAILABLE']);
 const OfficeObjectiveSummarySchema = z.object({
   runId: z.string().guid(), key: z.string().min(1), state: z.string().min(1), createdAt: z.string().min(1), endedAt: z.string().nullable(),
+  kind: z.enum(['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH']),
   title: z.string().nullable(), priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']).nullable(), deadline: z.string().nullable(),
   verdict: z.enum(['PASS', 'CONDITIONAL', 'FAIL']).nullable(), recommendation: z.enum(['APPROVE', 'APPROVE_WITH_CONDITIONS', 'REVISE']).nullable(),
   steps: Count, ending: z.string().nullable(),
@@ -1765,7 +1766,7 @@ export const AgentsOfficeOverviewSchema = z.object({
     gates: z.array(z.object({ step: z.string().min(1), approvers: z.array(z.string().min(1)) }).strict()),
     steps: z.array(z.object({
       id: z.string().min(1), agentId: z.string().nullable(), department: z.string().nullable(), tool: z.string().nullable(),
-      operation: z.string().nullable(), dependsOn: z.array(z.string().min(1)),
+      operation: z.string().nullable(), dependsOn: z.array(z.string().min(1)), reads: z.array(z.string().min(1)),
     }).strict()).min(1),
   }).strict(),
   stop: z.object({ stopped: z.boolean(), reason: z.string().nullable(), status: z.enum(['KNOWN', 'UNAVAILABLE']), scope: z.string().min(1) }).strict(),

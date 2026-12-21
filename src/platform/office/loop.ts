@@ -8,13 +8,17 @@
 //   plan ─► organise ─┬─► engineering ─┬─► review ─► report ⟂ Owner
 //                     └─► commercial  ─┘
 //
-// Each step is one office agent's one tool (createReport, a DRAFT): nothing a
-// step does changes the platform. The gate holds the consolidated report until
-// the Owner approves or rejects it; nothing is carried out after either.
+// Each step is one office agent's report (createReport, a DRAFT), and before it
+// the read-only tools OFFICE_READS names for that step and the objective's kind:
+// each read is stopped by the emergency stop, authorised, recorded and cited.
+// Nothing a step does changes the platform. The gate holds the consolidated
+// report until the Owner approves or rejects it; nothing is carried out after either.
 
 import { LoopRegistry, type RegisteredLoop } from '../loops/registry';
 import { LOOP_CONTRACT, type LoopManifest } from '../loops/manifest';
+import { tool } from '../intelligence/agents';
 import { officeAgentRegistry } from './organisation';
+import type { OfficeReadTool } from './tools';
 
 export const OFFICE_LOOP_ID = 'platform.office-objective' as const;
 
@@ -22,10 +26,23 @@ export const OFFICE_LOOP_ID = 'platform.office-objective' as const;
 export const OFFICE_STEPS = ['plan', 'organise', 'engineering', 'commercial', 'review', 'report'] as const;
 export type OfficeStepId = typeof OFFICE_STEPS[number];
 
+/** What an objective asks for. GENERAL plans new work; the two reviews assess the platform as it is. */
+export const OBJECTIVE_KINDS = ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH'] as const;
+export type ObjectiveKind = typeof OBJECTIVE_KINDS[number];
+
+/** The read-only tools each step calls before its report, by the objective's kind: what that kind needs, no more. */
+export const OFFICE_READS: Readonly<Record<ObjectiveKind, Readonly<Partial<Record<OfficeStepId, readonly OfficeReadTool[]>>>>> = Object.freeze({
+  GENERAL: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue'], commercial: ['readCommercialPlans'] },
+  RELEASE_READINESS: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime'], commercial: ['readCommercialPlans'] },
+  AGENT_HEALTH: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue', 'readAgentRuntime'], commercial: ['readCommercialPlans'] },
+});
+
+export const readsFor = (kind: ObjectiveKind, step: OfficeStepId): readonly OfficeReadTool[] => OFFICE_READS[kind]?.[step] ?? [];
+
 export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   contract: LOOP_CONTRACT,
   id: OFFICE_LOOP_ID,
-  version: '1.0.0',
+  version: '1.1.0',
   title: 'Owner objective',
   purpose: 'The Owner sets an objective; the office plans it, organises it, assesses it in engineering and commercial terms, reviews it and asks the Owner for one decision.',
   scope: 'PLATFORM',
@@ -33,10 +50,10 @@ export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   objective: { metric: 'office.owner_decision', target: '== true', evaluator: 'HUMAN' },
   steps: [
     { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@1', dependsOn: [] },
-    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@1', dependsOn: ['plan'] },
-    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@1', dependsOn: ['organise'] },
-    { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@1', dependsOn: ['organise'] },
-    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@1', dependsOn: ['engineering', 'commercial'] },
+    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@2', dependsOn: ['plan'] },
+    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@2', dependsOn: ['organise'] },
+    { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@2', dependsOn: ['organise'] },
+    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@2', dependsOn: ['engineering', 'commercial'] },
     { id: 'report', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.consolidate@1', dependsOn: ['review'] },
   ],
   budgets: { maxIterations: 1, maxRetriesPerStep: 0, maxTokens: 1, maxEur: 0, maxWallClockMs: 60_000 },
@@ -47,10 +64,36 @@ export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   lifecycle: 'LAB',
 } as LoopManifest);
 
+/**
+ * The reads, checked the way the Loop Registry checks a step's tool: every one is registered, READ and held by the
+ * step's agent, and reaches no data class the loop does not declare. Returns what is wrong; empty is valid.
+ */
+export function officeReadIssues(reads: typeof OFFICE_READS = OFFICE_READS): string[] {
+  const issues: string[] = [];
+  const agents = officeAgentRegistry();
+  for (const kind of OBJECTIVE_KINDS) {
+    for (const [stepId, keys] of Object.entries(reads[kind] ?? {})) {
+      const step = OFFICE_LOOP_MANIFEST.steps.find((s) => s.id === stepId);
+      if (!step) { issues.push(`${kind}: no step "${stepId}"`); continue; }
+      const agent = agents.get(step.agent);
+      for (const key of keys ?? []) {
+        const t = tool(key);
+        if (!t) issues.push(`${kind}/${stepId}: no tool is registered as "${key}"`);
+        else if (t.effect !== 'READ') issues.push(`${kind}/${stepId}: "${key}" is ${t.effect}, not READ`);
+        else if (!OFFICE_LOOP_MANIFEST.dataClasses.reads.includes(t.classification)) issues.push(`${kind}/${stepId}: "${key}" reaches ${t.classification}`);
+        if (!agent || !agent.tools.includes(key)) issues.push(`${kind}/${stepId}: "${step.agent}" does not hold "${key}"`);
+      }
+    }
+  }
+  return issues;
+}
+
 let loop: RegisteredLoop | null = null;
-/** The office loop, registered (validated, frozen, digested) once. A manifest that does not validate stops it here. */
+/** The office loop, registered (validated, frozen, digested) once. A manifest or a read that does not validate stops it here. */
 export function officeLoop(): RegisteredLoop {
   if (loop) return loop;
+  const issues = officeReadIssues();
+  if (issues.length) throw new Error(`The office's reads do not validate: ${issues.join('; ')}`);
   loop = new LoopRegistry(officeAgentRegistry()).register(OFFICE_LOOP_MANIFEST);
   return loop;
 }
