@@ -59,7 +59,8 @@ suite('AI Agents Office on real PostgreSQL', () => {
   let chain: typeof import('../src/platform/agents/trace-chain');
   const env = { ...process.env };
 
-  const sys = <T>(fn: (tx: any) => Promise<T>): Promise<T> => ctx.runAsSystem('office-test', () => rls.inContextTransaction(db, fn));
+  // Rows read back for the assertions: Prisma's client is required untyped here (after the scratch database exists).
+  const sys = (fn: (tx: any) => Promise<any>): Promise<any> => ctx.runAsSystem('office-test', () => rls.inContextTransaction(db, fn));
 
   beforeAll(async () => {
     admin = new PrismaClient({ datasources: { db: { url: ADMIN_URL } } });
