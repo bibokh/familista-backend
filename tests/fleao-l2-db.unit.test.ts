@@ -121,9 +121,26 @@ describe('L2 stays LAB-only', () => {
   const src = filesUnder(join(ROOT, 'src'));
   const imports = (file: string, what: RegExp): boolean => what.test(readFileSync(file, 'utf8'));
 
-  it('nothing in the running platform imports the run or approval stores', () => {
+  it('only the AI Agents Office imports the run or approval stores, and only behind its Lab gate', () => {
     const users = src.filter((f) => !rel(f).startsWith('src/platform/loop-runs/') && imports(f, /from\s+['"][^'"]*loop-runs\//));
-    expect(users.map(rel)).toEqual([]);
+    expect(users.map(rel).sort()).toEqual(['src/platform/office/runner.ts', 'src/platform/office/views.ts']);
+    // Every export of the two that can reach an L2 record is gated: the writers and the detail open with
+    // assertOfficeLab(); the overview reads the L2 records only when isLab(), and null otherwise.
+    const runner = readFileSync(join(ROOT, 'src/platform/office/runner.ts'), 'utf8');
+    expect(runner).toMatch(/export function assertOfficeLab\(env: NodeJS\.ProcessEnv = process\.env\): void \{\n  if \(!isLab\(env\)\) throw new ConflictError/);
+    // The first statement of each writer's body, found from its own signature and no further.
+    const firstLineOf = (text: string, fn: string): string => {
+      const at = text.indexOf(`export async function ${fn}(`);
+      if (at < 0) return `(no ${fn})`;
+      const open = text.indexOf('> {\n', at);
+      return text.slice(open + 4).split('\n')[0];
+    };
+    expect(['startObjective', 'decideObjective'].map((fn) => firstLineOf(runner, fn))).toEqual(['  assertOfficeLab();', '  assertOfficeLab();']);
+    const views = readFileSync(join(ROOT, 'src/platform/office/views.ts'), 'utf8');
+    expect(views).toMatch(/export async function officeObjective\([^)]*\) \{\n  assertOfficeLab\(\);/);
+    expect(views).toMatch(/work: lab \? await work\(db\) : null,/);
+    expect(views).toMatch(/const lab = isLab\(\);/);
+    expect((views.match(/await work\(db\)/g) ?? []).length).toBe(1);
   });
 
   it('the stop reaches the chain only through the post-commit kick', () => {

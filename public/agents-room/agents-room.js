@@ -680,8 +680,8 @@
         + ' aria-selected="' + (on ? 'true' : 'false') + '" aria-controls="ar-view" tabindex="' + (on ? '0' : '-1') + '">' + esc(T(text)) + '</button>';
     };
     return '<div class="ar-toolbar"><div class="ar-tabs" role="tablist" aria-label="' + esc(T('Views')) + '">'
-      + tab('map', 'Registry map') + tab('ops3d', 'Registry in 3D') + tab('catalogue', 'Catalogue') + tab('workflows', 'LAB workflows') + '</div>'
-      + '<div class="ar-filters' + (AR.view === 'workflows' ? ' is-idle' : '') + '"' + (AR.view === 'workflows' ? ' aria-hidden="true"' : '') + '>'
+      + tab('map', 'Registry map') + tab('ops3d', 'Registry in 3D') + tab('catalogue', 'Catalogue') + tab('workflows', 'LAB workflows') + tab('office', 'AI Office') + '</div>'
+      + '<div class="ar-filters' + (idleFilters() ? ' is-idle' : '') + '"' + (idleFilters() ? ' aria-hidden="true"' : '') + '>'
       + '<label class="ar-field ar-field--q"><span class="ar-sr">' + esc(T('Search agents')) + '</span>'
       + '<input class="ar-input" id="ar-q" type="search" autocomplete="off" spellcheck="false" value="' + esc(AR.q) + '" placeholder="' + esc(T('Search agents, ids, domains…')) + '"></label>'
       + select('ar-scope', 'Scope', 'All scopes', scopes(), SCOPE_LABEL, AR.scope)
@@ -690,7 +690,10 @@
       + '<span class="ar-count" id="ar-count" role="status">' + esc(countText()) + '</span>'
       + '</div></div>';
   }
+  /** The filters belong to the agents; on the workflows and in the office they stand idle, in place. */
+  function idleFilters() { return AR.view === 'workflows' || AR.view === 'office'; }
   function countText() {
+    if (AR.view === 'office') return '';
     if (AR.view === 'workflows') return AR.wf ? tf('LAB workflows: %d', wfRuns().length) : '';
     return tf('Showing %d of %d agents', filtered().length, agents().length);
   }
@@ -1585,6 +1588,33 @@
     Promise.all(reads).then(function () { pickRun(); if (AR.view === 'workflows') repaintView(host, false); });
   }
 
+  // ── the AI Office (office.js) ─────────────────────────────────────────────
+  //
+  // The office is its own module, loaded only when its tab is opened, and drawn with this room's helpers
+  // and catalogue. It reads and writes /system/agents/office itself; this reader stays GET-only.
+
+  var OFFICE_SRC = '/agents-room/office.js?v=20261220-office-1';
+  function officeKit() {
+    return {
+      T: T, tf: tf, TX: TX, esc: esc, num: num, code: code, chip: chip, panel: panel, kv: kv, emptyState: emptyState, short: short,
+      apiBase: apiBase, token: token, lang: function () { return AR_LANG; }, dir: function () { return AR_DIR; },
+    };
+  }
+  function openOffice(host) {
+    var go = function (ok) {
+      var el = host.querySelector('#ar-office');
+      if (!el || AR.view !== 'office') return;
+      if (!ok || !window.FamAgentsOffice) {
+        el.innerHTML = emptyState('The AI Office could not be loaded', T('Its script did not arrive. Refresh to try again.'));
+        return;
+      }
+      window.FamAgentsOffice.mount(el, officeKit());
+    };
+    if (window.FamAgentsOffice) { go(true); return; }
+    if (typeof window._famScript !== 'function') { go(false); return; }
+    window._famScript(OFFICE_SRC, go);
+  }
+
   // ── paint ─────────────────────────────────────────────────────────────────
 
   function viewHtml() {
@@ -1594,6 +1624,7 @@
     }
     if (!AR.data) return '<div class="ar-skel-map" role="status" aria-label="' + esc(T('Reading the registry…')) + '"></div>';
     if (AR.view === 'workflows') return workflowsHtml();
+    if (AR.view === 'office') return '<div class="ar-office" id="ar-office"><div class="ar-skel-map" role="status" aria-label="' + esc(T('Reading the AI Office…')) + '"></div></div>';
     if (AR.view === 'ops3d') return ops3dHtml();
     return AR.view === 'catalogue' ? catalogueHtml() : mapViewHtml();
   }
@@ -1628,10 +1659,11 @@
     // The filters belong to the agents; on the workflows they stand idle, in place, so the toolbar does not move.
     var filters = host.querySelector('.ar-filters');
     if (filters) {
-      filters.classList.toggle('is-idle', AR.view === 'workflows');
-      if (AR.view === 'workflows') filters.setAttribute('aria-hidden', 'true'); else filters.removeAttribute('aria-hidden');
+      filters.classList.toggle('is-idle', idleFilters());
+      if (idleFilters()) filters.setAttribute('aria-hidden', 'true'); else filters.removeAttribute('aria-hidden');
     }
     if (AR.view === 'workflows') openWorkflows(host);
+    if (AR.view === 'office') openOffice(host);
     var tabs = host.querySelectorAll('[data-ar-view]');
     for (var i = 0; i < tabs.length; i++) {
       var on = tabs[i].getAttribute('data-ar-view') === AR.view;
@@ -1717,6 +1749,7 @@
     AR.rt = null; AR.rtError = null; loadRuntime().then(function () { repaintRuntime(host); });
     AR.wf = null; AR.wfError = null;
     AR.pub = null; AR.pubError = null;
+    if (window.FamAgentsOffice) window.FamAgentsOffice.reset();
     var btn = host.querySelector('.ar-top [data-ar-refresh]');
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = T('Reading…'); }
     loadOverview().then(function () {
@@ -1725,6 +1758,7 @@
       AR.open = null;
       paint(host);
       if (AR.view === 'workflows') openWorkflows(host);
+      if (AR.view === 'office') openOffice(host);
       if (open && summaryOf(open)) openAgent(host, open, null);
     });
   }
@@ -1914,7 +1948,7 @@
       }
       var tab = t.closest('[data-ar-view]');
       if (tab && /^(ArrowRight|ArrowLeft|Home|End)$/.test(ev.key)) {
-        var order = ['map', 'ops3d', 'catalogue', 'workflows'];
+        var order = ['map', 'ops3d', 'catalogue', 'workflows', 'office'];
         var rtl = AR_DIR === 'rtl';
         var at2 = order.indexOf(AR.view);
         var step = ev.key === 'ArrowRight' ? (rtl ? -1 : 1) : ev.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
@@ -1961,6 +1995,7 @@
     // No stream or timer of its own. The inspector, filters and language menu are
     // dropped so the room opens clean next time; the read registry is kept.
     ops3dDispose();
+    if (window.FamAgentsOffice) window.FamAgentsOffice.teardown();
     AR.open = null; AR.opener = null; AR.view = 'map';
     AR.run = null; AR.task = null; AR.traceAll = true;
     AR.q = ''; AR.scope = 'all'; AR.domain = 'all'; AR.lifecycle = 'all';

@@ -180,6 +180,8 @@ describe('wiring: an owner room of its own, its design routes guarded on the ser
       // M4: manufacturing builds on the Design Studio's collections, rosters, revisions and actor (src/platform/manufacturing).
       'src/platform/manufacturing/club-http.ts', 'src/platform/manufacturing/owner-http.ts', 'src/platform/manufacturing/request.service.ts',
       'src/platform/manufacturing/supplier.service.ts',
+      // Office M1: the AI Agents Office's Design department names the studio as a related module (a catalogue key; no import).
+      'src/platform/office/organisation.ts',
       // P1: the studio's privacy controls: erasing a person's name, and retention of the data it keeps.
       'src/platform/privacy/erasure.service.ts', 'src/platform/privacy/privacy-http.ts', 'src/platform/privacy/retention.service.ts',
       'src/platform/product-design/core.ts', 'src/platform/product-design/http.ts',

@@ -20,6 +20,7 @@ import cybersecurityRoutes from './cybersecurity.routes';
 import algorithmsRoutes from './algorithms.routes';
 import designSystemRoutes from './design-system.routes';
 import agentsRoomRoutes from './agents-room.routes';
+import agentsOfficeRoutes from './agents-office.routes';
 import neuralTwinRoutes from './neural-twin.routes';
 import architectureRoutes from './architecture.routes';
 import systemUpdatesRoutes from './system-updates.routes';
@@ -139,6 +140,8 @@ router.use('/system/design-system', designSystemRoutes);
 // guard again. It shows every agent's manifest, what it may do and touch, who
 // answers for it and whether the registry agrees with what runs; it starts,
 // stops and changes none of them.
+// The AI Agents Office inside the room: Owner only; its two writes run in the Lab only. Mounted before the room's /:agentId.
+router.use('/system/agents/office', agentsOfficeRoutes);
 router.use('/system/agents', agentsRoomRoutes);
 // Familista Neural Digital Twin: the platform's architecture as an explorable graph. Owner-only, read-only.
 router.use('/system/neural-twin', neuralTwinRoutes);

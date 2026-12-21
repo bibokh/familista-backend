@@ -1,0 +1,97 @@
+// Familista — the AI Agents Office API (Owner Control Plane, FLEAO L2, Lab only for work)
+// ─────────────────────────────────────────────────────────────────────────────
+// The office inside the Agents Operations Room: eighteen departments, five of
+// them staffed by platform agents that work in the Lab. Behind the SAME guard as
+// the room, SYSTEM and CYBERSECURITY: the platform Owner only, never a club role,
+// and no Club Workspace links here.
+//
+//   GET  /system/agents/office                     the organisation, the agents, the loop,
+//                                                  every capability's status; in the Lab,
+//                                                  the recorded work, the decisions waiting,
+//                                                  per-agent figures and cost
+//   GET  /system/agents/office/objectives/:runId   one objective in full (Lab only)
+//   POST /system/agents/office/objectives          the Owner sets an objective; the office
+//                                                  runs it to the Owner's gate (Lab only)
+//   POST /system/agents/office/decisions/:id       the Owner approves or rejects the
+//                                                  consolidated report (Lab only)
+//
+// The two writes refuse with 409 outside the Lab (office/runner.ts assertOfficeLab),
+// and the runner's agents are Lab identities that authorizeTool refuses anywhere else.
+// Nothing here calls a model, spends money or acts outside the platform.
+
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { authenticate } from '../middleware/auth.middleware';
+import { assertPlatformOwner } from '../platform/system.service';
+import { prisma } from '../config/database';
+import { BadRequestError } from '../utils/errors';
+import { officeObjective, officeOverview } from '../platform/office/views';
+import { decideObjective, startObjective } from '../platform/office/runner';
+
+const router = Router();
+router.use(authenticate);
+
+type Authed = Request & { user?: { id?: string; clubId?: string; role?: string } };
+const ownerOf = (req: Request): { userId: string } => ({ userId: (req as Authed).user?.id ?? '' });
+
+router.use(async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const u = (req as Authed).user;
+    await assertPlatformOwner({ userId: u?.id ?? '', clubId: u?.clubId ?? null, role: u?.role });
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  } catch (err) { next(err); }
+});
+
+const line = z.string().trim().min(3).max(200);
+export const objectiveSchema = z.object({
+  title: z.string().trim().min(3).max(120),
+  description: z.string().trim().max(2000).default(''),
+  priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']),
+  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date'),
+  successCriteria: z.array(line).min(1).max(10),
+  constraints: z.array(line).max(10).default([]),
+}).strict();
+
+export const decisionSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+  reason: z.string().trim().max(500).optional(),
+}).strict().refine((d) => d.decision === 'APPROVED' || (d.reason ?? '').length >= 3, { message: 'A rejection states its reason', path: ['reason'] });
+
+const RUN_ID = /^[0-9a-f-]{36}$/i;
+
+router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.json({ success: true, data: await officeOverview(prisma) });
+  } catch (err) { next(err); }
+});
+
+router.get('/objectives/:runId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const runId = String(req.params.runId ?? '');
+    if (!RUN_ID.test(runId)) throw new BadRequestError('Not an objective id');
+    res.json({ success: true, data: await officeObjective(prisma, runId) });
+  } catch (err) { next(err); }
+});
+
+router.post('/objectives', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = objectiveSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new BadRequestError('An objective needs a title, a priority, a deadline (YYYY-MM-DD) and 1–10 success criteria');
+    const result = await startObjective(prisma, ownerOf(req), parsed.data);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) { next(err); }
+});
+
+router.post('/decisions/:approvalId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const approvalId = String(req.params.approvalId ?? '');
+    if (!RUN_ID.test(approvalId)) throw new BadRequestError('Not a decision id');
+    const parsed = decisionSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new BadRequestError('Approve, or reject with a reason');
+    const result = await decideObjective(prisma, ownerOf(req), approvalId, parsed.data.decision, parsed.data.reason ?? null);
+    res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+});
+
+export default router;

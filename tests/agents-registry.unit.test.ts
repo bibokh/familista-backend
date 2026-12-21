@@ -302,7 +302,7 @@ describe('isolation', () => {
     }
   });
 
-  it('the registry is read in four places only: the agent job profiles the worker enforces, the Operations Room, the Neural Digital Twin\'s composer, and the Loop Registry', () => {
+  it('the registry is read in five places only: the agent job profiles the worker enforces, the Operations Room, the Neural Digital Twin\'s composer, the Loop Registry, and the AI Agents Office', () => {
     const users: string[] = [];
     const walk = (dir: string) => {
       for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
@@ -321,7 +321,17 @@ describe('isolation', () => {
     // canonical form); they import nothing else of the agents module (pinned below with the Loop Registry's files).
     expect(users.sort()).toEqual(['src/platform/governance/platform-audit-chain.ts', 'src/platform/intelligence/agent-jobs.ts',
       'src/platform/loop-runs/run-store.ts', 'src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts',
-      'src/platform/neural-twin/compose.ts', 'src/routes/agents-room.routes.ts']);
+      'src/platform/neural-twin/compose.ts', 'src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/views.ts',
+      'src/routes/agents-room.routes.ts']);
+    // Office M1: the AI Agents Office builds a registry of its own five Lab manifests (never the catalog's), hashes its
+    // runs with the trace's rule, and reads the catalog only to name the club agents a department relates to. It never
+    // reaches the agent-job runtime: its steps are authorised by the platform's authorizeTool, Lab identities only.
+    expect([...read('src/platform/office/organisation.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]).sort()).toEqual(['../agents/manifest', '../agents/registry']);
+    expect([...read('src/platform/office/runner.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
+    expect([...read('src/platform/office/views.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]).sort()).toEqual(['../agents/catalog', '../agents/trace-chain']);
+    for (const f of ['src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/views.ts']) {
+      expect([f, /authorizeAgentJob|platformAgentRegistry/.test(read(f))]).toEqual([f, false]);
+    }
     // The Loop Registry (FLEAO L2) validates a loop's steps against an Agent Registry its caller passes in. It never
     // builds one from the catalog, so it cannot widen what runs, and it imports nothing that runs an agent.
     for (const f of ['src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts', 'src/platform/loop-runs/run-store.ts', 'src/platform/governance/platform-audit-chain.ts']) {

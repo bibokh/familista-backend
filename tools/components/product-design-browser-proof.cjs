@@ -212,6 +212,7 @@ const budget = (name, values, ok, detail) => {
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofEvents() { await require('./events-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofAgentStop() { await require('./agent-stop-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
+  async function proofAgentsOffice() { await require('./agents-office-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofSystemAuth() { await require('./system-auth-proof.cjs')({ browser, check, OUT, ROOT, BASE, TOKENS, signToken }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   const boxOf = (pg, sel) => pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
@@ -771,6 +772,8 @@ const budget = (name, values, ok, detail) => {
     if (want('P38')) await proofSystemAuth();
     // Last: it engages and releases real stops, and leaves nothing engaged when it is done.
     if (want('P39')) await proofAgentStop();
+    // After the stop: the AI Agents Office runs its section in the Lab and puts the environment back (Office M1).
+    if (want('P40')) await proofAgentsOffice();
   } catch (e) {
     fail('proof crashed', String(e && e.stack || e).slice(0, 1200));
   } finally {

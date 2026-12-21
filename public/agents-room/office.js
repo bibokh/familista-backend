@@ -1,0 +1,639 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FAMILISTA — THE AI AGENTS OFFICE, inside the AI Agents Operations Room
+
+   Loaded by agents-room.js only when the Owner opens its "AI Office" tab, and
+   drawn with the room's own helpers and catalogue (the kit it is mounted with):
+   one design system, one language switch, one boundary (data-no-i18n).
+
+   What it shows is what the server recorded (GET /system/agents/office):
+     · everywhere: the organisation, each department and its agent, and what
+       every capability is — implemented, Lab only, simulated, planned or
+       unavailable. Outside the Lab there is no work to show, and it says so.
+     · in the Lab: the objectives, each task's deliverable with its evidence and
+       limits, the collaboration as a verified chain, the decisions waiting for
+       the Owner, what each agent did and what it cost.
+
+   It has one writer and two calls: the Owner sets an objective, and the Owner
+   decides one. Nothing else is written, and the server refuses both outside
+   the Lab. What the Owner typed is data: printed as text, never translated.
+   ───────────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+
+  var K = null;      // the room's kit: T, tf, TX, esc, num, code, chip, panel, kv, emptyState, short, apiBase, token, lang, dir
+  var HOST = null;   // the office's own region inside the room's view
+  var OF = {
+    data: null, error: null, loading: false,
+    section: 'work',
+    sel: null, detail: {}, detailError: {}, task: 'report',
+    form: false, busy: false, formError: null, notice: null,
+  };
+
+  function T(s) { return K.T(s); }
+  function tf() { return K.tf.apply(null, arguments); }
+  function TX(s) { return K.TX(s); }
+  function esc(v) { return K.esc(v); }
+  function num(n) { return K.num(n); }
+  function code(v) { return K.code(v); }
+  function chip(kind, text, title, extra) { return K.chip(kind, text, title, extra); }
+  function panel(title, body, note, extra) { return K.panel(title, body, note, extra); }
+  function kv(k, v) { return K.kv(k, v); }
+  function emptyState(title, why, extra) { return K.emptyState(title, why, extra); }
+  function user(v) { return '<bdi dir="auto" data-user-content>' + esc(v) + '</bdi>'; }
+  /** A token's label as text (the caller escapes it); a token the vocabulary does not hold is shown as it is. */
+  function lbl(map, token) {
+    if (token === null || token === undefined) return '—';
+    return Object.prototype.hasOwnProperty.call(map, token) ? T(map[token]) : String(token);
+  }
+  /** A sentence with a word in it (an environment, a time): the key holds %s, the word is put in as it is. */
+  function ts(key, word) { return T(key).replace('%s', String(word)); }
+
+  // ── vocabulary: tokens the server sends, in the Owner's language ─────────────
+
+  var SECTION_LABEL = { work: 'Work', organisation: 'Organisation', capabilities: 'Capabilities' };
+  var STATE_KIND = { RUNNING: 'info', WAITING_APPROVAL: 'info', SUCCEEDED: 'ok', REJECTED: 'crit', STOPPED: 'warn', REFUSED: 'crit', BUDGET_EXHAUSTED: 'warn', EXPIRED: 'none' };
+  var STATE_LABEL = {
+    RUNNING: 'Running', WAITING_APPROVAL: 'Waiting for your decision', SUCCEEDED: 'Approved', REJECTED: 'Rejected',
+    STOPPED: 'Stopped', REFUSED: 'Refused', BUDGET_EXHAUSTED: 'Budget exhausted', EXPIRED: 'Decision expired',
+  };
+  var TASK_KIND = { COMPLETED: 'ok', AWAITING_DECISION: 'info', STOPPED: 'warn', REFUSED: 'crit', NOT_RUN: 'none' };
+  var TASK_LABEL = { COMPLETED: 'Done', AWAITING_DECISION: 'Awaiting your decision', STOPPED: 'Stopped', REFUSED: 'Refused', NOT_RUN: 'Not run' };
+  var STEP_LABEL = {
+    plan: 'Plan', organise: 'Organise', engineering: 'Engineering assessment', commercial: 'Commercial assessment',
+    review: 'Quality review', report: 'Consolidated report',
+  };
+  var VERDICT_KIND = { PASS: 'ok', CONDITIONAL: 'warn', FAIL: 'crit' };
+  var VERDICT_LABEL = { PASS: 'Quality review: pass', CONDITIONAL: 'Quality review: conditional', FAIL: 'Quality review: fail' };
+  var RECOMMENDATION_LABEL = {
+    APPROVE: 'The Executive Director recommends approval.',
+    APPROVE_WITH_CONDITIONS: 'The Executive Director recommends approval, with the conditions below.',
+    REVISE: 'The Executive Director recommends revising the objective before approving it.',
+  };
+  var PRIORITY_LABEL = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', CRITICAL: 'Critical' };
+  var APPROVAL_LABEL = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', EXPIRED: 'Expired', EXECUTED: 'Executed' };
+  var EVENT_LABEL = {
+    'run.started': 'Objective set', 'step.completed': 'Task completed', 'step.refused': 'Task refused',
+    'approval.requested': 'Decision requested', 'approval.decided': 'Decision recorded',
+  };
+  var MILESTONE_LABEL = { build: 'Build', validate: 'Validate', verify: 'Verify', decide: 'Decide' };
+  var WORKSTREAM_LABEL = { engineering: 'Engineering', commercial: 'Commercial', quality: 'Quality' };
+  var AUDIENCE_LABEL = {
+    CLUBS: 'Clubs', ACADEMIES: 'Academies', FEDERATIONS: 'Federations', COACHES: 'Coaches', PLAYERS: 'Players',
+    PARENTS: 'Parents', SCOUTS: 'Scouts', CREATORS: 'Creators', EDUCATION: 'Education',
+  };
+  var READINESS_LABEL = { LIVE: 'Live', PARTIAL: 'Partial', NOT_INSTRUMENTED: 'Not instrumented' };
+  var CAPABILITY_KIND = { IMPLEMENTED: 'neutral', LAB_ONLY: 'info', SIMULATED: 'warn', PLANNED: 'none', UNAVAILABLE: 'blocked' };
+  var CAPABILITY_LABEL = { IMPLEMENTED: 'Implemented', LAB_ONLY: 'Lab only', SIMULATED: 'Simulated', PLANNED: 'Planned', UNAVAILABLE: 'Unavailable' };
+  var DEPT_LABEL = { LAB_ACTIVE: 'Lab agent', PLANNED: 'Planned' };
+  var SEVERITY_LABEL = { BLOCKING: 'Blocking', WARNING: 'Warning' };
+  var AUTONOMY_LABEL = { 0: 'Observe', 1: 'Recommend', 2: 'Prepare', 3: 'Act', 4: 'Approve', 5: 'Protected' };
+
+  /** What each code an agent writes means. The numbers it carries fill the %d slots, in this order. */
+  var CODE_TEXT = {
+    DEADLINE_NOT_IN_FUTURE: 'The deadline is not in the future: %d days left.',
+    SCHEDULE_TIGHT: 'Only %d days to the deadline.',
+    CRITERION_NOT_MEASURABLE: 'Success criterion %d has no figure to measure it by.',
+    CONSTRAINT: 'Constraint %d narrows how the work can be done.',
+    CRITICAL_PRIORITY: 'Critical priority: other work may have to wait.',
+    OBJECTIVE_AS_WRITTEN: 'Read from the objective as written: %d success criteria, %d constraints.',
+    RULES_NOT_JUDGEMENT: 'Rules over the words you wrote, not judgement.',
+    BACK_SCHEDULED: 'Scheduled back from the deadline: %d days available.',
+    FIXED_PHASE_SHARES: 'Each phase takes a fixed share of the time, not an estimate of the work.',
+    BUILDS_ON_LIVE: 'Builds on a live module',
+    MODULE_GAP: 'Builds on a module that is not fully live',
+    NO_MODULE_MATCHED: 'No existing module matches the objective.',
+    MODULE_CATALOGUE: 'Compared with the platform’s %d modules: %d matched.',
+    KEYWORD_MATCH_ONLY: 'Matched by shared words, not by reading the code.',
+    NO_KEYWORDS: 'The objective has no words long enough to match.',
+    AUDIENCE_ASSUMED: 'No audience is named, so clubs are assumed.',
+    PLANS_UNREADABLE: 'The commercial plans could not be read.',
+    NO_PLAN_RECORDED: 'No commercial plan is recorded yet.',
+    PLANS_RECORDED: '%d plans recorded, %d of them priced.',
+    NO_PRICED_PLAN: 'No recorded plan has a price yet.',
+    RELATED_PLANS: '%d recorded plans relate to the objective.',
+    NO_RELATED_PLAN: 'No recorded plan relates to the objective.',
+    PLAN_CATALOGUE: 'Read the platform’s %d active plans.',
+    PLAN_CATALOGUE_UNREADABLE: 'The plan catalogue could not be read.',
+    NO_MARKET_DATA: 'No market data: demand and prices are not measured.',
+    PRE_COMPANY: 'Pre-company stage: nothing can be sold or signed yet.',
+    CHECKS_RUN: '%d checks run on the deliverables.',
+    STRUCTURE_NOT_TRUTH: 'Checks the structure of the plan, not whether it will work.',
+    DELIVERABLES_CONSOLIDATED: '%d deliverables consolidated into %d follow-up items.',
+    NOTHING_EXECUTED: 'Nothing has been carried out: approving records your decision only.',
+    EXTEND_MODULE: 'Extend the live module',
+    COMPLETE_MODULE: 'Complete the module',
+    SPECIFY_NEW_MODULE: 'Specify a new module',
+    TESTS_I18N_ACCESSIBILITY: 'Tests, translations and accessibility',
+    INTERVIEW_AUDIENCE: 'Interview the audience',
+    FIT_TO_PLAN: 'Fit the offer to a recorded plan',
+    DEFINE_OFFER: 'Define the offer and its price',
+    DEADLINE_IN_FUTURE: 'The deadline is in the future',
+    EVERY_CRITERION_HAS_A_TASK: 'Every success criterion has a task',
+    DEPENDENCIES_RESOLVE: 'Every dependency resolves',
+    SCHEDULE_WITHIN_DEADLINE: 'The schedule fits before the deadline',
+    DELIVERABLE_HAS_EVIDENCE_AND_LIMITS: 'Each assessment states its evidence and limits',
+    EVERY_CRITERION_HAS_WORK: 'Every success criterion has follow-up work',
+    CRITERIA_MEASURABLE: 'Every success criterion is measurable',
+    ENGINEERING_GROUNDED: 'Engineering is grounded in existing modules',
+    COMMERCIAL_EVIDENCE_READ: 'The commercial plans were read',
+    APPROVE_PLAN: 'Approve the plan and its follow-up work',
+  };
+  var CODE_ARGS = {
+    DEADLINE_NOT_IN_FUTURE: ['days'], SCHEDULE_TIGHT: ['days'], CRITERION_NOT_MEASURABLE: ['#index'], CONSTRAINT: ['#index'],
+    OBJECTIVE_AS_WRITTEN: ['criteria', 'constraints'], BACK_SCHEDULED: ['days'], MODULE_CATALOGUE: ['modules', 'matched'],
+    PLANS_RECORDED: ['plans', 'priced'], RELATED_PLANS: ['plans'], PLAN_CATALOGUE: ['plans'], CHECKS_RUN: ['checks'],
+    DELIVERABLES_CONSOLIDATED: ['deliverables', 'followUps'],
+  };
+  /** One coded line: its sentence, its numbers, and the identifiers it names, which stay as they are. */
+  function said(c) {
+    if (!c || !c.code) return '—';
+    if (!Object.prototype.hasOwnProperty.call(CODE_TEXT, c.code)) return code(c.code);
+    var args = (CODE_ARGS[c.code] || []).map(function (k) { return k.charAt(0) === '#' ? Number(c[k.slice(1)]) + 1 : c[k]; });
+    var s = esc(tf.apply(null, [CODE_TEXT[c.code]].concat(args)));
+    if (c.module) s += ': ' + code(c.module);
+    if (c.readiness) s += ' ' + chip('none', lbl(READINESS_LABEL, c.readiness), '', 'ar-chip--xs');
+    if (c.audience) s += ': ' + esc(lbl(AUDIENCE_LABEL, c.audience));
+    return s;
+  }
+  function lines(items, empty) {
+    if (!items || !items.length) return '<p class="ar-of-quiet">' + esc(T(empty)) + '</p>';
+    return '<ul class="ar-of-lines">' + items.map(function (c) { return '<li>' + said(c) + '</li>'; }).join('') + '</ul>';
+  }
+  function day(iso) {
+    if (!iso) return '—';
+    try { return new Date(String(iso).length === 10 ? iso + 'T00:00:00Z' : iso).toLocaleDateString(K.lang(), { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (_) { return String(iso); }
+  }
+  function when(iso) {
+    if (!iso) return '—';
+    try { return new Date(iso).toLocaleString(K.lang(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { return String(iso); }
+  }
+  function agentTitle(id) {
+    var a = (OF.data && OF.data.agents || []).filter(function (x) { return x.id === id; })[0];
+    return a ? TX(a.title) : (id ? code(id) : '—');
+  }
+  function deptTitle(id) {
+    var d = (OF.data && OF.data.departments || []).filter(function (x) { return x.id === id; })[0];
+    return d ? TX(d.title) : (id ? code(id) : '—');
+  }
+
+  // ── reading and writing ─────────────────────────────────────────────────────
+
+  function call(method, path, body) {
+    var t = K.token();
+    var headers = { Accept: 'application/json' };
+    if (t) headers.Authorization = 'Bearer ' + t;
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetch(K.apiBase() + '/system/agents/office' + path, {
+      method: method, headers: headers, credentials: 'include', cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (b) {
+        if (r.status === 401 || r.status === 403) throw new Error(T('Only the platform owner can use the AI Office.'));
+        if (r.status === 409) throw new Error(T('Objectives run in the Lab only. This server shows the office, not its work.'));
+        if (r.status === 400) throw new Error(path.indexOf('/decisions/') === 0 ? T('A rejection needs a reason of at least three characters.') : T('Check the objective: a title, a priority, a deadline and at least one success criterion.'));
+        if (r.status === 404) throw new Error(T('The office does not hold this objective.'));
+        if (!r.ok) throw new Error(tf('The platform answered HTTP %d.', r.status));
+        return (b && b.data) || b;
+      });
+    });
+  }
+  /** The fields this screen cannot draw without. An absent field is reported, never drawn as empty. */
+  function missing(d) {
+    return ['lab', 'capabilities', 'departments', 'agents', 'loop', 'stop', 'work'].filter(function (k) { return !d || !(k in d); });
+  }
+  function load() {
+    OF.loading = true; OF.error = null;
+    return call('GET', '').then(function (d) {
+      var gone = missing(d);
+      if (gone.length) throw new Error(T('Contract error: the office answered without') + ' ' + gone.join(', '));
+      OF.data = d;
+      var work = d.work;
+      if (work && !OF.sel && work.objectives.length) OF.sel = (work.queue[0] || work.objectives[0]).runId;
+    }).catch(function (e) { OF.error = e.message; }).then(function () { OF.loading = false; });
+  }
+  function loadDetail(id) {
+    if (!id || OF.detail[id] || !OF.data || !OF.data.lab) return Promise.resolve();
+    OF.detailError[id] = null;
+    return call('GET', '/objectives/' + encodeURIComponent(id))
+      .then(function (d) { OF.detail[id] = d; })
+      .catch(function (e) { OF.detailError[id] = e.message; });
+  }
+
+  // ── paint: the office's own region only ─────────────────────────────────────
+
+  function headHtml() {
+    var d = OF.data, stop = d.stop, cost = d.work ? d.work.cost : null;
+    var seg = function (key) {
+      var on = OF.section === key;
+      return '<button class="ar-of-seg' + (on ? ' is-on' : '') + '" type="button" data-of-section="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(lbl(SECTION_LABEL, key)) + '</button>';
+    };
+    return '<div class="ar-of-head"><div class="ar-of-segs" role="group" aria-label="' + esc(T('AI Office sections')) + '">'
+      + seg('work') + seg('organisation') + seg('capabilities') + '</div><div class="ar-of-facts">'
+      + (d.lab ? chip('info', T('Runs in this Lab')) : chip('none', T('Work runs in the Lab only'), T('This server shows the office; objectives are set and run in the Lab.')))
+      + chip('none', T('Pre-company stage'), T('Familista is not yet a legal company. The office prepares work; it does not represent a company.'))
+      + (stop.stopped ? chip('warn', T('Emergency stop engaged'), stop.reason || '') : chip('none', T('Emergency stop: clear'), stop.scope))
+      + chip('none', cost ? tf('EUR %d · %d tokens', cost.eur, cost.tokens) : tf('EUR %d budget', 0), T('The agents apply rules; no language model is called.'))
+      + '</div></div>'
+      + '<p class="ar-wf-notice">' + esc(T('The five Lab agents apply deterministic rules to the platform’s own catalogues. No language model is called, nothing leaves the platform, and nothing is carried out without your decision.')) + '</p>';
+  }
+
+  function paint() {
+    if (!HOST) return;
+    if (OF.error && !OF.data) {
+      HOST.innerHTML = emptyState('The AI Office could not be read', OF.error,
+        '<button class="ar-btn ar-btn--sm" type="button" data-of-retry>' + esc(T('Try again')) + '</button>');
+      return;
+    }
+    if (!OF.data) { HOST.innerHTML = '<div class="ar-skel-map" role="status" aria-label="' + esc(T('Reading the AI Office…')) + '"></div>'; return; }
+    var body = OF.section === 'organisation' ? organisationHtml() : OF.section === 'capabilities' ? capabilitiesHtml() : workHtml();
+    HOST.innerHTML = headHtml() + '<div class="ar-of-body" id="ar-of-body">' + body + '</div>';
+  }
+  function paintBody() {
+    var b = HOST && HOST.querySelector('#ar-of-body');
+    if (!b) return paint();
+    b.innerHTML = OF.section === 'organisation' ? organisationHtml() : OF.section === 'capabilities' ? capabilitiesHtml() : workHtml();
+  }
+  function paintMain() {
+    var m = HOST && HOST.querySelector('#ar-of-main');
+    if (!m) return paintBody();
+    m.innerHTML = mainHtml();
+  }
+
+  // ── work ────────────────────────────────────────────────────────────────────
+
+  function workHtml() {
+    var d = OF.data;
+    if (!d.lab || !d.work) {
+      return emptyState('Work runs in the Lab only',
+        ts('This server is %s. Here the office shows its organisation and what each capability is; objectives are set, run and decided in the Lab, where nothing reaches production.', d.environment),
+        '<button class="ar-btn ar-btn--sm" type="button" data-of-section="organisation">' + esc(T('See the organisation')) + '</button>');
+    }
+    return '<div class="ar-of-grid"><div class="ar-of-col">' + newButton() + queueHtml() + listHtml() + performanceHtml() + costHtml() + '</div>'
+      + '<div class="ar-of-main" id="ar-of-main">' + mainHtml() + '</div></div>';
+  }
+  function newButton() {
+    return '<button class="ar-btn ar-of-new' + (OF.form ? ' is-on' : '') + '" type="button" data-of-new aria-expanded="' + (OF.form ? 'true' : 'false') + '" aria-controls="ar-of-main">'
+      + esc(T('New objective')) + '</button>';
+  }
+  function itemHtml(o, extra) {
+    var on = OF.sel === o.runId && !OF.form;
+    return '<li><button class="ar-wf-run ar-of-item' + (on ? ' is-on' : '') + '" type="button" data-of-run="' + esc(o.runId) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + '<span class="ar-wf-run-t">' + (o.title ? user(o.title) : code(o.key)) + '</span>'
+      + '<span class="ar-wf-run-m">' + chip(STATE_KIND[o.state] || 'none', lbl(STATE_LABEL, o.state), '', 'ar-chip--xs')
+      + (o.verdict ? chip(VERDICT_KIND[o.verdict] || 'none', lbl(VERDICT_LABEL, o.verdict), '', 'ar-chip--xs') : '') + '</span>'
+      + '<span class="ar-wf-run-d">' + esc(lbl(PRIORITY_LABEL, o.priority)) + ' · ' + esc(day(o.deadline)) + '</span>'
+      + (extra ? '<span class="ar-wf-run-d">' + esc(extra) + '</span>' : '') + '</button></li>';
+  }
+  function queueHtml() {
+    var q = OF.data.work.queue;
+    return panel('Decisions waiting', q.length
+      ? '<ul class="ar-of-list">' + q.map(function (o) {
+        return itemHtml(o, o.approval && o.approval.expired ? T('Expired: deciding it closes the objective as expired.') : ts('Decide by %s', when(o.approval && o.approval.expiresAt)));
+      }).join('') + '</ul>'
+      : '<p class="ar-of-quiet">' + esc(T('No decision is waiting for you.')) + '</p>', q.length ? esc(num(q.length)) : '');
+  }
+  function listHtml() {
+    var w = OF.data.work;
+    if (!w.objectives.length) {
+      return panel('Objectives', emptyState('No objective yet', T('Set one with New objective: the Executive Director plans it, the Project Manager organises it, Engineering and Business Development assess it, Quality Assurance reviews it, and you decide.')));
+    }
+    return panel('Objectives', '<ul class="ar-of-list">' + w.objectives.map(itemHtml).join('') + '</ul>',
+      esc(w.total > w.window ? tf('Latest %d of %d', w.window, w.total) : num(w.total)));
+  }
+  function performanceHtml() {
+    var w = OF.data.work;
+    // One label/value row per agent: in a 288px column a four-column table cannot fit German or French headers.
+    var rows = w.performance.map(function (p) {
+      var a = (OF.data.agents || []).filter(function (x) { return x.id === p.agentId; })[0];
+      var v = p.avgMs === null ? tf('%d done · %d refused', p.completed, p.refused) : tf('%d done · %d refused · %d ms average', p.completed, p.refused, p.avgMs);
+      return a ? kv(a.title, esc(v)) : '<div class="ar-kv"><div class="ar-kv-k">' + code(p.agentId) + '</div><div class="ar-kv-v">' + esc(v) + '</div></div>';
+    }).join('');
+    return panel('Agents at work', rows, esc(tf('Over the last %d objectives', w.window)));
+  }
+  function costHtml() {
+    var c = OF.data.work.cost, b = OF.data.loop.budgets;
+    return panel('Cost and resources',
+      kv('Tokens', esc(num(c.tokens))) + kv('Spend', esc(tf('EUR %d', c.eur))) + kv('Agent steps', esc(num(c.steps)))
+      + kv('Agent time', esc(tf('%d ms', c.wallClockMs)))
+      + kv('Budget per objective', esc(tf('EUR %d · %d pass · %d retries', b.maxEur, b.maxIterations, b.maxRetriesPerStep))),
+      esc(tf('Over the last %d objectives', OF.data.work.window)));
+  }
+
+  function mainHtml() {
+    if (OF.form) return formHtml();
+    var id = OF.sel;
+    if (!id) return emptyState('Choose an objective', T('Its plan, its tasks and their deliverables, the collaboration and the decision it needs appear here.'));
+    if (OF.detailError[id]) {
+      return emptyState('This objective could not be read', OF.detailError[id],
+        '<button class="ar-btn ar-btn--sm" type="button" data-of-run="' + esc(id) + '">' + esc(T('Try again')) + '</button>');
+    }
+    var r = OF.detail[id];
+    if (!r) return '<div class="ar-skel" role="status" aria-label="' + esc(T('Reading the objective…')) + '"><div class="ar-skel-row ar-skel-row--insp"></div><div class="ar-skel-row ar-of-skel-steps"></div><div class="ar-skel-row ar-of-skel-body"></div></div>';
+    return objectiveHtml(r);
+  }
+
+  function objectiveHtml(r) {
+    var o = r.objective || {}, done = r.tasks.filter(function (t) { return t.status === 'COMPLETED' || t.status === 'AWAITING_DECISION'; }).length;
+    var head = '<section class="ar-panel ar-of-obj"><div class="ar-wf-head"><div><h2 class="ar-wf-title">' + user(o.title || r.key) + '</h2>'
+      + '<div class="ar-wf-meta">' + chip(STATE_KIND[r.state] || 'none', lbl(STATE_LABEL, r.state), '', 'ar-chip--sm')
+      + '<span>' + esc(T('Priority')) + ': ' + esc(lbl(PRIORITY_LABEL, o.priority)) + '</span>'
+      + '<span>' + esc(T('Deadline')) + ': ' + esc(day(o.deadline)) + '</span>'
+      + '<span>' + esc(T('Set')) + ': ' + esc(when(r.createdAt)) + '</span></div></div>'
+      + (r.chain.ok ? chip('ok', T('History verified'), tf('%d events, each hash-linked to the one before', r.chain.events), 'ar-chip--sm')
+        : chip('crit', tf('History broken at event %d', r.chain.brokenAt), '', 'ar-chip--sm')) + '</div>'
+      + (o.description ? '<p class="ar-of-desc">' + user(o.description) + '</p>' : '')
+      + '<div class="ar-of-cols"><div><h3 class="ar-of-h">' + esc(T('Success criteria')) + '</h3><ol class="ar-of-crit">'
+      + (o.successCriteria || []).map(function (c) { return '<li>' + user(c) + '</li>'; }).join('') + '</ol></div>'
+      + '<div><h3 class="ar-of-h">' + esc(T('Constraints')) + '</h3>' + ((o.constraints || []).length
+        ? '<ol class="ar-of-crit">' + o.constraints.map(function (c) { return '<li>' + user(c) + '</li>'; }).join('') + '</ol>'
+        : '<p class="ar-of-quiet">' + esc(T('None stated.')) + '</p>') + '</div></div></section>';
+    var steps = '<section class="ar-panel"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('Task board')) + '</h2><span class="ar-panel-note">'
+      + esc(tf('%d of %d tasks done', done, r.tasks.length)) + '</span></div>'
+      + '<div class="ar-of-meter" role="progressbar" aria-valuemin="0" aria-valuemax="' + r.tasks.length + '" aria-valuenow="' + done + '" aria-label="' + esc(T('Progress')) + '">'
+      + r.tasks.map(function (t) { return '<span class="ar-of-meter-seg ar-of-meter-seg--' + (TASK_KIND[t.status] || 'none') + '"></span>'; }).join('') + '</div>'
+      + '<ol class="ar-of-steps">' + r.tasks.map(function (t) {
+        var on = OF.task === t.id;
+        return '<li><button class="ar-of-step' + (on ? ' is-on' : '') + '" type="button" data-of-task="' + esc(t.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-controls="ar-of-task">'
+          + '<span class="ar-of-step-t">' + esc(lbl(STEP_LABEL, t.id)) + '</span>'
+          + '<span class="ar-of-step-a">' + agentTitle(t.agentId) + '</span>'
+          + chip(TASK_KIND[t.status] || 'none', lbl(TASK_LABEL, t.status), '', 'ar-chip--xs')
+          + (t.dependsOn.length ? '<span class="ar-of-step-d">' + esc(T('After')) + ' ' + t.dependsOn.map(function (x) { return esc(lbl(STEP_LABEL, x)); }).join(', ') + '</span>' : '')
+          + '</button></li>';
+      }).join('') + '</ol></section>';
+    return head + decisionHtml(r) + steps + '<div id="ar-of-task">' + taskHtml(r) + '</div>' + timelineHtml(r);
+  }
+
+  function reportOf(r) { var t = r.tasks.filter(function (x) { return x.id === 'report'; })[0]; return t && t.output; }
+  function decisionHtml(r) {
+    var rep = reportOf(r), a = r.approval;
+    if (!rep) {
+      return panel('Your decision', '<p class="ar-of-quiet">' + esc(r.state === 'STOPPED'
+        ? T('The emergency stop ended this objective before the report: there is nothing to decide.')
+        : T('This objective ended before the report: there is nothing to decide.')) + '</p>'
+        + (r.ending ? kv('Why it ended', code(r.ending.code) + (r.ending.message ? ' ' + user(r.ending.message) : '')) : ''));
+    }
+    var follow = '<div class="ar-table-wrap"><table class="ar-table ar-of-table"><thead><tr><th scope="col">' + esc(T('Follow-up work')) + '</th><th scope="col">'
+      + esc(T('Department')) + '</th><th scope="col">' + esc(T('Milestone')) + '</th><th scope="col">' + esc(T('Due')) + '</th></tr></thead><tbody>'
+      + rep.followUps.map(function (f) {
+        return '<tr><td>' + said(f) + '</td><td>' + deptTitle(f.department) + '</td><td>' + esc(lbl(MILESTONE_LABEL, f.milestone)) + '</td><td>' + esc(day(f.due)) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    var conditions = rep.conditions.length
+      ? '<h3 class="ar-of-h">' + esc(T('Conditions from the quality review')) + '</h3><ul class="ar-of-lines">'
+        + rep.conditions.map(function (c) { return '<li>' + said(c) + '</li>'; }).join('') + '</ul>' : '';
+    var pending = a && a.status === 'PENDING' && r.state === 'WAITING_APPROVAL';
+    var controls = pending
+      ? '<div class="ar-of-decide"><label class="ar-of-label" for="ar-of-reason">' + esc(T('Reason (required to reject)')) + '</label>'
+        + '<textarea class="ar-input ar-of-text" id="ar-of-reason" rows="2" maxlength="500"></textarea>'
+        + (OF.notice ? '<p class="ar-of-error" role="alert">' + esc(OF.notice) + '</p>' : '')
+        + '<div class="ar-of-actions"><button class="ar-btn ar-of-approve" type="button" data-of-decide="APPROVED" data-of-approval="' + esc(a.id) + '"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(T('Approve')) + '</button>'
+        + '<button class="ar-btn" type="button" data-of-decide="REJECTED" data-of-approval="' + esc(a.id) + '"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(T('Reject')) + '</button></div>'
+        + '<p class="ar-of-quiet">' + said({ code: 'NOTHING_EXECUTED' }) + ' ' + esc(ts('Decide by %s', when(a.expiresAt))) + '</p></div>'
+      : a ? '<div class="ar-of-decided">' + kv('Decision', chip(a.status === 'APPROVED' ? 'ok' : a.status === 'REJECTED' ? 'crit' : 'none', lbl(APPROVAL_LABEL, a.status), '', 'ar-chip--sm'))
+        + kv('Decided', esc(when(a.decidedAt))) + (a.rejectedReason ? kv('Reason', user(a.rejectedReason)) : '') + '</div>' : '';
+    return '<section class="ar-panel ar-of-report' + (pending ? ' is-pending' : '') + '"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('Consolidated report')) + '</h2>'
+      + chip(VERDICT_KIND[rep.verdict] || 'none', lbl(VERDICT_LABEL, rep.verdict), '', 'ar-chip--sm') + '</div>'
+      + '<p class="ar-of-lead">' + esc(lbl(RECOMMENDATION_LABEL, rep.recommendation)) + '</p>'
+      + '<p class="ar-of-ask"><strong>' + esc(T('Decision required')) + ':</strong> ' + said(rep.decision) + '</p>'
+      + conditions + follow + controls + '</section>';
+  }
+
+  function taskHtml(r) {
+    var t = r.tasks.filter(function (x) { return x.id === OF.task; })[0] || r.tasks[r.tasks.length - 1];
+    var o = t.output;
+    var meta = kv('Agent', agentTitle(t.agentId)) + kv('Department', deptTitle(t.department)) + kv('Operation', code(t.operation))
+      + kv('Inputs', t.dependsOn.length ? t.dependsOn.map(function (x) { return esc(lbl(STEP_LABEL, x)); }).join(', ') : esc(T('Your objective')))
+      + kv('Status', chip(TASK_KIND[t.status] || 'none', lbl(TASK_LABEL, t.status), '', 'ar-chip--xs'))
+      + kv('Time', t.ms === null ? '—' : esc(tf('%d ms', t.ms))) + kv('Recorded', esc(when(t.at)));
+    var body = !o ? '<p class="ar-of-quiet">' + esc(t.reason ? T('Refused') + ': ' : T('Not run: an earlier task did not complete.')) + (t.reason ? esc(t.reason) : '') + '</p>' : deliverableHtml(t.id, o);
+    return '<section class="ar-panel ar-of-task"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(lbl(STEP_LABEL, t.id)) + '</h2>'
+      + '<span class="ar-panel-note">' + esc(T('Deliverable')) + '</span></div><div class="ar-of-cols"><div>' + meta + '</div><div>' + body + '</div></div>'
+      + (o && o.evidence ? '<div class="ar-of-cols"><div><h3 class="ar-of-h">' + esc(T('Evidence')) + '</h3>' + lines(o.evidence, 'None recorded.')
+        + '</div><div><h3 class="ar-of-h">' + esc(T('Limits')) + '</h3>' + lines(o.limitations, 'None recorded.') + '</div></div>' : '') + '</section>';
+  }
+  function deliverableHtml(step, o) {
+    if (step === 'plan') {
+      return kv('Days to the deadline', esc(num(o.daysAvailable)))
+        + o.workstreams.map(function (w) { return kv(lbl(WORKSTREAM_LABEL, w.id), deptTitle(w.department) + ' · ' + esc(tf('%d criteria', w.criteria.length))); }).join('')
+        + '<h3 class="ar-of-h">' + esc(T('Risks')) + '</h3>' + lines(o.risks, 'No risk found by the rules.');
+    }
+    if (step === 'organise') {
+      return kv('Feasible', esc(o.feasible ? T('Yes') : T('No: fewer than three days')))
+        + kv('Critical path', o.criticalPath.map(function (m) { return esc(lbl(MILESTONE_LABEL, m)); }).join(' · '))
+        + '<div class="ar-table-wrap"><table class="ar-table ar-of-table"><thead><tr><th scope="col">' + esc(T('Milestone')) + '</th><th scope="col">' + esc(T('Department'))
+        + '</th><th scope="col">' + esc(T('Start')) + '</th><th scope="col">' + esc(T('Due')) + '</th></tr></thead><tbody>'
+        + o.schedule.map(function (s) { return '<tr><td>' + esc(lbl(MILESTONE_LABEL, s.id)) + '</td><td>' + deptTitle(s.department) + '</td><td>' + esc(day(s.start)) + '</td><td>' + esc(day(s.due)) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+    }
+    if (step === 'engineering') {
+      return '<h3 class="ar-of-h">' + esc(T('Modules it builds on')) + '</h3>' + (o.matches.length
+        ? '<ul class="ar-of-lines">' + o.matches.map(function (m) { return '<li>' + code(m.key) + ' ' + chip(m.readiness === 'LIVE' ? 'neutral' : 'none', lbl(READINESS_LABEL, m.readiness), '', 'ar-chip--xs') + '</li>'; }).join('') + '</ul>'
+        : '<p class="ar-of-quiet">' + esc(T('No existing module matches the objective.')) + '</p>')
+        + '<h3 class="ar-of-h">' + esc(T('Findings')) + '</h3>' + lines(o.findings, 'None recorded.')
+        + '<h3 class="ar-of-h">' + esc(T('Proposed work')) + '</h3>' + lines(o.workItems, 'None recorded.');
+    }
+    if (step === 'commercial') {
+      return kv('Audiences', o.audiences.map(function (a) { return esc(lbl(AUDIENCE_LABEL, a)); }).join(', ') || '—')
+        + kv('Related plans', o.plans.length ? o.plans.map(function (p) { return user(p.name); }).join(', ') : '—')
+        + '<h3 class="ar-of-h">' + esc(T('Findings')) + '</h3>' + lines(o.findings, 'None recorded.')
+        + '<h3 class="ar-of-h">' + esc(T('Proposed work')) + '</h3>' + lines(o.workItems, 'None recorded.');
+    }
+    if (step === 'review') {
+      return kv('Verdict', chip(VERDICT_KIND[o.verdict] || 'none', lbl(VERDICT_LABEL, o.verdict), '', 'ar-chip--xs'))
+        + '<ul class="ar-of-checks">' + o.checks.map(function (c) {
+          return '<li class="ar-of-check ar-of-check--' + (c.ok ? 'ok' : c.severity === 'BLOCKING' ? 'crit' : 'warn') + '"><span class="ar-of-check-m" aria-hidden="true">' + (c.ok ? '✓' : '✕') + '</span>'
+            + '<span>' + said(c) + '</span><span class="ar-sr">' + esc(c.ok ? T('Holds') : lbl(SEVERITY_LABEL, c.severity)) + '</span>'
+            + (c.ok ? '' : chip(c.severity === 'BLOCKING' ? 'crit' : 'warn', lbl(SEVERITY_LABEL, c.severity), '', 'ar-chip--xs')) + '</li>';
+        }).join('') + '</ul>';
+    }
+    return kv('Recommendation', esc(lbl(RECOMMENDATION_LABEL, o.recommendation))) + kv('Follow-up work', esc(num(o.followUps.length)))
+      + kv('Deliverables', o.deliverables.map(function (x) { return esc(lbl(STEP_LABEL, x.step)); }).join(', '));
+  }
+  function timelineHtml(r) {
+    return panel('Collaboration', '<ol class="ar-of-timeline">' + r.timeline.map(function (e) {
+      return '<li class="ar-of-ev"><span class="ar-of-ev-n">' + esc(num(e.seq)) + '</span><span class="ar-of-ev-b"><span class="ar-of-ev-t">' + esc(lbl(EVENT_LABEL, e.type))
+        + (e.taskId ? ' · ' + esc(lbl(STEP_LABEL, e.taskId)) : '') + '</span><span class="ar-of-ev-m">'
+        + (e.agentId ? agentTitle(e.agentId) : esc(T('You'))) + ' · ' + esc(when(e.at)) + ' · ' + code(K.short(e.hash, 10)) + '</span></span></li>';
+    }).join('') + '</ol>', esc(T('Each event is hash-linked to the one before')));
+  }
+
+  function formHtml() {
+    var p = OF.data.loop;
+    return '<section class="ar-panel ar-of-form"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('New objective')) + '</h2>'
+      + '<span class="ar-panel-note">' + esc(tf('Runs once in the Lab · EUR %d · your decision at the end', p.budgets.maxEur)) + '</span></div>'
+      + '<form id="ar-of-new" novalidate>'
+      + field('ar-of-title', 'Title', '<input class="ar-input" id="ar-of-title" name="title" maxlength="120" required autocomplete="off">')
+      + field('ar-of-desc', 'What it is and why', '<textarea class="ar-input ar-of-text" id="ar-of-desc" name="description" rows="3" maxlength="2000"></textarea>')
+      + '<div class="ar-of-cols">'
+      + field('ar-of-priority', 'Priority', '<select class="ar-input" id="ar-of-priority" name="priority">' + ['LOW', 'NORMAL', 'HIGH', 'CRITICAL'].map(function (k) {
+        return '<option value="' + k + '"' + (k === 'NORMAL' ? ' selected' : '') + '>' + esc(lbl(PRIORITY_LABEL, k)) + '</option>';
+      }).join('') + '</select>')
+      + field('ar-of-deadline', 'Deadline', '<input class="ar-input" id="ar-of-deadline" name="deadline" type="date" required>') + '</div>'
+      + field('ar-of-criteria', 'Success criteria, one per line (a figure makes each measurable)', '<textarea class="ar-input ar-of-text" id="ar-of-criteria" name="criteria" rows="4" required></textarea>')
+      + field('ar-of-constraints', 'Constraints, one per line (optional)', '<textarea class="ar-input ar-of-text" id="ar-of-constraints" name="constraints" rows="2"></textarea>')
+      + (OF.formError ? '<p class="ar-of-error" role="alert">' + esc(OF.formError) + '</p>' : '')
+      + '<div class="ar-of-actions"><button class="ar-btn ar-of-approve" type="submit"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(OF.busy ? T('Running…') : T('Run in the Lab')) + '</button>'
+      + '<button class="ar-btn" type="button" data-of-cancel>' + esc(T('Cancel')) + '</button></div></form></section>';
+  }
+  function field(id, text, control) {
+    return '<div class="ar-of-field"><label class="ar-of-label" for="' + id + '">' + esc(T(text)) + '</label>' + control + '</div>';
+  }
+
+  // ── organisation and capabilities ───────────────────────────────────────────
+
+  function organisationHtml() {
+    var d = OF.data, depts = d.departments;
+    var byParent = {};
+    depts.forEach(function (x) { var k = x.reportsTo || ''; (byParent[k] = byParent[k] || []).push(x); });
+    function tree(parent) {
+      var kids = byParent[parent] || [];
+      if (!kids.length) return '';
+      return '<ul class="ar-of-tree">' + kids.map(function (x) { return '<li>' + deptHtml(x) + tree(x.id) + '</li>'; }).join('') + '</ul>';
+    }
+    var active = depts.filter(function (x) { return x.status === 'LAB_ACTIVE'; }).length;
+    return panel('Organisation', '<p class="ar-wf-notice">' + esc(tf('%d departments; %d have a Lab agent today. The others are declared with their mandates and gain an agent only once the first group has proved itself.', depts.length, active)) + '</p>'
+      + tree(''), esc(T('Who reports to whom')));
+  }
+  function deptHtml(x) {
+    var a = (OF.data.agents || []).filter(function (y) { return y.id === x.agentId; })[0];
+    var profile = a ? '<div class="ar-of-profile">' + kv('Agent', TX(a.title)) + '<p class="ar-of-desc">' + TX(a.purpose) + '</p>'
+      + kv('Autonomy', esc(lbl(AUTONOMY_LABEL, a.autonomy))) + kv('Tools', a.tools.map(code).join(' ')) + kv('Reads', a.reads.map(code).join(' '))
+      + kv('Writes', a.writes.map(code).join(' ')) + kv('Answers to', esc(T('Platform Owner'))) + kv('Identity', code(a.identity)) + '</div>' : '';
+    var related = (x.relatedClubAgents.length ? kv('Related club agents', x.relatedClubAgents.map(function (c) { return c.title ? TX(c.title) : code(c.id); }).join(', ')) : '')
+      + (x.relatedModules.length ? kv('Related modules', x.relatedModules.map(function (m) {
+        return (m.label ? TX(m.label) : code(m.key)) + (m.readiness ? ' ' + chip('none', lbl(READINESS_LABEL, m.readiness), '', 'ar-chip--xs') : '');
+      }).join(' ')) : '');
+    return '<article class="ar-of-dept ar-of-dept--' + (x.status === 'LAB_ACTIVE' ? 'active' : 'planned') + '"><div class="ar-of-dept-h"><h3 class="ar-of-dept-t">' + TX(x.title) + '</h3>'
+      + chip(x.status === 'LAB_ACTIVE' ? 'info' : 'none', lbl(DEPT_LABEL, x.status), '', 'ar-chip--xs') + '</div><p class="ar-of-desc">' + TX(x.mandate) + '</p>' + profile + related + '</article>';
+  }
+  function capabilitiesHtml() {
+    var d = OF.data, l = d.loop;
+    var rows = d.capabilities.map(function (c) {
+      return '<tr><td>' + TX(c.label) + '</td><td>' + chip(CAPABILITY_KIND[c.status] || 'none', lbl(CAPABILITY_LABEL, c.status), '', 'ar-chip--xs') + '</td><td class="ar-of-note">' + TX(c.note) + '</td></tr>';
+    }).join('');
+    return panel('What the office can and cannot do', '<div class="ar-table-wrap"><table class="ar-table ar-of-table"><thead><tr><th scope="col">' + esc(T('Capability'))
+      + '</th><th scope="col">' + esc(T('Status')) + '</th><th scope="col">' + esc(T('What it means')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>')
+      + panel('The office loop', kv('Loop', code(l.id + '@' + l.version)) + kv('Digest', code(K.short(l.digest, 16)))
+        + kv('Steps', l.steps.map(function (s) { return esc(lbl(STEP_LABEL, s.id)); }).join(' · '))
+        + kv('Budget per objective', esc(tf('EUR %d · %d pass · %d retries', l.budgets.maxEur, l.budgets.maxIterations, l.budgets.maxRetriesPerStep)))
+        + kv('Time limit', esc(tf('%d ms', l.budgets.maxWallClockMs)))
+        + kv('Who decides', esc(T('Platform Owner'))) + kv('Emergency stop scope', code(d.stop.scope)),
+      esc(T('As registered and validated by the Loop Registry')));
+  }
+
+  // ── actions ────────────────────────────────────────────────────────────────
+
+  function select(id) {
+    OF.form = false; OF.sel = id; OF.task = 'report'; OF.notice = null;
+    if (OF.detailError[id]) { OF.detailError[id] = null; delete OF.detail[id]; }
+    paintBody();
+    loadDetail(id).then(function () { if (OF.sel === id) paintMain(); });
+  }
+  function selectTask(id) {
+    OF.task = id;
+    var r = OF.detail[OF.sel];
+    var box = HOST.querySelector('#ar-of-task');
+    if (r && box) box.innerHTML = taskHtml(r);
+    var steps = HOST.querySelectorAll('[data-of-task]');
+    for (var i = 0; i < steps.length; i++) {
+      var on = steps[i].getAttribute('data-of-task') === id;
+      steps[i].classList.toggle('is-on', on);
+      steps[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  function linesOf(v) { return String(v || '').split('\n').map(function (s) { return s.trim(); }).filter(function (s) { return s.length; }); }
+  function submit(form) {
+    if (OF.busy) return;
+    var f = form.elements;
+    var body = {
+      title: f.title.value.trim(), description: f.description.value.trim(), priority: f.priority.value, deadline: f.deadline.value,
+      successCriteria: linesOf(f.criteria.value), constraints: linesOf(f.constraints.value),
+    };
+    if (body.title.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(body.deadline) || !body.successCriteria.length) {
+      OF.formError = T('Check the objective: a title, a priority, a deadline and at least one success criterion.');
+      keepForm(form); return;
+    }
+    OF.busy = true; OF.formError = null; keepForm(form);
+    call('POST', '/objectives', body).then(function (res) {
+      OF.busy = false; OF.form = false; OF.sel = res.runId; OF.task = 'report';
+      return load().then(function () { return loadDetail(res.runId); }).then(function () { paint(); });
+    }).catch(function (e) { OF.busy = false; OF.formError = e.message; keepForm(form); });
+  }
+  /** Repaint the form with what the Owner typed still in it. */
+  function keepForm(form) {
+    var kept = {};
+    for (var i = 0; i < form.elements.length; i++) { var el = form.elements[i]; if (el.name) kept[el.name] = el.value; }
+    paintMain();
+    var again = HOST.querySelector('#ar-of-new');
+    if (!again) return;
+    Object.keys(kept).forEach(function (k) { if (again.elements[k]) again.elements[k].value = kept[k]; });
+    var err = again.querySelector('.ar-of-error');
+    if (err && err.focus) { err.setAttribute('tabindex', '-1'); err.focus(); }
+  }
+  function decide(btn) {
+    if (OF.busy) return;
+    var decision = btn.getAttribute('data-of-decide'), id = btn.getAttribute('data-of-approval');
+    var reasonBox = HOST.querySelector('#ar-of-reason');
+    var reason = reasonBox ? reasonBox.value.trim() : '';
+    if (decision === 'REJECTED' && reason.length < 3) {
+      OF.notice = T('A rejection needs a reason of at least three characters.'); paintMain();
+      var box = HOST.querySelector('#ar-of-reason'); if (box) box.focus(); return;
+    }
+    var r = OF.detail[OF.sel], title = r && r.objective ? r.objective.title : '';
+    var ask = window.famDialog && typeof window.famDialog.confirm === 'function'
+      ? window.famDialog.confirm({
+        title: decision === 'APPROVED' ? T('Approve this objective?') : T('Reject this objective?'),
+        subject: title,
+        message: decision === 'APPROVED' ? T('Your approval is recorded and the objective closes as approved. Nothing is carried out automatically: the follow-up work is for people to do.') : T('Your rejection and its reason are recorded, and the objective closes as rejected.'),
+        confirmLabel: decision === 'APPROVED' ? T('Approve') : T('Reject'),
+        danger: decision === 'REJECTED',
+      })
+      : Promise.resolve(false);
+    ask.then(function (yes) {
+      if (!yes) return;
+      OF.busy = true; OF.notice = null; paintMain();
+      return call('POST', '/decisions/' + encodeURIComponent(id), decision === 'APPROVED' ? { decision: decision } : { decision: decision, reason: reason })
+        .then(function (res) {
+          OF.busy = false;
+          if (res.decision && res.decision.status === 'REFUSED') OF.notice = res.decision.code === 'APPROVAL_EXPIRED' ? T('The decision had expired: the objective is closed as expired.') : T('The decision could not be recorded: it was already decided or no longer applies.');
+          var sel = OF.sel; delete OF.detail[sel];
+          return load().then(function () { return loadDetail(sel); }).then(function () { paint(); });
+        })
+        .catch(function (e) { OF.busy = false; OF.notice = e.message; paintMain(); });
+    });
+  }
+
+  function bind(host) {
+    if (host.__ofBound) return;
+    host.__ofBound = true;
+    host.addEventListener('click', function (ev) {
+      var t = ev.target && ev.target.closest ? ev.target : null;
+      if (!t) return;
+      var b;
+      if ((b = t.closest('[data-of-section]'))) { OF.section = b.getAttribute('data-of-section'); paint(); var f = HOST.querySelector('[data-of-section="' + OF.section + '"]'); if (f) f.focus(); return; }
+      if (t.closest('[data-of-retry]')) { OF.error = null; paint(); load().then(paint); return; }
+      if (t.closest('[data-of-new]')) { OF.form = !OF.form; OF.formError = null; paintBody(); var first = HOST.querySelector(OF.form ? '#ar-of-title' : '[data-of-new]'); if (first) first.focus(); return; }
+      if (t.closest('[data-of-cancel]')) { OF.form = false; OF.formError = null; paintBody(); var nb = HOST.querySelector('[data-of-new]'); if (nb) nb.focus(); return; }
+      if ((b = t.closest('[data-of-run]'))) { select(b.getAttribute('data-of-run')); return; }
+      if ((b = t.closest('[data-of-task]'))) { selectTask(b.getAttribute('data-of-task')); return; }
+      if ((b = t.closest('[data-of-decide]'))) { decide(b); }
+    });
+    host.addEventListener('submit', function (ev) {
+      if (ev.target && ev.target.id === 'ar-of-new') { ev.preventDefault(); submit(ev.target); }
+    });
+  }
+
+  window.FamAgentsOffice = {
+    /** Drawn into `host` with the room's kit; read once, and again only on the room's Refresh. */
+    mount: function (host, kit) {
+      K = kit; HOST = host;
+      bind(host);
+      paint();
+      if (!OF.data && !OF.loading && !OF.error) {
+        load().then(function () { paint(); if (OF.sel) loadDetail(OF.sel).then(function () { paintMain(); }); });
+      }
+    },
+    /** The room's Refresh: read everything again next time it is drawn. */
+    reset: function () { OF.data = null; OF.error = null; OF.detail = {}; OF.detailError = {}; OF.busy = false; },
+    /** Leaving the room: the form and the selection are dropped; nothing keeps running. */
+    teardown: function () { OF.form = false; OF.formError = null; OF.notice = null; OF.section = 'work'; HOST = null; },
+  };
+})();
