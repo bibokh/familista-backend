@@ -731,6 +731,14 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-of-ev-t { font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-semibold); }
 .ar-of-ev-m { font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); overflow-wrap: anywhere; }
 
+/* Office M2: what an agent read with its tools, one tile per reading (tool, figures, source, event, digest). */
+.ar-of-reads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--fam-space-2); }
+.ar-of-read { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; padding: var(--fam-space-2) var(--fam-space-3); border-radius: var(--fam-radius-sm); background: var(--fam-surface-tile); border: var(--fam-border-width-hairline) solid var(--fam-border-default); }
+.ar-of-read-h { display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-2); flex-wrap: wrap; }
+.ar-of-read-t { font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-semibold); }
+.ar-of-read-v { margin: 0; font-size: var(--fam-font-size-sm); line-height: var(--fam-font-line-height-snug); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ar-of-read-m { margin: 0; font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); overflow-wrap: anywhere; }
+
 .ar-of-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); }
 .ar-of-tree .ar-of-tree { margin-top: var(--fam-space-2); padding-inline-start: var(--fam-space-5); border-inline-start: var(--fam-border-width-hairline) solid var(--fam-border-default); }
 .ar-of-dept { padding: var(--fam-space-3); border-radius: var(--fam-radius-md); background: var(--fam-surface-tile); border: var(--fam-border-width-hairline) solid var(--fam-border-default); }

@@ -3154,7 +3154,7 @@ function _loadAgentsRoom(done) {
   }
   ask.then(function (yes) {
     if (!yes) { finish(false); return; }
-    var v = '20261220-agents-room-6';
+    var v = '20261221-agents-room-7';
     var pending = 2, failed = false;
     function one(ok) { if (!ok) failed = true; if (--pending === 0) finish(!failed); }
     var link = document.createElement('link');

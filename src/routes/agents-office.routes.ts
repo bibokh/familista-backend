@@ -27,6 +27,7 @@ import { prisma } from '../config/database';
 import { BadRequestError } from '../utils/errors';
 import { officeObjective, officeOverview } from '../platform/office/views';
 import { decideObjective, startObjective } from '../platform/office/runner';
+import { OBJECTIVE_KINDS } from '../platform/office/loop';
 
 const router = Router();
 router.use(authenticate);
@@ -48,6 +49,8 @@ export const objectiveSchema = z.object({
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().max(2000).default(''),
   priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']),
+  /** GENERAL plans new work; RELEASE_READINESS and AGENT_HEALTH review the platform as it is. Absent: GENERAL. */
+  kind: z.enum(OBJECTIVE_KINDS).default('GENERAL'),
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date'),
   successCriteria: z.array(line).min(1).max(10),
   constraints: z.array(line).max(10).default([]),

@@ -1,0 +1,193 @@
+// The office's tools: what its agents read of the platform, and nothing else
+// ─────────────────────────────────────────────────────────────────────────────
+// Five read-only tools from the one tool registry (intelligence/agents.ts), each
+// held by the office agent whose work needs it (organisation.ts) and called only
+// through the runner, after the emergency stop and authorizeTool allow it. Each
+// reader reads something the platform already keeps, through the code that
+// already keeps it:
+//
+//   readModuleCatalogue   SYSTEM_MODULES (platform/system-modules)
+//   readCommercialPlans   the active CommercialPlan rows
+//   readSecurityPosture   the security manifest CI generates (cyber-defense posture-source)
+//   readAgentRuntime      the agent runtime's 24-hour totals (intelligence/agent-runtime)
+//   readLoopRuns          platform loop runs of the last 7 days and the decisions waiting
+//
+// Totals, catalogue entries and control ids only: never a club's rows, a person,
+// a job's input or output, an error message or a secret. A reader that cannot read
+// says so (available: false, with a fixed reason) rather than answering zero, and
+// the result is digested, so a deliverable can cite the exact reading it used and
+// Quality Assurance can trace it back to the recorded event.
+
+import type { PrismaClient } from '@prisma/client';
+import { digestOf } from '../agents/trace-chain';
+import { tool } from '../intelligence/agents';
+import { agentRuntimeView } from '../intelligence/agent-runtime';
+import { postureEvidence } from '../../cyber-defense/control-plane/posture-source';
+import { runAsSystem } from '../../security/db-context';
+import { inContextTransaction } from '../../security/rls-client';
+import { SYSTEM_MODULES } from '../system-modules';
+
+export const OFFICE_READ_TOOLS = ['readModuleCatalogue', 'readCommercialPlans', 'readSecurityPosture', 'readAgentRuntime', 'readLoopRuns'] as const;
+export type OfficeReadTool = typeof OFFICE_READ_TOOLS[number];
+export const isOfficeReadTool = (key: string): key is OfficeReadTool => (OFFICE_READ_TOOLS as readonly string[]).includes(key);
+
+/** The window readLoopRuns covers, in days. */
+export const LOOP_RUNS_WINDOW_DAYS = 7;
+/** At most this many control ids leave readSecurityPosture: the ones that are not PRESENT, ABSENT first. */
+export const POSTURE_GAPS_LIMIT = 20;
+
+export interface ModuleRow { key: string; label: string; group: string; readiness: string; backing: string }
+export interface PlanRow { key: string; audience: string; name: string; features: string[]; priced: boolean }
+export interface PostureReading {
+  generatedAt: string;
+  controls: { total: number; present: number; partial: number; absent: number };
+  gaps: Array<{ id: string; status: 'PARTIAL' | 'ABSENT' }>;
+  tenancy: { idParameters: number; guarded: number; exempt: number; unguarded: number };
+  handlers: number;
+  publicHandlers: number;
+}
+export interface RuntimeReading {
+  windowHours: number;
+  killSwitch: boolean;
+  queue: { state: string; pending: number; running: number; stalled: number } | null;
+  totals: { queued: number; succeeded: number; failed: number; cancelled: number; inFlight: number; approvalsPending: number } | null;
+  failures: Record<string, number> | null;
+}
+export interface LoopRunsReading {
+  windowDays: number;
+  runs: number;
+  byState: Record<string, number>;
+  /** Runs in the window that ended STOPPED, REFUSED, FAILED or BUDGET_EXHAUSTED. */
+  endedBadly: number;
+  /** Platform decisions waiting for the Owner and not yet expired. */
+  pendingDecisions: number;
+  /** Platform decisions still PENDING after their expiry. */
+  expiredUndecided: number;
+  oldestPendingDays: number | null;
+}
+
+export interface ReadingValues {
+  readModuleCatalogue: ModuleRow[];
+  readCommercialPlans: PlanRow[];
+  readSecurityPosture: PostureReading;
+  readAgentRuntime: RuntimeReading;
+  readLoopRuns: LoopRunsReading;
+}
+
+/** Why a reading is missing: fixed codes, never an error's text. */
+export type ReadingGap = 'NOT_GENERATED' | 'UNREADABLE';
+
+export interface ToolReading<K extends OfficeReadTool = OfficeReadTool> {
+  tool: K;
+  /** What was read, named the same way every time. */
+  source: string;
+  available: boolean;
+  reason: ReadingGap | null;
+  value: ReadingValues[K] | null;
+  /** digestOf({ tool, source, available, value }): what a deliverable cites. */
+  digest: string;
+}
+
+export const TOOL_SOURCE: Record<OfficeReadTool, string> = Object.freeze({
+  readModuleCatalogue: 'platform/system-modules',
+  readCommercialPlans: 'database:CommercialPlan(active)',
+  readSecurityPosture: 'cyber-defense/generated/security-manifest.json',
+  readAgentRuntime: 'database:AIAgentJob+AIApprovalRequest(24h)',
+  readLoopRuns: `database:LoopRun+PlatformApprovalRequest(${LOOP_RUNS_WINDOW_DAYS}d)`,
+});
+
+const BAD_ENDS = new Set(['STOPPED', 'REFUSED', 'FAILED', 'BUDGET_EXHAUSTED']);
+
+/** A reading as the record keeps it: what was read, whether it could be, and its digest. */
+export function readingOf<K extends OfficeReadTool>(key: K, value: ReadingValues[K] | null, reason: ReadingGap | null = null): ToolReading<K> {
+  const available = value !== null;
+  const source = TOOL_SOURCE[key];
+  return { tool: key, source, available, reason: available ? null : (reason ?? 'UNREADABLE'), value, digest: digestOf({ tool: key, source, available, value }) };
+}
+
+async function modules(): Promise<ModuleRow[]> {
+  return SYSTEM_MODULES.map((m) => ({ key: m.key, label: m.label, group: m.group, readiness: m.readiness, backing: m.backing }));
+}
+
+async function plans(db: PrismaClient): Promise<PlanRow[]> {
+  return runAsSystem('office-tool-commercial-plans', async () => {
+    const rows = await db.commercialPlan.findMany({
+      where: { active: true }, orderBy: [{ audience: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }], take: 200,
+      select: { key: true, audience: true, name: true, features: true, priceMinor: true },
+    });
+    return rows.map((p) => ({ key: p.key, audience: String(p.audience), name: p.name, features: [...p.features], priced: (p.priceMinor ?? 0) > 0 }));
+  });
+}
+
+function posture(): PostureReading | ReadingGap {
+  const loaded = postureEvidence();
+  if (loaded.state !== 'READY') return 'NOT_GENERATED';
+  const p = loaded.value;
+  const count = (s: string) => p.controls.filter((c) => c.status === s).length;
+  const gaps = p.controls
+    .filter((c) => c.status !== 'PRESENT')
+    .sort((a, b) => (a.status === b.status ? (a.id < b.id ? -1 : 1) : a.status === 'ABSENT' ? -1 : 1))
+    .slice(0, POSTURE_GAPS_LIMIT)
+    .map((c) => ({ id: c.id, status: c.status as 'PARTIAL' | 'ABSENT' }));
+  return {
+    generatedAt: p.generatedAt,
+    controls: { total: p.controls.length, present: count('PRESENT'), partial: count('PARTIAL'), absent: count('ABSENT') },
+    gaps,
+    tenancy: { ...p.api.tenancy },
+    handlers: p.api.handlers, publicHandlers: p.api.publicHandlers,
+  };
+}
+
+async function runtime(): Promise<RuntimeReading | ReadingGap> {
+  const v = await runAsSystem('office-tool-agent-runtime', () => agentRuntimeView());
+  if (v.unavailable || !v.totals || !v.queue) return 'UNREADABLE';
+  const { queued, succeeded, failed, cancelled, inFlight, approvalsPending, failures } = v.totals;
+  return {
+    windowHours: v.windowHours, killSwitch: v.killSwitch.engaged,
+    queue: { state: v.queue.state, pending: v.queue.pending, running: v.queue.running, stalled: v.queue.stalled },
+    totals: { queued, succeeded, failed, cancelled, inFlight, approvalsPending },
+    failures: { ...failures },
+  };
+}
+
+async function loopRuns(db: PrismaClient): Promise<LoopRunsReading> {
+  return runAsSystem('office-tool-loop-runs', () => inContextTransaction(db, async (tx) => {
+    const [{ now }] = await tx.$queryRaw<Array<{ now: Date }>>`SELECT now() AS now`;
+    const since = new Date(now.getTime() - LOOP_RUNS_WINDOW_DAYS * 86_400_000);
+    const [states, pending, expired, oldest] = await Promise.all([
+      tx.loopRun.groupBy({ by: ['state'], where: { scope: 'PLATFORM', createdAt: { gte: since } }, _count: { _all: true } }),
+      tx.platformApprovalRequest.count({ where: { status: 'PENDING', expiresAt: { gt: now } } }),
+      tx.platformApprovalRequest.count({ where: { status: 'PENDING', expiresAt: { lte: now } } }),
+      tx.platformApprovalRequest.findFirst({ where: { status: 'PENDING', expiresAt: { gt: now } }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
+    ]);
+    const byState: Record<string, number> = {};
+    for (const s of states) byState[String(s.state)] = s._count._all;
+    const runs = Object.values(byState).reduce((n, c) => n + c, 0);
+    return {
+      windowDays: LOOP_RUNS_WINDOW_DAYS, runs, byState,
+      endedBadly: Object.entries(byState).filter(([s]) => BAD_ENDS.has(s)).reduce((n, [, c]) => n + c, 0),
+      pendingDecisions: pending, expiredUndecided: expired,
+      oldestPendingDays: oldest ? Math.floor((now.getTime() - oldest.createdAt.getTime()) / 86_400_000) : null,
+    };
+  }));
+}
+
+/**
+ * One read. Only the five office read tools, and only while the registry still declares each READ: a key that is
+ * not one of them is an error here, whatever authorised it. A reader that fails is recorded as unavailable.
+ */
+export async function readTool(db: PrismaClient, key: string): Promise<ToolReading> {
+  if (!isOfficeReadTool(key) || tool(key)?.effect !== 'READ') throw new Error(`"${key}" is not an office read tool`);
+  try {
+    switch (key) {
+      case 'readModuleCatalogue': return readingOf(key, await modules());
+      case 'readCommercialPlans': return readingOf(key, await plans(db));
+      case 'readSecurityPosture': { const p = posture(); return typeof p === 'string' ? readingOf(key, null, p) : readingOf(key, p); }
+      case 'readAgentRuntime': { const r = await runtime(); return typeof r === 'string' ? readingOf(key, null, r) : readingOf(key, r); }
+      case 'readLoopRuns': return readingOf(key, await loopRuns(db));
+      default: throw new Error(`No reader for "${String(key)}"`);
+    }
+  } catch {
+    return readingOf(key, null, 'UNREADABLE');
+  }
+}

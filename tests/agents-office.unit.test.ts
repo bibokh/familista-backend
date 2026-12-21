@@ -9,7 +9,7 @@ import { runOperation, type Objective, type PlatformFacts, type StepOutputs } fr
 import { assertOfficeLab, officeContextDigest } from '../src/platform/office/runner';
 import { runtimeAgentRegistry } from '../src/platform/agents/catalog';
 import { SYSTEM_MODULES } from '../src/platform/system-modules';
-import { authorizeTool, AutonomyLevel } from '../src/platform/intelligence/agents';
+import { authorizeTool, AutonomyLevel, tool } from '../src/platform/intelligence/agents';
 import { signToken } from '../src/security/jwt-tokens';
 
 process.env.NODE_ENV = 'test';
@@ -44,6 +44,8 @@ const FACTS: PlatformFacts = {
   modules: SYSTEM_MODULES.map((m) => ({ key: m.key, label: m.label, group: m.group, readiness: m.readiness, backing: m.backing })),
   plans: [{ key: 'club-pro', audience: 'CLUB', name: 'Club Pro', features: ['analytics dashboards'], priced: true }],
   plansReadable: true,
+  // Milestone 1's facts: no tool reading recorded (milestone 2's readings: tests/agents-office-tools.unit.test.ts).
+  posture: null, runtime: null, loopRuns: null, readings: [],
 };
 const OBJ: Objective = {
   title: 'Launch the club analytics subscription', description: 'A paid analytics tier for clubs on the platform analytics we run.',
@@ -77,11 +79,14 @@ describe('the organisation', () => {
     }
   });
 
-  it('staffs five Lab platform agents the registry validates: Owner-supervised, prepare-only, one draft tool', () => {
+  it('staffs five Lab platform agents the registry validates: Owner-supervised, prepare-only, one draft tool and only read tools besides', () => {
     const reg = officeAgentRegistry();
     expect(reg.list().map((a) => a.id).sort()).toEqual(OFFICE_AGENT_MANIFESTS.map((a) => a.id).sort());
     for (const a of reg.list()) {
-      expect(a).toMatchObject({ scope: 'PLATFORM', lifecycle: 'LAB', supervisor: 'PLATFORM_OWNER', autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport'] });
+      expect(a).toMatchObject({ scope: 'PLATFORM', lifecycle: 'LAB', supervisor: 'PLATFORM_OWNER', autonomyCeiling: AutonomyLevel.PREPARE });
+      expect(a.tools[0]).toBe('createReport');
+      // Milestone 2: anything else an office agent holds is a registered READ tool (tests/agents-office-tools.unit.test.ts).
+      expect(a.tools.slice(1).filter((t) => tool(t)?.effect !== 'READ')).toEqual([]);
       expect(a.data.writes).toEqual(['INTERNAL']);
     }
     // No office agent shares an id with a club agent: the registries stay apart.

@@ -321,7 +321,7 @@ describe('isolation', () => {
     // canonical form); they import nothing else of the agents module (pinned below with the Loop Registry's files).
     expect(users.sort()).toEqual(['src/platform/governance/platform-audit-chain.ts', 'src/platform/intelligence/agent-jobs.ts',
       'src/platform/loop-runs/run-store.ts', 'src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts',
-      'src/platform/neural-twin/compose.ts', 'src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/views.ts',
+      'src/platform/neural-twin/compose.ts', 'src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/tools.ts', 'src/platform/office/views.ts',
       'src/routes/agents-room.routes.ts']);
     // Office M1: the AI Agents Office builds a registry of its own five Lab manifests (never the catalog's), hashes its
     // runs with the trace's rule, and reads the catalog only to name the club agents a department relates to. It never
@@ -329,7 +329,9 @@ describe('isolation', () => {
     expect([...read('src/platform/office/organisation.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]).sort()).toEqual(['../agents/manifest', '../agents/registry']);
     expect([...read('src/platform/office/runner.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
     expect([...read('src/platform/office/views.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]).sort()).toEqual(['../agents/catalog', '../agents/trace-chain']);
-    for (const f of ['src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/views.ts']) {
+    // Office M2: its read-only tools digest each reading with the trace's rule, and nothing else of the agents module.
+    expect([...read('src/platform/office/tools.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
+    for (const f of ['src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/tools.ts', 'src/platform/office/views.ts']) {
       expect([f, /authorizeAgentJob|platformAgentRegistry/.test(read(f))]).toEqual([f, false]);
     }
     // The Loop Registry (FLEAO L2) validates a loop's steps against an Agent Registry its caller passes in. It never

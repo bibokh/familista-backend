@@ -86,12 +86,14 @@ const SOURCE = executionSource(readOrNull) as ExecutionSource;
  * Prepared again for FLEAO L1: the tool policy now holds the four platform actions no agent may ever take (merge,
  * deploy, authorize spend, change permissions), so the security context, and with it the record and the dossier, moved.
  * The execution itself (its id, routing, tasks and decisions) is unchanged.
+ * Prepared again for Office M2 (slice A): the registry now holds the office's five read-only tools, so the security
+ * context moved again, and with it the record and the dossier. The execution is unchanged again.
  */
 const FIRST_CANDIDATE = {
   executionId: 'exec-4a69be628387d47063515727',
-  publicationId: 'pub-2322297e023b2535056412c9',
-  recordDigest: '75fd674b3e9a9ff53da70bcf10893e24d9098c06083f17b8bc56d89f23a8aed6',
-  dossierDigest: 'cb28e96ca06c651d5c54c47df862f2bfdcc399ef628a326140a6eba3ca9c36a8',
+  publicationId: 'pub-4969f7033997445b6849de14',
+  recordDigest: '68257cc8cd12795354c1563bcf4ac7414e0526027d6dd22ec7b9d29ce4f2eea1',
+  dossierDigest: 'a1bf72d95faec879017dba2a5743ccbb59af1e66434f0130f4ceb6ce6428d48c',
 };
 
 afterEach(() => { if (killSwitchEngaged()) releaseKillSwitch(); });

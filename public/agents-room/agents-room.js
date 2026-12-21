@@ -1593,7 +1593,7 @@
   // The office is its own module, loaded only when its tab is opened, and drawn with this room's helpers
   // and catalogue. It reads and writes /system/agents/office itself; this reader stays GET-only.
 
-  var OFFICE_SRC = '/agents-room/office.js?v=20261220-office-1';
+  var OFFICE_SRC = '/agents-room/office.js?v=20261221-office-2';
   function officeKit() {
     return {
       T: T, tf: tf, TX: TX, esc: esc, num: num, code: code, chip: chip, panel: panel, kv: kv, emptyState: emptyState, short: short,

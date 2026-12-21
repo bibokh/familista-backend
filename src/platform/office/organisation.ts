@@ -7,9 +7,10 @@
 // Eighteen departments are declared. Five form the first working group and each
 // has one agent identity, registered here as a PLATFORM agent in the LAB
 // lifecycle: it answers to the Platform Owner, reads and writes INTERNAL data at
-// most (manifest.ts refuses more for a platform agent), holds one tool — a report
-// for a person to read — and can be run only in the Lab (authorizeTool refuses a
-// LAB identity anywhere else).
+// most (manifest.ts refuses more for a platform agent), holds a report for a
+// person to read and the read-only tools its work needs (tools.ts; milestone 2),
+// and can be run only in the Lab (authorizeTool refuses a LAB identity anywhere
+// else). No office agent holds a tool that writes.
 //
 // The registry was searched first. Its sixteen agents are all CLUB agents: each
 // serves one club's staff with that club's data. Where one does a similar job it
@@ -96,26 +97,33 @@ export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
     mandate: 'New methods, experiments and what could be patented.', relatedClubAgents: [], relatedModules: ['lab', 'experiments'] }),
 ]);
 
-const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>): AgentManifest => ({
+const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>, reads: string[] = []): AgentManifest => ({
   ...m,
-  version: '1.0.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
-  autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport'],
+  version: '1.1.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
+  autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport', ...reads],
   data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] },
   outputs: [], supervisor: 'PLATFORM_OWNER',
 });
 
-/** The five office agents of milestone 1. LAB: they run in the Lab only, and only as the office loop's steps. */
+/**
+ * The five office agents. LAB: they run in the Lab only, and only as the office loop's steps. Milestone 2 gave three of
+ * them read-only tools, each one the agent's own work needs; the Executive Director and Quality Assurance read nothing
+ * themselves: they work on what the others read, and Quality Assurance traces every citation back to its record.
+ */
 export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
   officeAgent({ id: 'platform.office-executive', title: 'Executive Director',
     purpose: 'Plans the Owner\'s objective into workstreams and risks, then consolidates the departments\' results into one report and one decision for the Owner.' }),
   officeAgent({ id: 'platform.office-project', title: 'Project Manager',
-    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, and finds the critical path.' }),
+    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, finds the critical path and reads the decisions already waiting.' },
+    ['readLoopRuns']),
   officeAgent({ id: 'platform.office-engineering', title: 'Software Engineering',
-    purpose: 'Matches the objective against the platform\'s module catalogue: what is live, what is partial and what would be new.' }),
+    purpose: 'Matches the objective against the platform\'s module catalogue and, for a review, reads the security posture and the agent runtime.' },
+    ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime']),
   officeAgent({ id: 'platform.office-quality', title: 'Quality Assurance',
     purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits.' }),
   officeAgent({ id: 'platform.office-business', title: 'Business Development',
-    purpose: 'Names the audiences an objective serves and the recorded plans it relates to, and says which commercial evidence does not exist yet.' }),
+    purpose: 'Names the audiences an objective serves and the recorded plans it relates to, and says which commercial evidence does not exist yet.' },
+    ['readCommercialPlans']),
 ]);
 
 let registry: AgentRegistry | null = null;
@@ -136,8 +144,10 @@ export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
     note: 'Read from this file and the Agent Registry in every environment.' },
   { key: 'objectives', label: 'Objectives: create, plan, organise, review and report', status: 'LAB_ONLY',
     note: 'Runs as the office loop in the Lab, recorded as a platform loop run with a hash-chained history.' },
+  { key: 'platform-reads', label: 'Read-only platform tools', status: 'LAB_ONLY',
+    note: 'Five tools read the module catalogue, the commercial plans, the security posture, the agent runtime and the loop runs. Each read is authorised, recorded and cited.' },
   { key: 'agent-work', label: 'Agent work', status: 'SIMULATED',
-    note: 'Deterministic rules over the platform\'s own catalogues. No language model is called, so no token is spent.' },
+    note: 'Deterministic rules over what the read-only tools return. No language model is called, so no token is spent.' },
   { key: 'decisions', label: 'Owner decisions', status: 'LAB_ONLY',
     note: 'A platform approval the Owner alone decides; nothing is carried out automatically after it.' },
   { key: 'emergency-stop', label: 'Emergency stop', status: 'IMPLEMENTED',

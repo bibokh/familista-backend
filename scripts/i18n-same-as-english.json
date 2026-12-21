@@ -18,6 +18,7 @@
     ],
     "agents-room/fr": [
       "%d min",
+      "%d modules",
       "AGENTS",
       "Activation",
       "Agent",

@@ -5,14 +5,20 @@
  *
  *   · the server under test runs in the Lab (FAMILISTA_ENV=LAB) for this section only, and the environment is put back
  *     when it ends; the office refuses to run anywhere else, which the last part proves;
- *   · the Owner sets an objective in the form; it is recorded as one platform loop run with eight hash-chained events,
- *     five completed agent tasks and one approval requested by the Executive Director, waiting for the Owner;
+ *   · the Owner sets an objective in the form; it is recorded as one platform loop run with eleven hash-chained events,
+ *     three of them readings taken by the agents' read-only tools, five completed agent tasks and one approval
+ *     requested by the Executive Director, waiting for the Owner;
  *   · the task board, a task's deliverable, the organisation (18 departments, 5 with a Lab agent) and the capability
  *     table are drawn from what the server recorded; at 1440 and 390 in English and at 1440 in German and Arabic:
  *     nothing overflows sideways, Arabic runs right to left, German and Arabic are translated, axe (WCAG 2.2 AA) finds
  *     nothing in the office, the Owner's words are printed as written, touch targets are 44 × 44, no CSP violation;
  *   · deciding goes through the platform's dialog, which moves nothing underneath; approving closes the run as
  *     SUCCEEDED; rejecting without a reason sends nothing, and with one closes the run as REJECTED, reason recorded;
+ *   · a release-readiness review (Office M2, slice A): the agents read the platform with five read-only tools, each
+ *     reading recorded as a chained event; the security posture they read equals the manifest on disk, the quality
+ *     review traces every cited figure to its recorded reading and fails if and only if the manifest has an absent
+ *     control or an unguarded id parameter; the readings are drawn in the task, at 1440 and 390 in English and at
+ *     1440 in German and Arabic, translated, right to left in Arabic, nothing sideways, axe clean;
  *   · a coach and a club administrator can neither read nor write the office (negative control);
  *   · outside the Lab the office shows its organisation and says that work runs in the Lab only; a new objective is
  *     refused with 409 and nothing is written (negative control).
@@ -120,9 +126,11 @@ module.exports = async function p40(H) {
         const run = await db.loopRun.findUnique({ where: { id: runId } });
         const events = await db.loopRunEvent.count({ where: { runId } });
         const approval = await db.platformApprovalRequest.findFirst({ where: { loopRunId: runId } });
-        check('P40 it is recorded as one platform run, eight chained events and one pending approval by the Executive Director',
-          !!run && run.state === 'WAITING_APPROVAL' && run.requesterId === 'u-owner' && events === 8 && !!approval && approval.status === 'PENDING' && approval.requesterId === 'platform.office-executive',
-          { state: run && run.state, events, approval: approval && { status: approval.status, requester: approval.requesterId } });
+        const toolReads = (await db.loopRunEvent.findMany({ where: { runId, type: 'tool.read' }, orderBy: { seq: 'asc' } })).map((e) => e.agentId + ':' + JSON.parse(e.detail).tool);
+        check('P40 it is recorded as one platform run, eleven chained events (three readings by read-only tools) and one pending approval by the Executive Director',
+          !!run && run.state === 'WAITING_APPROVAL' && run.requesterId === 'u-owner' && events === 11 && !!approval && approval.status === 'PENDING' && approval.requesterId === 'platform.office-executive'
+            && JSON.stringify(toolReads) === JSON.stringify(['platform.office-project:readLoopRuns', 'platform.office-engineering:readModuleCatalogue', 'platform.office-business:readCommercialPlans']),
+          { state: run && run.state, events, toolReads, approval: approval && { status: approval.status, requester: approval.requesterId } });
         const o = await office$(page);
         check('P40 the task board shows six tasks, the decision, and the Owner\'s words as written', o.steps === 6 && o.decide === 2 && o.title === TITLE && o.typed.includes('No paid services'), o);
         const chain = await page.evaluate(() => ((document.querySelector('#ar-office .ar-of-obj .ar-chip--ok') || {}).textContent || '').trim());
@@ -235,7 +243,7 @@ module.exports = async function p40(H) {
         const run = await db.loopRun.findUnique({ where: { id: runId } });
         const ap = await db.platformApprovalRequest.findFirst({ where: { loopRunId: runId } });
         const events = await db.loopRunEvent.count({ where: { runId } });
-        check('P40 approving closes the run as SUCCEEDED, decided by the Owner, with the decision chained', res.status() === 200 && run.state === 'SUCCEEDED' && ap.status === 'APPROVED' && ap.decidedBy === 'u-owner' && events === 9,
+        check('P40 approving closes the run as SUCCEEDED, decided by the Owner, with the decision chained', res.status() === 200 && run.state === 'SUCCEEDED' && ap.status === 'APPROVED' && ap.decidedBy === 'u-owner' && events === 12,
           { status: res.status(), state: run.state, approval: ap.status, decidedBy: ap.decidedBy, events });
         await shot(page, 'approved-1440-en');
 
@@ -269,6 +277,106 @@ module.exports = async function p40(H) {
           { status: rr.status(), state: run2.state, approval: ap2.status, reason: ap2.rejectedReason });
         check('P40 deciding: no page error', log.errors.filter((e) => /pageerror/.test(e)).length === 0, log.errors.slice(0, 3));
       } finally { await ctx.close(); }
+    }
+
+    // ── a release-readiness review: the agents read the platform with their read-only tools (Office M2, slice A) ────────
+    {
+      // The independent source: the manifest on disk, which the server reads through the cyber-defense posture source.
+      const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/cyber-defense/generated/security-manifest.json'), 'utf8'));
+      const st = (s) => manifest.controls.filter((c) => c.status === s).length;
+      const want = { total: manifest.controls.length, present: st('PRESENT'), partial: st('PARTIAL'), absent: st('ABSENT'), unguarded: manifest.apiSurface.tenancy.unguarded.length };
+      const RTITLE = 'Review readiness for the next release';
+      let rrId = null;
+      {
+        const { ctx, page, log } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+        try {
+          await page.click('[data-of-new]');
+          await page.waitForSelector('#ar-of-new #ar-of-kind', { timeout: 10000 });
+          await page.selectOption('#ar-of-kind', 'RELEASE_READINESS');
+          await page.fill('#ar-of-title', RTITLE);
+          await page.selectOption('#ar-of-priority', 'HIGH');
+          await page.fill('#ar-of-deadline', deadline);
+          await page.fill('#ar-of-criteria', 'No absent security control\nEvery id parameter guarded');
+          await page.fill('#ar-of-constraints', 'Read only');
+          const created = page.waitForResponse((r) => r.request().method() === 'POST' && /\/system\/agents\/office\/objectives$/.test(r.url()), { timeout: 30000 });
+          await page.click('#ar-of-new [type="submit"]');
+          const res = await created;
+          const body = ((await res.json().catch(() => null)) || {}).data || {};
+          rrId = body.runId;
+          check('P40 a release-readiness objective is set in the form and reaches the Owner\'s gate', res.status() === 201 && body.state === 'WAITING_APPROVAL', { status: res.status(), state: body.state, verdict: body.verdict });
+          await page.waitForSelector('[data-of-decide="APPROVED"]', { timeout: 30000 });
+          await settle(page);
+          const evs = await db.loopRunEvent.findMany({ where: { runId: rrId }, orderBy: { seq: 'asc' } });
+          const reads = evs.filter((e) => e.type === 'tool.read').map((e) => ({ seq: e.seq, agent: e.agentId, step: e.stepId, ...JSON.parse(e.detail) }));
+          check('P40 release readiness: thirteen chained events, five readings by the agents that hold the tools',
+            evs.length === 13 && JSON.stringify(reads.map((r) => r.step + ':' + r.tool + ':' + r.available)) === JSON.stringify(['organise:readLoopRuns:true', 'engineering:readModuleCatalogue:true', 'engineering:readSecurityPosture:true', 'engineering:readAgentRuntime:true', 'commercial:readCommercialPlans:true']),
+            { events: evs.length, reads: reads.map((r) => [r.seq, r.step, r.tool, r.available]) });
+          const posture = (reads.find((r) => r.tool === 'readSecurityPosture') || {}).value || {};
+          const got = { ...(posture.controls || {}), unguarded: posture.tenancy && posture.tenancy.unguarded };
+          check('P40 release readiness: the security posture the agent read equals the manifest on disk', JSON.stringify(got) === JSON.stringify(want), { got, want });
+          const view = await call('owner', 'GET', '/system/agents/office/objectives/' + rrId);
+          const review = ((view.body.data || {}).tasks || []).find((t) => t.id === 'review') || {};
+          const checks = (review.output || {}).checks || [];
+          const traced = checks.find((c) => c.code === 'EVERY_READING_TRACED') || {};
+          check('P40 release readiness: the quality review traces every cited figure to its recorded reading', traced.ok === true && traced.params && traced.params.cited === 5 && traced.params.recorded === 5, traced);
+          const shouldFail = want.absent > 0 || want.unguarded > 0;
+          check('P40 release readiness: the verdict follows the manifest (fail if and only if a control is absent or an id parameter unguarded)',
+            ((review.output || {}).verdict === 'FAIL') === shouldFail, { verdict: (review.output || {}).verdict, want });
+          const head = await page.evaluate(() => ((document.querySelector('#ar-office .ar-of-obj') || {}).textContent || ''));
+          check('P40 release readiness: the objective says what the office was asked to do', /Review release readiness/.test(head), { head: head.slice(0, 160) });
+          await page.click('[data-of-task="engineering"]');
+          await page.waitForSelector('#ar-of-task .ar-of-read', { timeout: 10000 });
+          const tiles = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-of-task .ar-of-read')).map((li) => li.textContent.replace(/\s+/g, ' ').trim()));
+          check('P40 release readiness: the engineering task shows its three readings, each with its figures, source, event and digest',
+            tiles.length === 3 && tiles.every((t) => /Available/.test(t) && /event \d+/.test(t)) && tiles.some((t) => t.includes(want.present + ' of ' + want.total + ' controls present')),
+            { tiles: tiles.map((t) => t.slice(0, 120)) });
+          await page.evaluate(() => { const t = document.querySelector('#ar-of-task .ar-of-reads'); if (t) t.scrollIntoView({ block: 'center' }); });
+          await shot(page, 'readings-1440-en');
+          await page.click('[data-of-task="review"]');
+          await page.waitForSelector('#ar-of-task .ar-of-check', { timeout: 10000 });
+          const shown = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-of-task .ar-of-check')).map((li) => li.textContent.replace(/\s+/g, ' ').trim()));
+          check('P40 release readiness: the review is drawn check by check, the tracing check among them', shown.length === checks.length && shown.some((t) => /Every figure traces to a recorded reading/.test(t)), { shown: shown.length, checks: checks.length });
+          await page.evaluate(() => { const t = document.querySelector('#ar-of-task'); if (t) t.scrollIntoView({ block: 'start' }); });
+          await shot(page, 'review-1440-en');
+          const ax = await runAxe(page, '#ar-office');
+          check('P40 release readiness 1440-en: axe (WCAG 2.2 AA) finds nothing in the office', ax.length === 0, ax);
+          const c = await csp(page);
+          check('P40 release readiness 1440-en: no CSP violation, no page error', c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
+        } finally { await ctx.close(); }
+      }
+      for (const [name, viewport, locale, mobile] of [
+        ['390-en', { width: 390, height: 844 }, 'en-GB', true],
+        ['1440-de', { width: 1440, height: 900 }, 'de-DE', false],
+        ['1440-ar', { width: 1440, height: 900 }, 'ar', false],
+      ]) {
+        const { ctx, page, log } = await openOffice(viewport, locale, mobile);
+        try {
+          await page.click('[data-of-run="' + rrId + '"]');
+          await page.waitForSelector('[data-of-task="engineering"]', { timeout: 30000 });
+          await settle(page);
+          await page.click('[data-of-task="engineering"]');
+          await page.waitForSelector('#ar-of-task .ar-of-read', { timeout: 10000 });
+          await settle(page);
+          const o = await office$(page);
+          const r = await page.evaluate(() => {
+            const list = document.querySelector('#ar-of-task .ar-of-reads');
+            return { tiles: list ? list.children.length : 0, heading: list && list.previousElementSibling ? list.previousElementSibling.textContent.trim() : '',
+              names: Array.from(document.querySelectorAll('#ar-of-task .ar-of-read-t')).map((e) => e.textContent.trim()) };
+          });
+          check(`P40 release readiness ${name}: three readings drawn, nothing overflows sideways`, r.tiles === 3 && o.sideways <= 0 && o.mains === 1, { tiles: r.tiles, sideways: o.sideways, vp: o.vp });
+          if (mobile) check(`P40 release readiness ${name}: every control is at least 44 × 44 on touch`, o.small === 0, { small: o.small });
+          if (locale === 'ar') check(`P40 release readiness ${name}: right to left`, o.dir === 'rtl', { dir: o.dir });
+          if (locale !== 'en-GB') {
+            check(`P40 release readiness ${name}: the readings are translated`, r.heading && r.heading !== 'Read with its tools' && !r.names.includes('Security posture') && !r.names.includes('Module catalogue'), r);
+          }
+          const ax = await runAxe(page, '#ar-office');
+          check(`P40 release readiness ${name}: axe (WCAG 2.2 AA) finds nothing in the office`, ax.length === 0, ax);
+          const c = await csp(page);
+          check(`P40 release readiness ${name}: no CSP violation, no page error`, c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
+          await page.evaluate(() => { const t = document.querySelector('#ar-of-task .ar-of-reads'); if (t) t.scrollIntoView({ block: 'center' }); });
+          await shot(page, 'readings-' + name);
+        } finally { await ctx.close(); }
+      }
     }
 
     // ── club users: no office, read or write (negative control) ──────────────────────────────────────────────────────

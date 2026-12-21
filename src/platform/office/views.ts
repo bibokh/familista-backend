@@ -23,7 +23,7 @@ import { inContextTransaction } from '../../security/rls-client';
 import { NotFoundError } from '../../utils/errors';
 import { SYSTEM_MODULES } from '../system-modules';
 import { OFFICE_CAPABILITIES, OFFICE_CONTRACT, OFFICE_DEPARTMENTS, officeAgentRegistry } from './organisation';
-import { OFFICE_LOOP_ID, officeLoop } from './loop';
+import { OBJECTIVE_KINDS, OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
 import { assertOfficeLab } from './runner';
 
 /** How many of the latest objectives the overview reads; its figures say they are over these. */
@@ -65,8 +65,9 @@ function loopView() {
     id: loop.id, version: loop.version, digest: loop.digest, objective: loop.objective, budgets: loop.budgets, gates: loop.gates,
     steps: loop.order.map((id) => {
       const s = loop.steps.find((x) => x.id === id);
+      const reads = OBJECTIVE_KINDS.flatMap((k) => readsFor(k, id as OfficeStepId)).filter((t, i, all) => all.indexOf(t) === i);
       return { id, agentId: s?.agent ?? null, department: departmentOf(s?.agent ?? null), tool: s?.tool ?? null,
-        operation: s?.operation ?? null, dependsOn: [...(s?.dependsOn ?? [])] };
+        operation: s?.operation ?? null, dependsOn: [...(s?.dependsOn ?? [])], reads };
     }),
   };
 }
@@ -81,7 +82,7 @@ async function stopView() {
 
 interface Summary {
   runId: string; key: string; state: string; createdAt: string; endedAt: string | null;
-  title: string | null; priority: string | null; deadline: string | null; verdict: string | null; recommendation: string | null;
+  kind: string; title: string | null; priority: string | null; deadline: string | null; verdict: string | null; recommendation: string | null;
   steps: number; ending: string | null; approval: { id: string; status: string; expiresAt: string; expired: boolean } | null;
 }
 
@@ -116,6 +117,7 @@ async function work(db: PrismaClient) {
       const o = started?.objective ?? {};
       return {
         runId: r.id, key: r.runKey, state: r.state, createdAt: r.createdAt.toISOString(), endedAt: r.endedAt?.toISOString() ?? null,
+        kind: typeof o.kind === 'string' ? o.kind : 'GENERAL',
         title: typeof o.title === 'string' ? o.title : null, priority: typeof o.priority === 'string' ? o.priority : null,
         deadline: typeof o.deadline === 'string' ? o.deadline : null,
         verdict: asked?.verdict ?? null, recommendation: asked?.recommendation ?? null,
@@ -179,12 +181,18 @@ export async function officeObjective(db: PrismaClient, runId: string) {
       const e = run.events.find((x) => x.taskId === id && (x.type === 'step.completed' || x.type === 'step.refused'));
       const d = parse(e?.detail ?? null) as { output?: unknown; ms?: number; inputs?: string[]; reason?: string } | null;
       const waiting = id === 'report' && run.pending?.stepId === 'report';
+      // What the agent read for this task, as recorded: each reading's tool, source, digest and figures.
+      const readings = run.events.filter((x) => x.taskId === id && x.type === 'tool.read').map((x) => {
+        const r = parse(x.detail) as { tool?: string; source?: string; available?: boolean; reason?: string | null; digest?: string; value?: unknown; ms?: number } | null;
+        return { seq: x.seq, at: at.get(x.seq) ?? null, tool: r?.tool ?? x.code ?? null, source: r?.source ?? null, available: r?.available === true,
+          reason: r?.reason ?? null, digest: r?.digest ?? null, value: r?.value ?? null, ms: typeof r?.ms === 'number' ? r.ms : null };
+      });
       return {
         id, agentId: step?.agent ?? null, department: departmentOf(step?.agent ?? null), operation: step?.operation ?? null,
         dependsOn: [...(step?.dependsOn ?? [])],
         status: !e ? 'NOT_RUN' : e.type === 'step.refused' ? (e.code ?? 'REFUSED') : waiting ? 'AWAITING_DECISION' : 'COMPLETED',
         output: d?.output ?? null, ms: typeof d?.ms === 'number' ? d.ms : null, reason: d?.reason ?? null,
-        seq: e?.seq ?? null, at: e ? at.get(e.seq) ?? null : null,
+        seq: e?.seq ?? null, at: e ? at.get(e.seq) ?? null : null, readings,
       };
     });
     return {
