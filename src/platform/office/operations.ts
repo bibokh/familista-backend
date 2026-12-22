@@ -15,6 +15,7 @@
 // office says so wherever it shows them (capability "agent-work", SIMULATED).
 
 import type { ObjectiveKind, OfficeStepId } from './loop';
+import type { CiReading, DeploymentReading, GitHubWorkReading } from './delivery';
 import type { LoopRunsReading, ModuleRow, OfficeReadTool, PlanRow, PostureReading, RuntimeReading, ToolReading } from './tools';
 
 export type Priority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
@@ -43,13 +44,17 @@ export interface PlatformFacts {
   posture: PostureReading | null;
   runtime: RuntimeReading | null;
   loopRuns: LoopRunsReading | null;
+  /** The delivery, as GitHub and production's public health answered (milestone 3). Untrusted text inside. */
+  github: GitHubWorkReading | null;
+  ci: CiReading | null;
+  deployment: DeploymentReading | null;
   /** Every reading recorded so far in this run, in order. */
   readings: Citation[];
 }
 
 /** The facts before any tool has read anything: only the date. */
 export function factsOn(today: string): PlatformFacts {
-  return { today, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, readings: [] };
+  return { today, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, readings: [] };
 }
 
 /** The facts with one more recorded reading: what it returned, and where it was recorded (its event's seq). */
@@ -61,6 +66,9 @@ export function withReading(f: PlatformFacts, r: ToolReading, seq: number): Plat
     case 'readSecurityPosture': next.posture = r.value as PostureReading | null; break;
     case 'readAgentRuntime': next.runtime = r.value as RuntimeReading | null; break;
     case 'readLoopRuns': next.loopRuns = r.value as LoopRunsReading | null; break;
+    case 'readGitHubWork': next.github = r.value as GitHubWorkReading | null; break;
+    case 'readCiResults': next.ci = r.value as CiReading | null; break;
+    case 'readDeployment': next.deployment = r.value as DeploymentReading | null; break;
     default: break;
   }
   return next;
@@ -96,7 +104,7 @@ export interface OrganiseResult {
   limitations: Coded[];
 }
 export type Milestone = 'build' | 'validate' | 'verify' | 'decide';
-export interface WorkItem { id: string; code: string; milestone: Milestone; criteria: number[]; module?: string; audience?: string; control?: string }
+export interface WorkItem { id: string; code: string; milestone: Milestone; criteria: number[]; module?: string; audience?: string; control?: string; check?: string }
 export interface EngineeringResult {
   keywords: string[];
   matches: Array<{ key: string; label: string; readiness: string; backing: string; score: number }>;
@@ -238,6 +246,17 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
     if (lr.expiredUndecided) findings.push({ code: 'DECISIONS_EXPIRED', count: lr.expiredUndecided });
     if (lr.endedBadly) findings.push({ code: 'RUNS_ENDED_BADLY', count: lr.endedBadly, days: lr.windowDays });
   }
+  // The open work on GitHub, for a release review: what is waiting, and which changes wait for the Owner's own review.
+  findings.push(...unread(f, 'readGitHubWork'));
+  const gh = f.github;
+  if (gh) {
+    findings.push({ code: 'OPEN_PULL_REQUESTS', count: gh.pulls.length, drafts: gh.pulls.filter((p) => p.draft).length, ...(gh.morePulls ? { more: true } : {}) });
+    findings.push({ code: 'OPEN_ISSUES', count: gh.issues.length, ...(gh.moreIssues ? { more: true } : {}) });
+    for (const p of gh.pulls) {
+      if (p.files?.state !== 'READ') continue;
+      for (const area of p.files.value.areas) if (findings.length < 24) findings.push({ code: 'PULL_REQUEST_NEEDS_OWNER_REVIEW', pr: p.number, area });
+    }
+  }
   const schedule: OrganiseResult['schedule'] = [
     { id: 'build', department: 'software-engineering', start, due: buildDue, dependsOn: [] },
     { id: 'validate', department: 'business-development', start, due: buildDue, dependsOn: [] },
@@ -247,8 +266,8 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
   return {
     findings, tasks, schedule, feasible, daysAvailable: days,
     criticalPath: [commercialWork && crit('engineering').length === 0 ? 'validate' : 'build', 'verify', 'decide'],
-    evidence: [{ code: 'BACK_SCHEDULED', from: o.deadline, days }, ...cite(f, 'readLoopRuns')],
-    limitations: [{ code: 'FIXED_PHASE_SHARES' }],
+    evidence: [{ code: 'BACK_SCHEDULED', from: o.deadline, days }, ...cite(f, 'readLoopRuns', 'readGitHubWork')],
+    limitations: [{ code: 'FIXED_PHASE_SHARES' }, ...(gh ? [{ code: 'GITHUB_FIRST_PAGE_ONLY', pulls: gh.pageSize.pulls, issues: gh.pageSize.issues }] : [])],
   };
 }
 
@@ -308,11 +327,46 @@ export function engineering(o: Objective, f: PlatformFacts, org: OrganiseResult)
     limitations.push({ code: 'RUNTIME_TOTALS_ONLY' });
   }
 
+  // Main's CI, as GitHub reports its check runs; for a failed job, its step and what its log shows.
+  findings.push(...unread(f, 'readCiResults', 'readDeployment'));
+  const ci = f.ci;
+  if (ci) {
+    findings.push({ code: 'MAIN_CI', passed: ci.summary.passed, total: ci.summary.total, failed: ci.summary.failed, pending: ci.summary.pending, commit: ci.commit.slice(0, 12) });
+    if (ci.summary.waiting) findings.push({ code: 'CHECKS_WAITING_APPROVAL', count: ci.summary.waiting });
+    ci.failures.forEach((x, i) => {
+      findings.push({ code: 'CI_FAILURE', check: x.check, step: x.step, failureClass: x.failureClass, basis: x.basis });
+      workItems.push({ id: `eng-ci-${i + 1}`, code: 'FIX_FAILING_CHECK', check: x.check, milestone: 'build', criteria });
+    });
+    if (ci.unexplained) findings.push({ code: 'CI_FAILURES_NOT_EXPLAINED', count: ci.unexplained });
+    limitations.push({ code: 'CI_MAIN_HEAD_ONLY' });
+    if (ci.failures.length) limitations.push({ code: 'LOG_EXCERPT_ONLY' });
+  }
+  // The deployment: the deploy workflow's last run on main, and production's public health.
+  const dp = f.deployment;
+  if (dp) {
+    const run = dp.lastRun.state === 'READ' ? dp.lastRun.value : null;
+    if (dp.lastRun.state !== 'READ') findings.push({ code: 'DEPLOY_RUN_UNREAD', reason: dp.lastRun.state });
+    else if (!run) findings.push({ code: 'NO_DEPLOY_RUN' });
+    else findings.push({ code: 'LAST_DEPLOY', status: run.status, conclusion: run.conclusion, commit: run.commit.slice(0, 12) });
+    if (dp.deployedIsMainHead === false) {
+      findings.push({ code: 'DEPLOY_BEHIND_MAIN' });
+      if (run?.status === 'completed') workItems.push({ id: 'eng-deploy-main', code: 'DEPLOY_MAIN_HEAD', milestone: 'build', criteria });
+    }
+    if (dp.health.state === 'READ') {
+      findings.push(dp.health.value.ok ? { code: 'PRODUCTION_HEALTH_OK', status: dp.health.value.status, ms: dp.health.value.ms } : { code: 'PRODUCTION_HEALTH_BAD', status: dp.health.value.status });
+      if (!dp.health.value.ok) workItems.push({ id: 'eng-health', code: 'RESTORE_PRODUCTION_HEALTH', milestone: 'build', criteria });
+    } else {
+      findings.push({ code: 'PRODUCTION_HEALTH_UNREAD', reason: dp.health.state });
+    }
+    findings.push(dp.runningCommit.state === 'READ' ? { code: 'RUNNING_COMMIT', commit: dp.runningCommit.value.slice(0, 12) } : { code: 'RUNNING_COMMIT_NOT_PUBLISHED' });
+    limitations.push({ code: 'DEPLOY_HOOK_ONLY' });
+  }
+
   workItems.push({ id: 'eng-verify', code: 'TESTS_I18N_ACCESSIBILITY', milestone: 'verify', criteria });
   return {
     keywords, matches, findings, workItems,
     evidence: [{ code: 'MODULE_CATALOGUE', modules: f.modules.length, matched: matches.length },
-      ...cite(f, 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime')],
+      ...cite(f, 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment')],
     limitations,
   };
 }
@@ -410,6 +464,15 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
     check('NO_PARTIAL_SECURITY_CONTROL', !!p && p.controls.partial === 0, 'WARNING', { partial: p?.controls.partial ?? null });
     check('TENANCY_GUARDED', !!p && p.tenancy.unguarded === 0, 'BLOCKING', { unguarded: p?.tenancy.unguarded ?? null });
     check('AGENT_JOBS_NOT_FAILING', failed === 0, 'WARNING', { failed });
+    // The delivery: main's CI passes, production answers healthy, and the last deploy was for main's head.
+    const ci = f.ci;
+    const dp = f.deployment;
+    // A check held for an approval (the restore drill's) is reported, not counted as a result either way.
+    check('MAIN_CI_PASSING', !!ci && ci.summary.failed === 0 && ci.summary.pending === 0 && ci.summary.passed > 0, 'BLOCKING',
+      { failed: ci?.summary.failed ?? null, pending: ci?.summary.pending ?? null });
+    check('PRODUCTION_HEALTHY', !!dp && dp.health.state === 'READ' && dp.health.value.ok, 'BLOCKING',
+      { status: dp && dp.health.state === 'READ' ? dp.health.value.status : null });
+    check('DEPLOYED_IS_MAIN_HEAD', dp?.deployedIsMainHead === true, 'WARNING');
   }
   if (kind === 'AGENT_HEALTH') {
     const lr = f.loopRuns;

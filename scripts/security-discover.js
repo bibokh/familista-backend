@@ -596,6 +596,29 @@ function agentRuntimeTotalsOnly() {
     && /router\.get\('\/runtime'/.test(routes) && !/router\.(post|put|patch|delete)\(/.test(routes);
 }
 
+/**
+ * The AI Office's only way out reads and nothing else (Office M3). Its source names its two hosts as
+ * literals, sends GET with no body, follows no redirect by itself, builds no Authorization header,
+ * reads no environment variable but its own off switch, refuses any URL outside its allowlist before
+ * the transport is called, and is imported only by the office's delivery reader and tools; the
+ * negative controls that prove it run in tests/agents-office-delivery.unit.test.ts.
+ */
+function officeEgressReadOnly() {
+  const src = stripComments(read('src/platform/office/egress.ts') || '');
+  if (!src) return false;
+  const env = [...new Set([...src.matchAll(/process\.env\.([A-Za-z_]+)/g)].map((m) => m[1]))];
+  const importers = srcFiles.filter((f) => /from '(\.\/|\.\.\/office\/|.*platform\/office\/)egress'/.test(stripComments(read(f) || '')))
+    .map((f) => f.replace(/^src\/platform\/office\//, '')).sort();
+  const tests = read('tests/agents-office-delivery.unit.test.ts') || '';
+  return /export const GITHUB_API_HOST = 'api\.github\.com';/.test(src) && /export const PRODUCTION_HOST = 'familista-backend\.onrender\.com';/.test(src)
+    && /transport\(url, \{ method: 'GET', headers: headersFor\(host\), redirect: 'manual', signal: ctl\.signal \}\)/.test(src)
+    && !/'(POST|PUT|PATCH|DELETE)'|\bbody:\s/.test(src) && !/authorization|cookie|bearer/i.test(src)
+    && env.length === 1 && env[0] === 'FAMILISTA_OFFICE_EGRESS'
+    && /if \(refusalOf\(url, opts\)\) return \{ gap: 'HOST_NOT_ALLOWED'/.test(src)
+    && JSON.stringify(importers) === JSON.stringify(['delivery.ts', 'tools.ts'])
+    && /never asks a refused URL/.test(tests) && /anywhere else is recorded, never fetched/.test(tests) && /GET with no body and no credential/.test(tests);
+}
+
 const controls = [
   control('csp-script-self',
     /scriptSrc:\s*\[\s*"'self'"\s*\]/.test(appSrc) ? 'PRESENT' : 'ABSENT', APP,
@@ -1723,6 +1746,8 @@ controls.push(
     'Vision and clip worker callbacks are verified by HMAC-SHA256 over method, path, timestamp and the raw body (5-minute window, 32+ character secret, closed without one); jobs sent to a worker are signed the same way; signed webhooks bypass the global body parsers.'),
   control('security-policy-published', securityPolicyPublished() ? 'PRESENT' : 'ABSENT', 'SECURITY.md',
     'A private vulnerability-reporting channel, response targets and safe-harbour testing rules are published.'),
+  control('office-egress-read-only', officeEgressReadOnly() ? 'PRESENT' : 'ABSENT', 'src/platform/office/egress.ts',
+    'The AI Office reads GitHub and production\'s health anonymously: GET only, no body, no credential, a fixed host and route allowlist checked before any request, one redirect followed only from a job log to GitHub\'s log stores, time, size and hourly limits, and nothing else in the platform calls it.'),
   control('agent-runtime-totals-only', agentRuntimeTotalsOnly() ? 'PRESENT' : 'ABSENT', 'src/platform/intelligence/agent-runtime.ts',
     'The agent runtime monitor (GET /system/agents/runtime, owner-only) reads totals and nothing else: the job table only by agent and status, a failed job only by its agent and error kind, never a club, person, input or output, never an error text sent on; it writes nothing.'),
 );

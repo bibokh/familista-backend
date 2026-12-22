@@ -88,12 +88,14 @@ const SOURCE = executionSource(readOrNull) as ExecutionSource;
  * The execution itself (its id, routing, tasks and decisions) is unchanged.
  * Prepared again for Office M2 (slice A): the registry now holds the office's five read-only tools, so the security
  * context moved again, and with it the record and the dossier. The execution is unchanged again.
+ * Prepared again for Office M3: the registry now holds three more read-only tools (GitHub work, CI results and the
+ * deployment), so the security context, the record and the dossier moved once more. The execution is unchanged.
  */
 const FIRST_CANDIDATE = {
   executionId: 'exec-4a69be628387d47063515727',
-  publicationId: 'pub-4969f7033997445b6849de14',
-  recordDigest: '68257cc8cd12795354c1563bcf4ac7414e0526027d6dd22ec7b9d29ce4f2eea1',
-  dossierDigest: 'a1bf72d95faec879017dba2a5743ccbb59af1e66434f0130f4ceb6ce6428d48c',
+  publicationId: 'pub-16c9431e5c400d566be9139a',
+  recordDigest: 'c6a6f41ec9bfb9368a9b5178fadd94077095cca609b1770c938cbb9b493bc8e0',
+  dossierDigest: 'df81a42aa91d4921e0e27078765d8b04df2451483f78672204859bc1f2975c2a',
 };
 
 afterEach(() => { if (killSwitchEngaged()) releaseKillSwitch(); });

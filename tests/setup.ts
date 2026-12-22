@@ -35,5 +35,10 @@ process.env.MFA_ENCRYPTION_KEY = process.env.MFA_ENCRYPTION_KEY ?? 'test-mfa-key
 // so the window is closed here rather than branching on NODE_ENV in the source.
 process.env.PLATFORM_AUTHORITY_TTL_MS = '0';
 
+// The AI Office's delivery tools read GitHub and production's public health. No test
+// reaches either: the office's way out (src/platform/office/egress.ts) is switched off
+// here, and a suite that needs answers installs recorded ones (tests/helpers/office-github.ts).
+process.env.FAMILISTA_OFFICE_EGRESS = 'off';
+
 // zod 4 with zod 3's messages, as the server loads it (src/config/zod.ts).
 import '../src/config/zod';

@@ -1,0 +1,365 @@
+// The office's delivery readings: GitHub's open work, main's CI and the deployment
+// ─────────────────────────────────────────────────────────────────────────────
+// Three readers behind three read-only tools (tools.ts), reached only through
+// egress.ts: anonymous GETs to a fixed list of places, within a request budget.
+//
+//   readGitHubWork   open pull requests (and the files each changes) and open issues
+//   readCiResults    the check runs on main's head; for a failed job, the step that
+//                    failed and what its log says, classified by fixed rules
+//   readDeployment   the deploy workflow's last run on main, production's public
+//                    health, and the commit production runs where it publishes one;
+//                    each part read on its own, so a GitHub limit hides no health
+//
+// What GitHub and production send is untrusted. Each reader keeps only the fields
+// it names, bounds every list and string, strips control and direction-override
+// characters, masks anything shaped like a secret or an e-mail address, and drops
+// people: no login, author, e-mail, avatar or body leaves this file. Nothing read
+// is followed as an instruction, here or anywhere after it. Where a source cannot
+// be read the reading says which and why, with a fixed code; nothing is estimated.
+
+import { scrubString } from '../../utils/log-redaction';
+import { EgressBudget, EgressGap, getJson, getLogLines, githubUrl, HEALTH_URL, OFFICE_REPOSITORY } from './egress';
+
+export const DELIVERY_LIMITS = Object.freeze({
+  pulls: 10, issues: 10, pullsWithFiles: 5, filesPerPull: 100, labels: 8, checks: 50, failuresExplained: 2,
+  title: 200, name: 120, path: 200, excerptLines: 24, excerptLineChars: 240, tests: 5, locations: 5,
+});
+
+/** A part of a reading that could not be read, and why. */
+export type PartGap = EgressGap;
+export type Part<T> = { state: 'READ'; value: T } | { state: PartGap };
+
+/** Paths whose change waits for the Owner: a migration (D2), the CI and deploy workflows, the agents' governance. */
+export type PathArea = 'MIGRATION' | 'WORKFLOW' | 'AGENT_GOVERNANCE';
+const AREAS: Array<[PathArea, RegExp]> = [
+  ['MIGRATION', /^prisma\/(migrations\/|schema\.prisma$)/],
+  ['WORKFLOW', /^\.github\//],
+  ['AGENT_GOVERNANCE', /^src\/platform\/(agents|loops)\//],
+];
+export const areasOf = (paths: string[]): PathArea[] => AREAS.filter(([, re]) => paths.some((p) => re.test(p))).map(([a]) => a);
+
+export interface ChangedFile { path: string; status: string; additions: number; deletions: number }
+export interface PullRow {
+  number: number; title: string; draft: boolean; baseRef: string; headSha: string; labels: string[]; updatedAt: string;
+  files: Part<{ items: ChangedFile[]; truncated: boolean; areas: PathArea[] }> | null;
+}
+export interface IssueRow { number: number; title: string; labels: string[]; updatedAt: string; comments: number }
+export interface GitHubWorkReading {
+  repository: string;
+  pulls: PullRow[];
+  issues: IssueRow[];
+  /** The page sizes read: at most this many pull requests and issues, the most recently updated. */
+  pageSize: { pulls: number; issues: number };
+  /** True when the list was cut at its limit: more open items may exist. */
+  morePulls: boolean;
+  moreIssues: boolean;
+  requests: number;
+}
+
+export type CheckConclusion = 'success' | 'failure' | 'neutral' | 'cancelled' | 'skipped' | 'timed_out' | 'action_required' | 'stale' | 'startup_failure' | null;
+/** A check's status as GitHub reports it; `waiting` is a job held at an environment's approval gate. */
+export type CheckStatus = 'completed' | 'in_progress' | 'queued' | 'waiting' | 'requested' | 'pending';
+export interface CheckRow { name: string; status: CheckStatus; conclusion: CheckConclusion; app: string }
+export type CiFailureClass =
+  | 'PINNED_DIGEST_MOVED' | 'TYPE_ERROR' | 'UNTRANSLATED_TEXT' | 'SECRET_FOUND' | 'TEST_TIMEOUT' | 'TEST_ASSERTION'
+  | 'DEPENDENCY_AUDIT' | 'BROWSER_PROOF' | 'DATABASE_TESTS' | 'BUILD' | 'UNCLASSIFIED';
+export interface LogScan { lines: number; bytes: number; truncated: boolean; excerpt: string[]; tests: string[]; locations: string[]; redactions: number; signals: CiFailureClass[] }
+export interface CiFailure {
+  check: string;
+  job: number | null;
+  step: string | null;
+  failureClass: CiFailureClass;
+  /** What the class rests on: the log, the failed step's name, or nothing that could be read. */
+  basis: 'LOG' | 'STEP' | 'NONE';
+  log: Part<LogScan> | null;
+}
+export interface CiReading {
+  branch: 'main';
+  commit: string;
+  checks: CheckRow[];
+  /** pending: queued or running. waiting: held for an approval (the restore drill's, say), which is not a result. */
+  summary: { total: number; passed: number; failed: number; pending: number; waiting: number; skipped: number };
+  failures: CiFailure[];
+  /** Failed checks not explained, beyond the limit. */
+  unexplained: number;
+  requests: number;
+}
+export interface DeployRun { status: string; conclusion: string | null; commit: string; event: string; startedAt: string | null; updatedAt: string }
+export interface DeploymentReading {
+  workflow: 'deploy.yml';
+  /** READ with null when the workflow has never run on main. */
+  lastRun: Part<DeployRun | null>;
+  mainCommit: Part<string>;
+  /** The last deploy run was for main's head: true or false when both are known, null otherwise. */
+  deployedIsMainHead: boolean | null;
+  health: Part<{ status: number; ok: boolean; env: string | null; uptimeSec: number | null; ms: number }>;
+  /** Production publishes no commit on its public health endpoint today; NOT_PUBLISHED says so. */
+  runningCommit: { state: 'READ'; value: string } | { state: 'NOT_PUBLISHED' };
+  requests: number;
+}
+
+// ── cleaning what comes back ─────────────────────────────────────────────────
+
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+const EXTRA_SECRETS: Array<[RegExp, string]> = [
+  [/\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, '[REDACTED_TOKEN]'],
+  [/\b(AKIA|ASIA)[A-Z0-9]{16}\b/g, '[REDACTED_KEY]'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[REDACTED_PRIVATE_KEY]'],
+  [/\bhttps?:\/\/[^\s/@:]+:[^\s/@]+@/gi, 'https://[REDACTED]@'],
+  [/\b(password|passwd|secret|token|api[_-]?key|client[_-]?secret)(\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1$2[REDACTED]'],
+  [/([?&](sig|signature|token|code)=)[^&\s]+/gi, '$1[REDACTED]'],
+];
+
+/** Mask secrets and e-mail addresses (the platform's own log redaction, and the shapes a CI log adds). */
+export function redactText(s: string): { text: string; redactions: number } {
+  let text = s;
+  let redactions = 0;
+  for (const [re, rep] of EXTRA_SECRETS) {
+    const found = text.match(re)?.length ?? 0;
+    if (found) { redactions += found; text = text.replace(re, rep); }
+  }
+  const scrubbed = scrubString(text);
+  if (scrubbed !== text) redactions += 1;
+  return { text: scrubbed, redactions };
+}
+
+/** Untrusted text as the office keeps it: one line, no control or direction characters, masked, bounded. */
+export function clean(v: unknown, max: number): string {
+  const s = typeof v === 'string' ? v : '';
+  const flat = s.replace(/[\r\n\t]+/g, ' ').replace(CONTROL, '').replace(/\s{2,}/g, ' ').trim();
+  const { text } = redactText(flat);
+  return [...text].length > max ? `${[...text].slice(0, max - 1).join('')}…` : text;
+}
+const int = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : 0);
+const sha = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f]{40}$/.test(v) ? v : null);
+const iso = (v: unknown): string | null => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? v : null);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const labelsOf = (v: unknown): string[] => arr(v).map((l) => clean(obj(l).name, 50)).filter(Boolean).slice(0, DELIVERY_LIMITS.labels);
+const FILE_STATUS = new Set(['added', 'removed', 'modified', 'renamed', 'copied', 'changed', 'unchanged']);
+const CONCLUSIONS = new Set(['success', 'failure', 'neutral', 'cancelled', 'skipped', 'timed_out', 'action_required', 'stale', 'startup_failure']);
+const FAILED = new Set(['failure', 'timed_out', 'startup_failure', 'cancelled', 'action_required']);
+const STATUSES = new Set<CheckStatus>(['completed', 'in_progress', 'queued', 'waiting', 'requested', 'pending']);
+
+/** A thrown reader is a fixed code: the caller records it, nothing is guessed. */
+export class SourceGap extends Error {
+  constructor(readonly gap: EgressGap) { super(gap); }
+}
+async function must(url: string, budget: EgressBudget): Promise<unknown> {
+  const got = await getJson(url, budget);
+  if (!got.ok) throw new SourceGap(got.gap);
+  return got.value;
+}
+/** One part of a reading. `shape` answers undefined for an answer that is not what GitHub documents. */
+async function part<T>(url: string, budget: EgressBudget, shape: (v: unknown) => T | undefined): Promise<Part<T>> {
+  const got = await getJson(url, budget);
+  if (!got.ok) return { state: got.gap };
+  const v = shape(got.value);
+  return v === undefined ? { state: 'MALFORMED' } : { state: 'READ', value: v };
+}
+
+// ── readGitHubWork ───────────────────────────────────────────────────────────
+
+export async function readGitHubWork(budget = new EgressBudget()): Promise<GitHubWorkReading> {
+  const L = DELIVERY_LIMITS;
+  const rawPulls = arr(await must(githubUrl('/pulls', { state: 'open', sort: 'updated', direction: 'desc', per_page: L.pulls }), budget));
+  const rawIssues = arr(await must(githubUrl('/issues', { state: 'open', sort: 'updated', direction: 'desc', per_page: L.issues * 2 }), budget));
+  const pulls: PullRow[] = rawPulls.slice(0, L.pulls).map((p) => {
+    const o = obj(p);
+    return {
+      number: int(o.number), title: clean(o.title, L.title), draft: o.draft === true,
+      baseRef: clean(obj(o.base).ref, 100), headSha: sha(obj(o.head).sha) ?? '', labels: labelsOf(o.labels),
+      updatedAt: iso(o.updated_at) ?? '', files: null,
+    };
+  }).filter((p) => p.number > 0);
+  for (const p of pulls.slice(0, L.pullsWithFiles)) {
+    p.files = await part(githubUrl(`/pulls/${p.number}/files`, { per_page: L.filesPerPull }), budget, (v) => {
+      if (!Array.isArray(v)) return undefined;
+      const items = v.slice(0, L.filesPerPull).map((f) => {
+        const o = obj(f);
+        const status = typeof o.status === 'string' && FILE_STATUS.has(o.status) ? o.status : 'changed';
+        return { path: clean(o.filename, L.path), status, additions: int(o.additions), deletions: int(o.deletions) };
+      }).filter((f) => f.path);
+      return { items, truncated: v.length >= L.filesPerPull, areas: areasOf(items.map((f) => f.path)) };
+    });
+  }
+  // The issues endpoint lists pull requests too; an issue here is one that is not.
+  const onlyIssues = rawIssues.filter((i) => !obj(i).pull_request);
+  const issues: IssueRow[] = onlyIssues.slice(0, L.issues).map((i) => {
+    const o = obj(i);
+    return { number: int(o.number), title: clean(o.title, L.title), labels: labelsOf(o.labels), updatedAt: iso(o.updated_at) ?? '', comments: int(o.comments) };
+  }).filter((i) => i.number > 0);
+  return {
+    repository: OFFICE_REPOSITORY, pulls, issues, pageSize: { pulls: L.pulls, issues: L.issues },
+    morePulls: rawPulls.length >= L.pulls, moreIssues: onlyIssues.length > L.issues || rawIssues.length >= L.issues * 2,
+    requests: budget.used,
+  };
+}
+
+// ── readCiResults ────────────────────────────────────────────────────────────
+
+/** What a failed step's name says about the failure, when its log cannot. Fixed, in this order. */
+const STEP_CLASSES: Array<[RegExp, CiFailureClass]> = [
+  [/gitleaks|secret/i, 'SECRET_FOUND'],
+  [/typecheck|\btsc\b/i, 'TYPE_ERROR'],
+  [/i18n|locali[sz]/i, 'UNTRANSLATED_TEXT'],
+  [/npm audit|\baudit\b/i, 'DEPENDENCY_AUDIT'],
+  [/browser|design proof|playwright|\baxe\b/i, 'BROWSER_PROOF'],
+  [/postgres/i, 'DATABASE_TESTS'],
+  [/\bbuild\b/i, 'BUILD'],
+  [/\btest/i, 'TEST_ASSERTION'],
+];
+export const classOfStep = (step: string | null): CiFailureClass | null => (step ? STEP_CLASSES.find(([re]) => re.test(step))?.[1] ?? null : null);
+
+/** What a log line shows, by fixed patterns. The most specific class a log shows wins. */
+const LOG_ORDER: CiFailureClass[] = ['PINNED_DIGEST_MOVED', 'TYPE_ERROR', 'UNTRANSLATED_TEXT', 'SECRET_FOUND', 'TEST_TIMEOUT', 'TEST_ASSERTION'];
+const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g;
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z\s?/;
+const MARKER = /##\[error\]|✕|\bExpected\b:|\bReceived\b:|●\s.+›|error TS\d{4}|Tests:\s+\d+ failed|leaks found|still read as English|Exceeded timeout/;
+
+/** Scan a log as it streams: bounded excerpt, failing tests, file locations and the classes it shows. */
+export function logScanner(): { line: (raw: string) => void; result: (bytes: number, truncated: boolean) => LogScan } {
+  const L = DELIVERY_LIMITS;
+  const excerpt: string[] = [];
+  const tests: string[] = [];
+  const locations: string[] = [];
+  const signals = new Set<CiFailureClass>();
+  let lines = 0;
+  let redactions = 0;
+  let expectedHashAt = -10;
+  const keep = (s: string) => {
+    if (excerpt.length >= L.excerptLines) return;
+    const r = redactText(s);
+    redactions += r.redactions;
+    const t = clean(r.text, L.excerptLineChars);
+    if (t) excerpt.push(t);
+  };
+  return {
+    line(raw: string) {
+      lines += 1;
+      const s = raw.replace(ANSI, '').replace(STAMP, '').replace(CONTROL, '').trimEnd();
+      if (/^\s*Expected:\s*"[0-9a-f]{64}"\s*$/.test(s)) expectedHashAt = lines;
+      if (/^\s*Received:\s*"[0-9a-f]{64}"\s*$/.test(s) && lines - expectedHashAt <= 3) signals.add('PINNED_DIGEST_MOVED');
+      if (/error TS\d{4}:/.test(s)) signals.add('TYPE_ERROR');
+      if (/still read as English|localization problem/i.test(s)) signals.add('UNTRANSLATED_TEXT');
+      if (/leaks found:\s*[1-9]/i.test(s)) signals.add('SECRET_FOUND');
+      if (/Exceeded timeout of \d+ ?ms/.test(s)) signals.add('TEST_TIMEOUT');
+      const t = /^\s*●\s+(.+›.+)$/.exec(s);
+      if (t) {
+        signals.add('TEST_ASSERTION');
+        const title = clean(t[1], 200);
+        if (tests.length < L.tests && !tests.includes(title)) tests.push(title);
+      }
+      for (const m of s.matchAll(/\(((?:tests|src|lab|tools|scripts)\/[A-Za-z0-9._\/-]{1,160}:\d{1,6}):\d{1,5}\)/g)) {
+        if (locations.length < L.locations && !locations.includes(m[1])) locations.push(m[1]);
+      }
+      if (MARKER.test(s)) keep(s.trim());
+    },
+    result(bytes: number, truncated: boolean): LogScan {
+      return { lines, bytes, truncated, excerpt, tests, locations, redactions, signals: LOG_ORDER.filter((c) => signals.has(c)) };
+    },
+  };
+}
+
+/** The class a failure gets: the most specific the log shows, else what the failed step's name says, else none. */
+export function classify(step: string | null, log: LogScan | null): Pick<CiFailure, 'failureClass' | 'basis'> {
+  if (log && log.signals.length) return { failureClass: log.signals[0], basis: 'LOG' };
+  const byStep = classOfStep(step);
+  return byStep ? { failureClass: byStep, basis: 'STEP' } : { failureClass: 'UNCLASSIFIED', basis: 'NONE' };
+}
+
+const jobOf = (detailsUrl: unknown, id: unknown): number | null => {
+  // An Actions check run's id is its job's id; its details URL names the same job.
+  const m = typeof detailsUrl === 'string' ? /\/actions\/runs\/\d+\/job\/(\d{1,16})$/.exec(detailsUrl) : null;
+  const n = m ? Number(m[1]) : Number(id);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+};
+
+export async function readCiResults(budget = new EgressBudget()): Promise<CiReading> {
+  const L = DELIVERY_LIMITS;
+  const commit = sha(obj(obj(await must(githubUrl('/branches/main'), budget)).commit).sha);
+  if (!commit) throw new SourceGap('MALFORMED');
+  const raw = arr(obj(await must(githubUrl(`/commits/${commit}/check-runs`, { per_page: L.checks, filter: 'latest' }), budget)).check_runs);
+  const rows = raw.slice(0, L.checks).map((c) => {
+    const o = obj(c);
+    const conclusion = typeof o.conclusion === 'string' && CONCLUSIONS.has(o.conclusion) ? (o.conclusion as CheckConclusion) : null;
+    return {
+      row: { name: clean(o.name, L.name), status: STATUSES.has(o.status as CheckStatus) ? (o.status as CheckStatus) : 'pending', conclusion, app: clean(obj(o.app).slug, 60) } as CheckRow,
+      job: obj(o.app).slug === 'github-actions' ? jobOf(o.details_url, o.id) : null,
+    };
+  }).sort((a, b) => (a.row.name < b.row.name ? -1 : a.row.name > b.row.name ? 1 : 0));
+  const checks = rows.map((r) => r.row);
+  const failedRows = rows.filter((r) => r.row.status === 'completed' && r.row.conclusion !== null && FAILED.has(r.row.conclusion));
+  const failures: CiFailure[] = [];
+  for (const f of failedRows.slice(0, L.failuresExplained)) {
+    let step: string | null = null;
+    let log: Part<LogScan> | null = null;
+    if (f.job) {
+      const job = await part(githubUrl(`/actions/jobs/${f.job}`), budget, (v) => {
+        const steps = arr(obj(v).steps);
+        if (!Array.isArray(obj(v).steps)) return undefined;
+        const failed = steps.map(obj).find((s) => s.conclusion === 'failure');
+        return failed ? clean(failed.name, L.name) : '';
+      });
+      if (job.state === 'READ') step = job.value || null;
+      const scan = logScanner();
+      const got = await getLogLines(githubUrl(`/actions/jobs/${f.job}/logs`), budget, scan.line);
+      log = got.ok ? { state: 'READ', value: scan.result(got.value.bytes, got.value.truncated) } : { state: got.gap };
+    }
+    failures.push({ check: f.row.name, job: f.job, step, ...classify(step, log && log.state === 'READ' ? log.value : null), log });
+  }
+  const count = (p: (c: CheckRow) => boolean) => checks.filter(p).length;
+  return {
+    branch: 'main', commit, checks,
+    summary: {
+      total: checks.length,
+      passed: count((c) => c.status === 'completed' && c.conclusion === 'success'),
+      failed: failedRows.length,
+      pending: count((c) => c.status !== 'completed' && c.status !== 'waiting'),
+      waiting: count((c) => c.status === 'waiting'),
+      skipped: count((c) => c.status === 'completed' && (c.conclusion === 'skipped' || c.conclusion === 'neutral')),
+    },
+    failures, unexplained: Math.max(0, failedRows.length - failures.length), requests: budget.used,
+  };
+}
+
+// ── readDeployment ───────────────────────────────────────────────────────────
+
+export async function readDeployment(budget = new EgressBudget()): Promise<DeploymentReading> {
+  const lastRun = await part<DeployRun | null>(githubUrl('/actions/workflows/deploy.yml/runs', { branch: 'main', per_page: 1 }), budget, (v) => {
+    if (!Array.isArray(obj(v).workflow_runs)) return undefined;
+    const runs = arr(obj(v).workflow_runs);
+    const r = runs.length ? obj(runs[0]) : null;
+    if (!r) return null;
+    const commit = sha(r.head_sha);
+    return commit ? {
+      status: clean(r.status, 30), conclusion: typeof r.conclusion === 'string' && CONCLUSIONS.has(r.conclusion) ? r.conclusion : null,
+      commit, event: clean(r.event, 30), startedAt: iso(r.run_started_at), updatedAt: iso(r.updated_at) ?? '',
+    } : null;
+  });
+  const mainCommit = await part(githubUrl('/branches/main'), budget, (v) => sha(obj(obj(v).commit).sha) ?? undefined);
+  const started = Date.now();
+  const got = await getJson(HEALTH_URL, budget);
+  const ms = Date.now() - started;
+  let health: DeploymentReading['health'];
+  let runningCommit: DeploymentReading['runningCommit'] = { state: 'NOT_PUBLISHED' };
+  if (!got.ok) health = { state: got.gap };
+  else {
+    const b = obj(got.value);
+    health = { state: 'READ', value: {
+      status: got.status, ok: b.status === 'ok', env: typeof b.env === 'string' ? clean(b.env, 20) : null,
+      uptimeSec: typeof b.uptimeSec === 'number' && Number.isFinite(b.uptimeSec) && b.uptimeSec >= 0 ? Math.floor(b.uptimeSec) : null,
+      ms: got.cached ? 0 : ms,
+    } };
+    const c = typeof b.commit === 'string' && /^[0-9a-f]{7,40}$/.test(b.commit) ? b.commit : null;
+    if (c) runningCommit = { state: 'READ', value: c };
+  }
+  // Nothing at all could be read: the reading is unavailable, with the first reason.
+  if (lastRun.state !== 'READ' && mainCommit.state !== 'READ' && health.state !== 'READ') throw new SourceGap(lastRun.state);
+  const run = lastRun.state === 'READ' ? lastRun.value : null;
+  return {
+    workflow: 'deploy.yml', lastRun, mainCommit,
+    deployedIsMainHead: run && mainCommit.state === 'READ' ? run.commit === mainCommit.value : null,
+    health, runningCommit, requests: budget.used,
+  };
+}

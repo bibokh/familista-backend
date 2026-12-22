@@ -20,6 +20,14 @@
  * review judged on them (an agent job that really failed fails the review); and every
  * refusal: a tool the agent does not hold, a write tool, outside the Lab, under a HALT.
  *
+ * Milestone 3: the delivery tools read GitHub and production's health through a real HTTP
+ * server on 127.0.0.1 that answers with what GitHub and production really answered
+ * (tests/helpers/office-github.cjs): open pull requests and issues, main's CI (passing, and
+ * Office M2's real failure, classified from its real log), the last deploy and production's
+ * health. A rate-limited GitHub makes the review FAIL rather than estimate; a HALT, an agent
+ * without the tool and a process outside the Lab each make no request at all; and no request
+ * carries a credential or leaves the allowlist.
+ *
  * Skips without PRODUCT_DESIGN_DB_DATABASE_URL, fails without it when PRODUCT_DESIGN_DB_REQUIRED=1 (CI).
  */
 import { randomBytes } from 'crypto';
@@ -64,6 +72,13 @@ suite('AI Agents Office on real PostgreSQL', () => {
   let ctx: typeof import('../src/security/db-context');
   let rls: typeof import('../src/security/rls-client');
   let chain: typeof import('../src/platform/agents/trace-chain');
+  let egress: typeof import('../src/platform/office/egress');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const rec = require('./helpers/office-github.cjs');
+  let github: { transport: unknown; requests: Array<{ url: string; method: string; headers: Record<string, string>; hasBody: boolean }>; close: () => Promise<void> };
+  let scenario: Record<string, unknown> = { main: 'passing' };
+  /** Answer as GitHub did in another situation: the cache and the hourly count start again, as in a new hour. */
+  const answerAs = (s: Record<string, unknown>) => { scenario = s; egress.resetOfficeEgress(); github.requests.length = 0; };
   const env = { ...process.env };
 
   // Rows read back for the assertions: Prisma's client is required untyped here (after the scratch database exists).
@@ -86,6 +101,9 @@ suite('AI Agents Office on real PostgreSQL', () => {
     stop = require('../src/platform/intelligence/emergency-stop');
     runner = require('../src/platform/office/runner');
     views = require('../src/platform/office/views');
+    egress = require('../src/platform/office/egress');
+    github = await rec.startServer((url: string) => rec.router(scenario)(url));
+    egress.useOfficeTransport(github.transport as never);
     await sys(async (tx) => {
       await tx.club.create({ data: { id: CLUB, name: `Office ${tag}`, city: 'Berlin', country: 'Germany' } });
       await tx.user.create({ data: { id: U.owner, clubId: CLUB, email: `${U.owner}@test.invalid`, passwordHash: 'x', firstName: 'Office', lastName: 'Owner', role: 'HEAD_COACH' } });
@@ -99,6 +117,8 @@ suite('AI Agents Office on real PostgreSQL', () => {
 
   afterAll(async () => {
     try { stop?.stopEmergencyStopSync(); } catch { /* not started */ }
+    egress?.useOfficeTransport(null);
+    await github?.close();
     process.env = env;
     await db?.$disconnect();
     try { await (require('../src/config/database').prisma as PrismaClient).$disconnect(); } catch { /* not loaded */ }
@@ -227,6 +247,7 @@ suite('AI Agents Office on real PostgreSQL', () => {
   const checkOf = (d: any, code: string) => (d.tasks.find((t: any) => t.id === 'review').output.checks as any[]).find((c) => c.code === code);
 
   it('a release readiness review reads the platform through its tools: each reading recorded, equal to the records, cited and traced', async () => {
+    answerAs({ main: 'passing' });
     const [{ now }] = await db.$queryRaw<Array<{ now: Date }>>`SELECT now() AS now`;
     const pendingBefore = await sys((tx) => tx.platformApprovalRequest.count({ where: { status: 'PENDING', expiresAt: { gt: now } } }));
     const runsBefore = await sys((tx) => tx.loopRun.count({ where: { scope: 'PLATFORM' } }));
@@ -236,9 +257,12 @@ suite('AI Agents Office on real PostgreSQL', () => {
     const reads = await toolReads(r.runId);
     expect(reads.map((x) => `${x.step}:${x.agent}:${x.tool}:${x.available}`)).toEqual([
       'organise:platform.office-project:readLoopRuns:true',
+      'organise:platform.office-project:readGitHubWork:true',
       'engineering:platform.office-engineering:readModuleCatalogue:true',
       'engineering:platform.office-engineering:readSecurityPosture:true',
       'engineering:platform.office-engineering:readAgentRuntime:true',
+      'engineering:platform.office-engineering:readCiResults:true',
+      'engineering:platform.office-engineering:readDeployment:true',
       'commercial:platform.office-business:readCommercialPlans:true',
     ]);
     const by = (t: string) => reads.find((x) => x.tool === t);
@@ -259,8 +283,24 @@ suite('AI Agents Office on real PostgreSQL', () => {
     expect(eng.readings.map((x: any) => [x.seq, x.tool, x.digest])).toEqual(reads.filter((x) => x.step === 'engineering').map((x) => [x.seq, x.tool, x.digest]));
     expect(eng.output.evidence.filter((e: any) => e.code === 'TOOL_READING').map((e: any) => [e.seq, e.digest]))
       .toEqual(reads.filter((x) => x.step === 'engineering').map((x) => [x.seq, x.digest]));
-    expect(checkOf(d, 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 5, recorded: 5 } });
+    expect(checkOf(d, 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 8, recorded: 8 } });
     expect(checkOf(d, 'READINGS_AVAILABLE')).toMatchObject({ ok: true });
+    // The delivery, as GitHub and production answered: main's CI passed, the last deploy was main's head, production is healthy.
+    expect(by('readGitHubWork').source).toMatch(/^github:bibokh\/familista-backend/);
+    expect(by('readGitHubWork').value.pulls.map((p: any) => p.number)).toEqual([220, 218, 189]);
+    expect(by('readCiResults').value).toMatchObject({ commit: rec.PASSING, summary: { failed: 0, pending: 0, waiting: 1 } });
+    expect(by('readDeployment').value).toMatchObject({ deployedIsMainHead: true, health: { state: 'READ', value: { ok: true } }, runningCommit: { state: 'NOT_PUBLISHED' } });
+    expect(checkOf(d, 'MAIN_CI_PASSING')).toMatchObject({ ok: true, severity: 'BLOCKING' });
+    expect(checkOf(d, 'PRODUCTION_HEALTHY')).toMatchObject({ ok: true, severity: 'BLOCKING' });
+    expect(checkOf(d, 'DEPLOYED_IS_MAIN_HEAD')).toMatchObject({ ok: true, severity: 'WARNING' });
+    const org = d.tasks.find((t: any) => t.id === 'organise');
+    expect(org.output.findings).toEqual(expect.arrayContaining([{ code: 'PULL_REQUEST_NEEDS_OWNER_REVIEW', pr: 189, area: 'WORKFLOW' }]));
+    // Every request: GET, no body, no credential, to an allowed place, over real HTTP.
+    expect(github.requests.length).toBeGreaterThan(0);
+    for (const q of github.requests) {
+      expect([q.url, q.method, q.hasBody, Object.keys(q.headers).some((h) => /authorization|cookie/i.test(h))]).toEqual([q.url, 'GET', false, false]);
+      expect(egress.refusalOf(q.url)).toBeNull();
+    }
     // The verdict is the platform's own: an absent control or an unguarded id fails the review.
     const unguarded = loaded.value.api.tenancy.unguarded;
     expect(checkOf(d, 'NO_ABSENT_SECURITY_CONTROL')).toMatchObject({ ok: absent === 0, severity: 'BLOCKING', params: { absent } });
@@ -268,7 +308,80 @@ suite('AI Agents Office on real PostgreSQL', () => {
     expect(r.verdict === 'FAIL').toBe(absent > 0 || unguarded > 0);
     expect(d.chain).toMatchObject({ ok: true });
     expect(d.usage).toMatchObject({ tokens: 0, eur: 0 });
-    evidence.releaseReadiness = { verdict: r.verdict, absent, unguarded, readings: reads.length, readMs: reads.map((x) => x.ms) };
+    evidence.releaseReadiness = { verdict: r.verdict, absent, unguarded, readings: reads.length, readMs: reads.map((x) => x.ms), requests: github.requests.length };
+  });
+
+  // ── milestone 3: GitHub, CI and the deployment ────────────────────────────
+
+  it('a failed main CI fails the release review: the failure classified from its real log, the fix proposed, nothing done', async () => {
+    answerAs({ main: 'failing' });
+    const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Release readiness, CI failing', kind: 'RELEASE_READINESS' });
+    expect(r.state).toBe('WAITING_APPROVAL');
+    expect(r.verdict).toBe('FAIL');
+    const d: any = await views.officeObjective(db, r.runId);
+    expect(checkOf(d, 'MAIN_CI_PASSING')).toMatchObject({ ok: false, severity: 'BLOCKING', params: { failed: 1, pending: 0 } });
+    expect(checkOf(d, 'DEPLOYED_IS_MAIN_HEAD')).toMatchObject({ ok: false, severity: 'WARNING' });
+    expect(checkOf(d, 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 8, recorded: 8 } });
+    const eng = d.tasks.find((t: any) => t.id === 'engineering');
+    expect(eng.output.findings).toEqual(expect.arrayContaining([
+      { code: 'CI_FAILURE', check: 'validate (tsc + prisma + boot probe + contracts + tests)', step: 'FLEAO L2 loop runs and governance chain (real PostgreSQL, several processes)', failureClass: 'PINNED_DIGEST_MOVED', basis: 'LOG' },
+      { code: 'DEPLOY_BEHIND_MAIN' },
+    ]));
+    expect(eng.output.workItems.map((w: any) => [w.code, w.check ?? null])).toEqual(expect.arrayContaining([
+      ['FIX_FAILING_CHECK', 'validate (tsc + prisma + boot probe + contracts + tests)'], ['DEPLOY_MAIN_HEAD', null],
+    ]));
+    const ci = (await toolReads(r.runId)).find((x) => x.tool === 'readCiResults');
+    expect(ci.value.failures[0].log.value).toMatchObject({ locations: ['tests/fleao-l2-db.integration.test.ts:726', 'tests/fleao-l2-db.integration.test.ts:771'], redactions: 0 });
+    // GitHub's log store, reached by the one redirect GitHub answered with; nothing else.
+    expect([...new Set(github.requests.map((q) => new URL(q.url).hostname))].sort()).toEqual(['api.github.com', 'familista-backend.onrender.com', rec.LOG_HOST]);
+    // The report proposes; the Owner decides; nothing was carried out.
+    expect(d.tasks.find((t: any) => t.id === 'report').output.limitations).toEqual([{ code: 'NOTHING_EXECUTED' }]);
+    evidence.ciFailing = { verdict: r.verdict, failureClass: ci.value.failures[0].failureClass, requests: github.requests.length };
+  });
+
+  it('a GitHub that refuses (rate limited) leaves its readings unavailable and the review FAIL: nothing is estimated, nothing retried', async () => {
+    answerAs({ rateLimited: true });
+    const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Release readiness, rate limited', kind: 'RELEASE_READINESS' });
+    expect(r.verdict).toBe('FAIL');
+    const reads = await toolReads(r.runId);
+    expect(reads.filter((x) => !x.available).map((x) => [x.tool, x.reason, x.value])).toEqual([
+      ['readGitHubWork', 'RATE_LIMITED', null], ['readCiResults', 'RATE_LIMITED', null],
+    ]);
+    const d: any = await views.officeObjective(db, r.runId);
+    expect(checkOf(d, 'READINGS_AVAILABLE')).toMatchObject({ ok: false, severity: 'BLOCKING', params: { tools: ['readGitHubWork', 'readCiResults'] } });
+    expect(checkOf(d, 'MAIN_CI_PASSING')).toMatchObject({ ok: false, params: { failed: null, pending: null } });
+    expect(checkOf(d, 'DEPLOYED_IS_MAIN_HEAD')).toMatchObject({ ok: false });
+    // Production's health is another source, and is still read; the deploy run is recorded as not read, with why.
+    expect(checkOf(d, 'PRODUCTION_HEALTHY')).toMatchObject({ ok: true, params: { status: 200 } });
+    const eng = d.tasks.find((t: any) => t.id === 'engineering');
+    expect(eng.output.findings).toEqual(expect.arrayContaining([{ code: 'DEPLOY_RUN_UNREAD', reason: 'RATE_LIMITED' }]));
+    // GitHub said its limit was reached once, and was not asked again: no retry.
+    expect(github.requests.filter((q) => new URL(q.url).hostname === 'api.github.com')).toHaveLength(1);
+  });
+
+  it('no request leaves the platform under a HALT, for an agent without the tool, or outside the Lab', async () => {
+    answerAs({ main: 'passing' });
+    const engineering = runner.identityOf('platform.office-engineering');
+    const project = runner.identityOf('platform.office-project');
+    const business = runner.identityOf('platform.office-business');
+    expect(await runner.readAsAgent(db, business, 'readCiResults')).toEqual({ refused: { code: 'REFUSED', reason: expect.stringMatching(/does not hold "readCiResults"/) } });
+    expect(await runner.readAsAgent(db, project, 'readDeployment')).toEqual({ refused: { code: 'REFUSED', reason: expect.stringMatching(/does not hold "readDeployment"/) } });
+    process.env.FAMILISTA_ENV = 'PRODUCTION';
+    try {
+      expect(await runner.readAsAgent(db, engineering, 'readCiResults')).toEqual({ refused: { code: 'REFUSED', reason: expect.stringMatching(/belongs to LAB; this is PRODUCTION/) } });
+      expect(await runner.readAsAgent(db, project, 'readGitHubWork')).toMatchObject({ refused: { code: 'REFUSED' } });
+    } finally { process.env.FAMILISTA_ENV = 'LAB'; }
+    const scope = 'loop:platform.office-objective';
+    await stop.changeStop({ userId: U.owner }, { action: 'ENGAGE', scope, strength: 'HALT', reason: 'office delivery test' });
+    try {
+      expect(await runner.readAsAgent(db, engineering, 'readDeployment')).toEqual({ refused: { code: 'STOPPED', reason: expect.stringMatching(/halted/) } });
+    } finally {
+      await stop.changeStop({ userId: U.owner }, { action: 'RELEASE', scope, reason: 'office delivery test done' });
+    }
+    expect(github.requests).toEqual([]);
+    // The positive control: the same agent, its own tool, in the Lab, nothing stopped, reads over HTTP.
+    expect(await runner.readAsAgent(db, engineering, 'readDeployment')).toMatchObject({ reading: { tool: 'readDeployment', available: true } });
+    expect(github.requests.length).toBeGreaterThan(0);
   });
 
   it('an agent health review passes on a quiet runtime and fails once an agent job has really failed', async () => {

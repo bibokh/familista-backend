@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-21T19:08:44.387Z",
+  "generatedAt": "2026-12-22T09:39:34.978Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -727,6 +727,7 @@
     ],
     "outboundCallSites": [
       "src/platform/email/providers/sendgrid.ts",
+      "src/platform/office/egress.ts",
       "src/routes/live-video.routes.ts",
       "src/security/outbound-url-guard.ts",
       "src/services/vision-clip.adapter.ts",
@@ -2320,7 +2321,7 @@
       "srcDomains": 80,
       "prismaSections": 67,
       "packages": 29,
-      "outboundCallSites": 6,
+      "outboundCallSites": 7,
       "realtimeEndpoints": 7,
       "leasedWorkers": 10,
       "workerFiles": 11,
@@ -2846,6 +2847,12 @@
       "note": "A private vulnerability-reporting channel, response targets and safe-harbour testing rules are published."
     },
     {
+      "id": "office-egress-read-only",
+      "status": "PRESENT",
+      "evidence": "src/platform/office/egress.ts",
+      "note": "The AI Office reads GitHub and production's health anonymously: GET only, no body, no credential, a fixed host and route allowlist checked before any request, one redirect followed only from a job log to GitHub's log stores, time, size and hourly limits, and nothing else in the platform calls it."
+    },
+    {
       "id": "agent-runtime-totals-only",
       "status": "PRESENT",
       "evidence": "src/platform/intelligence/agent-runtime.ts",
@@ -2855,7 +2862,7 @@
       "id": "architecture-fully-mapped",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/coverage-map.json",
-      "note": "396 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
+      "note": "397 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
     {
       "id": "coverage-ratchet",
@@ -3543,7 +3550,7 @@
     ]
   },
   "counts": {
-    "controlsPresent": 79,
+    "controlsPresent": 80,
     "controlsPartial": 1,
     "controlsAbsent": 1,
     "cryptoUses": 10

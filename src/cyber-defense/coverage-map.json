@@ -172,7 +172,8 @@
       "coverage": "C",
       "controls": [
         "ai-action-approval-gate",
-        "ai-actions-gated"
+        "ai-actions-gated",
+        "office-egress-read-only"
       ]
     },
     "12": {
@@ -1686,6 +1687,9 @@
     "outboundCallSites": {
       "src/platform/email/providers/sendgrid.ts": [
         26
+      ],
+      "src/platform/office/egress.ts": [
+        11
       ],
       "src/security/outbound-url-guard.ts": [
         27

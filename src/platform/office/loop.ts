@@ -33,7 +33,12 @@ export type ObjectiveKind = typeof OBJECTIVE_KINDS[number];
 /** The read-only tools each step calls before its report, by the objective's kind: what that kind needs, no more. */
 export const OFFICE_READS: Readonly<Record<ObjectiveKind, Readonly<Partial<Record<OfficeStepId, readonly OfficeReadTool[]>>>>> = Object.freeze({
   GENERAL: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue'], commercial: ['readCommercialPlans'] },
-  RELEASE_READINESS: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime'], commercial: ['readCommercialPlans'] },
+  // A release review also reads the delivery: the open work on GitHub, main's CI, the last deploy and production's health.
+  RELEASE_READINESS: {
+    organise: ['readLoopRuns', 'readGitHubWork'],
+    engineering: ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment'],
+    commercial: ['readCommercialPlans'],
+  },
   AGENT_HEALTH: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue', 'readAgentRuntime'], commercial: ['readCommercialPlans'] },
 });
 
@@ -42,7 +47,7 @@ export const readsFor = (kind: ObjectiveKind, step: OfficeStepId): readonly Offi
 export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   contract: LOOP_CONTRACT,
   id: OFFICE_LOOP_ID,
-  version: '1.1.0',
+  version: '1.2.0',
   title: 'Owner objective',
   purpose: 'The Owner sets an objective; the office plans it, organises it, assesses it in engineering and commercial terms, reviews it and asks the Owner for one decision.',
   scope: 'PLATFORM',
@@ -50,10 +55,10 @@ export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   objective: { metric: 'office.owner_decision', target: '== true', evaluator: 'HUMAN' },
   steps: [
     { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@1', dependsOn: [] },
-    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@2', dependsOn: ['plan'] },
-    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@2', dependsOn: ['organise'] },
+    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@3', dependsOn: ['plan'] },
+    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@3', dependsOn: ['organise'] },
     { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@2', dependsOn: ['organise'] },
-    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@2', dependsOn: ['engineering', 'commercial'] },
+    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@3', dependsOn: ['engineering', 'commercial'] },
     { id: 'report', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.consolidate@1', dependsOn: ['review'] },
   ],
   budgets: { maxIterations: 1, maxRetriesPerStep: 0, maxTokens: 1, maxEur: 0, maxWallClockMs: 60_000 },
