@@ -1,6 +1,6 @@
 // The office's tools: what its agents read of the platform, and nothing else
 // ─────────────────────────────────────────────────────────────────────────────
-// Five read-only tools from the one tool registry (intelligence/agents.ts), each
+// Eight read-only tools from the one tool registry (intelligence/agents.ts), each
 // held by the office agent whose work needs it (organisation.ts) and called only
 // through the runner, after the emergency stop and authorizeTool allow it. Each
 // reader reads something the platform already keeps, through the code that
@@ -11,6 +11,9 @@
 //   readSecurityPosture   the security manifest CI generates (cyber-defense posture-source)
 //   readAgentRuntime      the agent runtime's 24-hour totals (intelligence/agent-runtime)
 //   readLoopRuns          platform loop runs of the last 7 days and the decisions waiting
+//   readGitHubWork        open pull requests, the files they change, open issues    } delivery.ts, through
+//   readCiResults         main's check runs; a failed job's step and its log, classified } egress.ts: anonymous
+//   readDeployment        the deploy workflow's last run, production's public health   } GETs to fixed places
 //
 // Totals, catalogue entries and control ids only: never a club's rows, a person,
 // a job's input or output, an error message or a secret. A reader that cannot read
@@ -26,8 +29,13 @@ import { postureEvidence } from '../../cyber-defense/control-plane/posture-sourc
 import { runAsSystem } from '../../security/db-context';
 import { inContextTransaction } from '../../security/rls-client';
 import { SYSTEM_MODULES } from '../system-modules';
+import { CiReading, DeploymentReading, GitHubWorkReading, readCiResults, readDeployment, readGitHubWork, SourceGap } from './delivery';
+import type { EgressGap } from './egress';
 
-export const OFFICE_READ_TOOLS = ['readModuleCatalogue', 'readCommercialPlans', 'readSecurityPosture', 'readAgentRuntime', 'readLoopRuns'] as const;
+export const OFFICE_READ_TOOLS = [
+  'readModuleCatalogue', 'readCommercialPlans', 'readSecurityPosture', 'readAgentRuntime', 'readLoopRuns',
+  'readGitHubWork', 'readCiResults', 'readDeployment',
+] as const;
 export type OfficeReadTool = typeof OFFICE_READ_TOOLS[number];
 export const isOfficeReadTool = (key: string): key is OfficeReadTool => (OFFICE_READ_TOOLS as readonly string[]).includes(key);
 
@@ -72,10 +80,13 @@ export interface ReadingValues {
   readSecurityPosture: PostureReading;
   readAgentRuntime: RuntimeReading;
   readLoopRuns: LoopRunsReading;
+  readGitHubWork: GitHubWorkReading;
+  readCiResults: CiReading;
+  readDeployment: DeploymentReading;
 }
 
-/** Why a reading is missing: fixed codes, never an error's text. */
-export type ReadingGap = 'NOT_GENERATED' | 'UNREADABLE';
+/** Why a reading is missing: fixed codes, never an error's text. The delivery tools add the egress codes. */
+export type ReadingGap = 'NOT_GENERATED' | 'UNREADABLE' | EgressGap;
 
 export interface ToolReading<K extends OfficeReadTool = OfficeReadTool> {
   tool: K;
@@ -94,6 +105,9 @@ export const TOOL_SOURCE: Record<OfficeReadTool, string> = Object.freeze({
   readSecurityPosture: 'cyber-defense/generated/security-manifest.json',
   readAgentRuntime: 'database:AIAgentJob+AIApprovalRequest(24h)',
   readLoopRuns: `database:LoopRun+PlatformApprovalRequest(${LOOP_RUNS_WINDOW_DAYS}d)`,
+  readGitHubWork: 'github:bibokh/familista-backend(open pulls+files, open issues)',
+  readCiResults: 'github:bibokh/familista-backend(main check-runs, failed jobs)',
+  readDeployment: 'github:deploy.yml(main)+familista-backend.onrender.com/api/health',
 });
 
 const BAD_ENDS = new Set(['STOPPED', 'REFUSED', 'FAILED', 'BUDGET_EXHAUSTED']);
@@ -173,7 +187,7 @@ async function loopRuns(db: PrismaClient): Promise<LoopRunsReading> {
 }
 
 /**
- * One read. Only the five office read tools, and only while the registry still declares each READ: a key that is
+ * One read. Only the office read tools, and only while the registry still declares each READ: a key that is
  * not one of them is an error here, whatever authorised it. A reader that fails is recorded as unavailable.
  */
 export async function readTool(db: PrismaClient, key: string): Promise<ToolReading> {
@@ -185,9 +199,12 @@ export async function readTool(db: PrismaClient, key: string): Promise<ToolReadi
       case 'readSecurityPosture': { const p = posture(); return typeof p === 'string' ? readingOf(key, null, p) : readingOf(key, p); }
       case 'readAgentRuntime': { const r = await runtime(); return typeof r === 'string' ? readingOf(key, null, r) : readingOf(key, r); }
       case 'readLoopRuns': return readingOf(key, await loopRuns(db));
+      case 'readGitHubWork': return readingOf(key, await readGitHubWork());
+      case 'readCiResults': return readingOf(key, await readCiResults());
+      case 'readDeployment': return readingOf(key, await readDeployment());
       default: throw new Error(`No reader for "${String(key)}"`);
     }
-  } catch {
-    return readingOf(key, null, 'UNREADABLE');
+  } catch (e) {
+    return readingOf(key, null, e instanceof SourceGap ? e.gap : 'UNREADABLE');
   }
 }

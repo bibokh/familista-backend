@@ -738,6 +738,23 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-of-read-t { font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-semibold); }
 .ar-of-read-v { margin: 0; font-size: var(--fam-font-size-sm); line-height: var(--fam-font-line-height-snug); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ar-of-read-m { margin: 0; font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); overflow-wrap: anywhere; }
+/* The delivery readings (Office M3): open work, a failed check with its log excerpt, the deployment. */
+.ar-of-delivery { display: flex; flex-direction: column; gap: var(--fam-space-2); margin-top: var(--fam-space-3); min-width: 0; }
+.ar-of-h4 { margin: var(--fam-space-2) 0 0; font-size: var(--fam-font-size-xs); font-weight: var(--fam-font-weight-semibold); color: var(--fam-text-secondary); }
+.ar-of-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fam-space-1); }
+.ar-of-item { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--fam-space-2); align-items: baseline; font-size: var(--fam-font-size-sm); line-height: var(--fam-font-line-height-snug); }
+.ar-of-item-n { font-variant-numeric: tabular-nums; color: var(--fam-text-secondary); }
+.ar-of-item-b { min-width: 0; overflow-wrap: anywhere; }
+.ar-of-item-m { display: block; font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); }
+.ar-of-fail { display: flex; flex-direction: column; gap: var(--fam-space-1); padding: var(--fam-space-2) var(--fam-space-3); border-radius: var(--fam-radius-sm); border: var(--fam-border-width-hairline) solid var(--fam-border-default); border-inline-start-color: var(--fam-status-critical); min-width: 0; }
+.ar-of-fail-h { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fam-space-1) var(--fam-space-2); overflow-wrap: anywhere; }
+.ar-of-failfacts { margin: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.ar-of-failfact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ar-of-failfact dt { font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); }
+.ar-of-failfact dd { margin: 0; font-size: var(--fam-font-size-sm); line-height: var(--fam-font-line-height-snug); overflow-wrap: anywhere; }
+.ar-of-tests { margin: 0; padding-inline-start: var(--fam-space-4); display: flex; flex-direction: column; gap: var(--fam-space-1); }
+.ar-of-log { margin: 0; max-height: 16rem; overflow: auto; scrollbar-gutter: stable; padding: var(--fam-space-2) var(--fam-space-3); border-radius: var(--fam-radius-sm); background: var(--fam-surface-sunken); border: var(--fam-border-width-hairline) solid var(--fam-border-default); font-family: var(--fam-font-family-mono); font-size: var(--fam-font-size-2xs); line-height: var(--fam-font-line-height-relaxed); white-space: pre; text-align: left; unicode-bidi: isolate; }
+.ar-of-log:focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
 
 .ar-of-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); }
 .ar-of-tree .ar-of-tree { margin-top: var(--fam-space-2); padding-inline-start: var(--fam-space-5); border-inline-start: var(--fam-border-width-hairline) solid var(--fam-border-default); }

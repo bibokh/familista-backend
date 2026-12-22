@@ -45,7 +45,7 @@ const FACTS: PlatformFacts = {
   plans: [{ key: 'club-pro', audience: 'CLUB', name: 'Club Pro', features: ['analytics dashboards'], priced: true }],
   plansReadable: true,
   // Milestone 1's facts: no tool reading recorded (milestone 2's readings: tests/agents-office-tools.unit.test.ts).
-  posture: null, runtime: null, loopRuns: null, readings: [],
+  posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, readings: [],
 };
 const OBJ: Objective = {
   title: 'Launch the club analytics subscription', description: 'A paid analytics tier for clubs on the platform analytics we run.',

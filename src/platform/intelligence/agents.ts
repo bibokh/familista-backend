@@ -80,6 +80,11 @@ export const TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   { key: 'readSecurityPosture',  description: 'Read the platform\'s security controls and their status', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'readAgentRuntime',     description: 'Read the agent runtime\'s last 24 hours: jobs, failures and the queue', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'readLoopRuns',         description: 'Read the platform loop runs and the decisions waiting for the Owner', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  // The platform's delivery, read: anonymous GETs to a fixed list of hosts (platform/office/egress.ts), no credential,
+  // no write. What comes back is untrusted and kept to named, bounded fields (platform/office/delivery.ts).
+  { key: 'readGitHubWork',       description: 'Read the repository\'s open pull requests, the files they change, and its open issues', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readCiResults',        description: 'Read the CI check runs on main and, for a failed job, its failed step and a redacted log excerpt', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readDeployment',       description: 'Read the deploy workflow\'s last run on main and production\'s public health', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'sendNotification',   description: 'Notify a person',                       effect: 'WRITE',     minAutonomy: AutonomyLevel.ACT,       classification: 'INTERNAL' },
   { key: 'updateAllowedResource', description: 'Update a resource on an allowlist',  effect: 'WRITE',     minAutonomy: AutonomyLevel.ACT,       classification: 'INTERNAL' },
   // Cyber Defense, R8: the actions an agent JOB can ask for, one per approval

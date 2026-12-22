@@ -1,7 +1,7 @@
 /**
- * The AI Agents Office, milestone 2 (slice A): read-only platform tools.
+ * The AI Agents Office, milestone 2 (slice A): read-only platform tools; milestone 3 adds three delivery tools.
  *
- * The five tools as the one tool registry declares them, who holds them (least privilege), the reads the
+ * The eight tools as the one tool registry declares them, who holds them (least privilege), the reads the
  * loop declares per kind of objective and the validation that refuses a wrong one, the readers on the
  * platform's real generated evidence, and what the agents make of a reading: findings, follow-up work,
  * Quality Assurance's checks for each kind, and the provenance check that traces every cited reading back
@@ -15,6 +15,7 @@ import { OFFICE_READ_TOOLS, readTool, readingOf, type PostureReading, type Runti
 import { AutonomyLevel, tool } from '../src/platform/intelligence/agents';
 import { postureEvidence } from '../src/cyber-defense/control-plane/posture-source';
 import { SYSTEM_MODULES } from '../src/platform/system-modules';
+import type { CiReading, DeploymentReading, GitHubWorkReading } from '../src/platform/office/delivery';
 
 // No database: the readers that need one are exercised on real PostgreSQL in the integration suite.
 jest.mock('../src/config/database', () => ({ prisma: new Proxy({}, { get: () => { throw new Error('no database in this suite'); } }) }));
@@ -34,6 +35,14 @@ const CLEAN_RUNTIME: RuntimeReading = {
   failures: { registry: 0, authorization: 0, approval: 0, stalled: 0, execution: 0 },
 };
 const CLEAN_RUNS: LoopRunsReading = { windowDays: 7, runs: 3, byState: { SUCCEEDED: 3 }, endedBadly: 0, pendingDecisions: 0, expiredUndecided: 0, oldestPendingDays: null };
+const HEAD = 'a'.repeat(40);
+const CLEAN_GITHUB: GitHubWorkReading = { repository: 'bibokh/familista-backend', pulls: [], issues: [], pageSize: { pulls: 10, issues: 10 }, morePulls: false, moreIssues: false, requests: 2 };
+const CLEAN_CI: CiReading = { branch: 'main', commit: HEAD, checks: [{ name: 'validate', status: 'completed', conclusion: 'success', app: 'github-actions' }],
+  summary: { total: 1, passed: 1, failed: 0, pending: 0, waiting: 0, skipped: 0 }, failures: [], unexplained: 0, requests: 2 };
+const CLEAN_DEPLOY: DeploymentReading = { workflow: 'deploy.yml',
+  lastRun: { state: 'READ', value: { status: 'completed', conclusion: 'success', commit: HEAD, event: 'workflow_run', startedAt: '2027-01-09T10:00:00Z', updatedAt: '2027-01-09T10:05:00Z' } },
+  mainCommit: { state: 'READ', value: HEAD }, deployedIsMainHead: true,
+  health: { state: 'READ', value: { status: 200, ok: true, env: 'production', uptimeSec: 3600, ms: 120 } }, runningCommit: { state: 'NOT_PUBLISHED' }, requests: 3 };
 
 /** Runs the loop's steps the way the runner does: each step's reads recorded (as events 1, 2, …) before it runs. */
 function run(o: Objective, readers: Partial<Record<string, unknown | null>>): { out: Required<StepOutputs>; facts: PlatformFacts } {
@@ -55,12 +64,13 @@ const ALL_CLEAN = {
   readModuleCatalogue: SYSTEM_MODULES.map((m) => ({ key: m.key, label: m.label, group: m.group, readiness: m.readiness, backing: m.backing })),
   readCommercialPlans: [{ key: 'club-pro', audience: 'CLUB', name: 'Club Pro', features: ['analytics'], priced: true }],
   readSecurityPosture: CLEAN_POSTURE, readAgentRuntime: CLEAN_RUNTIME, readLoopRuns: CLEAN_RUNS,
+  readGitHubWork: CLEAN_GITHUB, readCiResults: CLEAN_CI, readDeployment: CLEAN_DEPLOY,
 };
 const failed = (out: Required<StepOutputs>) => out.review.checks.filter((c) => !c.ok).map((c) => `${c.code}:${c.severity}`).sort();
 
 describe('the office\'s read-only tools', () => {
-  it('are five READ tools in the one registry: lowest autonomy, INTERNAL data, nothing that writes', () => {
-    expect(OFFICE_READ_TOOLS).toHaveLength(5);
+  it('are eight READ tools in the one registry: lowest autonomy, INTERNAL data, nothing that writes', () => {
+    expect(OFFICE_READ_TOOLS).toHaveLength(8);
     for (const key of OFFICE_READ_TOOLS) {
       expect(tool(key)).toMatchObject({ key, effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' });
     }
@@ -70,8 +80,8 @@ describe('the office\'s read-only tools', () => {
     const held = Object.fromEntries(officeAgentRegistry().list().map((a) => [a.id, a.tools]));
     expect(held).toEqual({
       'platform.office-executive': ['createReport'],
-      'platform.office-project': ['createReport', 'readLoopRuns'],
-      'platform.office-engineering': ['createReport', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime'],
+      'platform.office-project': ['createReport', 'readLoopRuns', 'readGitHubWork'],
+      'platform.office-engineering': ['createReport', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment'],
       'platform.office-quality': ['createReport'],
       'platform.office-business': ['createReport', 'readCommercialPlans'],
     });
@@ -131,11 +141,12 @@ describe('the office\'s read-only tools', () => {
 describe('what the agents make of a reading', () => {
   it('a release readiness review on a clean platform passes, and every reading is cited and traced', () => {
     const { out, facts } = run(OBJ('RELEASE_READINESS'), ALL_CLEAN);
-    expect(facts.readings.map((r) => r.tool)).toEqual(['readLoopRuns', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCommercialPlans']);
+    expect(facts.readings.map((r) => r.tool)).toEqual(['readLoopRuns', 'readGitHubWork', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime',
+      'readCiResults', 'readDeployment', 'readCommercialPlans']);
     expect(failed(out)).toEqual([]);
     expect(out.review.verdict).toBe('PASS');
     expect(out.report.recommendation).toBe('APPROVE');
-    expect(out.review.checks.find((c) => c.code === 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 5, recorded: 5, untraced: [], uncited: [] } });
+    expect(out.review.checks.find((c) => c.code === 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 8, recorded: 8, untraced: [], uncited: [] } });
     expect(out.engineering.findings).toEqual(expect.arrayContaining([
       { code: 'SECURITY_CONTROLS', present: 10, total: 10, partial: 0, absent: 0 },
       { code: 'TENANCY_ALL_GUARDED', guarded: 45, exempt: 5 },

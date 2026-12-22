@@ -1,0 +1,26 @@
+{
+  "total_count": 804,
+  "workflow_runs": [
+    {
+      "actor": {
+        "login": "bibokh"
+      },
+      "conclusion": "success",
+      "created_at": "2026-12-21T20:58:12Z",
+      "event": "workflow_run",
+      "head_commit": {
+        "author": {
+          "name": "Example Author",
+          "email": "author@example.invalid"
+        },
+        "message": "Office M2 slice A: read-only platform tools for the office agents (Lab only) (#221)\n\nThe five Lab office agents read the"
+      },
+      "head_sha": "a81ecb2ea0020484158ea3901349a4f80c676371",
+      "id": 50897521510,
+      "name": "deploy",
+      "run_started_at": "2026-12-21T20:58:12Z",
+      "status": "completed",
+      "updated_at": "2026-12-21T20:58:24Z"
+    }
+  ]
+}

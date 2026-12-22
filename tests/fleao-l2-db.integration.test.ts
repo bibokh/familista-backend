@@ -696,8 +696,9 @@ suite('FLEAO L2 database layer, on real PostgreSQL', () => {
   // ── the run store: the LAB record round-trips ──────────────────────────────
   describe('persisted runs replay to the LAB\'s own digest', () => {
     /** The matchday run of tests/loop-execution.unit.test.ts AC7, built with the same registries and world. It moves
-     *  with that one: the Lab security context digests the tool registry (prepared again for Office M2 slice A). */
-    const RECORDED = 'ab9cbf9398a4f97c5554b269300d6723f8c11cfbf0529d14fb799a818ac78c03';
+     *  with that one: the Lab security context digests the tool registry (prepared again for Office M2 slice A,
+     *  and again for Office M3's three delivery tools). */
+    const RECORDED = 'f518beb5235f0e54fe1fefb510ff0e5cf01b1ae3427b147c9791cfaca5018ddf';
     const qualityReport: LabOperation = {
       key: 'platform.quality-report@1', title: 'A quality report for the Owner', tool: 'createReport', domain: null, output: 'INTERNAL',
       input: z.object({}).strict(), result: z.object({}).strict(), consumes: [], run: () => ({}),

@@ -162,6 +162,7 @@ describe('the repository', () => {
       expect(map.boundaries[id].controls).toContain(ctl);
     };
     covered(27, 'outbound-url-guard');
+    covered(11, 'office-egress-read-only');
     covered(30, 'deploy-gated-by-ci');
     covered(36, 'security-alert-delivery');
     covered(39, 'algorithm-change-gate');

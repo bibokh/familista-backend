@@ -411,7 +411,9 @@ describe('AC7 · replay against the recorded evidence', () => {
   // Office M2 (slice A): five READ tools joined the tool registry, which the Lab security context digests
   // (lab/orchestrator/execution.ts securityContext: every tool's key, effect, autonomy and class). With the
   // previous registry this run still replays to 8a07f6ed66080a1926e7d478951772f41a05894e7184126229119f88099cd7d8.
-  const RECORDED = 'ab9cbf9398a4f97c5554b269300d6723f8c11cfbf0529d14fb799a818ac78c03';
+  // Office M3: three more READ tools (readGitHubWork, readCiResults, readDeployment) joined the registry, so the
+  // security context moved again; with M2's registry this run replays to ab9cbf9398a4f97c5554b269300d6723f8c11cfbf0529d14fb799a818ac78c03.
+  const RECORDED = 'f518beb5235f0e54fe1fefb510ff0e5cf01b1ae3427b147c9791cfaca5018ddf';
   const matchday = () => {
     const { deps } = setup([clubLoop()], scripted({ session: [{ fail: 'E_TIMEOUT' }, {}] }).world);
     return decideLoopApproval(start(deps).record!, { by: NORTH_ADMIN, decision: 'APPROVED', waitedMs: 90_000 }, deps).record!;

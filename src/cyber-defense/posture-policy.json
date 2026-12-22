@@ -63,6 +63,7 @@
   },
   "outboundCallSites": {
     "src/platform/email/providers/sendgrid.ts": "Fixed host api.sendgrid.com; nothing in the request line comes from a user.",
+    "src/platform/office/egress.ts": "Fixed hosts only (api.github.com for this repository's allowlisted routes, familista-backend.onrender.com/api/health), anonymous GET with no body, and one redirect from a job log to GitHub's log stores; nothing in a URL comes from a user (office-egress-read-only).",
     "src/security/outbound-url-guard.ts": "The guard itself (R1b): the only path for a URL a user supplied \u2014 public https addresses only, checked at the connection, no redirects, bounded time and size, no response body kept.",
     "src/services/vision-clip.adapter.ts": "Operator-configured endpoint (VISION_CLIP_WORKER_URL); users supply only ids, which are URL-encoded path segments.",
     "src/services/vision-inference.adapter.ts": "Operator-configured endpoint (VISION_WORKER_URL); users supply only ids, which are URL-encoded path segments.",
@@ -157,7 +158,8 @@
     "algorithm-learning-separation",
     "algorithm-candidate-isolation",
     "algorithm-release-binding",
-    "agent-runtime-totals-only"
+    "agent-runtime-totals-only",
+    "office-egress-read-only"
   ],
   "knownGaps": {
     "mfa-required-at-login": "PARTIAL \u2014 required at sign-in for an owner who switched it on (Step 7) and, while MFA_REQUIRED_FOR_ADMINS=true, for administrators (R7); not required for every account.",

@@ -74,8 +74,28 @@
   var TOOL_LABEL = {
     readModuleCatalogue: 'Module catalogue', readCommercialPlans: 'Commercial plans', readSecurityPosture: 'Security posture',
     readAgentRuntime: 'Agent runtime', readLoopRuns: 'Loop runs and decisions',
+    readGitHubWork: 'Pull requests and issues', readCiResults: 'CI results on main', readDeployment: 'Deployment and health',
   };
-  var GAP_LABEL = { NOT_GENERATED: 'Not generated for this build', UNREADABLE: 'Could not be read' };
+  var GAP_LABEL = {
+    NOT_GENERATED: 'Not generated for this build', UNREADABLE: 'Could not be read',
+    RATE_LIMITED: 'GitHub\'s rate limit was reached', UNREACHABLE: 'Could not be reached', REFUSED: 'Refused by the source',
+    TOO_LARGE: 'Answer too large', MALFORMED: 'Answer not as documented', BUDGET_SPENT: 'Request budget spent',
+    HOST_NOT_ALLOWED: 'Not on the allowlist', EGRESS_OFF: 'Outbound reads are switched off',
+  };
+  // The delivery tools (milestone 3): what a changed path, a failed check and a workflow run mean.
+  var DELIVERY_TOOLS = ['readGitHubWork', 'readCiResults', 'readDeployment'];
+  var AREA_LABEL = { MIGRATION: 'Database migration', WORKFLOW: 'CI or deploy workflow', AGENT_GOVERNANCE: 'Agent governance' };
+  var FAILURE_LABEL = {
+    PINNED_DIGEST_MOVED: 'A pinned digest moved', TYPE_ERROR: 'Type error', UNTRANSLATED_TEXT: 'Untranslated text', SECRET_FOUND: 'Secret found',
+    TEST_TIMEOUT: 'Test timed out', TEST_ASSERTION: 'Test assertion failed', DEPENDENCY_AUDIT: 'Dependency audit', BROWSER_PROOF: 'Browser proof',
+    DATABASE_TESTS: 'Database tests', BUILD: 'Build', UNCLASSIFIED: 'Not classified',
+  };
+  var BASIS_LABEL = { LOG: 'Classified from its log', STEP: 'Classified from the failed step', NONE: 'Nothing to classify it by' };
+  var CONCLUSION_LABEL = {
+    success: 'Succeeded', failure: 'Failed', cancelled: 'Cancelled', skipped: 'Skipped', timed_out: 'Timed out', neutral: 'Neutral',
+    action_required: 'Action required', stale: 'Stale', startup_failure: 'Failed to start',
+  };
+  var CONCLUSION_KIND = { success: 'ok', failure: 'crit', timed_out: 'crit', startup_failure: 'crit', cancelled: 'warn', action_required: 'warn' };
   var APPROVAL_LABEL = { PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', EXPIRED: 'Expired', EXECUTED: 'Executed' };
   var EVENT_LABEL = {
     'run.started': 'Objective set', 'step.completed': 'Task completed', 'step.refused': 'Task refused',
@@ -172,6 +192,32 @@
     AGENT_QUEUE_NOT_STALLED: 'No agent job is stalled',
     KILL_SWITCH_RELEASED: 'The kill switch is released',
     LOOP_RUNS_ENDED_CLEANLY: 'Every recent loop run ended cleanly',
+    OPEN_PULL_REQUESTS: '%d open pull requests, %d of them drafts.',
+    OPEN_ISSUES: '%d open issues.',
+    PULL_REQUEST_NEEDS_OWNER_REVIEW: 'Pull request %d changes a path that waits for your own review',
+    GITHUB_FIRST_PAGE_ONLY: 'GitHub is read one page at a time: at most %d pull requests and %d issues, the most recently updated.',
+    MAIN_CI: '%d of %d checks on main passed, %d failed, %d still running.',
+    CHECKS_WAITING_APPROVAL: '%d checks on main wait for an approval; they are not counted as results.',
+    CI_FAILURE: 'A check failed',
+    CI_FAILURES_NOT_EXPLAINED: '%d more failed checks were not read.',
+    CI_MAIN_HEAD_ONLY: 'Only the checks on main\'s latest commit are read.',
+    LOG_EXCERPT_ONLY: 'A failed job\'s log is read for its error lines only, with secrets and e-mail addresses masked.',
+    NO_DEPLOY_RUN: 'The deploy workflow has not run on main.',
+    LAST_DEPLOY: 'The last deploy run on main',
+    DEPLOY_RUN_UNREAD: 'The last deploy run could not be read',
+    DEPLOY_BEHIND_MAIN: 'The last deploy was not for main\'s latest commit.',
+    PRODUCTION_HEALTH_OK: 'Production answered healthy: HTTP %d in %d ms.',
+    PRODUCTION_HEALTH_BAD: 'Production answered HTTP %d: not healthy.',
+    PRODUCTION_HEALTH_UNREAD: 'Production\'s health could not be read',
+    RUNNING_COMMIT: 'Production runs commit',
+    RUNNING_COMMIT_NOT_PUBLISHED: 'Production does not publish the commit it runs, so it is not known here.',
+    DEPLOY_HOOK_ONLY: 'A deploy is read from its workflow on GitHub; Render itself is not read.',
+    FIX_FAILING_CHECK: 'Fix the failing check',
+    DEPLOY_MAIN_HEAD: 'Deploy main\'s latest commit, after your approval',
+    RESTORE_PRODUCTION_HEALTH: 'Restore production\'s health',
+    MAIN_CI_PASSING: 'Main\'s CI passes',
+    PRODUCTION_HEALTHY: 'Production answers healthy',
+    DEPLOYED_IS_MAIN_HEAD: 'The last deploy was for main\'s latest commit',
   };
   var CODE_ARGS = {
     DEADLINE_NOT_IN_FUTURE: ['days'], SCHEDULE_TIGHT: ['days'], CRITERION_NOT_MEASURABLE: ['#index'], CONSTRAINT: ['#index'],
@@ -181,6 +227,9 @@
     DECISIONS_WAITING: ['count', 'days'], DECISIONS_EXPIRED: ['count'], RUNS_ENDED_BADLY: ['count', 'days'],
     SECURITY_CONTROLS: ['present', 'total', 'partial', 'absent'], TENANCY_UNGUARDED: ['count'], TENANCY_ALL_GUARDED: ['guarded', 'exempt'],
     AGENT_JOBS: ['queued', 'hours', 'succeeded', 'failed'], AGENT_JOBS_STALLED: ['stalled'],
+    OPEN_PULL_REQUESTS: ['count', 'drafts'], OPEN_ISSUES: ['count'], GITHUB_FIRST_PAGE_ONLY: ['pulls', 'issues'], PULL_REQUEST_NEEDS_OWNER_REVIEW: ['pr'],
+    MAIN_CI: ['passed', 'total', 'failed', 'pending'], CHECKS_WAITING_APPROVAL: ['count'], CI_FAILURES_NOT_EXPLAINED: ['count'],
+    PRODUCTION_HEALTH_OK: ['status', 'ms'], PRODUCTION_HEALTH_BAD: ['status'],
   };
   /** One coded line: its sentence, its numbers, and the identifiers it names, which stay as they are. */
   function said(c) {
@@ -198,6 +247,14 @@
     if (c.audience) s += ': ' + esc(lbl(AUDIENCE_LABEL, c.audience));
     if (c.control) s += ': ' + code(c.control);
     if (c.tool) s += ': ' + esc(lbl(TOOL_LABEL, c.tool));
+    // The delivery's lines: a changed area, a check and how it failed, a workflow run, a reason something was not read.
+    if (c.area) s += ': ' + esc(lbl(AREA_LABEL, c.area));
+    if (c.check) s += ': ' + code(c.check);
+    if (c.failureClass) s += ' ' + chip('crit', lbl(FAILURE_LABEL, c.failureClass), lbl(BASIS_LABEL, c.basis), 'ar-chip--xs');
+    if (c.step) s += ' · ' + esc(T('Failed step')) + ' ' + code(c.step);
+    if (c.code === 'LAST_DEPLOY') s += ' ' + conclusionChip(c.status, c.conclusion);
+    if (c.commit) s += ' ' + code(c.commit);
+    if (c.reason) s += ': ' + esc(lbl(GAP_LABEL, c.reason));
     return s;
   }
   function lines(items, empty) {
@@ -465,7 +522,7 @@
         + (r.available ? '<p class="ar-of-read-v">' + esc(figures(r.tool, r.value)) + '</p>' : '')
         + '<p class="ar-of-read-m">' + code(r.source) + ' · ' + esc(tf('event %d', r.seq)) + ' · ' + code(K.short(r.digest, 10))
         + (r.ms === null ? '' : ' · ' + esc(tf('%d ms', r.ms))) + '</p></li>';
-    }).join('') + '</ul>';
+    }).join('') + '</ul>' + deliveryHtml(rs);
   }
   /** The figures a reading returned, in one line. Identifiers stay as they are; nothing is estimated. */
   function figures(tool, v) {
@@ -475,7 +532,66 @@
     if (tool === 'readSecurityPosture') return tf('%d of %d controls present · %d partial · %d absent · %d unguarded id parameters', v.controls.present, v.controls.total, v.controls.partial, v.controls.absent, v.tenancy.unguarded);
     if (tool === 'readAgentRuntime') return tf('%d jobs in %d hours · %d failed · %d stalled', v.totals.queued, v.windowHours, v.totals.failed, v.queue.stalled);
     if (tool === 'readLoopRuns') return tf('%d loop runs in %d days · %d decisions waiting', v.runs, v.windowDays, v.pendingDecisions);
+    if (tool === 'readGitHubWork') return tf('%d open pull requests · %d open issues', v.pulls.length, v.issues.length);
+    if (tool === 'readCiResults') return tf('%d of %d checks passed · %d failed · %d running', v.summary.passed, v.summary.total, v.summary.failed, v.summary.pending);
+    if (tool === 'readDeployment') {
+      return v.health.state === 'READ' ? tf('Production HTTP %d in %d ms', v.health.value.status, v.health.value.ms) : ts('Production health: %s', lbl(GAP_LABEL, v.health.state));
+    }
     return '—';
+  }
+  /** A workflow run or check as GitHub reports it: its conclusion once completed, else that it is still under way. */
+  function conclusionChip(status, conclusion) {
+    if (status === 'waiting') return chip('info', T('Waiting for an approval'), '', 'ar-chip--xs');
+    if (status !== 'completed') return chip('info', T('In progress'), '', 'ar-chip--xs');
+    return chip(CONCLUSION_KIND[conclusion] || 'none', lbl(CONCLUSION_LABEL, conclusion), '', 'ar-chip--xs');
+  }
+  function part(p, html) { return p.state === 'READ' ? html(p.value) : chip('warn', lbl(GAP_LABEL, p.state), '', 'ar-chip--xs'); }
+  /**
+   * What a delivery reading holds, beyond its one line: the open work, a failed check with what its log says, the
+   * deployment. Titles, labels, test names and log lines come from GitHub and are untrusted: they are escaped, kept
+   * as written (never translated), isolated for direction, and nothing here acts on them.
+   */
+  function deliveryHtml(rs) {
+    return rs.filter(function (r) { return r.available && r.value && DELIVERY_TOOLS.indexOf(r.tool) >= 0; }).map(function (r) {
+      var v = r.value;
+      if (r.tool === 'readGitHubWork') {
+        var pr = function (p) {
+          var areas = p.files && p.files.state === 'READ' ? p.files.value.areas : [];
+          return '<li class="ar-of-item"><span class="ar-of-item-n">' + esc('#' + p.number) + '</span><span class="ar-of-item-b">' + user(p.title)
+            + (p.draft ? ' ' + chip('none', T('Draft'), '', 'ar-chip--xs') : '')
+            + areas.map(function (a) { return ' ' + chip('warn', lbl(AREA_LABEL, a), T('Waits for your own review'), 'ar-chip--xs'); }).join('')
+            + (p.files ? '<span class="ar-of-item-m">' + part(p.files, function (f) { return esc(tf('Files changed: %d', f.items.length)); }) + '</span>' : '') + '</span></li>';
+        };
+        var issue = function (i) { return '<li class="ar-of-item"><span class="ar-of-item-n">' + esc('#' + i.number) + '</span><span class="ar-of-item-b">' + user(i.title) + '</span></li>'; };
+        return '<div class="ar-of-delivery"><h4 class="ar-of-h4">' + esc(T('Open pull requests')) + '</h4>'
+          + (v.pulls.length ? '<ul class="ar-of-items">' + v.pulls.map(pr).join('') + '</ul>' : '<p class="ar-of-quiet">' + esc(T('No pull request is open.')) + '</p>')
+          + '<h4 class="ar-of-h4">' + esc(T('Open issues')) + '</h4>'
+          + (v.issues.length ? '<ul class="ar-of-items">' + v.issues.map(issue).join('') + '</ul>' : '<p class="ar-of-quiet">' + esc(T('No issue is open.')) + '</p>') + '</div>';
+      }
+      if (r.tool === 'readCiResults') {
+        return '<div class="ar-of-delivery">' + kv('Commit on main', code(K.short(v.commit, 12)))
+          + (v.failures.length ? v.failures.map(function (f) {
+            var log = f.log && f.log.state === 'READ' ? f.log.value : null;
+            var fact = function (k, v) { return '<div class="ar-of-failfact"><dt>' + esc(T(k)) + '</dt><dd>' + v + '</dd></div>'; };
+            return '<div class="ar-of-fail"><p class="ar-of-fail-h">' + code(f.check) + ' ' + chip('crit', lbl(FAILURE_LABEL, f.failureClass), '', 'ar-chip--xs')
+              + ' <span class="ar-of-item-m">' + esc(lbl(BASIS_LABEL, f.basis)) + '</span></p><dl class="ar-of-failfacts">'
+              + (f.step ? fact('Failed step', code(f.step)) : '')
+              + (f.log && f.log.state !== 'READ' ? fact('Log', chip('warn', lbl(GAP_LABEL, f.log.state), '', 'ar-chip--xs')) : '')
+              + (log && log.tests.length ? fact('Failing tests', '<ul class="ar-of-tests">' + log.tests.map(function (x) { return '<li>' + user(x) + '</li>'; }).join('') + '</ul>') : '')
+              + (log && log.locations.length ? fact('Where', log.locations.map(code).join(' ')) : '') + '</dl>'
+              + (log && log.excerpt.length ? '<p class="ar-of-item-m">' + esc(tf('Log excerpt: %d of %d lines, %d masked', log.excerpt.length, log.lines, log.redactions)) + '</p>'
+                + '<pre class="ar-of-log" dir="ltr" tabindex="0" data-no-i18n data-user-content aria-label="' + esc(T('Log excerpt')) + '">' + esc(log.excerpt.join('\n')) + '</pre>' : '')
+              + '</div>';
+          }).join('') : '<p class="ar-of-quiet">' + esc(T('No check failed on main.')) + '</p>') + '</div>';
+      }
+      return '<div class="ar-of-delivery">'
+        + kv('Last deploy run', part(v.lastRun, function (x) { return x ? conclusionChip(x.status, x.conclusion) + ' ' + code(K.short(x.commit, 12)) + ' · ' + esc(when(x.updatedAt)) : esc(T('None on main')); }))
+        + kv('Main\'s latest commit', part(v.mainCommit, function (c) { return code(K.short(c, 12)); }))
+        + kv('Deployed is main\'s latest', v.deployedIsMainHead === null ? '—' : esc(v.deployedIsMainHead ? T('Yes') : T('No')))
+        + kv('Production health', part(v.health, function (h) { return chip(h.ok ? 'ok' : 'crit', h.ok ? T('Healthy') : T('Not healthy'), '', 'ar-chip--xs') + ' ' + esc(tf('HTTP %d in %d ms', h.status, h.ms)) + (h.env ? ' · ' + code(h.env) : ''); }))
+        + kv('Running commit', v.runningCommit.state === 'READ' ? code(v.runningCommit.value) : esc(T('Not published by production')))
+        + '</div>';
+    }).join('');
   }
   function deliverableHtml(step, o) {
     if (step === 'plan') {

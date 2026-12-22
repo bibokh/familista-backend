@@ -331,6 +331,10 @@ describe('isolation', () => {
     expect([...read('src/platform/office/views.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]).sort()).toEqual(['../agents/catalog', '../agents/trace-chain']);
     // Office M2: its read-only tools digest each reading with the trace's rule, and nothing else of the agents module.
     expect([...read('src/platform/office/tools.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
+    // Office M3: the delivery readers and their way out import nothing of the agents module at all.
+    for (const f of ['src/platform/office/delivery.ts', 'src/platform/office/egress.ts']) {
+      expect([f, /from '\.\.\/agents\//.test(read(f))]).toEqual([f, false]);
+    }
     for (const f of ['src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/tools.ts', 'src/platform/office/views.ts']) {
       expect([f, /authorizeAgentJob|platformAgentRegistry/.test(read(f))]).toEqual([f, false]);
     }

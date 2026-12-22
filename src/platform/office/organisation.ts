@@ -8,7 +8,8 @@
 // has one agent identity, registered here as a PLATFORM agent in the LAB
 // lifecycle: it answers to the Platform Owner, reads and writes INTERNAL data at
 // most (manifest.ts refuses more for a platform agent), holds a report for a
-// person to read and the read-only tools its work needs (tools.ts; milestone 2),
+// person to read and the read-only tools its work needs (tools.ts; milestone 2;
+// the delivery tools of milestone 3 read GitHub and production's public health),
 // and can be run only in the Lab (authorizeTool refuses a LAB identity anywhere
 // else). No office agent holds a tool that writes.
 //
@@ -99,7 +100,7 @@ export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
 
 const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>, reads: string[] = []): AgentManifest => ({
   ...m,
-  version: '1.1.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
+  version: '1.2.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
   autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport', ...reads],
   data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] },
   outputs: [], supervisor: 'PLATFORM_OWNER',
@@ -114,11 +115,11 @@ export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
   officeAgent({ id: 'platform.office-executive', title: 'Executive Director',
     purpose: 'Plans the Owner\'s objective into workstreams and risks, then consolidates the departments\' results into one report and one decision for the Owner.' }),
   officeAgent({ id: 'platform.office-project', title: 'Project Manager',
-    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, finds the critical path and reads the decisions already waiting.' },
-    ['readLoopRuns']),
+    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, finds the critical path, reads the decisions already waiting and, for a release review, the open pull requests and issues.' },
+    ['readLoopRuns', 'readGitHubWork']),
   officeAgent({ id: 'platform.office-engineering', title: 'Software Engineering',
-    purpose: 'Matches the objective against the platform\'s module catalogue and, for a review, reads the security posture and the agent runtime.' },
-    ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime']),
+    purpose: 'Matches the objective against the platform\'s module catalogue and, for a review, reads the security posture, the agent runtime, main\'s CI and the deployment.' },
+    ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment']),
   officeAgent({ id: 'platform.office-quality', title: 'Quality Assurance',
     purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits.' }),
   officeAgent({ id: 'platform.office-business', title: 'Business Development',
@@ -146,6 +147,8 @@ export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
     note: 'Runs as the office loop in the Lab, recorded as a platform loop run with a hash-chained history.' },
   { key: 'platform-reads', label: 'Read-only platform tools', status: 'LAB_ONLY',
     note: 'Five tools read the module catalogue, the commercial plans, the security posture, the agent runtime and the loop runs. Each read is authorised, recorded and cited.' },
+  { key: 'delivery-reads', label: 'Read-only delivery tools', status: 'LAB_ONLY',
+    note: 'Three tools read the open pull requests and issues, main\'s CI and the last deploy on GitHub, and production\'s public health: anonymous requests to a fixed list of hosts, with no stored credential. What they return is treated as untrusted.' },
   { key: 'agent-work', label: 'Agent work', status: 'SIMULATED',
     note: 'Deterministic rules over what the read-only tools return. No language model is called, so no token is spent.' },
   { key: 'decisions', label: 'Owner decisions', status: 'LAB_ONLY',
