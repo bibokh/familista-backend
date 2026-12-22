@@ -33,7 +33,10 @@ const LOG_HOST = 'productionresultssa12.blob.core.windows.net';
 /**
  * A router for one scenario. `s` may set: main ('passing' | 'failing'), rateLimited, githubStatus, logHost,
  * pulls (an array replacing the recorded list), health (an object), healthStatus, healthDown, hang (a host whose
- * answers never come), bigLog (bytes).
+ * answers never come), bigLog (bytes), items (issue or pull request objects by number, replacing a recording).
+ *
+ * Office M4's single items: issue-<n>.json and pull-<n>.json, as GitHub answered for #84, #189 and #221. #221 is
+ * recorded with the head it had when its CI failed (FAILING), which is the head the CI recordings answer for.
  */
 function router(s = {}) {
   return function answer(url) {
@@ -60,6 +63,12 @@ function router(s = {}) {
       return json(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '[]');
     }
     if (p === '/issues') return json(read('issues.json'));
+    if ((m = /^\/(issues|pulls)\/(\d+)$/.exec(p))) {
+      const own = s.items && s.items[m[2]];
+      if (own) return json(m[1] === 'pulls' ? (own.pull || own) : own);
+      const f = path.join(DIR, `${m[1] === 'issues' ? 'issue' : 'pull'}-${m[2]}.json`);
+      return fs.existsSync(f) ? json(fs.readFileSync(f, 'utf8')) : json({ message: 'Not Found' }, 404);
+    }
     if (p === '/branches/main') return json({ ...JSON.parse(read('branch-main.json')), commit: { sha: main } });
     if ((m = /^\/commits\/([0-9a-f]{40})\/check-runs$/.exec(p))) {
       if (m[1] === FAILING) return json(read('check-runs-failing.json'));

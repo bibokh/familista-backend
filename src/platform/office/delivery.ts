@@ -9,11 +9,16 @@
 //   readDeployment   the deploy workflow's last run on main, production's public
 //                    health, and the commit production runs where it publishes one;
 //                    each part read on its own, so a GitHub limit hides no health
+//   readWorkItem     one issue or pull request the Owner names (Office M4): its
+//                    state, labels, the text of its body as lines, the paths it
+//                    names and its acceptance criteria; for a pull request, its head
+//                    and the files it changes
 //
 // What GitHub and production send is untrusted. Each reader keeps only the fields
 // it names, bounds every list and string, strips control and direction-override
 // characters, masks anything shaped like a secret or an e-mail address, and drops
-// people: no login, author, e-mail, avatar or body leaves this file. Nothing read
+// people: no login, author, e-mail or avatar leaves this file, and no body but the
+// one work item the Owner named, kept as bounded, cleaned lines of text. Nothing read
 // is followed as an instruction, here or anywhere after it. Where a source cannot
 // be read the reading says which and why, with a fixed code; nothing is estimated.
 
@@ -23,6 +28,7 @@ import { EgressBudget, EgressGap, getJson, getLogLines, githubUrl, HEALTH_URL, O
 export const DELIVERY_LIMITS = Object.freeze({
   pulls: 10, issues: 10, pullsWithFiles: 5, filesPerPull: 100, labels: 8, checks: 50, failuresExplained: 2,
   title: 200, name: 120, path: 200, excerptLines: 24, excerptLineChars: 240, tests: 5, locations: 5,
+  bodyChars: 20_000, bodyLines: 60, bodyLineChars: 240, named: 20, acceptance: 10,
 });
 
 /** A part of a reading that could not be read, and why. */
@@ -74,7 +80,8 @@ export interface CiFailure {
   log: Part<LogScan> | null;
 }
 export interface CiReading {
-  branch: 'main';
+  /** main for main's head; null for a commit the Owner's objective named (a pull request's head). */
+  branch: 'main' | null;
   commit: string;
   checks: CheckRow[];
   /** pending: queued or running. waiting: held for an approval (the restore drill's, say), which is not a result. */
@@ -82,6 +89,25 @@ export interface CiReading {
   failures: CiFailure[];
   /** Failed checks not explained, beyond the limit. */
   unexplained: number;
+  requests: number;
+}
+/** One issue or pull request, as GitHub answered for the number the Owner named. Untrusted text inside. */
+export interface WorkItemReading {
+  number: number;
+  kind: 'ISSUE' | 'PULL';
+  state: 'open' | 'closed';
+  title: string;
+  labels: string[];
+  updatedAt: string;
+  comments: number;
+  /** The body as text, line by line: each line cleaned, masked and bounded. Never markup, never an instruction. */
+  body: { lines: string[]; truncated: boolean; redactions: number };
+  /** File paths and file names the body names, in the order it names them; readCodebaseMap checks them in the checkout. */
+  named: string[];
+  /** The items under the body's "Done when" or "Acceptance criteria" heading, as written. */
+  acceptance: string[];
+  /** For a pull request: its head, its base and what it changes. */
+  pull: { draft: boolean; merged: boolean; baseRef: string; headRef: string; headSha: string; files: Part<{ items: ChangedFile[]; truncated: boolean; areas: PathArea[] }> } | null;
   requests: number;
 }
 export interface DeployRun { status: string; conclusion: string | null; commit: string; event: string; startedAt: string | null; updatedAt: string }
@@ -158,6 +184,20 @@ async function part<T>(url: string, budget: EgressBudget, shape: (v: unknown) =>
   return v === undefined ? { state: 'MALFORMED' } : { state: 'READ', value: v };
 }
 
+/** The files a pull request changes: path, status and line counts, at most one page. */
+function filesOf(n: number, budget: EgressBudget): Promise<Part<{ items: ChangedFile[]; truncated: boolean; areas: PathArea[] }>> {
+  const L = DELIVERY_LIMITS;
+  return part(githubUrl(`/pulls/${n}/files`, { per_page: L.filesPerPull }), budget, (v) => {
+    if (!Array.isArray(v)) return undefined;
+    const items = v.slice(0, L.filesPerPull).map((f) => {
+      const o = obj(f);
+      const status = typeof o.status === 'string' && FILE_STATUS.has(o.status) ? o.status : 'changed';
+      return { path: clean(o.filename, L.path), status, additions: int(o.additions), deletions: int(o.deletions) };
+    }).filter((f) => f.path);
+    return { items, truncated: v.length >= L.filesPerPull, areas: areasOf(items.map((f) => f.path)) };
+  });
+}
+
 // ── readGitHubWork ───────────────────────────────────────────────────────────
 
 export async function readGitHubWork(budget = new EgressBudget()): Promise<GitHubWorkReading> {
@@ -172,17 +212,7 @@ export async function readGitHubWork(budget = new EgressBudget()): Promise<GitHu
       updatedAt: iso(o.updated_at) ?? '', files: null,
     };
   }).filter((p) => p.number > 0);
-  for (const p of pulls.slice(0, L.pullsWithFiles)) {
-    p.files = await part(githubUrl(`/pulls/${p.number}/files`, { per_page: L.filesPerPull }), budget, (v) => {
-      if (!Array.isArray(v)) return undefined;
-      const items = v.slice(0, L.filesPerPull).map((f) => {
-        const o = obj(f);
-        const status = typeof o.status === 'string' && FILE_STATUS.has(o.status) ? o.status : 'changed';
-        return { path: clean(o.filename, L.path), status, additions: int(o.additions), deletions: int(o.deletions) };
-      }).filter((f) => f.path);
-      return { items, truncated: v.length >= L.filesPerPull, areas: areasOf(items.map((f) => f.path)) };
-    });
-  }
+  for (const p of pulls.slice(0, L.pullsWithFiles)) p.files = await filesOf(p.number, budget);
   // The issues endpoint lists pull requests too; an issue here is one that is not.
   const onlyIssues = rawIssues.filter((i) => !obj(i).pull_request);
   const issues: IssueRow[] = onlyIssues.slice(0, L.issues).map((i) => {
@@ -275,9 +305,12 @@ const jobOf = (detailsUrl: unknown, id: unknown): number | null => {
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 };
 
-export async function readCiResults(budget = new EgressBudget()): Promise<CiReading> {
+/** The check runs on main's head or, when the objective names one, on that commit (a pull request's head). */
+export async function readCiResults(budget = new EgressBudget(), opts: { commit?: string } = {}): Promise<CiReading> {
   const L = DELIVERY_LIMITS;
-  const commit = sha(obj(obj(await must(githubUrl('/branches/main'), budget)).commit).sha);
+  const named = opts.commit === undefined ? null : sha(opts.commit);
+  if (opts.commit !== undefined && !named) throw new SourceGap('MALFORMED');
+  const commit = named ?? sha(obj(obj(await must(githubUrl('/branches/main'), budget)).commit).sha);
   if (!commit) throw new SourceGap('MALFORMED');
   const raw = arr(obj(await must(githubUrl(`/commits/${commit}/check-runs`, { per_page: L.checks, filter: 'latest' }), budget)).check_runs);
   const rows = raw.slice(0, L.checks).map((c) => {
@@ -310,7 +343,7 @@ export async function readCiResults(budget = new EgressBudget()): Promise<CiRead
   }
   const count = (p: (c: CheckRow) => boolean) => checks.filter(p).length;
   return {
-    branch: 'main', commit, checks,
+    branch: named ? null : 'main', commit, checks,
     summary: {
       total: checks.length,
       passed: count((c) => c.status === 'completed' && c.conclusion === 'success'),
@@ -361,5 +394,86 @@ export async function readDeployment(budget = new EgressBudget()): Promise<Deplo
     workflow: 'deploy.yml', lastRun, mainCommit,
     deployedIsMainHead: run && mainCommit.state === 'READ' ? run.commit === mainCommit.value : null,
     health, runningCommit, requests: budget.used,
+  };
+}
+
+// ── readWorkItem (Office M4) ─────────────────────────────────────────────────
+
+/** Paths under the repository's own folders, and bare file names with a known extension. Checked in the checkout later. */
+const NAMED = /(?:^|[\s`'"(\[])((?:\.github|src|tests|public|prisma|scripts|tools|lab|docs)\/[A-Za-z0-9_.\-/]*[A-Za-z0-9_-]\.[A-Za-z0-9]{1,8}|[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}\.(?:ya?ml|json|md|js|cjs|mjs|ts|prisma|css|sql))(?=$|[\s`'")\],.:;!?])/g;
+const ACCEPTANCE = /^#{1,6}\s*(done when|acceptance criteria|acceptance|definition of done)\b/i;
+const BULLET = /^\s*(?:[-*+]|\d{1,2}[.)])\s+(?:\[[ xX]\]\s+)?/;
+
+/**
+ * The body as the office keeps it: lines, each cleaned and masked, with blank runs collapsed. `lines` is what is shown,
+ * each line and their number bounded; `text` is the same cleaned lines uncut, within the body's character limit, which
+ * is what the paths and acceptance items are read from, so a long line hides no path.
+ */
+function bodyOf(raw: unknown): { lines: string[]; truncated: boolean; redactions: number; text: string[] } {
+  const L = DELIVERY_LIMITS;
+  const full = typeof raw === 'string' ? raw : '';
+  const src = full.slice(0, L.bodyChars).replace(/\r\n?/g, '\n').split('\n');
+  const text: string[] = [];
+  let redactions = 0;
+  for (const line of src) {
+    const flat = line.replace(/\t/g, '  ').replace(CONTROL, '').replace(/\s+$/, '');
+    const r = redactText(flat);
+    redactions += r.redactions;
+    if (r.text.trim() === '' && (text.length === 0 || text[text.length - 1] === '')) continue;
+    text.push(r.text.trim() === '' ? '' : r.text);
+  }
+  while (text.length && text[text.length - 1] === '') text.pop();
+  const cut = (s: string): string => ([...s].length > L.bodyLineChars ? `${[...s].slice(0, L.bodyLineChars - 1).join('')}…` : s);
+  const lines = text.slice(0, L.bodyLines).map(cut);
+  const truncated = full.length > L.bodyChars || text.length > L.bodyLines || text.some((s) => [...s].length > L.bodyLineChars);
+  return { lines, truncated, redactions, text };
+}
+
+/** The paths a body names, de-duplicated, in order. */
+export function namedPaths(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    for (const m of line.matchAll(NAMED)) {
+      const p = m[1].replace(/\.+$/, '');
+      if (!p.includes('..') && !out.includes(p) && out.length < DELIVERY_LIMITS.named) out.push(p);
+    }
+  }
+  return out;
+}
+
+/** The items under the first "Done when" or "Acceptance criteria" heading, until the next heading. */
+export function acceptanceOf(lines: string[]): string[] {
+  const at = lines.findIndex((l) => ACCEPTANCE.test(l.trim()));
+  if (at < 0) return [];
+  const out: string[] = [];
+  for (const l of lines.slice(at + 1)) {
+    if (/^#{1,6}\s/.test(l.trim())) break;
+    if (BULLET.test(l) && out.length < DELIVERY_LIMITS.acceptance) out.push(clean(l.replace(BULLET, ''), DELIVERY_LIMITS.bodyLineChars));
+  }
+  return out.filter(Boolean);
+}
+
+/** One issue or pull request, by number. GitHub's issue endpoint answers for both; a pull request adds its head and files. */
+export async function readWorkItem(subject: number, budget = new EgressBudget()): Promise<WorkItemReading> {
+  const L = DELIVERY_LIMITS;
+  if (!Number.isSafeInteger(subject) || subject < 1 || subject > 9_999_999) throw new SourceGap('MALFORMED');
+  const o = obj(await must(githubUrl(`/issues/${subject}`), budget));
+  if (int(o.number) !== subject) throw new SourceGap('MALFORMED');
+  const body = bodyOf(o.body);
+  const isPull = !!o.pull_request;
+  let pull: WorkItemReading['pull'] = null;
+  if (isPull) {
+    const p = obj(await must(githubUrl(`/pulls/${subject}`), budget));
+    pull = {
+      draft: p.draft === true, merged: p.merged === true, baseRef: clean(obj(p.base).ref, 100), headRef: clean(obj(p.head).ref, 100),
+      headSha: sha(obj(p.head).sha) ?? '',
+      files: await filesOf(subject, budget),
+    };
+  }
+  return {
+    number: subject, kind: isPull ? 'PULL' : 'ISSUE', state: o.state === 'closed' ? 'closed' : 'open',
+    title: clean(o.title, L.title), labels: labelsOf(o.labels), updatedAt: iso(o.updated_at) ?? '', comments: int(o.comments),
+    body: { lines: body.lines, truncated: body.truncated, redactions: body.redactions },
+    named: namedPaths(body.text), acceptance: acceptanceOf(body.text), pull, requests: budget.used,
   };
 }

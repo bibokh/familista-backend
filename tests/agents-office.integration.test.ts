@@ -339,6 +339,74 @@ suite('AI Agents Office on real PostgreSQL', () => {
     evidence.ciFailing = { verdict: r.verdict, failureClass: ci.value.failures[0].failureClass, requests: github.requests.length };
   });
 
+  // ── milestone 4: development tasks ────────────────────────────────────────
+
+  it('a development brief for issue #84: the subject read by number, the checkout mapped, every input recorded and digested, nothing changed', async () => {
+    answerAs({ main: 'passing' });
+    const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Brief issue 84', kind: 'WORK_ITEM', subject: 84 });
+    expect(r.state).toBe('WAITING_APPROVAL');
+    const reads = await toolReads(r.runId);
+    expect(reads.map((x) => `${x.step}:${x.agent}:${x.tool}:${x.available}`)).toEqual([
+      'organise:platform.office-project:readWorkItem:true',
+      'engineering:platform.office-engineering:readCiResults:true',
+      'engineering:platform.office-engineering:readCodebaseMap:true',
+    ]);
+    const by = (t: string) => reads.find((x) => x.tool === t);
+    // The inputs: the number the Owner gave, nothing for an issue's CI (main's), and the paths the issue names.
+    expect(by('readWorkItem').input).toEqual({ subject: 84 });
+    expect(by('readCiResults').input).toBeUndefined();
+    expect(by('readCodebaseMap').input).toEqual({ paths: ['scripts/infrastructure-discover.js', 'render.yaml', 'src/infra/generated/infrastructure-manifest.json', 'deploy.yml'], steps: [] });
+    // A recorded digest covers its input: the same reading under another input would not match.
+    const tools = require('../src/platform/office/tools');
+    const m = by('readCodebaseMap');
+    expect(tools.readingOf('readCodebaseMap', m.value, null, m.input).digest).toBe(m.digest);
+    expect(tools.readingOf('readCodebaseMap', m.value, null, { ...m.input, paths: ['src/app.ts'] }).digest).not.toBe(m.digest);
+    expect(by('readWorkItem').value).toMatchObject({ number: 84, kind: 'ISSUE', acceptance: expect.any(Array) });
+    expect(JSON.stringify(by('readWorkItem').value)).not.toMatch(/"login"|"user"|avatar/);
+
+    const d: any = await views.officeObjective(db, r.runId);
+    expect(d.objective).toMatchObject({ kind: 'WORK_ITEM', subject: 84 });
+    const eng = d.tasks.find((t: any) => t.id === 'engineering');
+    const b = eng.output.brief;
+    expect(b.subject).toMatchObject({ basis: 'READ', kind: 'ISSUE', number: 84 });
+    expect(b.files.items.map((f: any) => f.path)).toEqual(['scripts/infrastructure-discover.js', 'render.yaml', 'src/infra/generated/infrastructure-manifest.json', '.github/workflows/deploy.yml']);
+    expect(b.gates.items.map((g: any) => g.code)).toEqual(expect.arrayContaining(['UNIT_TESTS', 'SECURITY_DISCOVER', 'GENERATOR_CURRENT', 'CODE_OWNER_REVIEW', 'FULL_TEST_SUITE']));
+    expect(b.gates.items.map((g: any) => g.code)).not.toContain('TYPECHECK'); // no TypeScript among #84's files
+    expect(eng.readings.map((x: any) => [x.seq, x.tool, x.digest])).toEqual(reads.filter((x) => x.step === 'engineering').map((x) => [x.seq, x.tool, x.digest]));
+    expect(checkOf(d, 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 3, recorded: 3 } });
+    expect(checkOf(d, 'SUBJECT_READ')).toMatchObject({ ok: true, severity: 'BLOCKING' });
+    expect(checkOf(d, 'CODEBASE_MAPPED')).toMatchObject({ ok: true, severity: 'BLOCKING' });
+    expect(checkOf(d, 'CODE_OWNER_REVIEW_REQUIRED')).toMatchObject({ ok: false, severity: 'WARNING' });
+    expect(r.verdict).toBe('CONDITIONAL');
+    // Two GETs to GitHub's API for the subject and main's CI; none to anywhere else; no credential, no body.
+    expect([...new Set(github.requests.map((q) => new URL(q.url).pathname.replace(/[0-9a-f]{40}/, '<sha>')))].sort()).toEqual([
+      '/repos/bibokh/familista-backend/branches/main', '/repos/bibokh/familista-backend/commits/<sha>/check-runs', '/repos/bibokh/familista-backend/issues/84',
+    ]);
+    for (const q of github.requests) expect([q.method, q.hasBody, Object.keys(q.headers).some((h) => /authorization|cookie/i.test(h))]).toEqual(['GET', false, false]);
+    expect(d.tasks.find((t: any) => t.id === 'report').output.limitations).toEqual([{ code: 'NOTHING_EXECUTED' }]);
+    expect(d.chain).toMatchObject({ ok: true });
+    expect(d.usage).toMatchObject({ tokens: 0, eur: 0 });
+    evidence.workItem = { verdict: r.verdict, files: b.files.items.length, gates: b.gates.items.length, tests: b.tests.items.length, requests: github.requests.length, readMs: reads.map((x) => x.ms) };
+  });
+
+  it('CI triage on pull request #221: CI read at its own head, the failure classified from its log, the command to reproduce it named', async () => {
+    answerAs({});
+    const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Triage PR 221', kind: 'CI_TRIAGE', subject: 221 });
+    expect(r.state).toBe('WAITING_APPROVAL');
+    const reads = await toolReads(r.runId);
+    expect(reads.map((x) => x.tool)).toEqual(['readWorkItem', 'readCiResults', 'readCodebaseMap']);
+    expect(reads[1].input).toEqual({ commit: rec.FAILING });
+    expect(reads[1].value).toMatchObject({ commit: rec.FAILING, branch: null, summary: { failed: 1 } });
+    const d: any = await views.officeObjective(db, r.runId);
+    const b = d.tasks.find((t: any) => t.id === 'engineering').output.brief;
+    expect(b.ci.failures[0]).toMatchObject({ failureClass: 'PINNED_DIGEST_MOVED', action: 'CONFIRM_THEN_REPIN', reproduce: { basis: 'LOG', commands: ['npx jest --runInBand --ci tests/fleao-l2-db.integration.test.ts'] } });
+    expect(b.constraints.map((c: any) => c.code)).toEqual(expect.arrayContaining(['OWNER_APPROVAL_BEFORE_MERGE', 'NEVER_WEAKEN_TESTS', 'SUBJECT_TEXT_IS_DATA']));
+    expect(checkOf(d, 'FAILURES_CLASSIFIED')).toMatchObject({ ok: true });
+    expect(checkOf(d, 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 3, recorded: 3 } });
+    expect([...new Set(github.requests.map((q) => new URL(q.url).hostname))].sort()).toEqual(['api.github.com', rec.LOG_HOST]);
+    evidence.ciTriage = { verdict: r.verdict, failureClass: b.ci.failures[0].failureClass, requests: github.requests.length };
+  });
+
   it('a GitHub that refuses (rate limited) leaves its readings unavailable and the review FAIL: nothing is estimated, nothing retried', async () => {
     answerAs({ rateLimited: true });
     const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Release readiness, rate limited', kind: 'RELEASE_READINESS' });

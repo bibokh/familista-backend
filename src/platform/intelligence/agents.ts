@@ -85,6 +85,8 @@ export const TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   { key: 'readGitHubWork',       description: 'Read the repository\'s open pull requests, the files they change, and its open issues', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'readCiResults',        description: 'Read the CI check runs on main and, for a failed job, its failed step and a redacted log excerpt', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'readDeployment',       description: 'Read the deploy workflow\'s last run on main and production\'s public health', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readWorkItem',         description: 'Read one issue or pull request the Owner names: its state, labels, body as text, the paths it names and, for a pull request, its head and changed files', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
+  { key: 'readCodebaseMap',      description: 'Map paths onto the Lab\'s own checkout: whether each exists, its code owner, the tests that cover it and the checks a change to it must pass', effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' },
   { key: 'sendNotification',   description: 'Notify a person',                       effect: 'WRITE',     minAutonomy: AutonomyLevel.ACT,       classification: 'INTERNAL' },
   { key: 'updateAllowedResource', description: 'Update a resource on an allowlist',  effect: 'WRITE',     minAutonomy: AutonomyLevel.ACT,       classification: 'INTERNAL' },
   // Cyber Defense, R8: the actions an agent JOB can ask for, one per approval

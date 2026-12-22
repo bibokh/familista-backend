@@ -15,7 +15,9 @@
 // office says so wherever it shows them (capability "agent-work", SIMULATED).
 
 import type { ObjectiveKind, OfficeStepId } from './loop';
-import type { CiReading, DeploymentReading, GitHubWorkReading } from './delivery';
+import type { CiReading, DeploymentReading, GitHubWorkReading, WorkItemReading } from './delivery';
+import type { CodebaseMapReading } from './codebase';
+import { developmentChecks, developmentEngineering, isDevelopment, subjectFindings, type DevelopmentBrief } from './development';
 import type { LoopRunsReading, ModuleRow, OfficeReadTool, PlanRow, PostureReading, RuntimeReading, ToolReading } from './tools';
 
 export type Priority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
@@ -30,6 +32,8 @@ export interface Objective {
   constraints: string[];
   /** Absent on objectives recorded before milestone 2: those read as GENERAL. */
   kind?: ObjectiveKind;
+  /** The issue or pull request a development task is about (Office M4). */
+  subject?: number;
 }
 
 /** One recorded reading, as a deliverable cites it. */
@@ -48,13 +52,16 @@ export interface PlatformFacts {
   github: GitHubWorkReading | null;
   ci: CiReading | null;
   deployment: DeploymentReading | null;
+  /** A development task's subject on GitHub, and the checkout mapped (milestone 4). Untrusted text inside the first. */
+  workItem: WorkItemReading | null;
+  codebase: CodebaseMapReading | null;
   /** Every reading recorded so far in this run, in order. */
   readings: Citation[];
 }
 
 /** The facts before any tool has read anything: only the date. */
 export function factsOn(today: string): PlatformFacts {
-  return { today, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, readings: [] };
+  return { today, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, workItem: null, codebase: null, readings: [] };
 }
 
 /** The facts with one more recorded reading: what it returned, and where it was recorded (its event's seq). */
@@ -69,6 +76,8 @@ export function withReading(f: PlatformFacts, r: ToolReading, seq: number): Plat
     case 'readGitHubWork': next.github = r.value as GitHubWorkReading | null; break;
     case 'readCiResults': next.ci = r.value as CiReading | null; break;
     case 'readDeployment': next.deployment = r.value as DeploymentReading | null; break;
+    case 'readWorkItem': next.workItem = r.value as WorkItemReading | null; break;
+    case 'readCodebaseMap': next.codebase = r.value as CodebaseMapReading | null; break;
     default: break;
   }
   return next;
@@ -104,7 +113,7 @@ export interface OrganiseResult {
   limitations: Coded[];
 }
 export type Milestone = 'build' | 'validate' | 'verify' | 'decide';
-export interface WorkItem { id: string; code: string; milestone: Milestone; criteria: number[]; module?: string; audience?: string; control?: string; check?: string }
+export interface WorkItem { id: string; code: string; milestone: Milestone; criteria: number[]; module?: string; audience?: string; control?: string; check?: string; subject?: number }
 export interface EngineeringResult {
   keywords: string[];
   matches: Array<{ key: string; label: string; readiness: string; backing: string; score: number }>;
@@ -112,6 +121,8 @@ export interface EngineeringResult {
   workItems: WorkItem[];
   evidence: Coded[];
   limitations: Coded[];
+  /** A development task's implementation brief (milestone 4). */
+  brief?: DevelopmentBrief;
 }
 export interface CommercialResult {
   audiences: string[];
@@ -196,7 +207,8 @@ export const daysBetween = (from: string, to: string): number => Math.round((dat
 export function plan(o: Objective, f: PlatformFacts): PlanResult {
   const commercial: number[] = [];
   const engineering: number[] = [];
-  o.successCriteria.forEach((c, i) => (isCommercial(c) ? commercial : engineering).push(i));
+  // A development task is engineering work, whatever its criteria say.
+  o.successCriteria.forEach((c, i) => (isCommercial(c) && !isDevelopment(o) ? commercial : engineering).push(i));
   const daysAvailable = daysBetween(f.today, o.deadline);
   const risks: Coded[] = [];
   if (daysAvailable < 1) risks.push({ code: 'DEADLINE_NOT_IN_FUTURE', days: daysAvailable });
@@ -212,7 +224,7 @@ export function plan(o: Objective, f: PlatformFacts): PlanResult {
       { id: 'quality', department: 'quality-assurance', agentId: 'platform.office-quality', criteria: o.successCriteria.map((_, i) => i) },
     ],
     risks,
-    evidence: [{ code: 'OBJECTIVE_AS_WRITTEN', criteria: o.successCriteria.length, constraints: o.constraints.length }],
+    evidence: [{ code: 'OBJECTIVE_AS_WRITTEN', criteria: o.successCriteria.length, constraints: o.constraints.length, ...(o.subject ? { subject: o.subject } : {}) }],
     limitations: [{ code: 'RULES_NOT_JUDGEMENT' }],
   };
 }
@@ -257,6 +269,9 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
       for (const area of p.files.value.areas) if (findings.length < 24) findings.push({ code: 'PULL_REQUEST_NEEDS_OWNER_REVIEW', pr: p.number, area });
     }
   }
+  // A development task's subject, as the Project Manager read it.
+  const dev = isDevelopment(o) ? subjectFindings(o, f) : null;
+  if (dev) findings.push(...dev.findings);
   const schedule: OrganiseResult['schedule'] = [
     { id: 'build', department: 'software-engineering', start, due: buildDue, dependsOn: [] },
     { id: 'validate', department: 'business-development', start, due: buildDue, dependsOn: [] },
@@ -266,14 +281,19 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
   return {
     findings, tasks, schedule, feasible, daysAvailable: days,
     criticalPath: [commercialWork && crit('engineering').length === 0 ? 'validate' : 'build', 'verify', 'decide'],
-    evidence: [{ code: 'BACK_SCHEDULED', from: o.deadline, days }, ...cite(f, 'readLoopRuns', 'readGitHubWork')],
-    limitations: [{ code: 'FIXED_PHASE_SHARES' }, ...(gh ? [{ code: 'GITHUB_FIRST_PAGE_ONLY', pulls: gh.pageSize.pulls, issues: gh.pageSize.issues }] : [])],
+    evidence: [{ code: 'BACK_SCHEDULED', from: o.deadline, days }, ...cite(f, 'readLoopRuns', 'readGitHubWork'), ...(dev?.evidence ?? [])],
+    limitations: [{ code: 'FIXED_PHASE_SHARES' }, ...(gh ? [{ code: 'GITHUB_FIRST_PAGE_ONLY', pulls: gh.pageSize.pulls, issues: gh.pageSize.issues }] : []), ...(dev?.limitations ?? [])],
   };
 }
 
 // ── Software Engineering: what exists, what is partial, what is new ──────────
 
 export function engineering(o: Objective, f: PlatformFacts, org: OrganiseResult): EngineeringResult {
+  // A development task: the implementation brief, from the subject, its CI and the checkout mapped (development.ts).
+  if (isDevelopment(o)) {
+    const d = developmentEngineering(o, f, org.tasks.find((t) => t.id === 'engineering')?.criteria ?? []);
+    return { keywords: [], matches: [], findings: d.findings, workItems: d.workItems, evidence: d.evidence, limitations: d.limitations, brief: d.brief };
+  }
   const keywords = keywordsOf(o.title, o.description, ...o.successCriteria);
   const matches = f.modules
     .map((m) => ({ ...m, hits: overlap(keywords, keywordsOf(m.key.replace(/-/g, ' '), m.label, m.backing)) }))
@@ -386,6 +406,11 @@ const AUDIENCES: Array<[string, string[]]> = [
 ];
 
 export function commercial(o: Objective, f: PlatformFacts, org: OrganiseResult): CommercialResult {
+  // A development brief is not commercial work: Business Development says so and reads nothing.
+  if (isDevelopment(o)) {
+    return { audiences: [], plans: [], findings: [{ code: 'NOT_COMMERCIAL_WORK' }], workItems: [],
+      evidence: [{ code: 'KIND_NOT_COMMERCIAL', kind: kindOf(o) }], limitations: [{ code: 'NOT_COMMERCIAL_WORK' }] };
+  }
   const words = keywordsOf(o.title, o.description, ...o.successCriteria, ...o.constraints);
   const lower = `${o.title} ${o.description}`.toLowerCase();
   let audiences = AUDIENCES.filter(([, stems]) => stems.some((s) => words.some((w) => w.startsWith(s)) || lower.includes(s))).map(([a]) => a);
@@ -442,7 +467,7 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
   const kind = kindOf(o);
   // A review assesses the platform as it is, so matching it to a module is not expected of it.
   if (kind === 'GENERAL') check('ENGINEERING_GROUNDED', out.engineering.matches.length > 0, 'WARNING', { matched: out.engineering.matches.length });
-  check('COMMERCIAL_EVIDENCE_READ', f.plansReadable, 'WARNING');
+  if (!isDevelopment(o)) check('COMMERCIAL_EVIDENCE_READ', f.plansReadable, 'WARNING');
 
   // Provenance: every reading a deliverable cites is a recorded reading of this run with the same digest, and every
   // recorded reading is cited. A figure that cannot be traced to its record is not evidence.
@@ -474,6 +499,7 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
       { status: dp && dp.health.state === 'READ' ? dp.health.value.status : null });
     check('DEPLOYED_IS_MAIN_HEAD', dp?.deployedIsMainHead === true, 'WARNING');
   }
+  if (isDevelopment(o)) for (const c of developmentChecks(o, out.engineering.brief)) checks.push(c);
   if (kind === 'AGENT_HEALTH') {
     const lr = f.loopRuns;
     check('AGENT_JOBS_NOT_FAILING', failed === 0, 'BLOCKING', { failed });

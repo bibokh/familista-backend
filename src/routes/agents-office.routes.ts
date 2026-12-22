@@ -27,7 +27,7 @@ import { prisma } from '../config/database';
 import { BadRequestError } from '../utils/errors';
 import { officeObjective, officeOverview } from '../platform/office/views';
 import { decideObjective, startObjective } from '../platform/office/runner';
-import { OBJECTIVE_KINDS } from '../platform/office/loop';
+import { isDevelopmentKind, OBJECTIVE_KINDS, SUBJECT_REQUIRED } from '../platform/office/loop';
 
 const router = Router();
 router.use(authenticate);
@@ -49,12 +49,19 @@ export const objectiveSchema = z.object({
   title: z.string().trim().min(3).max(120),
   description: z.string().trim().max(2000).default(''),
   priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']),
-  /** GENERAL plans new work; RELEASE_READINESS and AGENT_HEALTH review the platform as it is. Absent: GENERAL. */
+  /**
+   * GENERAL plans new work; RELEASE_READINESS and AGENT_HEALTH review the platform as it is; WORK_ITEM and CI_TRIAGE
+   * write a development brief for one issue or pull request (CI_TRIAGE without one: main). Absent: GENERAL.
+   */
   kind: z.enum(OBJECTIVE_KINDS).default('GENERAL'),
+  /** The issue or pull request number a development task is about. Required for WORK_ITEM; refused for other kinds. */
+  subject: z.number().int().min(1).max(9_999_999).optional(),
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date'),
   successCriteria: z.array(line).min(1).max(10),
   constraints: z.array(line).max(10).default([]),
-}).strict();
+}).strict()
+  .refine((o) => !SUBJECT_REQUIRED.includes(o.kind) || o.subject !== undefined, { message: 'A work item names its issue or pull request', path: ['subject'] })
+  .refine((o) => o.subject === undefined || isDevelopmentKind(o.kind), { message: 'Only a development task names a subject', path: ['subject'] });
 
 export const decisionSchema = z.object({
   decision: z.enum(['APPROVED', 'REJECTED']),
@@ -80,7 +87,11 @@ router.get('/objectives/:runId', async (req: Request, res: Response, next: NextF
 router.post('/objectives', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = objectiveSchema.safeParse(req.body ?? {});
-    if (!parsed.success) throw new BadRequestError('An objective needs a title, a priority, a deadline (YYYY-MM-DD) and 1–10 success criteria');
+    if (!parsed.success) {
+      throw new BadRequestError(parsed.error.issues.some((i) => i.path[0] === 'subject')
+        ? 'A work item names its issue or pull request number; only a development task names one'
+        : 'An objective needs a title, a priority, a deadline (YYYY-MM-DD) and 1–10 success criteria');
+    }
     const result = await startObjective(prisma, ownerOf(req), parsed.data);
     res.status(201).json({ success: true, data: result });
   } catch (err) { next(err); }

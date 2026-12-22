@@ -26,9 +26,19 @@ export const OFFICE_LOOP_ID = 'platform.office-objective' as const;
 export const OFFICE_STEPS = ['plan', 'organise', 'engineering', 'commercial', 'review', 'report'] as const;
 export type OfficeStepId = typeof OFFICE_STEPS[number];
 
-/** What an objective asks for. GENERAL plans new work; the two reviews assess the platform as it is. */
-export const OBJECTIVE_KINDS = ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH'] as const;
+/**
+ * What an objective asks for. GENERAL plans new work; the two reviews assess the platform as it is; the two development
+ * kinds (Office M4) turn real work into an implementation brief: WORK_ITEM for one issue or pull request the Owner names,
+ * CI_TRIAGE for the failed checks on a pull request's head or, with no subject, on main's.
+ */
+export const OBJECTIVE_KINDS = ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH', 'WORK_ITEM', 'CI_TRIAGE'] as const;
 export type ObjectiveKind = typeof OBJECTIVE_KINDS[number];
+/** The kinds that write a development brief, and the one that cannot run without a subject. */
+export const DEVELOPMENT_KINDS: readonly ObjectiveKind[] = Object.freeze(['WORK_ITEM', 'CI_TRIAGE']);
+export const SUBJECT_REQUIRED: readonly ObjectiveKind[] = Object.freeze(['WORK_ITEM']);
+export const isDevelopmentKind = (k: ObjectiveKind | undefined): boolean => !!k && DEVELOPMENT_KINDS.includes(k);
+/** Tools that read the subject the Owner named: not called when there is none. */
+const SUBJECT_TOOLS: readonly OfficeReadTool[] = ['readWorkItem'];
 
 /** The read-only tools each step calls before its report, by the objective's kind: what that kind needs, no more. */
 export const OFFICE_READS: Readonly<Record<ObjectiveKind, Readonly<Partial<Record<OfficeStepId, readonly OfficeReadTool[]>>>>> = Object.freeze({
@@ -40,25 +50,31 @@ export const OFFICE_READS: Readonly<Record<ObjectiveKind, Readonly<Partial<Recor
     commercial: ['readCommercialPlans'],
   },
   AGENT_HEALTH: { organise: ['readLoopRuns'], engineering: ['readModuleCatalogue', 'readAgentRuntime'], commercial: ['readCommercialPlans'] },
+  // A development task reads its subject, the CI on the subject's head (main's for an issue), then maps what both name
+  // onto the checkout. It reads no commercial plan: a development brief is not commercial work.
+  WORK_ITEM: { organise: ['readWorkItem'], engineering: ['readCiResults', 'readCodebaseMap'] },
+  CI_TRIAGE: { organise: ['readWorkItem'], engineering: ['readCiResults', 'readCodebaseMap'] },
 });
 
-export const readsFor = (kind: ObjectiveKind, step: OfficeStepId): readonly OfficeReadTool[] => OFFICE_READS[kind]?.[step] ?? [];
+/** The reads for a step of this kind of objective; the subject's own read only when the objective names a subject. */
+export const readsFor = (kind: ObjectiveKind, step: OfficeStepId, o: { subject?: number } = {}): readonly OfficeReadTool[] =>
+  (OFFICE_READS[kind]?.[step] ?? []).filter((t) => o.subject !== undefined || !SUBJECT_TOOLS.includes(t));
 
 export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   contract: LOOP_CONTRACT,
   id: OFFICE_LOOP_ID,
-  version: '1.2.0',
+  version: '1.3.0',
   title: 'Owner objective',
   purpose: 'The Owner sets an objective; the office plans it, organises it, assesses it in engineering and commercial terms, reviews it and asks the Owner for one decision.',
   scope: 'PLATFORM',
   domain: 'STRATEGIC_PLANNING',
   objective: { metric: 'office.owner_decision', target: '== true', evaluator: 'HUMAN' },
   steps: [
-    { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@1', dependsOn: [] },
-    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@3', dependsOn: ['plan'] },
-    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@3', dependsOn: ['organise'] },
-    { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@2', dependsOn: ['organise'] },
-    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@3', dependsOn: ['engineering', 'commercial'] },
+    { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@2', dependsOn: [] },
+    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@4', dependsOn: ['plan'] },
+    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@4', dependsOn: ['organise'] },
+    { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@3', dependsOn: ['organise'] },
+    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@4', dependsOn: ['engineering', 'commercial'] },
     { id: 'report', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.consolidate@1', dependsOn: ['review'] },
   ],
   budgets: { maxIterations: 1, maxRetriesPerStep: 0, maxTokens: 1, maxEur: 0, maxWallClockMs: 60_000 },

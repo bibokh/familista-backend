@@ -1,0 +1,18 @@
+{
+  "base": {
+    "ref": "main"
+  },
+  "draft": false,
+  "head": {
+    "ref": "claude/agents-office-m2a",
+    "sha": "8b0e0a8637d823f7f5006f30f483803ffccda225"
+  },
+  "merged": true,
+  "number": 221,
+  "state": "closed",
+  "title": "Office M2 slice A: read-only platform tools for the office agents (Lab only)",
+  "updated_at": "2026-12-21T20:15:28Z",
+  "user": {
+    "login": "bibokh"
+  }
+}

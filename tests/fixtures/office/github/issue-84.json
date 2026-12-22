@@ -1,0 +1,13 @@
+{
+  "body": "## What's wrong\n\n`scripts/infrastructure-discover.js` (section 10, the loop over `workflows`) gives every GitHub Actions workflow a `DEPLOYS` edge to `render-familista-backend`, with the evidence \"render.yaml autoDeploy\". The generated map (`src/infra/generated/infrastructure-manifest.json`) therefore shows four deployers:\n\n- `workflow-backup` → `render-familista-backend`\n- `workflow-ci` → `render-familista-backend`\n- `workflow-deploy` → `render-familista-backend`\n- `workflow-restore-drill` → `render-familista-backend` (since #82)\n\nOnly `deploy.yml` deploys. `render.yaml` sets `autoDeploy: false`, and `deploy.yml` is the only workflow that calls the Render deploy hook (`RENDER_DEPLOY_HOOK_URL`). The evidence string is wrong too: it cites autoDeploy, which is off.\n\n## Fix\n\n- Emit `DEPLOYS` only for a workflow whose source proves it deploys (it uses the Render deploy hook), and cite that as the evidence.\n- Optionally, replace the false edges with ones the source proves, and only where the map already has the target component:\n  - `ci` gates the deploy (`deploy.yml` runs on `workflow_run` of `ci`);\n  - `backup` calls the service's internal backup route;\n  - `restore-drill` reads the backup store.\n\n  Otherwise just drop the false edges.\n- Regenerate with the generator, never by hand, and update any tests that pin the relationships.\n\n## Done when\n\n- The map has exactly one `DEPLOYS` edge: `workflow-deploy` → `render-familista-backend`.\n- `npm run infra:check` is current and full CI is green.\n- Cybersecurity posture is unchanged (78/78), with `architecture-fully-mapped` still PRESENT.\n- No UI text changes. If a new relationship kind is introduced, its label goes through the i18n catalogue in the same pull request.",
+  "comments": 0,
+  "labels": [],
+  "number": 84,
+  "pull_request": null,
+  "state": "open",
+  "title": "Infrastructure Map: only deploy.yml should have a DEPLOYS edge to the web service",
+  "updated_at": "2026-10-06T18:59:54Z",
+  "user": {
+    "login": "bibokh"
+  }
+}

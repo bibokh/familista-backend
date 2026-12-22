@@ -1,6 +1,6 @@
 // The office's tools: what its agents read of the platform, and nothing else
 // ─────────────────────────────────────────────────────────────────────────────
-// Eight read-only tools from the one tool registry (intelligence/agents.ts), each
+// Ten read-only tools from the one tool registry (intelligence/agents.ts), each
 // held by the office agent whose work needs it (organisation.ts) and called only
 // through the runner, after the emergency stop and authorizeTool allow it. Each
 // reader reads something the platform already keeps, through the code that
@@ -14,6 +14,12 @@
 //   readGitHubWork        open pull requests, the files they change, open issues    } delivery.ts, through
 //   readCiResults         main's check runs; a failed job's step and its log, classified } egress.ts: anonymous
 //   readDeployment        the deploy workflow's last run, production's public health   } GETs to fixed places
+//   readWorkItem          one issue or pull request the Owner names (Office M4)          }
+//   readCodebaseMap       the Lab's own checkout: files, code owners, tests, gates (codebase.ts, no network)
+//
+// The two development tools take an input (ReadInput): the number the Owner named,
+// a commit, the paths and CI steps an earlier reading produced. The input is part of
+// the reading's record and of its digest; a read without one digests as before.
 //
 // Totals, catalogue entries and control ids only: never a club's rows, a person,
 // a job's input or output, an error message or a secret. A reader that cannot read
@@ -29,12 +35,13 @@ import { postureEvidence } from '../../cyber-defense/control-plane/posture-sourc
 import { runAsSystem } from '../../security/db-context';
 import { inContextTransaction } from '../../security/rls-client';
 import { SYSTEM_MODULES } from '../system-modules';
-import { CiReading, DeploymentReading, GitHubWorkReading, readCiResults, readDeployment, readGitHubWork, SourceGap } from './delivery';
+import { CiReading, DeploymentReading, GitHubWorkReading, readCiResults, readDeployment, readGitHubWork, readWorkItem, SourceGap, WorkItemReading } from './delivery';
+import { CodebaseMapReading, readCodebaseMap } from './codebase';
 import type { EgressGap } from './egress';
 
 export const OFFICE_READ_TOOLS = [
   'readModuleCatalogue', 'readCommercialPlans', 'readSecurityPosture', 'readAgentRuntime', 'readLoopRuns',
-  'readGitHubWork', 'readCiResults', 'readDeployment',
+  'readGitHubWork', 'readCiResults', 'readDeployment', 'readWorkItem', 'readCodebaseMap',
 ] as const;
 export type OfficeReadTool = typeof OFFICE_READ_TOOLS[number];
 export const isOfficeReadTool = (key: string): key is OfficeReadTool => (OFFICE_READ_TOOLS as readonly string[]).includes(key);
@@ -83,7 +90,12 @@ export interface ReadingValues {
   readGitHubWork: GitHubWorkReading;
   readCiResults: CiReading;
   readDeployment: DeploymentReading;
+  readWorkItem: WorkItemReading;
+  readCodebaseMap: CodebaseMapReading;
 }
+
+/** What a development tool is asked: the subject the Owner named, a commit, or what earlier readings produced. */
+export interface ReadInput { subject?: number; commit?: string; paths?: string[]; steps?: string[] }
 
 /** Why a reading is missing: fixed codes, never an error's text. The delivery tools add the egress codes. */
 export type ReadingGap = 'NOT_GENERATED' | 'UNREADABLE' | EgressGap;
@@ -95,8 +107,10 @@ export interface ToolReading<K extends OfficeReadTool = OfficeReadTool> {
   available: boolean;
   reason: ReadingGap | null;
   value: ReadingValues[K] | null;
-  /** digestOf({ tool, source, available, value }): what a deliverable cites. */
+  /** digestOf({ tool, source, available, value }), with the input when there is one: what a deliverable cites. */
   digest: string;
+  /** What the tool was asked, when it takes an input. */
+  input?: ReadInput | null;
 }
 
 export const TOOL_SOURCE: Record<OfficeReadTool, string> = Object.freeze({
@@ -108,15 +122,36 @@ export const TOOL_SOURCE: Record<OfficeReadTool, string> = Object.freeze({
   readGitHubWork: 'github:bibokh/familista-backend(open pulls+files, open issues)',
   readCiResults: 'github:bibokh/familista-backend(main check-runs, failed jobs)',
   readDeployment: 'github:deploy.yml(main)+familista-backend.onrender.com/api/health',
+  readWorkItem: 'github:bibokh/familista-backend(one issue or pull request)',
+  readCodebaseMap: 'lab-checkout(files, CODEOWNERS, tests, package.json, ci.yml)',
 });
 
 const BAD_ENDS = new Set(['STOPPED', 'REFUSED', 'FAILED', 'BUDGET_EXHAUSTED']);
 
 /** A reading as the record keeps it: what was read, whether it could be, and its digest. */
-export function readingOf<K extends OfficeReadTool>(key: K, value: ReadingValues[K] | null, reason: ReadingGap | null = null): ToolReading<K> {
+export function readingOf<K extends OfficeReadTool>(key: K, value: ReadingValues[K] | null, reason: ReadingGap | null = null, input: ReadInput | null = null): ToolReading<K> {
   const available = value !== null;
   const source = TOOL_SOURCE[key];
-  return { tool: key, source, available, reason: available ? null : (reason ?? 'UNREADABLE'), value, digest: digestOf({ tool: key, source, available, value }) };
+  const digest = digestOf(input ? { tool: key, source, available, value, input } : { tool: key, source, available, value });
+  return { tool: key, source, available, reason: available ? null : (reason ?? 'UNREADABLE'), value, digest, ...(input ? { input } : {}) };
+}
+
+/** The input a development tool is given, checked: a positive number, a 40-hex commit, bounded lists of strings. */
+export function checkedInput(input: ReadInput | null | undefined): ReadInput | null {
+  if (!input) return null;
+  const out: ReadInput = {};
+  if (input.subject !== undefined) {
+    if (!Number.isSafeInteger(input.subject) || input.subject < 1 || input.subject > 9_999_999) throw new Error('The subject is not an issue or pull request number');
+    out.subject = input.subject;
+  }
+  if (input.commit !== undefined) {
+    if (!/^[0-9a-f]{40}$/.test(input.commit)) throw new Error('The commit is not a full commit id');
+    out.commit = input.commit;
+  }
+  const strings = (v: unknown, max: number): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 200)).slice(0, max) : []);
+  if (input.paths !== undefined) out.paths = strings(input.paths, 40);
+  if (input.steps !== undefined) out.steps = strings(input.steps, 6);
+  return Object.keys(out).length ? out : null;
 }
 
 async function modules(): Promise<ModuleRow[]> {
@@ -190,8 +225,9 @@ async function loopRuns(db: PrismaClient): Promise<LoopRunsReading> {
  * One read. Only the office read tools, and only while the registry still declares each READ: a key that is
  * not one of them is an error here, whatever authorised it. A reader that fails is recorded as unavailable.
  */
-export async function readTool(db: PrismaClient, key: string): Promise<ToolReading> {
+export async function readTool(db: PrismaClient, key: string, rawInput: ReadInput | null = null): Promise<ToolReading> {
   if (!isOfficeReadTool(key) || tool(key)?.effect !== 'READ') throw new Error(`"${key}" is not an office read tool`);
+  const input = checkedInput(rawInput);
   try {
     switch (key) {
       case 'readModuleCatalogue': return readingOf(key, await modules());
@@ -200,11 +236,16 @@ export async function readTool(db: PrismaClient, key: string): Promise<ToolReadi
       case 'readAgentRuntime': { const r = await runtime(); return typeof r === 'string' ? readingOf(key, null, r) : readingOf(key, r); }
       case 'readLoopRuns': return readingOf(key, await loopRuns(db));
       case 'readGitHubWork': return readingOf(key, await readGitHubWork());
-      case 'readCiResults': return readingOf(key, await readCiResults());
+      case 'readCiResults': return readingOf(key, await readCiResults(undefined, input?.commit ? { commit: input.commit } : {}), null, input);
       case 'readDeployment': return readingOf(key, await readDeployment());
+      case 'readWorkItem': {
+        if (!input?.subject) return readingOf(key, null, 'MALFORMED', input);
+        return readingOf(key, await readWorkItem(input.subject), null, input);
+      }
+      case 'readCodebaseMap': return readingOf(key, readCodebaseMap(input?.paths ?? [], { steps: input?.steps ?? [] }), null, input);
       default: throw new Error(`No reader for "${String(key)}"`);
     }
   } catch (e) {
-    return readingOf(key, null, e instanceof SourceGap ? e.gap : 'UNREADABLE');
+    return readingOf(key, null, e instanceof SourceGap ? e.gap : 'UNREADABLE', input);
   }
 }

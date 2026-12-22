@@ -35,7 +35,8 @@ import { ConflictError, NotFoundError } from '../../utils/errors';
 import { OFFICE_CONTRACT, officeAgentRegistry } from './organisation';
 import { OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
 import { factsOn, runOperation, withReading, type Objective, type StepOutputs } from './operations';
-import { readTool, type ToolReading } from './tools';
+import { inputFor } from './development';
+import { readTool, type ReadInput, type ToolReading } from './tools';
 
 /** Who requests the Owner's decision: the Executive Director agent, never the Owner (no one decides their own request). */
 export const OFFICE_APPROVAL_REQUESTER = 'platform.office-executive' as const;
@@ -64,12 +65,14 @@ export type ReadOutcome = { refused: { code: 'STOPPED' | 'REFUSED'; reason: stri
  * One agent reads with one tool: the emergency stop first (a HALT stops reading too), then authorizeTool (the tool is
  * registered, held, LAB in the Lab, within the agent's autonomy), then the read. Nothing is read when either refuses.
  */
-export async function readAsAgent(db: PrismaClient, identity: AgentIdentity, toolKey: string, loopId: string = OFFICE_LOOP_ID): Promise<ReadOutcome> {
+export async function readAsAgent(
+  db: PrismaClient, identity: AgentIdentity, toolKey: string, loopId: string = OFFICE_LOOP_ID, input: ReadInput | null = null,
+): Promise<ReadOutcome> {
   const stop = verdictFor(await readStopNow(), { agentId: identity.agentId, loopId }, 'READ');
   if (stop.stopped) return { refused: { code: 'STOPPED', reason: stop.reason ?? 'Stopped by the emergency stop' } };
   const allowed = authorizeTool(identity, toolKey, currentEnvironment(), { loopId });
   if (!allowed.allowed) return { refused: { code: 'REFUSED', reason: allowed.reason ?? 'Refused' } };
-  return { reading: await readTool(db, toolKey) };
+  return { reading: await readTool(db, toolKey, input) };
 }
 
 export const identityOf = (agentId: string): AgentIdentity => {
@@ -120,13 +123,14 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
     }
     const t0 = now();
     let refusal: { code: 'STOPPED' | 'REFUSED'; reason: string; tool: string } | null = null;
-    for (const toolKey of readsFor(kind, stepId)) {
+    for (const toolKey of readsFor(kind, stepId, objective)) {
       const r0 = now();
-      const read = await readAsAgent(db, identity, toolKey, loop.id);
+      // A development tool's input comes from the objective and the readings before it, never from what the subject says.
+      const read = await readAsAgent(db, identity, toolKey, loop.id, inputFor(toolKey, { ...objective, kind }, facts));
       if ('refused' in read) { refusal = { ...read.refused, tool: toolKey }; break; }
-      const { tool, source, available, reason, digest, value } = read.reading;
+      const { tool, source, available, reason, digest, value, input } = read.reading;
       append(events, { type: 'tool.read', taskId: stepId, agentId: step.agent, code: tool,
-        detail: { tool, source, available, reason, digest, value, ms: Math.max(0, now() - r0) } });
+        detail: { tool, source, available, reason, digest, value, ...(input ? { input } : {}), ms: Math.max(0, now() - r0) } });
       facts = withReading(facts, read.reading, events.length);
     }
     if (refusal) {
@@ -172,7 +176,7 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
     const req = await runAsSystem('office-approval-request', () => requestPlatformApproval(db, {
       kind: 'PLATFORM_CHANGE', agentId: OFFICE_APPROVAL_REQUESTER, loopId: loop.id, loopRunId: runId,
       requesterId: OFFICE_APPROVAL_REQUESTER, contextDigest: record.context,
-      dossier: { objective: objective.title.slice(0, 120), verdict: outputs.report?.verdict ?? null,
+      dossier: { objective: objective.title.slice(0, 120), ...(objective.subject ? { subject: objective.subject } : {}), verdict: outputs.report?.verdict ?? null,
         recommendation: outputs.report?.recommendation ?? null, followUps: outputs.report?.followUps.length ?? 0 },
     }));
     approvalId = req.id;
