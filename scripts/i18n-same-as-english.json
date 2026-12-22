@@ -49,7 +49,14 @@
       "DevOps",
       "Marketing",
       "Infrastructure",
-      "Notifications"
+      "Notifications",
+      "Tests",
+      "Action",
+      "Interface",
+      "Documentation",
+      "Configuration",
+      "Issue",
+      "Pull request"
     ],
     "agents-room/es": [
       "%d min",
@@ -61,7 +68,10 @@
       "Normal",
       "DevOps",
       "Marketing",
-      "Neutral"
+      "Neutral",
+      "Head",
+      "Issue",
+      "Pull request"
     ],
     "architecture-view/de": [
       "Details",

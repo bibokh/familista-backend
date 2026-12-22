@@ -69,8 +69,8 @@ const ALL_CLEAN = {
 const failed = (out: Required<StepOutputs>) => out.review.checks.filter((c) => !c.ok).map((c) => `${c.code}:${c.severity}`).sort();
 
 describe('the office\'s read-only tools', () => {
-  it('are eight READ tools in the one registry: lowest autonomy, INTERNAL data, nothing that writes', () => {
-    expect(OFFICE_READ_TOOLS).toHaveLength(8);
+  it('are ten READ tools in the one registry: lowest autonomy, INTERNAL data, nothing that writes', () => {
+    expect(OFFICE_READ_TOOLS).toHaveLength(10);
     for (const key of OFFICE_READ_TOOLS) {
       expect(tool(key)).toMatchObject({ key, effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' });
     }
@@ -80,8 +80,8 @@ describe('the office\'s read-only tools', () => {
     const held = Object.fromEntries(officeAgentRegistry().list().map((a) => [a.id, a.tools]));
     expect(held).toEqual({
       'platform.office-executive': ['createReport'],
-      'platform.office-project': ['createReport', 'readLoopRuns', 'readGitHubWork'],
-      'platform.office-engineering': ['createReport', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment'],
+      'platform.office-project': ['createReport', 'readLoopRuns', 'readGitHubWork', 'readWorkItem'],
+      'platform.office-engineering': ['createReport', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment', 'readCodebaseMap'],
       'platform.office-quality': ['createReport'],
       'platform.office-business': ['createReport', 'readCommercialPlans'],
     });

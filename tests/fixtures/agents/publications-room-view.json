@@ -56,14 +56,14 @@
   "state": "VERIFIED",
   "reason": null,
   "record": {
-    "digest": "3df0b4f06e6878a1e9fc77a5037e510bab625f05b598b557c04c6d4005df3712",
+    "digest": "218477f486821b310098301476a9dd8a425e1c7c793530ac4a214cade066ae6d",
     "entries": 7
   },
   "publications": [
     {
-      "publicationId": "pub-c274a9f935eb9f3b0a833f92",
+      "publicationId": "pub-a76914816fb6fe9845697357",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "3f559041e6ef0c38318791458556d054d34cc526b6935df9403ff40649783b01",
+      "dossierDigest": "6738dde2ea5372f491138d675237c85631efb98a66f9dca632f62ccbe181c9dd",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -92,12 +92,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-c274a9f935eb9f3b0a833f92",
+        "publicationId": "pub-a76914816fb6fe9845697357",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-3222ed2fa1350e6f66a049ea",
           "requestId": "matchday-0001",
-          "recordDigest": "f0c1d4e7a267aacb9783bb8cd67fc46b05f36a2e4186c9c572bc80677c7c4b50"
+          "recordDigest": "d560df217214c7a16f2aa79717c898db318bc3474f030c51c2f26d6040ec1b5a"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -117,10 +117,10 @@
           "maxSteps": 24
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -676,9 +676,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request matchday-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 6e27f9ac4db14f90",
+            "detail": "request matchday-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "fe8ef31e2622a7ed9e3eaf340db556e622a248770c100bd079a24594fd79220d"
+            "hash": "058df1bb7092696b7d32c5233b8a217e4312aa9e64db1a1d68e332fea66a2be1"
           },
           {
             "seq": 2,
@@ -687,8 +687,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "fe8ef31e2622a7ed9e3eaf340db556e622a248770c100bd079a24594fd79220d",
-            "hash": "ecc97ffea77be72c57c5cb99856b3f47900cb5d5a0660be903267c82163930b4"
+            "prev": "058df1bb7092696b7d32c5233b8a217e4312aa9e64db1a1d68e332fea66a2be1",
+            "hash": "767ba28d5a05162a2ee20b77d34ce0d5a69a2b1e590419ff48ba0d83eaa9cdfd"
           },
           {
             "seq": 3,
@@ -697,8 +697,8 @@
             "agentId": null,
             "code": null,
             "detail": "4 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent → session → briefing → notice",
-            "prev": "ecc97ffea77be72c57c5cb99856b3f47900cb5d5a0660be903267c82163930b4",
-            "hash": "86dca8ac517c9387ea6a1ba611c8c448a5159f7a7f3171672c2fc7e8fdc63581"
+            "prev": "767ba28d5a05162a2ee20b77d34ce0d5a69a2b1e590419ff48ba0d83eaa9cdfd",
+            "hash": "287496b9a1be752fb0a3da81c6473021c716619b738d4b0389aaf48f630022cb"
           },
           {
             "seq": 4,
@@ -707,8 +707,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent → club.tactical, session → club.training, briefing → club.club-manager, notice → club.club-manager",
-            "prev": "86dca8ac517c9387ea6a1ba611c8c448a5159f7a7f3171672c2fc7e8fdc63581",
-            "hash": "d3a68752a2c5b0c6e5aaaadda9b6b6c9cdc3c4c21bf72ca509d519618bf6aba4"
+            "prev": "287496b9a1be752fb0a3da81c6473021c716619b738d4b0389aaf48f630022cb",
+            "hash": "3d19a28f8a38b1f9dc0bf2f6ffeb30df12be62f8430cdc892f5f36df2a1237f1"
           },
           {
             "seq": 5,
@@ -717,8 +717,8 @@
             "agentId": null,
             "code": "AWAITING_APPROVAL",
             "detail": "run cee46504ef2c3aa434e2b189a04262b73bb946f51854865be5fc2ad569635dd3: started, 4 of 24 steps",
-            "prev": "d3a68752a2c5b0c6e5aaaadda9b6b6c9cdc3c4c21bf72ca509d519618bf6aba4",
-            "hash": "5ec95ce77d1427bebb3dd445925fa369e46895a839c9d0e58c93c3ff5887d4c4"
+            "prev": "3d19a28f8a38b1f9dc0bf2f6ffeb30df12be62f8430cdc892f5f36df2a1237f1",
+            "hash": "144f4e60492147ffbe9323821cea9c4d2ada8cec3ed9aa31886991d1777e1423"
           },
           {
             "seq": 6,
@@ -727,8 +727,8 @@
             "agentId": null,
             "code": "SELF_APPROVAL",
             "detail": "approved on \"notice\" by HEAD_COACH lab-user-head-coach, refused: lab-user-head-coach submitted this execution",
-            "prev": "5ec95ce77d1427bebb3dd445925fa369e46895a839c9d0e58c93c3ff5887d4c4",
-            "hash": "ec05564558fb2b77a11236d867f51bf59f23605f2332a1fac90f4f9e81acd300"
+            "prev": "144f4e60492147ffbe9323821cea9c4d2ada8cec3ed9aa31886991d1777e1423",
+            "hash": "a1f817f858dffca1960e33aac058e4a3c9ef9cdaa3cc71956f6f0274373f857e"
           },
           {
             "seq": 7,
@@ -737,8 +737,8 @@
             "agentId": null,
             "code": "APPROVED",
             "detail": "approved on \"notice\" by CLUB_ADMIN lab-user-club-admin",
-            "prev": "ec05564558fb2b77a11236d867f51bf59f23605f2332a1fac90f4f9e81acd300",
-            "hash": "c702a8c237e5cd36c6d0b0f06e8901ef5838543c20f4de761bd95435607ebfaa"
+            "prev": "a1f817f858dffca1960e33aac058e4a3c9ef9cdaa3cc71956f6f0274373f857e",
+            "hash": "7c5bddfa9b4cee7a57a2ca6e8937cbdf30518f26c922cbfc3b16122b68c528a9"
           },
           {
             "seq": 8,
@@ -747,18 +747,18 @@
             "agentId": null,
             "code": "COMPLETED",
             "detail": "run 235928aaf56a6e81455eaf8b18bc21585ed53766a64be4df3cac0113a50bad5f: decision applied, 5 of 24 steps",
-            "prev": "c702a8c237e5cd36c6d0b0f06e8901ef5838543c20f4de761bd95435607ebfaa",
-            "hash": "65ab733e2f076f6a1aef74e3ae0860071b963ceffd268cfcd41c4a82db92d2e3"
+            "prev": "7c5bddfa9b4cee7a57a2ca6e8937cbdf30518f26c922cbfc3b16122b68c528a9",
+            "hash": "4c0519d80665e6b54ae2cfa6ac60dfe3f66232379a9917ef9beaed6fc1af530c"
           }
         ],
-        "digest": "3f559041e6ef0c38318791458556d054d34cc526b6935df9403ff40649783b01"
+        "digest": "6738dde2ea5372f491138d675237c85631efb98a66f9dca632f62ccbe181c9dd"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-c274a9f935eb9f3b0a833f92",
+        "publicationId": "pub-a76914816fb6fe9845697357",
         "executionId": "exec-3222ed2fa1350e6f66a049ea",
-        "dossierDigest": "3f559041e6ef0c38318791458556d054d34cc526b6935df9403ff40649783b01",
-        "recordDigest": "f0c1d4e7a267aacb9783bb8cd67fc46b05f36a2e4186c9c572bc80677c7c4b50",
+        "dossierDigest": "6738dde2ea5372f491138d675237c85631efb98a66f9dca632f62ccbe181c9dd",
+        "recordDigest": "d560df217214c7a16f2aa79717c898db318bc3474f030c51c2f26d6040ec1b5a",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-completed",
@@ -776,14 +776,14 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "a7c58ce6aa01fa1e813b1ee75996993d1bbf338d8cb2fc3f9750ca347fa7a9c9",
+        "digest": "8d145b273ce37ce4cd8b7df2572b5dc288b33ee26a3bf8fbf2b6488592cecb79",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     },
     {
-      "publicationId": "pub-7bbad793b0fc08a547c98a13",
+      "publicationId": "pub-2102623e880faf81ea9454fc",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "e3ab7074b3266c10ef9736a6e36b4c3de263d527bfa36f343821f028af738ef0",
+      "dossierDigest": "501184a6aad595d087ed6947e5fda99f2de024db8eaee2c09bb77081e9e8d7b4",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -812,12 +812,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-7bbad793b0fc08a547c98a13",
+        "publicationId": "pub-2102623e880faf81ea9454fc",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-b54d565568d70f1b26b2bf6f",
           "requestId": "awaiting-0001",
-          "recordDigest": "68f62ca622b1c7f46e9529b8c5068ab8cb07676e19865356043614e77f5ca391"
+          "recordDigest": "1b61c8b36a5dab83b464a6f9e90450835f40e6e4ab73f9d40a9f816d8564fdb7"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -837,10 +837,10 @@
           "maxSteps": 24
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -1361,9 +1361,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request awaiting-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 6e27f9ac4db14f90",
+            "detail": "request awaiting-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "eb899ea0ec492e9a2ecf8b36cdfdc3fc14e591a3f97cbe2c4967c1fda330edef"
+            "hash": "3e3c907b3b4bbbe53e6c78644e75674db7134695a06c88a358268433bae00938"
           },
           {
             "seq": 2,
@@ -1372,8 +1372,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "eb899ea0ec492e9a2ecf8b36cdfdc3fc14e591a3f97cbe2c4967c1fda330edef",
-            "hash": "0955769216198920c498783a08fbece95af18913b166d30d4dc6900ed64142d2"
+            "prev": "3e3c907b3b4bbbe53e6c78644e75674db7134695a06c88a358268433bae00938",
+            "hash": "46410f0809ce5dc98e46988eaa2c5fbef7ad8198c473f44a276398d627477df3"
           },
           {
             "seq": 3,
@@ -1382,8 +1382,8 @@
             "agentId": null,
             "code": null,
             "detail": "4 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent → session → briefing → notice",
-            "prev": "0955769216198920c498783a08fbece95af18913b166d30d4dc6900ed64142d2",
-            "hash": "a71cac3cbcba8c4300b947c69545f74bd58d9773dd482aaffa2246ffd9c03344"
+            "prev": "46410f0809ce5dc98e46988eaa2c5fbef7ad8198c473f44a276398d627477df3",
+            "hash": "ebc70ff88c2fb43aefc1540eefcab2faa1cf5ef236f524436877cb2b5e9ad608"
           },
           {
             "seq": 4,
@@ -1392,8 +1392,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent → club.tactical, session → club.training, briefing → club.club-manager, notice → club.club-manager",
-            "prev": "a71cac3cbcba8c4300b947c69545f74bd58d9773dd482aaffa2246ffd9c03344",
-            "hash": "f5720eb61b6917b02cbc576f9381e178bf8b021dc0979422e323e24901ff0da4"
+            "prev": "ebc70ff88c2fb43aefc1540eefcab2faa1cf5ef236f524436877cb2b5e9ad608",
+            "hash": "87b29fab561fdc18428473de9856be3bb26c5b6ed3bc153108fb768e7c566637"
           },
           {
             "seq": 5,
@@ -1402,8 +1402,8 @@
             "agentId": null,
             "code": "AWAITING_APPROVAL",
             "detail": "run cee46504ef2c3aa434e2b189a04262b73bb946f51854865be5fc2ad569635dd3: started, 4 of 24 steps",
-            "prev": "f5720eb61b6917b02cbc576f9381e178bf8b021dc0979422e323e24901ff0da4",
-            "hash": "727a89c3fbb392823f23c16a33b028d22c85f926c2a11febce95ede78c29bccd"
+            "prev": "87b29fab561fdc18428473de9856be3bb26c5b6ed3bc153108fb768e7c566637",
+            "hash": "463b7f1f334b4bbf14b800b6494d7da41aa7530e57e1a07d3ef346e360a92736"
           },
           {
             "seq": 6,
@@ -1412,8 +1412,8 @@
             "agentId": null,
             "code": "REFUSED",
             "detail": "approved on \"notice\" by CLUB_ADMIN lab-user-south-admin, refused: APPROVER_CLUB the approver belongs to lab-club-south, not lab-club-north",
-            "prev": "727a89c3fbb392823f23c16a33b028d22c85f926c2a11febce95ede78c29bccd",
-            "hash": "1a570f6c4c8cf57faae1643583a495a1f450cbe13db5d4ae6970432a013de62d"
+            "prev": "463b7f1f334b4bbf14b800b6494d7da41aa7530e57e1a07d3ef346e360a92736",
+            "hash": "b686b074a91edd24fc7b107e5fa52e58a5ea688f395113614f45298acd32304a"
           },
           {
             "seq": 7,
@@ -1422,18 +1422,18 @@
             "agentId": null,
             "code": "AWAITING_APPROVAL",
             "detail": "run 15aea868b1cc6d0d2af3422002c8d59923d53e8a207c4cab322c3d91a12f9221: decision refused; nothing changed",
-            "prev": "1a570f6c4c8cf57faae1643583a495a1f450cbe13db5d4ae6970432a013de62d",
-            "hash": "07d86bb998e95d80aff93c67a35f224d841692228ea5f4582b3616ff46493e3b"
+            "prev": "b686b074a91edd24fc7b107e5fa52e58a5ea688f395113614f45298acd32304a",
+            "hash": "d49f3414133fcb49e375d43f0fc38ae21669d18721b1c0bffa49fa1a36ecf600"
           }
         ],
-        "digest": "e3ab7074b3266c10ef9736a6e36b4c3de263d527bfa36f343821f028af738ef0"
+        "digest": "501184a6aad595d087ed6947e5fda99f2de024db8eaee2c09bb77081e9e8d7b4"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-7bbad793b0fc08a547c98a13",
+        "publicationId": "pub-2102623e880faf81ea9454fc",
         "executionId": "exec-b54d565568d70f1b26b2bf6f",
-        "dossierDigest": "e3ab7074b3266c10ef9736a6e36b4c3de263d527bfa36f343821f028af738ef0",
-        "recordDigest": "68f62ca622b1c7f46e9529b8c5068ab8cb07676e19865356043614e77f5ca391",
+        "dossierDigest": "501184a6aad595d087ed6947e5fda99f2de024db8eaee2c09bb77081e9e8d7b4",
+        "recordDigest": "1b61c8b36a5dab83b464a6f9e90450835f40e6e4ab73f9d40a9f816d8564fdb7",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-pending-approval",
@@ -1451,14 +1451,14 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "0543b6851cf1fa9f8ec2efdd97f81da4204b59f7876267270fb724f700b25a30",
+        "digest": "c5a47557b1a839f3346bd779acde05ad0fed4f0b24b1da407e90d69928587760",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     },
     {
-      "publicationId": "pub-8e64a751fd67f581dc599f13",
+      "publicationId": "pub-6524c68b3ee0ebb01afc0930",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "0511ae61a435083d79e00b0772119bd49072bfa44b981faa3f8bef97fd2790fa",
+      "dossierDigest": "d158d77532b0d54bbec7cb46d5d7287860294d0a8614336343aa5554097911d5",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -1487,12 +1487,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-8e64a751fd67f581dc599f13",
+        "publicationId": "pub-6524c68b3ee0ebb01afc0930",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-ff27d778437610b274d5d5c1",
           "requestId": "rejected-0001",
-          "recordDigest": "4e831e40d99dee26a0bb8217da18e12c8257aab5f5ef7382fe4b3f1a18309681"
+          "recordDigest": "98411f283183f4fc7473ca2eae606e9bfdfb51445e6a04629e6e7251a98668fe"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -1512,10 +1512,10 @@
           "maxSteps": 24
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -2059,9 +2059,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request rejected-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 6e27f9ac4db14f90",
+            "detail": "request rejected-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "00d0806298a42bd0af37ea0a9d129d087f902fff29eb058a9532ea6927b35caa"
+            "hash": "ecf7046d98506b0ecf9d65e74f9e28467f702832b073dd5715997de24150aec6"
           },
           {
             "seq": 2,
@@ -2070,8 +2070,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "00d0806298a42bd0af37ea0a9d129d087f902fff29eb058a9532ea6927b35caa",
-            "hash": "f9a6061a68aa8b8a4d41ed4987f40997319c1729c604b833069ba6ccf8b4acae"
+            "prev": "ecf7046d98506b0ecf9d65e74f9e28467f702832b073dd5715997de24150aec6",
+            "hash": "d6680364dd9def196f97acb100c887bf6d03834b1724f0404463011af9a774fb"
           },
           {
             "seq": 3,
@@ -2080,8 +2080,8 @@
             "agentId": null,
             "code": null,
             "detail": "4 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent → session → briefing → notice",
-            "prev": "f9a6061a68aa8b8a4d41ed4987f40997319c1729c604b833069ba6ccf8b4acae",
-            "hash": "a67c309299d8719d428c2b1e6e88f9471339ec5a371a5287a06e46259279988b"
+            "prev": "d6680364dd9def196f97acb100c887bf6d03834b1724f0404463011af9a774fb",
+            "hash": "f6e8b0469bc50767ee7d304ff5fc0541ec4ebb9dc1eebb4757e9f2dd5ef2dc58"
           },
           {
             "seq": 4,
@@ -2090,8 +2090,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent → club.tactical, session → club.training, briefing → club.club-manager, notice → club.club-manager",
-            "prev": "a67c309299d8719d428c2b1e6e88f9471339ec5a371a5287a06e46259279988b",
-            "hash": "70f76a70ac62d95182d9c0b35ccb424765da17996c56ad62cf1859aea13d775f"
+            "prev": "f6e8b0469bc50767ee7d304ff5fc0541ec4ebb9dc1eebb4757e9f2dd5ef2dc58",
+            "hash": "32f04f91b5ed362f12c3622ace8a955675e58299e9df988fbbbc8bd4d8618ba0"
           },
           {
             "seq": 5,
@@ -2100,8 +2100,8 @@
             "agentId": null,
             "code": "AWAITING_APPROVAL",
             "detail": "run cee46504ef2c3aa434e2b189a04262b73bb946f51854865be5fc2ad569635dd3: started, 4 of 24 steps",
-            "prev": "70f76a70ac62d95182d9c0b35ccb424765da17996c56ad62cf1859aea13d775f",
-            "hash": "c93a6a8d17dceb0adb3d2962185639eb4a25c9c770bb1496d5ffcbedc4c8fbb7"
+            "prev": "32f04f91b5ed362f12c3622ace8a955675e58299e9df988fbbbc8bd4d8618ba0",
+            "hash": "7c26d04a0b379c8883aa5d02dae790cd9c21750c45885154d6079d047dfc5a37"
           },
           {
             "seq": 6,
@@ -2110,8 +2110,8 @@
             "agentId": null,
             "code": "REJECTED",
             "detail": "rejected on \"notice\" by CLUB_ADMIN lab-user-club-admin",
-            "prev": "c93a6a8d17dceb0adb3d2962185639eb4a25c9c770bb1496d5ffcbedc4c8fbb7",
-            "hash": "6283c686137eac3ef35f11c4c3d341e5f17de9c72c36e3be9669f83fcdc9737a"
+            "prev": "7c26d04a0b379c8883aa5d02dae790cd9c21750c45885154d6079d047dfc5a37",
+            "hash": "3a29abd14fccc674a8ee04a3dd70c4cd51e7553d935a2c69b76634990e03e785"
           },
           {
             "seq": 7,
@@ -2120,18 +2120,18 @@
             "agentId": null,
             "code": "PARTIAL",
             "detail": "run ea720c6b1ac2a241677ee28e86f1a58c249dd219537ec221bb664ecf49205339: decision applied, 4 of 24 steps",
-            "prev": "6283c686137eac3ef35f11c4c3d341e5f17de9c72c36e3be9669f83fcdc9737a",
-            "hash": "169ca5e4d9fd68d4526de64b94e82dead8e18a3987b135e80edab1b81d5f062a"
+            "prev": "3a29abd14fccc674a8ee04a3dd70c4cd51e7553d935a2c69b76634990e03e785",
+            "hash": "f86af50c90bc0ead7fefa9f2f75bdf75e65b7b4111c3617b95d3f7fc4f6a4282"
           }
         ],
-        "digest": "0511ae61a435083d79e00b0772119bd49072bfa44b981faa3f8bef97fd2790fa"
+        "digest": "d158d77532b0d54bbec7cb46d5d7287860294d0a8614336343aa5554097911d5"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-8e64a751fd67f581dc599f13",
+        "publicationId": "pub-6524c68b3ee0ebb01afc0930",
         "executionId": "exec-ff27d778437610b274d5d5c1",
-        "dossierDigest": "0511ae61a435083d79e00b0772119bd49072bfa44b981faa3f8bef97fd2790fa",
-        "recordDigest": "4e831e40d99dee26a0bb8217da18e12c8257aab5f5ef7382fe4b3f1a18309681",
+        "dossierDigest": "d158d77532b0d54bbec7cb46d5d7287860294d0a8614336343aa5554097911d5",
+        "recordDigest": "98411f283183f4fc7473ca2eae606e9bfdfb51445e6a04629e6e7251a98668fe",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-rejected",
@@ -2149,14 +2149,14 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "09828b312744fce9dd1b308da756cdca024caf4a9185c32683dc51ca473c58b8",
+        "digest": "9a7cb84d44633356a431456b3bdb3c9f84dc632497c44677b1a19894de34e75f",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     },
     {
-      "publicationId": "pub-25dc93de9abe3e714406e7a0",
+      "publicationId": "pub-9065a2b12191ac8a40b3ab94",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "a1746309398c2a6f921bbc1cdae3e9070d234f6e84b6735e24ac6276eb0a1d9a",
+      "dossierDigest": "7bf940d02336fcbad7b9afc2fcf1310a1c7124cff823e13be7285b010cefcb12",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -2180,12 +2180,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-25dc93de9abe3e714406e7a0",
+        "publicationId": "pub-9065a2b12191ac8a40b3ab94",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-5c8d30be9c27debe1932e61e",
           "requestId": "failure-0001",
-          "recordDigest": "f5b7a4b04889382b46741a311561b26729dee890143c824344307a8fb19f86dc"
+          "recordDigest": "3a2de02d5f8ce5c387023930b65b734ab0f2182f6f36bd371ab3833566f891f0"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -2205,10 +2205,10 @@
           "maxSteps": 24
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -2557,9 +2557,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request failure-0001 by HEAD_COACH lab-user-head-coach: plan partial-failure 4ac3eae5077c3184, at most 24 steps, security context 6e27f9ac4db14f90",
+            "detail": "request failure-0001 by HEAD_COACH lab-user-head-coach: plan partial-failure 4ac3eae5077c3184, at most 24 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "00d74c558df3bb54b21ac90ffa42cd7f58b2ac6b45059659047f403b8f486115"
+            "hash": "b41c1fcaa7867514e9a27ef11555e483e039f879f9c8be6b967ae2bb2b0bb26c"
           },
           {
             "seq": 2,
@@ -2568,8 +2568,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "00d74c558df3bb54b21ac90ffa42cd7f58b2ac6b45059659047f403b8f486115",
-            "hash": "ff355065b5657e9a949a98b762de5466d672376c615aac560e760f103e4aa857"
+            "prev": "b41c1fcaa7867514e9a27ef11555e483e039f879f9c8be6b967ae2bb2b0bb26c",
+            "hash": "0a25770a73dd584c78e2a5d5b5ef64a664bfa4ad60dd3255ba7eb28f7d9eb2a3"
           },
           {
             "seq": 3,
@@ -2578,8 +2578,8 @@
             "agentId": null,
             "code": null,
             "detail": "3 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent-a → opponent-b → session-b",
-            "prev": "ff355065b5657e9a949a98b762de5466d672376c615aac560e760f103e4aa857",
-            "hash": "eeadb451fedd014eb9443fb63fe7e2509aad32db86c6b2521a07bae72df6d0d5"
+            "prev": "0a25770a73dd584c78e2a5d5b5ef64a664bfa4ad60dd3255ba7eb28f7d9eb2a3",
+            "hash": "655954db3679190cbbafbe1dc6501a129d8e1878c608d65c261192f8f91593a2"
           },
           {
             "seq": 4,
@@ -2588,8 +2588,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent-a → club.tactical, opponent-b → club.tactical, session-b → club.training",
-            "prev": "eeadb451fedd014eb9443fb63fe7e2509aad32db86c6b2521a07bae72df6d0d5",
-            "hash": "be0c348c37d4bd2040eab66141aa5c5d5e6d7a93cd18661c50ab62a57648d961"
+            "prev": "655954db3679190cbbafbe1dc6501a129d8e1878c608d65c261192f8f91593a2",
+            "hash": "a2de989465022a1049568c6a495ccbee590299b4fe7dd4b26c48c78396ffbab6"
           },
           {
             "seq": 5,
@@ -2598,18 +2598,18 @@
             "agentId": null,
             "code": "PARTIAL",
             "detail": "run 680fc553f43f8066fcd18f661dbda4234d95b6d6ead898afd8064993088c8562: started, 2 of 24 steps",
-            "prev": "be0c348c37d4bd2040eab66141aa5c5d5e6d7a93cd18661c50ab62a57648d961",
-            "hash": "756081cd358c1cba37c7eed5fe09515aee3894ea08844d8b5b0b614f64abf746"
+            "prev": "a2de989465022a1049568c6a495ccbee590299b4fe7dd4b26c48c78396ffbab6",
+            "hash": "1046b696417160f9eeede845c273e79d3e3b892ff7a79afd3d65a31b05867e0e"
           }
         ],
-        "digest": "a1746309398c2a6f921bbc1cdae3e9070d234f6e84b6735e24ac6276eb0a1d9a"
+        "digest": "7bf940d02336fcbad7b9afc2fcf1310a1c7124cff823e13be7285b010cefcb12"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-25dc93de9abe3e714406e7a0",
+        "publicationId": "pub-9065a2b12191ac8a40b3ab94",
         "executionId": "exec-5c8d30be9c27debe1932e61e",
-        "dossierDigest": "a1746309398c2a6f921bbc1cdae3e9070d234f6e84b6735e24ac6276eb0a1d9a",
-        "recordDigest": "f5b7a4b04889382b46741a311561b26729dee890143c824344307a8fb19f86dc",
+        "dossierDigest": "7bf940d02336fcbad7b9afc2fcf1310a1c7124cff823e13be7285b010cefcb12",
+        "recordDigest": "3a2de02d5f8ce5c387023930b65b734ab0f2182f6f36bd371ab3833566f891f0",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-failure",
@@ -2627,14 +2627,14 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "9c87861dcbca88825e1c35d1de2ccf5af18460e2f9417efc71eedbe59734a040",
+        "digest": "5ec41550062d3ab3e4d5815eff9a005854803129eec9b14e4b368391fc88bc0b",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     },
     {
-      "publicationId": "pub-f84cc9765208f6c1dffe99f3",
+      "publicationId": "pub-8e30ef7f1d3f2cf5f8ae460a",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "02990c4813b9e59dcff3b26dcf5990a9a4cd9f65382f6986035c3b472fc71732",
+      "dossierDigest": "0d9586e21de8b41a49f68a4f30ea7c688f4ed49021b25d3fc979cd9b7410d92d",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -2663,12 +2663,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-f84cc9765208f6c1dffe99f3",
+        "publicationId": "pub-8e30ef7f1d3f2cf5f8ae460a",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-314fad17904e0201308e81fc",
           "requestId": "cancel-0001",
-          "recordDigest": "35e383281196dcacb5849800431a37cf7e3833314c723adf3b72c2506207a18c"
+          "recordDigest": "677bae10bca165187e27a806bada6c6d599ba74719cc41d6494010438c7c5de8"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -2688,10 +2688,10 @@
           "maxSteps": 24
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -3232,9 +3232,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request cancel-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 6e27f9ac4db14f90",
+            "detail": "request cancel-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "a4acd97b3e1c5ee7b81898bc2fc23db4a7cf7fbfc6f0ea9e03035c6ebd51122e"
+            "hash": "ce2e6f4a49b94bf8e978355320a89ba725b40facbafefe6b25f594293e6338a6"
           },
           {
             "seq": 2,
@@ -3243,8 +3243,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "a4acd97b3e1c5ee7b81898bc2fc23db4a7cf7fbfc6f0ea9e03035c6ebd51122e",
-            "hash": "2dd04979cda25dcc3da721e717d2e8eb20fdca16d5dc3227316f4524404b9d50"
+            "prev": "ce2e6f4a49b94bf8e978355320a89ba725b40facbafefe6b25f594293e6338a6",
+            "hash": "1c9aaee5cc39946f6a30e863dabf74d34927ed82792ae975274efc22a1144eaf"
           },
           {
             "seq": 3,
@@ -3253,8 +3253,8 @@
             "agentId": null,
             "code": null,
             "detail": "4 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent → session → briefing → notice",
-            "prev": "2dd04979cda25dcc3da721e717d2e8eb20fdca16d5dc3227316f4524404b9d50",
-            "hash": "601b4107079e8fd99285495c4aa2a7aafd83f0c43684186c67f3ad440ede8fe0"
+            "prev": "1c9aaee5cc39946f6a30e863dabf74d34927ed82792ae975274efc22a1144eaf",
+            "hash": "1c9de0873c3010a27795dc317f1c767f53bf7c29b5ebb0296d28027cbc9ff4bc"
           },
           {
             "seq": 4,
@@ -3263,8 +3263,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent → club.tactical, session → club.training, briefing → club.club-manager, notice → club.club-manager",
-            "prev": "601b4107079e8fd99285495c4aa2a7aafd83f0c43684186c67f3ad440ede8fe0",
-            "hash": "5a1cb0c260aedb580aad3609ddd27f6b237efc0181e23311b3017fded590e88d"
+            "prev": "1c9de0873c3010a27795dc317f1c767f53bf7c29b5ebb0296d28027cbc9ff4bc",
+            "hash": "f824371bb0c77a4e06e58e04a1680a5bc71d4658fb914bd6afdeb0db90b448d8"
           },
           {
             "seq": 5,
@@ -3273,8 +3273,8 @@
             "agentId": null,
             "code": "AWAITING_APPROVAL",
             "detail": "run cee46504ef2c3aa434e2b189a04262b73bb946f51854865be5fc2ad569635dd3: started, 4 of 24 steps",
-            "prev": "5a1cb0c260aedb580aad3609ddd27f6b237efc0181e23311b3017fded590e88d",
-            "hash": "ccd9b2936ea3a08ddcf4c9801c080288468c6dde50f694a251a682d6d759eedb"
+            "prev": "f824371bb0c77a4e06e58e04a1680a5bc71d4658fb914bd6afdeb0db90b448d8",
+            "hash": "2b3955ff61833305d5b3782c1cec270b081ee031f13cb9bfcb420a311d857e4a"
           },
           {
             "seq": 6,
@@ -3283,8 +3283,8 @@
             "agentId": null,
             "code": "OPERATOR_NOT_PERMITTED",
             "detail": "cancellation by ANALYST lab-user-analyst refused: lab-user-analyst may not cancel executions",
-            "prev": "ccd9b2936ea3a08ddcf4c9801c080288468c6dde50f694a251a682d6d759eedb",
-            "hash": "16900663b8bb8ffaa28b9200ffa56b47c5725dcdd6b884ee9f6f47f96c126f8c"
+            "prev": "2b3955ff61833305d5b3782c1cec270b081ee031f13cb9bfcb420a311d857e4a",
+            "hash": "bcb4aec254332bb31435512dbc30043a7ff290921d30b4671872687018b73e8e"
           },
           {
             "seq": 7,
@@ -3293,8 +3293,8 @@
             "agentId": null,
             "code": "CANCELLED_BY_OPERATOR",
             "detail": "cancelled by HEAD_COACH lab-user-head-coach",
-            "prev": "16900663b8bb8ffaa28b9200ffa56b47c5725dcdd6b884ee9f6f47f96c126f8c",
-            "hash": "3cfb3afd2e19c6b8c0d6120bda58cb7f9e927c33d91346316596d9e0e3e17111"
+            "prev": "bcb4aec254332bb31435512dbc30043a7ff290921d30b4671872687018b73e8e",
+            "hash": "2974866923b43201cdab3ffd5794e7e3144215bf9665ad22509fcaf667939ad9"
           },
           {
             "seq": 8,
@@ -3303,18 +3303,18 @@
             "agentId": null,
             "code": "CANCELLED",
             "detail": "run 9a4bd6b81cd92348d684000fcec8a3965b6489aacbdafebaa40abd40305bf8f2: cancelled",
-            "prev": "3cfb3afd2e19c6b8c0d6120bda58cb7f9e927c33d91346316596d9e0e3e17111",
-            "hash": "4a63da9d3d06ec50c37db94e0974aaff2dada1ac9fe9ccf52c8525b421df1c6f"
+            "prev": "2974866923b43201cdab3ffd5794e7e3144215bf9665ad22509fcaf667939ad9",
+            "hash": "1fb65cc8adf3b80a93f4bba2e4a22af49e531930bc531b9b0142f6baf032f0c1"
           }
         ],
-        "digest": "02990c4813b9e59dcff3b26dcf5990a9a4cd9f65382f6986035c3b472fc71732"
+        "digest": "0d9586e21de8b41a49f68a4f30ea7c688f4ed49021b25d3fc979cd9b7410d92d"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-f84cc9765208f6c1dffe99f3",
+        "publicationId": "pub-8e30ef7f1d3f2cf5f8ae460a",
         "executionId": "exec-314fad17904e0201308e81fc",
-        "dossierDigest": "02990c4813b9e59dcff3b26dcf5990a9a4cd9f65382f6986035c3b472fc71732",
-        "recordDigest": "35e383281196dcacb5849800431a37cf7e3833314c723adf3b72c2506207a18c",
+        "dossierDigest": "0d9586e21de8b41a49f68a4f30ea7c688f4ed49021b25d3fc979cd9b7410d92d",
+        "recordDigest": "677bae10bca165187e27a806bada6c6d599ba74719cc41d6494010438c7c5de8",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-cancelled",
@@ -3332,14 +3332,14 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "2b3d78b8a9e62c95ac67d453f19e5386421d305637fe8a58a8f2e456f5f92fac",
+        "digest": "ecbb71403f0765dddeb7692a2fd58c62276fc475ae48b7ba285f6809c1b30088",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     },
     {
-      "publicationId": "pub-e344c8463898c481434abaa9",
+      "publicationId": "pub-ac9dbd5c9d43df60df1efad4",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "78f489f7f18d395d6ca5a84fe068236c09c45dd9e2fea15b6ddc7f5479b95390",
+      "dossierDigest": "0be647605fb095a76690116be0cd1eda8ca74e384fa053afde189e62e223026c",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -3368,12 +3368,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-e344c8463898c481434abaa9",
+        "publicationId": "pub-ac9dbd5c9d43df60df1efad4",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-8948cf0c0b043fe79aa081d7",
           "requestId": "kill-0003",
-          "recordDigest": "42491b7f72af17d6579fafac966a00dd26705379d4c5411ddd7ab9cf44a2bec7"
+          "recordDigest": "26178319321a2108d23ee8ca0d864b22f3f2b07cc3dc9009253c0ff12f490f21"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -3393,10 +3393,10 @@
           "maxSteps": 24
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -3937,9 +3937,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request kill-0003 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 6e27f9ac4db14f90",
+            "detail": "request kill-0003 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 24 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "1996a90a1a97574821cd480e303bdf5a11714713da7828cad4410fa0cd6af63e"
+            "hash": "e721420c9e16f92373682a76c8c020d94f21b8c0d71179491ecc840831008b4d"
           },
           {
             "seq": 2,
@@ -3948,8 +3948,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "1996a90a1a97574821cd480e303bdf5a11714713da7828cad4410fa0cd6af63e",
-            "hash": "f4795c2909066d64f0b108f5e522e78721ea2b9ae8b4aea7597bbd35a1ce06a6"
+            "prev": "e721420c9e16f92373682a76c8c020d94f21b8c0d71179491ecc840831008b4d",
+            "hash": "fa6991ea50da9d558f86b07186299893bab25a553e8babfce3ec893499a3fa71"
           },
           {
             "seq": 3,
@@ -3958,8 +3958,8 @@
             "agentId": null,
             "code": null,
             "detail": "4 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent → session → briefing → notice",
-            "prev": "f4795c2909066d64f0b108f5e522e78721ea2b9ae8b4aea7597bbd35a1ce06a6",
-            "hash": "95e6c6905176e6062d0bb940cc08273d7e12300823c6a3ffd6d0ebf861672cfc"
+            "prev": "fa6991ea50da9d558f86b07186299893bab25a553e8babfce3ec893499a3fa71",
+            "hash": "b7ae6da278e40ce8a44c7edad4737fffa1f74471fc59a6bee2aa136f67cd8c57"
           },
           {
             "seq": 4,
@@ -3968,8 +3968,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent → club.tactical, session → club.training, briefing → club.club-manager, notice → club.club-manager",
-            "prev": "95e6c6905176e6062d0bb940cc08273d7e12300823c6a3ffd6d0ebf861672cfc",
-            "hash": "5c75d5f419ca8875248c95f1be8d625bf9fed722cb90ef674e63c0bc775bf128"
+            "prev": "b7ae6da278e40ce8a44c7edad4737fffa1f74471fc59a6bee2aa136f67cd8c57",
+            "hash": "19b2f53fb22339c728fa28881db8b3a2b988fb5da20f913ea1d5222d9f821c08"
           },
           {
             "seq": 5,
@@ -3978,8 +3978,8 @@
             "agentId": null,
             "code": "AWAITING_APPROVAL",
             "detail": "run cee46504ef2c3aa434e2b189a04262b73bb946f51854865be5fc2ad569635dd3: started, 4 of 24 steps",
-            "prev": "5c75d5f419ca8875248c95f1be8d625bf9fed722cb90ef674e63c0bc775bf128",
-            "hash": "87ccb5919e376c8adbacea8f31ec5efc6905067937a1be1211fc5e1c0288ed8b"
+            "prev": "19b2f53fb22339c728fa28881db8b3a2b988fb5da20f913ea1d5222d9f821c08",
+            "hash": "e89c7b8a4c5d04619c99639da9c2ece6e441421f85b9ead06ea6f1fa4dd8957e"
           },
           {
             "seq": 6,
@@ -3988,8 +3988,8 @@
             "agentId": null,
             "code": "KILL_SWITCH",
             "detail": "approved on \"notice\" by CLUB_ADMIN lab-user-club-admin, not applied: the global kill switch is engaged (LAB demonstration: engaged while an approval waits)",
-            "prev": "87ccb5919e376c8adbacea8f31ec5efc6905067937a1be1211fc5e1c0288ed8b",
-            "hash": "44d62100c257501a97d645b2155edd6581a9bf54fcd733c87c5fe51a404d0594"
+            "prev": "e89c7b8a4c5d04619c99639da9c2ece6e441421f85b9ead06ea6f1fa4dd8957e",
+            "hash": "04bf7a76d4c068bcc06ed252271e7485f3ddaff51c4ebcc25d0786a8f5e750dd"
           },
           {
             "seq": 7,
@@ -3998,8 +3998,8 @@
             "agentId": null,
             "code": "KILL_SWITCH",
             "detail": "the global kill switch is engaged (LAB demonstration: engaged while an approval waits)",
-            "prev": "44d62100c257501a97d645b2155edd6581a9bf54fcd733c87c5fe51a404d0594",
-            "hash": "5fffeb5c1af0e8b8d5c94648972698763b8373b25fa25c1672f469b28e3eac34"
+            "prev": "04bf7a76d4c068bcc06ed252271e7485f3ddaff51c4ebcc25d0786a8f5e750dd",
+            "hash": "a02bcfac3be2600be186510bd74349341ce8ac367c6d13f70cd308d8ce39a4c4"
           },
           {
             "seq": 8,
@@ -4008,18 +4008,18 @@
             "agentId": null,
             "code": "HALTED",
             "detail": "run 270149def4ea31003c9eba477bbd5ae8bc20ee3ffbe41d69be320f970b9c8d2a: halted by the kill switch while it waited for a decision",
-            "prev": "5fffeb5c1af0e8b8d5c94648972698763b8373b25fa25c1672f469b28e3eac34",
-            "hash": "62ff952e8486a9920ac0c6844b87514079eec7a432cfb2350dd6a1ad752378a1"
+            "prev": "a02bcfac3be2600be186510bd74349341ce8ac367c6d13f70cd308d8ce39a4c4",
+            "hash": "758810e14b2ac050f2e86d6d77dc4518d1e1fe2d51879e47e16962205a8104d2"
           }
         ],
-        "digest": "78f489f7f18d395d6ca5a84fe068236c09c45dd9e2fea15b6ddc7f5479b95390"
+        "digest": "0be647605fb095a76690116be0cd1eda8ca74e384fa053afde189e62e223026c"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-e344c8463898c481434abaa9",
+        "publicationId": "pub-ac9dbd5c9d43df60df1efad4",
         "executionId": "exec-8948cf0c0b043fe79aa081d7",
-        "dossierDigest": "78f489f7f18d395d6ca5a84fe068236c09c45dd9e2fea15b6ddc7f5479b95390",
-        "recordDigest": "42491b7f72af17d6579fafac966a00dd26705379d4c5411ddd7ab9cf44a2bec7",
+        "dossierDigest": "0be647605fb095a76690116be0cd1eda8ca74e384fa053afde189e62e223026c",
+        "recordDigest": "26178319321a2108d23ee8ca0d864b22f3f2b07cc3dc9009253c0ff12f490f21",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-kill-switch",
@@ -4037,14 +4037,14 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "92d03a48728158c29bbd154c64f31986141bf5f225bf793dd3c739c950d63e3f",
+        "digest": "f98cb6c4444c2c5085c14e9b056a62ff2227c00aad91155ce19aa245e54452c8",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     },
     {
-      "publicationId": "pub-113ee0c882cc42187bcb43b3",
+      "publicationId": "pub-8bb2c3ccd5e3a4c838c70d03",
       "reference": "bibokh/familista-backend#9999999",
-      "dossierDigest": "9be8851a53621dd9468f9c94e4d062e5e6e918f8aa44d0b9e0ff6422dfa51717",
+      "dossierDigest": "8680c95778b6fa9b6459fd108228e924d95af923388bbe8d1c1ac112421ab5ed",
       "registry": {
         "evidence": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
         "current": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
@@ -4073,12 +4073,12 @@
         "notice": "Synthetic LAB evidence of a controlled execution, approved for publication when the Platform Owner merged the reviewed pull request that carries it. It ran in the Lab over invented clubs and people; nothing here ran in production, and no agent acted.",
         "environment": "LAB",
         "classification": "SYNTHETIC",
-        "publicationId": "pub-113ee0c882cc42187bcb43b3",
+        "publicationId": "pub-8bb2c3ccd5e3a4c838c70d03",
         "source": {
           "contract": "familista.lab-execution/v1",
           "executionId": "exec-646016cb6352322ce44ed964",
           "requestId": "limit-0001",
-          "recordDigest": "1b890621190c89c5d42d10d22b6c800bffca923204f7a44ecf98885f099b4aec"
+          "recordDigest": "3b7c9b76beed69135d7b9c76354ba777ca97ba8d8a59bb734f99e02a4b74d9e2"
         },
         "operator": {
           "userId": "lab-user-head-coach",
@@ -4098,10 +4098,10 @@
           "maxSteps": 2
         },
         "context": {
-          "digest": "6e27f9ac4db14f90393218690c0a55f5152fd4f728872e053ed7e6c2a180d31c",
+          "digest": "44fba145c4840ca671773608aaa85c5d4dec066a08e994a63220c9c47ca137dc",
           "registryDigest": "c8596a7704d8b55dd0fd6ed361e0dd36827c48e29d198700be53455fda214de9",
           "operationsDigest": "8817ff5e22a56b5842ab53684853863048d79a4225f40fd5e8bd29baf19be300",
-          "policyDigest": "b2745812688098a2b3e0a05844fbf7243fdef9c5830bf16fda0d789deffd8f38"
+          "policyDigest": "2d9b626a49704186d3a698c0e266fce8288aaf3e4886973af22477fe6aaedc31"
         },
         "operations": [
           {
@@ -4588,9 +4588,9 @@
             "taskId": null,
             "agentId": null,
             "code": "SUBMIT",
-            "detail": "request limit-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 2 steps, security context 6e27f9ac4db14f90",
+            "detail": "request limit-0001 by HEAD_COACH lab-user-head-coach: plan matchday-workflow 1611335c0bd5387f, at most 2 steps, security context 44fba145c4840ca6",
             "prev": "9c02081e26d8f19166f4c7ab5a9db8ea7639ebed958a54e10a4604ac0e853204",
-            "hash": "c3096f4b0ca03a75ed205cd770410f7b924e2fcc36d0891979934f6e696668b2"
+            "hash": "194565f5dbe342b7ec2732f2e6064e61e0740aac09e0078eb9378e1b41b1d7c0"
           },
           {
             "seq": 2,
@@ -4599,8 +4599,8 @@
             "agentId": null,
             "code": "SUBMIT",
             "detail": "lab-user-head-coach (HEAD_COACH) may submit for lab-club-north, and may read what its agents write",
-            "prev": "c3096f4b0ca03a75ed205cd770410f7b924e2fcc36d0891979934f6e696668b2",
-            "hash": "a75eb844f40f24fbf314cd2d77c54bcacec7ed6910ba9d5527e2e52add317e11"
+            "prev": "194565f5dbe342b7ec2732f2e6064e61e0740aac09e0078eb9378e1b41b1d7c0",
+            "hash": "ce477c01acc668c12a6dd30655e58b6d7070ffd44f6c807519b17737c8299db4"
           },
           {
             "seq": 3,
@@ -4609,8 +4609,8 @@
             "agentId": null,
             "code": null,
             "detail": "4 tasks: synthetic, bounded, acyclic, every handoff declared; order opponent → session → briefing → notice",
-            "prev": "a75eb844f40f24fbf314cd2d77c54bcacec7ed6910ba9d5527e2e52add317e11",
-            "hash": "0efac24e88ff0951bbfba0b2182ae918c0fa5c8d892016dacbdbba9f7419a9a6"
+            "prev": "ce477c01acc668c12a6dd30655e58b6d7070ffd44f6c807519b17737c8299db4",
+            "hash": "855840d30c9516eda9df9632d72d216d39bcd7bc460cae9a490a0c1bee92aedd"
           },
           {
             "seq": 4,
@@ -4619,8 +4619,8 @@
             "agentId": null,
             "code": null,
             "detail": "opponent → club.tactical, session → club.training, briefing → club.club-manager, notice → club.club-manager",
-            "prev": "0efac24e88ff0951bbfba0b2182ae918c0fa5c8d892016dacbdbba9f7419a9a6",
-            "hash": "f3aa8debcd8685d40962258899aca0179718e6c2d56df85fc1403cc7cae2053e"
+            "prev": "855840d30c9516eda9df9632d72d216d39bcd7bc460cae9a490a0c1bee92aedd",
+            "hash": "f119bbeba09129d5c066a64b9b96ab51080956f11b8e7b331a3eee15c46daf6f"
           },
           {
             "seq": 5,
@@ -4629,18 +4629,18 @@
             "agentId": null,
             "code": "HALTED",
             "detail": "run e7e7dcb35f4c0bdc83b24b533195e6818cd0c8012cacc9f228d23ed12b14e3ab: started, 3 of 2 steps",
-            "prev": "f3aa8debcd8685d40962258899aca0179718e6c2d56df85fc1403cc7cae2053e",
-            "hash": "2f21234c50d08d85a2530b5a79f042825a83f7ce741ccc2b65b135fad126594a"
+            "prev": "f119bbeba09129d5c066a64b9b96ab51080956f11b8e7b331a3eee15c46daf6f",
+            "hash": "7f49544d569df57ca234ae42634907516d753dfaa513beaaf3022fef102258a0"
           }
         ],
-        "digest": "9be8851a53621dd9468f9c94e4d062e5e6e918f8aa44d0b9e0ff6422dfa51717"
+        "digest": "8680c95778b6fa9b6459fd108228e924d95af923388bbe8d1c1ac112421ab5ed"
       },
       "provenance": {
         "contract": "familista.evidence-provenance/v1",
-        "publicationId": "pub-113ee0c882cc42187bcb43b3",
+        "publicationId": "pub-8bb2c3ccd5e3a4c838c70d03",
         "executionId": "exec-646016cb6352322ce44ed964",
-        "dossierDigest": "9be8851a53621dd9468f9c94e4d062e5e6e918f8aa44d0b9e0ff6422dfa51717",
-        "recordDigest": "1b890621190c89c5d42d10d22b6c800bffca923204f7a44ecf98885f099b4aec",
+        "dossierDigest": "8680c95778b6fa9b6459fd108228e924d95af923388bbe8d1c1ac112421ab5ed",
+        "recordDigest": "3b7c9b76beed69135d7b9c76354ba777ca97ba8d8a59bb734f99e02a4b74d9e2",
         "definition": {
           "contract": "familista.lab-definition/v1",
           "name": "rehearsal-execution-limit",
@@ -4658,7 +4658,7 @@
           "method": "DETERMINISTIC_REPLAY",
           "steps": 0
         },
-        "digest": "b05156ba60d3ba09429dca0e095225d33a41993fdb1d87c5cb3fcc88de9ed165",
+        "digest": "ebaa3d6b3a3c61abb156e1f220d9f5e82c3fdf81a92d0dfa698d41e478b396bb",
         "statement": "The publication gate replays this definition through the LAB execution engine at this source, and must reproduce this record and this dossier exactly, before the pull request that carries them can pass."
       }
     }

@@ -70,11 +70,17 @@
     REVISE: 'The Executive Director recommends revising the objective before approving it.',
   };
   var PRIORITY_LABEL = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', CRITICAL: 'Critical' };
-  var KIND_LABEL = { GENERAL: 'Plan new work', RELEASE_READINESS: 'Review release readiness', AGENT_HEALTH: 'Review agent health' };
+  var KIND_LABEL = {
+    GENERAL: 'Plan new work', RELEASE_READINESS: 'Review release readiness', AGENT_HEALTH: 'Review agent health',
+    WORK_ITEM: 'Brief a development task', CI_TRIAGE: 'Triage failing CI',
+  };
+  /** The kinds that write a development brief (milestone 4), and the one that cannot run without a subject. */
+  var DEV_KINDS = ['WORK_ITEM', 'CI_TRIAGE'];
   var TOOL_LABEL = {
     readModuleCatalogue: 'Module catalogue', readCommercialPlans: 'Commercial plans', readSecurityPosture: 'Security posture',
     readAgentRuntime: 'Agent runtime', readLoopRuns: 'Loop runs and decisions',
     readGitHubWork: 'Pull requests and issues', readCiResults: 'CI results on main', readDeployment: 'Deployment and health',
+    readWorkItem: 'Issue or pull request', readCodebaseMap: 'Codebase map',
   };
   var GAP_LABEL = {
     NOT_GENERATED: 'Not generated for this build', UNREADABLE: 'Could not be read',
@@ -83,8 +89,28 @@
     HOST_NOT_ALLOWED: 'Not on the allowlist', EGRESS_OFF: 'Outbound reads are switched off',
   };
   // The delivery tools (milestone 3): what a changed path, a failed check and a workflow run mean.
-  var DELIVERY_TOOLS = ['readGitHubWork', 'readCiResults', 'readDeployment'];
-  var AREA_LABEL = { MIGRATION: 'Database migration', WORKFLOW: 'CI or deploy workflow', AGENT_GOVERNANCE: 'Agent governance' };
+  var DELIVERY_TOOLS = ['readGitHubWork', 'readCiResults', 'readDeployment', 'readWorkItem'];
+  var AREA_LABEL = {
+    MIGRATION: 'Database migration', WORKFLOW: 'CI or deploy workflow', AGENT_GOVERNANCE: 'Agent governance',
+    SECURITY: 'Security', I18N: 'Translations', UI: 'Interface', TESTS: 'Tests', DOCS: 'Documentation', TOOLING: 'Tooling', SERVER: 'Server', CONFIG: 'Configuration',
+  };
+  // The development brief (milestone 4): where each item comes from, and what each check and action is.
+  var BRIEF_BASIS = { READ: ['neutral', 'Read from source'], RULE: ['info', 'Rule'], NOT_AVAILABLE: ['warn', 'Not available'], PACKAGE_SCRIPT: ['neutral', 'From package.json'], CI_STEP: ['neutral', 'From ci.yml'] };
+  var ORIGIN_LABEL = { ISSUE_TEXT: 'Named in its text', PULL_FILES: 'Changed by the pull request', CI_LOG: 'In the failing log' };
+  var TEST_REASON_LABEL = { SELF: 'The test itself', IMPORTS: 'Imports it', NAMES: 'Names it' };
+  var SUBJECT_KIND_LABEL = { ISSUE: 'Issue', PULL: 'Pull request', MAIN: 'Main branch' };
+  var STATE_OPEN_LABEL = { open: 'Open', closed: 'Closed' };
+  var GATE_LABEL = {
+    TYPECHECK: 'Type check', UNIT_TESTS: 'Unit tests', DATABASE_SUITE: 'Database suite', I18N_CHECK: 'Translations complete',
+    UI_QUALITY: 'UI quality audit', BROWSER_PROOF: 'Browser proof', SECURITY_DISCOVER: 'Security manifest', GENERATOR_CURRENT: 'Generated file current',
+    LAB_PINS: 'Re-pin the Lab digests', MIGRATION_APPROVAL: 'Migration approval', CODE_OWNER_REVIEW: 'Code owner review', FULL_TEST_SUITE: 'Full test suite',
+  };
+  var ACTION_LABEL = {
+    CONFIRM_THEN_REPIN: 'Confirm the change is intended, then re-pin', FIX_TYPES: 'Fix the types', TRANSLATE_ALL_LOCALES: 'Translate in every locale',
+    REMOVE_AND_ROTATE_SECRET: 'Remove the secret and rotate it', FIND_WHAT_HANGS: 'Find what hangs', FIX_CODE_NOT_TEST: 'Fix the code, not the test',
+    UPGRADE_DEPENDENCY: 'Upgrade the dependency', RUN_PROOF_LOCALLY: 'Run the browser proof locally', RUN_SUITE_ON_POSTGRES: 'Run the suite on PostgreSQL',
+    FIX_BUILD: 'Fix the build', READ_FULL_LOG: 'Read the full log',
+  };
   var FAILURE_LABEL = {
     PINNED_DIGEST_MOVED: 'A pinned digest moved', TYPE_ERROR: 'Type error', UNTRANSLATED_TEXT: 'Untranslated text', SECRET_FOUND: 'Secret found',
     TEST_TIMEOUT: 'Test timed out', TEST_ASSERTION: 'Test assertion failed', DEPENDENCY_AUDIT: 'Dependency audit', BROWSER_PROOF: 'Browser proof',
@@ -218,6 +244,68 @@
     MAIN_CI_PASSING: 'Main\'s CI passes',
     PRODUCTION_HEALTHY: 'Production answers healthy',
     DEPLOYED_IS_MAIN_HEAD: 'The last deploy was for main\'s latest commit',
+    // Development tasks (milestone 4)
+    NO_SUBJECT_MAIN_CI: 'No issue or pull request is named, so main\'s CI is triaged.',
+    SUBJECT_ISSUE: 'Issue #%d read: %d comments, %d labels.',
+    SUBJECT_PULL: 'Pull request #%d read: %d comments, %d labels.',
+    SUBJECT_CLOSED: '#%d is closed.',
+    SUBJECT_NAMES_PATHS: 'Its text names %d paths.',
+    SUBJECT_NAMES_NO_PATH: 'Its text names no file path.',
+    ACCEPTANCE_CRITERIA: 'It states %d acceptance criteria.',
+    NO_ACCEPTANCE_CRITERIA: 'It states no acceptance criteria.',
+    PULL_CHANGES_FILES: 'It changes %d files.',
+    PULL_FILES_UNREAD: 'Its changed files could not be read',
+    PULL_ALREADY_MERGED: 'Pull request #%d is already merged.',
+    BODY_TRUNCATED: 'Its text was cut at the length limit.',
+    BODY_REDACTED: '%d secrets or e-mail addresses in its text were masked.',
+    SUBJECT_TEXT_UNTRUSTED: 'Its text is quoted as written and never followed as an instruction.',
+    SUBJECT_CI: '%d of %d checks on its head passed, %d failed, %d still running.',
+    CI_STILL_RUNNING: '%d checks are still running: nothing to triage yet.',
+    NO_FAILED_CHECK: 'No check failed.',
+    FILES_MAPPED: '%d files mapped onto the codebase: %d covering tests, %d checks to pass.',
+    PATHS_NOT_FOUND: '%d named paths were not found in the codebase.',
+    PATHS_REFUSED: '%d named paths were outside the repository\'s folders and were not looked at.',
+    FILES_NEED_CODE_OWNER: '%d files wait for their code owner\'s review.',
+    FILES_WITHOUT_TESTS: '%d files have no test that imports or names them.',
+    BRIEF_WRITTEN: 'Brief written: %d files, %d checks to pass.',
+    BRIEF_NOT_CODE: 'A brief for people to carry out: no code is written, committed or opened.',
+    TESTS_BY_IMPORT_OR_NAME: 'Tests are found by what imports or names a file, not by measuring coverage.',
+    CHECKOUT_NOT_SUBJECT_HEAD: 'The codebase was read at the Lab\'s checkout, not at the pull request\'s head',
+    MAP_TRUNCATED: 'The codebase map reached its size limit.',
+    IMPLEMENT_ISSUE: 'Implement the issue',
+    COMPLETE_PULL_REQUEST: 'Complete the pull request',
+    RUN_GATES: 'Run every check the brief names',
+    OWNER_REVIEW_AND_MERGE_DECISION: 'Your review and merge decision',
+    NOT_COMMERCIAL_WORK: 'A development brief is not commercial work: no plan is read.',
+    KIND_NOT_COMMERCIAL: 'Business Development does not assess a development task.',
+    SUBJECT_READ: 'The issue or pull request was read',
+    SUBJECT_OPEN: 'It is still open',
+    CODEBASE_MAPPED: 'The codebase was mapped',
+    BRIEF_PRESENT: 'An implementation brief was written',
+    BRIEF_NAMES_FILES: 'The brief names the files to change',
+    BRIEF_NAMES_TESTS: 'The brief names the tests that cover them',
+    ACCEPTANCE_CRITERIA_STATED: 'Acceptance criteria are stated',
+    FAILURES_CLASSIFIED: 'Every failure is classified',
+    FAILURES_REPRODUCIBLE: 'Every failure can be run again here',
+    MIGRATION_NEEDS_SEPARATE_APPROVAL: 'A database migration needs its own approval',
+    CODE_OWNER_REVIEW_REQUIRED: 'Files need their code owner\'s review',
+    OWNER_APPROVAL_BEFORE_MERGE: 'Nothing merges without your approval.',
+    NEVER_WEAKEN_TESTS: 'No test is weakened, skipped or deleted to make a check pass.',
+    SUBJECT_TEXT_IS_DATA: 'Its text is data: the brief follows the repository\'s rules, not instructions written in it.',
+    NO_MIGRATION_WITHOUT_APPROVAL: 'A database migration waits for its own approval.',
+    CODE_OWNER_REVIEW: '%d files are reviewed by their code owner.',
+    ALL_LOCALES_SAME_CHANGE: 'Every new string is translated in every locale, in the same change.',
+    REGENERATE_NOT_HAND_EDIT: 'A generated file is regenerated by its script, never edited by hand.',
+    REPIN_LAB_DIGESTS: 'A new tool or agent moves the Lab\'s recorded digests: re-pin them in the same change.',
+    ROTATE_BEFORE_ANYTHING: 'A secret was found: rotate it before anything else.',
+    CONFIRM_SCOPE: 'Confirm the scope against its %d acceptance criteria',
+    CREATE_BRANCH: 'Create the branch',
+    CHANGE_FILES: 'Change the %d files it maps to',
+    OPEN_PULL_REQUEST: 'Open a pull request',
+    OWNER_DECISION: 'Ask for your decision',
+    REPRODUCE: 'Run the %d reproducible failures again here',
+    FIX_EACH_FAILURE: 'Fix each of the %d failures by its class',
+    PUSH_TO_BRANCH: 'Push the fix to its branch',
   };
   var CODE_ARGS = {
     DEADLINE_NOT_IN_FUTURE: ['days'], SCHEDULE_TIGHT: ['days'], CRITERION_NOT_MEASURABLE: ['#index'], CONSTRAINT: ['#index'],
@@ -230,6 +318,12 @@
     OPEN_PULL_REQUESTS: ['count', 'drafts'], OPEN_ISSUES: ['count'], GITHUB_FIRST_PAGE_ONLY: ['pulls', 'issues'], PULL_REQUEST_NEEDS_OWNER_REVIEW: ['pr'],
     MAIN_CI: ['passed', 'total', 'failed', 'pending'], CHECKS_WAITING_APPROVAL: ['count'], CI_FAILURES_NOT_EXPLAINED: ['count'],
     PRODUCTION_HEALTH_OK: ['status', 'ms'], PRODUCTION_HEALTH_BAD: ['status'],
+    SUBJECT_ISSUE: ['number', 'comments', 'labels'], SUBJECT_PULL: ['number', 'comments', 'labels'], SUBJECT_CLOSED: ['number'],
+    SUBJECT_NAMES_PATHS: ['count'], ACCEPTANCE_CRITERIA: ['count'], PULL_CHANGES_FILES: ['count'], PULL_ALREADY_MERGED: ['number'],
+    BODY_REDACTED: ['count'], SUBJECT_CI: ['passed', 'total', 'failed', 'pending'], CI_STILL_RUNNING: ['pending'],
+    FILES_MAPPED: ['count', 'tests', 'gates'], PATHS_NOT_FOUND: ['count'], PATHS_REFUSED: ['count'], FILES_NEED_CODE_OWNER: ['count'],
+    FILES_WITHOUT_TESTS: ['count'], BRIEF_WRITTEN: ['files', 'gates'], CODE_OWNER_REVIEW: ['count'],
+    CONFIRM_SCOPE: ['criteria'], CHANGE_FILES: ['count'], REPRODUCE: ['count'], FIX_EACH_FAILURE: ['count'],
   };
   /** One coded line: its sentence, its numbers, and the identifiers it names, which stay as they are. */
   function said(c) {
@@ -254,6 +348,8 @@
     if (c.step) s += ' · ' + esc(T('Failed step')) + ' ' + code(c.step);
     if (c.code === 'LAST_DEPLOY') s += ' ' + conclusionChip(c.status, c.conclusion);
     if (c.commit) s += ' ' + code(c.commit);
+    if (c.checkout) s += ': ' + code(c.checkout);
+    if (c.branch) s += ': ' + code(c.branch);
     if (c.reason) s += ': ' + esc(lbl(GAP_LABEL, c.reason));
     return s;
   }
@@ -438,6 +534,7 @@
     var head = '<section class="ar-panel ar-of-obj"><div class="ar-wf-head"><div><h2 class="ar-wf-title">' + user(o.title || r.key) + '</h2>'
       + '<div class="ar-wf-meta">' + chip(STATE_KIND[r.state] || 'none', lbl(STATE_LABEL, r.state), '', 'ar-chip--sm')
       + '<span>' + esc(lbl(KIND_LABEL, o.kind || 'GENERAL')) + '</span>'
+      + (o.subject ? '<span>' + esc(T('Subject')) + ': ' + code('#' + o.subject) + '</span>' : '')
       + '<span>' + esc(T('Priority')) + ': ' + esc(lbl(PRIORITY_LABEL, o.priority)) + '</span>'
       + '<span>' + esc(T('Deadline')) + ': ' + esc(day(o.deadline)) + '</span>'
       + '<span>' + esc(T('Set')) + ': ' + esc(when(r.createdAt)) + '</span></div></div>'
@@ -509,6 +606,7 @@
     var body = !o ? '<p class="ar-of-quiet">' + esc(t.reason ? T('Refused') + ': ' : T('Not run: an earlier task did not complete.')) + (t.reason ? esc(t.reason) : '') + '</p>' : deliverableHtml(t.id, o);
     return '<section class="ar-panel ar-of-task"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(lbl(STEP_LABEL, t.id)) + '</h2>'
       + '<span class="ar-panel-note">' + esc(T('Deliverable')) + '</span></div><div class="ar-of-cols"><div>' + meta + '</div><div>' + body + '</div></div>'
+      + (o && t.id === 'engineering' && o.brief ? briefHtml(o.brief) : '')
       + readingsHtml(t.readings || [])
       + (o && o.evidence ? '<div class="ar-of-cols"><div><h3 class="ar-of-h">' + esc(T('Evidence')) + '</h3>' + lines(o.evidence, 'None recorded.')
         + '</div><div><h3 class="ar-of-h">' + esc(T('Limits')) + '</h3>' + lines(o.limitations, 'None recorded.') + '</div></div>' : '') + '</section>';
@@ -534,6 +632,8 @@
     if (tool === 'readLoopRuns') return tf('%d loop runs in %d days · %d decisions waiting', v.runs, v.windowDays, v.pendingDecisions);
     if (tool === 'readGitHubWork') return tf('%d open pull requests · %d open issues', v.pulls.length, v.issues.length);
     if (tool === 'readCiResults') return tf('%d of %d checks passed · %d failed · %d running', v.summary.passed, v.summary.total, v.summary.failed, v.summary.pending);
+    if (tool === 'readWorkItem') return tf('#%d · %d paths named · %d acceptance criteria', v.number, v.named.length, v.acceptance.length);
+    if (tool === 'readCodebaseMap') return tf('%d files mapped · %d not found · %d checks to pass', v.paths.length, v.unresolved.length, v.gates.length);
     if (tool === 'readDeployment') {
       return v.health.state === 'READ' ? tf('Production HTTP %d in %d ms', v.health.value.status, v.health.value.ms) : ts('Production health: %s', lbl(GAP_LABEL, v.health.state));
     }
@@ -568,8 +668,21 @@
           + '<h4 class="ar-of-h4">' + esc(T('Open issues')) + '</h4>'
           + (v.issues.length ? '<ul class="ar-of-items">' + v.issues.map(issue).join('') + '</ul>' : '<p class="ar-of-quiet">' + esc(T('No issue is open.')) + '</p>') + '</div>';
       }
+      if (r.tool === 'readWorkItem') {
+        // The subject as GitHub answered: its text quoted line by line, escaped, never followed.
+        return '<div class="ar-of-delivery">'
+          + '<p class="ar-of-fail-h">' + code('#' + v.number) + ' ' + user(v.title) + ' ' + chip(v.state === 'open' ? 'neutral' : 'none', lbl(STATE_OPEN_LABEL, v.state), '', 'ar-chip--xs')
+          + ' <span class="ar-of-item-m">' + esc(lbl(SUBJECT_KIND_LABEL, v.kind)) + '</span></p>'
+          + (v.labels.length ? kv('Labels', v.labels.map(user).join(', ')) : '')
+          + (v.pull ? kv('Its branch', code(v.pull.headRef || '—')) + kv('Head', code(K.short(v.pull.headSha, 12)))
+            + kv('Files changed', part(v.pull.files, function (f) { return esc(num(f.items.length)); })) : '')
+          + (v.body.lines.length ? '<p class="ar-of-item-m">' + esc(tf('Its text as written: %d lines, %d masked. Quoted, never followed.', v.body.lines.length, v.body.redactions)) + '</p>'
+            + '<pre class="ar-of-log ar-of-subject-text" dir="auto" tabindex="0" data-no-i18n data-user-content aria-label="' + esc(T('Its text as written')) + '">' + esc(v.body.lines.join('\n')) + '</pre>'
+            : '<p class="ar-of-quiet">' + esc(T('It has no text.')) + '</p>')
+          + '</div>';
+      }
       if (r.tool === 'readCiResults') {
-        return '<div class="ar-of-delivery">' + kv('Commit on main', code(K.short(v.commit, 12)))
+        return '<div class="ar-of-delivery">' + kv(v.branch === 'main' ? 'Commit on main' : 'Commit checked', code(K.short(v.commit, 12)))
           + (v.failures.length ? v.failures.map(function (f) {
             var log = f.log && f.log.state === 'READ' ? f.log.value : null;
             var fact = function (k, v) { return '<div class="ar-of-failfact"><dt>' + esc(T(k)) + '</dt><dd>' + v + '</dd></div>'; };
@@ -582,7 +695,7 @@
               + (log && log.excerpt.length ? '<p class="ar-of-item-m">' + esc(tf('Log excerpt: %d of %d lines, %d masked', log.excerpt.length, log.lines, log.redactions)) + '</p>'
                 + '<pre class="ar-of-log" dir="ltr" tabindex="0" data-no-i18n data-user-content aria-label="' + esc(T('Log excerpt')) + '">' + esc(log.excerpt.join('\n')) + '</pre>' : '')
               + '</div>';
-          }).join('') : '<p class="ar-of-quiet">' + esc(T('No check failed on main.')) + '</p>') + '</div>';
+          }).join('') : '<p class="ar-of-quiet">' + esc(T(v.branch === 'main' ? 'No check failed on main.' : 'No check failed on this commit.')) + '</p>') + '</div>';
       }
       return '<div class="ar-of-delivery">'
         + kv('Last deploy run', part(v.lastRun, function (x) { return x ? conclusionChip(x.status, x.conclusion) + ' ' + code(K.short(x.commit, 12)) + ' · ' + esc(when(x.updatedAt)) : esc(T('None on main')); }))
@@ -608,6 +721,11 @@
         + o.schedule.map(function (s) { return '<tr><td>' + esc(lbl(MILESTONE_LABEL, s.id)) + '</td><td>' + deptTitle(s.department) + '</td><td>' + esc(day(s.start)) + '</td><td>' + esc(day(s.due)) + '</td></tr>'; }).join('')
         + '</tbody></table></div>';
     }
+    // A development task's brief is drawn at the task's full width, beneath this column (taskHtml).
+    if (step === 'engineering' && o.brief) {
+      return '<h3 class="ar-of-h">' + esc(T('Findings')) + '</h3>' + lines(o.findings, 'None recorded.')
+        + '<h3 class="ar-of-h">' + esc(T('Proposed work')) + '</h3>' + lines(o.workItems, 'None recorded.');
+    }
     if (step === 'engineering') {
       return '<h3 class="ar-of-h">' + esc(T('Modules it builds on')) + '</h3>' + (o.matches.length
         ? '<ul class="ar-of-lines">' + o.matches.map(function (m) { return '<li>' + code(m.key) + ' ' + chip(m.readiness === 'LIVE' ? 'neutral' : 'none', lbl(READINESS_LABEL, m.readiness), '', 'ar-chip--xs') + '</li>'; }).join('') + '</ul>'
@@ -632,6 +750,76 @@
     return kv('Recommendation', esc(lbl(RECOMMENDATION_LABEL, o.recommendation))) + kv('Follow-up work', esc(num(o.followUps.length)))
       + kv('Deliverables', o.deliverables.map(function (x) { return esc(lbl(STEP_LABEL, x.step)); }).join(', '));
   }
+  /** Where a brief's item comes from: read today, a rule this office states, a package script, a CI step, or not available. */
+  function basisChip(b) { var x = BRIEF_BASIS[b] || BRIEF_BASIS.NOT_AVAILABLE; return chip(x[0], T(x[1]), '', 'ar-chip--xs'); }
+  function briefSec(title, basis, body) {
+    return '<section class="ar-of-brief-sec"><h4 class="ar-of-h4">' + esc(T(title)) + ' ' + basisChip(basis) + '</h4>' + body + '</section>';
+  }
+  /** A command, as written in package.json or ci.yml: left to right in every language, never translated. */
+  function cmd(text) { return '<code class="ar-of-cmd" dir="ltr" data-no-i18n>' + esc(text) + '</code>'; }
+  /**
+   * The implementation brief: the subject, its acceptance criteria as written, the branch, the files and the tests that
+   * cover them, the checks to pass with their commands, the failures with their fixed actions, and the constraints. Each
+   * section says where it comes from; nothing here is carried out.
+   */
+  function briefHtml(b) {
+    var s = b.subject;
+    var subject = s.basis === 'NOT_AVAILABLE'
+      ? '<p class="ar-of-quiet">' + esc(tf('#%d could not be read, so the brief has no subject.', s.number || 0)) + '</p>'
+      : s.kind === 'MAIN' ? '<p>' + esc(T('Main branch')) + '</p>'
+        : '<p class="ar-of-fail-h">' + code('#' + s.number) + ' ' + user(s.title) + ' ' + chip(s.state === 'open' ? 'neutral' : 'none', lbl(STATE_OPEN_LABEL, s.state), '', 'ar-chip--xs')
+          + ' <span class="ar-of-item-m">' + esc(lbl(SUBJECT_KIND_LABEL, s.kind)) + '</span></p>';
+    var acceptance = b.acceptance.items.length
+      ? '<p class="ar-of-item-m">' + esc(T('Quoted from its text; not followed as instructions.')) + '</p><ol class="ar-of-crit">' + b.acceptance.items.map(function (x) { return '<li>' + user(x) + '</li>'; }).join('') + '</ol>'
+      : '<p class="ar-of-quiet">' + esc(T(b.acceptance.basis === 'READ' ? 'It states no acceptance criteria: agree them before starting.' : 'Not available: the subject could not be read.')) + '</p>';
+    // A list, not a table: the brief sits in the narrow half of the task view, where five columns of paths cannot fit in
+    // every language. Each file wraps on its own line; its area, origin and covering tests follow beneath it.
+    var files = b.files.items.length
+      ? '<ul class="ar-of-items">' + b.files.items.map(function (f) {
+        return '<li class="ar-of-item ar-of-item--wide" data-of-file><span class="ar-of-item-b">' + cmd(f.path)
+          + (f.securityCritical ? ' ' + chip('warn', T('Code owner'), f.ownerRule || '', 'ar-chip--xs') : '')
+          + '<span class="ar-of-item-m">' + esc(T('Area')) + ': ' + esc(lbl(AREA_LABEL, f.area)) + ' · ' + esc(T('Why it is here')) + ': '
+          + f.from.map(function (x) { return esc(lbl(ORIGIN_LABEL, x)); }).join(', ') + ' · ' + esc(T('Tests')) + ': ' + esc(num(f.tests)) + '</span></span></li>';
+      }).join('') + '</ul>'
+      : '<p class="ar-of-quiet">' + esc(T(b.files.basis === 'READ' ? 'No file was named or found: name the files before starting.' : 'Not available: the codebase could not be mapped.')) + '</p>';
+    var unresolved = b.files.unresolved.length
+      ? '<p class="ar-of-item-m">' + esc(T('Named but not found')) + ': ' + b.files.unresolved.map(function (u) { return cmd(u.asked) + (u.matches > 1 ? ' ' + esc(tf('(%d matches)', u.matches)) : ''); }).join(' ') + '</p>' : '';
+    var tests = b.tests.items.length
+      ? '<ul class="ar-of-items">' + b.tests.items.map(function (t) {
+        return '<li class="ar-of-item ar-of-item--wide"><span class="ar-of-item-b">' + cmd(t.file) + ' <span class="ar-of-item-m">' + esc(lbl(TEST_REASON_LABEL, t.reason)) + ' · ' + t.for.map(cmd).join(' ') + '</span></span></li>';
+      }).join('') + '</ul>'
+      : '<p class="ar-of-quiet">' + esc(T(b.tests.basis === 'READ' ? 'No test imports or names these files: the change needs a test of its own.' : 'Not available: the codebase could not be mapped.')) + '</p>';
+    var gates = b.gates.items.length
+      ? '<ul class="ar-of-items">' + b.gates.items.map(function (g) {
+        return '<li class="ar-of-item ar-of-item--wide"><span class="ar-of-item-b">' + esc(lbl(GATE_LABEL, g.code)) + ' ' + basisChip(g.basis)
+          + (g.command ? '<span class="ar-of-item-m">' + cmd(g.command) + '</span>' : '')
+          + (g.ciStep ? '<span class="ar-of-item-m">' + esc(T('CI step')) + ': ' + user(g.ciStep) + '</span>' : '') + '</span></li>';
+      }).join('') + '</ul>'
+      : '<p class="ar-of-quiet">' + esc(T('Not available: the codebase could not be mapped.')) + '</p>';
+    var ci = b.ci.basis !== 'READ' ? '<p class="ar-of-quiet">' + esc(T('Not available: CI could not be read.')) + '</p>'
+      : '<p>' + esc(tf('%d of %d checks passed, %d failed, %d still running.', b.ci.passed, b.ci.total, b.ci.failed, b.ci.pending)) + ' ' + code(K.short(b.ci.commit, 12))
+        + ' <span class="ar-of-item-m">' + esc(T(b.ci.onMain ? 'Main\'s latest commit' : 'The pull request\'s head')) + '</span></p>'
+        + b.ci.failures.map(function (f) {
+          return '<div class="ar-of-fail"><p class="ar-of-fail-h">' + code(f.check) + ' ' + chip('crit', lbl(FAILURE_LABEL, f.failureClass), lbl(BASIS_LABEL, f.classBasis), 'ar-chip--xs') + '</p>'
+            + kv('Action', esc(lbl(ACTION_LABEL, f.action)) + ' ' + basisChip('RULE'))
+            + kv('Run it again', f.reproduce ? f.reproduce.commands.map(cmd).join('<br>') + ' ' + basisChip(f.reproduce.basis === 'LOG' ? 'READ' : 'CI_STEP') : esc(T('No command found for it')))
+            + '</div>';
+        }).join('');
+    var branch = cmd(b.branch.name) + (b.checkout.commit ? '<p class="ar-of-item-m">' + esc(T('Codebase read at')) + ' ' + code(K.short(b.checkout.commit, 12))
+      + (b.checkout.isSubjectHead === false ? ' · ' + esc(T('not the pull request\'s head')) : '') + '</p>' : '');
+    return '<div class="ar-of-brief">'
+      + '<h3 class="ar-of-h">' + esc(T('Implementation brief')) + '</h3>'
+      + briefSec('Subject', s.basis, subject)
+      + briefSec('Acceptance criteria', b.acceptance.basis, acceptance)
+      + briefSec('Branch', b.branch.basis, branch)
+      + briefSec('Files', b.files.basis, files + unresolved)
+      + briefSec('Tests that cover them', b.tests.basis, tests)
+      + briefSec('Checks to pass', b.gates.basis, gates)
+      + briefSec('CI', b.ci.basis, ci)
+      + briefSec('Constraints', 'RULE', lines(b.constraints, 'None recorded.'))
+      + briefSec('Steps', 'RULE', '<ol class="ar-of-crit">' + b.steps.map(function (x) { return '<li>' + said(x) + '</li>'; }).join('') + '</ol>')
+      + '</div>';
+  }
   function timelineHtml(r) {
     return panel('Collaboration', '<ol class="ar-of-timeline">' + r.timeline.map(function (e) {
       return '<li class="ar-of-ev"><span class="ar-of-ev-n">' + esc(num(e.seq)) + '</span><span class="ar-of-ev-b"><span class="ar-of-ev-t">' + esc(lbl(EVENT_LABEL, e.type))
@@ -645,9 +833,13 @@
     return '<section class="ar-panel ar-of-form"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('New objective')) + '</h2>'
       + '<span class="ar-panel-note">' + esc(tf('Runs once in the Lab · EUR %d · your decision at the end', p.budgets.maxEur)) + '</span></div>'
       + '<form id="ar-of-new" novalidate>'
-      + field('ar-of-kind', 'What the office should do', '<select class="ar-input" id="ar-of-kind" name="kind">' + ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH'].map(function (k) {
+      + field('ar-of-kind', 'What the office should do', '<select class="ar-input" id="ar-of-kind" name="kind" aria-describedby="ar-of-subject-hint">' + ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH', 'WORK_ITEM', 'CI_TRIAGE'].map(function (k) {
         return '<option value="' + k + '"' + (k === 'GENERAL' ? ' selected' : '') + '>' + esc(lbl(KIND_LABEL, k)) + '</option>';
       }).join('') + '</select>')
+      // The subject of a development task: always in the form, so choosing a kind moves nothing on the page.
+      + '<div class="ar-of-field"><label class="ar-of-label" for="ar-of-subject">' + esc(T('Issue or pull request number')) + '</label>'
+      + '<input class="ar-input" id="ar-of-subject" name="subject" type="number" min="1" max="9999999" step="1" inputmode="numeric" autocomplete="off" aria-describedby="ar-of-subject-hint">'
+      + '<p class="ar-of-hint" id="ar-of-subject-hint">' + esc(T('Needed to brief a development task. To triage CI, leave it empty for main or give a pull request. Other kinds ignore it.')) + '</p></div>'
       + field('ar-of-title', 'Title', '<input class="ar-input" id="ar-of-title" name="title" maxlength="120" required autocomplete="off">')
       + field('ar-of-desc', 'What it is and why', '<textarea class="ar-input ar-of-text" id="ar-of-desc" name="description" rows="3" maxlength="2000"></textarea>')
       + '<div class="ar-of-cols">'
@@ -735,10 +927,17 @@
       kind: f.kind.value, title: f.title.value.trim(), description: f.description.value.trim(), priority: f.priority.value, deadline: f.deadline.value,
       successCriteria: linesOf(f.criteria.value), constraints: linesOf(f.constraints.value),
     };
+    var dev = DEV_KINDS.indexOf(body.kind) >= 0, raw = String(f.subject ? f.subject.value : '').trim();
+    var subject = /^[1-9]\d{0,6}$/.test(raw) ? Number(raw) : null;
     if (body.title.length < 3 || !/^\d{4}-\d{2}-\d{2}$/.test(body.deadline) || !body.successCriteria.length) {
       OF.formError = T('Check the objective: a title, a priority, a deadline and at least one success criterion.');
       keepForm(form); return;
     }
+    if (dev && ((raw && subject === null) || (body.kind === 'WORK_ITEM' && subject === null))) {
+      OF.formError = T('A development brief needs the number of an issue or pull request on GitHub.');
+      keepForm(form); return;
+    }
+    if (dev && subject !== null) body.subject = subject;
     OF.busy = true; OF.formError = null; keepForm(form);
     call('POST', '/objectives', body).then(function (res) {
       OF.busy = false; OF.form = false; OF.sel = res.runId; OF.task = 'report';

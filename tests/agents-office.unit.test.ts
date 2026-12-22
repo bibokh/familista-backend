@@ -45,7 +45,7 @@ const FACTS: PlatformFacts = {
   plans: [{ key: 'club-pro', audience: 'CLUB', name: 'Club Pro', features: ['analytics dashboards'], priced: true }],
   plansReadable: true,
   // Milestone 1's facts: no tool reading recorded (milestone 2's readings: tests/agents-office-tools.unit.test.ts).
-  posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, readings: [],
+  posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, workItem: null, codebase: null, readings: [],
 };
 const OBJ: Objective = {
   title: 'Launch the club analytics subscription', description: 'A paid analytics tier for clubs on the platform analytics we run.',
@@ -183,6 +183,13 @@ describe('the office over HTTP', () => {
     expect((await post('/objectives', { ...body, successCriteria: [] })).status).toBe(400);
     expect((await post('/objectives', { ...body, deadline: '01/03/2027' })).status).toBe(400);
     expect((await post('/objectives', { ...body, extra: true })).status).toBe(400);
+    // Office M4: a development brief names its issue or pull request; a review never does.
+    const noSubject = await post('/objectives', { ...body, kind: 'WORK_ITEM' });
+    expect([noSubject.status, JSON.stringify(noSubject.body)]).toEqual([400, expect.stringMatching(/issue or pull request number/)]);
+    expect((await post('/objectives', { ...body, kind: 'RELEASE_READINESS', subject: 84 })).status).toBe(400);
+    expect((await post('/objectives', { ...body, kind: 'WORK_ITEM', subject: '84; DROP TABLE' })).status).toBe(400);
+    expect((await post('/objectives', { ...body, kind: 'WORK_ITEM', subject: 84 })).status).toBe(409);
+    expect((await post('/objectives', { ...body, kind: 'CI_TRIAGE' })).status).toBe(409);
     expect((await post('/objectives', body)).status).toBe(409);
     expect((await post('/decisions/not-an-id', { decision: 'APPROVED' })).status).toBe(400);
     expect((await post('/decisions/00000000-0000-4000-8000-000000000000', { decision: 'REJECTED' })).status).toBe(400);

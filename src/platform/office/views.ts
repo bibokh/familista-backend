@@ -183,9 +183,9 @@ export async function officeObjective(db: PrismaClient, runId: string) {
       const waiting = id === 'report' && run.pending?.stepId === 'report';
       // What the agent read for this task, as recorded: each reading's tool, source, digest and figures.
       const readings = run.events.filter((x) => x.taskId === id && x.type === 'tool.read').map((x) => {
-        const r = parse(x.detail) as { tool?: string; source?: string; available?: boolean; reason?: string | null; digest?: string; value?: unknown; ms?: number } | null;
+        const r = parse(x.detail) as { tool?: string; source?: string; available?: boolean; reason?: string | null; digest?: string; value?: unknown; input?: unknown; ms?: number } | null;
         return { seq: x.seq, at: at.get(x.seq) ?? null, tool: r?.tool ?? x.code ?? null, source: r?.source ?? null, available: r?.available === true,
-          reason: r?.reason ?? null, digest: r?.digest ?? null, value: r?.value ?? null, ms: typeof r?.ms === 'number' ? r.ms : null };
+          reason: r?.reason ?? null, digest: r?.digest ?? null, value: r?.value ?? null, input: r?.input ?? null, ms: typeof r?.ms === 'number' ? r.ms : null };
       });
       return {
         id, agentId: step?.agent ?? null, department: departmentOf(step?.agent ?? null), operation: step?.operation ?? null,

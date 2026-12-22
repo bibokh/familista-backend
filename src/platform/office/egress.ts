@@ -64,6 +64,9 @@ const ROUTES: Array<{ path: RegExp; query: string[] }> = [
   { path: /^\/pulls$/, query: ['state', 'sort', 'direction', 'per_page'] },
   { path: /^\/pulls\/[1-9]\d{0,6}\/files$/, query: ['per_page'] },
   { path: /^\/issues$/, query: ['state', 'sort', 'direction', 'per_page'] },
+  // Office M4: one issue or pull request the Owner names, and a pull request's head.
+  { path: /^\/issues\/[1-9]\d{0,6}$/, query: [] },
+  { path: /^\/pulls\/[1-9]\d{0,6}$/, query: [] },
   { path: /^\/branches\/main$/, query: [] },
   { path: /^\/commits\/[0-9a-f]{40}\/check-runs$/, query: ['per_page', 'filter'] },
   { path: /^\/actions\/jobs\/[1-9]\d{0,15}$/, query: [] },
