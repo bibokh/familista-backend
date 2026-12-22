@@ -19,6 +19,10 @@ const path = require('path');
 
 const DIR = path.join(__dirname, '..', 'fixtures', 'office', 'github');
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
+// A job log answers from inside the transport, where a missing file would only read as an unreachable host and a
+// test would pass on the step-name fallback. Loaded here instead, so a fixture that is missing (the repository's
+// .gitignore drops *.log, hence the .txt name) fails the suite at once, by name.
+const JOB_LOG = read('job-failing-log.txt');
 const REPO = '/repos/bibokh/familista-backend';
 /** Main's head when CI passed (Office M2 merged) and the PR head whose CI failed on a moved replay digest. */
 const PASSING = 'a81ecb2ea0020484158ea3901349a4f80c676371';
@@ -42,7 +46,7 @@ function router(s = {}) {
     }
     if (u.hostname === (s.logHost || LOG_HOST)) {
       if (s.bigLog) return { status: 200, headers: { 'content-type': 'text/plain' }, body: 'x'.repeat(1000) + '\n', repeat: Math.ceil(s.bigLog / 1001) };
-      return { status: 200, headers: { 'content-type': 'text/plain' }, body: read('job-failing.log') };
+      return { status: 200, headers: { 'content-type': 'text/plain' }, body: JOB_LOG };
     }
     if (u.hostname !== 'api.github.com') return json({ message: 'Not Found' }, 404);
     if (s.rateLimited) return json({ message: 'API rate limit exceeded' }, 403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-limit': '60' });

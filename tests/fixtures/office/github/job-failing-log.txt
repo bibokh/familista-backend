@@ -1,0 +1,77 @@
+﻿2026-12-21T19:24:57.5830511Z Current runner version: '2.338.2'
+2026-12-21T19:24:57.5880966Z ##[group]Runner Image Provisioner
+2026-12-21T19:24:57.5881788Z Hosted Compute Agent
+2026-12-21T19:33:31.2803587Z       ✓ positive control: a club event on its club's run, a platform event on a platform run (6 ms)
+2026-12-21T19:33:31.2804297Z       ✓ refuses a platform event on a club run, and a club event on a platform run (foreign key on run and scope) (7 ms)
+2026-12-21T19:33:31.2805052Z       ✓ refuses club B's event on club A's run on the system path: the foreign key, not row-level security (4 ms)
+2026-12-21T19:33:31.2805722Z       ✓ refuses an event or a run whose scope and club disagree (the CHECK on both tables) (7 ms)
+2026-12-21T19:33:31.2806207Z       ✓ refuses a change to any identity column of a run (10 ms)
+2026-12-21T19:33:31.2807038Z       ✓ refuses a platform approval that names a club run (foreign key with the platform scope, and its CHECK) (10 ms)
+2026-12-21T19:33:31.2807665Z     Owner authorization, enforced by the database in addition to the system context
+2026-12-21T19:33:31.2808389Z       ✓ familista_is_platform_owner and isPlatformOwnerUser give the same answer for every case in one table (33 ms)
+2026-12-21T19:33:31.2809063Z       ✓ a request is inserted PENDING with no decision, on the database's clock (4 ms)
+2026-12-21T19:33:31.2809847Z       ✓ refuses a decision with no actor (a worker on the system path), and by a platform admin, an inactive owner or a club administrator (15 ms)
+2026-12-21T19:33:31.2810795Z       ✓ refuses an actor that differs from decidedBy, and the Owner deciding their own request (trigger, and the CHECK beneath it) (8 ms)
+2026-12-21T19:33:31.2811677Z       ✓ refuses a decision after the expiry, and EXPIRED before it; allows EXPIRED after it, with no decider (617 ms)
+2026-12-21T19:33:31.2812437Z       ✓ allows only the four transitions, never a change of the request itself, and never a deletion (58 ms)
+2026-12-21T19:33:31.2813060Z       ✓ a PLATFORM run starts only with the Owner as actor and requester (7 ms)
+2026-12-21T19:33:31.2813848Z       ✓ the service: the Owner decides; the requester, another context, an expired request and a non-Owner are each refused and recorded (665 ms)
+2026-12-21T19:33:31.2814546Z     AC9 · tenant isolation, with the system path as the control
+2026-12-21T19:33:31.2815119Z       ✓ club A sees its own run only: no club B run or event, no platform run, approval or chain head (3 ms)
+2026-12-21T19:33:31.2815882Z       ✓ club A cannot write club B's run, append to it, or insert a run for club B; no context sees and writes nothing (12 ms)
+2026-12-21T19:33:31.2816649Z       ✓ control: the same rows exist on the system path (2 ms)
+2026-12-21T19:33:31.2817414Z       ✓ UPDATE and DELETE on events reach no row on the club path or the system path; with row-level security lifted, the trigger refuses them (15 ms)
+2026-12-21T19:33:31.2818010Z     the governance chain detects what it is for
+2026-12-21T19:33:31.2818353Z       ✓ append, then verify (4 ms)
+2026-12-21T19:33:31.2818905Z       ✓ a chained entry is never edited or deleted (positive control: an unchained entry still is, as before) (11 ms)
+2026-12-21T19:33:31.2819839Z       ✓ negative controls, with the trigger bypassed: an edited column, a deleted row and two swapped positions each break verification there (34 ms)
+2026-12-21T19:33:31.2820815Z       ✓ deleting a club whose id a chained entry holds: the reference is nulled and verification still passes (44 ms)
+2026-12-21T19:33:31.2821275Z     persisted runs replay to the LAB's own digest
+2026-12-21T19:33:31.2821823Z       ✕ a LoopRunRecord persists in its club's context and reloads to the identical, recorded replay digest; writing it again appends nothing (12 ms)
+2026-12-21T19:33:31.2822605Z       ✕ every terminal state round-trips, a platform run included; a record that does not extend the stored chain is refused (113 ms)
+2026-12-21T19:33:31.2823189Z     the emergency stop is chained after commit, never in its way
+2026-12-21T19:33:31.2823936Z       ✓ with the chain unavailable, the stop engages at once and is enforced; the worker retries within its bound, escalates once, then recovers (2967 ms)
+2026-12-21T19:33:31.2824786Z       ✓ concurrent stops from two processes: every entry chained exactly once, in one gapless chain (995 ms)
+2026-12-21T19:33:31.2825681Z       ✓ a worker killed in the middle of its chaining transaction leaves the stop engaged and its entry pending; the restarted process chains it (918 ms)
+2026-12-21T19:33:31.2826825Z       ✓ idempotent and duplicate-free: three chainers sweep the same 30 pending entries concurrently; a second sweep chains nothing (305 ms)
+2026-12-21T19:33:31.2827686Z       ✓ a database the worker cannot reach: bounded retries, one escalation, and the status says so; off by default (146 ms)
+2026-12-21T19:33:31.2828165Z     AC9 control · with the Stage 3 rollback file applied, club mode sees the rows
+2026-12-21T19:33:31.2828513Z       ✓ the policies, not the queries, hide club B's run and the platform rows (632 ms)
+2026-12-21T19:33:31.2828695Z 
+2026-12-21T19:33:31.2829237Z   ● FLEAO L2 database layer, on real PostgreSQL › persisted runs replay to the LAB's own digest › a LoopRunRecord persists in its club's context and reloads to the identical, recorded replay digest; writing it again appends nothing
+2026-12-21T19:33:31.2829680Z 
+2026-12-21T19:33:31.2829791Z     expect(received).toBe(expected) // Object.is equality
+2026-12-21T19:33:31.2829925Z 
+2026-12-21T19:33:31.2830074Z     Expected: "8a07f6ed66080a1926e7d478951772f41a05894e7184126229119f88099cd7d8"
+2026-12-21T19:33:31.2830392Z     Received: "ab9cbf9398a4f97c5554b269300d6723f8c11cfbf0529d14fb799a818ac78c03"
+2026-12-21T19:33:31.2830565Z 
+2026-12-21T19:33:31.2831052Z     [0m [90m 724 |[39m     it([32m'a LoopRunRecord persists in its club\'s context and reloads to the identical, recorded replay digest; writing it again appends nothing'[39m[33m,[39m [36masync[39m () [33m=>[39m {
+2026-12-21T19:33:31.2831594Z      [90m 725 |[39m       [36mconst[39m record [33m=[39m matchday()[33m;[39m
+2026-12-21T19:33:31.2831972Z     [31m[1m>[22m[39m[90m 726 |[39m       expect(digest(record))[33m.[39mtoBe([33mRECORDED[39m)[33m;[39m
+2026-12-21T19:33:31.2832299Z      [90m     |[39m                              [31m[1m^[22m[39m
+2026-12-21T19:33:31.2833012Z      [90m 727 |[39m       [36mconst[39m first [33m=[39m [36mawait[39m ctx[33m.[39mrunInClubContext([32m'lab-club-north'[39m[33m,[39m [32m'lab-user-head-coach'[39m[33m,[39m () [33m=>[39m runs[33m.[39mpersistLoopRun(db[33m,[39m record [36mas[39m never))[33m;[39m
+2026-12-21T19:33:31.2833930Z      [90m 728 |[39m       expect(first)[33m.[39mtoEqual({ created[33m:[39m [36mtrue[39m[33m,[39m appended[33m:[39m record[33m.[39mevents[33m.[39mlength[33m,[39m state[33m:[39m [32m'SUCCEEDED'[39m })[33m;[39m
+2026-12-21T19:33:31.2834829Z      [90m 729 |[39m       [36mconst[39m again [33m=[39m [36mawait[39m ctx[33m.[39mrunInClubContext([32m'lab-club-north'[39m[33m,[39m [36mnull[39m[33m,[39m () [33m=>[39m runs[33m.[39mpersistLoopRun(db[33m,[39m record [36mas[39m never))[33m;[39m[0m
+2026-12-21T19:33:31.2835257Z 
+2026-12-21T19:33:31.2835397Z       at Object.<anonymous> (tests/fleao-l2-db.integration.test.ts:726:30)
+2026-12-21T19:33:31.2835562Z 
+2026-12-21T19:33:31.2836030Z   ● FLEAO L2 database layer, on real PostgreSQL › persisted runs replay to the LAB's own digest › every terminal state round-trips, a platform run included; a record that does not extend the stored chain is refused
+2026-12-21T19:33:31.2836797Z 
+2026-12-21T19:33:31.2836919Z     TypeError: Cannot read properties of undefined (reading 'id')
+2026-12-21T19:33:31.2837070Z 
+2026-12-21T19:33:31.2837728Z     [0m [90m 769 |[39m       [36mawait[39m expect(exec([33mSYS[39m[33m,[39m [32m`UPDATE "LoopRun" SET "state" = 'SUCCEEDED' WHERE "id" = $1`[39m[33m,[39m live))[33m.[39mrejects[33m.[39mtoThrow([35m/LoopRun_ended_check|check constraint/[39m)[33m;[39m
+2026-12-21T19:33:31.2838787Z      [90m 770 |[39m       [36mawait[39m expect(insertRun([33mSYS[39m[33m,[39m { scope[33m:[39m [32m'CLUB'[39m[33m,[39m clubId[33m:[39m [33mCLUB[39m[33m.[39ma[33m,[39m state[33m:[39m [32m'SUCCEEDED'[39m }))[33m.[39mrejects[33m.[39mtoThrow([35m/starts RUNNING or WAITING_APPROVAL/[39m)[33m;[39m
+2026-12-21T19:33:31.2839892Z     [31m[1m>[22m[39m[90m 771 |[39m       [36mconst[39m diverging [33m=[39m { [33m...[39mmatchday()[33m,[39m runId[33m:[39m ([36mawait[39m query([33mSYS[39m[33m,[39m [32m`SELECT "id" FROM "LoopRun" WHERE "clubId" = 'lab-club-north' LIMIT 1`[39m))[[35m0[39m][33m.[39mid }[33m;[39m
+2026-12-21T19:33:31.2840631Z      [90m     |[39m                                                                                                                                               [31m[1m^[22m[39m
+2026-12-21T19:33:31.2841337Z      [90m 772 |[39m       diverging[33m.[39mevents [33m=[39m diverging[33m.[39mevents[33m.[39mmap((e[33m,[39m k) [33m=>[39m (k [33m===[39m [35m0[39m [33m?[39m { [33m...[39me[33m,[39m hash[33m:[39m sha([32m'forged'[39m) } [33m:[39m e))[33m;[39m
+2026-12-21T19:33:31.2842388Z      [90m 773 |[39m       [36mawait[39m expect(ctx[33m.[39mrunInClubContext([32m'lab-club-north'[39m[33m,[39m [36mnull[39m[33m,[39m () [33m=>[39m runs[33m.[39mpersistLoopRun(db[33m,[39m diverging [36mas[39m never)))[33m.[39mrejects[33m.[39mtoThrow([35m/does not extend the stored chain/[39m)[33m;[39m
+2026-12-21T19:33:31.2843003Z      [90m 774 |[39m     })[33m;[39m[0m
+2026-12-21T19:33:31.2843109Z 
+2026-12-21T19:33:31.2843248Z       at Object.<anonymous> (tests/fleao-l2-db.integration.test.ts:771:143)
+2026-12-21T19:33:31.2843417Z 
+2026-12-21T19:33:31.2843501Z Test Suites: 1 failed, 1 total
+2026-12-21T19:33:31.2843690Z Tests:       2 failed, 41 passed, 43 total
+2026-12-21T19:33:31.2843861Z Snapshots:   0 total
+2026-12-21T19:33:31.2844000Z Time:        19.448 s
+2026-12-21T19:33:31.2844224Z Ran all test suites matching tests/fleao-l2-db.integration.test.ts.
+2026-12-21T19:33:31.4527157Z ##[error]Process completed with exit code 1.
