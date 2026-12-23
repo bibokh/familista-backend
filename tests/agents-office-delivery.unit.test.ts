@@ -272,6 +272,28 @@ describe('the delivery readers, on GitHub\'s and production\'s recorded answers'
     expect(requests.map((r) => new URL(r.url).hostname)).toEqual(['api.github.com', 'api.github.com', 'api.github.com', 'api.github.com', rec.LOG_HOST]);
   });
 
+  it('names the suites Jest reported as failing, never one that passed and only printed a stack trace (pull request 220\'s real log)', () => {
+    // An excerpt of the log of CI job 156922832642: two suites fail, and a passing one prints stack traces between them.
+    const s = logScanner();
+    fs.readFileSync(path.join(__dirname, 'fixtures/office/github/job-failing-suites-log.txt'), 'utf8').split('\n').forEach(s.line);
+    const log = s.result(1, false);
+    expect(log.suites).toEqual(['tests/algorithms-release.unit.test.ts', 'tests/security-posture.unit.test.ts']);
+    expect(log.locations).toEqual(['tests/algorithms-release.unit.test.ts:574', 'tests/security-posture.unit.test.ts:42']);
+    expect(log.tests).toHaveLength(2);
+
+    const scan = (lines: string[]) => { const x = logScanner(); lines.forEach(x.line); return x.result(1, false); };
+    const at = (f: string) => `      at Object.<anonymous> (${f}:3:1)`;
+    // A suite that passed in one step and failed in another failed; one the log gives no verdict for keeps its place.
+    expect(scan([at('tests/a.unit.test.ts'), 'PASS tests/a.unit.test.ts', 'FAIL tests/a.unit.test.ts (2.1 s)', at('tests/b.unit.test.ts')]))
+      .toMatchObject({ suites: ['tests/a.unit.test.ts'], locations: ['tests/a.unit.test.ts:3', 'tests/b.unit.test.ts:3'] });
+    // What a passing suite prints ends with it: at the next verdict, at Jest's summary, or at the runner's next step.
+    expect(scan(['PASS tests/a.unit.test.ts', at('src/a.ts'), 'Test Suites: 1 passed, 1 total', at('src/b.ts')]).locations).toEqual(['src/b.ts:3']);
+    expect(scan(['PASS tests/a.unit.test.ts', at('src/a.ts'), '##[group]Run npm run build', at('scripts/c.js')]).locations).toEqual(['scripts/c.js:3']);
+    // A line that is not Jest's own verdict names nothing: a command, a path that leaves tests/, or a sentence.
+    expect(scan(['FAIL tests/a.unit.test.ts; curl x', 'FAIL ../a.unit.test.ts', 'FAIL src/a.ts', ' FAIL tests/a.unit.test.ts', 'FAIL tests/a.unit.test.ts because']).suites).toEqual([]);
+    expect(scan(Array.from({ length: 9 }, (_, i) => `FAIL tests/s${i}.unit.test.ts`)).suites).toHaveLength(5);
+  });
+
   it('classifies by fixed rules: the log\'s most specific signal, else the failed step\'s name, else UNCLASSIFIED', () => {
     const scan = (lines: string[]) => { const s = logScanner(); lines.forEach(s.line); return s.result(1, false); };
     expect(classify('Typecheck', scan(['src/a.ts(3,1): error TS2322: Type \'x\' is not assignable']))).toEqual({ failureClass: 'TYPE_ERROR', basis: 'LOG' });

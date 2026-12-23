@@ -12,10 +12,14 @@
 //   GET  /system/agents/office/objectives/:runId   one objective in full (Lab only)
 //   POST /system/agents/office/objectives          the Owner sets an objective; the office
 //                                                  runs it to the Owner's gate (Lab only)
+//   POST /system/agents/office/objectives/:runId/results
+//                                                  the Owner asks for the result of a check
+//                                                  run they started by hand on GitHub; the
+//                                                  reading is recorded (Lab only)
 //   POST /system/agents/office/decisions/:id       the Owner approves or rejects the
 //                                                  consolidated report (Lab only)
 //
-// The two writes refuse with 409 outside the Lab (office/runner.ts assertOfficeLab),
+// The three writes refuse with 409 outside the Lab (office/runner.ts assertOfficeLab),
 // and the runner's agents are Lab identities that authorizeTool refuses anywhere else.
 // Nothing here calls a model, spends money or acts outside the platform.
 
@@ -26,7 +30,7 @@ import { assertPlatformOwner } from '../platform/system.service';
 import { prisma } from '../config/database';
 import { BadRequestError } from '../utils/errors';
 import { officeObjective, officeOverview } from '../platform/office/views';
-import { decideObjective, startObjective } from '../platform/office/runner';
+import { decideObjective, readObjectiveResult, startObjective } from '../platform/office/runner';
 import { isDevelopmentKind, OBJECTIVE_KINDS, SUBJECT_REQUIRED } from '../platform/office/loop';
 
 const router = Router();
@@ -68,6 +72,9 @@ export const decisionSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 }).strict().refine((d) => d.decision === 'APPROVED' || (d.reason ?? '').length >= 3, { message: 'A rejection states its reason', path: ['reason'] });
 
+/** Which prepared run; its commit, check and files come from the recorded brief, never from the caller. */
+export const resultSchema = z.object({ requestId: z.string().regex(/^ofc-[0-9a-f]{12}$/) }).strict();
+
 const RUN_ID = /^[0-9a-f-]{36}$/i;
 
 router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
@@ -94,6 +101,16 @@ router.post('/objectives', async (req: Request, res: Response, next: NextFunctio
     }
     const result = await startObjective(prisma, ownerOf(req), parsed.data);
     res.status(201).json({ success: true, data: result });
+  } catch (err) { next(err); }
+});
+
+router.post('/objectives/:runId/results', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const runId = String(req.params.runId ?? '');
+    if (!RUN_ID.test(runId)) throw new BadRequestError('Not an objective id');
+    const parsed = resultSchema.safeParse(req.body ?? {});
+    if (!parsed.success) throw new BadRequestError('Not a prepared run\'s request id');
+    res.json({ success: true, data: await readObjectiveResult(prisma, runId, parsed.data.requestId) });
   } catch (err) { next(err); }
 });
 

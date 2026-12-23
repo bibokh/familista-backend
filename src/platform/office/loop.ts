@@ -63,7 +63,7 @@ export const readsFor = (kind: ObjectiveKind, step: OfficeStepId, o: { subject?:
 export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   contract: LOOP_CONTRACT,
   id: OFFICE_LOOP_ID,
-  version: '1.3.0',
+  version: '1.4.0',
   title: 'Owner objective',
   purpose: 'The Owner sets an objective; the office plans it, organises it, assesses it in engineering and commercial terms, reviews it and asks the Owner for one decision.',
   scope: 'PLATFORM',
@@ -72,7 +72,7 @@ export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   steps: [
     { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@2', dependsOn: [] },
     { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@4', dependsOn: ['plan'] },
-    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@4', dependsOn: ['organise'] },
+    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@5', dependsOn: ['organise'] },
     { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@3', dependsOn: ['organise'] },
     { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@4', dependsOn: ['engineering', 'commercial'] },
     { id: 'report', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.consolidate@1', dependsOn: ['review'] },

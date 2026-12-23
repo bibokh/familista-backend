@@ -56,6 +56,8 @@ concurrency:
 jobs:
   self-test:
     name: self-test (synthetic backup, throwaway keys, no secrets)
+    # By hand, only the Platform Owner starts the drill (as deploy.yml). The schedule and pull requests are unaffected.
+    if: github.event_name != 'workflow_dispatch' || github.triggering_actor == 'bibokh'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -82,7 +84,7 @@ jobs:
   drill:
     name: restore the newest backup into a throwaway PostgreSQL 18 and verify it
     needs: self-test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.triggering_actor == 'bibokh')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: restore-drill

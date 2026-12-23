@@ -173,7 +173,8 @@
       "controls": [
         "ai-action-approval-gate",
         "ai-actions-gated",
-        "office-egress-read-only"
+        "office-egress-read-only",
+        "office-dispatch-workflow-contained"
       ]
     },
     "12": {
@@ -2065,6 +2066,9 @@
       "deploy.yml": [
         30
       ],
+      "office-reproduce.yml": [
+        11
+      ],
       "restore-drill.yml": [
         31
       ]
@@ -2239,6 +2243,9 @@
       ],
       "workflow-deploy": [
         30
+      ],
+      "workflow-office-reproduce": [
+        11
       ],
       "workflow-restore-drill": [
         31

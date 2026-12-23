@@ -413,7 +413,7 @@ describe('AC7 · replay against the recorded evidence', () => {
   // previous registry this run still replays to 8a07f6ed66080a1926e7d478951772f41a05894e7184126229119f88099cd7d8.
   // Office M3: three more READ tools (readGitHubWork, readCiResults, readDeployment) joined the registry, so the
   // security context moved again; with M2's registry this run replays to ab9cbf9398a4f97c5554b269300d6723f8c11cfbf0529d14fb799a818ac78c03.
-  const RECORDED = 'b3ee55deaf8de1c2793fd07bd8cc210bb7c515529fb88337b54bc480dd55fb74';
+  const RECORDED = '857e2bb543c1cef612136369c0e2b7b85ef59585eda6b47a2059dbbe2a8ed1f9';
   const matchday = () => {
     const { deps } = setup([clubLoop()], scripted({ session: [{ fail: 'E_TIMEOUT' }, {}] }).world);
     return decideLoopApproval(start(deps).record!, { by: NORTH_ADMIN, decision: 'APPROVED', waitedMs: 90_000 }, deps).record!;

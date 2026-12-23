@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T11:50:50.335Z",
+  "generatedAt": "2026-12-23T11:16:15.725Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -11,6 +11,7 @@
       ".github/workflows/backup.yml",
       ".github/workflows/ci.yml",
       ".github/workflows/deploy.yml",
+      ".github/workflows/office-reproduce.yml",
       ".github/workflows/restore-drill.yml",
       "package-lock.json",
       "package.json",
@@ -282,7 +283,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "src/routes/index.ts",
-      "sourceEvidence": "src/routes/index.ts — 65 mounted routers",
+      "sourceEvidence": "src/routes/index.ts — 66 mounted routers",
       "dependencies": [
         "platform-core"
       ],
@@ -324,7 +325,7 @@
       "sourceEvidence": "prisma/schema.prisma — datasource provider",
       "dependencies": [],
       "healthKey": "database",
-      "note": "375 models, 237 enums, 68 migrations."
+      "note": "380 models, 240 enums, 70 migrations."
     },
     {
       "id": "prisma-orm",
@@ -957,6 +958,25 @@
       "note": null
     },
     {
+      "id": "workflow-office-reproduce",
+      "name": "GitHub Actions — office-reproduce",
+      "district": "cicd",
+      "category": "cicd",
+      "type": "PIPELINE",
+      "version": null,
+      "status": "ACTIVE",
+      "runtime": null,
+      "provider": "GitHub",
+      "region": null,
+      "repositoryPath": ".github/workflows/office-reproduce.yml",
+      "sourceEvidence": ".github/workflows/office-reproduce.yml — 8 named steps",
+      "dependencies": [
+        "platform-core"
+      ],
+      "healthKey": "ci",
+      "note": null
+    },
+    {
       "id": "workflow-restore-drill",
       "name": "GitHub Actions — restore-drill",
       "district": "cicd",
@@ -1101,7 +1121,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 288 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 306 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1161,7 +1181,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "712 TypeScript modules under src/."
+      "note": "736 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1625,22 +1645,22 @@
     }
   ],
   "surface": {
-    "routeModules": 75,
+    "routeModules": 76,
     "serviceModules": 102,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 712,
-    "testSuites": 288,
-    "migrations": 68,
-    "prismaModels": 375,
-    "prismaEnums": 237
+    "totalTypeScript": 736,
+    "testSuites": 306,
+    "migrations": 70,
+    "prismaModels": 380,
+    "prismaEnums": 240
   },
   "database": {
     "provider": "postgresql",
-    "models": 375,
-    "enums": 237,
-    "migrations": 68,
-    "latestMigration": "20261214100000_events_center"
+    "models": 380,
+    "enums": 240,
+    "migrations": 70,
+    "latestMigration": "20261219100000_fleao_l2_loops"
   },
   "typescript": {
     "target": "ES2020",
@@ -1734,8 +1754,9 @@
           "Creator Studio tenancy (real PostgreSQL)"
         ],
         "services": [
-          "postgres:16-alpine",
-          "postgres:16-alpine"
+          "public.ecr.aws/docker/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585",
+          "public.ecr.aws/docker/library/redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+          "public.ecr.aws/docker/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585"
         ],
         "runsOn": [
           "ubuntu-latest"
@@ -1750,6 +1771,27 @@
           "Trigger Render deploy hook"
         ],
         "services": [],
+        "runsOn": [
+          "ubuntu-latest"
+        ]
+      },
+      {
+        "file": ".github/workflows/office-reproduce.yml",
+        "name": "office-reproduce",
+        "jobs": 2,
+        "steps": [
+          "Validate the inputs",
+          "Checkout the commit",
+          "The commit is on a branch of this repository",
+          "Setup Node 20",
+          "Install deps",
+          "Prisma generate",
+          "Migrate and build (tests only)",
+          "Run the check"
+        ],
+        "services": [
+          "public.ecr.aws/docker/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585"
+        ],
         "runsOn": [
           "ubuntu-latest"
         ]
@@ -1859,7 +1901,7 @@
       "path": "/system",
       "router": "systemRoutes",
       "file": "src/routes/system.routes.ts",
-      "writes": 29,
+      "writes": 30,
       "reads": 31
     },
     {
@@ -1919,11 +1961,18 @@
       "reads": 5
     },
     {
+      "path": "/system/agents/office",
+      "router": "agentsOfficeRoutes",
+      "file": "src/routes/agents-office.routes.ts",
+      "writes": 3,
+      "reads": 2
+    },
+    {
       "path": "/system/agents",
       "router": "agentsRoomRoutes",
       "file": "src/routes/agents-room.routes.ts",
       "writes": 0,
-      "reads": 5
+      "reads": 6
     },
     {
       "path": "/system/neural-twin",
@@ -2223,8 +2272,8 @@
       "path": "/events",
       "router": "eventsRoutes",
       "file": "src/routes/events.routes.ts",
-      "writes": 13,
-      "reads": 16
+      "writes": 14,
+      "reads": 17
     },
     {
       "path": "/match-center",
@@ -2581,7 +2630,7 @@
   ],
   "counts": {
     "districts": 19,
-    "components": 54,
+    "components": 55,
     "relationships": 14,
     "technologies": 30,
     "future": 6,

@@ -42,6 +42,8 @@ export interface Citation { tool: OfficeReadTool; seq: number; digest: string; a
 export interface PlatformFacts {
   /** YYYY-MM-DD, from the database's clock. */
   today: string;
+  /** This objective's run: what the requests of its prepared check runs are bound to. */
+  runId: string;
   modules: ModuleRow[];
   plans: PlanRow[];
   plansReadable: boolean;
@@ -59,9 +61,9 @@ export interface PlatformFacts {
   readings: Citation[];
 }
 
-/** The facts before any tool has read anything: only the date. */
-export function factsOn(today: string): PlatformFacts {
-  return { today, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, workItem: null, codebase: null, readings: [] };
+/** The facts before any tool has read anything: only the date and the run. */
+export function factsOn(today: string, runId = ''): PlatformFacts {
+  return { today, runId, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, workItem: null, codebase: null, readings: [] };
 }
 
 /** The facts with one more recorded reading: what it returned, and where it was recorded (its event's seq). */

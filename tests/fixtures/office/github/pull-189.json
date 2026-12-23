@@ -6,7 +6,10 @@
   "draft": false,
   "head": {
     "sha": "517aa095e12af25f602f8f6bbbf770daca419340",
-    "ref": "dependabot/github_actions/actions/setup-node-7.2.0"
+    "ref": "dependabot/github_actions/actions/setup-node-7.2.0",
+    "repo": {
+      "full_name": "bibokh/familista-backend"
+    }
   },
   "merged": false,
   "number": 189,

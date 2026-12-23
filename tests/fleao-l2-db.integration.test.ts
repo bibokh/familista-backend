@@ -698,7 +698,7 @@ suite('FLEAO L2 database layer, on real PostgreSQL', () => {
     /** The matchday run of tests/loop-execution.unit.test.ts AC7, built with the same registries and world. It moves
      *  with that one: the Lab security context digests the tool registry (prepared again for Office M2 slice A,
      *  and again for Office M3's three delivery tools). */
-    const RECORDED = 'b3ee55deaf8de1c2793fd07bd8cc210bb7c515529fb88337b54bc480dd55fb74';
+    const RECORDED = '857e2bb543c1cef612136369c0e2b7b85ef59585eda6b47a2059dbbe2a8ed1f9';
     const qualityReport: LabOperation = {
       key: 'platform.quality-report@1', title: 'A quality report for the Owner', tool: 'createReport', domain: null, output: 'INTERNAL',
       input: z.object({}).strict(), result: z.object({}).strict(), consumes: [], run: () => ({}),

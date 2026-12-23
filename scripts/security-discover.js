@@ -940,8 +940,8 @@ const deploySrc = read(cite('.github/workflows/deploy.yml')) || '';
 const backupWorkflowSrc = read(cite('.github/workflows/backup.yml')) || '';
 // Every workflow file, not a named few: a workflow added later is held to the
 // same least-privilege, pinning and injection checks the day it lands.
-const allWorkflowSrcs = fs.readdirSync(path.join(ROOT, '.github/workflows')).filter((f) => /\.ya?ml$/.test(f)).sort()
-  .map((f) => read(cite(`.github/workflows/${f}`)) || '');
+const workflowFiles = fs.readdirSync(path.join(ROOT, '.github/workflows')).filter((f) => /\.ya?ml$/.test(f)).sort().map((f) => `.github/workflows/${f}`);
+const allWorkflowSrcs = workflowFiles.map((f) => read(cite(f)) || '');
 const workflowUses = [...allWorkflowSrcs.join('\n').matchAll(/uses:\s*([^\s#]+)/g)].map((m) => m[1]);
 // The audit runs through scripts/npm-audit-gate.js: the same `npm audit --audit-level=high`, failing on every HIGH or
 // CRITICAL advisory except a reviewed, dated, advisory-specific exception. It counts as the audit only while CI runs it
@@ -977,7 +977,7 @@ const gitleaksIgnore = read(cite('.gitleaksignore')) || '';
 const gitleaksConfig = read(cite('.gitleaks.toml')) || '';
 const GITLEAKS_OWN_RULES = ['postgres-connection-string', 'neon-password', 'neon-endpoint-credentials', 'committed-env-file', 'env-file-secret-value'];
 const workflowSrcs = allWorkflowSrcs.filter(Boolean);
-const { expressionInScript: hasExpressionInScript, leastPrivilege } = require('./lib/workflow-checks');
+const { expressionInScript: hasExpressionInScript, leastPrivilege, actionRefs } = require('./lib/workflow-checks');
 const expressionInScript = workflowSrcs.some(hasExpressionInScript);
 controls.push(
   control('ci-least-privilege', workflowSrcs.every(leastPrivilege) ? 'PRESENT' : 'ABSENT', '.github/workflows',
@@ -1364,6 +1364,45 @@ function deployGatedByCi() {
     && /if \[ -z "\$RENDER_DEPLOY_HOOK_URL" \]; then[\s\S]{0,200}exit 1\s*\n\s*fi/.test(wf);
 }
 
+// Office M4b-1: a check the Owner starts on GitHub runs inside fixed limits. Present
+// when the workflow starts only by hand, only for the Owner and only from main;
+// holds a read-only token and no secret, environment, cache or artifact; checks its
+// inputs before anything is fetched and the commit's branch before anything runs;
+// picks its command from a closed list with GitHub's workflow commands off; and
+// every other workflow with a manual start asks for the Owner too. Nothing in the
+// platform's own source can start one.
+const OFFICE_WORKFLOW = '.github/workflows/office-reproduce.yml';
+const OWNER_STARTED = "github.triggering_actor == 'bibokh'";
+function officeDispatchContained(files) {
+  const src = (read(OFFICE_WORKFLOW) || '').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  if (!src) return false;
+  const on = src.slice(src.indexOf('\non:'), src.indexOf('\npermissions:'));
+  const at = (name) => src.indexOf(`\n      - name: ${name}\n`);
+  const steps = ['Validate the inputs', 'Checkout the commit', 'The commit is on a branch of this repository', 'Install deps', 'Run the check'].map(at);
+  const run = src.slice(steps[4]);
+  // Every job of another workflow that a manual start reaches asks who started it.
+  const guarded = files.filter((f) => f !== OFFICE_WORKFLOW).every((f) => {
+    const w = (read(f) || '').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+    if (!/^ {2}workflow_dispatch:/m.test(w)) return true;
+    const jobs = w.slice(w.indexOf('\njobs:')).split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/).slice(1);
+    return jobs.length > 0 && jobs.every((j) => {
+      const cond = (/^ {4}if: ([^\n]*(?:\n {6}[^\n]*)*)/m.exec(j) || [])[1] || '';
+      return cond.includes(OWNER_STARTED) || (/github\.event_name == 'pull_request'/.test(cond) && !/workflow_dispatch|\|\|/.test(cond));
+    });
+  });
+  const starters = srcFiles.filter((f) => /\/dispatches\b|\/rerun(?:-failed-jobs)?\b/.test(stripComments(read(f) || '')));
+  return (on.match(/^ {2}[a-z_]+:/gm) || []).join() === '  workflow_dispatch:'
+    && src.includes(`\n    if: ${OWNER_STARTED} && github.ref == 'refs/heads/main'\n`) && (src.match(/^ {4}runs-on: /gm) || []).length === 1
+    && /^ {4}runs-on: ubuntu-latest$/m.test(src) && /^ {4}timeout-minutes: (?:[1-9]|1\d|20)$/m.test(src)
+    && leastPrivilege(src) && !hasExpressionInScript(src) && actionRefs(src).every((r) => r.pinned)
+    && !/secrets\.|GITHUB_TOKEN|github\.token|^\s+environment:|actions\/(?:cache|upload-artifact)|^\s+cache:|continue-on-error/m.test(src)
+    && /package-manager-cache: false/.test(src) && /persist-credentials: false/.test(src)
+    && steps.every((n, i) => n > 0 && (i === 0 || n > steps[i - 1])) && src.indexOf('\n      - ') === steps[0]
+    && /\[\[ "\$SHA" =~ \^\[0-9a-f\]\{40\}\$ \]\]/.test(src) && /git for-each-ref --contains "\$SHA"/.test(src)
+    && /echo "::stop-commands::\$resume"\s*\n\s*case "\$CHECK" in/.test(run) && !/\beval\b|\b(?:ba)?sh -c\b/.test(run)
+    && guarded && starters.length === 0;
+}
+
 // R6: security signals are emailed to the operator — by one leased process,
 // to a mailbox declared without a value, with de-duplication and a cap.
 function securityAlertDelivery() {
@@ -1464,6 +1503,8 @@ controls.push(
     'The transcode callback is reachable only outside the API with an HMAC-SHA256 over method, path, timestamp and raw body (5-minute window, constant-time), is closed without a secret, and cannot set a storage key outside the asset\'s own club folder.'),
   control('deploy-gated-by-ci', deployGatedByCi() ? 'PRESENT' : 'ABSENT', '.github/workflows/deploy.yml',
     'Render auto-deploy is off; production is deployed only by the deploy workflow after CI succeeded on main for the commit that is still main\'s head, or by a deliberate manual run, and a deploy that cannot happen fails instead of passing.'),
+  control('office-dispatch-workflow-contained', officeDispatchContained(workflowFiles) ? 'PRESENT' : 'ABSENT', '.github/workflows/office-reproduce.yml',
+    'A check run for the AI Office starts only by hand, by the Platform Owner, from main: a read-only token, no secret, environment, cache or artifact, inputs checked before anything is fetched, a commit that must be on a branch of this repository, one command from a closed list, 20 minutes at most. Every other workflow with a manual start asks for the Owner too, and nothing in the platform can start or repeat a run.'),
   control('algorithm-change-gate', algorithmChangeGate() ? 'PRESENT' : 'ABSENT', 'src/algorithms/registry.ts',
     'Every registered algorithm is read/analyze-only and runs only the exact code its recorded human approval names; on the Continuous Intelligence Loop, Deploy is reachable only from Human approval; the Algorithms room is owner-only and has no write handler; the registry is code-owned.'),
   control('algorithm-telemetry-private', algorithmTelemetryPrivate() ? 'PRESENT' : 'ABSENT', 'src/algorithms/telemetry-store.ts',

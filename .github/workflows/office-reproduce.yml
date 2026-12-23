@@ -1,0 +1,234 @@
+# Familista — one fixed check, at one commit, on GitHub's own runner (Office M4b-1).
+#
+# The AI Office's development brief names the commands that reproduce a failure
+# or prove a change. This runs ONE of them, chosen from the closed list below,
+# so that GitHub's job conclusion is the judge and not the office's own claim.
+# The Platform Owner starts it by hand with the values the office prepared; the
+# office then reads the result with anonymous GETs. Nothing starts it
+# automatically, and the platform holds no credential that could.
+#
+# What it may do is written here, not configured:
+#   · started by the Platform Owner, from main, and nobody else;
+#   · a check from the list, never a command: the inputs are validated before
+#     anything is checked out, and reach the shell only as environment values;
+#   · a commit that is on a branch of THIS repository. actions/checkout would
+#     fetch a fork's commit by its id, so that is checked after the checkout;
+#   · a read-only token, no secret, no environment, no cache and no artifact: a
+#     run started from main writes caches main's CI would read, so it writes none;
+#   · the standard runner, free for a public repository, for 20 minutes at most.
+#
+# The check's own output cannot speak for the run: GitHub's workflow commands
+# are off while it runs, and exactly one result line is published after it. The
+# reader refuses a run that has none, or more than one.
+#
+# It deploys nothing, writes nothing to the repository and reaches no Familista
+# service. scripts/security-discover.js (office-dispatch-workflow-contained) and
+# tests/office-reproduce-workflow.unit.test.ts hold it to all of this.
+
+name: office-reproduce
+run-name: office-reproduce ${{ inputs.request_id }} ${{ inputs.check }} ${{ inputs.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'The full commit id (40 characters), as the office shows it'
+        required: true
+        type: string
+      check:
+        description: 'The check to run'
+        required: true
+        type: choice
+        options:
+          - typecheck
+          - unit-test
+          - db-test
+          - i18n
+          - ui-quality
+          - contract
+          - security
+      tests:
+        description: 'For unit-test and db-test: the test files, separated by single spaces'
+        required: false
+        default: ''
+        type: string
+      request_id:
+        description: 'The request id the office shows (ofc- and 12 characters)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: office-reproduce
+  cancel-in-progress: false
+
+jobs:
+  reproduce:
+    name: run one fixed check
+    if: github.triggering_actor == 'bibokh' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # As ci.yml's: throwaway, on the runner, for the database suites only.
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+        env:
+          POSTGRES_DB: familista_ci
+          POSTGRES_USER: familista_ci
+          POSTGRES_PASSWORD: familista_ci_pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U familista_ci -d familista_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      NODE_ENV:           test
+      DATABASE_URL:       postgresql://familista_ci:familista_ci_pw@localhost:5432/familista_ci
+      DIRECT_URL:         postgresql://familista_ci:familista_ci_pw@localhost:5432/familista_ci
+      JWT_ACCESS_SECRET:  ci-secret-do-not-use
+      JWT_REFRESH_SECRET: ci-secret-do-not-use-refresh
+      JWT_ACCESS_TTL:     15m
+      JWT_REFRESH_TTL:    7d
+      JWT_ISSUER:         familista
+      SHA:        ${{ inputs.sha }}
+      CHECK:      ${{ inputs.check }}
+      TESTS:      ${{ inputs.tests }}
+      REQUEST_ID: ${{ inputs.request_id }}
+
+    steps:
+      - name: Validate the inputs
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail 'sha is not a full commit id'
+          [[ "$REQUEST_ID" =~ ^ofc-[0-9a-f]{12}$ ]] || fail 'request_id is not one the office gives'
+          max=0
+          case "$CHECK" in
+            typecheck|i18n|ui-quality|contract|security) ;;
+            unit-test) max=8 ;;
+            db-test) max=3 ;;
+            *) fail 'check is not one of the fixed checks' ;;
+          esac
+          if [ "$max" -eq 0 ]; then
+            [ -z "$TESTS" ] || fail 'this check takes no test file'
+            exit 0
+          fi
+          [[ "$TESTS" =~ ^[A-Za-z0-9._/-]+(\ [A-Za-z0-9._/-]+)*$ ]] || fail 'tests is not a list of test files separated by single spaces'
+          read -r -a files <<< "$TESTS"
+          [ "${#files[@]}" -le "$max" ] || fail "this check takes at most $max test files"
+          for f in "${files[@]}"; do
+            [[ "$f" =~ ^tests/[A-Za-z0-9._/-]+\.test\.(ts|js|cjs|mjs)$ && "$f" != *..* && "$f" != *//* ]] || fail 'tests names something that is not a test file under tests/'
+            if [ "$CHECK" = 'db-test' ]; then
+              [[ "$f" == *.integration.test.* ]] || fail 'db-test runs integration suites only'
+            else
+              [[ "$f" != *.integration.test.* ]] || fail 'an integration suite runs as db-test'
+            fi
+          done
+
+      - name: Checkout the commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The commit is on a branch of this repository
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo '::error::another commit was checked out'; exit 1; }
+          if [ -z "$(git for-each-ref --contains "$SHA" --format='%(refname)' refs/remotes/origin | head -n 1)" ]; then
+            echo '::error::this commit is on no branch of this repository'
+            exit 1
+          fi
+          read -r -a files <<< "$TESTS"
+          for f in "${files[@]}"; do
+            [ -f "$f" ] && [ ! -L "$f" ] || { echo '::error::a test file does not exist at this commit'; exit 1; }
+          done
+
+      - name: Setup Node 20
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '20'
+          package-manager-cache: false
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate --schema=prisma/schema.prisma
+
+      - name: Migrate and build (tests only)
+        if: inputs.check == 'unit-test' || inputs.check == 'db-test'
+        run: |
+          set -euo pipefail
+          npx prisma migrate deploy --schema=prisma/schema.prisma
+          npm run build
+
+      - name: Run the check
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          SERVICE_DB: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
+        run: |
+          set -u +e
+          log="$RUNNER_TEMP/office-reproduce.log"
+          read -r -a files <<< "$TESTS"
+          if [ "$CHECK" = 'db-test' ]; then
+            # Each suite reads its own pair, as in ci.yml. REQUIRED turns a suite that would skip into a failure.
+            for suite in AI_READ_DB ALGO_TELEMETRY_DB AUDIT_DB PRODUCT_DESIGN_DB PROD_SHAPE_DB RLS_DB; do
+              export "${suite}_DATABASE_URL=$SERVICE_DB" "${suite}_REQUIRED=1"
+            done
+          fi
+          # The manifest is generated again and must say what the committed one says, its timestamp aside.
+          security_unchanged() {
+            npm run security:discover || return 1
+            node -e '
+              const f = "src/cyber-defense/generated/security-manifest.json";
+              const now = JSON.parse(require("fs").readFileSync(f, "utf8"));
+              const was = JSON.parse(require("child_process").execFileSync("git", ["show", "HEAD:" + f], { encoding: "utf8", maxBuffer: 1 << 26 }));
+              const status = (m) => new Map((m.controls || []).map((c) => [c.id, c.status]));
+              const a = status(was), b = status(now);
+              for (const id of new Set([...a.keys(), ...b.keys()])) if (a.get(id) !== b.get(id)) console.log(`control ${id}: ${a.get(id) || "none"} -> ${b.get(id) || "none"}`);
+              delete now.generatedAt; delete was.generatedAt;
+              if (JSON.stringify(now) !== JSON.stringify(was)) { console.log("The security manifest differs from the committed one."); process.exit(1); }
+              console.log("The security manifest matches the committed one.");
+            '
+          }
+          resume="$(node -p 'require("crypto").randomBytes(24).toString("hex")')"
+          began="$SECONDS"
+          echo "::stop-commands::$resume"
+          case "$CHECK" in
+            typecheck)  npm run typecheck ;;
+            unit-test)  npx jest --ci "${files[@]}" ;;
+            db-test)    npx jest --runInBand --ci "${files[@]}" ;;
+            i18n)       npm run i18n:check ;;
+            ui-quality) npm run ui-quality:check ;;
+            contract)   npm run contract:check ;;
+            security)   security_unchanged ;;
+            *)          false ;;
+          esac 2>&1 | tee "$log"
+          code="${PIPESTATUS[0]}"
+          echo "::$resume::"
+          # Jest prints its totals last. A check that runs no test has none, and says so with a dash.
+          totals="$(grep -E '^Tests: ' "$log" | tail -n 1)"
+          count() {
+            if [ -z "$totals" ]; then echo '-'; return; fi
+            printf '%s' "$totals" | grep -oE "[0-9]+ $1" | head -n 1 | grep -oE '^[0-9]+' || echo 0
+          }
+          passed="$(count passed)"; failed="$(count failed)"; skipped="$(count skipped)"; total="$(count total)"
+          case "$CHECK" in
+            unit-test|db-test|contract)
+              if [ "$code" -eq 0 ] && { [ "$passed" = '-' ] || [ "$passed" -eq 0 ]; }; then
+                echo '::error::no test ran: a check that runs no test proves nothing'
+                code=1
+              fi ;;
+          esac
+          asked="$(printf '%s\n%s\n%s' "$CHECK" "$SHA" "$TESTS" | sha256sum | cut -c1-64)"
+          echo "::notice title=office-reproduce result::request=$REQUEST_ID commit=$(git rev-parse HEAD) check=$CHECK asked=$asked exit=$code passed=$passed failed=$failed skipped=$skipped total=$total seconds=$((SECONDS - began))"
+          exit "$code"

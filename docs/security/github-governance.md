@@ -47,7 +47,7 @@ Status labels used below:
 - **CI is enforced.**
 - **Review is not.** Because Claude acts as the owner's account, anything that account can do, Claude can do. Claude can merge, and could approve any pull request not authored by `bibokh`.
 - **Write access is production access.** Repository secrets reach any workflow on any branch pushed by anyone with write access.
-- **The deploy workflow can be run by hand** by anyone with write access.
+- **The deploy workflow can be run by hand** by anyone with write access (closed since: §2).
 
 ## 2. What the repository now holds (implemented)
 
@@ -59,6 +59,12 @@ Status labels used below:
 - **Only the Platform Owner deploys by hand.**
   - `deploy.yml` runs a manual dispatch only when the account that triggered it, or re-ran it, is `bibokh`.
   - The automatic path is unchanged: CI on a push to main, for the commit still at main's head. The added condition that the CI run was a push closes a theoretical path through a fork branch named `main`.
+- **Every other manual start is the Platform Owner's too (Office M4b-1).**
+  - The backup, the restore drill and the office's check runs carry the same condition on the account that triggered or re-ran them. The two schedules are unchanged.
+  - `office-reproduce.yml` runs one check from a closed list at one commit that is on a branch of this repository. It has a read-only token, no secret, no environment, no cache and no artifact.
+  - The platform cannot start it: it holds no GitHub credential, and its only way out (`src/platform/office/egress.ts`) sends GET requests. The office prepares the values, the Platform Owner starts the run on GitHub, and the office reads the result.
+  - `office-dispatch-workflow-contained` in `scripts/security-discover.js` is a required control. It fails when a manually startable workflow loses its condition, or when `office-reproduce.yml` gains a secret, a write permission, a trigger or a command that is not on its list.
+  - **The limit of this condition:** it compares account names. Until the automation has its own account (§3, §4), Claude's connection acts as `bibokh`, so the condition cannot tell the two apart. Claude starts no workflow without the owner's explicit approval; that is a rule it follows, not one GitHub enforces.
 - **The publication gate requires the full ruleset below.** A weaker ruleset is reported as not enforced, and any real publication is refused. The gate checks:
   - code-owner review;
   - at least one approval;

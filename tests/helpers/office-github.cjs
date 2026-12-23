@@ -13,6 +13,7 @@
  * CommonJS so that the browser proof (tools/components/agents-office-proof.cjs) uses the same recordings.
  */
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -37,6 +38,10 @@ const LOG_HOST = 'productionresultssa12.blob.core.windows.net';
  *
  * Office M4's single items: issue-<n>.json and pull-<n>.json, as GitHub answered for #84, #189 and #221. #221 is
  * recorded with the head it had when its CI failed (FAILING), which is the head the CI recordings answer for.
+ *
+ * Office M4b-1's check runs: `dispatched`, an array of dispatched() below. CONSTRUCTED, not recorded: GitHub runs a
+ * workflow by hand only once it is on the default branch, so office-reproduce.yml had no run to record when this was
+ * written. The shapes are the ones GitHub answered for this repository's other runs, jobs and annotations.
  */
 function router(s = {}) {
   return function answer(url) {
@@ -83,7 +88,59 @@ function router(s = {}) {
       const runs = JSON.parse(read('deploy-runs.json'));
       return json(runs);
     }
+    const runs = s.dispatched || [];
+    if (p === '/actions/workflows/office-reproduce.yml/runs') return json({ total_count: runs.length, workflow_runs: runs.map((x) => x.run) });
+    if ((m = /^\/actions\/runs\/(\d+)\/jobs$/.exec(p))) {
+      const x = runs.find((y) => String(y.run.id) === m[1]);
+      return x ? json({ total_count: x.jobs.length, jobs: x.jobs }, x.jobsStatus || 200) : json({ message: 'Not Found' }, 404);
+    }
+    if ((m = /^\/check-runs\/(\d+)\/annotations$/.exec(p))) {
+      const x = runs.find((y) => y.jobs.some((j) => String(j.id) === m[1]));
+      return x ? json(x.annotations, x.annotationsStatus || 200) : json({ message: 'Not Found' }, 404);
+    }
     return json({ message: 'Not Found' }, 404);
+  };
+}
+
+/** The line office-reproduce.yml publishes, computed here as the workflow computes it: not with the platform's own code. */
+function resultLine(request, o = {}) {
+  const asked = crypto.createHash('sha256').update(`${request.check}\n${request.sha}\n${request.tests.join(' ')}`).digest('hex');
+  const f = { request: request.id, commit: request.sha, check: request.check, asked, exit: 0, passed: 12, failed: 0, skipped: 0, total: 12, seconds: 41, ...o };
+  return Object.entries(f).map(([k, v]) => `${k}=${v}`).join(' ');
+}
+
+/**
+ * One run of office-reproduce.yml for a prepared request, as GitHub would answer for it (CONSTRUCTED). `o` may set:
+ * id, status, conclusion, title, event, branch, path, failedStep, line (fields of the result line, or null for none),
+ * annotations (replacing them all), jobs, jobsStatus, annotationsStatus.
+ */
+function dispatched(request, o = {}) {
+  const id = o.id || 51200000001;
+  const conclusion = 'conclusion' in o ? o.conclusion : 'success';
+  const at = '2026-12-23T10:00:00Z';
+  const steps = ['Set up job', 'Validate the inputs', 'Checkout the commit', 'The commit is on a branch of this repository', 'Setup Node 20', 'Install deps', 'Prisma generate',
+    'Migrate and build (tests only)', 'Run the check'];
+  const failedStep = o.failedStep || (conclusion === 'failure' ? 'Run the check' : null);
+  const note = (title, message, level = 'notice') => ({
+    path: '.github', blob_href: `https://github.com/bibokh/familista-backend/blob/${request.sha}/.github`, start_line: 1, start_column: null, end_line: 1, end_column: null,
+    annotation_level: level, title, message, raw_details: null,
+  });
+  return {
+    run: {
+      id, name: 'office-reproduce', path: o.path || '.github/workflows/office-reproduce.yml', run_number: o.number || 1, run_attempt: 1,
+      display_title: o.title || `office-reproduce ${request.id} ${request.check} ${request.sha}`, event: o.event || 'workflow_dispatch',
+      status: o.status || 'completed', conclusion, head_branch: o.branch || 'main', head_sha: PASSING, run_started_at: at, created_at: at, updated_at: at,
+    },
+    jobs: o.jobs || [{
+      id: id + 1000, run_id: id, run_attempt: 1, name: 'run one fixed check', status: 'completed', conclusion, head_branch: 'main', workflow_name: 'office-reproduce',
+      steps: steps.map((name, i) => ({ name, number: i + 1, status: 'completed',
+        conclusion: failedStep && name === failedStep ? 'failure' : failedStep && i > steps.indexOf(failedStep) ? 'skipped' : 'success' })),
+    }],
+    annotations: o.annotations || [
+      ...(conclusion === 'failure' ? [note('', 'Process completed with exit code 1.', 'failure')] : []),
+      ...(o.line === null ? [] : [note('office-reproduce result', resultLine(request, { ...(conclusion === 'failure' ? { exit: 1, passed: 11, failed: 1 } : {}), ...o.line }))]),
+    ],
+    jobsStatus: o.jobsStatus, annotationsStatus: o.annotationsStatus,
   };
 }
 
@@ -134,4 +191,4 @@ async function startServer(answer) {
   };
 }
 
-module.exports = { router, inProcessTransport, startServer, PASSING, FAILING, FAILED_JOB, LOG_HOST, DIR };
+module.exports = { router, dispatched, resultLine, inProcessTransport, startServer, PASSING, FAILING, FAILED_JOB, LOG_HOST, DIR };

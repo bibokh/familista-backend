@@ -1,0 +1,96 @@
+2026-12-21T16:21:06.9692768Z FAIL tests/algorithms-release.unit.test.ts (19.017 s)
+2026-12-21T16:21:06.9695026Z   ● the rollback rehearsal › promotes xg-v1.1 in a copy, verifies it, rolls it back byte for byte, and leaves the repository untouched
+2026-12-21T16:21:06.9695939Z 
+2026-12-21T16:21:06.9696349Z     expect(received).toEqual(expected) // deep equality
+2026-12-21T16:21:06.9696826Z 
+2026-12-21T16:21:06.9697093Z     - Expected  - 1
+2026-12-21T16:21:06.9697569Z     + Received  + 3
+2026-12-21T16:21:06.9697883Z 
+2026-12-21T16:21:06.9698128Z     - Array []
+2026-12-21T16:21:06.9698563Z     + Array [
+2026-12-21T16:21:06.9701659Z     +   "generated files current (before): {\"algorithmManifest\":0,\"candidateEvidence\":0,\"securityManifest\":1,\"requiredControls\":{\"present\":79,\"required\":79},\"stderr\":\"security manifest is STALE — the repository's security surface changed since it was generated.\\nRun: node scripts/security-discover.js, review the diff, and update src/cyber-defense/posture-policy.json if the change is intended.\\n\"}",
+2026-12-21T16:21:06.9704289Z     + ]
+2026-12-21T16:21:06.9704595Z 
+2026-12-21T16:21:06.9706174Z     [0m [90m 572 |[39m     [36mconst[39m r [33m=[39m [36mawait[39m rehearse([32m'xg-v1.1'[39m[33m,[39m { approvedAt[33m:[39m [32m'2026-10-06'[39m })[33m;[39m
+2026-12-21T16:21:06.9707978Z      [90m 573 |[39m     [36mconst[39m failed [33m=[39m r[33m.[39msteps[33m.[39mfilter((s) [33m=>[39m [33m![39ms[33m.[39mok)[33m;[39m
+2026-12-21T16:21:06.9710323Z     [31m[1m>[22m[39m[90m 574 |[39m     expect(failed[33m.[39mmap((s) [33m=>[39m [32m`${s.step}: ${JSON.stringify(s.detail).slice(0, 1500)}`[39m))[33m.[39mtoEqual([])[33m;[39m
+2026-12-21T16:21:06.9734572Z      [90m     |[39m                                                                                        [31m[1m^[22m[39m
+2026-12-21T16:21:06.9736071Z      [90m 575 |[39m     expect(r[33m.[39msteps[33m.[39mmap((s) [33m=>[39m s[33m.[39mstep))[33m.[39mtoEqual([
+2026-12-21T16:21:06.9737830Z      [90m 576 |[39m       [32m'generated files current (before)'[39m[33m,[39m [32m'plan'[39m[33m,[39m [32m'apply'[39m[33m,[39m [32m'verify (promoted)'[39m[33m,[39m
+2026-12-21T16:21:06.9740555Z      [90m 577 |[39m       [32m'generated files current (promoted)'[39m[33m,[39m [32m'rollback'[39m[33m,[39m [32m'verify (rolled back)'[39m[33m,[39m[0m
+2026-12-21T16:21:06.9741452Z 
+2026-12-21T16:21:06.9741983Z       at Object.<anonymous> (tests/algorithms-release.unit.test.ts:574:88)
+2026-12-21T16:21:06.9742571Z 
+2026-12-21T16:21:07.0183554Z PASS tests/fabric-medical-producer.unit.test.ts
+2026-12-21T16:21:07.0384937Z   ● Console
+2026-12-21T16:21:08.6754744Z PASS tests/fabric-ai-producer.unit.test.ts
+2026-12-21T16:21:08.7043451Z   ● Console
+2026-12-21T16:21:08.7073892Z 
+2026-12-21T16:21:08.7138810Z 
+2026-12-21T16:21:08.7139052Z     console.error
+2026-12-21T16:21:08.7139865Z       vision audit write failed TypeError: Cannot read properties of undefined (reading 'create')
+2026-12-21T16:21:08.7141406Z           at writeVisionAudit (/home/runner/work/familista-backend/familista-backend/src/services/vision-audit.service.ts:36:30)
+2026-12-21T16:21:08.7143153Z           at Object.transitionIngest (/home/runner/work/familista-backend/familista-backend/src/services/vision-ingest.service.ts:378:25)
+2026-12-21T16:21:08.7144651Z           at Object.<anonymous> (/home/runner/work/familista-backend/familista-backend/tests/fabric-ai-producer.unit.test.ts:510:5)
+2026-12-21T16:21:08.7145642Z 
+2026-12-21T16:21:08.7146249Z     [0m [90m 56 |[39m   } [36mcatch[39m (err) {
+2026-12-21T16:21:08.7147309Z      [90m 57 |[39m     [90m// eslint-disable-next-line no-console[39m
+2026-12-21T16:21:08.7148874Z     [31m[1m>[22m[39m[90m 58 |[39m     console[33m.[39merror([32m'vision audit write failed'[39m[33m,[39m err)[33m;[39m
+2026-12-21T16:21:08.7150229Z      [90m    |[39m             [31m[1m^[22m[39m
+2026-12-21T16:21:08.7150972Z      [90m 59 |[39m   }
+2026-12-21T16:21:08.7151590Z      [90m 60 |[39m }
+2026-12-21T16:21:08.7152180Z      [90m 61 |[39m[0m
+2026-12-21T16:21:08.7152535Z 
+2026-12-21T16:21:08.7153123Z       at writeVisionAudit (src/services/vision-audit.service.ts:58:13)
+2026-12-21T16:21:08.7154334Z       at Object.transitionIngest (src/services/vision-ingest.service.ts:378:25)
+2026-12-21T16:21:08.7155250Z       at Object.<anonymous> (tests/fabric-ai-producer.unit.test.ts:510:5)
+2026-12-21T16:21:08.7155724Z 
+2026-12-21T16:21:08.7155953Z     console.error
+2026-12-21T16:23:13.3750127Z FAIL tests/security-posture.unit.test.ts
+2026-12-21T16:23:13.3755273Z   ● the security manifest is current and was produced safely › matches what the generator reads from the repository today
+2026-12-21T16:23:13.3756117Z 
+2026-12-21T16:23:13.3756629Z     expect(received).toBe(expected) // Object.is equality
+2026-12-21T16:23:13.3757186Z 
+2026-12-21T16:23:13.3757448Z     Expected: ""
+2026-12-21T16:23:13.3758482Z     Received: "security manifest is STALE — the repository's security surface changed since it was generated.
+2026-12-21T16:23:13.3759986Z     Run: node scripts/security-discover.js, review the diff, and update src/cyber-defense/posture-policy.json if the change is intended.
+2026-12-21T16:23:13.3761335Z     "
+2026-12-21T16:23:13.3761628Z 
+2026-12-21T16:23:13.3762490Z     [0m [90m 40 |[39m   it([32m'matches what the generator reads from the repository today'[39m[33m,[39m () [33m=>[39m {
+2026-12-21T16:23:13.3764771Z      [90m 41 |[39m     [36mconst[39m run [33m=[39m spawnSync(process[33m.[39mexecPath[33m,[39m [[33mGENERATOR[39m[33m,[39m [32m'--check'[39m][33m,[39m { cwd[33m:[39m [33mROOT[39m[33m,[39m encoding[33m:[39m [32m'utf8'[39m })[33m;[39m
+2026-12-21T16:23:13.3775024Z     [31m[1m>[22m[39m[90m 42 |[39m     expect(run[33m.[39mstderr)[33m.[39mtoBe([32m''[39m)[33m;[39m
+2026-12-21T16:23:13.3776133Z      [90m    |[39m                        [31m[1m^[22m[39m
+2026-12-21T16:23:13.3777092Z      [90m 43 |[39m     expect(run[33m.[39mstatus)[33m.[39mtoBe([35m0[39m)[33m;[39m
+2026-12-21T16:23:13.3777862Z      [90m 44 |[39m   })[33m;[39m
+2026-12-21T16:23:13.3778439Z      [90m 45 |[39m[0m
+2026-12-21T16:23:13.3779030Z 
+2026-12-21T16:23:13.3779518Z       at Object.<anonymous> (tests/security-posture.unit.test.ts:42:24)
+2026-12-21T16:23:13.3780053Z 
+2026-12-21T16:23:13.8504688Z PASS tests/workspace-hydration.unit.test.ts
+2026-12-21T16:23:14.2332889Z PASS tests/club-vision-recorded.unit.test.ts
+2026-12-21T16:23:14.5395428Z PASS tests/outbound-url-guard.unit.test.ts
+2026-12-21T16:23:14.8944737Z PASS tests/realtime-session-revocation.unit.test.ts
+2026-12-21T16:23:14.9150771Z   ● Console
+2026-12-21T16:23:14.9151103Z 
+2026-12-21T16:23:14.9151250Z     console.log
+2026-12-21T16:23:14.9152531Z       16:23:14 [[32minfo[39m] [32m[match-ws] connected[39m {"matchId":"22222222-2222-4222-8222-222222222222","userId":"u-1","totalSubs":1}
+2026-12-21T16:23:14.9153522Z 
+2026-12-21T16:23:14.9185299Z       at Console.log (node_modules/winston/lib/winston/transports/console.js:87:23)
+2026-12-21T16:23:14.9204396Z 
+2026-12-21T16:23:14.9205074Z     console.log
+2026-12-21T16:23:14.9206500Z       16:23:14 [[32minfo[39m] [32m[match-ws] connected[39m {"matchId":"22222222-2222-4222-8222-222222222222","userId":"u-2","totalSubs":2}
+2026-12-21T16:23:14.9207296Z 
+2026-12-21T16:23:14.9207796Z       at Console.log (node_modules/winston/lib/winston/transports/console.js:87:23)
+2026-12-21T16:23:14.9208400Z 
+2026-12-21T16:23:14.9208666Z     console.log
+2026-12-21T16:23:41.1700626Z Summary of all failing tests
+2026-12-21T16:23:41.1703638Z FAIL tests/algorithms-release.unit.test.ts (19.017 s)
+2026-12-21T16:23:41.1708439Z   ● the rollback rehearsal › promotes xg-v1.1 in a copy, verifies it, rolls it back byte for byte, and leaves the repository untouched
+2026-12-21T16:23:41.1709248Z 
+2026-12-21T16:23:41.1841715Z FAIL tests/security-posture.unit.test.ts
+2026-12-21T16:23:41.1842857Z   ● the security manifest is current and was produced safely › matches what the generator reads from the repository today
+2026-12-21T16:23:41.1843806Z 
+2026-12-21T16:23:41.1844129Z     expect(received).toBe(expected) // Object.is equality
+2026-12-21T16:23:41.1844747Z 
+2026-12-21T16:23:41.1853885Z Test Suites: 2 failed, 18 skipped, 281 passed, 283 of 301 total
+2026-12-21T16:23:41.1854450Z Tests:       2 failed, 697 skipped, 8879 passed, 9578 total

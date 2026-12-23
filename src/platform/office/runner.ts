@@ -20,6 +20,12 @@
 // alone decides it (runAsOwner and the database's guard), and the decision closes
 // the run SUCCEEDED or REJECTED. Nothing runs after it: the follow-up work it
 // lists is for people to carry out.
+//
+// While it waits, the Owner may ask for the result of a check run they started by
+// hand on GitHub (Office M4b-1). Quality Assurance reads it with its one read-only
+// tool, under the same stop and authorisation, and the reading is appended to the
+// same chain. The prepared values come from the recorded brief, never from the
+// caller, and a decided objective takes no further reading: its record is final.
 
 import { randomUUID } from 'crypto';
 import type { PrismaClient } from '@prisma/client';
@@ -35,7 +41,8 @@ import { ConflictError, NotFoundError } from '../../utils/errors';
 import { OFFICE_CONTRACT, officeAgentRegistry } from './organisation';
 import { OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
 import { factsOn, runOperation, withReading, type Objective, type StepOutputs } from './operations';
-import { inputFor } from './development';
+import { inputFor, type DevelopmentBrief } from './development';
+import { checkedRequest, type ReproduceRequest } from './reproduce';
 import { readTool, type ReadInput, type ToolReading } from './tools';
 
 /** Who requests the Owner's decision: the Executive Director agent, never the Owner (no one decides their own request). */
@@ -89,6 +96,9 @@ function append(events: Event[], e: { type: string; taskId: string | null; agent
   events.push({ ...base, hash: chainHash(base) });
 }
 
+/** The stored record gained an event, or was closed, after this one was loaded: run-store.ts refuses to write over it. */
+const recordMoved = (err: unknown): boolean => /does not extend the stored chain|which is final/.test((err as Error)?.message ?? '');
+
 export interface StartResult { runId: string; state: string; approvalId: string | null; verdict: string | null }
 
 /**
@@ -99,7 +109,8 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
   assertOfficeLab();
   const loop = officeLoop();
   const kind = objective.kind ?? 'GENERAL';
-  let facts = factsOn(await runAsSystem('office-read-facts', () => readToday(db)));
+  const runId = randomUUID();
+  let facts = factsOn(await runAsSystem('office-read-facts', () => readToday(db)), runId);
   const events: Event[] = [];
   append(events, { type: 'run.started', taskId: null, agentId: null, code: 'OBJECTIVE', detail: { objective: { ...objective, kind }, facts: { today: facts.today, kind } } });
 
@@ -154,7 +165,6 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
       detail: { question: 'APPROVE_PLAN', verdict: outputs.report?.verdict ?? null, recommendation: outputs.report?.recommendation ?? null } });
   }
 
-  const runId = randomUUID();
   const record: StoredLoopRun = {
     contract: LOOP_RUN_CONTRACT, runId,
     loop: { id: loop.id, version: loop.version, digest: loop.digest },
@@ -184,6 +194,62 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
   return { runId, state, approvalId, verdict: outputs.report?.verdict ?? outputs.review?.verdict ?? null };
 }
 
+/** At most this many result readings in one objective's record: each is up to three requests to GitHub. */
+export const RESULT_READS_PER_OBJECTIVE = 12;
+export const RESULT_READER = 'platform.office-quality' as const;
+
+const detailOf = (e: Event): Record<string, unknown> => { try { return JSON.parse(e.detail) as Record<string, unknown>; } catch { return {}; } };
+
+/** The prepared run an objective's recorded brief holds under this request id, or null. */
+function preparedIn(events: Event[], requestId: string): ReproduceRequest | null {
+  const done = events.find((e) => e.type === 'step.completed' && e.taskId === 'engineering');
+  const brief = done ? (detailOf(done).output as { brief?: DevelopmentBrief } | undefined)?.brief : undefined;
+  return checkedRequest(brief?.runs?.items.find((x) => x.id === requestId) ?? null);
+}
+
+export type ResultRead =
+  | { status: 'READ'; seq: number; available: boolean; reason: string | null; outcome: string | null }
+  | { status: 'REFUSED'; seq: number; code: 'STOPPED' | 'REFUSED'; reason: string };
+
+/**
+ * One reading of a prepared run's result, asked for by the Owner and recorded in the objective it belongs to. It
+ * reads; it starts, repeats and cancels nothing on GitHub.
+ */
+export async function readObjectiveResult(db: PrismaClient, runId: string, requestId: string, now: () => number = Date.now): Promise<ResultRead> {
+  assertOfficeLab();
+  const run = await runAsSystem('office-objective-read', () => loadLoopRun(db, runId));
+  if (!run || run.loop.id !== OFFICE_LOOP_ID) throw new NotFoundError('Office objective');
+  const request = preparedIn(run.events, requestId);
+  if (!request) throw new NotFoundError('Prepared check run');
+  if (run.state !== 'WAITING_APPROVAL') throw new ConflictError('This objective is closed: its record takes no further reading.');
+  const reads = run.events.filter((e) => e.taskId === 'review' && e.code === 'readDispatchResult').length;
+  if (reads >= RESULT_READS_PER_OBJECTIVE) throw new ConflictError(`This objective holds ${reads} result readings, the most it takes.`);
+
+  const events = [...run.events];
+  const t0 = now();
+  const read = await readAsAgent(db, identityOf(RESULT_READER), 'readDispatchResult', OFFICE_LOOP_ID, { dispatch: request });
+  let result: ResultRead;
+  if ('refused' in read) {
+    const { code, reason } = read.refused;
+    append(events, { type: 'tool.refused', taskId: 'review', agentId: RESULT_READER, code: 'readDispatchResult',
+      detail: { tool: 'readDispatchResult', refused: code, reason, request: request.id, askedBy: OWNER_ROLE } });
+    result = { status: 'REFUSED', seq: events.length, code, reason };
+  } else {
+    const { tool, source, available, reason, digest, value, input } = read.reading;
+    append(events, { type: 'tool.read', taskId: 'review', agentId: RESULT_READER, code: tool,
+      detail: { tool, source, available, reason, digest, value, ...(input ? { input } : {}), askedBy: OWNER_ROLE, ms: Math.max(0, now() - t0) } });
+    result = { status: 'READ', seq: events.length, available, reason, outcome: (value as { outcome?: string } | null)?.outcome ?? null };
+  }
+  try {
+    await runAsSystem('office-objective-result', () => persistLoopRun(db, { ...run, events }));
+  } catch (err) {
+    // Decided, or read a second time, while GitHub was answering: the stored record stands and this reading is dropped.
+    if (recordMoved(err)) throw new ConflictError('The objective changed while the result was being read. Nothing was recorded; read it again.');
+    throw err;
+  }
+  return result;
+}
+
 export interface DecideResult { decision: DecisionResult; runState: string | null }
 
 /**
@@ -202,7 +268,9 @@ export async function decideObjective(
   const closing = result.status === 'DECIDED' ? result.decision : result.code === 'APPROVAL_EXPIRED' ? 'EXPIRED' : null;
   if (!closing) return { decision: result, runState: null };
   const runId = row.loopRunId;
-  const runState = await runAsSystem('office-objective-close', async () => {
+  // A result reading may be recorded between loading the run and closing it. The decision is already made, so the
+  // record is loaded again and closed on top of it, a bounded number of times.
+  const close = async (): Promise<string> => {
     const run = await loadLoopRun(db, runId);
     if (!run) throw new NotFoundError('Office objective');
     if (run.state !== 'WAITING_APPROVAL') return run.state;
@@ -214,6 +282,11 @@ export async function decideObjective(
       cursor: { ...run.cursor, approved: closing === 'APPROVED' },
       ending: closing === 'APPROVED' ? null : { code: closing, level: 'gate', message: closing === 'REJECTED' ? 'Rejected by the Owner' : 'The decision expired' } });
     return state;
+  };
+  const runState = await runAsSystem('office-objective-close', async () => {
+    for (let attempt = 1; ; attempt += 1) {
+      try { return await close(); } catch (err) { if (attempt >= 4 || !recordMoved(err)) throw err; }
+    }
   });
   return { decision: result, runState };
 }
