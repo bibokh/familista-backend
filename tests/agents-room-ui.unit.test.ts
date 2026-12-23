@@ -544,7 +544,7 @@ describe('the Runtime panel: what the registry’s agents actually did', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // The AI Agents Office (Office M1): its own script, mounted by the room with the room's kit.
 
-describe('the AI Agents Office tab: one writer, two calls, the room\'s catalogue and design', () => {
+describe('the AI Agents Office tab: one writer, three calls, the room\'s catalogue and design', () => {
   const OFFICE = read('public/agents-room/office.js');
   const OCODE = OFFICE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const en = json('public/agents-room/i18n/en.json') as Record<string, string>;
@@ -563,9 +563,13 @@ describe('the AI Agents Office tab: one writer, two calls, the room\'s catalogue
     expect(OCODE.match(/\bfetch\(/g)).toHaveLength(1);
     expect(OCODE).toContain("return fetch(K.apiBase() + '/system/agents/office' + path, {");
     expect(OCODE).not.toMatch(/\b(XMLHttpRequest|sendBeacon|WebSocket|EventSource)\b/);
-    const calls = [...OCODE.matchAll(/\bcall\('([A-Z]+)', ('[^']*'(?: \+ encodeURIComponent\(id\))?)/g)].map((m) => `${m[1]} ${m[2]}`);
+    const calls = [...OCODE.matchAll(/\bcall\('([A-Z]+)', ('[^']*'(?: \+ encodeURIComponent\((?:id|sel)\)(?: \+ '[^']*')?)?)/g)].map((m) => `${m[1]} ${m[2]}`);
     expect(OCODE.match(/(?<![.\w])call\(/g)).toHaveLength(calls.length + 1); // + its definition
-    expect(calls.sort()).toEqual(["GET ''", "GET '/objectives/' + encodeURIComponent(id)", "POST '/decisions/' + encodeURIComponent(id)", "POST '/objectives'"].sort());
+    expect(calls.sort()).toEqual(["GET ''", "GET '/objectives/' + encodeURIComponent(id)", "POST '/decisions/' + encodeURIComponent(id)", "POST '/objectives'",
+      "POST '/objectives/' + encodeURIComponent(sel) + '/results'"].sort());
+    // The office starts nothing on GitHub: it links there, and the only address it names is this repository's.
+    expect([...OCODE.matchAll(/https?:\/\/[^'"/]+/g)].map((m) => m[0]).filter((u) => u !== 'https://github.com')).toEqual([]);
+    expect(OCODE).toContain("var GITHUB_REPO = 'bibokh/familista-backend';");
     // A decision is asked through the shared dialog, never a native one.
     expect(OCODE).toContain('window.famDialog.confirm(');
     expect(OCODE).not.toMatch(/(?<![.\w])(alert|confirm|prompt)\(/);
@@ -590,8 +594,8 @@ describe('the AI Agents Office tab: one writer, two calls, the room\'s catalogue
   });
 
   it('draws with the room\'s tokens and keeps the touch, focus and layout rules', () => {
-    expect(CSS).toContain('.ar-of-seg, .ar-of-step, .ar-wf-run { min-width: 44px; min-height: 44px; }');
-    expect(CSS).toContain(':is(.ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-error):focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }');
+    expect(CSS).toContain('.ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-run > summary, .ar-of-runlink { min-width: 44px; min-height: 44px; }');
+    expect(CSS).toContain(':is(.ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-error, .ar-of-run > summary, .ar-of-runlink, .ar-of-oneline):focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }');
     const narrow = CSS.slice(CSS.indexOf('@media (max-width: 1160px) {'), CSS.indexOf('@media', CSS.indexOf('@media (max-width: 1160px) {') + 10));
     expect(narrow).toContain('.ar-of-grid, .ar-of-cols { grid-template-columns: minmax(0, 1fr); }');
     expect(CSS).not.toMatch(/\.ar-of-[^{]*\{[^}]*(animation|transition)/);

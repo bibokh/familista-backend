@@ -14,11 +14,16 @@
 // and estimates nothing. The subject's own text (its title, body and acceptance
 // criteria) is quoted as data: nothing in it is followed, and the brief's structure
 // comes from the rules here, never from what an issue says to do.
+//
+// The brief also prepares check runs (reproduce.ts, Office M4b-1): the exact values
+// the Owner may enter to run a command it names on GitHub, at the subject's commit.
+// Preparing one starts nothing, and nothing here can start one.
 
 import type { CiFailureClass, CiReading, WorkItemReading } from './delivery';
 import type { CodebaseMapReading, Gate, MappedPath } from './codebase';
 import type { ObjectiveKind } from './loop';
 import type { Coded, Objective, PlatformFacts, WorkItem } from './operations';
+import { prepareRuns, type PreparedRuns } from './reproduce';
 import type { OfficeReadTool, ReadInput } from './tools';
 
 export type Basis = 'READ' | 'RULE' | 'NOT_AVAILABLE';
@@ -77,6 +82,8 @@ export interface DevelopmentBrief {
   ci: { basis: Basis; commit: string | null; onMain: boolean; failed: number; pending: number; passed: number; total: number; failures: BriefFailure[]; unexplained: number };
   constraints: Coded[];
   steps: Coded[];
+  /** The check runs the Owner may start on GitHub, prepared from the commands above; or why there are none. */
+  runs: PreparedRuns;
   /** The checkout the map was read from, and whether it is the subject's own head. */
   checkout: { basis: Basis; commit: string | null; isSubjectHead: boolean | null };
 }
@@ -96,14 +103,14 @@ const fileOf = (location: string): string => location.replace(/:\d+(:\d+)?$/, ''
 
 // ── what each development tool is asked ──────────────────────────────────────
 
-/** The paths an objective's readings name, in order: the subject's text, its changed files, the CI log's locations. */
+/** The paths an objective's readings name, in order: the subject's text, its changed files, the CI log's failing suites and locations. */
 export function pathsNamed(f: PlatformFacts): Array<{ path: string; from: PathOrigin }> {
   const out: Array<{ path: string; from: PathOrigin }> = [];
   const add = (path: string, from: PathOrigin): void => { if (path && out.length < 60) out.push({ path, from }); };
   for (const p of f.workItem?.named ?? []) add(p, 'ISSUE_TEXT');
   const files = f.workItem?.pull?.files;
   if (files?.state === 'READ') for (const x of files.value.items.slice(0, 30)) add(x.path, 'PULL_FILES');
-  for (const x of f.ci?.failures ?? []) if (x.log?.state === 'READ') for (const l of x.log.value.locations) add(fileOf(l), 'CI_LOG');
+  for (const x of f.ci?.failures ?? []) if (x.log?.state === 'READ') for (const p of [...x.log.value.suites, ...x.log.value.locations.map(fileOf)]) add(p, 'CI_LOG');
   return out;
 }
 
@@ -172,7 +179,9 @@ export function branchFor(kind: 'WORK_ITEM' | 'CI_TRIAGE', w: WorkItemReading | 
 }
 
 function reproduceFor(failure: CiReading['failures'][number], map: CodebaseMapReading | null): BriefFailure['reproduce'] {
-  const files = failure.log?.state === 'READ' ? failure.log.value.locations.map(fileOf).filter((p) => /^tests\/.*\.test\.[cm]?[jt]s$/.test(p)) : [];
+  // The files Jest reported as failing; only a log that names none falls back to where its stack traces point.
+  const log = failure.log?.state === 'READ' ? failure.log.value : null;
+  const files = !log ? [] : log.suites.length ? log.suites : log.locations.map(fileOf).filter((p) => /^tests\/.*\.test\.[cm]?[jt]s$/.test(p));
   const tests = [...new Set(files)];
   if (tests.length) {
     return { basis: 'LOG', commands: tests.slice(0, 3).map((t) => (/\.integration\.test\./.test(t) ? `npx jest --runInBand --ci ${t}` : `npx jest --ci ${t}`)) };
@@ -256,6 +265,7 @@ export function developmentBrief(o: Objective, f: PlatformFacts): DevelopmentBri
       : { basis: 'NOT_AVAILABLE', commit: null, onMain: !headSha, failed: 0, pending: 0, passed: 0, total: 0, failures: [], unexplained: 0 },
     constraints,
     steps,
+    runs: prepareRuns(f.runId, w, o.subject && !w ? null : ci, failures.filter((x) => x.reproduce).map((x) => ({ check: x.check, commands: x.reproduce?.commands ?? [] })), gates),
     checkout: { basis: map ? 'READ' : 'NOT_AVAILABLE', commit: map?.commit ?? null, isSubjectHead: map?.commit && headSha ? map.commit === headSha : null },
   };
 }
@@ -287,12 +297,13 @@ export function developmentEngineering(o: Objective, f: PlatformFacts, criteria:
     const untested = b.files.items.filter((x) => x.tests === 0 && x.area !== 'DOCS').length;
     if (untested) findings.push({ code: 'FILES_WITHOUT_TESTS', count: untested });
   }
+  findings.push(b.runs.refused ? { code: 'NO_RUN_PREPARED', reason: b.runs.refused } : { code: 'RUNS_PREPARED', count: b.runs.items.length, commit: (b.runs.sha ?? '').slice(0, 12) });
   if (o.kind === 'WORK_ITEM' && b.subject.number) {
     workItems.unshift({ id: `dev-implement-${b.subject.number}`, code: b.subject.kind === 'PULL' ? 'COMPLETE_PULL_REQUEST' : 'IMPLEMENT_ISSUE', subject: b.subject.number, milestone: 'build', criteria });
   }
   workItems.push({ id: 'dev-gates', code: 'RUN_GATES', milestone: 'verify', criteria });
   workItems.push({ id: 'dev-owner', code: 'OWNER_REVIEW_AND_MERGE_DECISION', milestone: 'decide', criteria });
-  const limitations: Coded[] = [{ code: 'BRIEF_NOT_CODE' }, { code: 'TESTS_BY_IMPORT_OR_NAME' }];
+  const limitations: Coded[] = [{ code: 'BRIEF_NOT_CODE' }, { code: 'TESTS_BY_IMPORT_OR_NAME' }, ...(b.runs.items.length ? [{ code: 'RUNS_STARTED_BY_OWNER' }] : [])];
   if (b.checkout.isSubjectHead === false) limitations.push({ code: 'CHECKOUT_NOT_SUBJECT_HEAD', checkout: (b.checkout.commit ?? '').slice(0, 12) });
   if (b.ci.failures.length) limitations.push({ code: 'LOG_EXCERPT_ONLY' });
   if (f.codebase?.truncated) limitations.push({ code: 'MAP_TRUNCATED' });

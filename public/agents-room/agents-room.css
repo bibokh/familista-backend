@@ -764,6 +764,32 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-of-cmd { font-family: var(--fam-font-family-mono); font-size: var(--fam-font-size-2xs); overflow-wrap: anywhere; unicode-bidi: isolate; }
 .ar-of-hint { margin: 0; font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); }
 .ar-of-subject-text { white-space: pre-wrap; text-align: start; }
+/* The check runs the Owner starts on GitHub: one card per run, its values with a copy button each, and its result. */
+.ar-of-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.ar-of-runs { list-style: none; margin: var(--fam-space-2) 0; padding: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.ar-of-run { border-radius: var(--fam-radius-sm); background: var(--fam-surface-tile); border: var(--fam-border-width-hairline) solid var(--fam-border-default); min-width: 0; }
+.ar-of-run > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1) var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-3); cursor: pointer; border-radius: inherit; list-style: none; }
+.ar-of-run > summary::-webkit-details-marker { display: none; }
+.ar-of-run > summary::before { content: "+"; flex: 0 0 1em; text-align: center; font-weight: var(--fam-font-weight-bold); color: var(--fam-text-secondary); }
+.ar-of-run[open] > summary::before { content: "\2212"; }
+.ar-of-run > summary:hover { background: var(--fam-surface-tile-strong); }
+.ar-of-run > summary > .ar-of-item-m { flex: 1 1 100%; padding-inline-start: calc(1em + var(--fam-space-2)); overflow-wrap: anywhere; }
+.ar-of-run-t { font-size: var(--fam-font-size-sm); font-weight: var(--fam-font-weight-semibold); }
+.ar-of-vals { margin: 0; padding: 0 var(--fam-space-3); }
+.ar-of-val { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--fam-space-1) var(--fam-space-3); align-items: center; padding: var(--fam-space-1) 0; border-block-start: var(--fam-border-width-hairline) solid var(--fam-border-subtle); }
+.ar-of-val dt { font-size: var(--fam-font-size-2xs); color: var(--fam-text-secondary); overflow-wrap: anywhere; }
+.ar-of-val dd { margin: 0; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-3); }
+.ar-of-val dd > code { min-width: 0; overflow-wrap: anywhere; }
+.ar-of-file { display: inline-block; max-width: 100%; }
+.ar-of-oneline { flex: 1 1 auto; min-width: 0; margin: 0; padding: var(--fam-space-2); overflow-x: auto; white-space: pre; border-radius: var(--fam-radius-sm); background: var(--fam-surface-tile); font-size: var(--fam-font-size-sm); }
+.ar-of-copy { flex: 0 0 auto; min-width: 5rem; }
+.ar-of-copy.is-done { color: var(--fam-text-primary); border-color: var(--fam-status-success); }
+.ar-of-runres { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-2); min-height: 6rem; padding: var(--fam-space-3); border-block-start: var(--fam-border-width-hairline) solid var(--fam-border-default); }
+.ar-of-runres > p { margin: 0; }
+.ar-of-run-o { font-size: var(--fam-font-size-sm); line-height: var(--fam-font-line-height-relaxed); }
+.ar-of-result { margin: 0; display: flex; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-5); }
+.ar-of-runlink { display: inline-flex; align-items: center; color: var(--fam-text-primary); }
+.ar-of-read-result { min-width: 12rem; }
 
 .ar-of-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); }
 .ar-of-tree .ar-of-tree { margin-top: var(--fam-space-2); padding-inline-start: var(--fam-space-5); border-inline-start: var(--fam-border-width-hairline) solid var(--fam-border-default); }
@@ -774,7 +800,7 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-of-profile { margin: var(--fam-space-2) 0; padding: var(--fam-space-2) var(--fam-space-3); border-radius: var(--fam-radius-sm); background: var(--fam-surface-sunken); }
 .ar-of-skel-steps { height: 168px; }
 .ar-of-skel-body { height: 320px; }
-:is(.ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-error):focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
+:is(.ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-error, .ar-of-run > summary, .ar-of-runlink, .ar-of-oneline):focus-visible { outline: var(--fam-border-width-strong) solid var(--fam-focus-ring); outline-offset: 2px; }
 
 @media (max-width: 1360px) {
   .ar-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -815,6 +841,7 @@ select.ar-input { min-width: 132px; cursor: pointer; }
   .ar-wf-digest { margin-inline-start: 0; }
   .ar-wf-runs ul { grid-template-columns: minmax(0, 1fr); }
   .ar-of-steps { grid-template-columns: minmax(0, 1fr); }
+  .ar-of-val { grid-template-columns: minmax(0, 1fr); }
   .ar-of-head { align-items: flex-start; }
   .ar-filters { width: 100%; }
   .ar-field, .ar-field--q, select.ar-input { flex: 1 1 100%; min-width: 0; }
@@ -838,5 +865,5 @@ select.ar-input { min-width: 132px; cursor: pointer; }
    proof). min-width and min-height only: a mouse layout keeps its density. */
 @media (pointer: coarse) {
   .ar-back, .ar-btn, .ar-dom, .ar-tab, .ar-input, .ar-view, .ar-row-open { min-height: 44px; }
-  .ar-of-seg, .ar-of-step, .ar-wf-run { min-width: 44px; min-height: 44px; }
+  .ar-of-seg, .ar-of-step, .ar-wf-run, .ar-of-run > summary, .ar-of-runlink { min-width: 44px; min-height: 44px; }
 }

@@ -28,6 +28,10 @@
  * without the tool and a process outside the Lab each make no request at all; and no request
  * carries a credential or leaves the allowlist.
  *
+ * Milestone 4b-1: a brief prepares check runs; one's result, read on the Owner's request, joins the same chain. Two
+ * readings at once, and a reading during the decision, race on the real guards: the chain holds and the decision closes
+ * the objective. The answers for those runs are constructed (tests/helpers/office-github.cjs says why).
+ *
  * Skips without PRODUCT_DESIGN_DB_DATABASE_URL, fails without it when PRODUCT_DESIGN_DB_REQUIRED=1 (CI).
  */
 import { randomBytes } from 'crypto';
@@ -405,6 +409,119 @@ suite('AI Agents Office on real PostgreSQL', () => {
     expect(checkOf(d, 'EVERY_READING_TRACED')).toMatchObject({ ok: true, params: { cited: 3, recorded: 3 } });
     expect([...new Set(github.requests.map((q) => new URL(q.url).hostname))].sort()).toEqual(['api.github.com', rec.LOG_HOST]);
     evidence.ciTriage = { verdict: r.verdict, failureClass: b.ci.failures[0].failureClass, requests: github.requests.length };
+  });
+
+  // ── milestone 4b-1: check runs the Owner starts on GitHub ─────────────────
+
+  describe('check runs: prepared in the brief, started by the Owner on GitHub, read back into the same record', () => {
+    let runId: string; let approvalId: string; let prepared: any;
+    const eventsOf = (id: string) => sys((tx) => tx.loopRunEvent.findMany({ where: { runId: id }, orderBy: { seq: 'asc' } }));
+    const last = async () => { const all = await eventsOf(runId); const e = all[all.length - 1]; return { type: e.type, code: e.code, taskId: e.stepId, agentId: e.agentId, detail: JSON.parse(e.detail), seq: e.seq }; };
+
+    beforeAll(async () => {
+      answerAs({ main: 'passing' });
+      const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Reproduce issue 84', kind: 'WORK_ITEM', subject: 84 });
+      runId = r.runId; approvalId = r.approvalId as string;
+      const d: any = await views.officeObjective(db, runId);
+      prepared = d.tasks.find((t: any) => t.id === 'engineering').output.brief.runs;
+    });
+
+    it('the recorded brief holds the exact values, at the commit CI was read at, and says what is not run there', () => {
+      expect(prepared).toMatchObject({ basis: 'READ', workflow: 'office-reproduce.yml', sha: rec.PASSING, shaFrom: 'MAIN_HEAD', refused: null });
+      const { requestIdFor, checkedRequest } = require('../src/platform/office/reproduce');
+      for (const x of prepared.items) { expect(checkedRequest(x)).not.toBeNull(); expect(x.id).toBe(requestIdFor(runId, x)); }
+      expect(prepared.items.map((x: any) => x.check)).toEqual(['unit-test', 'security', 'db-test']);
+      expect(prepared.notPrepared).toEqual(expect.arrayContaining([{ command: 'npm test', reason: 'CI_RUNS_IT' }]));
+      evidence.prepared = prepared.items.map((x: any) => ({ check: x.check, tests: x.tests, for: x.for.map((f: any) => f.ref) }));
+    });
+
+    it('a result is read by Quality Assurance on the Owner\'s request, with anonymous GETs, and joins the chain', async () => {
+      const [first] = prepared.items;
+      const n0 = (await eventsOf(runId)).length;
+      answerAs({ dispatched: [rec.dispatched(first)] });
+      const got = await runner.readObjectiveResult(db, runId, first.id);
+      expect(got).toMatchObject({ status: 'READ', seq: n0 + 1, available: true, outcome: 'PASSED' });
+      expect(await last()).toMatchObject({ type: 'tool.read', code: 'readDispatchResult', taskId: 'review', agentId: 'platform.office-quality',
+        detail: { askedBy: 'PLATFORM_OWNER', available: true, input: { dispatch: { id: first.id, check: first.check, sha: first.sha, tests: first.tests } }, value: { outcome: 'PASSED', confirmed: true } } });
+      expect(github.requests.map((q) => q.method)).toEqual(['GET', 'GET', 'GET']);
+      for (const q of github.requests) expect([q.hasBody, Object.keys(q.headers).some((h) => /authorization|cookie/i.test(h)), egress.refusalOf(q.url)]).toEqual([false, false, null]);
+      const d: any = await views.officeObjective(db, runId);
+      expect(d.state).toBe('WAITING_APPROVAL');
+      expect(d.chain).toMatchObject({ ok: true });
+      expect(d.tasks.find((t: any) => t.id === 'review').readings.map((x: any) => [x.tool, x.value.outcome])).toEqual([['readDispatchResult', 'PASSED']]);
+      // The digest covers which run was asked for: the same result under another request would not match.
+      const tools = require('../src/platform/office/tools');
+      const { detail } = await last();
+      expect(tools.readingOf('readDispatchResult', detail.value, null, detail.input).digest).toBe(detail.digest);
+      expect(tools.readingOf('readDispatchResult', detail.value, null, { dispatch: { ...detail.input.dispatch, id: prepared.items[1].id } }).digest).not.toBe(detail.digest);
+      evidence.result = { requests: github.requests.length, ms: detail.ms };
+    });
+
+    it('a GitHub that refuses is recorded as unavailable, with no outcome', async () => {
+      answerAs({ rateLimited: true });
+      expect(await runner.readObjectiveResult(db, runId, prepared.items[1].id)).toMatchObject({ status: 'READ', available: false, reason: 'RATE_LIMITED', outcome: null });
+      expect((await last()).detail).toMatchObject({ available: false, value: null });
+    });
+
+    it('under a HALT the refusal is recorded and GitHub is not asked', async () => {
+      answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
+      const scope = 'loop:platform.office-objective';
+      await stop.changeStop({ userId: U.owner }, { action: 'ENGAGE', scope, strength: 'HALT', reason: 'office result test' });
+      try {
+        expect(await runner.readObjectiveResult(db, runId, prepared.items[0].id)).toMatchObject({ status: 'REFUSED', code: 'STOPPED' });
+      } finally {
+        await stop.changeStop({ userId: U.owner }, { action: 'RELEASE', scope, reason: 'office result test done' });
+      }
+      expect(github.requests).toEqual([]);
+      expect(await last()).toMatchObject({ type: 'tool.refused', code: 'readDispatchResult', detail: { refused: 'STOPPED', askedBy: 'PLATFORM_OWNER', request: prepared.items[0].id } });
+    });
+
+    it('only a run this objective prepared can be read: not another id, not another objective\'s, not another loop\'s', async () => {
+      answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
+      const before = await sys((tx) => tx.loopRunEvent.count());
+      await expect(runner.readObjectiveResult(db, runId, 'ofc-ffffffffffff')).rejects.toThrow(/Prepared check run/);
+      await expect(runner.readObjectiveResult(db, approved.runId, prepared.items[0].id)).rejects.toThrow(/Prepared check run/);
+      await expect(runner.readObjectiveResult(db, '00000000-0000-4000-8000-000000000000', prepared.items[0].id)).rejects.toThrow(/Office objective/);
+      process.env.FAMILISTA_ENV = 'PRODUCTION';
+      try { await expect(runner.readObjectiveResult(db, runId, prepared.items[0].id)).rejects.toThrow(/Lab only/); } finally { process.env.FAMILISTA_ENV = 'LAB'; }
+      expect(github.requests).toEqual([]);
+      expect(await sys((tx) => tx.loopRunEvent.count())).toBe(before);
+    });
+
+    it('two readings at once: one is recorded, the other refused, and the chain still verifies', async () => {
+      answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
+      const n0 = (await eventsOf(runId)).length;
+      const both = await Promise.allSettled([0, 1].map(() => runner.readObjectiveResult(db, runId, prepared.items[0].id)));
+      const kept = both.filter((x) => x.status === 'fulfilled').length;
+      expect(kept).toBeGreaterThanOrEqual(1);
+      for (const x of both) if (x.status === 'rejected') expect(String(x.reason)).toMatch(/changed while the result was being read/);
+      expect((await eventsOf(runId)).length).toBe(n0 + kept);
+      expect((await views.officeObjective(db, runId) as any).chain).toMatchObject({ ok: true });
+    });
+
+    it('a reading that lands while the Owner decides does not leave the objective open: the decision closes it', async () => {
+      answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
+      const [decided, read] = await Promise.allSettled([runner.decideObjective(db, { userId: U.owner }, approvalId, 'APPROVED', null), runner.readObjectiveResult(db, runId, prepared.items[0].id)]);
+      expect(decided).toMatchObject({ status: 'fulfilled', value: { runState: 'SUCCEEDED' } });
+      if (read.status === 'rejected') expect(String(read.reason)).toMatch(/changed while the result was being read|This objective is closed/);
+      const d: any = await views.officeObjective(db, runId);
+      expect(d.state).toBe('SUCCEEDED');
+      expect(d.chain).toMatchObject({ ok: true });
+    });
+
+    it('a decided objective takes no further reading, and one takes twelve at most', async () => {
+      github.requests.length = 0;
+      await expect(runner.readObjectiveResult(db, runId, prepared.items[0].id)).rejects.toThrow(/objective is closed/);
+      expect(github.requests).toEqual([]);
+      answerAs({ main: 'passing' });
+      const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Read it often', kind: 'WORK_ITEM', subject: 84 });
+      const own: any = ((await views.officeObjective(db, r.runId)) as any).tasks.find((t: any) => t.id === 'engineering').output.brief.runs.items[0];
+      answerAs({ dispatched: [] });
+      for (let i = 0; i < 12; i += 1) expect(await runner.readObjectiveResult(db, r.runId, own.id)).toMatchObject({ outcome: 'NOT_STARTED' });
+      github.requests.length = 0;
+      await expect(runner.readObjectiveResult(db, r.runId, own.id)).rejects.toThrow(/12 result readings, the most it takes/);
+      expect(github.requests).toEqual([]);
+    });
   });
 
   it('a GitHub that refuses (rate limited) leaves its readings unavailable and the review FAIL: nothing is estimated, nothing retried', async () => {

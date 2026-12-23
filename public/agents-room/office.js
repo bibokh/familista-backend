@@ -13,9 +13,11 @@
        limits, the collaboration as a verified chain, the decisions waiting for
        the Owner, what each agent did and what it cost.
 
-   It has one writer and two calls: the Owner sets an objective, and the Owner
-   decides one. Nothing else is written, and the server refuses both outside
-   the Lab. What the Owner typed is data: printed as text, never translated.
+   It has one writer and three calls: the Owner sets an objective, asks for the
+   result of a check run they started on GitHub, and decides an objective. Nothing
+   else is written, and the server refuses all three outside the Lab. The page
+   itself never calls GitHub: it links there, and the Owner starts the run.
+   What the Owner typed is data: printed as text, never translated.
    ───────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
@@ -27,6 +29,7 @@
     section: 'work',
     sel: null, detail: {}, detailError: {}, task: 'report',
     form: false, busy: false, formError: null, notice: null,
+    runOpen: {}, runBusy: null, runNotice: {},
   };
 
   function T(s) { return K.T(s); }
@@ -80,7 +83,7 @@
     readModuleCatalogue: 'Module catalogue', readCommercialPlans: 'Commercial plans', readSecurityPosture: 'Security posture',
     readAgentRuntime: 'Agent runtime', readLoopRuns: 'Loop runs and decisions',
     readGitHubWork: 'Pull requests and issues', readCiResults: 'CI results on main', readDeployment: 'Deployment and health',
-    readWorkItem: 'Issue or pull request', readCodebaseMap: 'Codebase map',
+    readWorkItem: 'Issue or pull request', readCodebaseMap: 'Codebase map', readDispatchResult: 'Check run result',
   };
   var GAP_LABEL = {
     NOT_GENERATED: 'Not generated for this build', UNREADABLE: 'Could not be read',
@@ -111,6 +114,40 @@
     UPGRADE_DEPENDENCY: 'Upgrade the dependency', RUN_PROOF_LOCALLY: 'Run the browser proof locally', RUN_SUITE_ON_POSTGRES: 'Run the suite on PostgreSQL',
     FIX_BUILD: 'Fix the build', READ_FULL_LOG: 'Read the full log',
   };
+  // The check runs the Owner starts on GitHub (milestone 4b): the fixed checks, what a run's result is, and what it means.
+  var GITHUB_REPO = 'bibokh/familista-backend';
+  var RUN_WORKFLOW = 'office-reproduce.yml';
+  var RUN_CHECK_LABEL = {
+    typecheck: 'Type check', 'unit-test': 'Unit tests', 'db-test': 'Database suite', i18n: 'Translations complete',
+    'ui-quality': 'UI quality audit', contract: 'API contract', security: 'Security manifest',
+  };
+  var OUTCOME_KIND = {
+    NOT_STARTED: 'none', RUNNING: 'info', PASSED: 'ok', FAILED: 'crit', STOPPED_EARLY: 'warn', NOT_ALLOWED: 'warn', CANCELLED: 'warn',
+    MISMATCH: 'crit', UNCONFIRMED: 'warn',
+  };
+  var OUTCOME_LABEL = {
+    NOT_STARTED: 'Not started', RUNNING: 'In progress', PASSED: 'Passed', FAILED: 'Failed', STOPPED_EARLY: 'Stopped before the check',
+    NOT_ALLOWED: 'Refused by its guard', CANCELLED: 'Cancelled or timed out', MISMATCH: 'Not the run prepared here', UNCONFIRMED: 'Not confirmed',
+  };
+  var OUTCOME_TEXT = {
+    NOT_STARTED: 'No run on GitHub carries this request.',
+    RUNNING: 'GitHub has not finished this run. Read it again later.',
+    PASSED: 'GitHub concluded success, and the run confirms the commit and the files it checked.',
+    FAILED: 'GitHub concluded failure at the check itself, and the run confirms the commit and the files it checked.',
+    STOPPED_EARLY: 'A step before the check failed, so the check did not run.',
+    NOT_ALLOWED: 'The workflow runs only when you start it, from main.',
+    CANCELLED: 'A cancelled run is not a result.',
+    MISMATCH: 'The values entered on GitHub are not the ones prepared here, so this is not its result.',
+    UNCONFIRMED: 'The run ended, but nothing it published ties it to this request.',
+  };
+  var UNCONFIRMED_TEXT = 'GitHub\'s conclusion only: the line the run published could not be read, so its files are not confirmed.';
+  var NOT_PREPARED_LABEL = {
+    CI_RUNS_IT: 'CI runs it on every pull request', NOT_A_FIXED_CHECK: 'Not one of the fixed checks', NEEDS_REDIS: 'Needs Redis',
+    NEEDS_PG_CLIENT: 'Needs the PostgreSQL client tools', NOT_IN_CI: 'CI does not run it either', OVER_LIMIT: 'Over the limit for one brief',
+  };
+  var NO_RUN_LABEL = {
+    FORK_HEAD: 'its head is on a fork, and only this repository\'s commits are run', PULL_NOT_OPEN: 'the pull request is not open', NO_COMMIT: 'no commit could be read',
+  };
   var FAILURE_LABEL = {
     PINNED_DIGEST_MOVED: 'A pinned digest moved', TYPE_ERROR: 'Type error', UNTRANSLATED_TEXT: 'Untranslated text', SECRET_FOUND: 'Secret found',
     TEST_TIMEOUT: 'Test timed out', TEST_ASSERTION: 'Test assertion failed', DEPENDENCY_AUDIT: 'Dependency audit', BROWSER_PROOF: 'Browser proof',
@@ -126,6 +163,7 @@
   var EVENT_LABEL = {
     'run.started': 'Objective set', 'step.completed': 'Task completed', 'step.refused': 'Task refused',
     'approval.requested': 'Decision requested', 'approval.decided': 'Decision recorded', 'tool.read': 'Read with a tool',
+    'tool.refused': 'Reading refused',
   };
   var MILESTONE_LABEL = { build: 'Build', validate: 'Validate', verify: 'Verify', decide: 'Decide' };
   var WORKSTREAM_LABEL = { engineering: 'Engineering', commercial: 'Commercial', quality: 'Quality' };
@@ -306,6 +344,9 @@
     REPRODUCE: 'Run the %d reproducible failures again here',
     FIX_EACH_FAILURE: 'Fix each of the %d failures by its class',
     PUSH_TO_BRANCH: 'Push the fix to its branch',
+    RUNS_PREPARED: 'Check runs prepared for you to start on GitHub: %d, at commit',
+    NO_RUN_PREPARED: 'No check run is prepared',
+    RUNS_STARTED_BY_OWNER: 'The office cannot start a check run: you start each one on GitHub.',
   };
   var CODE_ARGS = {
     DEADLINE_NOT_IN_FUTURE: ['days'], SCHEDULE_TIGHT: ['days'], CRITERION_NOT_MEASURABLE: ['#index'], CONSTRAINT: ['#index'],
@@ -324,6 +365,7 @@
     FILES_MAPPED: ['count', 'tests', 'gates'], PATHS_NOT_FOUND: ['count'], PATHS_REFUSED: ['count'], FILES_NEED_CODE_OWNER: ['count'],
     FILES_WITHOUT_TESTS: ['count'], BRIEF_WRITTEN: ['files', 'gates'], CODE_OWNER_REVIEW: ['count'],
     CONFIRM_SCOPE: ['criteria'], CHANGE_FILES: ['count'], REPRODUCE: ['count'], FIX_EACH_FAILURE: ['count'],
+    RUNS_PREPARED: ['count'],
   };
   /** One coded line: its sentence, its numbers, and the identifiers it names, which stay as they are. */
   function said(c) {
@@ -350,7 +392,7 @@
     if (c.commit) s += ' ' + code(c.commit);
     if (c.checkout) s += ': ' + code(c.checkout);
     if (c.branch) s += ': ' + code(c.branch);
-    if (c.reason) s += ': ' + esc(lbl(GAP_LABEL, c.reason));
+    if (c.reason) s += ': ' + esc(lbl(c.code === 'NO_RUN_PREPARED' ? NO_RUN_LABEL : GAP_LABEL, c.reason));
     return s;
   }
   function lines(items, empty) {
@@ -386,6 +428,9 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (b) {
         if (r.status === 401 || r.status === 403) throw new Error(T('Only the platform owner can use the AI Office.'));
+        // A result that was not read says why in its own words: an objective's reasons are not a reading's.
+        if (/\/results$/.test(path) && (r.status === 400 || r.status === 404)) throw new Error(T('This objective did not prepare that check run.'));
+        if (/\/results$/.test(path) && r.status === 409) throw new Error(T('Not read: the objective is closed, changed meanwhile, or holds as many readings as it takes.'));
         if (r.status === 409) throw new Error(T('Objectives run in the Lab only. This server shows the office, not its work.'));
         if (r.status === 400) throw new Error(path.indexOf('/decisions/') === 0 ? T('A rejection needs a reason of at least three characters.') : T('Check the objective: a title, a priority, a deadline and at least one success criterion.'));
         if (r.status === 404) throw new Error(T('The office does not hold this objective.'));
@@ -408,8 +453,9 @@
       if (work && !OF.sel && work.objectives.length) OF.sel = (work.queue[0] || work.objectives[0]).runId;
     }).catch(function (e) { OF.error = e.message; }).then(function () { OF.loading = false; });
   }
-  function loadDetail(id) {
-    if (!id || OF.detail[id] || !OF.data || !OF.data.lab) return Promise.resolve();
+  /** One objective's record. It is kept once read; `fresh` reads it again, and the one on screen stays until the new one is here. */
+  function loadDetail(id, fresh) {
+    if (!id || (OF.detail[id] && !fresh) || !OF.data || !OF.data.lab) return Promise.resolve();
     OF.detailError[id] = null;
     return call('GET', '/objectives/' + encodeURIComponent(id))
       .then(function (d) { OF.detail[id] = d; })
@@ -559,7 +605,8 @@
           + (t.dependsOn.length ? '<span class="ar-of-step-d">' + esc(T('After')) + ' ' + t.dependsOn.map(function (x) { return esc(lbl(STEP_LABEL, x)); }).join(', ') + '</span>' : '')
           + '</button></li>';
       }).join('') + '</ol></section>';
-    return head + decisionHtml(r) + steps + '<div id="ar-of-task">' + taskHtml(r) + '</div>' + timelineHtml(r);
+    return head + decisionHtml(r) + steps + '<div id="ar-of-task">' + taskHtml(r) + '</div><div id="ar-of-history">' + timelineHtml(r) + '</div>'
+      + '<p class="ar-sr" role="status" id="ar-of-live"></p>';
   }
 
   function reportOf(r) { var t = r.tasks.filter(function (x) { return x.id === 'report'; })[0]; return t && t.output; }
@@ -634,6 +681,7 @@
     if (tool === 'readCiResults') return tf('%d of %d checks passed · %d failed · %d running', v.summary.passed, v.summary.total, v.summary.failed, v.summary.pending);
     if (tool === 'readWorkItem') return tf('#%d · %d paths named · %d acceptance criteria', v.number, v.named.length, v.acceptance.length);
     if (tool === 'readCodebaseMap') return tf('%d files mapped · %d not found · %d checks to pass', v.paths.length, v.unresolved.length, v.gates.length);
+    if (tool === 'readDispatchResult') return T(RUN_CHECK_LABEL[v.request.check] || '') + ' · ' + lbl(OUTCOME_LABEL, v.outcome);
     if (tool === 'readDeployment') {
       return v.health.state === 'READ' ? tf('Production HTTP %d in %d ms', v.health.value.status, v.health.value.ms) : ts('Production health: %s', lbl(GAP_LABEL, v.health.state));
     }
@@ -816,10 +864,121 @@
       + briefSec('Tests that cover them', b.tests.basis, tests)
       + briefSec('Checks to pass', b.gates.basis, gates)
       + briefSec('CI', b.ci.basis, ci)
+      + (b.runs ? briefSec('Check runs on GitHub', b.runs.basis === 'READ' ? 'RULE' : 'NOT_AVAILABLE', runsHtml(b.runs)) : '')
       + briefSec('Constraints', 'RULE', lines(b.constraints, 'None recorded.'))
       + briefSec('Steps', 'RULE', '<ol class="ar-of-crit">' + b.steps.map(function (x) { return '<li>' + said(x) + '</li>'; }).join('') + '</ol>')
       + '</div>';
   }
+  // ── check runs the Owner starts on GitHub ───────────────────────────────────
+
+  /** The readings of one prepared run's result in the objective on screen, oldest first. */
+  function resultReads(id) {
+    var r = OF.detail[OF.sel], t = r && r.tasks.filter(function (x) { return x.id === 'review'; })[0];
+    return (t && t.readings || []).filter(function (x) { return x.tool === 'readDispatchResult' && x.input && x.input.dispatch && x.input.dispatch.id === id; });
+  }
+  /** The same run as one command, for the GitHub CLI. Every value is one the server checked against a plain pattern. */
+  function runCommand(x) {
+    return 'gh workflow run ' + RUN_WORKFLOW + ' --repo ' + GITHUB_REPO + ' --ref main -f request_id=' + x.id + ' -f check=' + x.check + ' -f sha=' + x.sha
+      + (x.tests.length ? " -f tests='" + x.tests.join(' ') + "'" : '');
+  }
+  function copyButton(name, value) {
+    return '<button class="ar-btn ar-of-copy" type="button" data-of-copy="' + esc(value) + '" aria-label="' + esc(T('Copy') + ': ' + T(name)) + '">' + esc(T('Copy')) + '</button>';
+  }
+  function runsHtml(p) {
+    if (p.refused) return '<p class="ar-of-quiet">' + said({ code: 'NO_RUN_PREPARED', reason: p.refused }) + '</p>';
+    var rest = p.notPrepared.length
+      ? '<p class="ar-of-item-m">' + esc(T('Not run there')) + '</p><ul class="ar-of-items">' + p.notPrepared.map(function (x) {
+        return '<li class="ar-of-item ar-of-item--wide"><span class="ar-of-item-b">' + cmd(x.command) + '<span class="ar-of-item-m">' + esc(lbl(NOT_PREPARED_LABEL, x.reason)) + '</span></span></li>';
+      }).join('') + '</ul>' : '';
+    if (!p.items.length) return '<p class="ar-of-quiet">' + esc(T('No command in this brief is one of the fixed checks.')) + '</p>' + rest;
+    return '<p>' + esc(T('You start each run on GitHub, and the office reads its result. Enter the values exactly as shown.')) + '</p>'
+      + '<p class="ar-of-item-m">' + esc(T(p.shaFrom === 'PULL_HEAD' ? 'Every run checks the pull request\'s head' : 'Every run checks main as it was when this was read')) + ' ' + code(K.short(p.sha, 12)) + '</p>'
+      + '<p><a class="ar-btn ar-of-link" href="https://github.com/' + GITHUB_REPO + '/actions/workflows/' + RUN_WORKFLOW + '" target="_blank" rel="noopener noreferrer">' + esc(T('Open the workflow on GitHub')) + '</a></p>'
+      + '<ul class="ar-of-runs">' + p.items.map(runHtml).join('') + '</ul>' + rest;
+  }
+  function runHtml(x, i) {
+    var reads = resultReads(x.id), last = reads[reads.length - 1];
+    var open = Object.prototype.hasOwnProperty.call(OF.runOpen, x.id) ? OF.runOpen[x.id] : i === 0;
+    var state = !last ? chip('none', T('Not read yet'), '', 'ar-chip--xs')
+      : last.available ? chip(OUTCOME_KIND[last.value.outcome] || 'none', lbl(OUTCOME_LABEL, last.value.outcome), '', 'ar-chip--xs') : chip('warn', lbl(GAP_LABEL, last.reason), '', 'ar-chip--xs');
+    var why = x.for.map(function (f) { return f.kind === 'FAILURE' ? esc(T('Failing check')) + ' ' + code(f.ref) : esc(lbl(GATE_LABEL, f.ref)); }).join(', ');
+    var row = function (name, field, value, shown) {
+      return '<div class="ar-of-val"><dt>' + esc(T(name)) + ' <code class="ar-of-cmd" dir="ltr" data-no-i18n>' + esc(field) + '</code></dt><dd>'
+        + (shown || cmd(value)) + copyButton(name, value) + '</dd></div>';
+    };
+    // File names stay whole where they fit; the command stays on one line, which scrolls by keyboard too.
+    var files = '<code class="ar-of-cmd" dir="ltr" data-no-i18n>' + x.tests.map(function (f) { return '<span class="ar-of-file">' + esc(f) + '</span>'; }).join(' ') + '</code>';
+    var line = '<pre class="ar-of-oneline" dir="ltr" data-no-i18n tabindex="0" role="group" aria-label="' + esc(T('As one command')) + '"><code>' + esc(runCommand(x)) + '</code></pre>';
+    return '<li><details class="ar-of-run" data-of-rundetails="' + esc(x.id) + '"' + (open ? ' open' : '') + '><summary><span class="ar-of-run-t">' + esc(lbl(RUN_CHECK_LABEL, x.check))
+      + '</span>' + state + '<span class="ar-of-item-m">' + esc(T('Why it is here')) + ': ' + why + '</span></summary>'
+      + '<dl class="ar-of-vals">' + row('Commit id', 'sha', x.sha) + row('Fixed check', 'check', x.check) + (x.tests.length ? row('Test files', 'tests', x.tests.join(' '), files) : '')
+      + row('Request id', 'request_id', x.id) + row('As one command', 'gh', runCommand(x), line) + '</dl>' + resultHtml(x, reads, last) + '</details></li>';
+  }
+  function resultHtml(x, reads, last) {
+    var r = OF.detail[OF.sel], waiting = r && r.state === 'WAITING_APPROVAL', busy = OF.runBusy === x.id;
+    var body = '<p class="ar-of-quiet">' + esc(T('Its result has not been read.')) + '</p>';
+    if (last && !last.available) body = '<p class="ar-of-quiet">' + esc(T('The result could not be read')) + ': ' + esc(lbl(GAP_LABEL, last.reason)) + '</p>';
+    if (last && last.available) {
+      var v = last.value, line = v.line && v.line.state === 'READ' ? v.line.value.result : null;
+      var fact = function (k, html) { return '<div class="ar-of-failfact"><dt>' + esc(T(k)) + '</dt><dd>' + html + '</dd></div>'; };
+      body = '<p class="ar-of-run-o">' + chip(OUTCOME_KIND[v.outcome] || 'none', lbl(OUTCOME_LABEL, v.outcome), '', 'ar-chip--sm') + ' '
+        + esc(v.confirmed === false ? T(UNCONFIRMED_TEXT) : lbl(OUTCOME_TEXT, v.outcome)) + '</p>'
+        + (v.outcome === 'NOT_STARTED' && v.windowFull ? '<p class="ar-of-item-m">' + esc(T('Only the latest runs are looked at.')) + '</p>' : '')
+        + '<dl class="ar-of-result">'
+        + (v.run ? fact('Run on GitHub', '<a class="ar-of-runlink" href="https://github.com/' + GITHUB_REPO + '/actions/runs/' + esc(String(v.run.id)) + '" target="_blank" rel="noopener noreferrer">' + esc(tf('Run %d', v.run.number)) + '</a> '
+          + conclusionChip(v.run.status, v.run.conclusion)) : '')
+        + (v.job && v.job.state === 'READ' && v.job.value.failedStep ? fact('Failed step', code(v.job.value.failedStep)) : '')
+        + (line && line.total !== null ? fact('Tests', esc(tf('%d passed · %d failed · %d skipped', line.passed, line.failed, line.skipped))) : '')
+        + (line ? fact('Commit checked', code(K.short(line.commit, 12))) + fact('Time', esc(tf('%d seconds', line.seconds))) : '')
+        + fact('Recorded', esc(when(last.at)) + ' · ' + esc(tf('event %d', last.seq)) + ' ' + code(K.short(last.digest, 10))) + '</dl>';
+    }
+    return '<div class="ar-of-runres">' + body
+      + (OF.runNotice[x.id] ? '<p class="ar-of-error" role="alert">' + esc(OF.runNotice[x.id]) + '</p>' : '')
+      + (waiting ? '<button class="ar-btn ar-of-read-result" type="button" data-of-result="' + esc(x.id) + '"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + esc(busy ? T('Reading…') : T(reads.length ? 'Read the result again' : 'Read the result')) + '</button>'
+        : '<p class="ar-of-item-m">' + esc(T('This objective is closed: its record takes no further reading.')) + '</p>') + '</div>';
+  }
+  /** Redraw the open task and the history, and nothing else: what the Owner is typing in the decision stays. */
+  function paintTask() {
+    var r = OF.detail[OF.sel], box = HOST && HOST.querySelector('#ar-of-task'), hist = HOST && HOST.querySelector('#ar-of-history');
+    if (!r || !box || !hist) return;
+    box.innerHTML = taskHtml(r); hist.innerHTML = timelineHtml(r);
+  }
+  function announce(text) { var l = HOST && HOST.querySelector('#ar-of-live'); if (l) l.textContent = text; }
+  function readResult(id) {
+    if (OF.runBusy) return;
+    var sel = OF.sel;
+    var again = function () {
+      if (OF.sel !== sel || OF.form) return;
+      paintTask();
+      var b = HOST && HOST.querySelector('[data-of-result="' + id + '"]'); if (b) b.focus();
+    };
+    OF.runBusy = id; delete OF.runNotice[id]; again();
+    call('POST', '/objectives/' + encodeURIComponent(sel) + '/results', { requestId: id }).then(function (res) {
+      if (res.status === 'REFUSED') OF.runNotice[id] = (res.code === 'STOPPED' ? T('Stopped by the emergency stop. The refusal is recorded.') : T('The reading was refused. The refusal is recorded.'));
+      return loadDetail(sel, true).then(function () {
+        // Recorded, but the record could not be read back: said, instead of showing the old one as if it were new.
+        if (OF.detailError[sel] && !OF.runNotice[id]) OF.runNotice[id] = OF.detailError[sel];
+        OF.runBusy = null; again();
+        if (OF.sel === sel) announce(OF.runNotice[id] || T('The result was read and recorded.'));
+      });
+    }).catch(function (e) { OF.runBusy = null; OF.runNotice[id] = e.message; again(); });
+  }
+  /** Copy one value. Without a clipboard the value is selected instead, so it can be copied by keyboard. */
+  function copyValue(btn) {
+    var value = btn.getAttribute('data-of-copy'), row = btn.parentNode, shown = row && row.querySelector('code');
+    var select = function () {
+      if (!shown || !window.getSelection) return;
+      var range = document.createRange(); range.selectNodeContents(shown);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(range);
+      announce(T('Selected: copy it from here.'));
+    };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { select(); return; }
+    navigator.clipboard.writeText(value).then(function () {
+      btn.classList.add('is-done'); announce(T('Copied'));
+      setTimeout(function () { btn.classList.remove('is-done'); }, 1600);
+    }, select);
+  }
+
   function timelineHtml(r) {
     return panel('Collaboration', '<ol class="ar-of-timeline">' + r.timeline.map(function (e) {
       return '<li class="ar-of-ev"><span class="ar-of-ev-n">' + esc(num(e.seq)) + '</span><span class="ar-of-ev-b"><span class="ar-of-ev-t">' + esc(lbl(EVENT_LABEL, e.type))
@@ -1000,9 +1159,16 @@
       if (t.closest('[data-of-new]')) { OF.form = !OF.form; OF.formError = null; paintBody(); var first = HOST.querySelector(OF.form ? '#ar-of-title' : '[data-of-new]'); if (first) first.focus(); return; }
       if (t.closest('[data-of-cancel]')) { OF.form = false; OF.formError = null; paintBody(); var nb = HOST.querySelector('[data-of-new]'); if (nb) nb.focus(); return; }
       if ((b = t.closest('[data-of-run]'))) { select(b.getAttribute('data-of-run')); return; }
+      if ((b = t.closest('[data-of-copy]'))) { copyValue(b); return; }
+      if ((b = t.closest('[data-of-result]'))) { readResult(b.getAttribute('data-of-result')); return; }
       if ((b = t.closest('[data-of-task]'))) { selectTask(b.getAttribute('data-of-task')); return; }
       if ((b = t.closest('[data-of-decide]'))) { decide(b); }
     });
+    // Which prepared runs are open survives a redraw. The toggle event does not bubble, so it is caught on its way down.
+    host.addEventListener('toggle', function (ev) {
+      var id = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-of-rundetails');
+      if (id) OF.runOpen[id] = ev.target.open;
+    }, true);
     host.addEventListener('submit', function (ev) {
       if (ev.target && ev.target.id === 'ar-of-new') { ev.preventDefault(); submit(ev.target); }
     });
@@ -1019,7 +1185,7 @@
       }
     },
     /** The room's Refresh: read everything again next time it is drawn. */
-    reset: function () { OF.data = null; OF.error = null; OF.detail = {}; OF.detailError = {}; OF.busy = false; },
+    reset: function () { OF.data = null; OF.error = null; OF.detail = {}; OF.detailError = {}; OF.busy = false; OF.runBusy = null; OF.runNotice = {}; },
     /** Leaving the room: the form and the selection are dropped; nothing keeps running. */
     teardown: function () { OF.form = false; OF.formError = null; OF.notice = null; OF.section = 'work'; HOST = null; },
   };

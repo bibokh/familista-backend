@@ -654,8 +654,9 @@ jobs:
           # P40 (tools/components/agents-office-proof.cjs, the AI Agents Office's Owner workflow in the Lab, since Office M2
           # slice A the agents' read-only tools in a release-readiness review, and since Office M3 the delivery tools on
           # GitHub's and production's recorded answers: a failed CI classified, a hostile title kept as text, and since
-          # Office M4 a development brief for a recorded issue, a hostile issue kept as text, in four layouts) adds 113.
-          DESIGN_FLOOR: '726'
+          # Office M4 a development brief for a recorded issue, a hostile issue kept as text, in four layouts, and since
+          # Office M4b-1 the check runs a brief prepares and their results read back in place) adds 141.
+          DESIGN_FLOOR: '754'
         run: |
           set -euo pipefail
           line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/design-proof.log" | tail -n 1)"

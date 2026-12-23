@@ -100,7 +100,7 @@ export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
 
 const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>, reads: string[] = []): AgentManifest => ({
   ...m,
-  version: '1.3.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
+  version: '1.4.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
   autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport', ...reads],
   data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] },
   outputs: [], supervisor: 'PLATFORM_OWNER',
@@ -108,8 +108,9 @@ const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>, reads: 
 
 /**
  * The five office agents. LAB: they run in the Lab only, and only as the office loop's steps. Milestone 2 gave three of
- * them read-only tools, each one the agent's own work needs; the Executive Director and Quality Assurance read nothing
- * themselves: they work on what the others read, and Quality Assurance traces every citation back to its record.
+ * them read-only tools, each one the agent's own work needs. The Executive Director reads nothing itself. Quality
+ * Assurance works on what the others read and traces every citation back to its record; its one tool (milestone 4b)
+ * reads the result of a check run the Owner started, so the agent that judges a result is not the one that asked for it.
  */
 export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
   officeAgent({ id: 'platform.office-executive', title: 'Executive Director',
@@ -121,7 +122,8 @@ export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
     purpose: 'Matches the objective against the platform\'s module catalogue and, for a review, reads the security posture, the agent runtime, main\'s CI and the deployment; for a development task, maps the work onto the codebase and writes the implementation brief.' },
     ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment', 'readCodebaseMap']),
   officeAgent({ id: 'platform.office-quality', title: 'Quality Assurance',
-    purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits.' }),
+    purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits; reads the result of a check run the Owner started on GitHub.' },
+    ['readDispatchResult']),
   officeAgent({ id: 'platform.office-business', title: 'Business Development',
     purpose: 'Names the audiences an objective serves and the recorded plans it relates to, and says which commercial evidence does not exist yet.' },
     ['readCommercialPlans']),
@@ -151,6 +153,8 @@ export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
     note: 'Three tools read the open pull requests and issues, main\'s CI and the last deploy on GitHub, and production\'s public health: anonymous requests to a fixed list of hosts, with no stored credential. What they return is treated as untrusted.' },
   { key: 'development-tasks', label: 'Development tasks and implementation briefs', status: 'LAB_ONLY',
     note: 'Two tools read one issue or pull request the Owner names and map it onto the Lab\'s own checkout: files, code owners, covering tests and the checks to pass. The brief says which items were read and which follow a stated rule. Nothing is changed, committed or opened.' },
+  { key: 'check-runs', label: 'Supervised check runs on GitHub', status: 'LAB_ONLY',
+    note: 'A brief prepares the exact values for one of seven fixed checks at one commit. You start the run on GitHub yourself; the office holds no credential and cannot start, repeat or cancel one. One tool then reads the result GitHub recorded, and the reading joins the objective\'s history.' },
   { key: 'agent-work', label: 'Agent work', status: 'SIMULATED',
     note: 'Deterministic rules over what the read-only tools return. No language model is called, so no token is spent.' },
   { key: 'decisions', label: 'Owner decisions', status: 'LAB_ONLY',

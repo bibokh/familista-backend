@@ -40,7 +40,7 @@ const request = require('supertest');
 const { createApp } = require('../src/app');
 
 const FACTS: PlatformFacts = {
-  today: '2027-01-10',
+  today: '2027-01-10', runId: '',
   modules: SYSTEM_MODULES.map((m) => ({ key: m.key, label: m.label, group: m.group, readiness: m.readiness, backing: m.backing })),
   plans: [{ key: 'club-pro', audience: 'CLUB', name: 'Club Pro', features: ['analytics dashboards'], priced: true }],
   plansReadable: true,

@@ -63,7 +63,7 @@
   },
   "outboundCallSites": {
     "src/platform/email/providers/sendgrid.ts": "Fixed host api.sendgrid.com; nothing in the request line comes from a user.",
-    "src/platform/office/egress.ts": "Fixed hosts only (api.github.com for this repository's allowlisted routes, familista-backend.onrender.com/api/health), anonymous GET with no body, and one redirect from a job log to GitHub's log stores; nothing in a URL comes from a user (office-egress-read-only).",
+    "src/platform/office/egress.ts": "Fixed hosts only (api.github.com for this repository's allowlisted routes, the check runs the Owner started among them, familista-backend.onrender.com/api/health), anonymous GET with no body, and one redirect from a job log to GitHub's log stores; nothing in a URL comes from a user (office-egress-read-only).",
     "src/security/outbound-url-guard.ts": "The guard itself (R1b): the only path for a URL a user supplied \u2014 public https addresses only, checked at the connection, no redirects, bounded time and size, no response body kept.",
     "src/services/vision-clip.adapter.ts": "Operator-configured endpoint (VISION_CLIP_WORKER_URL); users supply only ids, which are URL-encoded path segments.",
     "src/services/vision-inference.adapter.ts": "Operator-configured endpoint (VISION_WORKER_URL); users supply only ids, which are URL-encoded path segments.",
@@ -159,7 +159,8 @@
     "algorithm-candidate-isolation",
     "algorithm-release-binding",
     "agent-runtime-totals-only",
-    "office-egress-read-only"
+    "office-egress-read-only",
+    "office-dispatch-workflow-contained"
   ],
   "knownGaps": {
     "mfa-required-at-login": "PARTIAL \u2014 required at sign-in for an owner who switched it on (Step 7) and, while MFA_REQUIRED_FOR_ADMINS=true, for administrators (R7); not required for every account.",
@@ -834,7 +835,8 @@
       "basis": "platform-only",
       "reason": "The AI Agents Office is behind assertPlatformOwner and runs only in the Lab; a run id names a platform-scope LoopRun of the office loop (src/platform/office/views.ts refuses any other loop), not a club row.",
       "routes": [
-        "GET /system/agents/office/objectives/:runId"
+        "GET /system/agents/office/objectives/:runId",
+        "POST /system/agents/office/objectives/:runId/results"
       ]
     },
     "agents-office.routes :approvalId": {
@@ -1730,6 +1732,8 @@
     "office-approval-request": "AI Agents Office (Lab only): the Executive Director's identity requests the Owner's decision on an office run as one PlatformApprovalRequest (TTL at most 24 hours, never decidable by its requester).",
     "office-approval-read": "AI Agents Office (Lab only): before deciding, reads one PlatformApprovalRequest's id, loop and run to confirm it belongs to the office loop; the decision itself is the L2 service's (platform-approval-decide).",
     "office-objective-close": "AI Agents Office (Lab only): after the Owner decided (or the decision expired), appends the decision to that office run's chain and sets its terminal state; terminal states stay final under the LoopRun guard.",
+    "office-objective-read": "AI Agents Office (Lab only): loads one office run by its id, through the store that re-checks its whole chain, before the result of a check run the Owner started on GitHub is read for it; a run of any other loop is refused.",
+    "office-objective-result": "AI Agents Office (Lab only): appends that one reading, or its refusal, to the same run's chain and changes nothing else, only while the objective waits for the Owner's decision; the LoopRun guard refuses it once the run is final.",
     "office-read-work": "AI Agents Office (Lab only): reads the latest office loop runs, their events and approvals to draw the queue, the objectives, each agent's work and the cost; platform-scope rows of one loop only.",
     "office-read-objective": "AI Agents Office (Lab only): reads one office run with its events (the chain is verified on read) and its approval; any other loop's run is refused as not found."
   }

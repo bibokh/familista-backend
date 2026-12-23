@@ -1,6 +1,6 @@
 // The office's delivery readings: GitHub's open work, main's CI and the deployment
 // ─────────────────────────────────────────────────────────────────────────────
-// Three readers behind three read-only tools (tools.ts), reached only through
+// Five readers behind five read-only tools (tools.ts), reached only through
 // egress.ts: anonymous GETs to a fixed list of places, within a request budget.
 //
 //   readGitHubWork   open pull requests (and the files each changes) and open issues
@@ -13,6 +13,10 @@
 //                    state, labels, the text of its body as lines, the paths it
 //                    names and its acceptance criteria; for a pull request, its head
 //                    and the files it changes
+//   readDispatchResult  the run of office-reproduce.yml the Owner started for one
+//                    prepared request (Office M4b-1): its conclusion, the step that
+//                    failed and the one line it published, judged by reproduce.ts.
+//                    No log is read for it
 //
 // What GitHub and production send is untrusted. Each reader keeps only the fields
 // it names, bounds every list and string, strips control and direction-override
@@ -24,11 +28,16 @@
 
 import { scrubString } from '../../utils/log-redaction';
 import { EgressBudget, EgressGap, getJson, getLogLines, githubUrl, HEALTH_URL, OFFICE_REPOSITORY } from './egress';
+import {
+  judge, parseResultLine, REPRODUCE_JOB, REPRODUCE_LINE_TITLE, REPRODUCE_WORKFLOW,
+  type DispatchOutcome, type LineReading, type RecordedJob, type RecordedRun, type ReproduceRequest, type ResultLine,
+} from './reproduce';
 
 export const DELIVERY_LIMITS = Object.freeze({
   pulls: 10, issues: 10, pullsWithFiles: 5, filesPerPull: 100, labels: 8, checks: 50, failuresExplained: 2,
-  title: 200, name: 120, path: 200, excerptLines: 24, excerptLineChars: 240, tests: 5, locations: 5,
+  title: 200, name: 120, path: 200, excerptLines: 24, excerptLineChars: 240, tests: 5, locations: 5, suites: 5,
   bodyChars: 20_000, bodyLines: 60, bodyLineChars: 240, named: 20, acceptance: 10,
+  dispatchRuns: 30, annotations: 50,
 });
 
 /** A part of a reading that could not be read, and why. */
@@ -69,7 +78,7 @@ export interface CheckRow { name: string; status: CheckStatus; conclusion: Check
 export type CiFailureClass =
   | 'PINNED_DIGEST_MOVED' | 'TYPE_ERROR' | 'UNTRANSLATED_TEXT' | 'SECRET_FOUND' | 'TEST_TIMEOUT' | 'TEST_ASSERTION'
   | 'DEPENDENCY_AUDIT' | 'BROWSER_PROOF' | 'DATABASE_TESTS' | 'BUILD' | 'UNCLASSIFIED';
-export interface LogScan { lines: number; bytes: number; truncated: boolean; excerpt: string[]; tests: string[]; locations: string[]; redactions: number; signals: CiFailureClass[] }
+export interface LogScan { lines: number; bytes: number; truncated: boolean; excerpt: string[]; tests: string[]; /** The test files Jest itself reported as FAIL. */ suites: string[]; locations: string[]; redactions: number; signals: CiFailureClass[] }
 export interface CiFailure {
   check: string;
   job: number | null;
@@ -106,8 +115,23 @@ export interface WorkItemReading {
   named: string[];
   /** The items under the body's "Done when" or "Acceptance criteria" heading, as written. */
   acceptance: string[];
-  /** For a pull request: its head, its base and what it changes. */
-  pull: { draft: boolean; merged: boolean; baseRef: string; headRef: string; headSha: string; files: Part<{ items: ChangedFile[]; truncated: boolean; areas: PathArea[] }> } | null;
+  /** For a pull request: its head, its base and what it changes. sameRepository: its head is on a branch here, not on a fork. */
+  pull: { draft: boolean; merged: boolean; sameRepository: boolean; baseRef: string; headRef: string; headSha: string; files: Part<{ items: ChangedFile[]; truncated: boolean; areas: PathArea[] }> } | null;
+  requests: number;
+}
+/** One prepared run, as GitHub recorded it, and what that amounts to. */
+export interface DispatchReading {
+  request: ReproduceRequest;
+  outcome: DispatchOutcome;
+  /** For a check that passed or failed: whether the run's own line confirms the commit and the test files. */
+  confirmed: boolean | null;
+  run: RecordedRun | null;
+  /** How many runs carry this request; the latest is read. */
+  runs: number;
+  /** The page of runs was full: a run older than those may exist. */
+  windowFull: boolean;
+  job: Part<RecordedJob> | null;
+  line: Part<{ state: LineReading['state']; result: ResultLine | null }> | null;
   requests: number;
 }
 export interface DeployRun { status: string; conclusion: string | null; commit: string; event: string; startedAt: string | null; updatedAt: string }
@@ -252,7 +276,11 @@ export function logScanner(): { line: (raw: string) => void; result: (bytes: num
   const L = DELIVERY_LIMITS;
   const excerpt: string[] = [];
   const tests: string[] = [];
-  const locations: string[] = [];
+  const suites: string[] = [];
+  // A passing suite prints stack traces too, from what it logs: no place in its output, or in its file, is where a job failed.
+  const places: string[] = [];
+  const passed = new Set<string>();
+  let inPassing = false;
   const signals = new Set<CiFailureClass>();
   let lines = 0;
   let redactions = 0;
@@ -274,6 +302,11 @@ export function logScanner(): { line: (raw: string) => void; result: (bytes: num
       if (/still read as English|localization problem/i.test(s)) signals.add('UNTRANSLATED_TEXT');
       if (/leaks found:\s*[1-9]/i.test(s)) signals.add('SECRET_FOUND');
       if (/Exceeded timeout of \d+ ?ms/.test(s)) signals.add('TEST_TIMEOUT');
+      const verdict = /^(FAIL|PASS)\s+(tests\/[A-Za-z0-9._\/-]{1,160}\.test\.[cm]?[jt]s)(?:\s+\([\d.]+ m?s\))?$/.exec(s);
+      if (verdict) inPassing = verdict[1] === 'PASS';
+      else if (/^(?:Test Suites:|Summary of all failing tests|##\[)/.test(s)) inPassing = false;
+      if (verdict?.[1] === 'PASS' && passed.size < 2_000) passed.add(verdict[2]);
+      if (verdict?.[1] === 'FAIL' && suites.length < L.suites && !suites.includes(verdict[2])) suites.push(verdict[2]);
       const t = /^\s*●\s+(.+›.+)$/.exec(s);
       if (t) {
         signals.add('TEST_ASSERTION');
@@ -281,12 +314,14 @@ export function logScanner(): { line: (raw: string) => void; result: (bytes: num
         if (tests.length < L.tests && !tests.includes(title)) tests.push(title);
       }
       for (const m of s.matchAll(/\(((?:tests|src|lab|tools|scripts)\/[A-Za-z0-9._\/-]{1,160}:\d{1,6}):\d{1,5}\)/g)) {
-        if (locations.length < L.locations && !locations.includes(m[1])) locations.push(m[1]);
+        if (!inPassing && places.length < 500 && !places.includes(m[1])) places.push(m[1]);
       }
       if (MARKER.test(s)) keep(s.trim());
     },
     result(bytes: number, truncated: boolean): LogScan {
-      return { lines, bytes, truncated, excerpt, tests, locations, redactions, signals: LOG_ORDER.filter((c) => signals.has(c)) };
+      const failedHere = (p: string): boolean => { const file = p.replace(/:\d+$/, ''); return suites.includes(file) || !passed.has(file); };
+      const locations = places.filter(failedHere).slice(0, L.locations);
+      return { lines, bytes, truncated, excerpt, tests, suites, locations, redactions, signals: LOG_ORDER.filter((c) => signals.has(c)) };
     },
   };
 }
@@ -465,7 +500,7 @@ export async function readWorkItem(subject: number, budget = new EgressBudget())
   if (isPull) {
     const p = obj(await must(githubUrl(`/pulls/${subject}`), budget));
     pull = {
-      draft: p.draft === true, merged: p.merged === true, baseRef: clean(obj(p.base).ref, 100), headRef: clean(obj(p.head).ref, 100),
+      draft: p.draft === true, merged: p.merged === true, sameRepository: obj(obj(p.head).repo).full_name === OFFICE_REPOSITORY, baseRef: clean(obj(p.base).ref, 100), headRef: clean(obj(p.head).ref, 100),
       headSha: sha(obj(p.head).sha) ?? '',
       files: await filesOf(subject, budget),
     };
@@ -476,4 +511,61 @@ export async function readWorkItem(subject: number, budget = new EgressBudget())
     body: { lines: body.lines, truncated: body.truncated, redactions: body.redactions },
     named: namedPaths(body.text), acceptance: acceptanceOf(body.text), pull, requests: budget.used,
   };
+}
+
+// ── readDispatchResult (Office M4b-1) ────────────────────────────────────────
+
+/** The title office-reproduce.yml gives a run: the request, the check and the commit, as they were entered. */
+const DISPATCH_TITLE = /^office-reproduce (ofc-[0-9a-f]{12}) (\S{1,40}) (\S{1,80})$/;
+
+/**
+ * The run GitHub recorded for one prepared request, judged. Only runs of that one workflow, started by hand, from main,
+ * are looked at: a copy of the workflow on another branch could say anything. A run whose title carries the request but
+ * another check or commit is a mismatch, never this request's result.
+ */
+export async function readDispatchResult(request: ReproduceRequest, budget = new EgressBudget()): Promise<DispatchReading> {
+  const L = DELIVERY_LIMITS;
+  const got = obj(await must(githubUrl(`/actions/workflows/${REPRODUCE_WORKFLOW}/runs`, { branch: 'main', event: 'workflow_dispatch', per_page: L.dispatchRuns }), budget));
+  if (!Array.isArray(got.workflow_runs)) throw new SourceGap('MALFORMED');
+  const listed = arr(got.workflow_runs).slice(0, L.dispatchRuns).map(obj);
+  const mine: RecordedRun[] = [];
+  for (const r of listed) {
+    const title = typeof r.display_title === 'string' ? DISPATCH_TITLE.exec(r.display_title) : null;
+    if (!title || title[1] !== request.id || r.event !== 'workflow_dispatch' || r.head_branch !== 'main') continue;
+    if (r.path !== `.github/workflows/${REPRODUCE_WORKFLOW}` || int(r.id) === 0) continue;
+    mine.push({
+      id: int(r.id), number: int(r.run_number), attempt: int(r.run_attempt), status: clean(r.status, 30),
+      conclusion: typeof r.conclusion === 'string' && CONCLUSIONS.has(r.conclusion) ? r.conclusion : null,
+      startedAt: iso(r.run_started_at), updatedAt: iso(r.updated_at) ?? '', check: clean(title[2], 40), sha: clean(title[3], 80),
+    });
+  }
+  mine.sort((a, b) => b.id - a.id);
+  const run = mine[0] ?? null;
+  let job: DispatchReading['job'] = null;
+  let line: DispatchReading['line'] = null;
+  if (run && run.status === 'completed' && (run.conclusion === 'success' || run.conclusion === 'failure')) {
+    job = await part<RecordedJob>(githubUrl(`/actions/runs/${run.id}/jobs`, { filter: 'latest', per_page: 5 }), budget, (v) => {
+      const j = arr(obj(v).jobs).map(obj).find((x) => x.name === REPRODUCE_JOB);
+      if (!j || int(j.id) === 0 || !Array.isArray(j.steps)) return undefined;
+      const failed = arr(j.steps).map(obj).find((s) => s.conclusion === 'failure');
+      return { id: int(j.id), conclusion: typeof j.conclusion === 'string' && CONCLUSIONS.has(j.conclusion) ? j.conclusion : null, failedStep: failed ? clean(failed.name, L.name) : null };
+    });
+    if (job.state === 'READ') {
+      line = await part(githubUrl(`/check-runs/${job.value.id}/annotations`, { per_page: L.annotations }), budget, (v) => {
+        if (!Array.isArray(v)) return undefined;
+        const lines = v.map(obj).filter((a) => a.title === REPRODUCE_LINE_TITLE);
+        // A full page may hide a second line, so it is not one line.
+        if (lines.length > 1 || v.length >= L.annotations) return { state: 'SEVERAL' as const, result: null };
+        if (!lines.length) return { state: 'NONE' as const, result: null };
+        const result = typeof lines[0].message === 'string' ? parseResultLine(lines[0].message) : null;
+        return result ? { state: 'ONE' as const, result } : { state: 'MALFORMED' as const, result: null };
+      });
+    } else {
+      line = { state: job.state };
+    }
+  }
+  const verdict = judge(request, run, job, line?.state === 'READ'
+    ? { state: 'READ', value: line.value.state === 'ONE' && line.value.result ? { state: 'ONE', line: line.value.result } : { state: line.value.state === 'ONE' ? 'MALFORMED' : line.value.state } }
+    : line);
+  return { request, ...verdict, run, runs: mine.length, windowFull: listed.length >= L.dispatchRuns, job, line, requests: budget.used };
 }

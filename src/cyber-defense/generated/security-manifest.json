@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T09:39:34.978Z",
+  "generatedAt": "2026-12-23T11:15:43.088Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 67,
-    "handlers": 1028,
+    "handlers": 1029,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -395,7 +395,7 @@
       {
         "path": "/system/agents/office",
         "module": "agents-office.routes",
-        "handlers": 4,
+        "handlers": 5,
         "public": 0,
         "routerWideAuth": true
       },
@@ -744,9 +744,9 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 527,
+      "idParameters": 528,
       "guarded": 219,
-      "exempt": 308,
+      "exempt": 309,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -754,7 +754,7 @@
       "byRouter": {
         "agents-office.routes": {
           "guarded": 0,
-          "exempt": 2,
+          "exempt": 3,
           "unguarded": 0
         },
         "agents-room.routes": {
@@ -1015,13 +1015,13 @@
       }
     },
     "authorization": {
-      "handlers": 1028,
+      "handlers": 1029,
       "byKind": {
         "public": 35,
         "member": 365,
         "scoped": 71,
         "roles": 292,
-        "platform-owner": 203,
+        "platform-owner": 204,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1029,7 +1029,7 @@
       "ownerRoomViolations": [],
       "byRouter": {
         "agents-office.routes": {
-          "platform-owner": 4
+          "platform-owner": 5
         },
         "agents-room.routes": {
           "platform-owner": 6
@@ -2187,6 +2187,7 @@
         "POST /system/agents/kill-switch": "platform-owner",
         "POST /system/agents/office/decisions/:approvalId": "platform-owner",
         "POST /system/agents/office/objectives": "platform-owner",
+        "POST /system/agents/office/objectives/:runId/results": "platform-owner",
         "POST /system/agents/stop": "platform-owner",
         "POST /system/clubs": "platform-owner",
         "POST /system/clubs/:clubId/archive": "platform-owner",
@@ -2327,8 +2328,8 @@
       "workerFiles": 11,
       "envVars": 58,
       "renderServices": 3,
-      "workflows": 4,
-      "infrastructureComponents": 54
+      "workflows": 5,
+      "infrastructureComponents": 55
     },
     "boundaries": 40,
     "coverage": {
@@ -2506,7 +2507,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 527 route id parameter(s) checked against the caller's club before the handler; 308 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 528 route id parameter(s) checked against the caller's club before the handler; 309 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2629,7 +2630,7 @@
       "id": "ci-actions-sha-pinned",
       "status": "PRESENT",
       "evidence": ".github/workflows",
-      "note": "11 of 11 action reference(s) pinned to a full commit SHA."
+      "note": "13 of 13 action reference(s) pinned to a full commit SHA."
     },
     {
       "id": "ci-audit-blocking",
@@ -2730,7 +2731,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1028 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 203 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1029 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 204 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
@@ -2749,6 +2750,12 @@
       "status": "PRESENT",
       "evidence": ".github/workflows/deploy.yml",
       "note": "Render auto-deploy is off; production is deployed only by the deploy workflow after CI succeeded on main for the commit that is still main's head, or by a deliberate manual run, and a deploy that cannot happen fails instead of passing."
+    },
+    {
+      "id": "office-dispatch-workflow-contained",
+      "status": "PRESENT",
+      "evidence": ".github/workflows/office-reproduce.yml",
+      "note": "A check run for the AI Office starts only by hand, by the Platform Owner, from main: a read-only token, no secret, environment, cache or artifact, inputs checked before anything is fetched, a commit that must be on a branch of this repository, one command from a closed list, 20 minutes at most. Every other workflow with a manual start asks for the Owner too, and nothing in the platform can start or repeat a run."
     },
     {
       "id": "algorithm-change-gate",
@@ -2796,7 +2803,7 @@
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "30 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-objective-close, office-objective-start, office-read-facts, office-read-objective, office-read-work, office-tool-agent-runtime, office-tool-commercial-plans, office-tool-loop-runs, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "32 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-objective-close, office-objective-read, office-objective-result, office-objective-start, office-read-facts, office-read-objective, office-read-work, office-tool-agent-runtime, office-tool-commercial-plans, office-tool-loop-runs, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",
@@ -2862,7 +2869,7 @@
       "id": "architecture-fully-mapped",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/coverage-map.json",
-      "note": "397 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
+      "note": "399 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
     {
       "id": "coverage-ratchet",
@@ -3244,6 +3251,7 @@
         "src/platform/innovation/flags.ts",
         "src/platform/intelligence/emergency-stop.ts",
         "src/platform/neural-twin/compose.ts",
+        "src/platform/office/reproduce.ts",
         "src/platform/product-design/brand-image.ts",
         "src/platform/product-design/core.ts",
         "src/platform/system-updates/release-record.ts",
@@ -3327,8 +3335,8 @@
     },
     "auditInCi": true,
     "auditBlocksCi": true,
-    "actions": 11,
-    "actionsPinnedBySha": 11,
+    "actions": 13,
+    "actionsPinnedBySha": 13,
     "ciPermissionsDeclared": true,
     "dependencyUpdates": true,
     "codeowners": true,
@@ -3340,6 +3348,7 @@
       ".github/workflows/backup.yml",
       ".github/workflows/ci.yml",
       ".github/workflows/deploy.yml",
+      ".github/workflows/office-reproduce.yml",
       ".github/workflows/restore-drill.yml",
       ".gitleaks.toml",
       ".gitleaksignore",
@@ -3550,7 +3559,7 @@
     ]
   },
   "counts": {
-    "controlsPresent": 80,
+    "controlsPresent": 81,
     "controlsPartial": 1,
     "controlsAbsent": 1,
     "cryptoUses": 10

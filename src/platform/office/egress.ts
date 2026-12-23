@@ -72,6 +72,11 @@ const ROUTES: Array<{ path: RegExp; query: string[] }> = [
   { path: /^\/actions\/jobs\/[1-9]\d{0,15}$/, query: [] },
   { path: /^\/actions\/jobs\/[1-9]\d{0,15}\/logs$/, query: [] },
   { path: /^\/actions\/workflows\/deploy\.yml\/runs$/, query: ['branch', 'per_page'] },
+  // Office M4b-1: the check runs the Owner starts by hand (office-reproduce.yml, no other workflow's), a run's jobs,
+  // and the one line the run publishes about its result.
+  { path: /^\/actions\/workflows\/office-reproduce\.yml\/runs$/, query: ['branch', 'event', 'per_page'] },
+  { path: /^\/actions\/runs\/[1-9]\d{0,15}\/jobs$/, query: ['filter', 'per_page'] },
+  { path: /^\/check-runs\/[1-9]\d{0,15}\/annotations$/, query: ['per_page'] },
 ];
 
 /** Why a URL is refused, or null when the office may ask for it. */

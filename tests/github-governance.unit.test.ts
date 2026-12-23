@@ -137,4 +137,20 @@ describe('4. workflows: write access is not production access', () => {
     expect(deploy).toContain("(github.event_name == 'workflow_dispatch' && github.triggering_actor == 'bibokh')");
     expect(deploy).not.toMatch(/github\.event_name == 'workflow_dispatch' \|\|/);
   });
+
+  // Office M4b-1. The condition asks who triggered this attempt, so a re-run by someone else is refused too. The control
+  // office-dispatch-workflow-contained holds every later workflow to the same (tests/office-reproduce-workflow).
+  it('by hand, only the Platform Owner starts any workflow: every job of every one asks', () => {
+    const byHand = WORKFLOWS.filter((f) => /^ {2}workflow_dispatch:/m.test(wf(f)));
+    expect(byHand.sort()).toEqual(['backup.yml', 'deploy.yml', 'office-reproduce.yml', 'restore-drill.yml']);
+    const conditions = byHand.flatMap((f) => wf(f).slice(wf(f).indexOf('\njobs:')).split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/).slice(1).map((j) => [f, /^ {4}if: ([^\n]*(?:\n {6}[^\n]*)*)/m.exec(j)?.[1] ?? 'NONE']));
+    expect(conditions).toHaveLength(5);
+    for (const [f, c] of conditions) expect([f, c.includes("github.triggering_actor == 'bibokh'")]).toEqual([f, true]);
+  });
+
+  it('a check run for the AI Office is not production access: no secret, no environment, a read-only token', () => {
+    const src = wf('office-reproduce.yml');
+    expect(src).not.toMatch(/secrets\.|^\s+environment:/m);
+    expect(codeOwnersOf(CODEOWNERS, '.github/workflows/office-reproduce.yml')).toEqual(['bibokh']);
+  });
 });

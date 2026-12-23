@@ -32,6 +32,8 @@ concurrency:
 jobs:
   backup:
     name: trigger and verify the daily backup
+    # By hand, only the Platform Owner starts it (as deploy.yml). The daily schedule is unaffected.
+    if: github.event_name != 'workflow_dispatch' || github.triggering_actor == 'bibokh'
     runs-on: ubuntu-latest
     environment: backup
     timeout-minutes: 75

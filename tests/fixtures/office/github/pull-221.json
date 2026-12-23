@@ -5,7 +5,10 @@
   "draft": false,
   "head": {
     "ref": "claude/agents-office-m2a",
-    "sha": "8b0e0a8637d823f7f5006f30f483803ffccda225"
+    "sha": "8b0e0a8637d823f7f5006f30f483803ffccda225",
+    "repo": {
+      "full_name": "bibokh/familista-backend"
+    }
   },
   "merged": true,
   "number": 221,

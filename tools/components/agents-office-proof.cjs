@@ -26,6 +26,13 @@
  *     CI, constraints, steps) opens without moving anything above it and says where each section comes from; a hostile
  *     issue is drawn as text, no element made from it, its traversal paths not mapped; at 1440 and 390 in English and
  *     at 1440 in German and Arabic: nothing wider than its column, commands and paths left to right, axe clean;
+ *   · check runs (Office M4b-1): the same brief prepares the values of each fixed check at one commit, drawn exactly as
+ *     recorded, with a copy button for each and a link to the workflow on GitHub; the page itself calls only this server.
+ *     Asked for a result, the server reads GitHub's record with three anonymous GETs, starts nothing, and records the
+ *     reading in the objective's chain; the page draws it in place, moves nothing above it and keeps the focus. A run
+ *     from another branch is not taken for it; a line GitHub will not show leaves GitHub's conclusion, marked as such;
+ *     once the Owner has decided, the record takes no further reading. The answers for these runs are constructed in
+ *     GitHub's shapes: the workflow could not have run before it was merged (tests/helpers/office-github.cjs);
  *   · a coach and a club administrator can neither read nor write the office (negative control);
  *   · outside the Lab the office shows its organisation and says that work runs in the Lab only; a new objective is
  *     refused with 409 and nothing is written (negative control).
@@ -540,8 +547,8 @@ module.exports = async function p40(H) {
           const b1 = await box();
           check('P40 opening the brief moves nothing above it', JSON.stringify(b0) === JSON.stringify(b1), { b0, b1 });
           const b = await briefOf(page);
-          check('P40 the brief is drawn: subject, acceptance criteria as written, branch, files, covering tests, checks, CI, constraints and steps',
-            b && b.heads.length === 9 && b.criteria === 4 && b.rows >= 4 && b.branch === 'claude/issue-84-infrastructure-map-only-deploy-yml', b && { heads: b.heads, criteria: b.criteria, rows: b.rows, branch: b.branch });
+          check('P40 the brief is drawn: subject, acceptance criteria as written, branch, files, covering tests, checks, CI, check runs, constraints and steps',
+            b && b.heads.length === 10 && b.criteria === 4 && b.rows >= 4 && b.branch === 'claude/issue-84-infrastructure-map-only-deploy-yml', b && { heads: b.heads, criteria: b.criteria, rows: b.rows, branch: b.branch });
           check('P40 the brief names the files the issue names, resolved in this checkout, and the commands written in package.json and ci.yml',
             b && JSON.stringify(b.files) === JSON.stringify(['scripts/infrastructure-discover.js', 'render.yaml', 'src/infra/generated/infrastructure-manifest.json', '.github/workflows/deploy.yml'])
               && /npm run infra:check/.test(b.text) && /npm run security:discover|npm run security:check/.test(b.text) && /Code owner/.test(b.text) && b.ltr,
@@ -605,7 +612,7 @@ module.exports = async function p40(H) {
           await settle(page);
           const o = await office$(page);
           const b = await briefOf(page);
-          check(`P40 brief ${name}: the nine sections drawn, nothing overflows sideways, one main landmark`, b && b.heads.length === 9 && o.sideways <= 0 && o.mains === 1, { heads: b && b.heads.length, sideways: o.sideways, vp: o.vp });
+          check(`P40 brief ${name}: the ten sections drawn, nothing overflows sideways, one main landmark`, b && b.heads.length === 10 && o.sideways <= 0 && o.mains === 1, { heads: b && b.heads.length, sideways: o.sideways, vp: o.vp });
           check(`P40 brief ${name}: nothing in the brief is wider than its column (paths and commands wrap)`, b && b.wide === 0, { wide: b && b.wide });
           if (mobile) check(`P40 brief ${name}: every control is at least 44 × 44 on touch`, o.small === 0, { small: o.small });
           if (locale === 'ar') check(`P40 brief ${name}: right to left, and every command and path still left to right`, o.dir === 'rtl' && b && b.ltr, { dir: o.dir, ltr: b && b.ltr });
@@ -618,6 +625,152 @@ module.exports = async function p40(H) {
           check(`P40 brief ${name}: no CSP violation, no page error`, c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
           await page.evaluate(() => { const t = document.querySelector('#ar-of-task .ar-of-brief'); if (t) t.scrollIntoView({ block: 'start' }); });
           await shot(page, 'brief-' + name);
+        } finally { await ctx.close(); }
+      }
+
+      // ── milestone 4b-1: the check runs the brief prepared, one started on GitHub, its result read ──────────────────────
+      const recorded = JSON.parse((await db.loopRunEvent.findFirst({ where: { runId: wiId, type: 'step.completed', stepId: 'engineering' } })).detail).output.brief.runs;
+      const [first, second] = recorded.items;
+      const events = () => db.loopRunEvent.count({ where: { runId: wiId } });
+      const openRuns = async (page) => {
+        await page.click('[data-of-run="' + wiId + '"]');
+        await page.waitForSelector('[data-of-task="engineering"]', { timeout: 30000 });
+        await settle(page);
+        await page.click('[data-of-task="engineering"]');
+        await page.waitForSelector('#ar-of-task .ar-of-runs', { timeout: 10000 });
+        await settle(page);
+      };
+      const runsOf = (pg) => pg.evaluate(() => {
+        const sec = document.querySelector('#ar-of-task .ar-of-runs').closest('.ar-of-brief-sec');
+        const vals = (d) => Object.fromEntries(Array.from(d.querySelectorAll('.ar-of-val')).map((v) => [v.querySelector('dt code').textContent, v.querySelector('dd code').textContent]));
+        const cards = Array.from(sec.querySelectorAll('.ar-of-run'));
+        return {
+          cards: cards.map((d) => ({ id: d.getAttribute('data-of-rundetails'), open: d.open, vals: vals(d), text: d.textContent.replace(/\s+/g, ' ') })),
+          link: (sec.querySelector('a.ar-of-link') || {}).href, rel: (sec.querySelector('a.ar-of-link') || { rel: '' }).rel, text: sec.textContent.replace(/\s+/g, ' '), heading: sec.querySelector('.ar-of-h4').textContent,
+          ltr: Array.from(sec.querySelectorAll('code.ar-of-cmd')).every((c) => c.getAttribute('dir') === 'ltr'),
+          wide: Array.from(sec.querySelectorAll('*')).filter((e) => !e.closest('pre') && e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').length,
+        };
+      });
+      {
+        const { ctx, page, log } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+        const elsewhere = [];
+        page.on('request', (q) => { if (/^https?:/.test(q.url()) && !q.url().startsWith(BASE)) elsewhere.push(q.url().slice(0, 100)); });
+        try {
+          await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+          await openRuns(page);
+          const v = await runsOf(page);
+          check('P40 the check runs are drawn exactly as recorded: each fixed check with its commit, files and request id, and the first open',
+            v.cards.length === recorded.items.length && v.cards.length >= 2 && v.cards[0].open && !v.cards[1].open
+              && recorded.items.every((x, i) => v.cards[i].id === x.id && v.cards[i].vals.sha === x.sha && v.cards[i].vals.check === x.check && v.cards[i].vals.request_id === x.id && (v.cards[i].vals.tests || '') === x.tests.join(' ')),
+            v.cards.map((c) => [c.id, c.vals.check, c.open]));
+          check('P40 the whole suite is listed as run by CI, not offered here; the workflow is opened on GitHub, by the Owner',
+            /npm test/.test(v.text) && /CI runs it on every pull request/.test(v.text) && v.link === 'https://github.com/bibokh/familista-backend/actions/workflows/office-reproduce.yml' && /noopener/.test(v.rel), { link: v.link, rel: v.rel });
+          await page.click('.ar-of-run[open] .ar-of-val:nth-child(1) [data-of-copy]');
+          await page.waitForSelector('.ar-of-copy.is-done', { timeout: 5000 });
+          const copied = await page.evaluate(() => navigator.clipboard.readText());
+          check('P40 a copy button copies exactly the value beside it, and says so', copied === first.sha && (await page.evaluate(() => document.querySelector('#ar-of-live').textContent)) === 'Copied', { copied });
+          await page.evaluate(() => { document.querySelector('#ar-of-task .ar-of-runs').closest('.ar-of-brief-sec').scrollIntoView({ block: 'start' }); });
+          await shot(page, 'runs-1440-en');
+
+          // Nothing started yet, except a copy of the workflow run from another branch: it is not taken for this request.
+          answerAs({ main: 'passing', dispatched: [rec.dispatched(first, { branch: 'claude/copy' })] });
+          const n0 = await events();
+          const read = async (id) => {
+            await page.evaluate((q) => { const b = document.querySelector('[data-of-result="' + q + '"]'); b.scrollIntoView({ block: 'center' }); }, id);
+            await page.waitForTimeout(150);
+            const box = () => page.evaluate((q) => { const d = document.querySelector('[data-of-rundetails="' + q + '"]'); const l = d.querySelector('.ar-of-vals').getBoundingClientRect(); const h = d.querySelector('summary').getBoundingClientRect(); return [h.x, h.y, l.x, l.y, l.width].map(Math.round); }, id);
+            const b0 = await box();
+            const done = page.waitForResponse((q) => q.request().method() === 'POST' && /\/results$/.test(q.url()), { timeout: 30000 });
+            await page.click('[data-of-result="' + id + '"]');
+            const res = await done;
+            await page.waitForFunction((q) => { const b = document.querySelector('[data-of-result="' + q + '"]'); return b && !b.disabled; }, id, { timeout: 15000 });
+            const b1 = await box();
+            return { status: res.status(), still: JSON.stringify(b0) === JSON.stringify(b1), b0, b1, ...(await page.evaluate((q) => {
+              const d = document.querySelector('[data-of-rundetails="' + q + '"]');
+              return { text: d.querySelector('.ar-of-runres').textContent.replace(/\s+/g, ' '), chip: d.querySelector('summary .ar-chip').textContent.trim(), focus: document.activeElement === d.querySelector('[data-of-result]'), said: document.querySelector('#ar-of-live').textContent };
+            }, id)) };
+          };
+          const none = await read(first.id);
+          check('P40 a run started from another branch is not taken for the request: the result reads Not started', none.status === 200 && none.chip === 'Not started' && /No run on GitHub carries this request/.test(none.text), none);
+
+          answerAs({ main: 'passing', dispatched: [rec.dispatched(first, { line: { passed: 57, total: 57, seconds: 73 } })] });
+          const ok = await read(first.id);
+          check('P40 a passed run is read in place: GitHub\'s conclusion, confirmed by the run\'s own line, with its counts',
+            ok.status === 200 && ok.chip === 'Passed' && /GitHub concluded success, and the run confirms/.test(ok.text) && /57 passed · 0 failed · 0 skipped/.test(ok.text) && /Run 1/.test(ok.text), ok);
+          check('P40 reading a result moves nothing above it, keeps the focus on its button and is announced', ok.still && ok.focus && ok.said === 'The result was read and recorded.', { b0: ok.b0, b1: ok.b1, focus: ok.focus, said: ok.said });
+          const asked = github.requests.map((q) => q.method + ' ' + new URL(q.url).pathname.replace('/repos/bibokh/familista-backend', ''));
+          const bad = github.requests.filter((q) => q.method !== 'GET' || q.hasBody || Object.keys(q.headers).some((h) => /authorization|cookie/i.test(h)) || egress.refusalOf(q.url) !== null);
+          check('P40 the server read GitHub\'s record with three anonymous GETs and started nothing; the page itself called no other host',
+            bad.length === 0 && JSON.stringify(asked) === JSON.stringify(['GET /actions/workflows/office-reproduce.yml/runs', 'GET /actions/runs/51200000001/jobs', 'GET /check-runs/51200001001/annotations']) && elsewhere.length === 0, { asked, elsewhere });
+          const last = await db.loopRunEvent.findFirst({ where: { runId: wiId }, orderBy: { seq: 'desc' } });
+          const d = JSON.parse(last.detail);
+          check('P40 each reading joins the objective\'s chain, by the Quality Assurance agent, asked for by the Owner',
+            (await events()) === n0 + 2 && last.type === 'tool.read' && last.code === 'readDispatchResult' && last.agentId === 'platform.office-quality' && d.askedBy === 'PLATFORM_OWNER' && d.value.outcome === 'PASSED' && d.input.dispatch.id === first.id, { type: last.type, agent: last.agentId, askedBy: d.askedBy, outcome: d.value && d.value.outcome });
+          await page.evaluate(() => { document.querySelector('#ar-of-task .ar-of-runs').closest('.ar-of-brief-sec').scrollIntoView({ block: 'start' }); });
+          await shot(page, 'run-result-1440-en');
+
+          await page.click('[data-of-rundetails="' + second.id + '"] > summary');
+          await page.waitForSelector('[data-of-rundetails="' + second.id + '"][open]', { timeout: 5000 });
+          answerAs({ main: 'passing', dispatched: [rec.dispatched(second, { conclusion: 'failure', annotationsStatus: 403 })] });
+          const half = await read(second.id);
+          check('P40 a line GitHub will not show leaves its conclusion standing and says the files are not confirmed',
+            half.chip === 'Failed' && /GitHub's conclusion only/.test(half.text) && !/confirms the commit/.test(half.text), half);
+          const kept = await runsOf(page);
+          check('P40 the runs the Owner opened stay open when a result is drawn', kept.cards[0].open && kept.cards[1].open, kept.cards.map((c) => c.open));
+          const ax = await runAxe(page, '#ar-office');
+          check('P40 check runs 1440-en: axe (WCAG 2.2 AA) finds nothing in the office', ax.length === 0, ax);
+          const c = await csp(page);
+          check('P40 check runs 1440-en: no CSP violation, no page error', c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
+        } finally { await ctx.close(); }
+      }
+      for (const [name, viewport, locale, mobile] of [
+        ['390-en', { width: 390, height: 844 }, 'en-GB', true],
+        ['1440-de', { width: 1440, height: 900 }, 'de-DE', false],
+        ['1440-ar', { width: 1440, height: 900 }, 'ar', false],
+      ]) {
+        const { ctx, page, log } = await openOffice(viewport, locale, mobile);
+        try {
+          await openRuns(page);
+          const o = await office$(page);
+          const v = await runsOf(page);
+          check(`P40 check runs ${name}: the recorded result is drawn, nothing overflows sideways or is cut off`, v.cards.length === recorded.items.length && v.cards[0].open && /57/.test(v.cards[0].text) && o.sideways <= 0 && v.wide === 0, { sideways: o.sideways, wide: v.wide, vp: o.vp });
+          if (mobile) {
+            const small = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-of-task .ar-of-runs summary, #ar-of-task .ar-of-runs a, #ar-of-task a.ar-of-link')).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).filter((q) => q.width < 44 || q.height < 44).length);
+            check(`P40 check runs ${name}: every control, link and card header is at least 44 × 44 on touch`, o.small === 0 && small === 0, { small: o.small, others: small });
+          }
+          if (locale === 'ar') check(`P40 check runs ${name}: right to left, every value and command left to right`, o.dir === 'rtl' && v.ltr, { dir: o.dir, ltr: v.ltr });
+          if (locale !== 'en-GB') {
+            check(`P40 check runs ${name}: translated, its values as recorded`, v.heading !== 'Check runs on GitHub' && !/GitHub concluded success|Read the result|Not read yet|Fixed check/.test(v.text) && v.cards[0].vals.sha === first.sha && v.cards[0].vals.gh.startsWith('gh workflow run office-reproduce.yml --repo bibokh/familista-backend --ref main'), { heading: v.heading, text: v.text.slice(0, 200) });
+          }
+          const ax = await runAxe(page, '#ar-office');
+          check(`P40 check runs ${name}: axe (WCAG 2.2 AA) finds nothing in the office`, ax.length === 0, ax);
+          const c = await csp(page);
+          check(`P40 check runs ${name}: no CSP violation, no page error`, c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
+          await page.evaluate(() => { document.querySelector('#ar-of-task .ar-of-runs').closest('.ar-of-brief-sec').scrollIntoView({ block: 'start' }); });
+          await shot(page, 'runs-' + name);
+        } finally { await ctx.close(); }
+      }
+      // Club users may not ask; an id the brief did not prepare is not looked up; a decided objective takes no reading.
+      {
+        const results = '/system/agents/office/objectives/' + wiId + '/results';
+        answerAs({ main: 'passing', dispatched: [rec.dispatched(first)] });
+        const n0 = await events();
+        const club = [(await call('coach', 'POST', results, { requestId: first.id })).status, (await call('clubAdmin', 'POST', results, { requestId: first.id })).status];
+        const unknown = (await call('owner', 'POST', results, { requestId: 'ofc-ffffffffffff' })).status;
+        const shape = (await call('owner', 'POST', results, { requestId: first.id, sha: 'main' })).status;
+        check('P40 a coach and a club administrator cannot read a result (403), an id the brief did not prepare is 404, an extra field 400; GitHub is not asked, nothing is recorded',
+          club.join() === '403,403' && unknown === 404 && shape === 400 && github.requests.length === 0 && (await events()) === n0, { club, unknown, shape, asked: github.requests.length });
+        const gate = await db.platformApprovalRequest.findFirst({ where: { loopRunId: wiId } });
+        const decided = await call('owner', 'POST', '/system/agents/office/decisions/' + gate.id, { decision: 'APPROVED' });
+        const n1 = await events();
+        const late = await call('owner', 'POST', results, { requestId: first.id });
+        const { ctx, page } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+        try {
+          await openRuns(page);
+          const t = await page.evaluate(() => ({ buttons: document.querySelectorAll('[data-of-result]').length, text: document.querySelector('.ar-of-runres').textContent.replace(/\s+/g, ' ') }));
+          check('P40 a decided objective keeps the result it had, offers no further reading, and refuses one with 409',
+            decided.status < 300 && late.status === 409 && (await events()) === n1 && github.requests.length === 0 && t.buttons === 0 && /takes no further reading/.test(t.text) && /57 passed/.test(t.text), { decided: decided.status, late: late.status, ...t });
+          await shot(page, 'run-closed-1440-en');
         } finally { await ctx.close(); }
       }
     }
@@ -639,6 +792,10 @@ module.exports = async function p40(H) {
       const n0 = await runs();
       const view = await call('owner', 'GET', '/system/agents/office');
       const post = await call('owner', 'POST', '/system/agents/office/objectives', { title: 'Run me in production', priority: 'HIGH', deadline, successCriteria: ['Ten clubs 10'] });
+      const waiting = await db.loopRun.findFirst({ where: { loopId: 'platform.office-objective', state: 'WAITING_APPROVAL' } });
+      github.requests.length = 0;
+      const result = await call('owner', 'POST', '/system/agents/office/objectives/' + (waiting ? waiting.id : runId) + '/results', { requestId: 'ofc-0123456789ab' });
+      check('P40 outside the Lab a check run\'s result is not read: 409, and GitHub is not asked', result.status === 409 && github.requests.length === 0, { status: result.status, asked: github.requests.length });
       check('P40 outside the Lab the office shows no work and refuses an objective with 409; nothing is written',
         view.status === 200 && view.body.data.lab === false && view.body.data.work === null && post.status === 409 && (await runs()) === n0,
         { view: view.status, lab: view.body.data && view.body.data.lab, post: post.status });
