@@ -87,6 +87,22 @@ suite('AI Agents Office on real PostgreSQL', () => {
   let scenario: Record<string, unknown> = { main: 'passing' };
   /** Answer as GitHub did in another situation: the cache and the hourly count start again, as in a new hour. */
   const answerAs = (s: Record<string, unknown>) => { scenario = s; egress.resetOfficeEgress(); github.requests.length = 0; };
+  /**
+   * The same call twice, in step: each address is answered only once both calls have asked for it, so both have read the
+   * record before either writes and neither is served from the other's cached answer. With one fixed clock for both, what
+   * they would record is identical byte for byte, every time. (A reading's record counts its requests and its duration.)
+   */
+  const FIXED = () => 1_800_000_000_000;
+  const twiceInStep = async <T>(call: () => Promise<T>): Promise<PromiseSettledResult<T>[]> => {
+    const waiting = new Map<string, () => void>();
+    const send = github.transport as (url: string, init: unknown) => Promise<unknown>;
+    egress.useOfficeTransport((async (url: string, init: unknown) => {
+      const other = waiting.get(url);
+      if (other) { waiting.delete(url); other(); } else await new Promise<void>((both) => { waiting.set(url, both); });
+      return send(url, init);
+    }) as never);
+    try { return await Promise.allSettled([call(), call()]); } finally { egress.useOfficeTransport(github.transport as never); }
+  };
   const env = { ...process.env };
 
   /** Pull request #221 while it was open: recorded after its merge, so its state is put back. */
@@ -506,6 +522,22 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect((await views.officeObjective(db, runId) as any).chain).toMatchObject({ ok: true });
     });
 
+    it('two readings at once that are identical byte for byte: still one recorded and the other refused, every time', async () => {
+      for (let pair = 1; pair <= 3; pair += 1) {
+        answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
+        const before = await eventsOf(runId);
+        const both = await twiceInStep(() => runner.readObjectiveResult(db, runId, prepared.items[0].id, FIXED));
+        const kept = both.filter((x): x is PromiseFulfilledResult<any> => x.status === 'fulfilled');
+        expect([pair, both.map((x) => x.status).sort()]).toEqual([pair, ['fulfilled', 'rejected']]);
+        expect(String((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason)).toMatch(/changed while the result was being read. Nothing was recorded/);
+        const after = await eventsOf(runId);
+        expect(after).toHaveLength(before.length + 1);
+        expect(after.slice(0, before.length)).toEqual(before); // what was recorded before is untouched
+        expect([after[before.length].seq, JSON.parse(after[before.length].detail).ms]).toEqual([kept[0].value.seq, 0]);
+        expect((await views.officeObjective(db, runId) as any).chain).toMatchObject({ ok: true });
+      }
+    });
+
     it('a reading that lands while the Owner decides does not leave the objective open: the decision closes it', async () => {
       answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
       const [decided, read] = await Promise.allSettled([runner.decideObjective(db, { userId: U.owner }, approvalId, 'APPROVED', null), runner.readObjectiveResult(db, runId, prepared.items[0].id)]);
@@ -666,6 +698,21 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect((await view(run.runId)).chain).toMatchObject({ ok: true });
     });
 
+    it('two follow-ups at once that are identical byte for byte: still one recorded and the other refused, every time', async () => {
+      for (let pair = 1; pair <= 2; pair += 1) {
+        answerAs({ handed: [rec.handedPull(handoff)] });
+        const before = await eventsOf(run.runId), rows = await count();
+        const both = await twiceInStep(() => runner.followHandoff(db, run.runId, FIXED));
+        expect([pair, both.map((x) => x.status).sort()]).toEqual([pair, ['fulfilled', 'rejected']]);
+        expect(String((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason)).toMatch(/changed while the pull request was being read. Nothing was recorded/);
+        const after = await eventsOf(run.runId);
+        expect(after.slice(0, before.length)).toEqual(before);
+        expect(after.slice(before.length).map((e: any) => e.type)).toEqual(['tool.read', 'tool.read', 'follow-up.judged']);
+        expect(await count()).toEqual({ ...rows, events: rows.events + 3 });
+        expect((await view(run.runId)).chain).toMatchObject({ ok: true });
+      }
+    });
+
     it('a decision that lapsed is asked for again on what was just read; the lapsed one stays in the record as expired', async () => {
       // The database refuses a decision period over 24 hours and any change to a pending request, so the clock is moved, not the row's owner:
       // the scratch database's own superuser backdates this one request, as a day passing would.
@@ -687,6 +734,26 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect(d.approval).toMatchObject({ id: rows[1].id, status: 'PENDING' });
       expect(d.timeline[d.timeline.length - 1]).toMatchObject({ type: 'approval.requested' });
       run.approvalId = rows[1].id;
+    });
+
+    it('a lapsed decision and two identical follow-ups at once: the Owner is asked again once, not twice', async () => {
+      const su = new PrismaClient({ datasources: { db: { url: urlFor(DB) } } });
+      try {
+        await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" DISABLE TRIGGER USER');
+        await su.$executeRawUnsafe(`UPDATE "PlatformApprovalRequest" SET "createdAt" = now() - interval '25 hours', "expiresAt" = now() - interval '1 hour' WHERE id = '${run.approvalId}'`);
+        await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" ENABLE TRIGGER USER');
+      } finally { await su.$disconnect(); }
+      answerAs({ handed: [rec.handedPull(handoff, { reviews: [rec.review('APPROVED', rec.PASSING)] })] });
+      const before = await eventsOf(run.runId);
+      const both = await twiceInStep(() => runner.followHandoff(db, run.runId, FIXED));
+      const pending = await sys((tx) => tx.platformApprovalRequest.findMany({ where: { loopRunId: run.runId, status: 'PENDING' }, select: { id: true } }));
+      expect(pending).toHaveLength(1);
+      expect(both.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(String((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason)).toMatch(/changed while the pull request was being read. Nothing was recorded/);
+      expect((both.find((x) => x.status === 'fulfilled') as PromiseFulfilledResult<any>).value).toMatchObject({ outcome: 'APPROVED', askedAgain: true });
+      expect((await eventsOf(run.runId)).slice(before.length).map((e: any) => e.type)).toEqual(['tool.read', 'tool.read', 'follow-up.judged', 'approval.requested']);
+      expect((await view(run.runId))).toMatchObject({ chain: { ok: true }, approval: { id: pending[0].id, status: 'PENDING' } });
+      run.approvalId = pending[0].id;
     });
 
     it('the Owner closes it: the record keeps the last outcome, takes no further reading, and the brief is not handed off again', async () => {

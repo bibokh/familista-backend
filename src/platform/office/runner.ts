@@ -106,6 +106,17 @@ function append(events: Event[], e: { type: string; taskId: string | null; agent
 /** The stored record gained an event, or was closed, after this one was loaded: run-store.ts refuses to write over it. */
 const recordMoved = (err: unknown): boolean => /does not extend the stored chain|which is final/.test((err as Error)?.message ?? '');
 
+/**
+ * Add a reading to a stored record. Of readings made at the same moment one is recorded and every other is refused, also
+ * when they are identical byte for byte: the store is idempotent and accepts the repeat without adding it, so the caller
+ * that added nothing did not record this reading, and must not act (ask the Owner again) as if it had. The store retries
+ * only transactions the database rolled back, so a caller never takes its own write for another's.
+ */
+async function recordReading(db: PrismaClient, record: StoredLoopRun): Promise<void> {
+  const { appended } = await persistLoopRun(db, record);
+  if (appended === 0) throw new Error(`loop run ${record.runId}: the record does not extend the stored chain (this reading is already stored)`);
+}
+
 export interface StartResult { runId: string; state: string; approvalId: string | null; verdict: string | null }
 
 /**
@@ -250,7 +261,7 @@ export async function readObjectiveResult(db: PrismaClient, runId: string, reque
     result = { status: 'READ', seq: events.length, available, reason, outcome: (value as { outcome?: string } | null)?.outcome ?? null };
   }
   try {
-    await runAsSystem('office-objective-result', () => persistLoopRun(db, { ...run, events }));
+    await runAsSystem('office-objective-result', () => recordReading(db, { ...run, events }));
   } catch (err) {
     // Decided, or read a second time, while GitHub was answering: the stored record stands and this reading is dropped.
     if (recordMoved(err)) throw new ConflictError('The objective changed while the result was being read. Nothing was recorded; read it again.');
@@ -371,7 +382,7 @@ export async function followHandoff(db: PrismaClient, runId: string, now: () => 
   if (!result) throw new Error('A follow-up ended without a result');
   const done: FollowUpRead = result;
   try {
-    await runAsSystem('office-handoff-follow', () => persistLoopRun(db, { ...run, events }));
+    await runAsSystem('office-handoff-follow', () => recordReading(db, { ...run, events }));
   } catch (err) {
     if (recordMoved(err)) throw new ConflictError('The follow-up changed while the pull request was being read. Nothing was recorded; read it again.');
     throw err;
