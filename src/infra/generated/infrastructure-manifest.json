@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T09:47:02.911Z",
+  "generatedAt": "2026-12-24T20:45:49.572Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -325,7 +325,7 @@
       "sourceEvidence": "prisma/schema.prisma — datasource provider",
       "dependencies": [],
       "healthKey": "database",
-      "note": "380 models, 240 enums, 70 migrations."
+      "note": "380 models, 240 enums, 71 migrations."
     },
     {
       "id": "prisma-orm",
@@ -1651,7 +1651,7 @@
     "fabricModules": 53,
     "totalTypeScript": 738,
     "testSuites": 308,
-    "migrations": 70,
+    "migrations": 71,
     "prismaModels": 380,
     "prismaEnums": 240
   },
@@ -1659,8 +1659,8 @@
     "provider": "postgresql",
     "models": 380,
     "enums": 240,
-    "migrations": 70,
-    "latestMigration": "20261219100000_fleao_l2_loops"
+    "migrations": 71,
+    "latestMigration": "20261224200000_production_only_tables"
   },
   "typescript": {
     "target": "ES2020",

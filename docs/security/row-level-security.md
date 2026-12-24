@@ -91,8 +91,11 @@ club context (`runInClubContext(job.clubId, …)`), not on a system path: the
 finance agent reads `OperationsPayment` as the club it works for.
 
 `InjuryRecord`, `WorkloadRecord` and the other club tables are not covered
-yet: some have no migration (the schema/migration drift tracked separately),
-some are read across clubs by design (markets, competitions), and the list
+yet: the medical, workload, GPS and video-clip tables entered the migrations
+only with `20261224200000_production_only_tables` (issue #86), which creates
+them without a policy, as production holds them, and the policies are a
+separate change (issue #87 for the medical, workload and GPS records); some are
+read across clubs by design (markets, competitions), and the list
 grows table by table — `rlsPilotTables` in `posture-policy.json` is a ratchet
 the security posture check holds against `RLS_PILOT_MODELS` and the
 migrations.
