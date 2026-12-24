@@ -90,7 +90,7 @@ suite('AI Agents Office on real PostgreSQL', () => {
   /**
    * The same call twice, in step: each address is answered only once both calls have asked for it, so both have read the
    * record before either writes and neither is served from the other's cached answer. With one fixed clock for both, what
-   * they would record is identical byte for byte, every time. (A reading's record counts its requests and its duration.)
+   * they read is identical byte for byte, every time. (A reading's record counts its requests and its duration.)
    */
   const FIXED = () => 1_800_000_000_000;
   const twiceInStep = async <T>(call: () => Promise<T>): Promise<PromiseSettledResult<T>[]> => {
@@ -98,7 +98,12 @@ suite('AI Agents Office on real PostgreSQL', () => {
     const send = github.transport as (url: string, init: unknown) => Promise<unknown>;
     egress.useOfficeTransport((async (url: string, init: unknown) => {
       const other = waiting.get(url);
-      if (other) { waiting.delete(url); other(); } else await new Promise<void>((both) => { waiting.set(url, both); });
+      if (other) { waiting.delete(url); other(); } else {
+        await new Promise<void>((both, fail) => {
+          const alone = setTimeout(() => { waiting.delete(url); fail(new Error(`only one of the two calls asked for ${url}`)); }, 4_000);
+          waiting.set(url, () => { clearTimeout(alone); both(); });
+        });
+      }
       return send(url, init);
     }) as never);
     try { return await Promise.allSettled([call(), call()]); } finally { egress.useOfficeTransport(github.transport as never); }
@@ -681,6 +686,19 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect((await count()).runs).toBe(runs);
     });
 
+    it('under a HALT two follow-ups at once are both told it is stopped, and neither asks GitHub', async () => {
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      const scope = 'loop:platform.office-objective';
+      await stop.changeStop({ userId: U.owner }, { action: 'ENGAGE', scope, strength: 'HALT', reason: 'office simultaneous test' });
+      try {
+        for (const got of await Promise.all([0, 1].map(() => runner.followHandoff(db, run.runId, FIXED)))) expect(got).toMatchObject({ status: 'REFUSED', code: 'STOPPED' });
+      } finally {
+        await stop.changeStop({ userId: U.owner }, { action: 'RELEASE', scope, reason: 'office simultaneous test done' });
+      }
+      expect(github.requests).toEqual([]);
+      expect((await view(run.runId)).chain).toMatchObject({ ok: true });
+    });
+
     it('only a hand-off can be followed, only in the Lab; two follow-ups at once keep the chain whole', async () => {
       answerAs({ handed: [rec.handedPull(handoff)] });
       const before = await count();
@@ -736,13 +754,41 @@ suite('AI Agents Office on real PostgreSQL', () => {
       run.approvalId = rows[1].id;
     });
 
-    it('a lapsed decision and two identical follow-ups at once: the Owner is asked again once, not twice', async () => {
+    /** The Owner's 24 hours pass: only the superuser of this scratch database can move the times. */
+    const lapse = async (id: string): Promise<void> => {
       const su = new PrismaClient({ datasources: { db: { url: urlFor(DB) } } });
       try {
         await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" DISABLE TRIGGER USER');
-        await su.$executeRawUnsafe(`UPDATE "PlatformApprovalRequest" SET "createdAt" = now() - interval '25 hours', "expiresAt" = now() - interval '1 hour' WHERE id = '${run.approvalId}'`);
+        await su.$executeRawUnsafe(`UPDATE "PlatformApprovalRequest" SET "createdAt" = now() - interval '25 hours', "expiresAt" = now() - interval '1 hour' WHERE id = '${id}'`);
         await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" ENABLE TRIGGER USER');
       } finally { await su.$disconnect(); }
+    };
+
+    it('a decision that lapses between two otherwise identical follow-ups: the later is refused, though it holds one event more', async () => {
+      // The first reads the record, then the decision lapses, then the second reads it. The first writes; then the second tries.
+      const go: Array<() => void> = []; const send = github.transport as (url: string, init: unknown) => Promise<unknown>;
+      let arrived!: () => void; let held = 0;
+      const next = () => new Promise<void>((ok) => { arrived = ok; });
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      egress.useOfficeTransport((async (url: string, init: unknown) => {
+        if (held < 2) { held += 1; const wait = new Promise<void>((ok) => { go.push(ok); }); arrived(); await wait; }
+        return send(url, init);
+      }) as never);
+      const before = await eventsOf(run.runId), rows = await count();
+      try {
+        let there = next(); const first = runner.followHandoff(db, run.runId, FIXED); await there;
+        await lapse(run.approvalId);
+        there = next(); const second = runner.followHandoff(db, run.runId, FIXED); await there;
+        go[0](); expect(await first).toMatchObject({ outcome: 'READY_FOR_REVIEW', askedAgain: false });
+        egress.resetOfficeEgress(); // the second asks GitHub itself, as the first did
+        go[1](); await expect(second).rejects.toThrow(/changed while the pull request was being read. Nothing was recorded/);
+      } finally { egress.useOfficeTransport(github.transport as never); }
+      expect((await eventsOf(run.runId)).slice(before.length).map((e: any) => e.type)).toEqual(['tool.read', 'tool.read', 'follow-up.judged']);
+      expect(await count()).toEqual({ ...rows, events: rows.events + 3 });
+    });
+
+    it('a lapsed decision and two identical follow-ups at once: the Owner is asked again once, not twice', async () => {
+      await lapse(run.approvalId);
       answerAs({ handed: [rec.handedPull(handoff, { reviews: [rec.review('APPROVED', rec.PASSING)] })] });
       const before = await eventsOf(run.runId);
       const both = await twiceInStep(() => runner.followHandoff(db, run.runId, FIXED));
