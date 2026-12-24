@@ -407,7 +407,8 @@
         "ci-actions-sha-pinned",
         "ci-audit-blocking",
         "ci-secret-scanning",
-        "ci-no-expression-injection"
+        "ci-no-expression-injection",
+        "ci-cache-isolated"
       ]
     },
     "30": {

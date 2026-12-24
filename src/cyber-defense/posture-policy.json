@@ -104,6 +104,7 @@
     "ci-audit-blocking",
     "ci-secret-scanning",
     "ci-no-expression-injection",
+    "ci-cache-isolated",
     "dependency-updates",
     "codeowners",
     "backup-encrypted-authenticated",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T07:32:58.958Z",
+  "generatedAt": "2026-12-24T09:47:02.760Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -2653,6 +2653,12 @@
       "note": "No ${{ }} expression is expanded inside a run: script; values reach scripts through env."
     },
     {
+      "id": "ci-cache-isolated",
+      "status": "PRESENT",
+      "evidence": ".github/workflows",
+      "note": "A job that holds a secret, or runs a commit other than the run's own, asks for no shared cache and says cache-mode: none, so GitHub gives it none: code from a branch cannot leave anything in a cache for a job with a secret to unpack."
+    },
+    {
       "id": "dependency-updates",
       "status": "PRESENT",
       "evidence": ".github/dependabot.yml",
@@ -3562,7 +3568,7 @@
     ]
   },
   "counts": {
-    "controlsPresent": 81,
+    "controlsPresent": 82,
     "controlsPartial": 1,
     "controlsAbsent": 1,
     "cryptoUses": 10

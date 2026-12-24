@@ -14,7 +14,8 @@
 #   · a commit that is on a branch of THIS repository. actions/checkout would
 #     fetch a fork's commit by its id, so that is checked after the checkout;
 #   · a read-only token, no secret, no environment, no cache and no artifact: a
-#     run started from main writes caches main's CI would read, so it writes none;
+#     run started from main could write caches main's later runs restore, the
+#     restore drill's among them, so GitHub refuses it any (`cache-mode: none`);
 #   · the standard runner, free for a public repository, for 20 minutes at most.
 #
 # The check's own output cannot speak for the run: GitHub's workflow commands
@@ -69,6 +70,7 @@ jobs:
     name: run one fixed check
     if: github.triggering_actor == 'bibokh' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    cache-mode: none
     timeout-minutes: 20
 
     # As ci.yml's: throwaway, on the runner, for the database suites only.

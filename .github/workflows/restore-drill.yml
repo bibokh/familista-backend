@@ -24,6 +24,12 @@
 # Pull requests that touch the drill run the self-test only: the same script,
 # containers and checks on a synthetic backup made with throwaway keys. It is
 # given no secret and reads no bucket.
+#
+# Neither job can reach GitHub's shared cache (`cache-mode: none`): any run
+# started from main may write what main's later runs restore, and a restored
+# cache is unpacked over the runner's disk, next to the keys. The drill asks for
+# none. The self-test asks for one on purpose and fails if it is given one, and
+# the drill never starts without a passing self-test.
 
 name: restore-drill
 
@@ -59,6 +65,7 @@ jobs:
     # By hand, only the Platform Owner starts the drill (as deploy.yml). The schedule and pull requests are unaffected.
     if: github.event_name != 'workflow_dispatch' || github.triggering_actor == 'bibokh'
     runs-on: ubuntu-latest
+    cache-mode: none
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -66,11 +73,23 @@ jobs:
         with:
           persist-credentials: false
 
+      # Asks for the npm cache that main's CI keeps, which this job must not get.
       - name: Setup Node 20
+        id: node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '20'
           cache: 'npm'
+
+      - name: The shared cache is out of reach
+        env:
+          CACHE_HIT: ${{ steps.node.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = 'true' ]; then
+            echo '::error::GitHub handed over the shared cache despite cache-mode: none; the drill must not run'
+            exit 1
+          fi
+          echo 'The shared cache was asked for and not given.'
 
       - name: Install deps
         run: npm ci
@@ -86,6 +105,7 @@ jobs:
     needs: self-test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || github.triggering_actor == 'bibokh')
     runs-on: ubuntu-latest
+    cache-mode: none
     timeout-minutes: 45
     environment: restore-drill
     steps:
@@ -98,7 +118,7 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '20'
-          cache: 'npm'
+          package-manager-cache: false
 
       - name: Install deps
         run: npm ci
