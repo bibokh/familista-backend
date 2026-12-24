@@ -103,7 +103,11 @@ function append(events: Event[], e: { type: string; taskId: string | null; agent
   events.push({ ...base, hash: chainHash(base) });
 }
 
-/** The stored record gained an event, or was closed, after this one was loaded: run-store.ts refuses to write over it. */
+/**
+ * The stored record gained an event, or was closed, after this one was loaded: run-store.ts refuses to write over it. The
+ * store is idempotent, so it would accept an identical event again without adding it: each reading therefore carries an id
+ * of its own, and of readings made at the same moment one is recorded and every other is refused, whatever they hold.
+ */
 const recordMoved = (err: unknown): boolean => /does not extend the stored chain|which is final/.test((err as Error)?.message ?? '');
 
 export interface StartResult { runId: string; state: string; approvalId: string | null; verdict: string | null }
@@ -246,7 +250,7 @@ export async function readObjectiveResult(db: PrismaClient, runId: string, reque
   } else {
     const { tool, source, available, reason, digest, value, input } = read.reading;
     append(events, { type: 'tool.read', taskId: 'review', agentId: RESULT_READER, code: tool,
-      detail: { tool, source, available, reason, digest, value, ...(input ? { input } : {}), askedBy: OWNER_ROLE, ms: Math.max(0, now() - t0) } });
+      detail: { id: randomUUID(), tool, source, available, reason, digest, value, ...(input ? { input } : {}), askedBy: OWNER_ROLE, ms: Math.max(0, now() - t0) } });
     result = { status: 'READ', seq: events.length, available, reason, outcome: (value as { outcome?: string } | null)?.outcome ?? null };
   }
   try {
@@ -334,7 +338,7 @@ export async function followHandoff(db: PrismaClient, runId: string, now: () => 
     }
     const { source, available, reason, digest, value, input: asked } = got.reading;
     append(events, { type: 'tool.read', taskId, agentId, code: tool,
-      detail: { tool, source, available, reason, digest, value, ...(asked ? { input: asked } : {}), askedBy: OWNER_ROLE, ms: Math.max(0, now() - t0) } });
+      detail: { id: randomUUID(), tool, source, available, reason, digest, value, ...(asked ? { input: asked } : {}), askedBy: OWNER_ROLE, ms: Math.max(0, now() - t0) } });
     return got.reading;
   };
   const cite = (r: ToolReading, seq: number) => ({ tool: r.tool, seq, digest: r.digest, available: r.available });

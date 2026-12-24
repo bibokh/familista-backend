@@ -87,6 +87,27 @@ suite('AI Agents Office on real PostgreSQL', () => {
   let scenario: Record<string, unknown> = { main: 'passing' };
   /** Answer as GitHub did in another situation: the cache and the hourly count start again, as in a new hour. */
   const answerAs = (s: Record<string, unknown>) => { scenario = s; egress.resetOfficeEgress(); github.requests.length = 0; };
+  /**
+   * The same call twice, in step: each address is answered only once both calls have asked for it, so both have read the
+   * record before either writes and neither is served from the other's cached answer. With one fixed clock for both, what
+   * they read is identical byte for byte, every time. (A reading's record counts its requests and its duration.)
+   */
+  const FIXED = () => 1_800_000_000_000;
+  const twiceInStep = async <T>(call: () => Promise<T>): Promise<PromiseSettledResult<T>[]> => {
+    const waiting = new Map<string, () => void>();
+    const send = github.transport as (url: string, init: unknown) => Promise<unknown>;
+    egress.useOfficeTransport((async (url: string, init: unknown) => {
+      const other = waiting.get(url);
+      if (other) { waiting.delete(url); other(); } else {
+        await new Promise<void>((both, fail) => {
+          const alone = setTimeout(() => { waiting.delete(url); fail(new Error(`only one of the two calls asked for ${url}`)); }, 4_000);
+          waiting.set(url, () => { clearTimeout(alone); both(); });
+        });
+      }
+      return send(url, init);
+    }) as never);
+    try { return await Promise.allSettled([call(), call()]); } finally { egress.useOfficeTransport(github.transport as never); }
+  };
   const env = { ...process.env };
 
   /** Pull request #221 while it was open: recorded after its merge, so its state is put back. */
@@ -506,6 +527,22 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect((await views.officeObjective(db, runId) as any).chain).toMatchObject({ ok: true });
     });
 
+    it('two readings at once that are identical byte for byte: still one recorded and the other refused, every time', async () => {
+      for (let pair = 1; pair <= 3; pair += 1) {
+        answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
+        const before = await eventsOf(runId);
+        const both = await twiceInStep(() => runner.readObjectiveResult(db, runId, prepared.items[0].id, FIXED));
+        const kept = both.filter((x): x is PromiseFulfilledResult<any> => x.status === 'fulfilled');
+        expect([pair, both.map((x) => x.status).sort()]).toEqual([pair, ['fulfilled', 'rejected']]);
+        expect(String((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason)).toMatch(/changed while the result was being read. Nothing was recorded/);
+        const after = await eventsOf(runId);
+        expect(after).toHaveLength(before.length + 1);
+        expect(after.slice(0, before.length)).toEqual(before); // what was recorded before is untouched
+        expect([after[before.length].seq, JSON.parse(after[before.length].detail).ms]).toEqual([kept[0].value.seq, 0]);
+        expect((await views.officeObjective(db, runId) as any).chain).toMatchObject({ ok: true });
+      }
+    });
+
     it('a reading that lands while the Owner decides does not leave the objective open: the decision closes it', async () => {
       answerAs({ dispatched: [rec.dispatched(prepared.items[0])] });
       const [decided, read] = await Promise.allSettled([runner.decideObjective(db, { userId: U.owner }, approvalId, 'APPROVED', null), runner.readObjectiveResult(db, runId, prepared.items[0].id)]);
@@ -649,6 +686,19 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect((await count()).runs).toBe(runs);
     });
 
+    it('under a HALT two follow-ups at once are both told it is stopped, and neither asks GitHub', async () => {
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      const scope = 'loop:platform.office-objective';
+      await stop.changeStop({ userId: U.owner }, { action: 'ENGAGE', scope, strength: 'HALT', reason: 'office simultaneous test' });
+      try {
+        for (const got of await Promise.all([0, 1].map(() => runner.followHandoff(db, run.runId, FIXED)))) expect(got).toMatchObject({ status: 'REFUSED', code: 'STOPPED' });
+      } finally {
+        await stop.changeStop({ userId: U.owner }, { action: 'RELEASE', scope, reason: 'office simultaneous test done' });
+      }
+      expect(github.requests).toEqual([]);
+      expect((await view(run.runId)).chain).toMatchObject({ ok: true });
+    });
+
     it('only a hand-off can be followed, only in the Lab; two follow-ups at once keep the chain whole', async () => {
       answerAs({ handed: [rec.handedPull(handoff)] });
       const before = await count();
@@ -664,6 +714,21 @@ suite('AI Agents Office on real PostgreSQL', () => {
       for (const x of both) if (x.status === 'rejected') expect(String(x.reason)).toMatch(/changed while the pull request was being read/);
       expect((await count()).events).toBe(before.events + 3 * kept);
       expect((await view(run.runId)).chain).toMatchObject({ ok: true });
+    });
+
+    it('two follow-ups at once that are identical byte for byte: still one recorded and the other refused, every time', async () => {
+      for (let pair = 1; pair <= 2; pair += 1) {
+        answerAs({ handed: [rec.handedPull(handoff)] });
+        const before = await eventsOf(run.runId), rows = await count();
+        const both = await twiceInStep(() => runner.followHandoff(db, run.runId, FIXED));
+        expect([pair, both.map((x) => x.status).sort()]).toEqual([pair, ['fulfilled', 'rejected']]);
+        expect(String((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason)).toMatch(/changed while the pull request was being read. Nothing was recorded/);
+        const after = await eventsOf(run.runId);
+        expect(after.slice(0, before.length)).toEqual(before);
+        expect(after.slice(before.length).map((e: any) => e.type)).toEqual(['tool.read', 'tool.read', 'follow-up.judged']);
+        expect(await count()).toEqual({ ...rows, events: rows.events + 3 });
+        expect((await view(run.runId)).chain).toMatchObject({ ok: true });
+      }
     });
 
     it('a decision that lapsed is asked for again on what was just read; the lapsed one stays in the record as expired', async () => {
@@ -687,6 +752,54 @@ suite('AI Agents Office on real PostgreSQL', () => {
       expect(d.approval).toMatchObject({ id: rows[1].id, status: 'PENDING' });
       expect(d.timeline[d.timeline.length - 1]).toMatchObject({ type: 'approval.requested' });
       run.approvalId = rows[1].id;
+    });
+
+    /** The Owner's 24 hours pass: only the superuser of this scratch database can move the times. */
+    const lapse = async (id: string): Promise<void> => {
+      const su = new PrismaClient({ datasources: { db: { url: urlFor(DB) } } });
+      try {
+        await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" DISABLE TRIGGER USER');
+        await su.$executeRawUnsafe(`UPDATE "PlatformApprovalRequest" SET "createdAt" = now() - interval '25 hours', "expiresAt" = now() - interval '1 hour' WHERE id = '${id}'`);
+        await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" ENABLE TRIGGER USER');
+      } finally { await su.$disconnect(); }
+    };
+
+    it('a decision that lapses between two otherwise identical follow-ups: the later is refused, though it holds one event more', async () => {
+      // The first reads the record, then the decision lapses, then the second reads it. The first writes; then the second tries.
+      const go: Array<() => void> = []; const send = github.transport as (url: string, init: unknown) => Promise<unknown>;
+      let arrived!: () => void; let held = 0;
+      const next = () => new Promise<void>((ok) => { arrived = ok; });
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      egress.useOfficeTransport((async (url: string, init: unknown) => {
+        if (held < 2) { held += 1; const wait = new Promise<void>((ok) => { go.push(ok); }); arrived(); await wait; }
+        return send(url, init);
+      }) as never);
+      const before = await eventsOf(run.runId), rows = await count();
+      try {
+        let there = next(); const first = runner.followHandoff(db, run.runId, FIXED); await there;
+        await lapse(run.approvalId);
+        there = next(); const second = runner.followHandoff(db, run.runId, FIXED); await there;
+        go[0](); expect(await first).toMatchObject({ outcome: 'READY_FOR_REVIEW', askedAgain: false });
+        egress.resetOfficeEgress(); // the second asks GitHub itself, as the first did
+        go[1](); await expect(second).rejects.toThrow(/changed while the pull request was being read. Nothing was recorded/);
+      } finally { egress.useOfficeTransport(github.transport as never); }
+      expect((await eventsOf(run.runId)).slice(before.length).map((e: any) => e.type)).toEqual(['tool.read', 'tool.read', 'follow-up.judged']);
+      expect(await count()).toEqual({ ...rows, events: rows.events + 3 });
+    });
+
+    it('a lapsed decision and two identical follow-ups at once: the Owner is asked again once, not twice', async () => {
+      await lapse(run.approvalId);
+      answerAs({ handed: [rec.handedPull(handoff, { reviews: [rec.review('APPROVED', rec.PASSING)] })] });
+      const before = await eventsOf(run.runId);
+      const both = await twiceInStep(() => runner.followHandoff(db, run.runId, FIXED));
+      const pending = await sys((tx) => tx.platformApprovalRequest.findMany({ where: { loopRunId: run.runId, status: 'PENDING' }, select: { id: true } }));
+      expect(pending).toHaveLength(1);
+      expect(both.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(String((both.find((x) => x.status === 'rejected') as PromiseRejectedResult).reason)).toMatch(/changed while the pull request was being read. Nothing was recorded/);
+      expect((both.find((x) => x.status === 'fulfilled') as PromiseFulfilledResult<any>).value).toMatchObject({ outcome: 'APPROVED', askedAgain: true });
+      expect((await eventsOf(run.runId)).slice(before.length).map((e: any) => e.type)).toEqual(['tool.read', 'tool.read', 'follow-up.judged', 'approval.requested']);
+      expect((await view(run.runId))).toMatchObject({ chain: { ok: true }, approval: { id: pending[0].id, status: 'PENDING' } });
+      run.approvalId = pending[0].id;
     });
 
     it('the Owner closes it: the record keeps the last outcome, takes no further reading, and the brief is not handed off again', async () => {
