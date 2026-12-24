@@ -544,7 +544,7 @@ describe('the Runtime panel: what the registry’s agents actually did', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 // The AI Agents Office (Office M1): its own script, mounted by the room with the room's kit.
 
-describe('the AI Agents Office tab: one writer, three calls, the room\'s catalogue and design', () => {
+describe('the AI Agents Office tab: one writer, five writing calls, the room\'s catalogue and design', () => {
   const OFFICE = read('public/agents-room/office.js');
   const OCODE = OFFICE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const en = json('public/agents-room/i18n/en.json') as Record<string, string>;
@@ -566,6 +566,7 @@ describe('the AI Agents Office tab: one writer, three calls, the room\'s catalog
     const calls = [...OCODE.matchAll(/\bcall\('([A-Z]+)', ('[^']*'(?: \+ encodeURIComponent\((?:id|sel)\)(?: \+ '[^']*')?)?)/g)].map((m) => `${m[1]} ${m[2]}`);
     expect(OCODE.match(/(?<![.\w])call\(/g)).toHaveLength(calls.length + 1); // + its definition
     expect(calls.sort()).toEqual(["GET ''", "GET '/objectives/' + encodeURIComponent(id)", "POST '/decisions/' + encodeURIComponent(id)", "POST '/objectives'",
+      "POST '/objectives/' + encodeURIComponent(id) + '/handoff'", "POST '/objectives/' + encodeURIComponent(id) + '/followups'",
       "POST '/objectives/' + encodeURIComponent(sel) + '/results'"].sort());
     // The office starts nothing on GitHub: it links there, and the only address it names is this repository's.
     expect([...OCODE.matchAll(/https?:\/\/[^'"/]+/g)].map((m) => m[0]).filter((u) => u !== 'https://github.com')).toEqual([]);

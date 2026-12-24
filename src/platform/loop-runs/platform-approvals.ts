@@ -128,12 +128,12 @@ export async function decidePlatformApproval(
   }
 }
 
-/** Move every request whose expiry has passed to EXPIRED (a named system path). Returns their ids. */
-export async function expirePlatformApprovals(db: PrismaClient): Promise<string[]> {
+/** Move every request whose expiry has passed to EXPIRED, or only the one named (a named system path). Returns their ids. */
+export async function expirePlatformApprovals(db: PrismaClient, only?: string): Promise<string[]> {
   requireSystem('Expiring platform approvals');
   return inContextTransaction(db, async (tx) => {
     const now = await dbNow(tx);
-    const due = await tx.platformApprovalRequest.findMany({ where: { status: 'PENDING', expiresAt: { lte: now } }, select: { id: true }, orderBy: { expiresAt: 'asc' } });
+    const due = await tx.platformApprovalRequest.findMany({ where: { status: 'PENDING', expiresAt: { lte: now }, ...(only ? { id: only } : {}) }, select: { id: true }, orderBy: { expiresAt: 'asc' } });
     const ids: string[] = [];
     for (const { id } of due) {
       const done = await tx.platformApprovalRequest.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'EXPIRED' } });

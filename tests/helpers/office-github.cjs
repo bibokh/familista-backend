@@ -42,6 +42,11 @@ const LOG_HOST = 'productionresultssa12.blob.core.windows.net';
  * Office M4b-1's check runs: `dispatched`, an array of dispatched() below. CONSTRUCTED, not recorded: GitHub runs a
  * workflow by hand only once it is on the default branch, so office-reproduce.yml had no run to record when this was
  * written. The shapes are the ones GitHub answered for this repository's other runs, jobs and annotations.
+ *
+ * Office M5-1's hand-offs: rules-main.json is what GitHub answered for main's branch rules (trimmed to each rule and its
+ * parameters). `handed`, an array of handedPull() below, is CONSTRUCTED: a hand-off's pull request cannot exist before the
+ * hand-off. `ci` says which recording answers for a commit's checks: { <sha>: 'passing' | 'failing' | 'running' | 'none' }.
+ * `rules` replaces the recorded rules, and rulesStatus answers that status instead.
  */
 function router(s = {}) {
   return function answer(url) {
@@ -62,6 +67,16 @@ function router(s = {}) {
     const p = u.pathname.slice(REPO.length);
     const main = s.main === 'failing' ? FAILING : PASSING;
     let m;
+    const handed = s.handed || [];
+    if (p === '/pulls' && u.searchParams.get('head')) return json(handed.filter((x) => `${x.owner}:${x.pull.head.ref}` === u.searchParams.get('head')).map((x) => x.listed));
+    if (p === '/pulls' && u.searchParams.get('sort') === 'created') return json([...handed.map((x) => x.listed), ...(s.pulls || JSON.parse(read('pulls.json')))]);
+    if ((m = /^\/pulls\/(\d+)(\/files|\/reviews)?$/.exec(p))) {
+      const x = handed.find((y) => String(y.pull.number) === m[1]);
+      if (x && m[2] === '/files') return json(x.files, x.filesStatus || 200);
+      if (x && m[2] === '/reviews') return json(x.reviews, x.reviewsStatus || 200);
+      if (x) return json(x.pull);
+    }
+    if (p === '/rules/branches/main') return json(s.rules || read('rules-main.json'), s.rulesStatus || 200);
     if (p === '/pulls') return json(s.pulls || read('pulls.json'));
     if ((m = /^\/pulls\/(\d+)\/files$/.exec(p))) {
       const f = path.join(DIR, `pull-${m[1]}-files.json`);
@@ -76,6 +91,14 @@ function router(s = {}) {
     }
     if (p === '/branches/main') return json({ ...JSON.parse(read('branch-main.json')), commit: { sha: main } });
     if ((m = /^\/commits\/([0-9a-f]{40})\/check-runs$/.exec(p))) {
+      const as = s.ci && s.ci[m[1]];
+      if (as === 'none') return json({ total_count: 0, check_runs: [] });
+      if (as) {
+        const recorded = JSON.parse(read(as === 'failing' ? 'check-runs-failing.json' : 'check-runs-passing.json'));
+        // Still running: the first required check has no conclusion yet.
+        const rows = recorded.check_runs.map((c) => ({ ...c, head_sha: m[1], ...(as === 'running' && c.name.startsWith('validate') ? { status: 'in_progress', conclusion: null } : {}) }));
+        return json({ ...recorded, check_runs: rows });
+      }
       if (m[1] === FAILING) return json(read('check-runs-failing.json'));
       if (m[1] === PASSING) return json(read('check-runs-passing.json'));
       return json({ total_count: 0, check_runs: [] });
@@ -101,6 +124,38 @@ function router(s = {}) {
     return json({ message: 'Not Found' }, 404);
   };
 }
+
+/** The marker line a hand-off asks for, worked out here from its text and not with the platform's own code. */
+function markerLine(handoff) {
+  const above = handoff.text.slice(0, handoff.text.lastIndexOf('Office-hand-off: '));
+  return `Office-hand-off: ${handoff.id} sha256:${crypto.createHash('sha256').update(above).digest('hex')}`;
+}
+
+/**
+ * The pull request a session would open for a hand-off, as GitHub would answer for it (CONSTRUCTED from the shapes GitHub
+ * answers for this repository's own). `o` may set: number, head, branch, base, state, draft, merged, mergeable, title,
+ * body, association, userType, repo, commits, files, filesStatus, reviews, reviewsStatus.
+ */
+function handedPull(handoff, o = {}) {
+  const at = '2026-12-24T09:00:00Z';
+  const repo = o.repo || 'bibokh/familista-backend';
+  const pull = {
+    number: o.number || 301, title: o.title || 'The task, done', state: o.state || 'open', draft: 'draft' in o ? o.draft : true, merged: !!o.merged,
+    merged_at: o.merged ? at : null, mergeable: 'mergeable' in o ? o.mergeable : true, commits: o.commits || 1, created_at: at, updated_at: at,
+    body: 'body' in o ? o.body : `What changed and why.\n\n${markerLine(handoff)}`,
+    user: { login: 'someone', id: 77, type: o.userType || 'User' }, author_association: o.association || 'OWNER',
+    base: { ref: o.base || 'main' }, head: { ref: o.branch || handoff.branch, sha: o.head || PASSING, repo: { full_name: repo } },
+  };
+  const { merged, mergeable, commits, ...listed } = pull;
+  return {
+    pull, listed, owner: repo.split('/')[0], filesStatus: o.filesStatus, reviewsStatus: o.reviewsStatus, reviews: o.reviews || [],
+    files: (o.files || handoff.files.slice(0, 1)).map((filename) => ({ filename, status: 'modified', additions: 3, deletions: 1 })),
+  };
+}
+
+/** One review as GitHub answers for it. `who` only tells reviewers apart; it must never leave the reader. */
+const review = (state, commit, o = {}) => ({ id: o.id || 1, state, commit_id: commit, submitted_at: '2026-12-24T10:00:00Z', body: 'a comment',
+  user: { login: o.login || 'the-owner', id: o.who || 1, type: o.userType || 'User' }, author_association: o.association || 'OWNER' });
 
 /** The line office-reproduce.yml publishes, computed here as the workflow computes it: not with the platform's own code. */
 function resultLine(request, o = {}) {
@@ -191,4 +246,4 @@ async function startServer(answer) {
   };
 }
 
-module.exports = { router, dispatched, resultLine, inProcessTransport, startServer, PASSING, FAILING, FAILED_JOB, LOG_HOST, DIR };
+module.exports = { router, dispatched, resultLine, handedPull, markerLine, review, inProcessTransport, startServer, PASSING, FAILING, FAILED_JOB, LOG_HOST, DIR };

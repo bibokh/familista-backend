@@ -103,8 +103,9 @@ What write access lets the automation account do:
 - read CI results and re-run or dispatch workflows.
 
 What it cannot do, because only the owner can:
-- change settings, rulesets, environments, secrets or collaborators;
-- read secret values.
+- change settings, rulesets, environments, secrets or collaborators.
+
+**It can reach secrets, until §5 is done.** GitHub shows nobody a stored secret's value, but a workflow on any branch the account pushes runs with every *repository* secret and can send it anywhere. Write access is therefore access to those secrets. An environment secret limited to `main` is not reachable that way. So §5 (move both secrets into environments, delete the repository-level copies) comes **before** a second account gets write access, not after. An earlier version of this file said the account cannot read secret values; that was wrong.
 
 Dispatching `deploy` is answered by the owner-only condition (§2). That is the whole set of permissions, and it is the minimum GitHub offers for a personal repository.
 
@@ -232,7 +233,7 @@ Apply it in Settings → Rules → Rulesets → "Familista Main Protection", by 
 
 1. Review and merge the pull request carrying this file. It changes no setting.
 2. §5: environments `production` and `backup` (main only), move the two secrets, confirm the Actions settings. Then delete the repository-level copies once a deploy and a backup succeed.
-3. §3: create the machine account by hand, with 2FA.
+3. Only then §3: create the machine account by hand, with 2FA.
 4. §4 steps 1–5: invite, accept, check the app installation, reconnect Claude, verify. Roll back if anything differs.
 5. §6: apply the ruleset changes and confirm the bypass list is empty.
 6. §8: run scenarios A–E with one harmless pull request. F stays verified by CI and tests.

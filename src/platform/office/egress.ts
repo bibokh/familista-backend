@@ -58,10 +58,12 @@ export const EGRESS_LIMITS = Object.freeze({
 const USER_AGENT = 'familista-office-lab';
 const REPO_PATH = `/repos/${OFFICE_REPOSITORY}`;
 const Q = /^[A-Za-z0-9_.-]{1,40}$/;
+/** The one query value that is not a plain word: the branch of a hand-off's pull request, in this repository. */
+const HANDOFF_HEAD = /^bibokh:claude\/office-[0-9a-f]{12}$/;
 
 /** The GitHub routes the office reads, and the query keys each takes. Nothing else is asked of GitHub. */
-const ROUTES: Array<{ path: RegExp; query: string[] }> = [
-  { path: /^\/pulls$/, query: ['state', 'sort', 'direction', 'per_page'] },
+const ROUTES: Array<{ path: RegExp; query: string[]; values?: Record<string, RegExp> }> = [
+  { path: /^\/pulls$/, query: ['state', 'sort', 'direction', 'per_page', 'head'], values: { head: HANDOFF_HEAD } },
   { path: /^\/pulls\/[1-9]\d{0,6}\/files$/, query: ['per_page'] },
   { path: /^\/issues$/, query: ['state', 'sort', 'direction', 'per_page'] },
   // Office M4: one issue or pull request the Owner names, and a pull request's head.
@@ -77,6 +79,9 @@ const ROUTES: Array<{ path: RegExp; query: string[] }> = [
   { path: /^\/actions\/workflows\/office-reproduce\.yml\/runs$/, query: ['branch', 'event', 'per_page'] },
   { path: /^\/actions\/runs\/[1-9]\d{0,15}\/jobs$/, query: ['filter', 'per_page'] },
   { path: /^\/check-runs\/[1-9]\d{0,15}\/annotations$/, query: ['per_page'] },
+  // Office M5-1: the reviews of a hand-off's pull request, and the rules main's branch asks of it.
+  { path: /^\/pulls\/[1-9]\d{0,6}\/reviews$/, query: ['per_page'] },
+  { path: /^\/rules\/branches\/main$/, query: [] },
 ];
 
 /** Why a URL is refused, or null when the office may ask for it. */
@@ -98,7 +103,7 @@ export function refusalOf(raw: string, opts: { redirectFromLog?: boolean } = {})
   const route = ROUTES.find((r) => r.path.test(rest));
   if (!route) return 'route not allowed';
   for (const [k, v] of url.searchParams) {
-    if (!route.query.includes(k) || !Q.test(v)) return 'query not allowed';
+    if (!route.query.includes(k) || !(route.values?.[k] ?? Q).test(v)) return 'query not allowed';
   }
   return null;
 }

@@ -610,7 +610,12 @@ function officeEgressReadOnly() {
   const importers = srcFiles.filter((f) => /from '(\.\/|\.\.\/office\/|.*platform\/office\/)egress'/.test(stripComments(read(f) || '')))
     .map((f) => f.replace(/^src\/platform\/office\//, '')).sort();
   const tests = read('tests/agents-office-delivery.unit.test.ts') || '';
-  return /export const GITHUB_API_HOST = 'api\.github\.com';/.test(src) && /export const PRODUCTION_HOST = 'familista-backend\.onrender\.com';/.test(src)
+  // The hand-off (milestone 5-1) is written and shown, never sent: no other office file opens a connection or starts a process.
+  const others = srcFiles.filter((f) => f.startsWith('src/platform/office/') && f !== 'src/platform/office/egress.ts');
+  const sends = others.filter((f) => /\bfetch\s*\(|\bXMLHttpRequest\b|(?:from|require\()\s*['"](?:node:)?(?:https?|http2|net|tls|dgram|child_process|worker_threads|undici|axios|ws)['"]/.test(stripComments(read(f) || '')));
+  return others.length > 0 && sends.length === 0
+    && /const HANDOFF_HEAD = \/\^bibokh:claude\\\/office-\[0-9a-f\]\{12\}\$\/;/.test(src) && /values: \{ head: HANDOFF_HEAD \}/.test(src)
+    && /export const GITHUB_API_HOST = 'api\.github\.com';/.test(src) && /export const PRODUCTION_HOST = 'familista-backend\.onrender\.com';/.test(src)
     && /transport\(url, \{ method: 'GET', headers: headersFor\(host\), redirect: 'manual', signal: ctl\.signal \}\)/.test(src)
     && !/'(POST|PUT|PATCH|DELETE)'|\bbody:\s/.test(src) && !/authorization|cookie|bearer/i.test(src)
     && env.length === 1 && env[0] === 'FAMILISTA_OFFICE_EGRESS'
@@ -1788,7 +1793,7 @@ controls.push(
   control('security-policy-published', securityPolicyPublished() ? 'PRESENT' : 'ABSENT', 'SECURITY.md',
     'A private vulnerability-reporting channel, response targets and safe-harbour testing rules are published.'),
   control('office-egress-read-only', officeEgressReadOnly() ? 'PRESENT' : 'ABSENT', 'src/platform/office/egress.ts',
-    'The AI Office reads GitHub and production\'s health anonymously: GET only, no body, no credential, a fixed host and route allowlist checked before any request, one redirect followed only from a job log to GitHub\'s log stores, time, size and hourly limits, and nothing else in the platform calls it.'),
+    'The AI Office reads GitHub and production\'s health anonymously: GET only, no body, no credential, a fixed host and route allowlist checked before any request, one redirect followed only from a job log to GitHub\'s log stores, time, size and hourly limits, and nothing else in the platform calls it. No other office file opens a connection or starts a process: a hand-off is written and shown, never sent.'),
   control('agent-runtime-totals-only', agentRuntimeTotalsOnly() ? 'PRESENT' : 'ABSENT', 'src/platform/intelligence/agent-runtime.ts',
     'The agent runtime monitor (GET /system/agents/runtime, owner-only) reads totals and nothing else: the job table only by agent and status, a failed job only by its agent and error kind, never a club, person, input or output, never an error text sent on; it writes nothing.'),
 );

@@ -17,7 +17,8 @@
 import { LoopRegistry, type RegisteredLoop } from '../loops/registry';
 import { LOOP_CONTRACT, type LoopManifest } from '../loops/manifest';
 import { tool } from '../intelligence/agents';
-import { officeAgentRegistry } from './organisation';
+import { digestOf } from '../agents/trace-chain';
+import { OFFICE_CONTRACT, officeAgentRegistry } from './organisation';
 import type { OfficeReadTool } from './tools';
 
 export const OFFICE_LOOP_ID = 'platform.office-objective' as const;
@@ -29,9 +30,13 @@ export type OfficeStepId = typeof OFFICE_STEPS[number];
 /**
  * What an objective asks for. GENERAL plans new work; the two reviews assess the platform as it is; the two development
  * kinds (Office M4) turn real work into an implementation brief: WORK_ITEM for one issue or pull request the Owner names,
- * CI_TRIAGE for the failed checks on a pull request's head or, with no subject, on main's.
+ * CI_TRIAGE for the failed checks on a pull request's head or, with no subject, on main's. IMPLEMENTATION (Office M5-1)
+ * hands one approved brief to a separate Claude Code session and follows its pull request; the Owner starts it from the
+ * approved objective, never as a new one (SETTABLE_KINDS).
  */
-export const OBJECTIVE_KINDS = ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH', 'WORK_ITEM', 'CI_TRIAGE'] as const;
+export const OBJECTIVE_KINDS = ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH', 'WORK_ITEM', 'CI_TRIAGE', 'IMPLEMENTATION'] as const;
+/** The kinds the Owner sets directly. */
+export const SETTABLE_KINDS = ['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH', 'WORK_ITEM', 'CI_TRIAGE'] as const;
 export type ObjectiveKind = typeof OBJECTIVE_KINDS[number];
 /** The kinds that write a development brief, and the one that cannot run without a subject. */
 export const DEVELOPMENT_KINDS: readonly ObjectiveKind[] = Object.freeze(['WORK_ITEM', 'CI_TRIAGE']);
@@ -54,6 +59,8 @@ export const OFFICE_READS: Readonly<Record<ObjectiveKind, Readonly<Partial<Recor
   // onto the checkout. It reads no commercial plan: a development brief is not commercial work.
   WORK_ITEM: { organise: ['readWorkItem'], engineering: ['readCiResults', 'readCodebaseMap'] },
   CI_TRIAGE: { organise: ['readWorkItem'], engineering: ['readCiResults', 'readCodebaseMap'] },
+  // A hand-off reads the approved brief from its record, and its subject once more: closed or moved since, it is not handed off.
+  IMPLEMENTATION: { organise: ['readApprovedBrief', 'readWorkItem'] },
 });
 
 /** The reads for a step of this kind of objective; the subject's own read only when the objective names a subject. */
@@ -63,19 +70,19 @@ export const readsFor = (kind: ObjectiveKind, step: OfficeStepId, o: { subject?:
 export const OFFICE_LOOP_MANIFEST: LoopManifest = Object.freeze({
   contract: LOOP_CONTRACT,
   id: OFFICE_LOOP_ID,
-  version: '1.4.0',
+  version: '1.5.0',
   title: 'Owner objective',
   purpose: 'The Owner sets an objective; the office plans it, organises it, assesses it in engineering and commercial terms, reviews it and asks the Owner for one decision.',
   scope: 'PLATFORM',
   domain: 'STRATEGIC_PLANNING',
   objective: { metric: 'office.owner_decision', target: '== true', evaluator: 'HUMAN' },
   steps: [
-    { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@2', dependsOn: [] },
-    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@4', dependsOn: ['plan'] },
-    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@5', dependsOn: ['organise'] },
-    { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@3', dependsOn: ['organise'] },
-    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@4', dependsOn: ['engineering', 'commercial'] },
-    { id: 'report', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.consolidate@1', dependsOn: ['review'] },
+    { id: 'plan', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.plan@3', dependsOn: [] },
+    { id: 'organise', agent: 'platform.office-project', tool: 'createReport', operation: 'office.organise@5', dependsOn: ['plan'] },
+    { id: 'engineering', agent: 'platform.office-engineering', tool: 'createReport', operation: 'office.engineering-assessment@6', dependsOn: ['organise'] },
+    { id: 'commercial', agent: 'platform.office-business', tool: 'createReport', operation: 'office.commercial-assessment@4', dependsOn: ['organise'] },
+    { id: 'review', agent: 'platform.office-quality', tool: 'createReport', operation: 'office.quality-review@5', dependsOn: ['engineering', 'commercial'] },
+    { id: 'report', agent: 'platform.office-executive', tool: 'createReport', operation: 'office.consolidate@2', dependsOn: ['review'] },
   ],
   budgets: { maxIterations: 1, maxRetriesPerStep: 0, maxTokens: 1, maxEur: 0, maxWallClockMs: 60_000 },
   termination: { sameFailureTwice: 'STOP_AND_ESCALATE', onBudgetExhausted: 'STOP_AND_ESCALATE' },
@@ -117,4 +124,10 @@ export function officeLoop(): RegisteredLoop {
   if (issues.length) throw new Error(`The office's reads do not validate: ${issues.join('; ')}`);
   loop = new LoopRegistry(officeAgentRegistry()).register(OFFICE_LOOP_MANIFEST);
   return loop;
+}
+
+/** The security context an approval is asked and decided in: the office's agents and its loop, by digest. */
+export function officeContextDigest(): string {
+  const l = officeLoop();
+  return digestOf({ contract: OFFICE_CONTRACT, agents: officeAgentRegistry().digest(), loop: `${l.id}@${l.version}:${l.digest}` });
 }

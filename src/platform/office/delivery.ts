@@ -1,6 +1,6 @@
 // The office's delivery readings: GitHub's open work, main's CI and the deployment
 // ─────────────────────────────────────────────────────────────────────────────
-// Five readers behind five read-only tools (tools.ts), reached only through
+// Six readers behind six read-only tools (tools.ts), reached only through
 // egress.ts: anonymous GETs to a fixed list of places, within a request budget.
 //
 //   readGitHubWork   open pull requests (and the files each changes) and open issues
@@ -17,6 +17,10 @@
 //                    prepared request (Office M4b-1): its conclusion, the step that
 //                    failed and the one line it published, judged by reproduce.ts.
 //                    No log is read for it
+//   readImplementation  the pull request that carries one hand-off (Office M5-1): found
+//                    by the hand-off's own branch or its marker line, with its head,
+//                    its changed files, its reviews and the rules main asks of it.
+//                    Its description is searched for the marker and not kept
 //
 // What GitHub and production send is untrusted. Each reader keeps only the fields
 // it names, bounds every list and string, strips control and direction-override
@@ -28,6 +32,7 @@
 
 import { scrubString } from '../../utils/log-redaction';
 import { EgressBudget, EgressGap, getJson, getLogLines, githubUrl, HEALTH_URL, OFFICE_REPOSITORY } from './egress';
+import { HANDOFF_BASE, HANDOFF_BRANCH, markerIn, type HandoffRef, type MarkerState } from './handoff';
 import {
   judge, parseResultLine, REPRODUCE_JOB, REPRODUCE_LINE_TITLE, REPRODUCE_WORKFLOW,
   type DispatchOutcome, type LineReading, type RecordedJob, type RecordedRun, type ReproduceRequest, type ResultLine,
@@ -38,6 +43,7 @@ export const DELIVERY_LIMITS = Object.freeze({
   title: 200, name: 120, path: 200, excerptLines: 24, excerptLineChars: 240, tests: 5, locations: 5, suites: 5,
   bodyChars: 20_000, bodyLines: 60, bodyLineChars: 240, named: 20, acceptance: 10,
   dispatchRuns: 30, annotations: 50,
+  handoffPulls: 5, recentPulls: 10, reviews: 100, requiredChecks: 20,
 });
 
 /** A part of a reading that could not be read, and why. */
@@ -132,6 +138,29 @@ export interface DispatchReading {
   windowFull: boolean;
   job: Part<RecordedJob> | null;
   line: Part<{ state: LineReading['state']; result: ResultLine | null }> | null;
+  requests: number;
+}
+/** Who did something on GitHub, as its relation to this repository and nothing else: no login, name or avatar is kept. */
+export type Actor = 'OWNER' | 'COLLABORATOR' | 'APP' | 'OTHER';
+/** The pull request that carries one hand-off, as GitHub answers for it. Untrusted text inside. */
+export interface ImplementationReading {
+  handoff: string;
+  /** How it was found: on the hand-off's own branch, or by the marker line on another; null when none carries it. */
+  found: 'BRANCH' | 'MARKER' | null;
+  /** How many pull requests carry it; the latest is read. */
+  several: number;
+  pull: {
+    number: number; title: string; state: 'open' | 'closed'; draft: boolean; merged: boolean;
+    baseRef: string; headRef: string; headSha: string; commits: number;
+    /** GitHub's own answer; null while it has not worked it out. */
+    conflicts: boolean | null;
+    openedBy: Actor; marker: MarkerState; updatedAt: string; mergedAt: string | null;
+    changed: Part<{ items: ChangedFile[]; truncated: boolean; areas: PathArea[] }>;
+  } | null;
+  /** Each reviewer's latest decision, without who they are: comments and dismissed reviews are not decisions. */
+  reviews: Part<{ items: Array<{ state: 'APPROVED' | 'CHANGES_REQUESTED'; commit: string; by: Actor; at: string }>; comments: number; truncated: boolean }> | null;
+  /** What main's branch rules ask of a pull request. */
+  rules: Part<{ checks: string[]; approvals: number; codeOwners: boolean }> | null;
   requests: number;
 }
 export interface DeployRun { status: string; conclusion: string | null; commit: string; event: string; startedAt: string | null; updatedAt: string }
@@ -568,4 +597,72 @@ export async function readDispatchResult(request: ReproduceRequest, budget = new
     ? { state: 'READ', value: line.value.state === 'ONE' && line.value.result ? { state: 'ONE', line: line.value.result } : { state: line.value.state === 'ONE' ? 'MALFORMED' : line.value.state } }
     : line);
   return { request, ...verdict, run, runs: mine.length, windowFull: listed.length >= L.dispatchRuns, job, line, requests: budget.used };
+}
+
+// ── readImplementation (Office M5-1) ─────────────────────────────────────────
+
+const actorOf = (association: unknown, user: unknown): Actor => (obj(user).type === 'Bot' ? 'APP'
+  : association === 'OWNER' ? 'OWNER' : association === 'COLLABORATOR' || association === 'MEMBER' ? 'COLLABORATOR' : 'OTHER');
+
+/**
+ * The pull request that carries this hand-off. It is asked for by the hand-off's own branch; only when none answers are
+ * the latest pull requests searched for the marker line, and there only on branches of this repository: anyone can copy
+ * a marker into a pull request from a fork.
+ */
+export async function readImplementation(ref: HandoffRef, budget = new EgressBudget()): Promise<ImplementationReading> {
+  const L = DELIVERY_LIMITS;
+  if (!HANDOFF_BRANCH.test(ref.branch)) throw new SourceGap('MALFORMED');
+  const here = (p: Record<string, unknown>): boolean => obj(obj(p.head).repo).full_name === OFFICE_REPOSITORY && int(p.number) > 0;
+  const latest = (rows: unknown): Array<Record<string, unknown>> => {
+    if (!Array.isArray(rows)) throw new SourceGap('MALFORMED');
+    return rows.map(obj).filter(here).sort((a, b) => int(b.number) - int(a.number));
+  };
+  const onBranch = latest(await must(githubUrl('/pulls', { state: 'all', head: `${OFFICE_REPOSITORY.split('/')[0]}:${ref.branch}`, per_page: L.handoffPulls }), budget))
+    .filter((p) => obj(p.head).ref === ref.branch);
+  const carrying = onBranch.length ? onBranch
+    : latest(await must(githubUrl('/pulls', { state: 'all', sort: 'created', direction: 'desc', per_page: L.recentPulls }), budget)).filter((p) => markerIn(p.body, ref) === 'PRESENT');
+  const none = { handoff: ref.id, found: null, several: 0, pull: null, reviews: null, rules: null };
+  if (!carrying.length) return { ...none, requests: budget.used };
+
+  const number = int(carrying[0].number);
+  // The list leaves out whether it conflicts and how many commits it has; the pull request itself says.
+  const p = obj(await must(githubUrl(`/pulls/${number}`), budget));
+  const headSha = sha(obj(p.head).sha);
+  if (int(p.number) !== number || !headSha) throw new SourceGap('MALFORMED');
+  const changed = await filesOf(number, budget);
+  const reviews = await part(githubUrl(`/pulls/${number}/reviews`, { per_page: L.reviews }), budget, (v) => {
+    if (!Array.isArray(v)) return undefined;
+    // One decision per reviewer, the latest: GitHub lists reviews oldest first. The reviewer's id only groups them here.
+    const last = new Map<number, { state: 'APPROVED' | 'CHANGES_REQUESTED'; commit: string; by: Actor; at: string }>();
+    let comments = 0;
+    for (const r of v.map(obj)) {
+      const who = int(obj(r.user).id);
+      if (r.state === 'COMMENTED') comments += 1;
+      if (r.state === 'DISMISSED') last.delete(who);
+      if ((r.state !== 'APPROVED' && r.state !== 'CHANGES_REQUESTED') || who === 0) continue;
+      last.set(who, { state: r.state, commit: sha(r.commit_id) ?? '', by: actorOf(r.author_association, r.user), at: iso(r.submitted_at) ?? '' });
+    }
+    return { items: [...last.values()], comments, truncated: v.length >= L.reviews };
+  });
+  const rules = await part(githubUrl(`/rules/branches/${HANDOFF_BASE}`), budget, (v) => {
+    if (!Array.isArray(v)) return undefined;
+    const all = v.map(obj);
+    const of = (type: string) => all.filter((r) => r.type === type).map((r) => obj(r.parameters));
+    const checks = of('required_status_checks').flatMap((x) => arr(x.required_status_checks)).map((c) => clean(obj(c).context, L.name)).filter(Boolean);
+    const reviewsAsked = of('pull_request');
+    return {
+      checks: [...new Set(checks)].slice(0, L.requiredChecks), approvals: Math.max(0, ...reviewsAsked.map((x) => int(x.required_approving_review_count))),
+      codeOwners: reviewsAsked.some((x) => x.require_code_owner_review === true),
+    };
+  });
+  return {
+    handoff: ref.id, found: onBranch.length ? 'BRANCH' : 'MARKER', several: carrying.length,
+    pull: {
+      number, title: clean(p.title, L.title), state: p.state === 'closed' ? 'closed' : 'open', draft: p.draft === true, merged: p.merged === true,
+      baseRef: clean(obj(p.base).ref, 100), headRef: clean(obj(p.head).ref, 100), headSha, commits: int(p.commits),
+      conflicts: typeof p.mergeable === 'boolean' ? !p.mergeable : null, openedBy: actorOf(p.author_association, p.user), marker: markerIn(p.body, ref),
+      updatedAt: iso(p.updated_at) ?? '', mergedAt: iso(p.merged_at), changed,
+    },
+    reviews, rules, requests: budget.used,
+  };
 }

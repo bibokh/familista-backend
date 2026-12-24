@@ -123,8 +123,8 @@ describe('L2 stays LAB-only', () => {
 
   it('only the AI Agents Office imports the run or approval stores, and only behind its Lab gate', () => {
     const users = src.filter((f) => !rel(f).startsWith('src/platform/loop-runs/') && imports(f, /from\s+['"][^'"]*loop-runs\//));
-    expect(users.map(rel).sort()).toEqual(['src/platform/office/runner.ts', 'src/platform/office/views.ts']);
-    // Every export of the two that can reach an L2 record is gated: the writers and the detail open with
+    expect(users.map(rel).sort()).toEqual(['src/platform/office/handoff-store.ts', 'src/platform/office/runner.ts', 'src/platform/office/views.ts']);
+    // Every export of the runner and the views that can reach an L2 record is gated: the writers and the detail open with
     // assertOfficeLab(); the overview reads the L2 records only when isLab(), and null otherwise.
     const runner = readFileSync(join(ROOT, 'src/platform/office/runner.ts'), 'utf8');
     expect(runner).toMatch(/export function assertOfficeLab\(env: NodeJS\.ProcessEnv = process\.env\): void \{\n  if \(!isLab\(env\)\) throw new ConflictError/);
@@ -135,12 +135,20 @@ describe('L2 stays LAB-only', () => {
       const open = text.indexOf('> {\n', at);
       return text.slice(open + 4).split('\n')[0];
     };
-    expect(['startObjective', 'decideObjective'].map((fn) => firstLineOf(runner, fn))).toEqual(['  assertOfficeLab();', '  assertOfficeLab();']);
+    const writers = ['startObjective', 'decideObjective', 'readObjectiveResult', 'handOffObjective', 'followHandoff'];
+    expect(writers.map((fn) => [fn, firstLineOf(runner, fn)])).toEqual(writers.map((fn) => [fn, '  assertOfficeLab();']));
     const views = readFileSync(join(ROOT, 'src/platform/office/views.ts'), 'utf8');
     expect(views).toMatch(/export async function officeObjective\([^)]*\) \{\n  assertOfficeLab\(\);/);
     expect(views).toMatch(/work: lab \? await work\(db\) : null,/);
     expect(views).toMatch(/const lab = isLab\(\);/);
     expect((views.match(/await work\(db\)/g) ?? []).length).toBe(1);
+    // Office M5-1: the hand-off's store only reads. It takes one reader from the run store, writes no row, and is used by
+    // the gated runner, the gated view and the tools that authorizeTool allows to a Lab identity alone.
+    const store = readFileSync(join(ROOT, 'src/platform/office/handoff-store.ts'), 'utf8');
+    expect([...store.matchAll(/import \{([^}]*)\} from '[^']*loop-runs\/([^']+)'/g)].map((m) => [m[2], m[1].trim()])).toEqual([['run-store', 'LOOP_RUN_GENESIS, loadLoopRun, type StoredLoopRun']]);
+    expect(store).not.toMatch(/\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\(|\$executeRaw|runAsSystem\(|runAsOwner\(/);
+    expect(store.match(/\$queryRaw[^;]*;/g)).toEqual(['$queryRaw<Array<{ now: Date }>>`SELECT now() AS now`;']); // the database's clock, nothing else
+    expect(src.filter((f) => imports(f, /from\s+['"][^'"]*handoff-store['"]/)).map(rel).sort()).toEqual(['src/platform/office/runner.ts', 'src/platform/office/tools.ts', 'src/platform/office/views.ts']);
   });
 
   it('the stop reaches the chain only through the post-commit kick', () => {

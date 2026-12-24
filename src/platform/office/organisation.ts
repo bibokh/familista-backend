@@ -100,7 +100,7 @@ export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
 
 const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>, reads: string[] = []): AgentManifest => ({
   ...m,
-  version: '1.4.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
+  version: '1.5.0', domain: 'PLATFORM_OPERATIONS', scope: 'PLATFORM', lifecycle: 'LAB',
   autonomyCeiling: AutonomyLevel.PREPARE, tools: ['createReport', ...reads],
   data: { reads: ['PUBLIC', 'INTERNAL'], writes: ['INTERNAL'] },
   outputs: [], supervisor: 'PLATFORM_OWNER',
@@ -111,18 +111,20 @@ const officeAgent = (m: Pick<AgentManifest, 'id' | 'title' | 'purpose'>, reads: 
  * them read-only tools, each one the agent's own work needs. The Executive Director reads nothing itself. Quality
  * Assurance works on what the others read and traces every citation back to its record; its one tool (milestone 4b)
  * reads the result of a check run the Owner started, so the agent that judges a result is not the one that asked for it.
+ * Milestone 5: the Project Manager reads an approved brief from its record and the pull request that carries its
+ * hand-off; Software Engineering reads the checks on that pull request's head, and Quality Assurance judges both.
  */
 export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
   officeAgent({ id: 'platform.office-executive', title: 'Executive Director',
     purpose: 'Plans the Owner\'s objective into workstreams and risks, then consolidates the departments\' results into one report and one decision for the Owner.' }),
   officeAgent({ id: 'platform.office-project', title: 'Project Manager',
-    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, finds the critical path, reads the decisions already waiting and, for a release review, the open pull requests and issues; for a development task, reads the issue or pull request the Owner named.' },
-    ['readLoopRuns', 'readGitHubWork', 'readWorkItem']),
+    purpose: 'Turns the plan into tasks with owners, priorities, dependencies and dates scheduled back from the deadline, finds the critical path, reads the decisions already waiting and, for a release review, the open pull requests and issues; for a development task, reads the issue or pull request the Owner named; for a hand-off, reads the approved brief and follows its pull request.' },
+    ['readLoopRuns', 'readGitHubWork', 'readWorkItem', 'readApprovedBrief', 'readImplementation']),
   officeAgent({ id: 'platform.office-engineering', title: 'Software Engineering',
-    purpose: 'Matches the objective against the platform\'s module catalogue and, for a review, reads the security posture, the agent runtime, main\'s CI and the deployment; for a development task, maps the work onto the codebase and writes the implementation brief.' },
+    purpose: 'Matches the objective against the platform\'s module catalogue and, for a review, reads the security posture, the agent runtime, main\'s CI and the deployment; for a development task, maps the work onto the codebase, writes the implementation brief and, once it is approved, the hand-off.' },
     ['readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment', 'readCodebaseMap']),
   officeAgent({ id: 'platform.office-quality', title: 'Quality Assurance',
-    purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits; reads the result of a check run the Owner started on GitHub.' },
+    purpose: 'Checks that every success criterion has a task, every task an owner and a date, and every deliverable its evidence and limits; reads the result of a check run the Owner started on GitHub, and judges what a handed-off pull request amounts to.' },
     ['readDispatchResult']),
   officeAgent({ id: 'platform.office-business', title: 'Business Development',
     purpose: 'Names the audiences an objective serves and the recorded plans it relates to, and says which commercial evidence does not exist yet.' },
@@ -155,6 +157,10 @@ export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
     note: 'Two tools read one issue or pull request the Owner names and map it onto the Lab\'s own checkout: files, code owners, covering tests and the checks to pass. The brief says which items were read and which follow a stated rule. Nothing is changed, committed or opened.' },
   { key: 'check-runs', label: 'Supervised check runs on GitHub', status: 'LAB_ONLY',
     note: 'A brief prepares the exact values for one of seven fixed checks at one commit. You start the run on GitHub yourself; the office holds no credential and cannot start, repeat or cancel one. One tool then reads the result GitHub recorded, and the reading joins the objective\'s history.' },
+  { key: 'brief-handoff', label: 'Hand-off to a separate Claude Code session', status: 'LAB_ONLY',
+    note: 'An approved brief becomes one text with its own branch, checks and rules. You give it to a separate session yourself; the office sends nothing and starts nothing.' },
+  { key: 'pull-tracking', label: 'Pull request tracking', status: 'LAB_ONLY',
+    note: 'On your request, one tool reads the pull request that carries a hand-off: its commit, files, reviews and the rules on main, and another reads its checks. Anonymous and read-only: nothing is opened, approved, merged or re-run.' },
   { key: 'agent-work', label: 'Agent work', status: 'SIMULATED',
     note: 'Deterministic rules over what the read-only tools return. No language model is called, so no token is spent.' },
   { key: 'decisions', label: 'Owner decisions', status: 'LAB_ONLY',
@@ -167,4 +173,27 @@ export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
     note: 'Declared with their mandates; no agent identity until the first group has proved itself.' },
   { key: 'external-actions', label: 'External actions: email, purchases, contracts, deployments', status: 'UNAVAILABLE',
     note: 'Refused by design. The office prepares; a person acts.' },
+]);
+
+export interface OfficeRisk { key: string; label: string; note: string; doc: string }
+
+/**
+ * Risks that are open today and that this office's work touches, shown to the Owner until each is closed. A risk leaves
+ * this list in the change that closes it, never before. `doc` is where the repository tracks it.
+ */
+export const OFFICE_OPEN_RISKS: readonly OfficeRisk[] = Object.freeze([
+  { key: 'review-not-enforced', label: 'GitHub enforces no review on main', doc: 'docs/security/github-governance.md',
+    note: 'The rules on main ask for four passing checks and no approval. A separate GitHub identity for Claude and a stricter rule are prepared and wait for your approval.' },
+  { key: 'shared-github-identity', label: 'Claude acts with your GitHub account', doc: 'docs/security/github-governance.md',
+    note: 'A pull request it opens counts as yours, so GitHub cannot record your approval of it.' },
+  { key: 'workflow-secrets', label: 'Workflow secrets are open to any account that can write', doc: 'docs/security/github-governance.md',
+    note: 'They belong in environments limited to main before a second account gets write access.' },
+  { key: 'stop-after-restore', label: 'The emergency stop is not proven after a database restore', doc: 'docs/fleao/ROADMAP.md',
+    note: 'Until that is done, autonomous work with effects stays off in production, and a restore is a procedure you control.' },
+  { key: 'audit-bulk-wipe', label: 'The database does not refuse a bulk wipe of the audit log', doc: 'docs/BACKUP_AND_RESTORE.md',
+    note: 'Single entries are protected; a wipe of the whole table is not refused yet.' },
+  { key: 'audit-anchor', label: 'The audit chain has no anchor outside the database', doc: 'docs/fleao/L2-MIGRATION.md',
+    note: 'A restore to an earlier, valid state cannot be detected from inside the database.' },
+  { key: 'coach-access', label: 'Coach access to this office is not checked in production', doc: 'docs/fleao/ROADMAP.md',
+    note: 'Automated tests refuse every club role. The signed-in check in production is still to be done.' },
 ]);

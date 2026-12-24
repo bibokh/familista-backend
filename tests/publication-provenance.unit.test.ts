@@ -93,9 +93,9 @@ const SOURCE = executionSource(readOrNull) as ExecutionSource;
  */
 const FIRST_CANDIDATE = {
   executionId: 'exec-4a69be628387d47063515727',
-  publicationId: 'pub-23fb976b0d41da1e051149f3',
-  recordDigest: 'ca004b752f6777b95293f5b2255519779aadf1ee907266e909fd7cbf2bcb517a',
-  dossierDigest: '875a70b8558759dc76d82507d9d07a3d9806d6a9af51d04c4daae584e14dba65',
+  publicationId: 'pub-abfd33b08df6709dffcbc920',
+  recordDigest: 'a4e162a40f101e115ec0658097e30865f824bef666d0aa6cb5d8240424a2f196',
+  dossierDigest: '52f8bd750f85e7929acac22ab326dc98fa67ac88010946638bbc9076392b6cbb',
 };
 
 afterEach(() => { if (killSwitchEngaged()) releaseKillSwitch(); });

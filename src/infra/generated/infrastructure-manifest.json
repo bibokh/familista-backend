@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T11:16:15.725Z",
+  "generatedAt": "2026-12-24T07:32:59.209Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1121,7 +1121,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 306 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 307 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1181,7 +1181,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "736 TypeScript modules under src/."
+      "note": "738 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1649,8 +1649,8 @@
     "serviceModules": 102,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 736,
-    "testSuites": 306,
+    "totalTypeScript": 738,
+    "testSuites": 307,
     "migrations": 70,
     "prismaModels": 380,
     "prismaEnums": 240
@@ -1964,7 +1964,7 @@
       "path": "/system/agents/office",
       "router": "agentsOfficeRoutes",
       "file": "src/routes/agents-office.routes.ts",
-      "writes": 3,
+      "writes": 5,
       "reads": 2
     },
     {

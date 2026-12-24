@@ -119,6 +119,8 @@ export function pathsNamed(f: PlatformFacts): Array<{ path: string; from: PathOr
  * readCiResults when nothing names a commit (it then reads main's head).
  */
 export function inputFor(tool: OfficeReadTool, o: Objective, f: PlatformFacts): ReadInput | null {
+  // A hand-off reads the brief of the objective it was started from, and that brief's subject (handoff.ts).
+  if (o.kind === 'IMPLEMENTATION') return tool === 'readApprovedBrief' && o.source ? { source: o.source } : tool === 'readWorkItem' && o.subject ? { subject: o.subject } : null;
   if (!isDevelopment(o)) return null;
   switch (tool) {
     case 'readWorkItem': return o.subject ? { subject: o.subject } : null;

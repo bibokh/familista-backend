@@ -665,6 +665,7 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-of-seg.is-on { color: var(--fam-text-primary); background: var(--fam-surface-tile-strong); box-shadow: inset 0 -2px 0 var(--fam-module-accent); }
 .ar-of-facts { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); align-items: center; }
 .ar-of-body { min-width: 0; }
+.ar-of-body > .ar-panel + .ar-panel { margin-top: var(--fam-space-3); }
 .ar-of-grid { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: var(--fam-space-4); align-items: start; }
 .ar-of-col, .ar-of-main { display: flex; flex-direction: column; gap: var(--fam-space-3); min-width: 0; }
 .ar-of-new { width: 100%; color: var(--fam-text-primary); border-color: var(--fam-module-accent); }
@@ -790,6 +791,17 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 .ar-of-result { margin: 0; display: flex; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-5); }
 .ar-of-runlink { display: inline-flex; align-items: center; color: var(--fam-text-primary); }
 .ar-of-read-result { min-width: 12rem; }
+/* The hand-off of an approved brief (Office M5-1): its text beside where it goes, then its pull request at the last reading. */
+.ar-of-hand { display: flex; flex-direction: column; gap: var(--fam-space-3); min-width: 0; }
+.ar-of-hand:empty { display: none; }
+.ar-of-handcols { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin-top: 0; }
+.ar-of-handtext { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-2); margin-top: var(--fam-space-3); min-width: 0; }
+.ar-of-handpre { align-self: stretch; height: 22rem; max-height: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ar-of-handpre > code { font: inherit; }
+.ar-of-follow { display: flex; flex-direction: column; align-items: stretch; gap: var(--fam-space-2); min-height: 8rem; min-width: 0; }
+.ar-of-follow > p { margin: 0; }
+.ar-of-follow > .ar-of-read-result { align-self: flex-start; }
+.ar-of-pullfacts > .ar-of-failfact:first-child { flex: 1 1 100%; }
 
 .ar-of-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); }
 .ar-of-tree .ar-of-tree { margin-top: var(--fam-space-2); padding-inline-start: var(--fam-space-5); border-inline-start: var(--fam-border-width-hairline) solid var(--fam-border-default); }
@@ -811,6 +823,7 @@ select.ar-input { min-width: 132px; cursor: pointer; }
 @media (max-width: 1160px) {
   .ar-wf-grid { grid-template-columns: minmax(0, 1fr); }
   .ar-of-grid, .ar-of-cols { grid-template-columns: minmax(0, 1fr); }
+  .ar-of-handcols { gap: var(--fam-space-3); }
   .ar-of-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ar-wf-runs ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
   .ar-wf-split, .ar-wf-pub-grid { grid-template-columns: minmax(0, 1fr); }

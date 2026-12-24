@@ -129,7 +129,7 @@ describe('the egress for single items', () => {
     const R = 'https://api.github.com/repos/bibokh/familista-backend';
     expect(refusalOf(`${R}/issues/84`)).toBeNull();
     expect(refusalOf(`${R}/pulls/221`)).toBeNull();
-    for (const p of ['/issues/84/comments', '/issues/0', '/pulls/abc', '/issues/84?per_page=1', '/pulls/221/reviews', '/issues/12345678']) {
+    for (const p of ['/issues/84/comments', '/issues/0', '/pulls/abc', '/issues/84?per_page=1', '/pulls/221/comments', '/pulls/221/merge', '/issues/12345678']) {
       expect([p, refusalOf(`${R}${p}`)]).toEqual([p, expect.any(String)]);
     }
     expect(refusalOf('https://api.github.com/repos/someone/else/issues/84')).not.toBeNull();
