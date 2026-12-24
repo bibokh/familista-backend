@@ -1,6 +1,6 @@
 // The office's tools: what its agents read of the platform, and nothing else
 // ─────────────────────────────────────────────────────────────────────────────
-// Eleven read-only tools from the one tool registry (intelligence/agents.ts), each
+// Thirteen read-only tools from the one tool registry (intelligence/agents.ts), each
 // held by the office agent whose work needs it (organisation.ts) and called only
 // through the runner, after the emergency stop and authorizeTool allow it. Each
 // reader reads something the platform already keeps, through the code that
@@ -17,6 +17,8 @@
 //   readWorkItem          one issue or pull request the Owner names (Office M4)          }
 //   readCodebaseMap       the Lab's own checkout: files, code owners, tests, gates (codebase.ts, no network)
 //   readDispatchResult    the check run the Owner started by hand for a prepared request (Office M4b-1, delivery.ts)
+//   readApprovedBrief     one office objective's brief with the Owner's decision on it (Office M5-1, handoff-store.ts)
+//   readImplementation    the pull request that carries one hand-off of such a brief (Office M5-1, delivery.ts)
 //
 // The development tools take an input (ReadInput): the number the Owner named, a
 // commit, the paths and CI steps an earlier reading produced, or the prepared
@@ -38,16 +40,19 @@ import { runAsSystem } from '../../security/db-context';
 import { inContextTransaction } from '../../security/rls-client';
 import { SYSTEM_MODULES } from '../system-modules';
 import {
-  CiReading, DeploymentReading, DispatchReading, GitHubWorkReading, readCiResults, readDeployment, readDispatchResult, readGitHubWork,
-  readWorkItem, SourceGap, WorkItemReading,
+  CiReading, DeploymentReading, DispatchReading, GitHubWorkReading, ImplementationReading, readCiResults, readDeployment, readDispatchResult,
+  readGitHubWork, readImplementation, readWorkItem, SourceGap, WorkItemReading,
 } from './delivery';
 import { CodebaseMapReading, readCodebaseMap } from './codebase';
+import { checkedHandoffRef, type ApprovedBriefReading, type HandoffRef } from './handoff';
+import { approvedBrief } from './handoff-store';
 import { checkedRequest, type ReproduceRequest } from './reproduce';
 import type { EgressGap } from './egress';
 
 export const OFFICE_READ_TOOLS = [
   'readModuleCatalogue', 'readCommercialPlans', 'readSecurityPosture', 'readAgentRuntime', 'readLoopRuns',
   'readGitHubWork', 'readCiResults', 'readDeployment', 'readWorkItem', 'readCodebaseMap', 'readDispatchResult',
+  'readApprovedBrief', 'readImplementation',
 ] as const;
 export type OfficeReadTool = typeof OFFICE_READ_TOOLS[number];
 export const isOfficeReadTool = (key: string): key is OfficeReadTool => (OFFICE_READ_TOOLS as readonly string[]).includes(key);
@@ -99,10 +104,12 @@ export interface ReadingValues {
   readWorkItem: WorkItemReading;
   readCodebaseMap: CodebaseMapReading;
   readDispatchResult: DispatchReading;
+  readApprovedBrief: ApprovedBriefReading;
+  readImplementation: ImplementationReading;
 }
 
-/** What a development tool is asked: the subject the Owner named, a commit, what earlier readings produced, or a prepared run. */
-export interface ReadInput { subject?: number; commit?: string; paths?: string[]; steps?: string[]; dispatch?: ReproduceRequest }
+/** What a development tool is asked: the subject the Owner named, a commit, what earlier readings produced, a prepared run, an approved objective, or a hand-off. */
+export interface ReadInput { subject?: number; commit?: string; paths?: string[]; steps?: string[]; dispatch?: ReproduceRequest; source?: string; handoff?: HandoffRef }
 
 /** Why a reading is missing: fixed codes, never an error's text. The delivery tools add the egress codes. */
 export type ReadingGap = 'NOT_GENERATED' | 'UNREADABLE' | EgressGap;
@@ -132,6 +139,8 @@ export const TOOL_SOURCE: Record<OfficeReadTool, string> = Object.freeze({
   readWorkItem: 'github:bibokh/familista-backend(one issue or pull request)',
   readCodebaseMap: 'lab-checkout(files, CODEOWNERS, tests, package.json, ci.yml)',
   readDispatchResult: 'github:office-reproduce.yml(main, started by hand)',
+  readApprovedBrief: 'database:LoopRun+PlatformApprovalRequest(one office objective)',
+  readImplementation: 'github:bibokh/familista-backend(one hand-off\'s pull request, files, reviews, main\'s rules)',
 });
 
 const BAD_ENDS = new Set(['STOPPED', 'REFUSED', 'FAILED', 'BUDGET_EXHAUSTED']);
@@ -163,6 +172,15 @@ export function checkedInput(input: ReadInput | null | undefined): ReadInput | n
     const request = checkedRequest(input.dispatch);
     if (!request) throw new Error('The prepared run is not one the workflow would take');
     out.dispatch = request;
+  }
+  if (input.source !== undefined) {
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.source)) throw new Error('The source is not an objective id');
+    out.source = input.source;
+  }
+  if (input.handoff !== undefined) {
+    const ref = checkedHandoffRef(input.handoff);
+    if (!ref) throw new Error('The hand-off is not one the office wrote');
+    out.handoff = ref;
   }
   return Object.keys(out).length ? out : null;
 }
@@ -259,6 +277,15 @@ export async function readTool(db: PrismaClient, key: string, rawInput: ReadInpu
       case 'readDispatchResult': {
         if (!input?.dispatch) return readingOf(key, null, 'MALFORMED', input);
         return readingOf(key, await readDispatchResult(input.dispatch), null, input);
+      }
+      case 'readApprovedBrief': {
+        const source = input?.source;
+        if (!source) return readingOf(key, null, 'MALFORMED', input);
+        return readingOf(key, await runAsSystem('office-tool-approved-brief', () => approvedBrief(db, source)), null, input);
+      }
+      case 'readImplementation': {
+        if (!input?.handoff) return readingOf(key, null, 'MALFORMED', input);
+        return readingOf(key, await readImplementation(input.handoff), null, input);
       }
       default: throw new Error(`No reader for "${String(key)}"`);
     }

@@ -33,6 +33,14 @@
  *     from another branch is not taken for it; a line GitHub will not show leaves GitHub's conclusion, marked as such;
  *     once the Owner has decided, the record takes no further reading. The answers for these runs are constructed in
  *     GitHub's shapes: the workflow could not have run before it was merged (tests/helpers/office-github.cjs);
+ *   · the hand-off (Office M5-1): the brief the Owner approved is written out once for a separate Claude Code session,
+ *     drawn exactly as recorded and copied exactly; the office sends it nowhere. Asked for its pull request, the server
+ *     reads GitHub with anonymous GETs only, two agents record what they read and a third what it amounts to; a typed
+ *     reason stays while a reading is drawn; a hostile title is drawn as text; a pull request that leaves its brief, and
+ *     what GitHub does not enforce, are named; closing goes through the dialog, merges nothing and ends the readings;
+ *     at 1440 and 390 in English and at 1440 in German and Arabic. The pull requests are constructed in GitHub's shapes:
+ *     no session has worked a hand-off yet (tests/helpers/office-github.cjs);
+ *   · the open governance and security risks are listed under what the office can do;
  *   · a coach and a club administrator can neither read nor write the office (negative control);
  *   · outside the Lab the office shows its organisation and says that work runs in the Lab only; a new objective is
  *     refused with 409 and nothing is written (negative control).
@@ -773,6 +781,195 @@ module.exports = async function p40(H) {
           await shot(page, 'run-closed-1440-en');
         } finally { await ctx.close(); }
       }
+
+      // ── milestone 5-1: the approved brief handed off, its pull request read, the follow-up closed ──────────────────
+      const HOFF = '/system/agents/office/objectives/';
+      const eventsIn = (id) => db.loopRunEvent.count({ where: { runId: id } });
+      const HOSTILE_TITLE = 'Done <img src=x onerror=alert(1)> as briefed';
+      let hand = null, handId = null;
+      const handOf = (pg) => pg.evaluate(() => {
+        const root = document.querySelector('#ar-of-hand'), text = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : '');
+        const panels = Array.from(root.querySelectorAll(':scope > .ar-panel')), pre = root.querySelector('.ar-of-handpre');
+        return {
+          panels: panels.map((p) => text(p.querySelector('.ar-panel-title'))), text: pre ? pre.querySelector('code').textContent : null, all: text(root),
+          chip: text(root.querySelector('.ar-of-run-o .ar-chip')), link: (root.querySelector('a.ar-of-runlink') || {}).href, rel: (root.querySelector('a.ar-of-runlink') || { rel: '' }).rel,
+          imgs: root.querySelectorAll('img').length, reads: root.querySelectorAll('[data-of-follow]').length, runs: root.querySelectorAll('[data-of-run]').length, offers: root.querySelectorAll('[data-of-handoff]').length,
+          ltr: pre ? getComputedStyle(pre).direction === 'ltr' : null, preScrolls: pre ? pre.scrollWidth <= pre.clientWidth + 1 : null, focus: document.activeElement ? document.activeElement.getAttribute('data-of-follow') || document.activeElement.hasAttribute('data-of-copy') : null,
+          said: document.querySelector('#ar-of-live').textContent, decide: Array.from(document.querySelectorAll('#ar-of-decision [data-of-decide]')).map((b) => b.textContent.trim()),
+          // Cut off or scrolled sideways: the text block itself and a table head kept for screen readers only (1px) aside.
+          wide: Array.from(document.querySelectorAll('#ar-of-hand *, #ar-of-decision *')).filter((e) => !e.closest('pre') && e.getClientRects().length && e.clientWidth > 1 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.tagName + '.' + e.className + ' ' + e.scrollWidth + '>' + e.clientWidth),
+        };
+      });
+      const openHand = async (page, id) => {
+        await page.click('[data-of-run="' + id + '"]');
+        await page.waitForSelector('#ar-of-hand .ar-panel', { timeout: 30000 });
+        await settle(page);
+      };
+      /** One reading asked in the screen: what it answered, and whether anything above its panel moved. */
+      const readPull = async (page) => {
+        await page.evaluate(() => document.querySelector('.ar-of-follow').closest('.ar-panel').scrollIntoView({ block: 'start' }));
+        await page.waitForTimeout(150);
+        const box = () => page.evaluate(() => { const p = document.querySelector('.ar-of-follow').closest('.ar-panel').getBoundingClientRect(), h = document.querySelector('.ar-of-handpre').getBoundingClientRect(); return [p.x, p.y, p.width, h.x, h.y, h.width, h.height].map(Math.round); });
+        const b0 = await box();
+        const done = page.waitForResponse((q) => q.request().method() === 'POST' && /\/followups$/.test(q.url()), { timeout: 30000 });
+        await page.evaluate(() => document.querySelector('[data-of-follow]').click());
+        const res = await done;
+        await page.waitForFunction(() => { const b = document.querySelector('[data-of-follow]'); return b && !b.disabled; }, null, { timeout: 15000 });
+        const b1 = await box();
+        return { status: res.status(), still: JSON.stringify(b0) === JSON.stringify(b1), b0, b1, ...(await handOf(page)) };
+      };
+      {
+        const { ctx, page, log } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+        const elsewhere = []; let dialogs = 0;
+        page.on('request', (q) => { if (/^https?:/.test(q.url()) && !q.url().startsWith(BASE)) elsewhere.push(q.url().slice(0, 100)); });
+        page.on('dialog', (d) => { dialogs += 1; d.dismiss().catch(() => undefined); });
+        try {
+          await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+          await openHand(page, wiId);
+          const src = await handOf(page);
+          check('P40 an approved brief offers one hand-off, and says that the office sends it nowhere', src.offers === 1 && src.panels.join() === 'Hand-off' && /sends it nowhere/.test(src.all), { panels: src.panels, offers: src.offers, text: src.all.slice(0, 200) });
+          await shot(page, 'handoff-source-1440-en');
+
+          answerAs({ main: 'passing' });
+          const made = page.waitForResponse((q) => q.request().method() === 'POST' && /\/handoff$/.test(q.url()), { timeout: 60000 });
+          await page.click('[data-of-handoff]');
+          const res = await made, body = (await res.json()).data || {};
+          handId = body.runId;
+          await page.waitForSelector('.ar-of-handpre', { timeout: 30000 });
+          await settle(page);
+          const row = await db.loopRun.findUnique({ where: { id: handId } });
+          const out = JSON.parse((await db.loopRunEvent.findFirst({ where: { runId: handId, type: 'step.completed', stepId: 'engineering' } })).detail).output;
+          hand = out.handoff;
+          check('P40 the hand-off is its own office record, waiting for the Owner, made from the approved brief', res.status() === 201 && row.state === 'WAITING_APPROVAL' && row.runKey === 'handoff-' + wiId + '-1' && hand.source.runId === wiId && hand.withheld === null, { status: res.status(), state: row && row.state, key: row && row.runKey, withheld: hand && hand.withheld });
+          const askedNow = github.requests.map((q) => q.method + ' ' + new URL(q.url).pathname.replace('/repos/bibokh/familista-backend', ''));
+          check('P40 before writing it the server read the issue again, and nothing else', JSON.stringify(askedNow) === JSON.stringify(['GET /issues/84']), askedNow);
+          const v = await handOf(page);
+          check('P40 the hand-off text is drawn exactly as recorded, the focus on its copy button, and announced', v.text === hand.text && v.focus === true && v.said === 'The hand-off is ready to copy.', { same: v.text === hand.text, focus: v.focus, said: v.said });
+          await page.click('#ar-of-hand [data-of-copy]');
+          await page.waitForSelector('#ar-of-hand .ar-of-copy.is-done', { timeout: 5000 });
+          const copied = await page.evaluate(() => navigator.clipboard.readText());
+          check('P40 the copy button copies the whole hand-off, to its last line', copied === hand.text && copied.trim().endsWith(rec.markerLine(hand)), { length: copied.length, recorded: hand.text.length, end: copied.slice(-120) });
+          check('P40 the text names its branch, a draft pull request, and what the session must not do', hand.text.includes(hand.branch) && /draft/i.test(hand.text) && /merge/i.test(hand.text) && /^claude\/office-[0-9a-f]{12}$/.test(hand.branch), { branch: hand.branch });
+          check('P40 before any reading the follow-up says so and invents nothing', /Its pull request has not been read/.test(v.all) && v.link === undefined && v.reads === 1 && v.decide.join() === 'Close as done,Give it up', { link: v.link, reads: v.reads, decide: v.decide });
+          await settle(page);
+          await shot(page, 'handoff-1440-en');
+
+          // Nothing is opened yet. A reason the Owner is typing stays while a reading is drawn.
+          await page.fill('#ar-of-reason', 'Half a reason');
+          const n0 = await eventsIn(handId);
+          const none = await readPull(page);
+          check('P40 with no pull request the reading says so, moves nothing above it, keeps the focus and is announced', none.status === 200 && none.chip === 'No pull request yet' && none.link === undefined && none.still && none.focus === handId && none.said === 'No pull request yet', { chip: none.chip, still: none.still, b0: none.b0, b1: none.b1, focus: none.focus, said: none.said });
+          check('P40 a reason being typed stays while a reading is drawn', (await page.inputValue('#ar-of-reason')) === 'Half a reason', {});
+
+          // A session opened it, its required checks failed, it left the brief and it was opened with the Owner's account.
+          const A = 'a'.repeat(40);
+          answerAs({ main: 'passing', handed: [rec.handedPull(hand, { number: 301, head: A, title: HOSTILE_TITLE, files: [...hand.files.slice(0, 1), '.github/workflows/ci.yml'] })], ci: { [A]: 'failing' } });
+          const bad = await readPull(page);
+          check('P40 a failing head is drawn: the pull request linked on GitHub, its commit, the failed check and what to do', bad.chip === 'Checks failed' && bad.link === 'https://github.com/bibokh/familista-backend/pull/301' && /noopener/.test(bad.rel) && /aaaaaaaaaaaa/.test(bad.all) && /validate/.test(bad.all) && /after its next commit/.test(bad.all), { chip: bad.chip, link: bad.link, text: bad.all.slice(-900) });
+          check('P40 what leaves the brief is named: the file outside it, and the protected area', /Changed files outside the brief/.test(bad.all) && /\.github\/workflows\/ci\.yml/.test(bad.all) && /protected area/.test(bad.all), { text: bad.all.slice(-700) });
+          check('P40 what GitHub does not enforce is named beside it', /does not require a review before a merge/.test(bad.all) && /opened with your GitHub account/.test(bad.all), { text: bad.all.slice(-500) });
+          check('P40 a hostile pull request title is drawn as text: no element, no dialog', bad.all.includes(HOSTILE_TITLE) && bad.imgs === 0 && dialogs === 0, { imgs: bad.imgs, dialogs });
+          const wrong = github.requests.filter((q) => q.method !== 'GET' || q.hasBody || Object.keys(q.headers).some((h) => /authorization|cookie/i.test(h)) || egress.refusalOf(q.url) !== null && egress.refusalOf(q.url, { redirectFromLog: true }) !== null);
+          check('P40 every reading was an anonymous GET to an allowed route; the page itself called no other host', wrong.length === 0 && github.requests.length > 0 && elsewhere.length === 0, { asked: github.requests.length, wrong: wrong.length, elsewhere });
+          await page.evaluate(() => document.querySelector('.ar-of-follow').closest('.ar-panel').scrollIntoView({ block: 'start' }));
+          await shot(page, 'followup-failed-1440-en');
+
+          answerAs({ main: 'passing', handed: [rec.handedPull(hand, { number: 301, title: HOSTILE_TITLE })] });
+          const ready = await readPull(page);
+          check('P40 passing checks make it ready for the Owner\'s review, never more; the earlier readings stay listed', ready.chip === 'Ready for your review' && /4 of 4 required checks passed/.test(ready.all) && /your decision there/.test(ready.all) && /Earlier readings/.test(ready.all) && ready.still, { chip: ready.chip, still: ready.still, text: ready.all.slice(-700) });
+          const added = await db.loopRunEvent.findMany({ where: { runId: handId, seq: { gt: n0 } }, orderBy: { seq: 'asc' } });
+          check('P40 each reading joins the record: read by two agents, judged by a third, asked for by the Owner',
+            added.map((e) => e.type + ' ' + e.code).join() === 'tool.read readImplementation,follow-up.judged NOT_OPENED,tool.read readImplementation,tool.read readCiResults,follow-up.judged CHECKS_FAILED,tool.read readImplementation,tool.read readCiResults,follow-up.judged READY_FOR_REVIEW'
+              && added.filter((e) => e.type === 'follow-up.judged').every((e) => e.agentId === 'platform.office-quality') && added.every((e) => JSON.parse(e.detail).askedBy === 'PLATFORM_OWNER'), added.map((e) => e.type + ' ' + e.code + ' ' + e.agentId));
+          const listed = await page.evaluate((id) => (document.querySelector('#ar-of-col [data-of-run="' + id + '"]') || { textContent: '' }).textContent, handId);
+          check('P40 the list of objectives shows the hand-off with its last outcome', /Ready for your review/.test(listed) && /Open/.test(listed), { listed });
+          const ax = await runAxe(page, '#ar-office');
+          check('P40 hand-off 1440-en: axe (WCAG 2.2 AA) finds nothing in the office', ax.length === 0, ax);
+          const c = await csp(page);
+          check('P40 hand-off 1440-en: no CSP violation, no page error', c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
+          await page.evaluate(() => document.querySelector('.ar-of-follow').closest('.ar-panel').scrollIntoView({ block: 'start' }));
+          await shot(page, 'followup-1440-en');
+        } finally { await ctx.close(); }
+      }
+      for (const [name, viewport, locale, mobile] of [
+        ['390-en', { width: 390, height: 844 }, 'en-GB', true],
+        ['1440-de', { width: 1440, height: 900 }, 'de-DE', false],
+        ['1440-ar', { width: 1440, height: 900 }, 'ar', false],
+      ]) {
+        const { ctx, page, log } = await openOffice(viewport, locale, mobile);
+        try {
+          await openHand(page, handId);
+          const o = await office$(page);
+          const v = await handOf(page);
+          check(`P40 hand-off ${name}: the text and its pull request are drawn, nothing overflows sideways or is cut off`, v.panels.length === 2 && v.text === hand.text && /301/.test(v.all) && v.preScrolls && o.sideways <= 0 && v.wide.length === 0 && o.mains === 1, { panels: v.panels, sideways: o.sideways, wide: v.wide, pre: v.preScrolls, vp: o.vp });
+          if (mobile) {
+            const small = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-of-hand a, #ar-of-hand button')).filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).filter((q) => q.width < 44 || q.height < 44).length);
+            check(`P40 hand-off ${name}: every control and link is at least 44 × 44 on touch`, o.small === 0 && small === 0, { small: o.small, others: small });
+          }
+          if (locale === 'ar') check(`P40 hand-off ${name}: right to left, the English hand-off text left to right`, o.dir === 'rtl' && v.ltr, { dir: o.dir, ltr: v.ltr });
+          if (locale !== 'en-GB') {
+            const shown = v.all.replace(hand.text.replace(/\s+/g, ' ').trim(), '');
+            check(`P40 hand-off ${name}: translated, its text and values as recorded`, !/Copy the hand-off|Ready for your review|Its pull request|Starts from|required checks|Read the pull request|does not require/.test(shown) && !v.decide.includes('Close as done'), { shown: shown.slice(0, 400), decide: v.decide });
+          }
+          const ax = await runAxe(page, '#ar-office');
+          check(`P40 hand-off ${name}: axe (WCAG 2.2 AA) finds nothing in the office`, ax.length === 0, ax);
+          const c = await csp(page);
+          check(`P40 hand-off ${name}: no CSP violation, no page error`, c.length === 0 && log.errors.filter((e) => /pageerror/.test(e)).length === 0, { csp: c, errors: log.errors.slice(0, 3) });
+          await page.evaluate(() => document.querySelector('#ar-of-hand').scrollIntoView({ block: 'start' }));
+          await shot(page, 'handoff-' + name);
+          await page.evaluate(() => document.querySelector('.ar-of-follow').closest('.ar-panel').scrollIntoView({ block: 'start' }));
+          await shot(page, 'followup-' + name);
+        } finally { await ctx.close(); }
+      }
+      // Club users may neither hand off nor follow; a second hand-off of the same brief is refused while one is open.
+      {
+        answerAs({ main: 'passing', handed: [rec.handedPull(hand, { number: 301 })] });
+        const n0 = await eventsIn(handId), r0 = await runs();
+        const club = [];
+        for (const who of ['coach', 'clubAdmin']) for (const url of [HOFF + wiId + '/handoff', HOFF + handId + '/followups']) club.push((await call(who, 'POST', url, {})).status);
+        const again = (await call('owner', 'POST', HOFF + wiId + '/handoff', {})).status;
+        const extra = (await call('owner', 'POST', HOFF + handId + '/followups', { pull: 1 })).status;
+        check('P40 a coach and a club administrator can neither hand off nor follow (403), a second open hand-off is 409, an extra field 400; GitHub is not asked, nothing is recorded',
+          club.join() === '403,403,403,403' && again === 409 && extra === 400 && github.requests.length === 0 && (await eventsIn(handId)) === n0 && (await runs()) === r0, { club, again, extra, asked: github.requests.length });
+      }
+      // Merged by the Owner on GitHub: read once more, then closed through the dialog. The open risks stay in view.
+      {
+        const { ctx, page, log } = await openOffice({ width: 1440, height: 900 }, 'en-GB', false);
+        try {
+          await openHand(page, handId);
+          answerAs({ main: 'passing', handed: [rec.handedPull(hand, { number: 301, state: 'closed', merged: true, draft: false })] });
+          const m = await readPull(page);
+          check('P40 a merge without a recorded review is drawn as merged, and as merged without one', m.chip === 'Merged' && /merged with no approval of yours/.test(m.all), { chip: m.chip, text: m.all.slice(-600) });
+          await page.click('#ar-of-decision [data-of-decide="APPROVED"]');
+          await page.waitForSelector('.fam-dlg', { timeout: 10000 });
+          await page.waitForTimeout(250);
+          const dlg = await page.evaluate(() => ({ title: document.querySelector('.fam-dlg-title').textContent, all: document.querySelector('.fam-dlg').textContent, ok: document.querySelector('.fam-dlg-ok').textContent.trim() }));
+          check('P40 closing a follow-up asks in its own words, and says that nothing is merged or deployed', dlg.title === 'Close this follow-up as done?' && /Nothing is merged or deployed/.test(dlg.all) && dlg.ok === 'Close as done', dlg);
+          const decided = page.waitForResponse((r) => r.request().method() === 'POST' && /\/system\/agents\/office\/decisions\//.test(r.url()), { timeout: 30000 });
+          github.requests.length = 0;
+          await page.click('.fam-dlg .fam-dlg-ok');
+          const res = await decided;
+          await page.waitForFunction(() => !document.querySelector('#ar-of-decision [data-of-decide]'), null, { timeout: 30000 });
+          await settle(page);
+          const row = await db.loopRun.findUnique({ where: { id: handId } }), n1 = await eventsIn(handId);
+          const late = (await call('owner', 'POST', HOFF + handId + '/followups', {})).status;
+          const v = await handOf(page);
+          check('P40 closing it records the decision and asks GitHub for nothing; the record then takes no further reading (409)', res.status() === 200 && row.state === 'SUCCEEDED' && late === 409 && github.requests.length === 0 && (await eventsIn(handId)) === n1 && v.reads === 0 && /takes no further reading/.test(v.all), { status: res.status(), state: row.state, late, asked: github.requests.length, reads: v.reads });
+          await shot(page, 'handoff-closed-1440-en');
+          await openHand(page, wiId);
+          const src = await handOf(page);
+          check('P40 the brief then lists its hand-off, closed as done, and offers no second one', src.offers === 0 && src.runs === 1 && /Closed as done/.test(src.all) && /Merged/.test(src.all), { offers: src.offers, runs: src.runs, text: src.all.slice(0, 300) });
+          await page.click('[data-of-section="capabilities"]');
+          await page.waitForSelector('#ar-office .ar-of-table', { timeout: 10000 });
+          const risks = await page.evaluate(() => { const p = Array.from(document.querySelectorAll('#ar-office .ar-panel')).find((x) => (x.querySelector('.ar-panel-title') || {}).textContent === 'Open risks'); return p ? Array.from(p.querySelectorAll('tbody tr')).map((r) => r.textContent.replace(/\s+/g, ' ')) : []; });
+          check('P40 the open governance and security risks are listed, the unverified coach access among them', risks.length === 7 && risks.some((r) => /Coach access/.test(r)) && risks.some((r) => /no review on main/.test(r)) && risks.some((r) => /bulk wipe/.test(r)) && risks.some((r) => /no anchor outside/.test(r)), risks);
+          const ax = await runAxe(page, '#ar-office');
+          check('P40 capabilities with the open risks 1440-en: axe (WCAG 2.2 AA) finds nothing in the office', ax.length === 0, ax);
+          await page.evaluate(() => { const p = Array.from(document.querySelectorAll('#ar-office .ar-panel')).find((x) => (x.querySelector('.ar-panel-title') || {}).textContent === 'Open risks'); p.scrollIntoView({ block: 'start' }); });
+          await shot(page, 'risks-1440-en');
+          check('P40 closing a follow-up: no page error', log.errors.filter((e) => /pageerror/.test(e)).length === 0, log.errors.slice(0, 3));
+        } finally { await ctx.close(); }
+      }
     }
 
     // ── club users: no office, read or write (negative control) ──────────────────────────────────────────────────────
@@ -795,6 +992,9 @@ module.exports = async function p40(H) {
       const waiting = await db.loopRun.findFirst({ where: { loopId: 'platform.office-objective', state: 'WAITING_APPROVAL' } });
       github.requests.length = 0;
       const result = await call('owner', 'POST', '/system/agents/office/objectives/' + (waiting ? waiting.id : runId) + '/results', { requestId: 'ofc-0123456789ab' });
+      const approved = await db.loopRun.findFirst({ where: { loopId: 'platform.office-objective', state: 'SUCCEEDED' } });
+      const off = [(await call('owner', 'POST', '/system/agents/office/objectives/' + approved.id + '/handoff', {})).status, (await call('owner', 'POST', '/system/agents/office/objectives/' + (waiting ? waiting.id : runId) + '/followups', {})).status];
+      check('P40 outside the Lab nothing is handed off and no pull request is read: 409 for both, GitHub is not asked, nothing is written', off.join() === '409,409' && github.requests.length === 0 && (await runs()) === n0, { off, asked: github.requests.length });
       check('P40 outside the Lab a check run\'s result is not read: 409, and GitHub is not asked', result.status === 409 && github.requests.length === 0, { status: result.status, asked: github.requests.length });
       check('P40 outside the Lab the office shows no work and refuses an objective with 409; nothing is written',
         view.status === 200 && view.body.data.lab === false && view.body.data.work === null && post.status === 409 && (await runs()) === n0,

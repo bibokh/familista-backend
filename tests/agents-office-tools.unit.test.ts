@@ -69,8 +69,8 @@ const ALL_CLEAN = {
 const failed = (out: Required<StepOutputs>) => out.review.checks.filter((c) => !c.ok).map((c) => `${c.code}:${c.severity}`).sort();
 
 describe('the office\'s read-only tools', () => {
-  it('are eleven READ tools in the one registry: lowest autonomy, INTERNAL data, nothing that writes', () => {
-    expect(OFFICE_READ_TOOLS).toHaveLength(11);
+  it('are thirteen READ tools in the one registry: lowest autonomy, INTERNAL data, nothing that writes', () => {
+    expect(OFFICE_READ_TOOLS).toHaveLength(13);
     for (const key of OFFICE_READ_TOOLS) {
       expect(tool(key)).toMatchObject({ key, effect: 'READ', minAutonomy: AutonomyLevel.OBSERVE, classification: 'INTERNAL' });
     }
@@ -80,7 +80,7 @@ describe('the office\'s read-only tools', () => {
     const held = Object.fromEntries(officeAgentRegistry().list().map((a) => [a.id, a.tools]));
     expect(held).toEqual({
       'platform.office-executive': ['createReport'],
-      'platform.office-project': ['createReport', 'readLoopRuns', 'readGitHubWork', 'readWorkItem'],
+      'platform.office-project': ['createReport', 'readLoopRuns', 'readGitHubWork', 'readWorkItem', 'readApprovedBrief', 'readImplementation'],
       'platform.office-engineering': ['createReport', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment', 'readCodebaseMap'],
       'platform.office-quality': ['createReport', 'readDispatchResult'],
       'platform.office-business': ['createReport', 'readCommercialPlans'],
@@ -88,8 +88,8 @@ describe('the office\'s read-only tools', () => {
     for (const m of OFFICE_AGENT_MANIFESTS) for (const t of m.tools) expect(['READ', 'DRAFT']).toContain(tool(t)?.effect);
     // Every tool an agent holds is one it reads with for some kind of objective: nothing granted and never used.
     // One is read on the Owner's request instead of in a step: a check run's result, by Quality Assurance alone.
-    const used = new Set([...OBJECTIVE_KINDS.flatMap((k) => Object.values(OFFICE_READS[k]).flat()), 'readDispatchResult' as const]);
-    expect(OBJECTIVE_KINDS.some((k) => Object.values(OFFICE_READS[k]).flat().includes('readDispatchResult' as never))).toBe(false);
+    const used = new Set([...OBJECTIVE_KINDS.flatMap((k) => Object.values(OFFICE_READS[k]).flat()), 'readDispatchResult' as const, 'readImplementation' as const]);
+    for (const asked of ['readDispatchResult', 'readImplementation']) expect(OBJECTIVE_KINDS.some((k) => Object.values(OFFICE_READS[k]).flat().includes(asked as never))).toBe(false);
     for (const m of OFFICE_AGENT_MANIFESTS) for (const t of m.tools.slice(1)) expect(used.has(t as never)).toBe(true);
   });
 

@@ -17,12 +17,15 @@ import { currentEnvironment, isLab } from '../environment';
 import { verifyChainFrom } from '../agents/trace-chain';
 import { runtimeAgentRegistry } from '../agents/catalog';
 import { readStopNow, verdictFor } from '../intelligence/emergency-stop';
-import { LOOP_RUN_GENESIS, loadLoopRun } from '../loop-runs/run-store';
+import { LOOP_RUN_GENESIS, loadLoopRun, type StoredLoopRun } from '../loop-runs/run-store';
 import { runAsSystem } from '../../security/db-context';
 import { inContextTransaction } from '../../security/rls-client';
 import { NotFoundError } from '../../utils/errors';
 import { SYSTEM_MODULES } from '../system-modules';
-import { OFFICE_CAPABILITIES, OFFICE_CONTRACT, OFFICE_DEPARTMENTS, officeAgentRegistry } from './organisation';
+import { OFFICE_CAPABILITIES, OFFICE_CONTRACT, OFFICE_DEPARTMENTS, OFFICE_OPEN_RISKS, officeAgentRegistry } from './organisation';
+import { isDevelopment } from './development';
+import { FOLLOW_UPS_PER_HANDOFF, handoffRefusal } from './handoff';
+import { approvedBrief, detailOf, engineeringIn, FOLLOW_UP_EVENT, handoffsOf, objectiveIn } from './handoff-store';
 import { OBJECTIVE_KINDS, OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
 import { assertOfficeLab } from './runner';
 
@@ -83,6 +86,8 @@ async function stopView() {
 interface Summary {
   runId: string; key: string; state: string; createdAt: string; endedAt: string | null;
   kind: string; title: string | null; priority: string | null; deadline: string | null; verdict: string | null; recommendation: string | null;
+  /** For a hand-off: what its pull request amounted to at the last reading. */
+  outcome: string | null;
   steps: number; ending: string | null; approval: { id: string; status: string; expiresAt: string; expired: boolean } | null;
 }
 
@@ -121,6 +126,7 @@ async function work(db: PrismaClient) {
         title: typeof o.title === 'string' ? o.title : null, priority: typeof o.priority === 'string' ? o.priority : null,
         deadline: typeof o.deadline === 'string' ? o.deadline : null,
         verdict: asked?.verdict ?? null, recommendation: asked?.recommendation ?? null,
+        outcome: mine.filter((e) => e.type === FOLLOW_UP_EVENT).pop()?.code ?? null,
         steps: mine.filter((e) => e.type === 'step.completed').length, ending: r.endingCode,
         approval: a ? { id: a.id, status: a.status, expiresAt: a.expiresAt.toISOString(), expired: a.status === 'PENDING' && a.expiresAt <= now } : null,
       };
@@ -151,11 +157,32 @@ export async function officeOverview(db: PrismaClient) {
     preCompany: true,
     agentsDigest: officeAgentRegistry().digest(), loopDigest: loop.digest,
     capabilities: OFFICE_CAPABILITIES.map((c) => ({ ...c })),
+    risks: OFFICE_OPEN_RISKS.map((r) => ({ ...r })),
     departments: organisation(),
     agents: profiles(),
     loop: loopView(),
     stop: await stopView(),
     work: lab ? await work(db) : null,
+  };
+}
+
+/**
+ * What an objective has to do with a hand-off. For one that wrote a brief: whether the brief may be handed off now, or
+ * why not, and the hand-offs already made. For a hand-off: the text for the session and every follow-up recorded.
+ */
+async function handoffView(db: PrismaClient, run: StoredLoopRun) {
+  const objective = objectiveIn(run.events);
+  if (!objective) return null;
+  if (isDevelopment(objective)) {
+    const source = await approvedBrief(db, run.runId);
+    const runs = await handoffsOf(db, run.runId);
+    return { role: 'SOURCE' as const, refused: source ? handoffRefusal(source, runs) : 'NOT_A_BRIEF' as const, runs };
+  }
+  const handoff = engineeringIn(run.events)?.output.handoff ?? null;
+  if (objective.kind !== 'IMPLEMENTATION') return null;
+  return {
+    role: 'HANDOFF' as const, handoff, limit: FOLLOW_UPS_PER_HANDOFF, reads: run.events.filter((e) => e.code === 'readImplementation').length,
+    followUps: run.events.filter((e) => e.type === FOLLOW_UP_EVENT).map((e) => ({ seq: e.seq, ...(detailOf(e).followUp as Record<string, unknown>) })),
   };
 }
 
@@ -170,8 +197,9 @@ export async function officeObjective(db: PrismaClient, runId: string) {
       tx.platformApprovalRequest.findFirst({ where: { loopRunId: runId, loopId: OFFICE_LOOP_ID }, orderBy: { createdAt: 'desc' },
         select: { id: true, status: true, requesterId: true, decidedAt: true, rejectedReason: true, expiresAt: true, createdAt: true, dossier: true } }),
       tx.loopRun.findUnique({ where: { id: runId }, select: { createdAt: true, endedAt: true } }),
+      tx.$queryRaw<Array<{ now: Date }>>`SELECT now() AS now`,
     ]));
-    const [times, approval, row] = extra;
+    const [times, approval, row, [{ now }]] = extra;
     const at = new Map(times.map((t) => [t.seq, t.at.toISOString()]));
     const chain = verifyChainFrom(run.events, LOOP_RUN_GENESIS);
     const started = parse(run.events.find((e) => e.type === 'run.started')?.detail ?? null) as { objective?: unknown; facts?: unknown } | null;
@@ -201,13 +229,14 @@ export async function officeObjective(db: PrismaClient, runId: string) {
       loop: run.loop, context: run.context, usage: run.usage,
       objective: started?.objective ?? null, facts: started?.facts ?? null,
       tasks,
+      handoff: await handoffView(db, run),
       timeline: run.events.map((e) => ({ seq: e.seq, type: e.type, taskId: e.taskId, agentId: e.agentId,
         department: departmentOf(e.agentId), code: e.code, at: at.get(e.seq) ?? null, hash: e.hash })),
       chain: { ok: chain.ok, brokenAt: chain.brokenAt, events: run.events.length },
       approval: approval ? {
         id: approval.id, status: approval.status, requesterId: approval.requesterId, createdAt: approval.createdAt.toISOString(),
         expiresAt: approval.expiresAt.toISOString(), decidedAt: approval.decidedAt?.toISOString() ?? null,
-        rejectedReason: approval.rejectedReason, dossier: approval.dossier,
+        rejectedReason: approval.rejectedReason, dossier: approval.dossier, expired: approval.status === 'PENDING' && approval.expiresAt <= now,
       } : null,
     };
   });

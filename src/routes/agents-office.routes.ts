@@ -16,10 +16,18 @@
 //                                                  the Owner asks for the result of a check
 //                                                  run they started by hand on GitHub; the
 //                                                  reading is recorded (Lab only)
+//   POST /system/agents/office/objectives/:runId/handoff
+//                                                  the Owner hands off the brief they approved:
+//                                                  one recorded text for a separate Claude Code
+//                                                  session, which nothing here sends (Lab only)
+//   POST /system/agents/office/objectives/:runId/followups
+//                                                  the Owner asks what that hand-off's pull
+//                                                  request amounts to; read from GitHub and
+//                                                  recorded (Lab only)
 //   POST /system/agents/office/decisions/:id       the Owner approves or rejects the
 //                                                  consolidated report (Lab only)
 //
-// The three writes refuse with 409 outside the Lab (office/runner.ts assertOfficeLab),
+// The five writes refuse with 409 outside the Lab (office/runner.ts assertOfficeLab),
 // and the runner's agents are Lab identities that authorizeTool refuses anywhere else.
 // Nothing here calls a model, spends money or acts outside the platform.
 
@@ -30,8 +38,8 @@ import { assertPlatformOwner } from '../platform/system.service';
 import { prisma } from '../config/database';
 import { BadRequestError } from '../utils/errors';
 import { officeObjective, officeOverview } from '../platform/office/views';
-import { decideObjective, readObjectiveResult, startObjective } from '../platform/office/runner';
-import { isDevelopmentKind, OBJECTIVE_KINDS, SUBJECT_REQUIRED } from '../platform/office/loop';
+import { decideObjective, followHandoff, handOffObjective, readObjectiveResult, startObjective } from '../platform/office/runner';
+import { isDevelopmentKind, SETTABLE_KINDS, SUBJECT_REQUIRED } from '../platform/office/loop';
 
 const router = Router();
 router.use(authenticate);
@@ -56,8 +64,9 @@ export const objectiveSchema = z.object({
   /**
    * GENERAL plans new work; RELEASE_READINESS and AGENT_HEALTH review the platform as it is; WORK_ITEM and CI_TRIAGE
    * write a development brief for one issue or pull request (CI_TRIAGE without one: main). Absent: GENERAL.
+   * A hand-off is not set here: it starts from an approved brief (POST …/handoff).
    */
-  kind: z.enum(OBJECTIVE_KINDS).default('GENERAL'),
+  kind: z.enum(SETTABLE_KINDS).default('GENERAL'),
   /** The issue or pull request number a development task is about. Required for WORK_ITEM; refused for other kinds. */
   subject: z.number().int().min(1).max(9_999_999).optional(),
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'not a date'),
@@ -74,6 +83,9 @@ export const decisionSchema = z.object({
 
 /** Which prepared run; its commit, check and files come from the recorded brief, never from the caller. */
 export const resultSchema = z.object({ requestId: z.string().regex(/^ofc-[0-9a-f]{12}$/) }).strict();
+
+/** A hand-off and a follow-up take nothing from the caller but which objective: any field is refused. */
+export const emptySchema = z.object({}).strict();
 
 const RUN_ID = /^[0-9a-f-]{36}$/i;
 
@@ -111,6 +123,24 @@ router.post('/objectives/:runId/results', async (req: Request, res: Response, ne
     const parsed = resultSchema.safeParse(req.body ?? {});
     if (!parsed.success) throw new BadRequestError('Not a prepared run\'s request id');
     res.json({ success: true, data: await readObjectiveResult(prisma, runId, parsed.data.requestId) });
+  } catch (err) { next(err); }
+});
+
+router.post('/objectives/:runId/handoff', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const runId = String(req.params.runId ?? '');
+    if (!RUN_ID.test(runId)) throw new BadRequestError('Not an objective id');
+    if (!emptySchema.safeParse(req.body ?? {}).success) throw new BadRequestError('A hand-off takes no field: it is the brief as approved');
+    res.status(201).json({ success: true, data: await handOffObjective(prisma, ownerOf(req), runId) });
+  } catch (err) { next(err); }
+});
+
+router.post('/objectives/:runId/followups', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const runId = String(req.params.runId ?? '');
+    if (!RUN_ID.test(runId)) throw new BadRequestError('Not an objective id');
+    if (!emptySchema.safeParse(req.body ?? {}).success) throw new BadRequestError('A follow-up takes no field: the hand-off is the recorded one');
+    res.json({ success: true, data: await followHandoff(prisma, runId) });
   } catch (err) { next(err); }
 });
 

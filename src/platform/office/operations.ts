@@ -18,6 +18,7 @@ import type { ObjectiveKind, OfficeStepId } from './loop';
 import type { CiReading, DeploymentReading, GitHubWorkReading, WorkItemReading } from './delivery';
 import type { CodebaseMapReading } from './codebase';
 import { developmentChecks, developmentEngineering, isDevelopment, subjectFindings, type DevelopmentBrief } from './development';
+import { handoffChecks, handoffEngineering, handoffFindings, isHandoff, type ApprovedBriefReading, type Handoff } from './handoff';
 import type { LoopRunsReading, ModuleRow, OfficeReadTool, PlanRow, PostureReading, RuntimeReading, ToolReading } from './tools';
 
 export type Priority = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
@@ -34,6 +35,8 @@ export interface Objective {
   kind?: ObjectiveKind;
   /** The issue or pull request a development task is about (Office M4). */
   subject?: number;
+  /** The approved objective whose brief a hand-off gives out (Office M5-1). */
+  source?: string;
 }
 
 /** One recorded reading, as a deliverable cites it. */
@@ -57,13 +60,15 @@ export interface PlatformFacts {
   /** A development task's subject on GitHub, and the checkout mapped (milestone 4). Untrusted text inside the first. */
   workItem: WorkItemReading | null;
   codebase: CodebaseMapReading | null;
+  /** The approved brief a hand-off gives out, as recorded (milestone 5). */
+  approvedBrief: ApprovedBriefReading | null;
   /** Every reading recorded so far in this run, in order. */
   readings: Citation[];
 }
 
 /** The facts before any tool has read anything: only the date and the run. */
 export function factsOn(today: string, runId = ''): PlatformFacts {
-  return { today, runId, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, workItem: null, codebase: null, readings: [] };
+  return { today, runId, modules: [], plans: [], plansReadable: false, posture: null, runtime: null, loopRuns: null, github: null, ci: null, deployment: null, workItem: null, codebase: null, approvedBrief: null, readings: [] };
 }
 
 /** The facts with one more recorded reading: what it returned, and where it was recorded (its event's seq). */
@@ -80,12 +85,15 @@ export function withReading(f: PlatformFacts, r: ToolReading, seq: number): Plat
     case 'readDeployment': next.deployment = r.value as DeploymentReading | null; break;
     case 'readWorkItem': next.workItem = r.value as WorkItemReading | null; break;
     case 'readCodebaseMap': next.codebase = r.value as CodebaseMapReading | null; break;
+    case 'readApprovedBrief': next.approvedBrief = r.value as ApprovedBriefReading | null; break;
     default: break;
   }
   return next;
 }
 
 const kindOf = (o: Objective): ObjectiveKind => o.kind ?? 'GENERAL';
+/** Engineering work whatever its criteria say: a development task, or the hand-off of its brief. */
+const isEngineeringOnly = (o: Objective): boolean => isDevelopment(o) || isHandoff(o);
 const wasRead = (f: PlatformFacts, t: OfficeReadTool): boolean => f.readings.some((r) => r.tool === t);
 /** The evidence lines citing this run's readings of these tools, in the order they were recorded. */
 const cite = (f: PlatformFacts, ...tools: OfficeReadTool[]): Coded[] => f.readings
@@ -125,6 +133,8 @@ export interface EngineeringResult {
   limitations: Coded[];
   /** A development task's implementation brief (milestone 4). */
   brief?: DevelopmentBrief;
+  /** An approved brief, written out for a separate session (milestone 5). */
+  handoff?: Handoff | null;
 }
 export interface CommercialResult {
   audiences: string[];
@@ -149,7 +159,8 @@ export interface ReportResult {
   followUps: Array<WorkItem & { department: string; priority: Priority; due: string }>;
   conditions: Array<{ code: string; params?: Record<string, unknown> }>;
   deliverables: Array<{ step: OfficeStepId; agentId: string }>;
-  decision: { code: 'APPROVE_PLAN' };
+  /** What the Owner is asked: to approve the plan or, for a hand-off, to close its follow-up. */
+  decision: { code: 'APPROVE_PLAN' | 'CLOSE_FOLLOW_UP' };
   evidence: Coded[];
   limitations: Coded[];
 }
@@ -209,8 +220,7 @@ export const daysBetween = (from: string, to: string): number => Math.round((dat
 export function plan(o: Objective, f: PlatformFacts): PlanResult {
   const commercial: number[] = [];
   const engineering: number[] = [];
-  // A development task is engineering work, whatever its criteria say.
-  o.successCriteria.forEach((c, i) => (isCommercial(c) && !isDevelopment(o) ? commercial : engineering).push(i));
+  o.successCriteria.forEach((c, i) => (isCommercial(c) && !isEngineeringOnly(o) ? commercial : engineering).push(i));
   const daysAvailable = daysBetween(f.today, o.deadline);
   const risks: Coded[] = [];
   if (daysAvailable < 1) risks.push({ code: 'DEADLINE_NOT_IN_FUTURE', days: daysAvailable });
@@ -272,7 +282,7 @@ export function organise(o: Objective, f: PlatformFacts, p: PlanResult): Organis
     }
   }
   // A development task's subject, as the Project Manager read it.
-  const dev = isDevelopment(o) ? subjectFindings(o, f) : null;
+  const dev = isDevelopment(o) ? subjectFindings(o, f) : isHandoff(o) ? handoffFindings(o, f) : null;
   if (dev) findings.push(...dev.findings);
   const schedule: OrganiseResult['schedule'] = [
     { id: 'build', department: 'software-engineering', start, due: buildDue, dependsOn: [] },
@@ -296,6 +306,8 @@ export function engineering(o: Objective, f: PlatformFacts, org: OrganiseResult)
     const d = developmentEngineering(o, f, org.tasks.find((t) => t.id === 'engineering')?.criteria ?? []);
     return { keywords: [], matches: [], findings: d.findings, workItems: d.workItems, evidence: d.evidence, limitations: d.limitations, brief: d.brief };
   }
+  // A hand-off: the approved brief written out for a separate session (handoff.ts).
+  if (isHandoff(o)) return { keywords: [], matches: [], ...handoffEngineering(o, f, org.tasks.find((t) => t.id === 'engineering')?.criteria ?? []) };
   const keywords = keywordsOf(o.title, o.description, ...o.successCriteria);
   const matches = f.modules
     .map((m) => ({ ...m, hits: overlap(keywords, keywordsOf(m.key.replace(/-/g, ' '), m.label, m.backing)) }))
@@ -408,8 +420,8 @@ const AUDIENCES: Array<[string, string[]]> = [
 ];
 
 export function commercial(o: Objective, f: PlatformFacts, org: OrganiseResult): CommercialResult {
-  // A development brief is not commercial work: Business Development says so and reads nothing.
-  if (isDevelopment(o)) {
+  // A development brief and its hand-off are not commercial work: Business Development says so and reads nothing.
+  if (isEngineeringOnly(o)) {
     return { audiences: [], plans: [], findings: [{ code: 'NOT_COMMERCIAL_WORK' }], workItems: [],
       evidence: [{ code: 'KIND_NOT_COMMERCIAL', kind: kindOf(o) }], limitations: [{ code: 'NOT_COMMERCIAL_WORK' }] };
   }
@@ -449,7 +461,8 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
   const checks: ReviewResult['checks'] = [];
   const check = (code: string, ok: boolean, severity: 'BLOCKING' | 'WARNING', params?: Record<string, unknown>) => checks.push({ code, ok, severity, ...(params ? { params } : {}) });
 
-  check('DEADLINE_IN_FUTURE', out.plan.daysAvailable >= 1, 'BLOCKING', { days: out.plan.daysAvailable });
+  // A hand-off takes the deadline of the brief the Owner approved: passed since, it is a condition and not a reason to refuse.
+  check('DEADLINE_IN_FUTURE', out.plan.daysAvailable >= 1, isHandoff(o) ? 'WARNING' : 'BLOCKING', { days: out.plan.daysAvailable });
   const owned = new Set(out.organise.tasks.flatMap((t) => t.criteria));
   const unowned = o.successCriteria.map((_, i) => i).filter((i) => !owned.has(i));
   check('EVERY_CRITERION_HAS_A_TASK', unowned.length === 0, 'BLOCKING', { missing: unowned });
@@ -469,7 +482,7 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
   const kind = kindOf(o);
   // A review assesses the platform as it is, so matching it to a module is not expected of it.
   if (kind === 'GENERAL') check('ENGINEERING_GROUNDED', out.engineering.matches.length > 0, 'WARNING', { matched: out.engineering.matches.length });
-  if (!isDevelopment(o)) check('COMMERCIAL_EVIDENCE_READ', f.plansReadable, 'WARNING');
+  if (!isEngineeringOnly(o)) check('COMMERCIAL_EVIDENCE_READ', f.plansReadable, 'WARNING');
 
   // Provenance: every reading a deliverable cites is a recorded reading of this run with the same digest, and every
   // recorded reading is cited. A figure that cannot be traced to its record is not evidence.
@@ -478,9 +491,10 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
   const uncited = f.readings.filter((r) => !cited.some((c) => c.seq === r.seq)).map((r) => r.seq);
   check('EVERY_READING_TRACED', untraced.length === 0 && uncited.length === 0, 'BLOCKING', { cited: cited.length, recorded: f.readings.length, untraced, uncited });
 
-  // The two reviews judge the platform by what the tools read: no reading, no verdict.
+  // The two reviews judge the platform by what the tools read: no reading, no verdict. A hand-off rests on the approved
+  // brief alone; whether its subject could be read once more is a condition of its own (handoffChecks).
   if (kind !== 'GENERAL') {
-    const missing = f.readings.filter((r) => !r.available).map((r) => r.tool);
+    const missing = f.readings.filter((r) => !r.available && (!isHandoff(o) || r.tool === 'readApprovedBrief')).map((r) => r.tool);
     check('READINGS_AVAILABLE', missing.length === 0, 'BLOCKING', { tools: missing });
   }
   const p = f.posture;
@@ -502,6 +516,7 @@ export function review(o: Objective, f: PlatformFacts, out: Required<Pick<StepOu
     check('DEPLOYED_IS_MAIN_HEAD', dp?.deployedIsMainHead === true, 'WARNING');
   }
   if (isDevelopment(o)) for (const c of developmentChecks(o, out.engineering.brief)) checks.push(c);
+  if (isHandoff(o)) for (const c of handoffChecks(o, f, out.engineering.handoff)) checks.push(c);
   if (kind === 'AGENT_HEALTH') {
     const lr = f.loopRuns;
     check('AGENT_JOBS_NOT_FAILING', failed === 0, 'BLOCKING', { failed });
@@ -538,9 +553,9 @@ export function consolidate(o: Objective, out: Required<Pick<StepOutputs, 'plan'
       { step: 'engineering', agentId: 'platform.office-engineering' }, { step: 'commercial', agentId: 'platform.office-business' },
       { step: 'review', agentId: 'platform.office-quality' },
     ],
-    decision: { code: 'APPROVE_PLAN' },
+    decision: { code: isHandoff(o) ? 'CLOSE_FOLLOW_UP' : 'APPROVE_PLAN' },
     evidence: [{ code: 'DELIVERABLES_CONSOLIDATED', deliverables: 5, followUps: followUps.length }],
-    limitations: [{ code: 'NOTHING_EXECUTED' }],
+    limitations: [{ code: isHandoff(o) ? 'HANDOFF_NOT_SENT' : 'NOTHING_EXECUTED' }],
   };
 }
 

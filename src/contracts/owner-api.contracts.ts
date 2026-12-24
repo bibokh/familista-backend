@@ -1735,9 +1735,11 @@ export const AgentsRoomPublicationsSchema = z.object({
 const OfficeCapabilityStatus = z.enum(['IMPLEMENTED', 'LAB_ONLY', 'SIMULATED', 'PLANNED', 'UNAVAILABLE']);
 const OfficeObjectiveSummarySchema = z.object({
   runId: z.string().guid(), key: z.string().min(1), state: z.string().min(1), createdAt: z.string().min(1), endedAt: z.string().nullable(),
-  kind: z.enum(['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH']),
+  kind: z.enum(['GENERAL', 'RELEASE_READINESS', 'AGENT_HEALTH', 'WORK_ITEM', 'CI_TRIAGE', 'IMPLEMENTATION']),
   title: z.string().nullable(), priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'CRITICAL']).nullable(), deadline: z.string().nullable(),
   verdict: z.enum(['PASS', 'CONDITIONAL', 'FAIL']).nullable(), recommendation: z.enum(['APPROVE', 'APPROVE_WITH_CONDITIONS', 'REVISE']).nullable(),
+  outcome: z.enum(['NOT_READ', 'NOT_OPENED', 'CHECKS_NOT_READ', 'CHECKS_RUNNING', 'CHECKS_FAILED', 'REPEATED_FAILURE', 'ATTEMPTS_SPENT',
+    'READY_FOR_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'MERGED', 'CLOSED']).nullable(),
   steps: Count, ending: z.string().nullable(),
   approval: z.object({ id: z.string().guid(), status: z.string().min(1), expiresAt: z.string().min(1), expired: z.boolean() }).strict().nullable(),
 }).strict();
@@ -1748,6 +1750,7 @@ export const AgentsOfficeOverviewSchema = z.object({
   preCompany: z.literal(true),
   agentsDigest: Sha256, loopDigest: Sha256,
   capabilities: z.array(z.object({ key: z.string().min(1), label: z.string().min(1), status: OfficeCapabilityStatus, note: z.string().min(1) }).strict()).min(1),
+  risks: z.array(z.object({ key: z.string().min(1), label: z.string().min(1), note: z.string().min(1), doc: z.string().min(1) }).strict()),
   departments: z.array(z.object({
     id: z.string().min(1), title: z.string().min(1), mandate: z.string().min(1), reportsTo: z.string().nullable(),
     status: z.enum(['LAB_ACTIVE', 'PLANNED']), agentId: z.string().nullable(),
@@ -2114,7 +2117,7 @@ export const OWNER_API_CONTRACTS: ApiContract[] = [
   {
     endpoint: '/system/agents/office', module: 'AI Agents Office',
     schema: AgentsOfficeOverviewSchema, consumer: 'public/agents-room/office.js',
-    reads: ['lab', 'capabilities', 'departments', 'agents', 'loop', 'stop', 'work'],
+    reads: ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work'],
   },
   {
     endpoint: '/system/agents/publications', module: 'AI Agents Operations Room',

@@ -26,22 +26,33 @@
 // tool, under the same stop and authorisation, and the reading is appended to the
 // same chain. The prepared values come from the recorded brief, never from the
 // caller, and a decided objective takes no further reading: its record is final.
+//
+// An approved development brief may be handed to a separate Claude Code session
+// (Office M5-1). The hand-off is an office run of its own, started by the Owner from
+// the approved objective: the same steps write one text, which the Owner carries to
+// the session themselves. While that run waits, the Owner may ask for a follow-up:
+// the pull request that carries the hand-off and the checks on its head are read with
+// the read-only tools, judged by fixed rules (handoff.ts) and appended to the chain.
+// Nothing here starts a session, opens, approves, merges or re-runs anything.
 
 import { randomUUID } from 'crypto';
 import type { PrismaClient } from '@prisma/client';
 import { currentEnvironment, isLab } from '../environment';
 import { authorizeTool, type AgentIdentity } from '../intelligence/agents';
 import { readStopNow, verdictFor } from '../intelligence/emergency-stop';
-import { chainHash, digestOf } from '../agents/trace-chain';
+import { chainHash } from '../agents/trace-chain';
 import { LOOP_RUN_CONTRACT, LOOP_RUN_GENESIS, loadLoopRun, persistLoopRun, type StoredLoopRun } from '../loop-runs/run-store';
-import { decidePlatformApproval, requestPlatformApproval, type DecisionResult } from '../loop-runs/platform-approvals';
+import { decidePlatformApproval, expirePlatformApprovals, requestPlatformApproval, type DecisionResult } from '../loop-runs/platform-approvals';
 import { runAsOwner, runAsSystem } from '../../security/db-context';
 import { inContextTransaction } from '../../security/rls-client';
 import { ConflictError, NotFoundError } from '../../utils/errors';
-import { OFFICE_CONTRACT, officeAgentRegistry } from './organisation';
-import { OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
+import { officeAgentRegistry } from './organisation';
+import { OFFICE_LOOP_ID, officeContextDigest, officeLoop, readsFor, SETTABLE_KINDS, type OfficeStepId } from './loop';
 import { factsOn, runOperation, withReading, type Objective, type StepOutputs } from './operations';
-import { inputFor, type DevelopmentBrief } from './development';
+import type { CiReading, ImplementationReading } from './delivery';
+import { inputFor } from './development';
+import { FOLLOW_UPS_PER_HANDOFF, handoffRefusal, judgeFollowUp, type FollowUp, type HandoffRefusal } from './handoff';
+import { approvedBrief, detailOf, engineeringIn, FOLLOW_UP_EVENT, followUpsIn, handoffKeyPrefix, handoffsOf, lapsedApproval, objectiveIn } from './handoff-store';
 import { checkedRequest, type ReproduceRequest } from './reproduce';
 import { readTool, type ReadInput, type ToolReading } from './tools';
 
@@ -54,11 +65,7 @@ export function assertOfficeLab(env: NodeJS.ProcessEnv = process.env): void {
   if (!isLab(env)) throw new ConflictError(`The office runs objectives in the Lab only; this server is ${currentEnvironment(env)}.`);
 }
 
-/** The security context an approval is asked and decided in: the office's agents and its loop, by digest. */
-export function officeContextDigest(): string {
-  const loop = officeLoop();
-  return digestOf({ contract: OFFICE_CONTRACT, agents: officeAgentRegistry().digest(), loop: `${loop.id}@${loop.version}:${loop.digest}` });
-}
+export { officeContextDigest } from './loop';
 
 /** The date the work is planned from, on the database's clock. Everything else the agents know, their tools read. */
 export async function readToday(db: PrismaClient): Promise<string> {
@@ -107,6 +114,12 @@ export interface StartResult { runId: string; state: string; approvalId: string 
  */
 export async function startObjective(db: PrismaClient, owner: { userId: string }, objective: Objective, now: () => number = Date.now): Promise<StartResult> {
   assertOfficeLab();
+  // A hand-off starts from an approved brief (handOffObjective), never as an objective of its own.
+  if (!(SETTABLE_KINDS as readonly string[]).includes(objective.kind ?? 'GENERAL') || objective.source !== undefined) throw new ConflictError('This kind of objective is not set directly.');
+  return runObjective(db, owner, objective, now, null);
+}
+
+async function runObjective(db: PrismaClient, owner: { userId: string }, objective: Objective, now: () => number, key: string | null): Promise<StartResult> {
   const loop = officeLoop();
   const kind = objective.kind ?? 'GENERAL';
   const runId = randomUUID();
@@ -162,7 +175,7 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
   const gated = state === 'WAITING_APPROVAL';
   if (gated) {
     append(events, { type: 'approval.requested', taskId: 'report', agentId: OFFICE_APPROVAL_REQUESTER, code: OWNER_ROLE,
-      detail: { question: 'APPROVE_PLAN', verdict: outputs.report?.verdict ?? null, recommendation: outputs.report?.recommendation ?? null } });
+      detail: { question: outputs.report?.decision.code ?? 'APPROVE_PLAN', verdict: outputs.report?.verdict ?? null, recommendation: outputs.report?.recommendation ?? null } });
   }
 
   const record: StoredLoopRun = {
@@ -170,7 +183,7 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
     loop: { id: loop.id, version: loop.version, digest: loop.digest },
     scope: { kind: 'PLATFORM' },
     requester: { userId: owner.userId, role: OWNER_ROLE },
-    key: `office-${facts.today.replace(/-/g, '')}-${runId.slice(0, 8)}`,
+    key: key ?? `office-${facts.today.replace(/-/g, '')}-${runId.slice(0, 8)}`,
     context: officeContextDigest(),
     state, ending,
     usage: { iterations: 1, attempts: done, tokens: 0, eur: 0, wallClockMs: Math.max(0, now() - started) },
@@ -198,13 +211,9 @@ export async function startObjective(db: PrismaClient, owner: { userId: string }
 export const RESULT_READS_PER_OBJECTIVE = 12;
 export const RESULT_READER = 'platform.office-quality' as const;
 
-const detailOf = (e: Event): Record<string, unknown> => { try { return JSON.parse(e.detail) as Record<string, unknown>; } catch { return {}; } };
-
 /** The prepared run an objective's recorded brief holds under this request id, or null. */
 function preparedIn(events: Event[], requestId: string): ReproduceRequest | null {
-  const done = events.find((e) => e.type === 'step.completed' && e.taskId === 'engineering');
-  const brief = done ? (detailOf(done).output as { brief?: DevelopmentBrief } | undefined)?.brief : undefined;
-  return checkedRequest(brief?.runs?.items.find((x) => x.id === requestId) ?? null);
+  return checkedRequest(engineeringIn(events)?.output.brief?.runs?.items.find((x) => x.id === requestId) ?? null);
 }
 
 export type ResultRead =
@@ -250,6 +259,137 @@ export async function readObjectiveResult(db: PrismaClient, runId: string, reque
   return result;
 }
 
+// ── the hand-off of an approved brief, and its pull request (Office M5-1) ─────
+
+const HANDOFF_REFUSED: Readonly<Record<HandoffRefusal, string>> = Object.freeze({
+  NOT_A_BRIEF: 'This objective wrote no development brief.',
+  NOT_APPROVED: 'Only a brief the Owner approved is handed off.',
+  RECORD_BROKEN: 'The recorded history of this brief does not verify.',
+  CONTEXT_CHANGED: 'This brief was approved for another version of the office: set the objective again.',
+  NO_START_COMMIT: 'This brief names no commit of this repository to start from.',
+  ALREADY_OPEN: 'A hand-off of this brief is still open.',
+  ALREADY_DONE: 'This brief was handed off, and its follow-up is closed as done.',
+});
+
+/**
+ * The Owner hands off a brief they approved. The brief, its approval and the hand-offs already made of it are read from
+ * the L2 record; what the caller sends is only which objective. The run's key is the source's id and a number, which the
+ * database holds once, so two requests at the same moment record one hand-off.
+ */
+export async function handOffObjective(db: PrismaClient, owner: { userId: string }, sourceRunId: string, now: () => number = Date.now): Promise<StartResult> {
+  assertOfficeLab();
+  const { source, earlier } = await runAsSystem('office-handoff-check', async () => {
+    const found = await approvedBrief(db, sourceRunId);
+    return { source: found, earlier: found ? await handoffsOf(db, found.runId) : [] };
+  });
+  if (!source) throw new NotFoundError('Office objective');
+  const refused = handoffRefusal(source, earlier);
+  if (refused) throw new ConflictError(HANDOFF_REFUSED[refused]);
+  try {
+    return await runObjective(db, owner, { ...source.objective, kind: 'IMPLEMENTATION', source: source.runId }, now, `${handoffKeyPrefix(source.runId)}${earlier.length + 1}`);
+  } catch (err) {
+    if ((err as { code?: string })?.code === 'P2002') throw new ConflictError(HANDOFF_REFUSED.ALREADY_OPEN);
+    throw err;
+  }
+}
+
+const FOLLOWER = 'platform.office-project' as const;
+const CHECKS_READER = 'platform.office-engineering' as const;
+const JUDGE = 'platform.office-quality' as const;
+
+export type FollowUpRead =
+  | { status: 'READ'; seq: number; outcome: FollowUp['outcome']; reason: string | null; askedAgain: boolean }
+  | { status: 'REFUSED'; seq: number; code: 'STOPPED' | 'REFUSED'; reason: string };
+
+/**
+ * One follow-up of a hand-off, asked for by the Owner: the Project Manager reads the pull request, Software Engineering
+ * the checks on its head, Quality Assurance judges. Each reading is stopped by the emergency stop, authorised and
+ * recorded like every other; a refusal is recorded and ends the follow-up there. One request, one follow-up: nothing is
+ * polled or repeated, and GitHub is only read.
+ */
+export async function followHandoff(db: PrismaClient, runId: string, now: () => number = Date.now): Promise<FollowUpRead> {
+  assertOfficeLab();
+  const { run, lapsed } = await runAsSystem('office-handoff-read', async () => {
+    const found = await loadLoopRun(db, runId);
+    return { run: found, lapsed: found && found.loop.id === OFFICE_LOOP_ID ? await lapsedApproval(db, runId) : null };
+  });
+  if (!run || run.loop.id !== OFFICE_LOOP_ID) throw new NotFoundError('Office objective');
+  const handoff = engineeringIn(run.events)?.output.handoff ?? null;
+  if (!handoff) throw new NotFoundError('Hand-off');
+  if (run.state !== 'WAITING_APPROVAL') throw new ConflictError('This follow-up is closed: its record takes no further reading.');
+  if (!handoff.digest) throw new ConflictError('Nothing was handed off: the brief\'s subject changed after it was approved.');
+  const reads = run.events.filter((e) => e.code === 'readImplementation').length;
+  if (reads >= FOLLOW_UPS_PER_HANDOFF) throw new ConflictError(`This follow-up holds ${reads} readings, the most it takes.`);
+
+  const events = [...run.events];
+  let result: FollowUpRead | null = null;
+  const read = async (agentId: string, taskId: string, tool: string, input: ReadInput): Promise<ToolReading | null> => {
+    const t0 = now();
+    const got = await readAsAgent(db, identityOf(agentId), tool, OFFICE_LOOP_ID, input);
+    if ('refused' in got) {
+      const { code, reason } = got.refused;
+      append(events, { type: 'tool.refused', taskId, agentId, code: tool, detail: { tool, refused: code, reason, handoff: handoff.id, askedBy: OWNER_ROLE } });
+      result = { status: 'REFUSED', seq: events.length, code, reason };
+      return null;
+    }
+    const { source, available, reason, digest, value, input: asked } = got.reading;
+    append(events, { type: 'tool.read', taskId, agentId, code: tool,
+      detail: { tool, source, available, reason, digest, value, ...(asked ? { input: asked } : {}), askedBy: OWNER_ROLE, ms: Math.max(0, now() - t0) } });
+    return got.reading;
+  };
+  const cite = (r: ToolReading, seq: number) => ({ tool: r.tool, seq, digest: r.digest, available: r.available });
+
+  const pull = await read(FOLLOWER, 'organise', 'readImplementation', { handoff: { id: handoff.id, branch: handoff.branch, digest: handoff.digest } });
+  const citations = pull ? [cite(pull, events.length)] : [];
+  const found = pull?.available ? (pull.value as ImplementationReading) : null;
+  let ci: ToolReading | null = null;
+  if (found?.pull) {
+    ci = await read(CHECKS_READER, 'engineering', 'readCiResults', { commit: found.pull.headSha });
+    if (ci) citations.push(cite(ci, events.length));
+  }
+  if (!result && pull) {
+    const stop = verdictFor(await readStopNow(), { agentId: identityOf(JUDGE).agentId, loopId: OFFICE_LOOP_ID }, 'DRAFT');
+    const allowed = stop.stopped ? null : authorizeTool(identityOf(JUDGE), 'createReport', currentEnvironment(), { loopId: OFFICE_LOOP_ID });
+    if (stop.stopped || !allowed?.allowed) {
+      const code = stop.stopped ? 'STOPPED' : 'REFUSED';
+      const reason = stop.stopped ? (stop.reason ?? 'Stopped by the emergency stop') : (allowed?.reason ?? 'Refused');
+      append(events, { type: 'tool.refused', taskId: 'review', agentId: JUDGE, code: 'createReport', detail: { tool: 'createReport', refused: code, reason, handoff: handoff.id, askedBy: OWNER_ROLE } });
+      result = { status: 'REFUSED', seq: events.length, code, reason };
+    } else {
+      const followUp = judgeFollowUp(handoff, found ?? { gap: pull.reason ?? 'UNREADABLE' },
+        ci ? (ci.available ? (ci.value as CiReading) : { gap: ci.reason ?? 'UNREADABLE' }) : null, followUpsIn(run.events), citations);
+      append(events, { type: FOLLOW_UP_EVENT, taskId: 'review', agentId: JUDGE, code: followUp.outcome, detail: { handoff: handoff.id, followUp, askedBy: OWNER_ROLE } });
+      result = { status: 'READ', seq: events.length, outcome: followUp.outcome, reason: followUp.reason, askedAgain: !!lapsed };
+      // A decision is asked for at most 24 hours (the database's rule), and a pull request can take longer. The Owner
+      // is asked again on what was just read; the lapsed request stays in the record as expired.
+      if (lapsed) {
+        append(events, { type: 'approval.requested', taskId: 'report', agentId: OFFICE_APPROVAL_REQUESTER, code: OWNER_ROLE,
+          detail: { question: 'CLOSE_FOLLOW_UP', askedAgain: true, outcome: followUp.outcome } });
+      }
+    }
+  }
+  if (!result) throw new Error('A follow-up ended without a result');
+  const done: FollowUpRead = result;
+  try {
+    await runAsSystem('office-handoff-follow', () => persistLoopRun(db, { ...run, events }));
+  } catch (err) {
+    if (recordMoved(err)) throw new ConflictError('The follow-up changed while the pull request was being read. Nothing was recorded; read it again.');
+    throw err;
+  }
+  if (lapsed && done.status === 'READ') {
+    const objective = objectiveIn(run.events);
+    await runAsSystem('office-approval-request', async () => {
+      await expirePlatformApprovals(db, lapsed);
+      await requestPlatformApproval(db, {
+        kind: 'PLATFORM_CHANGE', agentId: OFFICE_APPROVAL_REQUESTER, loopId: OFFICE_LOOP_ID, loopRunId: runId,
+        requesterId: OFFICE_APPROVAL_REQUESTER, contextDigest: run.context,
+        dossier: { objective: (objective?.title ?? '').slice(0, 120), ...(objective?.subject ? { subject: objective.subject } : {}), handoff: handoff.id, outcome: done.outcome },
+      });
+    });
+  }
+  return done;
+}
+
 export interface DecideResult { decision: DecisionResult; runState: string | null }
 
 /**
@@ -276,7 +416,9 @@ export async function decideObjective(
     if (run.state !== 'WAITING_APPROVAL') return run.state;
     const events = [...run.events];
     append(events, { type: 'approval.decided', taskId: 'report', agentId: null, code: closing,
-      detail: { approvalId, decidedBy: closing === 'EXPIRED' ? null : OWNER_ROLE, reason: closing === 'REJECTED' ? (reason ?? '').slice(0, 500) : null } });
+      detail: { approvalId, decidedBy: closing === 'EXPIRED' ? null : OWNER_ROLE, reason: closing === 'REJECTED' ? (reason ?? '').slice(0, 500) : null,
+        // What a hand-off's pull request amounted to when its follow-up was closed; null when it was never read.
+        ...(objectiveIn(run.events)?.kind === 'IMPLEMENTATION' ? { outcome: followUpsIn(run.events).pop()?.outcome ?? null } : {}) } });
     const state = closing === 'APPROVED' ? 'SUCCEEDED' : closing;
     await persistLoopRun(db, { ...run, events, state, pending: null,
       cursor: { ...run.cursor, approved: closing === 'APPROVED' },

@@ -33,6 +33,10 @@
  * the objective. The answers for those runs are constructed (tests/helpers/office-github.cjs says why).
  *
  * Skips without PRODUCT_DESIGN_DB_DATABASE_URL, fails without it when PRODUCT_DESIGN_DB_REQUIRED=1 (CI).
+ *
+ * Milestone 5-1: an approved brief is handed off as a run of its own, its pull request (constructed by
+ * office-github.cjs) followed with recorded readings, judged by fixed rules and closed by the Owner. Refused: a
+ * brief not approved, not a brief, already handed off, a non-Owner, a HALT, outside the Lab, a closed record.
  */
 import { randomBytes } from 'crypto';
 import { spawnSync } from 'child_process';
@@ -84,6 +88,9 @@ suite('AI Agents Office on real PostgreSQL', () => {
   /** Answer as GitHub did in another situation: the cache and the hourly count start again, as in a new hour. */
   const answerAs = (s: Record<string, unknown>) => { scenario = s; egress.resetOfficeEgress(); github.requests.length = 0; };
   const env = { ...process.env };
+
+  /** Pull request #221 while it was open: recorded after its merge, so its state is put back. */
+  const OPEN_221 = { 221: { ...require('./fixtures/office/github/issue-221.json'), state: 'open', pull: { ...require('./fixtures/office/github/pull-221.json'), state: 'open', merged: false } } };
 
   // Rows read back for the assertions: Prisma's client is required untyped here (after the scratch database exists).
   const sys = (fn: (tx: any) => Promise<any>): Promise<any> => ctx.runAsSystem('office-test', () => rls.inContextTransaction(db, fn));
@@ -521,6 +528,218 @@ suite('AI Agents Office on real PostgreSQL', () => {
       github.requests.length = 0;
       await expect(runner.readObjectiveResult(db, r.runId, own.id)).rejects.toThrow(/12 result readings, the most it takes/);
       expect(github.requests).toEqual([]);
+    });
+  });
+
+  describe('an approved brief handed off, and its pull request followed', () => {
+    let source: { runId: string; approvalId: string };
+    let run: { runId: string; approvalId: string };
+    let handoff: any;
+    const eventsOf = async (id: string) => (await sys((tx) => tx.loopRunEvent.findMany({ where: { runId: id }, orderBy: { seq: 'asc' } }))).map((e: any) => ({ ...e, detail: JSON.parse(e.detail) }));
+    const view = (id: string): Promise<any> => views.officeObjective(db, id) as Promise<any>;
+    const count = () => sys(async (tx) => ({ runs: await tx.loopRun.count(), events: await tx.loopRunEvent.count(), approvals: await tx.platformApprovalRequest.count() }));
+
+    beforeAll(async () => {
+      answerAs({ main: 'passing' });
+      const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Hand off issue 84', kind: 'WORK_ITEM', subject: 84 });
+      source = { runId: r.runId, approvalId: r.approvalId as string };
+    });
+
+    it('a brief is handed off only once the Owner approved it, only in the Lab, only by the Owner, and only if it is a brief', async () => {
+      const before = await count();
+      await expect(runner.handOffObjective(db, { userId: U.owner }, source.runId)).rejects.toThrow(/Only a brief the Owner approved/);
+      expect((await view(source.runId)).handoff).toEqual({ role: 'SOURCE', refused: 'NOT_APPROVED', runs: [] });
+      await runner.decideObjective(db, { userId: U.owner }, source.approvalId, 'APPROVED', null);
+      expect((await view(source.runId)).handoff).toEqual({ role: 'SOURCE', refused: null, runs: [] });
+      const decided = await count();
+      await expect(runner.handOffObjective(db, { userId: U.clubAdmin }, source.runId)).rejects.toThrow(/Only the platform Owner/);
+      await expect(runner.handOffObjective(db, { userId: U.owner }, approved.runId)).rejects.toThrow(/wrote no development brief/);
+      await expect(runner.handOffObjective(db, { userId: U.owner }, '00000000-0000-4000-8000-000000000000')).rejects.toThrow(/Office objective/);
+      await expect(runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, kind: 'IMPLEMENTATION' as never, source: source.runId } as never)).rejects.toThrow(/not set directly/);
+      process.env.FAMILISTA_ENV = 'PRODUCTION';
+      try { await expect(runner.handOffObjective(db, { userId: U.owner }, source.runId)).rejects.toThrow(/Lab only/); } finally { process.env.FAMILISTA_ENV = 'LAB'; }
+      expect(await count()).toEqual(decided);
+      expect(decided.runs).toBe(before.runs);
+    });
+
+    it('two hand-offs at once record one: the database holds each key once', async () => {
+      const both = await Promise.allSettled([0, 1].map(() => runner.handOffObjective(db, { userId: U.owner }, source.runId)));
+      const kept = both.filter((x): x is PromiseFulfilledResult<any> => x.status === 'fulfilled');
+      expect(kept).toHaveLength(1);
+      for (const x of both) if (x.status === 'rejected') expect(String(x.reason)).toMatch(/still open/);
+      run = { runId: kept[0].value.runId, approvalId: kept[0].value.approvalId };
+      const rows = await sys((tx) => tx.loopRun.findMany({ where: { runKey: { startsWith: 'handoff-' } } }));
+      expect(rows.map((r: any) => [r.runKey, r.state, r.scope, r.clubId, r.requesterRole])).toEqual([[`handoff-${source.runId}-1`, 'WAITING_APPROVAL', 'PLATFORM', null, 'PLATFORM_OWNER']]);
+      await expect(runner.handOffObjective(db, { userId: U.owner }, source.runId)).rejects.toThrow(/still open/);
+    });
+
+    it('is recorded with the brief it came from, its text and digest, and asks the Owner only to close it', async () => {
+      const d = await view(run.runId);
+      expect(d.chain).toMatchObject({ ok: true });
+      expect(d.handoff).toMatchObject({ role: 'HANDOFF', reads: 0, limit: 20, followUps: [], handoff: { withheld: null, source: { runId: source.runId, approvalId: source.approvalId }, subject: { kind: 'ISSUE', number: 84 } } });
+      handoff = d.handoff.handoff;
+      // The brief handed off is the approved one, by digest, from the event that recorded it.
+      const written = (await eventsOf(source.runId)).find((e: any) => e.seq === handoff.source.briefSeq);
+      expect(chain.digestOf(written.detail.output.brief)).toBe(handoff.source.briefDigest);
+      const events = await eventsOf(run.runId);
+      expect(events.filter((e: any) => e.type === 'tool.read').map((e: any) => [e.code, e.agentId, e.detail.available])).toEqual([
+        ['readApprovedBrief', 'platform.office-project', true], ['readWorkItem', 'platform.office-project', true]]);
+      expect(events[events.length - 1]).toMatchObject({ type: 'approval.requested', detail: { question: 'CLOSE_FOLLOW_UP' } });
+      expect((await view(source.runId)).handoff).toMatchObject({ refused: 'ALREADY_OPEN', runs: [{ runId: run.runId, state: 'WAITING_APPROVAL', outcome: null }] });
+      evidence.handoff = { id: handoff.id, branch: handoff.branch, bytes: handoff.text.length, commands: handoff.commands.length };
+    });
+
+    it('a follow-up reads the pull request and its checks with two agents, a third judges, and all three join the chain', async () => {
+      const n0 = (await eventsOf(run.runId)).length;
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      const got = await runner.followHandoff(db, run.runId);
+      expect(got).toMatchObject({ status: 'READ', outcome: 'READY_FOR_REVIEW', askedAgain: false, seq: n0 + 3 });
+      const added = (await eventsOf(run.runId)).slice(n0);
+      expect(added.map((e: any) => [e.type, e.code, e.stepId, e.agentId])).toEqual([
+        ['tool.read', 'readImplementation', 'organise', 'platform.office-project'],
+        ['tool.read', 'readCiResults', 'engineering', 'platform.office-engineering'],
+        ['follow-up.judged', 'READY_FOR_REVIEW', 'review', 'platform.office-quality']]);
+      expect(added[2].detail.followUp.readings).toEqual([
+        { tool: 'readImplementation', seq: n0 + 1, digest: added[0].detail.digest, available: true }, { tool: 'readCiResults', seq: n0 + 2, digest: added[1].detail.digest, available: true }]);
+      expect(added[1].detail.input).toEqual({ commit: rec.PASSING });
+      expect(new Set(github.requests.map((q) => q.method))).toEqual(new Set(['GET']));
+      for (const q of github.requests) expect([q.hasBody, Object.keys(q.headers).some((h) => /authorization|cookie/i.test(h)), egress.refusalOf(q.url)]).toEqual([false, false, null]);
+      const d = await view(run.runId);
+      expect(d.state).toBe('WAITING_APPROVAL');
+      expect(d.chain).toMatchObject({ ok: true });
+      expect(d.handoff.followUps).toHaveLength(1);
+      const overview = await views.officeOverview(db);
+      expect(overview.work?.objectives.find((o) => o.runId === run.runId)).toMatchObject({ kind: 'IMPLEMENTATION', outcome: 'READY_FOR_REVIEW' });
+      // The published contract holds for an office with recorded work, briefs and hand-offs, not only for an empty one.
+      expect(overview.work?.objectives.map((o) => o.kind)).toEqual(expect.arrayContaining(['WORK_ITEM', 'IMPLEMENTATION']));
+      const held = (require('../src/contracts/owner-api.contracts') as typeof import('../src/contracts/owner-api.contracts')).AgentsOfficeOverviewSchema.safeParse(JSON.parse(JSON.stringify(overview)));
+      expect(held.success ? [] : held.error.issues.map((i) => [i.path.join('.'), i.message])).toEqual([]);
+      evidence.followUp = { requests: github.requests.length, ms: added[0].detail.ms + added[1].detail.ms };
+    });
+
+    it('a failing head is counted across follow-ups: the same failure on a later commit goes to the Owner', async () => {
+      const A = 'a'.repeat(40), B = 'b'.repeat(40);
+      answerAs({ handed: [rec.handedPull(handoff, { head: A })], ci: { [A]: 'failing' } });
+      expect(await runner.followHandoff(db, run.runId)).toMatchObject({ outcome: 'CHECKS_FAILED' });
+      answerAs({ handed: [rec.handedPull(handoff, { head: B })], ci: { [B]: 'failing' } });
+      expect(await runner.followHandoff(db, run.runId)).toMatchObject({ outcome: 'REPEATED_FAILURE' });
+      expect((await view(run.runId)).handoff.followUps.pop()).toMatchObject({ failedCommits: 2, checks: { required: { failed: [expect.stringMatching(/^validate/)] } } });
+    });
+
+    it('a GitHub that refuses is recorded as not read, with nothing estimated and no second request', async () => {
+      answerAs({ rateLimited: true });
+      expect(await runner.followHandoff(db, run.runId)).toMatchObject({ status: 'READ', outcome: 'NOT_READ', reason: 'RATE_LIMITED' });
+      expect(github.requests).toHaveLength(1);
+      expect((await view(run.runId)).handoff.followUps.pop()).toMatchObject({ outcome: 'NOT_READ', pull: null, checks: null });
+    });
+
+    it('under a HALT the refusal is recorded, GitHub is not asked, and nothing is handed off', async () => {
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      const scope = 'loop:platform.office-objective';
+      const runs = (await count()).runs;
+      await stop.changeStop({ userId: U.owner }, { action: 'ENGAGE', scope, strength: 'HALT', reason: 'office hand-off test' });
+      try {
+        expect(await runner.followHandoff(db, run.runId)).toMatchObject({ status: 'REFUSED', code: 'STOPPED' });
+      } finally {
+        await stop.changeStop({ userId: U.owner }, { action: 'RELEASE', scope, reason: 'office hand-off test done' });
+      }
+      expect(github.requests).toEqual([]);
+      const events = await eventsOf(run.runId);
+      expect(events[events.length - 1]).toMatchObject({ type: 'tool.refused', code: 'readImplementation', detail: { refused: 'STOPPED', handoff: handoff.id, askedBy: 'PLATFORM_OWNER' } });
+      expect((await count()).runs).toBe(runs);
+    });
+
+    it('only a hand-off can be followed, only in the Lab; two follow-ups at once keep the chain whole', async () => {
+      answerAs({ handed: [rec.handedPull(handoff)] });
+      const before = await count();
+      await expect(runner.followHandoff(db, source.runId)).rejects.toThrow(/Hand-off/);
+      await expect(runner.followHandoff(db, '00000000-0000-4000-8000-000000000000')).rejects.toThrow(/Office objective/);
+      process.env.FAMILISTA_ENV = 'PRODUCTION';
+      try { await expect(runner.followHandoff(db, run.runId)).rejects.toThrow(/Lab only/); } finally { process.env.FAMILISTA_ENV = 'LAB'; }
+      expect(github.requests).toEqual([]);
+      expect(await count()).toEqual(before);
+      const both = await Promise.allSettled([0, 1].map(() => runner.followHandoff(db, run.runId)));
+      const kept = both.filter((x) => x.status === 'fulfilled').length;
+      expect(kept).toBeGreaterThanOrEqual(1);
+      for (const x of both) if (x.status === 'rejected') expect(String(x.reason)).toMatch(/changed while the pull request was being read/);
+      expect((await count()).events).toBe(before.events + 3 * kept);
+      expect((await view(run.runId)).chain).toMatchObject({ ok: true });
+    });
+
+    it('a decision that lapsed is asked for again on what was just read; the lapsed one stays in the record as expired', async () => {
+      // The database refuses a decision period over 24 hours and any change to a pending request, so the clock is moved, not the row's owner:
+      // the scratch database's own superuser backdates this one request, as a day passing would.
+      const su = new PrismaClient({ datasources: { db: { url: urlFor(DB) } } });
+      try {
+        await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" DISABLE TRIGGER USER');
+        await su.$executeRawUnsafe(`UPDATE "PlatformApprovalRequest" SET "createdAt" = now() - interval '25 hours', "expiresAt" = now() - interval '1 hour' WHERE id = '${run.approvalId}'`);
+        await su.$executeRawUnsafe('ALTER TABLE "PlatformApprovalRequest" ENABLE TRIGGER USER');
+      } finally { await su.$disconnect(); }
+      answerAs({ handed: [rec.handedPull(handoff, { reviews: [rec.review('APPROVED', rec.PASSING)] })] });
+      const others = await sys((tx) => tx.platformApprovalRequest.findMany({ where: { loopRunId: { not: run.runId } }, orderBy: { id: 'asc' }, select: { id: true, status: true } }));
+      expect(await runner.followHandoff(db, run.runId)).toMatchObject({ outcome: 'APPROVED', askedAgain: true });
+      const rows = await sys((tx) => tx.platformApprovalRequest.findMany({ where: { loopRunId: run.runId }, orderBy: { createdAt: 'asc' } }));
+      expect(rows.map((r: any) => [r.status, r.decidedBy])).toEqual([['EXPIRED', null], ['PENDING', null]]);
+      expect(rows[1]).toMatchObject({ requesterId: 'platform.office-executive', dossier: { handoff: handoff.id, outcome: 'APPROVED' } });
+      // Only this run's request lapsed: no other objective's was touched.
+      expect(await sys((tx) => tx.platformApprovalRequest.findMany({ where: { loopRunId: { not: run.runId } }, orderBy: { id: 'asc' }, select: { id: true, status: true } }))).toEqual(others);
+      const d = await view(run.runId);
+      expect(d.approval).toMatchObject({ id: rows[1].id, status: 'PENDING' });
+      expect(d.timeline[d.timeline.length - 1]).toMatchObject({ type: 'approval.requested' });
+      run.approvalId = rows[1].id;
+    });
+
+    it('the Owner closes it: the record keeps the last outcome, takes no further reading, and the brief is not handed off again', async () => {
+      await expect(runner.decideObjective(db, { userId: U.clubAdmin }, run.approvalId, 'APPROVED', null)).rejects.toThrow(/Only the platform Owner/);
+      answerAs({ handed: [rec.handedPull(handoff, { state: 'closed', merged: true, draft: false })] });
+      expect(await runner.followHandoff(db, run.runId)).toMatchObject({ outcome: 'MERGED' });
+      expect(await runner.decideObjective(db, { userId: U.owner }, run.approvalId, 'APPROVED', null)).toMatchObject({ runState: 'SUCCEEDED' });
+      const events = await eventsOf(run.runId);
+      expect(events[events.length - 1]).toMatchObject({ type: 'approval.decided', code: 'APPROVED', detail: { outcome: 'MERGED' } });
+      github.requests.length = 0;
+      await expect(runner.followHandoff(db, run.runId)).rejects.toThrow(/closed: its record takes no further reading/);
+      await expect(runner.handOffObjective(db, { userId: U.owner }, source.runId)).rejects.toThrow(/closed as done/);
+      expect(github.requests).toEqual([]);
+    });
+
+    it('a hand-off given up may be made again under the next number; a subject merged since withholds the text and is not followed', async () => {
+      answerAs({ items: OPEN_221 });
+      const triage = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Hand off pull request 221', kind: 'CI_TRIAGE', subject: 221 });
+      await runner.decideObjective(db, { userId: U.owner }, triage.approvalId as string, 'APPROVED', null);
+      const first = await runner.handOffObjective(db, { userId: U.owner }, triage.runId);
+      expect((await view(first.runId)).handoff.handoff).toMatchObject({ start: { from: 'PULL_HEAD', commit: rec.FAILING }, withheld: null });
+      await runner.decideObjective(db, { userId: U.owner }, first.approvalId as string, 'REJECTED', 'Another approach is better');
+      answerAs({}); // merged since, as GitHub records it
+      const second = await runner.handOffObjective(db, { userId: U.owner }, triage.runId);
+      expect(second.verdict).toBe('FAIL');
+      const d = await view(second.runId);
+      expect(d.key).toBe(`handoff-${triage.runId}-2`);
+      expect(d.handoff.handoff).toMatchObject({ withheld: 'SUBJECT_CLOSED', text: null });
+      github.requests.length = 0;
+      await expect(runner.followHandoff(db, second.runId)).rejects.toThrow(/Nothing was handed off/);
+      expect(github.requests).toEqual([]);
+    });
+
+    it('takes twenty readings at most', async () => {
+      const events = await eventsOf(run.runId);
+      const reads = events.filter((e: any) => e.code === 'readImplementation').length;
+      expect(reads).toBeLessThanOrEqual(20);
+      answerAs({ main: 'passing' });
+      const r = await runner.startObjective(db, { userId: U.owner }, { ...OBJECTIVE, title: 'Follow it often', kind: 'WORK_ITEM', subject: 84 });
+      await runner.decideObjective(db, { userId: U.owner }, r.approvalId as string, 'APPROVED', null);
+      const h = await runner.handOffObjective(db, { userId: U.owner }, r.runId);
+      answerAs({});
+      for (let i = 0; i < 20; i += 1) expect(await runner.followHandoff(db, h.runId)).toMatchObject({ outcome: 'NOT_OPENED' });
+      github.requests.length = 0;
+      await expect(runner.followHandoff(db, h.runId)).rejects.toThrow(/20 readings, the most it takes/);
+      expect(github.requests).toEqual([]);
+    });
+
+    it('a club context sees no hand-off and no follow-up', async () => {
+      const seen = await ctx.runInClubContext(CLUB, U.clubAdmin, () => rls.inContextTransaction(db, async (tx: any) => ({
+        runs: await tx.loopRun.count({ where: { runKey: { startsWith: 'handoff-' } } }), events: await tx.loopRunEvent.count({ where: { type: 'follow-up.judged' } }),
+      })));
+      expect(seen).toEqual({ runs: 0, events: 0 });
     });
   });
 

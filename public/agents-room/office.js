@@ -13,10 +13,12 @@
        limits, the collaboration as a verified chain, the decisions waiting for
        the Owner, what each agent did and what it cost.
 
-   It has one writer and three calls: the Owner sets an objective, asks for the
-   result of a check run they started on GitHub, and decides an objective. Nothing
-   else is written, and the server refuses all three outside the Lab. The page
-   itself never calls GitHub: it links there, and the Owner starts the run.
+   It has one writer and five calls: the Owner sets an objective, asks for the
+   result of a check run they started on GitHub, hands off a brief they approved,
+   asks what that hand-off's pull request amounts to, and decides an objective.
+   Nothing else is written, and the server refuses all five outside the Lab. The
+   page itself never calls GitHub: it links there, and the Owner starts the run,
+   opens the session and merges.
    What the Owner typed is data: printed as text, never translated.
    ───────────────────────────────────────────────────────────────────────────── */
 (function () {
@@ -29,7 +31,7 @@
     section: 'work',
     sel: null, detail: {}, detailError: {}, task: 'report',
     form: false, busy: false, formError: null, notice: null,
-    runOpen: {}, runBusy: null, runNotice: {},
+    runOpen: {}, runBusy: null, runNotice: {}, handBusy: null, handNotice: {},
   };
 
   function T(s) { return K.T(s); }
@@ -75,7 +77,7 @@
   var PRIORITY_LABEL = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', CRITICAL: 'Critical' };
   var KIND_LABEL = {
     GENERAL: 'Plan new work', RELEASE_READINESS: 'Review release readiness', AGENT_HEALTH: 'Review agent health',
-    WORK_ITEM: 'Brief a development task', CI_TRIAGE: 'Triage failing CI',
+    WORK_ITEM: 'Brief a development task', CI_TRIAGE: 'Triage failing CI', IMPLEMENTATION: 'Follow a handed-off brief',
   };
   /** The kinds that write a development brief (milestone 4), and the one that cannot run without a subject. */
   var DEV_KINDS = ['WORK_ITEM', 'CI_TRIAGE'];
@@ -84,6 +86,7 @@
     readAgentRuntime: 'Agent runtime', readLoopRuns: 'Loop runs and decisions',
     readGitHubWork: 'Pull requests and issues', readCiResults: 'CI results on main', readDeployment: 'Deployment and health',
     readWorkItem: 'Issue or pull request', readCodebaseMap: 'Codebase map', readDispatchResult: 'Check run result',
+    readApprovedBrief: 'Approved brief', readImplementation: 'Hand-off\'s pull request',
   };
   var GAP_LABEL = {
     NOT_GENERATED: 'Not generated for this build', UNREADABLE: 'Could not be read',
@@ -148,6 +151,50 @@
   var NO_RUN_LABEL = {
     FORK_HEAD: 'its head is on a fork, and only this repository\'s commits are run', PULL_NOT_OPEN: 'the pull request is not open', NO_COMMIT: 'no commit could be read',
   };
+  // The hand-off of an approved brief (milestone 5): its own states, why one is refused, and what its pull request amounts to.
+  var HANDOFF_STATE_KIND = { WAITING_APPROVAL: 'info', SUCCEEDED: 'ok', REJECTED: 'none' };
+  var HANDOFF_STATE_LABEL = { WAITING_APPROVAL: 'Open', SUCCEEDED: 'Closed as done', REJECTED: 'Given up' };
+  var HANDOFF_ADVICE_LABEL = {
+    APPROVE: 'The hand-off is ready to give to a session.',
+    APPROVE_WITH_CONDITIONS: 'The hand-off is ready to give to a session, with the conditions below.',
+    REVISE: 'The hand-off did not pass the quality review: the conditions below say why.',
+  };
+  var HANDOFF_REFUSED_TEXT = {
+    NOT_APPROVED: 'You can hand this brief to a Claude Code session once you have approved it.',
+    RECORD_BROKEN: 'Its recorded history does not verify, so it is not handed off.',
+    CONTEXT_CHANGED: 'It was approved for an earlier version of the office. Set the objective again to hand it off.',
+    NO_START_COMMIT: 'The brief names no commit to start from, so it is not handed off.',
+    ALREADY_OPEN: 'A hand-off of it is open. Follow that one.',
+    ALREADY_DONE: 'Its hand-off is closed as done.',
+  };
+  var WITHHELD_TEXT = {
+    SUBJECT_CLOSED: 'Its issue or pull request was closed after the brief was written, so there is no text to give out. Give this hand-off up.',
+    SUBJECT_MOVED: 'Its pull request has new commits since the brief was written, so there is no text to give out. Give this up and brief it again.',
+  };
+  var FOLLOW_KIND = {
+    NOT_READ: 'warn', NOT_OPENED: 'none', CHECKS_NOT_READ: 'warn', CHECKS_RUNNING: 'info', CHECKS_FAILED: 'crit', REPEATED_FAILURE: 'crit',
+    ATTEMPTS_SPENT: 'crit', READY_FOR_REVIEW: 'info', CHANGES_REQUESTED: 'warn', APPROVED: 'ok', MERGED: 'ok', CLOSED: 'none',
+  };
+  var FOLLOW_LABEL = {
+    NOT_READ: 'Not read', NOT_OPENED: 'No pull request yet', CHECKS_NOT_READ: 'Checks not read', CHECKS_RUNNING: 'Checks not finished',
+    CHECKS_FAILED: 'Checks failed', REPEATED_FAILURE: 'Same failure again', ATTEMPTS_SPENT: 'Too many failed attempts',
+    READY_FOR_REVIEW: 'Ready for your review', CHANGES_REQUESTED: 'You asked for changes', APPROVED: 'Approved by you', MERGED: 'Merged', CLOSED: 'Closed without merging',
+  };
+  var FOLLOW_TEXT = {
+    NOT_READ: 'GitHub gave no answer for the pull request, so nothing is said about it. Read it again later.',
+    NOT_OPENED: 'No pull request carries this hand-off. Give the text to a separate Claude Code session, then read again.',
+    CHECKS_NOT_READ: 'The pull request is open, but its checks could not be read. Read it again later.',
+    CHECKS_RUNNING: 'Not every check has a result yet. Read it again later.',
+    CHECKS_FAILED: 'The session may still fix this. Read it again after its next commit.',
+    REPEATED_FAILURE: 'The same failure came back on a later commit. Tell the session to stop, and decide how to go on.',
+    ATTEMPTS_SPENT: 'More commits failed than the hand-off allows. Tell the session to stop, and decide how to go on.',
+    READY_FOR_REVIEW: 'The checks passed. Review the pull request on GitHub: whether it is merged is your decision there.',
+    CHANGES_REQUESTED: 'Your review of its latest commit asks for changes. The session acts on them.',
+    APPROVED: 'The checks passed and you approved its latest commit. Merging is your decision on GitHub.',
+    MERGED: 'The pull request is merged. You can close this follow-up as done.',
+    CLOSED: 'The pull request was closed without merging. You can give this hand-off up.',
+  };
+  var REVIEW_LABEL = { APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes requested' };
   var FAILURE_LABEL = {
     PINNED_DIGEST_MOVED: 'A pinned digest moved', TYPE_ERROR: 'Type error', UNTRANSLATED_TEXT: 'Untranslated text', SECRET_FOUND: 'Secret found',
     TEST_TIMEOUT: 'Test timed out', TEST_ASSERTION: 'Test assertion failed', DEPENDENCY_AUDIT: 'Dependency audit', BROWSER_PROOF: 'Browser proof',
@@ -163,7 +210,7 @@
   var EVENT_LABEL = {
     'run.started': 'Objective set', 'step.completed': 'Task completed', 'step.refused': 'Task refused',
     'approval.requested': 'Decision requested', 'approval.decided': 'Decision recorded', 'tool.read': 'Read with a tool',
-    'tool.refused': 'Reading refused',
+    'tool.refused': 'Reading refused', 'follow-up.judged': 'Pull request judged',
   };
   var MILESTONE_LABEL = { build: 'Build', validate: 'Validate', verify: 'Verify', decide: 'Decide' };
   var WORKSTREAM_LABEL = { engineering: 'Engineering', commercial: 'Commercial', quality: 'Quality' };
@@ -347,6 +394,43 @@
     RUNS_PREPARED: 'Check runs prepared for you to start on GitHub: %d, at commit',
     NO_RUN_PREPARED: 'No check run is prepared',
     RUNS_STARTED_BY_OWNER: 'The office cannot start a check run: you start each one on GitHub.',
+    // The hand-off of an approved brief (milestone 5)
+    APPROVED_BRIEF_READ: 'The approved brief was read from its record: %d files, %d checks to pass.',
+    SUBJECT_UNCHANGED: '#%d still stands as it did when the brief was written.',
+    SUBJECT_MOVED: '#%d has new commits since the brief was written.',
+    NO_HANDOFF: 'No hand-off was written: the approved brief could not be read.',
+    HANDOFF_WITHHELD: 'The hand-off is withheld: its issue or pull request changed after the brief was written.',
+    HANDOFF_WRITTEN: 'Hand-off written: %d files, %d commands to run.',
+    COMMANDS_LEFT_OUT: 'Commands left out, as neither fixed checks nor this repository\'s own: %d.',
+    HAND_TO_SESSION: 'Give the hand-off to a separate Claude Code session',
+    FOLLOW_PULL_REQUEST: 'Read its pull request until it is ready for your review',
+    WRITTEN_FROM_BRIEF: 'Written from the approved brief, event %d of its record.',
+    HANDOFF_NOT_SENT: 'The office sends the hand-off nowhere: you give it to the session.',
+    SESSION_ACTS_AS_OWNER: 'A Claude Code session acts with your GitHub account today.',
+    SOURCE_APPROVED: 'You approved the brief, and its record verifies',
+    HANDOFF_PRESENT: 'A hand-off was written',
+    SUBJECT_RECHECKED: 'Its issue or pull request was read again',
+    SUBJECT_STANDS: 'Its issue or pull request still stands as briefed',
+    CLOSE_FOLLOW_UP: 'Close this follow-up when the work is done, or give it up',
+    // Where a pull request differs from its hand-off, and what GitHub does not enforce around it
+    BRANCH_DIFFERS: 'It is on another branch than the hand-off names',
+    BASE_NOT_MAIN: 'It does not go into main',
+    MARKER_ABSENT: 'Its description does not carry the hand-off\'s last line.',
+    MARKER_DIFFERS: 'Its description carries another hand-off\'s line, or an edited one.',
+    SEVERAL_PULLS: '%d pull requests carry this hand-off; the latest is shown.',
+    FILES_OUTSIDE_BRIEF: 'Changed files outside the brief',
+    FILES_LIST_CUT: 'Only its first %d files were read.',
+    PROTECTED_AREA_CHANGED: 'It changes a protected area',
+    CONFLICTS_WITH_MAIN: 'It conflicts with main.',
+    REVIEW_OF_EARLIER_COMMIT: 'Your review was of an earlier commit.',
+    REVIEWS_UNREAD: 'Its reviews could not be read',
+    OPTIONAL_CHECK_FAILED: 'Failed checks that main does not require: %d.',
+    REVIEW_NOT_ENFORCED: 'GitHub does not require a review before a merge into main.',
+    CODE_OWNERS_NOT_ENFORCED: 'GitHub does not require a code owner\'s review.',
+    NO_REQUIRED_CHECK: 'GitHub requires no check to pass before a merge into main.',
+    RULES_UNREAD: 'The rules on main could not be read',
+    OPENED_AS_OWNER: 'It was opened with your GitHub account, so GitHub cannot record your approval of it.',
+    MERGED_WITHOUT_OWNER_REVIEW: 'It was merged with no approval of yours on GitHub.',
   };
   var CODE_ARGS = {
     DEADLINE_NOT_IN_FUTURE: ['days'], SCHEDULE_TIGHT: ['days'], CRITERION_NOT_MEASURABLE: ['#index'], CONSTRAINT: ['#index'],
@@ -366,6 +450,9 @@
     FILES_WITHOUT_TESTS: ['count'], BRIEF_WRITTEN: ['files', 'gates'], CODE_OWNER_REVIEW: ['count'],
     CONFIRM_SCOPE: ['criteria'], CHANGE_FILES: ['count'], REPRODUCE: ['count'], FIX_EACH_FAILURE: ['count'],
     RUNS_PREPARED: ['count'],
+    APPROVED_BRIEF_READ: ['files', 'gates'], SUBJECT_UNCHANGED: ['number'], SUBJECT_MOVED: ['number'], HANDOFF_WRITTEN: ['files', 'commands'],
+    COMMANDS_LEFT_OUT: ['count'], WRITTEN_FROM_BRIEF: ['seq'], SEVERAL_PULLS: ['count'], FILES_LIST_CUT: ['count'],
+    OPTIONAL_CHECK_FAILED: ['count'],
   };
   /** One coded line: its sentence, its numbers, and the identifiers it names, which stay as they are. */
   function said(c) {
@@ -392,6 +479,7 @@
     if (c.commit) s += ' ' + code(c.commit);
     if (c.checkout) s += ': ' + code(c.checkout);
     if (c.branch) s += ': ' + code(c.branch);
+    if (c.paths) s += ': ' + c.paths.map(cmd).join(' ') + (c.count > c.paths.length ? ' ' + esc(tf('and %d more', c.count - c.paths.length)) : '');
     if (c.reason) s += ': ' + esc(lbl(c.code === 'NO_RUN_PREPARED' ? NO_RUN_LABEL : GAP_LABEL, c.reason));
     return s;
   }
@@ -431,6 +519,8 @@
         // A result that was not read says why in its own words: an objective's reasons are not a reading's.
         if (/\/results$/.test(path) && (r.status === 400 || r.status === 404)) throw new Error(T('This objective did not prepare that check run.'));
         if (/\/results$/.test(path) && r.status === 409) throw new Error(T('Not read: the objective is closed, changed meanwhile, or holds as many readings as it takes.'));
+        if (/\/handoff$/.test(path) && (r.status === 409 || r.status === 404)) throw new Error(T('Not handed off: the brief is not approved here, or a hand-off of it already exists.'));
+        if (/\/followups$/.test(path) && (r.status === 409 || r.status === 404)) throw new Error(T('Not read: the follow-up is closed, changed meanwhile, or holds as many readings as it takes.'));
         if (r.status === 409) throw new Error(T('Objectives run in the Lab only. This server shows the office, not its work.'));
         if (r.status === 400) throw new Error(path.indexOf('/decisions/') === 0 ? T('A rejection needs a reason of at least three characters.') : T('Check the objective: a title, a priority, a deadline and at least one success criterion.'));
         if (r.status === 404) throw new Error(T('The office does not hold this objective.'));
@@ -441,7 +531,7 @@
   }
   /** The fields this screen cannot draw without. An absent field is reported, never drawn as empty. */
   function missing(d) {
-    return ['lab', 'capabilities', 'departments', 'agents', 'loop', 'stop', 'work'].filter(function (k) { return !d || !(k in d); });
+    return ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work'].filter(function (k) { return !d || !(k in d); });
   }
   function load() {
     OF.loading = true; OF.error = null;
@@ -511,8 +601,14 @@
         ts('This server is %s. Here the office shows its organisation and what each capability is; objectives are set, run and decided in the Lab, where nothing reaches production.', d.environment),
         '<button class="ar-btn ar-btn--sm" type="button" data-of-section="organisation">' + esc(T('See the organisation')) + '</button>');
     }
-    return '<div class="ar-of-grid"><div class="ar-of-col">' + newButton() + queueHtml() + listHtml() + performanceHtml() + costHtml() + '</div>'
+    return '<div class="ar-of-grid"><div class="ar-of-col" id="ar-of-col">' + colHtml() + '</div>'
       + '<div class="ar-of-main" id="ar-of-main">' + mainHtml() + '</div></div>';
+  }
+  function colHtml() { return newButton() + queueHtml() + listHtml() + performanceHtml() + costHtml(); }
+  /** An objective's state in its own words: a hand-off is open, closed as done or given up, not approved or rejected. */
+  function stateChip(kind, state, size) {
+    var own = kind === 'IMPLEMENTATION' && Object.prototype.hasOwnProperty.call(HANDOFF_STATE_LABEL, state);
+    return chip((own ? HANDOFF_STATE_KIND : STATE_KIND)[state] || 'none', lbl(own ? HANDOFF_STATE_LABEL : STATE_LABEL, state), '', size);
   }
   function newButton() {
     return '<button class="ar-btn ar-of-new' + (OF.form ? ' is-on' : '') + '" type="button" data-of-new aria-expanded="' + (OF.form ? 'true' : 'false') + '" aria-controls="ar-of-main">'
@@ -520,10 +616,11 @@
   }
   function itemHtml(o, extra) {
     var on = OF.sel === o.runId && !OF.form;
-    return '<li><button class="ar-wf-run ar-of-item' + (on ? ' is-on' : '') + '" type="button" data-of-run="' + esc(o.runId) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+    return '<li><button class="ar-wf-run' + (on ? ' is-on' : '') + '" type="button" data-of-run="' + esc(o.runId) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
       + '<span class="ar-wf-run-t">' + (o.title ? user(o.title) : code(o.key)) + '</span>'
-      + '<span class="ar-wf-run-m">' + chip(STATE_KIND[o.state] || 'none', lbl(STATE_LABEL, o.state), '', 'ar-chip--xs')
-      + (o.verdict ? chip(VERDICT_KIND[o.verdict] || 'none', lbl(VERDICT_LABEL, o.verdict), '', 'ar-chip--xs') : '') + '</span>'
+      + '<span class="ar-wf-run-m">' + stateChip(o.kind, o.state, 'ar-chip--xs')
+      + (o.outcome ? chip(FOLLOW_KIND[o.outcome] || 'none', lbl(FOLLOW_LABEL, o.outcome), '', 'ar-chip--xs')
+        : o.verdict ? chip(VERDICT_KIND[o.verdict] || 'none', lbl(VERDICT_LABEL, o.verdict), '', 'ar-chip--xs') : '') + '</span>'
       + '<span class="ar-wf-run-d">' + esc(lbl(KIND_LABEL, o.kind || 'GENERAL')) + ' · ' + esc(lbl(PRIORITY_LABEL, o.priority)) + ' · ' + esc(day(o.deadline)) + '</span>'
       + (extra ? '<span class="ar-wf-run-d">' + esc(extra) + '</span>' : '') + '</button></li>';
   }
@@ -531,7 +628,7 @@
     var q = OF.data.work.queue;
     return panel('Decisions waiting', q.length
       ? '<ul class="ar-of-list">' + q.map(function (o) {
-        return itemHtml(o, o.approval && o.approval.expired ? T('Expired: deciding it closes the objective as expired.') : ts('Decide by %s', when(o.approval && o.approval.expiresAt)));
+        return itemHtml(o, o.approval && o.approval.expired ? T(o.kind === 'IMPLEMENTATION' ? 'Its decision period passed: read its pull request, and you are asked again.' : 'Expired: deciding it closes the objective as expired.') : ts('Decide by %s', when(o.approval && o.approval.expiresAt)));
       }).join('') + '</ul>'
       : '<p class="ar-of-quiet">' + esc(T('No decision is waiting for you.')) + '</p>', q.length ? esc(num(q.length)) : '');
   }
@@ -540,7 +637,7 @@
     if (!w.objectives.length) {
       return panel('Objectives', emptyState('No objective yet', T('Set one with New objective: the Executive Director plans it, the Project Manager organises it, Engineering and Business Development assess it, Quality Assurance reviews it, and you decide.')));
     }
-    return panel('Objectives', '<ul class="ar-of-list">' + w.objectives.map(itemHtml).join('') + '</ul>',
+    return panel('Objectives', '<ul class="ar-of-list">' + w.objectives.map(function (o) { return itemHtml(o); }).join('') + '</ul>',
       esc(w.total > w.window ? tf('Latest %d of %d', w.window, w.total) : num(w.total)));
   }
   function performanceHtml() {
@@ -578,7 +675,7 @@
   function objectiveHtml(r) {
     var o = r.objective || {}, done = r.tasks.filter(function (t) { return t.status === 'COMPLETED' || t.status === 'AWAITING_DECISION'; }).length;
     var head = '<section class="ar-panel ar-of-obj"><div class="ar-wf-head"><div><h2 class="ar-wf-title">' + user(o.title || r.key) + '</h2>'
-      + '<div class="ar-wf-meta">' + chip(STATE_KIND[r.state] || 'none', lbl(STATE_LABEL, r.state), '', 'ar-chip--sm')
+      + '<div class="ar-wf-meta">' + stateChip(o.kind, r.state, 'ar-chip--sm')
       + '<span>' + esc(lbl(KIND_LABEL, o.kind || 'GENERAL')) + '</span>'
       + (o.subject ? '<span>' + esc(T('Subject')) + ': ' + code('#' + o.subject) + '</span>' : '')
       + '<span>' + esc(T('Priority')) + ': ' + esc(lbl(PRIORITY_LABEL, o.priority)) + '</span>'
@@ -605,10 +702,15 @@
           + (t.dependsOn.length ? '<span class="ar-of-step-d">' + esc(T('After')) + ' ' + t.dependsOn.map(function (x) { return esc(lbl(STEP_LABEL, x)); }).join(', ') + '</span>' : '')
           + '</button></li>';
       }).join('') + '</ol></section>';
-    return head + decisionHtml(r) + steps + '<div id="ar-of-task">' + taskHtml(r) + '</div><div id="ar-of-history">' + timelineHtml(r) + '</div>'
+    var hand = '<div class="ar-of-hand" id="ar-of-hand">' + handoffHtml(r) + '</div>', decision = '<div id="ar-of-decision">' + decisionHtml(r) + '</div>';
+    // A hand-off is read for its text and its pull request first; any other objective for its report and the decision it asks.
+    return head + (o.kind === 'IMPLEMENTATION' ? hand + decision : decision + hand) + steps + '<div id="ar-of-task">' + taskHtml(r) + '</div><div id="ar-of-history">' + timelineHtml(r) + '</div>'
       + '<p class="ar-sr" role="status" id="ar-of-live"></p>';
   }
 
+  function isHandoff(r) { return !!r && !!r.objective && r.objective.kind === 'IMPLEMENTATION'; }
+  /** The Executive Director's line: a hand-off is given out or not, any other objective approved or revised. */
+  function advice(r, recommendation) { return lbl(isHandoff(r) ? HANDOFF_ADVICE_LABEL : RECOMMENDATION_LABEL, recommendation); }
   function reportOf(r) { var t = r.tasks.filter(function (x) { return x.id === 'report'; })[0]; return t && t.output; }
   function decisionHtml(r) {
     var rep = reportOf(r), a = r.approval;
@@ -626,19 +728,21 @@
     var conditions = rep.conditions.length
       ? '<h3 class="ar-of-h">' + esc(T('Conditions from the quality review')) + '</h3><ul class="ar-of-lines">'
         + rep.conditions.map(function (c) { return '<li>' + said(c) + '</li>'; }).join('') + '</ul>' : '';
-    var pending = a && a.status === 'PENDING' && r.state === 'WAITING_APPROVAL';
-    var controls = pending
-      ? '<div class="ar-of-decide"><label class="ar-of-label" for="ar-of-reason">' + esc(T('Reason (required to reject)')) + '</label>'
+    var pending = a && a.status === 'PENDING' && r.state === 'WAITING_APPROVAL', hand = isHandoff(r);
+    var controls = pending && hand && a.expired
+      ? '<div class="ar-of-decide"><p class="ar-of-quiet">' + esc(T('Its decision period passed: read its pull request, and you are asked again.')) + '</p></div>'
+      : pending
+      ? '<div class="ar-of-decide"><label class="ar-of-label" for="ar-of-reason">' + esc(T(hand ? 'Reason (required to give it up)' : 'Reason (required to reject)')) + '</label>'
         + '<textarea class="ar-input ar-of-text" id="ar-of-reason" rows="2" maxlength="500"></textarea>'
         + (OF.notice ? '<p class="ar-of-error" role="alert">' + esc(OF.notice) + '</p>' : '')
-        + '<div class="ar-of-actions"><button class="ar-btn ar-of-approve" type="button" data-of-decide="APPROVED" data-of-approval="' + esc(a.id) + '"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(T('Approve')) + '</button>'
-        + '<button class="ar-btn" type="button" data-of-decide="REJECTED" data-of-approval="' + esc(a.id) + '"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(T('Reject')) + '</button></div>'
-        + '<p class="ar-of-quiet">' + said({ code: 'NOTHING_EXECUTED' }) + ' ' + esc(ts('Decide by %s', when(a.expiresAt))) + '</p></div>'
-      : a ? '<div class="ar-of-decided">' + kv('Decision', chip(a.status === 'APPROVED' ? 'ok' : a.status === 'REJECTED' ? 'crit' : 'none', lbl(APPROVAL_LABEL, a.status), '', 'ar-chip--sm'))
+        + '<div class="ar-of-actions"><button class="ar-btn ar-of-approve" type="button" data-of-decide="APPROVED" data-of-approval="' + esc(a.id) + '"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(T(hand ? 'Close as done' : 'Approve')) + '</button>'
+        + '<button class="ar-btn" type="button" data-of-decide="REJECTED" data-of-approval="' + esc(a.id) + '"' + (OF.busy ? ' disabled aria-busy="true"' : '') + '>' + esc(T(hand ? 'Give it up' : 'Reject')) + '</button></div>'
+        + '<p class="ar-of-quiet">' + (hand ? esc(T('Closing records your decision only: nothing is merged or deployed.')) : said({ code: 'NOTHING_EXECUTED' })) + ' ' + esc(ts('Decide by %s', when(a.expiresAt))) + '</p></div>'
+      : a ? '<div class="ar-of-decided">' + kv('Decision', hand ? stateChip('IMPLEMENTATION', r.state, 'ar-chip--sm') : chip(a.status === 'APPROVED' ? 'ok' : a.status === 'REJECTED' ? 'crit' : 'none', lbl(APPROVAL_LABEL, a.status), '', 'ar-chip--sm'))
         + kv('Decided', esc(when(a.decidedAt))) + (a.rejectedReason ? kv('Reason', user(a.rejectedReason)) : '') + '</div>' : '';
     return '<section class="ar-panel ar-of-report' + (pending ? ' is-pending' : '') + '"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('Consolidated report')) + '</h2>'
       + chip(VERDICT_KIND[rep.verdict] || 'none', lbl(VERDICT_LABEL, rep.verdict), '', 'ar-chip--sm') + '</div>'
-      + '<p class="ar-of-lead">' + esc(lbl(RECOMMENDATION_LABEL, rep.recommendation)) + '</p>'
+      + '<p class="ar-of-lead">' + esc(advice(r, rep.recommendation)) + '</p>'
       + '<p class="ar-of-ask"><strong>' + esc(T('Decision required')) + ':</strong> ' + said(rep.decision) + '</p>'
       + conditions + follow + controls + '</section>';
   }
@@ -681,6 +785,8 @@
     if (tool === 'readCiResults') return tf('%d of %d checks passed · %d failed · %d running', v.summary.passed, v.summary.total, v.summary.failed, v.summary.pending);
     if (tool === 'readWorkItem') return tf('#%d · %d paths named · %d acceptance criteria', v.number, v.named.length, v.acceptance.length);
     if (tool === 'readCodebaseMap') return tf('%d files mapped · %d not found · %d checks to pass', v.paths.length, v.unresolved.length, v.gates.length);
+    if (tool === 'readApprovedBrief') return v.brief ? tf('%d files · %d checks to pass', v.brief.files.items.length, v.brief.gates.items.length) : T('No brief');
+    if (tool === 'readImplementation') return v.pull ? tf('Pull request #%d · commits: %d', v.pull.number, v.pull.commits) : T('No pull request yet');
     if (tool === 'readDispatchResult') return T(RUN_CHECK_LABEL[v.request.check] || '') + ' · ' + lbl(OUTCOME_LABEL, v.outcome);
     if (tool === 'readDeployment') {
       return v.health.state === 'READ' ? tf('Production HTTP %d in %d ms', v.health.value.status, v.health.value.ms) : ts('Production health: %s', lbl(GAP_LABEL, v.health.state));
@@ -769,8 +875,8 @@
         + o.schedule.map(function (s) { return '<tr><td>' + esc(lbl(MILESTONE_LABEL, s.id)) + '</td><td>' + deptTitle(s.department) + '</td><td>' + esc(day(s.start)) + '</td><td>' + esc(day(s.due)) + '</td></tr>'; }).join('')
         + '</tbody></table></div>';
     }
-    // A development task's brief is drawn at the task's full width, beneath this column (taskHtml).
-    if (step === 'engineering' && o.brief) {
+    // A development task's brief is drawn at the task's full width, beneath this column (taskHtml); a hand-off has a panel of its own.
+    if (step === 'engineering' && (o.brief || 'handoff' in o)) {
       return '<h3 class="ar-of-h">' + esc(T('Findings')) + '</h3>' + lines(o.findings, 'None recorded.')
         + '<h3 class="ar-of-h">' + esc(T('Proposed work')) + '</h3>' + lines(o.workItems, 'None recorded.');
     }
@@ -795,7 +901,7 @@
             + (c.ok ? '' : chip(c.severity === 'BLOCKING' ? 'crit' : 'warn', lbl(SEVERITY_LABEL, c.severity), '', 'ar-chip--xs')) + '</li>';
         }).join('') + '</ul>';
     }
-    return kv('Recommendation', esc(lbl(RECOMMENDATION_LABEL, o.recommendation))) + kv('Follow-up work', esc(num(o.followUps.length)))
+    return kv('Recommendation', esc(advice(OF.detail[OF.sel], o.recommendation))) + kv('Follow-up work', esc(num(o.followUps.length)))
       + kv('Deliverables', o.deliverables.map(function (x) { return esc(lbl(STEP_LABEL, x.step)); }).join(', '));
   }
   /** Where a brief's item comes from: read today, a rule this office states, a package script, a CI step, or not available. */
@@ -965,7 +1071,9 @@
   }
   /** Copy one value. Without a clipboard the value is selected instead, so it can be copied by keyboard. */
   function copyValue(btn) {
-    var value = btn.getAttribute('data-of-copy'), row = btn.parentNode, shown = row && row.querySelector('code');
+    var row = btn.parentNode, shown = row && row.querySelector('code');
+    // A long text is copied from where it is shown; a value is copied as the server sent it.
+    var value = btn.getAttribute('data-of-copy') || (shown ? shown.textContent : '');
     var select = function () {
       if (!shown || !window.getSelection) return;
       var range = document.createRange(); range.selectNodeContents(shown);
@@ -977,6 +1085,121 @@
       btn.classList.add('is-done'); announce(T('Copied'));
       setTimeout(function () { btn.classList.remove('is-done'); }, 1600);
     }, select);
+  }
+
+  // ── the hand-off of an approved brief, and its pull request ──────────────────
+
+  /** Beneath an approved brief: hand it off, or why not, and the hand-offs already made. On a hand-off: its text and its pull request. */
+  function handoffHtml(r) {
+    var h = r.handoff;
+    if (!h) return '';
+    return h.role === 'SOURCE' ? sourceHtml(r, h) : h.handoff ? textHtml(r, h) + followHtml(r, h) : '';
+  }
+  function notice(key) { return OF.handNotice[key] ? '<p class="ar-of-error" role="alert">' + esc(OF.handNotice[key]) + '</p>' : ''; }
+  function sourceHtml(r, h) {
+    // A brief that was never approved and never will be has nothing to hand off: no empty panel for it.
+    if (h.refused === 'NOT_A_BRIEF' || (h.refused === 'NOT_APPROVED' && r.state !== 'WAITING_APPROVAL' && !h.runs.length)) return '';
+    var busy = OF.handBusy === r.runId;
+    var runs = h.runs.length ? '<ul class="ar-of-list">' + h.runs.map(function (x) {
+      return '<li><button class="ar-wf-run" type="button" data-of-run="' + esc(x.runId) + '"><span class="ar-wf-run-t">' + esc(T('Hand-off')) + ' ' + code(x.key.split('-').pop()) + '</span>'
+        + '<span class="ar-wf-run-m">' + stateChip('IMPLEMENTATION', x.state, 'ar-chip--xs') + (x.outcome ? chip(FOLLOW_KIND[x.outcome] || 'none', lbl(FOLLOW_LABEL, x.outcome), '', 'ar-chip--xs') : '') + '</span>'
+        + '<span class="ar-wf-run-d">' + esc(when(x.createdAt)) + '</span></button></li>';
+    }).join('') + '</ul>' : '';
+    return '<section class="ar-panel"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('Hand-off')) + '</h2></div>'
+      + '<p class="ar-of-desc">' + esc(h.refused ? lbl(HANDOFF_REFUSED_TEXT, h.refused) : T('Write this brief out for a separate Claude Code session. The office sends it nowhere: you give it to the session, and only you merge.')) + '</p>'
+      + notice(r.runId) + runs
+      + (h.refused ? '' : '<div class="ar-of-actions"><button class="ar-btn ar-of-approve ar-of-read-result" type="button" data-of-handoff="' + esc(r.runId) + '"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + esc(busy ? T('Preparing…') : T('Prepare the hand-off')) + '</button></div>')
+      + '</section>';
+  }
+  function textHtml(r, h) {
+    var x = h.handoff;
+    var facts = kv('From the approved brief', '<button class="ar-btn ar-btn--sm" type="button" data-of-run="' + esc(x.source.runId) + '">' + esc(T('Open the brief')) + '</button>')
+      + kv('Its branch', code(x.branch))
+      + kv('Starts from', (x.start.from === 'PULL_HEAD' ? esc(T('The pull request\'s head')) : code('main')) + ' ' + code(K.short(x.start.commit, 12)))
+      + (x.digest ? kv('Digest', code(K.short(x.digest, 16))) : '');
+    var body = x.withheld ? '<p class="ar-of-quiet">' + esc(lbl(WITHHELD_TEXT, x.withheld)) + '</p>'
+      : '<ol class="ar-of-crit"><li>' + esc(T('Open a new Claude Code session for this repository.')) + '</li><li>' + esc(T('Copy the text below and give it to that session.')) + '</li><li>'
+        + esc(T('Come back and read its pull request here. You review it on GitHub, and only you merge it.')) + '</li></ol>'
+        + '<div class="ar-of-handtext"><button class="ar-btn ar-of-approve ar-of-copy" type="button" data-of-copy="">' + esc(T('Copy the hand-off')) + '</button>'
+        + '<pre class="ar-of-log ar-of-handpre" dir="ltr" lang="en" tabindex="0" role="group" data-no-i18n data-user-content aria-label="' + esc(T('The hand-off text, in English')) + '"><code>' + esc(x.text) + '</code></pre></div>';
+    return '<section class="ar-panel"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('Hand-off')) + '</h2><span class="ar-panel-note">' + code(x.id) + '</span></div>'
+      + '<div class="ar-of-cols ar-of-handcols"><div>' + facts + '</div><div>' + body + '</div></div></section>';
+  }
+  /** What the pull request amounts to at the last reading, what differs from the hand-off, and the readings before it. */
+  function followHtml(r, h) {
+    var x = h.handoff, list = h.followUps, last = list[list.length - 1], busy = OF.handBusy === r.runId, open = r.state === 'WAITING_APPROVAL';
+    var at = function (seq) { var e = r.timeline.filter(function (t) { return t.seq === seq; })[0]; return e ? when(e.at) : '—'; };
+    var body = '<p class="ar-of-quiet">' + esc(T(x.withheld ? 'There is no pull request to follow.' : 'Its pull request has not been read.')) + '</p>';
+    if (last) {
+      var p = last.pull, c = last.checks, v = last.review;
+      var fact = function (k, html) { return '<div class="ar-of-failfact"><dt>' + esc(T(k)) + '</dt><dd>' + html + '</dd></div>'; };
+      var checks = !c ? '—' : c.required ? esc(tf('%d of %d required checks passed', c.required.passed, c.required.total)) : esc(tf('%d of %d checks passed', c.passed, c.total));
+      body = '<p class="ar-of-run-o">' + chip(FOLLOW_KIND[last.outcome] || 'none', lbl(FOLLOW_LABEL, last.outcome), '', 'ar-chip--sm') + ' ' + esc(lbl(FOLLOW_TEXT, last.outcome))
+        + (last.reason ? ' ' + esc(lbl(GAP_LABEL, last.reason)) + '.' : '') + '</p>'
+        + (p ? '<dl class="ar-of-result ar-of-pullfacts">'
+          + fact('Pull request', '<a class="ar-of-runlink" href="https://github.com/' + GITHUB_REPO + '/pull/' + esc(String(p.number)) + '" target="_blank" rel="noopener noreferrer">' + esc('#' + p.number) + '</a> ' + user(p.title)
+            + ' ' + chip('none', p.merged ? T('Merged') : p.state === 'closed' ? T('Closed') : p.draft ? T('Draft') : T('Open'), '', 'ar-chip--xs'))
+          + fact('Latest commit', code(K.short(p.headSha, 12)))
+          + fact('Checks', checks)
+          + fact('Your review', !v ? '—' : v.owner ? esc(lbl(REVIEW_LABEL, v.owner)) : esc(T('None yet')))
+          + fact('Files changed', p.files === null ? '—' : esc(num(p.files)))
+          + fact('Commits that failed', esc(num(last.failedCommits)))
+          + fact('Recorded', esc(at(last.seq)) + ' · ' + esc(tf('event %d', last.seq))) + '</dl>' : '')
+        + (c && c.failures.length ? '<ul class="ar-of-lines">' + c.failures.map(function (f) { return '<li>' + said({ code: 'CI_FAILURE', check: f.check, failureClass: f.failureClass, step: f.step }) + '</li>'; }).join('') + '</ul>' : '')
+        + (p ? '<h3 class="ar-of-h">' + esc(T('Differs from the hand-off')) + '</h3>' + lines(last.deviations, 'Nothing differs from the hand-off.')
+          + (last.governance.length ? '<h3 class="ar-of-h">' + esc(T('What GitHub does not enforce')) + '</h3>' + lines(last.governance, 'None recorded.') : '') : '')
+        + (list.length > 1 ? '<h3 class="ar-of-h">' + esc(T('Earlier readings')) + '</h3><ol class="ar-of-timeline">' + list.slice(0, -1).reverse().map(function (y) {
+          return '<li class="ar-of-ev"><span class="ar-of-ev-n">' + esc(num(y.seq)) + '</span><span class="ar-of-ev-b"><span class="ar-of-ev-t">' + esc(lbl(FOLLOW_LABEL, y.outcome)) + '</span><span class="ar-of-ev-m">'
+            + esc(at(y.seq)) + (y.pull ? ' · ' + code(K.short(y.pull.headSha, 12)) : '') + '</span></span></li>';
+        }).join('') + '</ol>' : '');
+    }
+    var control = x.withheld ? '' : !open ? '<p class="ar-of-item-m">' + esc(T('This follow-up is closed: its record takes no further reading.')) + '</p>'
+      : '<button class="ar-btn ar-of-read-result" type="button" data-of-follow="' + esc(r.runId) + '"' + (busy ? ' disabled aria-busy="true"' : '') + '>' + esc(busy ? T('Reading…') : T(last ? 'Read the pull request again' : 'Read the pull request')) + '</button>'
+        + '<p class="ar-of-item-m">' + esc(tf('Read only when you ask: %d of %d readings used.', h.reads, h.limit)) + '</p>';
+    return '<section class="ar-panel"><div class="ar-panel-head"><h2 class="ar-panel-title">' + esc(T('Its pull request')) + '</h2></div><div class="ar-of-follow">' + body + notice(r.runId) + control + '</div></section>';
+  }
+  function paintHand() {
+    var r = OF.detail[OF.sel], box = HOST && HOST.querySelector('#ar-of-hand');
+    if (r && box) box.innerHTML = handoffHtml(r);
+  }
+  /** The Owner hands off the brief on screen. The new record opens with its text. */
+  function handOff(id) {
+    if (OF.handBusy) return;
+    OF.handBusy = id; delete OF.handNotice[id]; paintHand();
+    call('POST', '/objectives/' + encodeURIComponent(id) + '/handoff', {}).then(function (res) {
+      OF.handBusy = null; delete OF.detail[id];
+      return load().then(function () { return loadDetail(res.runId); }).then(function () {
+        if (OF.sel !== id || OF.form) { paintBody(); return; }
+        OF.sel = res.runId; OF.task = 'report'; paintBody();
+        var b = HOST && HOST.querySelector('#ar-of-hand [data-of-copy]'); if (b) b.focus();
+        announce(T('The hand-off is ready to copy.'));
+      });
+    }).catch(function (e) {
+      OF.handBusy = null; OF.handNotice[id] = e.message;
+      if (OF.sel === id) { paintHand(); var b = HOST && HOST.querySelector('[data-of-handoff]'); if (b) b.focus(); }
+    });
+  }
+  /** One reading of the hand-off's pull request. Only what it changed is drawn again: a reason being typed stays. */
+  function follow(id) {
+    if (OF.handBusy) return;
+    var asked = OF.detail[id] && OF.detail[id].approval ? OF.detail[id].approval.id : null;
+    var again = function () {
+      if (OF.sel !== id || OF.form) return;
+      paintHand(); paintTask();
+      var r = OF.detail[id], box = HOST && HOST.querySelector('#ar-of-decision');
+      if (r && box && r.approval && r.approval.id !== asked) { asked = r.approval.id; box.innerHTML = decisionHtml(r); }
+      var b = HOST && HOST.querySelector('[data-of-follow]'); if (b) b.focus();
+    };
+    OF.handBusy = id; delete OF.handNotice[id]; again();
+    call('POST', '/objectives/' + encodeURIComponent(id) + '/followups', {}).then(function (res) {
+      if (res.status === 'REFUSED') OF.handNotice[id] = (res.code === 'STOPPED' ? T('Stopped by the emergency stop. The refusal is recorded.') : T('The reading was refused. The refusal is recorded.'));
+      return Promise.all([loadDetail(id, true), load()]).then(function () {
+        if (OF.detailError[id] && !OF.handNotice[id]) OF.handNotice[id] = OF.detailError[id];
+        OF.handBusy = null; again();
+        var col = HOST && HOST.querySelector('#ar-of-col'); if (col && OF.data && !OF.error) col.innerHTML = colHtml();
+        if (OF.sel === id) announce(OF.handNotice[id] || lbl(FOLLOW_LABEL, res.outcome));
+      });
+    }).catch(function (e) { OF.handBusy = null; OF.handNotice[id] = e.message; again(); });
   }
 
   function timelineHtml(r) {
@@ -1050,6 +1273,9 @@
     }).join('');
     return panel('What the office can and cannot do', '<div class="ar-table-wrap"><table class="ar-table ar-of-table"><thead><tr><th scope="col">' + esc(T('Capability'))
       + '</th><th scope="col">' + esc(T('Status')) + '</th><th scope="col">' + esc(T('What it means')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>')
+      + panel('Open risks', '<p class="ar-wf-notice">' + esc(T('Each stays here until the change that closes it is merged.')) + '</p><div class="ar-table-wrap"><table class="ar-table ar-of-table"><thead><tr><th scope="col">' + esc(T('Risk'))
+        + '</th><th scope="col">' + esc(T('What it means')) + '</th><th scope="col">' + esc(T('Tracked in')) + '</th></tr></thead><tbody>'
+        + d.risks.map(function (x) { return '<tr><td>' + TX(x.label) + '</td><td class="ar-of-note">' + TX(x.note) + '</td><td>' + code(x.doc) + '</td></tr>'; }).join('') + '</tbody></table></div>', esc(num(d.risks.length)))
       + panel('The office loop', kv('Loop', code(l.id + '@' + l.version)) + kv('Digest', code(K.short(l.digest, 16)))
         + kv('Steps', l.steps.map(function (s) { return esc(lbl(STEP_LABEL, s.id)); }).join(' · '))
         + kv('Budget per objective', esc(tf('EUR %d · %d pass · %d retries', l.budgets.maxEur, l.budgets.maxIterations, l.budgets.maxRetriesPerStep)))
@@ -1114,22 +1340,29 @@
     var err = again.querySelector('.ar-of-error');
     if (err && err.focus) { err.setAttribute('tabindex', '-1'); err.focus(); }
   }
+  /** What the shared dialog asks before a decision: its question, what happens, and the button. Looked up when asked. */
+  var OBJECTIVE_ASK = {
+    yes: ['Approve this objective?', 'Your approval is recorded and the objective closes as approved. Nothing is carried out automatically: the follow-up work is for people to do.', 'Approve'],
+    no: ['Reject this objective?', 'Your rejection and its reason are recorded, and the objective closes as rejected.', 'Reject'],
+  };
+  var HANDOFF_ASK = {
+    yes: ['Close this follow-up as done?', 'It closes with its last reading in the record. Nothing is merged or deployed, and the pull request stays as it is on GitHub.', 'Close as done'],
+    no: ['Give this hand-off up?', 'Your reason is recorded, and the brief can be handed off again. The pull request stays as it is on GitHub.', 'Give it up'],
+  };
   function decide(btn) {
     if (OF.busy) return;
     var decision = btn.getAttribute('data-of-decide'), id = btn.getAttribute('data-of-approval');
     var reasonBox = HOST.querySelector('#ar-of-reason');
     var reason = reasonBox ? reasonBox.value.trim() : '';
+    var r = OF.detail[OF.sel], title = r && r.objective ? r.objective.title : '', hand = isHandoff(r);
     if (decision === 'REJECTED' && reason.length < 3) {
-      OF.notice = T('A rejection needs a reason of at least three characters.'); paintMain();
+      OF.notice = T(hand ? 'Giving it up needs a reason of at least three characters.' : 'A rejection needs a reason of at least three characters.'); paintMain();
       var box = HOST.querySelector('#ar-of-reason'); if (box) box.focus(); return;
     }
-    var r = OF.detail[OF.sel], title = r && r.objective ? r.objective.title : '';
+    var words = hand ? HANDOFF_ASK : OBJECTIVE_ASK, w = words[decision === 'APPROVED' ? 'yes' : 'no'];
     var ask = window.famDialog && typeof window.famDialog.confirm === 'function'
       ? window.famDialog.confirm({
-        title: decision === 'APPROVED' ? T('Approve this objective?') : T('Reject this objective?'),
-        subject: title,
-        message: decision === 'APPROVED' ? T('Your approval is recorded and the objective closes as approved. Nothing is carried out automatically: the follow-up work is for people to do.') : T('Your rejection and its reason are recorded, and the objective closes as rejected.'),
-        confirmLabel: decision === 'APPROVED' ? T('Approve') : T('Reject'),
+        title: T(w[0]), subject: title, message: T(w[1]), confirmLabel: T(w[2]),
         danger: decision === 'REJECTED',
       })
       : Promise.resolve(false);
@@ -1160,6 +1393,8 @@
       if (t.closest('[data-of-cancel]')) { OF.form = false; OF.formError = null; paintBody(); var nb = HOST.querySelector('[data-of-new]'); if (nb) nb.focus(); return; }
       if ((b = t.closest('[data-of-run]'))) { select(b.getAttribute('data-of-run')); return; }
       if ((b = t.closest('[data-of-copy]'))) { copyValue(b); return; }
+      if ((b = t.closest('[data-of-handoff]'))) { handOff(b.getAttribute('data-of-handoff')); return; }
+      if ((b = t.closest('[data-of-follow]'))) { follow(b.getAttribute('data-of-follow')); return; }
       if ((b = t.closest('[data-of-result]'))) { readResult(b.getAttribute('data-of-result')); return; }
       if ((b = t.closest('[data-of-task]'))) { selectTask(b.getAttribute('data-of-task')); return; }
       if ((b = t.closest('[data-of-decide]'))) { decide(b); }
@@ -1185,7 +1420,7 @@
       }
     },
     /** The room's Refresh: read everything again next time it is drawn. */
-    reset: function () { OF.data = null; OF.error = null; OF.detail = {}; OF.detailError = {}; OF.busy = false; OF.runBusy = null; OF.runNotice = {}; },
+    reset: function () { OF.data = null; OF.error = null; OF.detail = {}; OF.detailError = {}; OF.busy = false; OF.runBusy = null; OF.runNotice = {}; OF.handBusy = null; OF.handNotice = {}; },
     /** Leaving the room: the form and the selection are dropped; nothing keeps running. */
     teardown: function () { OF.form = false; OF.formError = null; OF.notice = null; OF.section = 'work'; HOST = null; },
   };

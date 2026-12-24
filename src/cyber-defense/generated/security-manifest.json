@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-23T11:15:43.088Z",
+  "generatedAt": "2026-12-24T07:32:58.958Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 67,
-    "handlers": 1029,
+    "handlers": 1031,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -395,7 +395,7 @@
       {
         "path": "/system/agents/office",
         "module": "agents-office.routes",
-        "handlers": 5,
+        "handlers": 7,
         "public": 0,
         "routerWideAuth": true
       },
@@ -744,9 +744,9 @@
       "src/services/vision-realtime.service.ts"
     ],
     "tenancy": {
-      "idParameters": 528,
+      "idParameters": 530,
       "guarded": 219,
-      "exempt": 309,
+      "exempt": 311,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -754,7 +754,7 @@
       "byRouter": {
         "agents-office.routes": {
           "guarded": 0,
-          "exempt": 3,
+          "exempt": 5,
           "unguarded": 0
         },
         "agents-room.routes": {
@@ -1015,13 +1015,13 @@
       }
     },
     "authorization": {
-      "handlers": 1029,
+      "handlers": 1031,
       "byKind": {
         "public": 35,
         "member": 365,
         "scoped": 71,
         "roles": 292,
-        "platform-owner": 204,
+        "platform-owner": 206,
         "creator": 62
       },
       "memberUnreviewed": [],
@@ -1029,7 +1029,7 @@
       "ownerRoomViolations": [],
       "byRouter": {
         "agents-office.routes": {
-          "platform-owner": 5
+          "platform-owner": 7
         },
         "agents-room.routes": {
           "platform-owner": 6
@@ -2187,6 +2187,8 @@
         "POST /system/agents/kill-switch": "platform-owner",
         "POST /system/agents/office/decisions/:approvalId": "platform-owner",
         "POST /system/agents/office/objectives": "platform-owner",
+        "POST /system/agents/office/objectives/:runId/followups": "platform-owner",
+        "POST /system/agents/office/objectives/:runId/handoff": "platform-owner",
         "POST /system/agents/office/objectives/:runId/results": "platform-owner",
         "POST /system/agents/stop": "platform-owner",
         "POST /system/clubs": "platform-owner",
@@ -2507,7 +2509,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 528 route id parameter(s) checked against the caller's club before the handler; 309 exempted by name with a reason; 0 unguarded."
+      "note": "219 of 530 route id parameter(s) checked against the caller's club before the handler; 311 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2731,7 +2733,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1029 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 204 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1031 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
@@ -2803,7 +2805,7 @@
       "id": "db-rls-system-paths-reviewed",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "32 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-objective-close, office-objective-read, office-objective-result, office-objective-start, office-read-facts, office-read-objective, office-read-work, office-tool-agent-runtime, office-tool-commercial-plans, office-tool-loop-runs, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
+      "note": "36 named path(s) act across clubs (agent-stop-running-jobs, creator-account, creator-session, creator-signin, creator-signup, events-announce, events-calendar, events-lifecycle, events-organizer, events-registration, events-standings, office-approval-read, office-approval-request, office-handoff-check, office-handoff-follow, office-handoff-read, office-objective-close, office-objective-read, office-objective-result, office-objective-start, office-read-facts, office-read-objective, office-read-work, office-tool-agent-runtime, office-tool-approved-brief, office-tool-commercial-plans, office-tool-loop-runs, payment-events, platform-approval-decide, platform-approval-refusal, platform-audit-chain, platform-owner, public-offer, staff-market-move, transfer-settlement, video-transcode); each is reviewed by name."
     },
     {
       "id": "storage-key-club-prefixed",
@@ -2857,7 +2859,7 @@
       "id": "office-egress-read-only",
       "status": "PRESENT",
       "evidence": "src/platform/office/egress.ts",
-      "note": "The AI Office reads GitHub and production's health anonymously: GET only, no body, no credential, a fixed host and route allowlist checked before any request, one redirect followed only from a job log to GitHub's log stores, time, size and hourly limits, and nothing else in the platform calls it."
+      "note": "The AI Office reads GitHub and production's health anonymously: GET only, no body, no credential, a fixed host and route allowlist checked before any request, one redirect followed only from a job log to GitHub's log stores, time, size and hourly limits, and nothing else in the platform calls it. No other office file opens a connection or starts a process: a hand-off is written and shown, never sent."
     },
     {
       "id": "agent-runtime-totals-only",
@@ -3251,6 +3253,7 @@
         "src/platform/innovation/flags.ts",
         "src/platform/intelligence/emergency-stop.ts",
         "src/platform/neural-twin/compose.ts",
+        "src/platform/office/handoff.ts",
         "src/platform/office/reproduce.ts",
         "src/platform/product-design/brand-image.ts",
         "src/platform/product-design/core.ts",
