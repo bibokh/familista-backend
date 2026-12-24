@@ -285,7 +285,8 @@ describe('the security manifest\'s control for this workflow (office-dispatch-wo
     ['GitHub no longer told to refuse the cache', '    cache-mode: none\n', ''],
     ['a cache it may read', '    cache-mode: none\n', '    cache-mode: read\n'],
     ['an artifact', '      - name: Install deps\n', '      - uses: actions/upload-artifact@0000000000000000000000000000000000000000 # v4.0.0\n      - name: Install deps\n'],
-    ['an action by its tag', 'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444', 'actions/setup-node@v5'],
+    // Whatever release the file pins: a Dependabot update of the action must not fail here.
+    ['an action by its tag', /actions\/setup-node@[0-9a-f]{40}/.exec(WF)![0], 'actions/setup-node@v5'],
     ['a longer run', 'timeout-minutes: 20', 'timeout-minutes: 60'],
     ['a paid runner', 'runs-on: ubuntu-latest', 'runs-on: ubuntu-latest-16-cores'],
     ['an input expanded in the shell', '[[ "$SHA" =~ ^[0-9a-f]{40}$ ]]', '[[ "${{ inputs.sha }}" =~ ^[0-9a-f]{40}$ ]]'],

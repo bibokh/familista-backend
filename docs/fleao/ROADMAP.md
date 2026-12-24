@@ -299,13 +299,13 @@ emergency stop. Each step is its own pull request, merged only on the Owner's ap
 |---|---|---|
 | M1–M4 | Organisation and loop; read-only tools; GitHub, CI and deploy readings; development briefs | Merged |
 | M4b-1 | Check runs prepared by the office, started by the Owner on GitHub, read back | Merged; demonstrated once |
-| M5-1 | An approved brief handed to a separate Claude Code session; its pull request followed, read-only | This step |
-| M5-2 | A GitHub identity for Claude that is not the Owner's, and required review on `main` | Not approved; needs D1 |
+| M5-1 | An approved brief handed to a separate Claude Code session; its pull request followed, read-only | Merged; in production, runs in the Lab only |
+| M5-2 | A GitHub identity for Claude that is not the Owner's, and required review on `main` | Stage A (secrets, cache, backup and restore) verified, one scheduled backup still to come; the identity, required review and write access are not approved |
 
 **Open checks and risks.** The office shows them to the Owner (`OFFICE_OPEN_RISKS`) until each is closed:
 - a coach cannot see or use the AI Office: automated tests prove it; the signed-in check in production is still to do;
-- review on `main` is not enforced, Claude acts as the Owner's account, and workflow secrets are repository-wide
-  (`docs/security/github-governance.md`);
+- review on `main` is not enforced and Claude acts as the Owner's account. Workflow secrets are limited to `main`, but a
+  merge without review could still reach them (`docs/security/github-governance.md`, "Where it stands");
 - the emergency stop after a database restore (L1.1);
 - the audit log's bulk wipe and the audit chain's external anchor (`docs/BACKUP_AND_RESTORE.md`, `L2-MIGRATION.md`).
 

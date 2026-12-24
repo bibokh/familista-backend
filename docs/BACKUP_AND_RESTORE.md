@@ -17,7 +17,7 @@ recover. Code: `src/security/backup/`, command line `src/scripts/backup.ts`
 | A backup that silently fails | A failed run is recorded as a failed `BackupRecord`, and the GitHub Actions run that triggered it fails, so GitHub emails the owner. |
 | Abuse of the trigger | `POST /internal/backups/run` takes no input and runs only the fixed runner. HMAC-SHA256 over method, path and timestamp (5-minute window, constant-time), closed without a secret, rate-limited, one run at a time (advisory lock) and none within 12 hours of a success — a leaked or replayed request can cause at most one extra backup a day. |
 | A backup that cannot be restored | CI takes a real backup and restores it into an empty PostgreSQL on every pull request. Every week the `restore-drill` workflow restores the **newest production backup** into a throwaway PostgreSQL 18 and proves it (below). |
-| The restore key, once the automated drill holds it | It is a GitHub **environment** secret that only `main` can use; the drill job gets no database URL, refuses one if present, restores only into a container it made (no published port), and prints no key, password, URL or bucket. Anyone who can push to `main` or edit that environment can reach the key — the price of an unattended drill. Leave the secrets unset to keep the key strictly offline; the manual drill still works. |
+| The restore key, once the automated drill holds it | It is a GitHub **environment** secret that only `main` can use; the drill job gets no database URL, refuses one if present, restores only into a container it made (no published port), and prints no key, password, URL or bucket. The job waits for the owner's approval (required reviewer) before it gets the key. Someone who can change `main` and have that run approved, or edit that environment, can reach the key — the price of an automated drill. Leave the secrets unset to keep the key strictly offline; the manual drill still works. |
 | Forged or leaked backup records | `/api/v1/phase-o/monitoring/backups` (GET and POST) is platform authority only — the owner or `SUPER_ADMIN`; no club role. |
 
 Nothing here makes the platform unbreakable. It narrows what a single
@@ -277,7 +277,9 @@ chain. The self-test has no secret and reads no bucket.
 
 1. **Settings → Environments → New environment** `restore-drill`. Under
    *Deployment branches and tags* choose *Selected branches and tags* and add
-   `main` — the drill job, and only it, can then read the secrets below.
+   `main` — the drill job, and only it, can then read the secrets below. Under
+   *Required reviewers* add yourself: every drill, the weekly one included, then
+   waits for your approval before it gets them.
 2. Add these **environment secrets** (values never appear in logs):
 
 | Secret | Value |
