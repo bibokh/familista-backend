@@ -61,14 +61,19 @@ and when anyone with access leaves.
 | `MODEL_SIGNING_PRIVATE_KEY` (not set yet) | model promotions (Batch 5, R8) | new Ed25519 pair offline; existing promotions verify only against the key that signed them, so re-promote active models after rotating |
 | `MFA_REQUIRED_FOR_ADMINS` (not a secret) | admin MFA switch | — |
 
-## GitHub repository secrets
+## GitHub environment secrets
 
-| Secret | Used by | Rotation |
+There are no repository secrets (2026-12-24). Change a value in Settings → Environments → the environment named here.
+
+| Secret | Environment, used by | Rotation |
 |---|---|---|
-| `BACKUP_TRIGGER_SECRET` | `.github/workflows/backup.yml` | as above, together with the Render value |
-| `RENDER_DEPLOY_HOOK_URL` | `.github/workflows/deploy.yml` | regenerate the deploy hook in Render (Settings → Deploy Hook), paste it as the secret; the old hook stops working immediately |
+| `BACKUP_TRIGGER_SECRET` | `backup`, `.github/workflows/backup.yml` | as above, together with the Render value |
+| `RENDER_DEPLOY_HOOK_URL` | `production`, `.github/workflows/deploy.yml` | regenerate the deploy hook in Render (Settings → Deploy Hook), paste it as the secret; the old hook stops working immediately |
+| `BACKUP_ENCRYPTION_PRIVATE_KEY`, `BACKUP_SIGNING_PUBLIC_KEY` | `restore-drill`, `.github/workflows/restore-drill.yml` | replace both here when the pair in Render is rotated; until then the drill fails on the first new backup |
+| `BACKUP_S3_*` | `restore-drill`, the same workflow | a new **Read Only** Backblaze key; set; delete the old one |
 
 ## Never stored anywhere online
 
-`BACKUP_ENCRYPTION_PRIVATE_KEY` (and every retired one) and `BACKUP_SIGNING_PUBLIC_KEY` history live only in the owner's offline
-record. They are never added to Render or GitHub.
+Every retired `BACKUP_ENCRYPTION_PRIVATE_KEY` and the `BACKUP_SIGNING_PUBLIC_KEY` history live only in the owner's offline record.
+The current pair is there too, and in one other place: GitHub's `restore-drill` environment, for the automated drill
+(`docs/BACKUP_AND_RESTORE.md`). No restore key is ever added to Render.

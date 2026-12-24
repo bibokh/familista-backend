@@ -43,11 +43,46 @@ Status labels used below:
 | Workflow tokens | every workflow `contents: read`; no job asks for `write`; no `pull_request_target` | `tests/ci-hardening`, `tests/github-governance` |
 | Secrets | `RENDER_DEPLOY_HOOK_URL` (deploy) and `BACKUP_TRIGGER_SECRET` (backup) are **repository** secrets; the restore drill's keys are in the `restore-drill` environment, main only, as its workflow states (**confirm** in Settings → Environments) | workflow files |
 
-**What that means today:**
+**What that meant on that day** (where it stands now: below):
 - **CI is enforced.**
 - **Review is not.** Because Claude acts as the owner's account, anything that account can do, Claude can do. Claude can merge, and could approve any pull request not authored by `bibokh`.
 - **Write access is production access.** Repository secrets reach any workflow on any branch pushed by anyone with write access.
 - **The deploy workflow can be run by hand** by anyone with write access (closed since: §2).
+
+### Where it stands (2026-12-24)
+
+The owner read the settings on GitHub; the runs are public. "Verified" means a run or GitHub's own answer shows it.
+
+| Fact | State | Evidence |
+|---|---|---|
+| Repository secrets | none; all ten secret entries belong to environments | the owner, on GitHub |
+| `backup` environment | `main` only | **Verified**: [backup #97](https://github.com/bibokh/familista-backend/actions/runs/51561464676) from `main` took a real backup; [#98](https://github.com/bibokh/familista-backend/actions/runs/51562338708) from another branch was refused before a runner started ("not allowed to deploy to backup due to environment protection rules") |
+| `production` environment | `main` only; no reviewer, so deploys stay automatic | the owner's reading. Not tested yet: one manual run of `deploy` from another branch must be refused. If it were not, it would only deploy `main` again |
+| `restore-drill` environment | `main` only, reviewer `bibokh`, no administrator bypass | the owner's reading; GitHub records the approval on each drill. The branch rule itself is not tested: the workflow skips this job on any other branch. The approval stands in front of it either way |
+| `backup.` environment (with a dot) | an unused duplicate: no run ever, named in no workflow | kept until the owner decides |
+| Shared cache | out of reach of every job that holds a secret | **Verified**: GitHub answered the self-test "403 Forbidden: cache read denied" in [restore drill #91](https://github.com/bibokh/familista-backend/actions/runs/51646353366), and the real drill ran with `Cache mode: none` |
+| Restore | the backup from #97 was restored whole | **Verified**: drill #91, 10 of 10 checks: signature, hashes, 381 tables, newest migration, security audit chains recomputed. The emergency-stop, governance and loop chains hold no records yet, so it says little about them |
+| Daily backup with the workflow of #226 | not yet run | the next scheduled run |
+| Bypass list of the ruleset | empty | **Verified**: GitHub's answer to the owner's account |
+| Review on `main` | **not required** | the ruleset is unchanged since §1 |
+
+**What is still open:** a change merged into `main` without review could still read the deploy and backup secrets, because a workflow on `main` may use them. Only required review (§6) closes that.
+
+### Prerequisites before a second account may write
+
+Write access is granted only when every line is verified and the owner approves it separately.
+
+| # | Prerequisite | State |
+|---|---|---|
+| 1 | Secrets usable from `main` only | Verified for `backup`. Open for `production`: one refused run. `restore-drill`: set, and the owner approves every use |
+| 2 | No shared cache in a job with a secret | Verified |
+| 3 | A real backup can be restored | Verified |
+| 4 | The daily backup succeeds with the current workflow file | Open |
+| 5 | Nobody else can write: collaborators, deploy keys and installed apps | Open: to be confirmed by the owner |
+| 6 | Workflows cannot approve pull requests, and their token is read-only by default (§5, step 6) | Open: to be confirmed by the owner |
+| 7 | The ruleset has no bypass actor | Verified |
+| 8 | The owner's own account is protected by two-factor authentication | Open: to be confirmed by the owner |
+| 9 | Required review is on and proven (§6, §8) | Open |
 
 ## 2. What the repository now holds (implemented)
 
@@ -55,7 +90,7 @@ Status labels used below:
   - `deploy.yml` runs its job in the `production` environment; `backup.yml` runs in the `backup` environment.
   - An environment secret is available only to a job that names the environment, and only from a branch the environment allows.
   - A workflow committed on any other branch, by anyone, cannot read them.
-  - This takes effect once the owner moves the two secrets into the environments (§5).
+  - In effect since 2026-12-24 for all three environments (§1). A change already merged into `main` can still use them; required review is what stands in front of that.
 - **Only the Platform Owner deploys by hand.**
   - `deploy.yml` runs a manual dispatch only when the account that triggered it, or re-ran it, is `bibokh`.
   - The automatic path is unchanged: CI on a push to main, for the commit still at main's head. The added condition that the CI run was a push closes a theoretical path through a fork branch named `main`.
@@ -110,11 +145,13 @@ What write access lets the automation account do:
 What it cannot do, because only the owner can:
 - change settings, rulesets, environments, secrets or collaborators.
 
-**It can reach secrets, until §5 is done.** GitHub shows nobody a stored secret's value, but a workflow on any branch the account pushes runs with every *repository* secret and can send it anywhere. Write access is therefore access to those secrets. An environment secret limited to `main` is not reachable that way. So §5 (move both secrets into environments, delete the repository-level copies) comes **before** a second account gets write access, not after. An earlier version of this file said the account cannot read secret values; that was wrong.
+**It can still reach secrets through `main`, until review is required.** GitHub shows nobody a stored secret's value, but a workflow that may use a secret can send it anywhere. Every environment is set to accept `main` only (§1). A pull request that changes a workflow and is merged without review would still get there. So the ruleset (§6) comes **before** a second account gets write access, not after.
 
 Dispatching `deploy` is answered by the owner-only condition (§2). That is the whole set of permissions, and it is the minimum GitHub offers for a personal repository.
 
 ## 4. Moving Claude to the automation identity (prepared; awaiting the owner)
+
+Only after every prerequisite in §1 is verified, the ruleset (§6) among them.
 
 Claude's GitHub tools and its git pushes use the GitHub account connected to your claude.ai account at **claude.ai/connect-github**, through the Claude GitHub App installed on the repository. Changing the account you are signed into on github.com does **not** change it; reconnecting does.
 
@@ -138,9 +175,9 @@ Claude's GitHub tools and its git pushes use the GitHub account connected to you
    - Do this only after step 5 passed.
    - Afterwards, nothing Claude holds is `bibokh`.
 
-## 5. Environments and Actions settings (prepared; awaiting the owner)
+## 5. Environments and Actions settings (steps 1 to 5 configured, 2026-12-24; step 6 awaiting the owner)
 
-This is safe to do before or after §4, and it does not interrupt deploys if done in this order:
+The steps are kept as the record of how it was set up, and for setting it up again. §1 says what was verified.
 
 1. **Merge the pull request that carries this file.** The first deploy after it runs in a `production` environment. GitHub creates the environment if it does not exist, and the repository secret still reaches the job.
 2. **Settings → Environments → `production`:**
@@ -154,7 +191,7 @@ This is safe to do before or after §4, and it does not interrupt deploys if don
    - **Read repository contents and packages permissions**;
    - **Allow GitHub Actions to create and approve pull requests: unchecked**. This is GitHub's default for personal repositories. Confirm it, because a workflow token that can approve pull requests is a review bypass.
 
-## 6. The ruleset (prepared; apply only after §4 is verified)
+## 6. The ruleset (prepared; apply before a second account gets write access)
 
 The exact configuration is `docs/security/ruleset-25019943.proposed.json`. It is today's ruleset with five changes:
 
@@ -170,12 +207,14 @@ The exact configuration is `docs/security/ruleset-25019943.proposed.json`. It is
 | Require branches to be up to date before merging | off | **on** |
 | Block force pushes | on | on |
 | Restrict deletions | on | on |
-| Bypass list | empty (unverified) | **empty**: confirm nothing is listed, in particular not "Repository admin", "Write" or any app |
+| Bypass list | empty (read 2026-12-24) | **empty**: nothing listed, in particular not "Repository admin", "Write" or any app |
 | Allowed merge methods | merge, squash, rebase | unchanged |
 
 Apply it in Settings → Rules → Rulesets → "Familista Main Protection", by hand, as `bibokh`.
 
-**Why after §4.** Once code-owner review is required, a pull request authored by `bibokh` can no longer merge: its only code owner is its author, and GitHub never counts an author's approval of their own pull request. While Claude still acts as `bibokh`, the ruleset would stop all development.
+**Why before §4.** An earlier version of this file put it after. In between, the new account could have merged its own change and reached the secrets on `main`.
+
+**The price, for a short time.** Once code-owner review is required, a pull request authored by `bibokh` can no longer merge: its only code owner is its author, and GitHub never counts an author's approval of their own pull request. While Claude still acts as `bibokh`, its pull requests wait. So merge what must go in first, create the automation account (§3, no access), apply the ruleset and prove it (§8), and then do §4 at once. Dependabot's pull requests are not affected: `bibokh` can approve them.
 
 **How the rules apply to each actor:**
 
@@ -209,7 +248,7 @@ Apply it in Settings → Rules → Rulesets → "Familista Main Protection", by 
 - **Plan.** The public repository is what makes environment branch rules and environment secrets free. If the repository is made private on GitHub Free, environment secrets stop being available to its workflows. Revisit this file before any visibility change.
 - **The approval proves who clicked, not what they read.** The owner's review is a human control; the gates in CI are its evidence.
 
-## 8. Verification (what was verified, and what the owner runs after §4–§6)
+## 8. Verification (what was verified, and what the owner runs after §6 and §4)
 
 **Verified now (read-only, and by tests in this repository):**
 - the current ruleset does not enforce review (§1);
@@ -218,7 +257,16 @@ Apply it in Settings → Rules → Rulesets → "Familista Main Protection", by 
 - CODEOWNERS ownership of every sensitive path;
 - the workflows' read-only tokens, environment-scoped secrets and owner-only manual deploy.
 
-**After §4–§6, with one harmless pull request** (for example a one-line wording fix to this file), opened by the automation account:
+**After §6, before §4** (no automation account needed):
+
+| # | Action | Expected |
+|---|---|---|
+| P1 | Read the rules on `main` | They match the proposed ruleset, and the bypass list is empty |
+| P2 | A pull request by `bibokh`, all checks green | Merge blocked: review required |
+| P3 | A Dependabot pull request, all checks green, not approved | Merge blocked: review required |
+| P4 | `bibokh` approves that pull request | Merge allowed; whether to merge it is a separate decision, since it deploys |
+
+**After §4, with one harmless pull request** (for example a one-line wording fix to this file), opened by the automation account:
 
 | # | Action | Expected |
 |---|---|---|
@@ -236,12 +284,14 @@ Apply it in Settings → Rules → Rulesets → "Familista Main Protection", by 
 
 ## 9. The owner's actions, in order
 
-1. Review and merge the pull request carrying this file. It changes no setting.
-2. §5: environments `production` and `backup` (main only), move the two secrets, confirm the Actions settings. Then delete the repository-level copies once a deploy and a backup succeed.
-3. Only then §3: create the machine account by hand, with 2FA.
-4. §4 steps 1–5: invite, accept, check the app installation, reconnect Claude, verify. Roll back if anything differs.
-5. §6: apply the ruleset changes and confirm the bypass list is empty.
+1. Done: §5 steps 1 to 5. The secrets are in environments limited to `main` (§1).
+2. Confirm what only the owner can see: prerequisites 5, 6 and 8 in §1.
+3. §3: create the machine account by hand, with 2FA and no access to anything.
+4. §6: apply the ruleset changes, then prove them with P1 to P4 in §8.
+5. When every prerequisite in §1 is verified, §4 steps 1–5: invite, accept, check the app installation, reconnect Claude, verify. Roll back if anything differs.
 6. §8: run scenarios A–E with one harmless pull request. F stays verified by CI and tests.
 7. §4 step 6: revoke `bibokh`'s Claude authorization.
+
+Each of steps 3 to 7 needs the owner's separate approval.
 
 After that, the first LAB publication can go through its own pull request. It is opened by the automation account, gated by replay, and approved by `bibokh`.

@@ -410,7 +410,7 @@ describe('the office\'s registry and its open risks', () => {
     expect(OFFICE_OPEN_RISKS.map((r) => r.key)).toEqual(['review-not-enforced', 'shared-github-identity', 'workflow-secrets', 'stop-after-restore', 'audit-bulk-wipe', 'audit-anchor', 'coach-access']);
     const tracked: Record<string, RegExp> = {
       'review-not-enforced': /\*\*Review is not\.\*\*/, 'shared-github-identity': /Claude acts as the owner's account/,
-      'workflow-secrets': /Repository secrets reach any workflow on any branch/, 'stop-after-restore': /## L1\.1 /, 'audit-bulk-wipe': /TRUNCATE|bulk/i, 'audit-anchor': /anchor/i, 'coach-access': /a coach cannot see or use the AI Office/i,
+      'workflow-secrets': /a change merged into `main` without review could still read the deploy and backup secrets/, 'stop-after-restore': /## L1\.1 /, 'audit-bulk-wipe': /TRUNCATE|bulk/i, 'audit-anchor': /anchor/i, 'coach-access': /a coach cannot see or use the AI Office/i,
     };
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const fs = require('fs') as typeof import('fs');
