@@ -982,7 +982,7 @@ const gitleaksIgnore = read(cite('.gitleaksignore')) || '';
 const gitleaksConfig = read(cite('.gitleaks.toml')) || '';
 const GITLEAKS_OWN_RULES = ['postgres-connection-string', 'neon-password', 'neon-endpoint-credentials', 'committed-env-file', 'env-file-secret-value'];
 const workflowSrcs = allWorkflowSrcs.filter(Boolean);
-const { expressionInScript: hasExpressionInScript, leastPrivilege, actionRefs } = require('./lib/workflow-checks');
+const { expressionInScript: hasExpressionInScript, leastPrivilege, actionRefs, cacheExposures } = require('./lib/workflow-checks');
 const expressionInScript = workflowSrcs.some(hasExpressionInScript);
 controls.push(
   control('ci-least-privilege', workflowSrcs.every(leastPrivilege) ? 'PRESENT' : 'ABSENT', '.github/workflows',
@@ -1001,6 +1001,8 @@ controls.push(
     `Full-history gitleaks scan, pinned and checksum-verified, blocking, with the default rules plus the repository's own for PostgreSQL connection strings, Neon passwords and committed environment files; ${gitleaksIgnore.split('\n').filter((l) => /^[0-9a-f]{40}:/.test(l)).length} reviewed finding(s) baselined.`),
   control('ci-no-expression-injection', expressionInScript ? 'ABSENT' : 'PRESENT', '.github/workflows',
     'No ${{ }} expression is expanded inside a run: script; values reach scripts through env.'),
+  control('ci-cache-isolated', workflowSrcs.length === workflowFiles.length && workflowSrcs.every((w) => cacheExposures(w).length === 0) ? 'PRESENT' : 'ABSENT', '.github/workflows',
+    "A job that holds a secret, or runs a commit other than the run's own, asks for no shared cache and says cache-mode: none, so GitHub gives it none: code from a branch cannot leave anything in a cache for a job with a secret to unpack."),
   control('dependency-updates',
     /package-ecosystem:\s*npm/.test(dependabotSrc) && /package-ecosystem:\s*github-actions/.test(dependabotSrc) ? 'PRESENT' : 'ABSENT', '.github/dependabot.yml',
     'Dependabot proposes npm and GitHub Actions updates as reviewed pull requests.'),
@@ -1398,7 +1400,7 @@ function officeDispatchContained(files) {
   const starters = srcFiles.filter((f) => /\/dispatches\b|\/rerun(?:-failed-jobs)?\b/.test(stripComments(read(f) || '')));
   return (on.match(/^ {2}[a-z_]+:/gm) || []).join() === '  workflow_dispatch:'
     && src.includes(`\n    if: ${OWNER_STARTED} && github.ref == 'refs/heads/main'\n`) && (src.match(/^ {4}runs-on: /gm) || []).length === 1
-    && /^ {4}runs-on: ubuntu-latest$/m.test(src) && /^ {4}timeout-minutes: (?:[1-9]|1\d|20)$/m.test(src)
+    && /^ {4}runs-on: ubuntu-latest$/m.test(src) && /^ {4}cache-mode: none$/m.test(src) && /^ {4}timeout-minutes: (?:[1-9]|1\d|20)$/m.test(src)
     && leastPrivilege(src) && !hasExpressionInScript(src) && actionRefs(src).every((r) => r.pinned)
     && !/secrets\.|GITHUB_TOKEN|github\.token|^\s+environment:|actions\/(?:cache|upload-artifact)|^\s+cache:|continue-on-error/m.test(src)
     && /package-manager-cache: false/.test(src) && /persist-credentials: false/.test(src)

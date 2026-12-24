@@ -282,6 +282,8 @@ describe('the security manifest\'s control for this workflow (office-dispatch-wo
     ['the run\'s token', '          SERVICE_DB:', '          T: ${{ github.token }}\n          SERVICE_DB:'],
     ['an environment', '    timeout-minutes: 20\n', '    timeout-minutes: 20\n    environment: production\n'],
     ['a cache', '          package-manager-cache: false\n', '          package-manager-cache: false\n          cache: npm\n'],
+    ['GitHub no longer told to refuse the cache', '    cache-mode: none\n', ''],
+    ['a cache it may read', '    cache-mode: none\n', '    cache-mode: read\n'],
     ['an artifact', '      - name: Install deps\n', '      - uses: actions/upload-artifact@0000000000000000000000000000000000000000 # v4.0.0\n      - name: Install deps\n'],
     ['an action by its tag', 'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444', 'actions/setup-node@v5'],
     ['a longer run', 'timeout-minutes: 20', 'timeout-minutes: 60'],

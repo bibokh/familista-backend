@@ -65,6 +65,11 @@ Status labels used below:
   - The platform cannot start it: it holds no GitHub credential, and its only way out (`src/platform/office/egress.ts`) sends GET requests. The office prepares the values, the Platform Owner starts the run on GitHub, and the office reads the result.
   - `office-dispatch-workflow-contained` in `scripts/security-discover.js` is a required control. It fails when a manually startable workflow loses its condition, or when `office-reproduce.yml` gains a secret, a write permission, a trigger or a command that is not on its list.
   - **The limit of this condition:** it compares account names. Until the automation has its own account (§3, §4), Claude's connection acts as `bibokh`, so the condition cannot tell the two apart. Claude starts no workflow without the owner's explicit approval; that is a rule it follows, not one GitHub enforces.
+- **No job with a secret shares a cache with code from a branch (M5-2, stage A).**
+  - Every run started from main may write the caches that main's later runs restore, and a restored cache is unpacked over the runner's disk with absolute paths. An office check run executes a branch's code from main, and the restore drill restored main's npm cache in the job that holds the backup decryption key. No sign that this was ever used was found.
+  - `office-reproduce.yml`, `backup.yml` and both jobs of `restore-drill.yml` now say `cache-mode: none`, which GitHub enforces whatever the code on the runner asks for. The backup and the drill also ask for no cache. `deploy.yml` uses no action and runs no repository code, so it is unchanged.
+  - The drill's self-test, which holds no secret, asks for main's npm cache and fails if it gets it. The drill cannot start without a passing self-test.
+  - `ci-cache-isolated` in `scripts/security-discover.js` is a required control. It fails when any workflow, present or future, lets a job that holds a secret or runs another commit reach a cache (`tests/workflow-cache-isolation.unit.test.ts`).
 - **The publication gate requires the full ruleset below.** A weaker ruleset is reported as not enforced, and any real publication is refused. The gate checks:
   - code-owner review;
   - at least one approval;

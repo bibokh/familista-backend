@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T07:32:59.209Z",
+  "generatedAt": "2026-12-24T09:47:02.911Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -988,7 +988,7 @@
       "provider": "GitHub",
       "region": null,
       "repositoryPath": ".github/workflows/restore-drill.yml",
-      "sourceEvidence": ".github/workflows/restore-drill.yml — 10 named steps",
+      "sourceEvidence": ".github/workflows/restore-drill.yml — 11 named steps",
       "dependencies": [
         "platform-core"
       ],
@@ -1121,7 +1121,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 307 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 308 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1650,7 +1650,7 @@
     "middleware": 24,
     "fabricModules": 53,
     "totalTypeScript": 738,
-    "testSuites": 307,
+    "testSuites": 308,
     "migrations": 70,
     "prismaModels": 380,
     "prismaEnums": 240
@@ -1803,6 +1803,7 @@
         "steps": [
           "Checkout",
           "Setup Node 20",
+          "The shared cache is out of reach",
           "Install deps",
           "Build",
           "Restore drill self-test",

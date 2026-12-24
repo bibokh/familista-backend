@@ -36,6 +36,8 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || github.triggering_actor == 'bibokh'
     runs-on: ubuntu-latest
     environment: backup
+    # No part of GitHub's shared cache is unpacked beside the secret (as restore-drill.yml).
+    cache-mode: none
     timeout-minutes: 75
     steps:
       - name: Checkout
@@ -47,6 +49,7 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: '20'
+          package-manager-cache: false
 
       - name: Wake the service, trigger the backup, wait for its result
         env:
