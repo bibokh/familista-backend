@@ -37,14 +37,14 @@ or opening a data flow that needs the Owner's decision first.
 ### Video Intelligence
 
 - **What it has.** `VideoAsset` is club-private under FORCE row-level security. `VideoClip` is declared in the schema,
-  with sharing by token (`shareToken`, `shareExpiresAt`) or with named users (`sharedWithIds`). However, no migration
-  creates its table: `tests/production-shape-remediation.integration.test.ts` lists it as unmigrated, so production
-  has no clip table and no RLS policy for clips.
+  with sharing by token (`shareToken`, `shareExpiresAt`) or with named users (`sharedWithIds`). Its table
+  exists in production, and `20261224200000_production_only_tables` creates it on every database built from the
+  migrations. It has no RLS policy yet.
 - **Blocker.** An event's results are recorded by its organiser, often the platform or another club. Linking a result
   to a participant's clip would let the organiser read another club's video, frequently of minors. No consent flow
   covers that.
 - **What completing it needs:**
-  0. A migration creating `VideoClip` with club isolation under FORCE RLS, before any clip can be linked.
+  0. A migration putting `VideoClip` under club isolation with FORCE RLS, before any clip can be linked.
   1. A consent decision by the Owner and legal: who may attach, who may see, for how long, and whether minors' clips
      are allowed at all.
   2. A cross-club share grant on `VideoClip`, scoped to one event and revocable, with its own RLS policy and audit.

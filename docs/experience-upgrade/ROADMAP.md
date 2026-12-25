@@ -503,7 +503,7 @@ recording it here. PR #204 expands no AI permission and does not start Design St
 
 | ID | Integration | Status | Blocked on |
 | --- | --- | --- | --- |
-| E1 | Video Intelligence: a result linked to a participant's clip | **blocked** | `VideoClip` migration; consent decision (Owner, legal) |
+| E1 | Video Intelligence: a result linked to a participant's clip | **blocked** | club isolation for `VideoClip`; consent decision (Owner, legal) |
 | E2 | AI Tactical Brain: scoring `AI_TACTICAL_CHALLENGE` entries | **blocked** | challenge format; evaluation algorithm approval |
 | E3 | Operations Research: tournament slots, facilities, resources | **blocked** | cross-club hand-off approval; facility and resource models |
 | E4 | Agents Operations Room: an agent that reads or drafts events | **blocked** | Owner decision on agent permissions |
@@ -520,10 +520,10 @@ Every one of them must leave CI green, including the PostgreSQL, authorization a
 
 - **What exists.**
   - `VideoAsset` is club-private under FORCE RLS.
-  - `VideoClip` is in the schema but not migrated: `tests/production-shape-remediation.integration.test.ts` lists it
-    as unmigrated, so production has no clip table.
+  - `VideoClip` has a table in production, and `20261224200000_production_only_tables` creates the same table on every
+    database built from the migrations. It has no row-level security yet.
 - **Dependencies, in order:**
-  0. A migration that creates `VideoClip` with club isolation under FORCE RLS.
+  0. A migration that puts `VideoClip` under club isolation with FORCE RLS.
   1. An Owner and legal consent decision: who may attach a clip, who may see it, for how long, and whether clips of
      minors are allowed at all.
   2. A cross-club share grant on `VideoClip`, scoped to one event, revocable, with its own RLS policy and audit
@@ -532,7 +532,7 @@ Every one of them must leave CI green, including the PostgreSQL, authorization a
 - **Smaller scope, if the Owner chooses it.** For a club's internal event, linking only the club's own clips needs
   steps 0 and 3, plus the tests.
 - **Security requirements:**
-  - `VideoAsset` and the migrated `VideoClip` are club-private under FORCE RLS.
+  - `VideoAsset` and `VideoClip` are club-private under FORCE RLS.
   - The organiser reads a clip only through an unexpired, unrevoked grant for that event.
   - Every grant, read and revocation is audited.
   - A minor's clip follows the consent decision with no default allowance.
