@@ -27,7 +27,7 @@
 // Exit codes: `run` returns the command's own; otherwise 0 done, 2 refused, 1 could not run.
 
 import { spawn, spawnSync } from 'child_process';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { currentEnvironment } from '../../src/platform/environment';
@@ -78,6 +78,18 @@ const save = (r: WorkRecord): void => {
   fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(r, null, 1)}\n`);
   fs.renameSync(`${file}.tmp`, file);
 };
+/** One more event on the record as it stands now. Commands of one task may overlap, so read and write happen under a lock. */
+function append(e: Parameters<typeof withEvent>[2]): void {
+  const lock = `${file}.lock`;
+  const until = Date.now() + 10_000;
+  for (;;) {
+    try { fs.closeSync(fs.openSync(lock, 'wx')); break; } catch {
+      if (Date.now() > until) refuse('LOCKED', `${lock} is held; remove it if no other command of this task is running`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+  try { save(withEvent(load(), taskId, e)); } finally { fs.rmSync(lock, { force: true }); }
+}
 const first = (r: WorkRecord): Record<string, unknown> => JSON.parse(r.events[0].detail) as Record<string, unknown>;
 const agentOf = (r: WorkRecord): string => String(r.events[0].agentId);
 const head = (cwd: string): string | null => {
@@ -102,7 +114,7 @@ async function run(): Promise<number> {
   const secret = first(r).confidential === true;
   const agentId = agentOf(r);
   const said = secret ? { commandSha256: sha(line) } : { command: line };
-  const deny = (code: string, why: string): never => { save(withEvent(r, taskId, { type: 'command.refused', agentId, code, detail: { at: now(), label, ...said, why } })); return refuse(code, why); };
+  const deny = (code: string, why: string): never => { append({ type: 'command.refused', agentId, code, detail: { at: now(), label, ...said, why } }); return refuse(code, why); };
   const halt = stopped();
   if (halt) deny('STOPPED', halt);
   const bad = forbiddenCommand(line);
@@ -110,12 +122,13 @@ async function run(): Promise<number> {
   for (const [k, v] of Object.entries(process.env)) if (/DATABASE_URL$|^DIRECT_URL$/.test(k) && !localDatabase(v)) deny('DATABASE_NOT_LOCAL', `${k} points outside this machine`);
 
   fs.mkdirSync(path.join(folder, 'logs'), { recursive: true });
-  const log = path.join('logs', `${String(r.events.length + 1).padStart(3, '0')}.log`);
-  const stream = fs.createWriteStream(path.join(folder, log));
+  // A name of its own: the event's number is known only when the command ends, and another may have ended before it.
+  const startedAt = now();
+  const log = path.join('logs', `${startedAt.replace(/[-:.]/g, '')}-${randomBytes(3).toString('hex')}.log`);
+  const stream = fs.createWriteStream(path.join(folder, log), { flags: 'wx' });
   stream.write(`$ ${line}\n`);
   const hash = createHash('sha256');
   let bytes = 0;
-  const startedAt = now();
   const t0 = Date.now();
   const commit = head(process.cwd());
   const minutes = Number(flag('timeout', false) || 30);
@@ -128,11 +141,10 @@ async function run(): Promise<number> {
   const exitCode = await new Promise<number | null>((done) => { child.on('error', () => done(127)); child.on('close', (c) => done(c)); });
   clearTimeout(timer);
   await new Promise<void>((done) => { stream.end(done); });
-  // Read again: another command of this task may have been recorded while this one ran.
-  save(withEvent(load(), taskId, { type: 'command.finished', agentId, code: exitCode === null ? 'KILLED' : null, detail: {
+  append({ type: 'command.finished', agentId, code: exitCode === null ? 'KILLED' : null, detail: {
     label, ...said, check: has('check'), expect: Number(flag('expect', false) || 0), exitCode, startedAt, finishedAt: now(), ms: Date.now() - t0,
     outputSha256: hash.digest('hex'), outputBytes: bytes, log, commit, ...(timedOut ? { timedOut: true } : {}),
-  } }));
+  } });
   return exitCode ?? 1;
 }
 
@@ -176,20 +188,20 @@ async function main(): Promise<number> {
       if (from && !fs.existsSync(from)) refuse('NO_FILE', `${from} does not exist`);
       const content = from ? fs.readFileSync(from) : null;
       if (content && !content.length) refuse('EMPTY_FILE', `${from} is empty`);
-      save(withEvent(r, taskId, { type: 'artifact.recorded', agentId: agentOf(r), code: kind, detail: {
-        at: now(), label: flag('label'), ...(content ? { sha256: sha(content), bytes: content.length } : {}), ...(ref ? { ref } : {}) } }));
+      append({ type: 'artifact.recorded', agentId: agentOf(r), code: kind, detail: {
+        at: now(), label: flag('label'), ...(content ? { sha256: sha(content), bytes: content.length } : {}), ...(ref ? { ref } : {}) } });
       return 0;
     }
     case 'result': {
       const r = load();
-      save(withEvent(r, taskId, { type: 'result.recorded', agentId: agentOf(r), code: flag('code'), detail: { at: now(), label: flag('label'), value: flag('value'), ...(flag('severity', false) ? { severity: flag('severity') } : {}) } }));
+      append({ type: 'result.recorded', agentId: agentOf(r), code: flag('code'), detail: { at: now(), label: flag('label'), value: flag('value'), ...(flag('severity', false) ? { severity: flag('severity') } : {}) } });
       return 0;
     }
     case 'gate': {
       const r = load();
       const gate = flag('gate');
       if (!(OWNER_GATES as readonly string[]).includes(gate)) refuse('ARGUMENT', `--gate is one of ${OWNER_GATES.join(', ')}`);
-      save(withEvent(r, taskId, { type: 'gate.waiting', agentId: agentOf(r), code: gate, detail: { at: now(), about: flag('about') } }));
+      append({ type: 'gate.waiting', agentId: agentOf(r), code: gate, detail: { at: now(), about: flag('about') } });
       return 0;
     }
     case 'finish': {
@@ -199,7 +211,7 @@ async function main(): Promise<number> {
       const reason = flag('reason', false);
       if (outcome === 'SUCCEEDED') { const why = outcomeIssues(r); if (why.length) refuse('SUCCESS_NOT_EARNED', why.join(', ')); }
       else if (!reason) refuse('ARGUMENT', `${outcome} needs --reason`);
-      save(withEvent(r, taskId, { type: 'task.finished', agentId: agentOf(r), code: outcome, detail: { at: now(), ...(reason ? { reason } : {}) } }));
+      append({ type: 'task.finished', agentId: agentOf(r), code: outcome, detail: { at: now(), ...(reason ? { reason } : {}) } });
       show(load());
       return 0;
     }

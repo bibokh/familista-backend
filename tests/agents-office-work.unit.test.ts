@@ -6,7 +6,7 @@
 //   the reader (work-store.ts)    published everywhere, the Lab's own in the Lab, nothing unverified shown
 // and the office page draws a record's text as text.
 
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -115,8 +115,19 @@ describe('the recorder, as a process', () => {
     expect(s).toMatchObject({ state: 'SUCCEEDED', verified: true, checks: [{ ok: true, runs: 2 }] });
     expect(s.commands.map((c) => c.exitCode)).toEqual([3, 0]);
     expect(cli(['verify', 'REC-1']).code).toBe(0);
-    fs.appendFileSync(path.join(dir, 'REC-1', 'logs', '002.log'), 'added afterwards');
+    fs.appendFileSync(path.join(dir, 'REC-1', 'logs', fs.readdirSync(path.join(dir, 'REC-1', 'logs'))[0]), 'added afterwards');
     expect(cli(['verify', 'REC-1'])).toMatchObject({ code: 2, text: expect.stringContaining('LOG_CHANGED') });
+  }, 60_000);
+
+  it('keeps every event and every log of commands that overlap', async () => {
+    expect(assign('REC-4').code).toBe(0);
+    const run = (i: number) => new Promise<number | null>((done) => {
+      spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', 'lab/office/work-cli.ts', 'run', 'REC-4', '--label', `Command ${i}`, ...node(`setTimeout(()=>console.log("output of ${i}"),200)`)],
+        { cwd: ROOT, stdio: 'ignore', env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/DATABASE_URL$|^DIRECT_URL$/.test(k))), FAMILISTA_ENV: 'LAB', FAMILISTA_OFFICE_WORK_DIR: dir, FAMILISTA_LAB_EXECUTIONS_DIR: path.join(dir, 'lab') } }).on('close', done);
+    });
+    expect(await Promise.all([1, 2, 3].map(run))).toEqual([0, 0, 0]);
+    expect(summariseWork(load('REC-4')).commands.map((c) => c.label).sort()).toEqual(['Command 1', 'Command 2', 'Command 3']);
+    expect(cli(['verify', 'REC-4']).code).toBe(0);
   }, 60_000);
 
   it('refuses what only the Owner does, a database elsewhere, an engaged kill switch, and any environment but the Lab', () => {
