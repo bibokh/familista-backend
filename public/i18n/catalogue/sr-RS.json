@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Vaš klub još nema događaja.",
   "Familista has not published an event for your club yet.": "Familista još nije objavila nijedan događaj za vaš klub.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Napravite ga dugmetom Novi događaj. Ostaje nacrt, vidljiv samo organizatorima kluba, dok ga ne objavite.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš."
+  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš.",
+  "Who faces whom": "Ko igra protiv koga",
+  "When they attack": "Kada oni napadaju",
+  "When we attack": "Kada mi napadamo",
+  "No direct opponent": "Bez direktnog protivnika",
+  "Direct opponent": "Direktni protivnik",
+  "Compare": "Uporedi",
+  "Our player": "Naš igrač",
+  "We are rated higher": "Naša ocena je viša",
+  "They are rated higher": "Njihova ocena je viša",
+  "Level or not recorded": "Izjednačeno ili nije zabeleženo",
+  "Select a player or a row to compare the two players": "Izaberite igrača ili red da biste uporedili dva igrača"
 }

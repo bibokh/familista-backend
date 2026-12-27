@@ -2455,5 +2455,16 @@
   "Your club has no events yet.": "สโมสรของคุณยังไม่มีกิจกรรม",
   "Familista has not published an event for your club yet.": "Familista ยังไม่ได้เผยแพร่กิจกรรมสำหรับสโมสรของคุณ",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "สร้างได้ที่ กิจกรรมใหม่ กิจกรรมจะเป็นฉบับร่างที่มีเพียงผู้จัดของสโมสรเห็น จนกว่าคุณจะเผยแพร่",
-  "Events Familista publishes for every club, or for yours, appear here.": "กิจกรรมที่ Familista เผยแพร่ให้ทุกสโมสรหรือสโมสรของคุณจะแสดงที่นี่"
+  "Events Familista publishes for every club, or for yours, appear here.": "กิจกรรมที่ Familista เผยแพร่ให้ทุกสโมสรหรือสโมสรของคุณจะแสดงที่นี่",
+  "Who faces whom": "ใครเจอกับใคร",
+  "When they attack": "เมื่อเขาบุก",
+  "When we attack": "เมื่อเราบุก",
+  "No direct opponent": "ไม่มีคู่ปะทะโดยตรง",
+  "Direct opponent": "คู่ปะทะโดยตรง",
+  "Compare": "เปรียบเทียบ",
+  "Our player": "ผู้เล่นของเรา",
+  "We are rated higher": "คะแนนความสามารถของเราสูงกว่า",
+  "They are rated higher": "คะแนนความสามารถของเขาสูงกว่า",
+  "Level or not recorded": "สูสีหรือไม่ได้บันทึก",
+  "Select a player or a row to compare the two players": "เลือกผู้เล่นหรือแถวเพื่อเปรียบเทียบผู้เล่นสองคน"
 }

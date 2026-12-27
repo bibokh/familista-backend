@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Your club has no events yet.",
   "Familista has not published an event for your club yet.": "Familista has not published an event for your club yet.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here."
+  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here.",
+  "Who faces whom": "Who faces whom",
+  "When they attack": "When they attack",
+  "When we attack": "When we attack",
+  "No direct opponent": "No direct opponent",
+  "Direct opponent": "Direct opponent",
+  "Compare": "Compare",
+  "Our player": "Our player",
+  "We are rated higher": "We are rated higher",
+  "They are rated higher": "They are rated higher",
+  "Level or not recorded": "Level or not recorded",
+  "Select a player or a row to compare the two players": "Select a player or a row to compare the two players"
 }

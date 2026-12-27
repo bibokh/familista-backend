@@ -2455,5 +2455,16 @@
   "Your club has no events yet.": "あなたのクラブにはまだイベントがありません。",
   "Familista has not published an event for your club yet.": "Familista はまだあなたのクラブ向けのイベントを公開していません。",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "「新しいイベント」から作成できます。公開するまでは下書きのままで、クラブの主催者だけが見られます。",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista がすべてのクラブ、またはあなたのクラブ向けに公開したイベントがここに表示されます。"
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista がすべてのクラブ、またはあなたのクラブ向けに公開したイベントがここに表示されます。",
+  "Who faces whom": "誰が誰と対面するか",
+  "When they attack": "相手が攻めるとき",
+  "When we attack": "自チームが攻めるとき",
+  "No direct opponent": "直接の対面相手なし",
+  "Direct opponent": "直接の対面相手",
+  "Compare": "比較",
+  "Our player": "自チームの選手",
+  "We are rated higher": "自チームの評価が高い",
+  "They are rated higher": "相手の評価が高い",
+  "Level or not recorded": "互角または記録なし",
+  "Select a player or a row to compare the two players": "選手または行を選ぶと、二人の選手を比較できます"
 }

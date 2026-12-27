@@ -18136,6 +18136,13 @@ function _mcPaintComputed(root) {
     scope.querySelectorAll('[data-mc-left]').forEach(function (el) {
       el.style.setProperty('left', el.getAttribute('data-mc-left'));
     });
+    // Where a player stands on the shared pitch. Custom properties rather than
+    // left/top, because the stylesheet decides which way the pitch lies: along
+    // the desk, up a phone, or turned round for a right-to-left reader.
+    scope.querySelectorAll('[data-mc-l]').forEach(function (el) {
+      el.style.setProperty('--l', el.getAttribute('data-mc-l'));
+      el.style.setProperty('--w', el.getAttribute('data-mc-w'));
+    });
     scope.querySelectorAll('[data-mc-color]').forEach(function (el) {
       el.style.setProperty('color', el.getAttribute('data-mc-color'));
     });
@@ -18358,6 +18365,9 @@ function _mcPitchPro(xi, opts) {
   }
   var lines = { GK: [], DEF: [], MID: [], ATT: [] };
   xi.forEach(function (p) { lines[_mcLine(p.position)].push(p); });
+  // This pitch is attacked downwards, so a left back stands on the reader's right.
+  var across = function (p) { return (_MC_SPOT[_mcPosKey(p)] || _MC_SPOT.MC)[1]; };
+  Object.keys(lines).forEach(function (k) { lines[k].sort(function (a, b) { return across(b) - across(a); }); });
   var order = ['GK', 'DEF', 'MID', 'ATT'];
   var rows = order.filter(function (k) { return lines[k].length; });
 
@@ -19611,6 +19621,243 @@ function _mcOverviewHtml(focus, home, away, homeName, awayName, next) {
     + '</div>';
 }
 
+// ── WHO FACES WHOM ──────────────────────────────────────────────────────────
+//
+// Both likely elevens on ONE pitch, each man on the side and at the depth his
+// recorded position says, and one line per duel beside it. Two pitches drawn the
+// same way up put a right back on the same side as the other right back, so the
+// reader had to turn one of them round in his head to find the winger he meets.
+
+// Where a position stands, seen by his own team attacking: [length, width], both
+// 0–100, width counted from his own left touchline. Central players stand a step
+// to their own right, so that the two men of one duel never cover each other.
+var _MC_SPOT = {
+  GK: [7, 50],
+  DC: [17, 50], DL: [23, 12], DR: [23, 88],
+  DMC: [36, 62], MC: [45, 52], ML: [44, 11], MR: [44, 89],
+  AMC: [64, 62], AML: [65, 7], AMR: [65, 93],
+  ST: [74, 56],
+};
+
+// Which positions meet on a pitch: 0 is the natural duel, 2 the last resort, and
+// a pair that is not here never meets. Football rather than geometry: a holding
+// midfielder stands closer to the striker than to the playmaker he picks up.
+var _MC_FACES = {
+  DC: { ST: 0, AMC: 2 },
+  DL: { AMR: 0, MR: 1, DR: 2 },
+  DR: { AML: 0, ML: 1, DL: 2 },
+  DMC: { AMC: 0, MC: 1, DMC: 2 },
+  MC: { MC: 0, AMC: 1 },
+  ML: { MR: 0, AMR: 2 },
+  MR: { AML: 2 },
+  AMC: { AMC: 2 },
+};
+function _mcFaceRank(a, b) {
+  var r = (_MC_FACES[a] || {})[b];
+  if (r == null) r = (_MC_FACES[b] || {})[a];
+  return r == null ? -1 : r;
+}
+
+// An eleven placed on the shared pitch. The other side is turned round, not
+// mirrored: its left back still stands on its own left.
+function _mcSpots(xi, theirs) {
+  var at = {};
+  xi.forEach(function (p) {
+    var k = _MC_SPOT[_mcPosKey(p)] ? _mcPosKey(p) : 'MC';
+    (at[k] = at[k] || []).push(p);
+  });
+  var out = [];
+  // Two men in one position stand apart; two midfielders wider when nobody
+  // holds the flank outside them.
+  var apart = { DC: 23, ST: 21, MC: at.ML || at.MR ? 34 : 56 };
+  Object.keys(at).forEach(function (k) {
+    var n = at[k].length, flank = Math.abs(_MC_SPOT[k][1] - 50) > 30;
+    var step = Math.min(apart[k] || 24, 60 / Math.max(n - 1, 1));
+    at[k].forEach(function (p, i) {
+      var l = _MC_SPOT[k][0], w = _MC_SPOT[k][1];
+      w = flank ? w + (w < 50 ? 20 : -20) * i : w + (i - (n - 1) / 2) * step;
+      out.push({ p: p, k: k, l: theirs ? 100 - l : l, w: Math.round(theirs ? 100 - w : w) });
+    });
+  });
+  return out;
+}
+
+// Twenty-two names in one picture: where two men would cover each other, both step
+// aside across the pitch, never along it, so a line stays a line and a left back
+// stays left. Players level with each other need the width of a name, players one
+// line apart the height of one.
+function _mcSpread(spots) {
+  for (var pass = 0; pass < 40; pass++) {
+    for (var i = 0; i < spots.length; i++) {
+      for (var j = i + 1; j < spots.length; j++) {
+        var a = spots[i], b = spots[j], along = Math.abs(a.l - b.l);
+        var need = along < 9 ? 24 : along < 14 ? 11 : 0;
+        var gap = b.w - a.w, push = (need - Math.abs(gap)) / 4;
+        if (push <= 0) continue;
+        if (gap < 0) push = -push;
+        a.w = Math.max(6, Math.min(94, a.w - push));
+        b.w = Math.max(6, Math.min(94, b.w + push));
+      }
+    }
+  }
+  spots.forEach(function (s) { s.w = Math.round(s.w); });
+}
+
+// Every outfield player of both elevens, once: with the man he meets, or alone
+// when nobody is left for him — a spare man is an answer, not a gap.
+function _mcDuels(ours, theirs) {
+  var ZONE = { DEF: 'ATT', MID: 'MID', ATT: 'DEF' };
+  var field = function (s) { return s.k !== 'GK'; };
+  var a = ours.filter(field), b = theirs.filter(field), pairs = [], out = [];
+  a.forEach(function (x, i) {
+    b.forEach(function (y, j) {
+      var r = _mcFaceRank(x.k, y.k);
+      if (r >= 0) pairs.push({ i: i, j: j, r: r, d: Math.abs(x.w - y.w) });
+    });
+  });
+  pairs.sort(function (x, y) { return x.r - y.r || x.d - y.d || x.i - y.i || x.j - y.j; });
+  var usedA = {}, usedB = {};
+  pairs.forEach(function (q) {
+    if (usedA[q.i] || usedB[q.j]) return;
+    usedA[q.i] = usedB[q.j] = true;
+    out.push({ a: a[q.i], b: b[q.j], zone: _mcLine(a[q.i].k) });
+  });
+  a.forEach(function (x, i) { if (!usedA[i]) out.push({ a: x, b: null, zone: _mcLine(x.k) }); });
+  b.forEach(function (y, j) { if (!usedB[j]) out.push({ a: null, b: y, zone: ZONE[_mcLine(y.k)] }); });
+  var order = ['DEF', 'MID', 'ATT'];
+  return out.sort(function (x, y) {
+    return order.indexOf(x.zone) - order.indexOf(y.zone) || (x.a || x.b).w - (y.a || y.b).w;
+  });
+}
+
+// "van der Heijden" and "Casals Puig" are surnames: everything after the first name.
+function _mcSurname(p) {
+  var w = String((p && p.name) || '').trim().split(/\s+/);
+  return w.length > 1 ? w.slice(1).join(' ') : w[0];
+}
+
+function _mcFacePitch(ours, theirs, duels, compare) {
+  var of = {};
+  duels.forEach(function (d, i) {
+    if (d.a) of[d.a.p.playerId] = { i: i, other: d.b };
+    if (d.b) of[d.b.p.playerId] = { i: i, other: d.a };
+  });
+  var at = function (v, m) { return (v * m / 100).toFixed(1); };
+  var lines = duels.map(function (d, i) {
+    if (!d.a || !d.b) return '';
+    var va = d.a.p.overallRating, vb = d.b.p.overallRating;
+    var lead = typeof va !== 'number' || typeof vb !== 'number' || va === vb ? '' : va > vb ? ' is-a' : ' is-b';
+    return '<line class="mcf-ln' + lead + '" data-duel="' + i + '" x1="' + at(d.a.l, 105) + '" y1="' + at(d.a.w, 68)
+      + '" x2="' + at(d.b.l, 105) + '" y2="' + at(d.b.w, 68) + '"/>';
+  }).join('');
+  var token = function (s, cls, first) {
+    var p = s.p, duel = of[p.playerId], other = duel && duel.other;
+    return '<button type="button" class="mcf-p ' + cls + '" tabindex="' + (first ? 0 : -1) + '"'
+      + ' data-action="' + (compare ? 'mcCompare' : 'openPlayerModal') + '" data-player-id="' + _esc(p.playerId || '') + '"'
+      + (other ? ' data-against="' + _esc(other.p.playerId) + '"' : '')
+      + (duel ? ' data-duel="' + duel.i + '"' : '')
+      + ' data-mc-l="' + s.l + '" data-mc-w="' + s.w + '">'
+      + '<b class="mcf-n">' + (p.number == null ? _esc(_lgInitials(p.name)) : p.number)
+      + (_mcRecovering(p) ? '<i class="mcf-flag"></i>' : '') + '</b>'
+      + '<span class="mcf-nm" data-user-content>' + _esc(_mcSurname(p)) + '</span>'
+      + (other ? '<span class="fam-sr-only"><span>Direct opponent</span> <span data-user-content>'
+          + _esc(_mcSurname(other.p)) + '</span></span>' : '')
+      + '</button>';
+  };
+  return '<div class="mcf-pitch" role="group" aria-label="Who faces whom">'
+    + '<svg class="mcf-field" viewBox="0 0 105 68" aria-hidden="true">'
+    + '<rect class="mcf-grass" width="105" height="68"/>'
+    + '<path class="mcf-mark" d="M1 1H104V67H1ZM52.5 1V67M1 13.8H17.5V54.2H1M104 13.8H87.5V54.2H104M1 24.8H6.5V43.2H1M104 24.8H98.5V43.2H104"/>'
+    + '<circle class="mcf-mark" cx="52.5" cy="34" r="9.15"/>'
+    + lines + '</svg>'
+    + ours.map(function (s, i) { return token(s, 'is-ours', !i); }).join('')
+    + theirs.map(function (s, i) { return token(s, 'is-theirs', !i && !ours.length); }).join('')
+    + '</div>';
+}
+
+function _mcRecovering(p) { return String((p && p.medicalStatus) || '').toUpperCase() === 'RECOVERING'; }
+
+// The duels as a table. The two figures of a duel stand side by side, the higher
+// one is the bright one, and the rating's bar grows towards the side that has it:
+// ten points fill it, so a gap of one and a gap of ten do not look alike.
+function _mcFaceLedger(duels) {
+  var who = function (s, button) {
+    if (!s) return '<div class="mcf-who is-none" role="cell"><span>No direct opponent</span></div>';
+    var nm = '<span class="mcf-who-n" data-user-content>' + _esc(_mcSurname(s.p)) + '</span>';
+    return '<div class="mcf-who" role="cell"><b class="mcf-no">' + (s.p.number == null ? '' : s.p.number) + '</b>' + (button || nm)
+      + '<span class="mcf-who-p"><i data-user-content>' + _esc(s.p.position || '') + '</i>'
+      + (_mcRecovering(s.p) ? '<em>Recovering</em>' : '') + '</span></div>';
+  };
+  var pair = function (d, pick, bar) {
+    var va = d.a ? pick(d.a.p) : null, vb = d.b ? pick(d.b.p) : null;
+    var both = typeof va === 'number' && typeof vb === 'number';
+    var one = function (s, v, lead) {
+      return '<span class="mcf-v' + (lead ? ' is-lead' : '') + '">' + (!s ? '' : v == null ? '—' : v) + '</span>';
+    };
+    var gap = both ? va - vb : 0;
+    return '<div class="mcf-pair' + (bar ? ' mcf-pair--bar' : '') + '" role="cell">'
+      + one(d.a, va, gap > 0)
+      + (bar ? '<span class="mcf-bar">' + (gap ? '<i class="' + (gap > 0 ? 'is-a' : 'is-b') + '" data-mc-width="'
+          + Math.min(50, Math.abs(gap) * 5) + '%"></i>' : '') + '</span>' : '')
+      + one(d.b, vb, gap < 0) + '</div>';
+  };
+  var row = function (d, i) {
+    var lead = d.a || d.b;
+    // One control for the row, on the name that leads it; the stylesheet gives it
+    // the whole row to be pressed on.
+    var go = '<button type="button" class="mcf-go mcf-who-n" data-action="mcCompare" data-player-id="' + _esc(lead.p.playerId || '') + '"'
+      + (d.a && d.b ? ' data-against="' + _esc(d.b.p.playerId) + '"' : '') + '>'
+      + '<span class="fam-sr-only">Compare</span> <span data-user-content>' + _esc(_mcSurname(lead.p)) + '</span></button>';
+    return '<div class="mcf-r" role="row" data-duel="' + i + '">'
+      + who(d.a, go)
+      + pair(d, function (p) { return p.overallRating; }, true)
+      + pair(d, function (p) { return p.form; })
+      + pair(d, function (p) { return p.condition; })
+      + who(d.b, d.a ? '' : go)
+      + '</div>';
+  };
+  // On a phone a duel takes two lines and the column heads are too far up to
+  // help, so each third of the pitch repeats them. Drawn there only.
+  var heads = '<span class="mcf-l" aria-hidden="true">Rating</span><span class="mcf-l" aria-hidden="true">Form</span>'
+    + '<span class="mcf-l" aria-hidden="true">Fitness</span>';
+  var title = { DEF: 'When they attack', MID: 'Midfield', ATT: 'When we attack' };
+  var zone = '';
+  return '<div class="mcf-led" role="table" aria-label="Who faces whom">'
+    + '<div class="mcf-r mcf-r--h" role="row"><span role="columnheader">Our player</span>'
+    + '<span role="columnheader">Rating</span><span role="columnheader">Form</span>'
+    + '<span role="columnheader">Fitness</span><span role="columnheader">Opponent</span></div>'
+    + duels.map(function (d, i) {
+        var h = d.zone === zone ? '' : '<div class="mcf-z" role="row"><span role="cell">' + title[d.zone] + '</span>' + heads + '</div>';
+        zone = d.zone;
+        return h + row(d, i);
+      }).join('')
+    + '</div>';
+}
+
+function _mcFaceHtml(us, them, compare) {
+  if (!us.xi.length) return _mcEmptyPanel('No lineup available', 'The squad has no players this side can field.');
+  var ours = _mcSpots(us.xi, false), theirs = _mcSpots(them.xi, true);
+  var duels = theirs.length ? _mcDuels(ours, theirs) : [];
+  _mcSpread(ours.concat(theirs));
+  var end = function (s, cls) {
+    return '<div class="mcf-end ' + cls + '"><b>' + s.shape + '</b>'
+      + '<span class="mcf-end-t" data-user-content>' + _esc(s.name) + '</span>'
+      + '<span class="mcf-end-b">' + s.bench + ' <span>on the bench</span></span></div>';
+  };
+  return '<div class="mcf">'
+    + '<div class="mcf-board">'
+    + '<div class="mcf-ends">' + end(us, 'is-ours') + (theirs.length ? end(them, 'is-theirs') : '') + '</div>'
+    + _mcFacePitch(ours, theirs, duels, compare)
+    + (theirs.length ? '<p class="mcf-key"><span class="is-a">We are rated higher</span>'
+        + '<span class="is-b">They are rated higher</span><span>Level or not recorded</span></p>'
+        + '<p class="mcf-hint">Select a player or a row to compare the two players</p>' : '')
+    + '</div>'
+    + (theirs.length ? _mcFaceLedger(duels)
+        : _lgEmpty('No opponent squad recorded',
+            'A league opponent is a club the platform knows; its shape appears here.'))
+    + '</div>';
+}
+
 // ── PREPARATION ─────────────────────────────────────────────────────────────
 
 function _mcPreparationHtml(focus, home, away, next) {
@@ -19629,7 +19876,6 @@ function _mcPreparationHtml(focus, home, away, next) {
   var av = _mcAvailability(ours.squad);
   var likely = _mcLikelyXI(ours.squad);
   var fitness = _mcAverage(ours.squad, 'form');
-  var rating = _mcAverage(ours.squad, 'overallRating');
   var morale = _mcMorale(ours.squad);
   var xiReady = likely.xi.length >= 11;
   var recorded = next && (side === 'home' ? next.formationHome : next.formationAway);
@@ -19706,44 +19952,23 @@ function _mcPreparationHtml(focus, home, away, next) {
         : '')
     + '</div>';
 
-  var numbers = '<div class="lg-metrics">'
-    + _lgMetric('Available', av.available, 'of ' + av.total)
-    + _lgMetric('Injured', av.injured)
-    + _lgMetric('Suspended', av.suspended)
-    + _lgMetric('Recovering', av.recovering)
-    + _lgMetric('Average rating', rating)
-    + _lgMetric('Average form', fitness)
-    + '</div>';
-
-  // A pitch for each side, drawn the same way, so the two shapes read against
-  // each other without the coach having to change tab to see the other one.
-  var board = function (title, sub, xi, shape, avail, cls) {
-    return _mcPanel(title, sub,
-      _mcPitchPro(xi, { shape: shape, recorded: false, compare: _mcCanCompare(),
-                        benchCount: Math.max(avail.available - xi.length, 0) }),
-      'lg-panel--pitch ' + cls);
+  var team = function (name, l, avail) {
+    return { name: name, xi: l.xi, shape: l.shape, bench: Math.max(avail.available - l.xi.length, 0) };
   };
 
-  // Our board, the matchup, their board — the two shapes at full height with
-  // the differences between them, so a coach reads left to right once rather
-  // than changing tab to see the other side.
+  // The question of this tab first and at full width: who faces whom. What the
+  // two clubs are as teams, and how ready ours is, read underneath it. The tiles
+  // that counted the squad again are gone: Readiness states the same counts.
   return '<div class="mcx-cols mcx-cols--prep">'
-    + '<div class="mcx-col mcx-col--pitch">'
-    + board('Our shape', '<span data-user-content>' + _esc(ourName) + '</span>',
-        likely.xi, likely.shape, av, 'mcx-panel--ours')
+    + '<div class="mcx-col mcx-col--face">'
+    + _mcPanel('Who faces whom', 'Likely XI by rating',
+        _mcFaceHtml(team(ourName, likely, av), team(theirName, olikely, oav), _mcCanCompare()))
     + '</div>'
-    + '<div class="mcx-col mcx-col--mu">'
+    + '<div class="mcx-col">'
     + _mcPanel('Matchup', 'Where the two shapes differ', strip)
-    + _mcPanel('Readiness', 'From the club\'s own squad record', readiness)
-    + _mcPanel('Squad numbers', '', numbers)
     + '</div>'
-    + '<div class="mcx-col mcx-col--pitch">'
-    + (them.squad.length
-        ? board('Opponent shape', '<span data-user-content>' + _esc(theirName) + '</span>',
-            olikely.xi, olikely.shape, oav, 'mcx-panel--theirs')
-        : _mcPanel('Opponent shape', '',
-            _lgEmpty('No opponent squad recorded',
-              'A league opponent is a club the platform knows; its shape appears here.'), 'lg-panel--fill'))
+    + '<div class="mcx-col">'
+    + _mcPanel('Readiness', 'From the club\'s own squad record', readiness)
     + '</div>'
     + '<div class="mcx-dock">'
     + '<span class="mcx-dock-l">Prepare</span>'
@@ -20178,7 +20403,7 @@ function _mcComparisonHtml() {
   var chosen = null, exact = true;
   if (c.againstId) {
     var found = (oppSquad || []).filter(function (p) { return p.playerId === c.againstId; })[0];
-    if (found) { chosen = found; exact = _mcPosKey(found) === _mcPosKey(a); }
+    if (found) { chosen = found; exact = c.direct || _mcPosKey(found) === _mcPosKey(a); }
   }
   if (!chosen) {
     var auto = _mcOpposite(a, oppSquad);
@@ -20302,7 +20527,8 @@ function _mcComparisonHtml() {
     close: 'mcCmpClose',
     cls: 'lg-float--lg mcc-float',
     head: '<span class="lg-float-t">Player comparison</span>'
-      + (chosen && !exact ? '<span class="lg-chip lg-chip--warn">Closest positional match</span>' : ''),
+      + (chosen && !exact ? '<span class="lg-chip lg-chip--warn">Closest positional match</span>' : '')
+      + (chosen && c.direct ? '<span class="lg-chip">Direct opponent</span>' : ''),
     body: '<div class="mcc-head">' + head + '</div>' + body,
     foot: '<button class="lg-act lg-act--ghost" type="button" data-action="mcCmpClose">Close</button>',
   });
@@ -20314,13 +20540,18 @@ function _mcPaintCmp() {
   var root = _mccNode('.mcx-layer--workspace');
   var host = root ? root.querySelector('.mcx-overlay') : null;
   if (!host) return;
-  var on = !!_MC.cmp;
+  var on = !!_MC.cmp, was = host.classList.contains('is-on');
   host.innerHTML = on ? _mcComparisonHtml() : '';
   host.classList.toggle('is-on', on);
   if (on) {
     _mcPaintComputed(host);
     try { if (window.I18N_APPLY) I18N_APPLY.translateDOM(host); } catch (_) {}
   }
+  // The keyboard goes into the panel with the reader and back to the player he
+  // came from. Changing the opponent inside the panel is neither.
+  var from = _MC.cmpFrom;
+  if (on && from && !was) { var x = host.querySelector('.lg-float-x'); if (x) x.focus({ preventScroll: true }); }
+  if (!on && from) { _MC.cmpFrom = null; if (from.isConnected && from.focus) from.focus({ preventScroll: true }); }
 }
 
 // ── actions ─────────────────────────────────────────────────────────────────
@@ -20353,6 +20584,9 @@ document.addEventListener('click', function (ev) {
       // scroll offset drops the reader into the middle of a panel whose
       // heading is already above the fold.
       desk.scrollTop = 0;
+      // Where the match scrolls as one page (a phone), its beginning is under the tabs.
+      var page = desk.closest('.mcx-float');
+      if (page) page.scrollTop = Math.min(page.scrollTop, desk.offsetTop - rail.offsetHeight);
       _mcPaintComputed(desk);
       if (typeof _pcWirePhotoErrors === 'function') { try { _pcWirePhotoErrors(desk); } catch (_) {} }
       try { if (window.I18N_APPLY) I18N_APPLY.translateDOM(desk); } catch (_) {}
@@ -20376,7 +20610,10 @@ document.addEventListener('click', function (ev) {
     // where it was, which is what lets him click through a lineup one player
     // at a time without the pitch moving under the pointer.
     var cid = el.getAttribute('data-player-id');
-    if (cid) { _MC.cmp = { playerId: cid, againstId: null }; _mcPaintCmp(); }
+    // The board already knows whom he meets; without that the panel looks for
+    // the nearest position itself.
+    var foe = el.getAttribute('data-against');
+    if (cid) { _MC.cmp = { playerId: cid, againstId: foe, direct: !!foe }; _MC.cmpFrom = el; _mcPaintCmp(); }
   } else if (act === 'mcCmpClose') {
     if (ev.target === el || el.tagName === 'BUTTON') { _MC.cmp = null; _mcPaintCmp(); }
   } else if (act === 'mccOpen') {
@@ -20411,6 +20648,39 @@ document.addEventListener('click', function (ev) {
   } else if (act === 'mccReqAct') {
     _mccReqAct(el.getAttribute('data-req-id'), el.getAttribute('data-req'));
   }
+});
+
+// A duel lights up in both places at once: under the pointer or the focus on the
+// pitch, its row in the table, and the other way round. Paint only; nothing moves.
+function _mcDuelLight(ev) {
+  var root = _mccNode('.mcf');
+  if (!root) return;
+  var el = ev.target && ev.target.closest ? ev.target.closest('.mcf [data-duel]') : null;
+  var key = el ? el.getAttribute('data-duel') : '';
+  if ((root.getAttribute('data-lit') || '') === key) return;
+  root.setAttribute('data-lit', key);
+  root.querySelectorAll('[data-duel]').forEach(function (n) {
+    n.classList.toggle('is-lit', n.getAttribute('data-duel') === key);
+  });
+}
+document.addEventListener('pointerover', _mcDuelLight);
+document.addEventListener('focusin', _mcDuelLight);
+
+// The pitch is one stop on the Tab key and the arrows walk it, to the nearest
+// player in that direction on the screen, whichever way round the pitch lies.
+document.addEventListener('keydown', function (ev) {
+  var dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+  var el = dir && ev.target && ev.target.closest ? ev.target.closest('.mcf-p') : null;
+  if (!el) return;
+  ev.preventDefault();
+  var mid = function (n) { var r = n.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  var here = mid(el), best = null, cost = Infinity;
+  el.parentNode.querySelectorAll('.mcf-p').forEach(function (n) {
+    var c = mid(n), dx = c[0] - here[0], dy = c[1] - here[1];
+    var along = dx * dir[0] + dy * dir[1], off = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+    if (along > 2 && along + 2 * off < cost) { cost = along + 2 * off; best = n; }
+  });
+  if (best) { el.tabIndex = -1; best.tabIndex = 0; best.focus(); }
 });
 
 // A fixture row is a button, so it answers the keyboard like one.

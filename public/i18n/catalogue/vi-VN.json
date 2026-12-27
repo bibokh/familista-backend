@@ -2455,5 +2455,16 @@
   "Your club has no events yet.": "Câu lạc bộ của bạn chưa có sự kiện nào.",
   "Familista has not published an event for your club yet.": "Familista chưa công bố sự kiện nào cho câu lạc bộ của bạn.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Hãy tạo bằng nút Sự kiện mới. Sự kiện vẫn là bản nháp, chỉ ban tổ chức câu lạc bộ thấy được, cho đến khi bạn công bố.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây."
+  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây.",
+  "Who faces whom": "Ai đối đầu với ai",
+  "When they attack": "Khi họ tấn công",
+  "When we attack": "Khi ta tấn công",
+  "No direct opponent": "Không có đối thủ trực tiếp",
+  "Direct opponent": "Đối thủ trực tiếp",
+  "Compare": "So sánh",
+  "Our player": "Cầu thủ của ta",
+  "We are rated higher": "Ta có điểm đánh giá cao hơn",
+  "They are rated higher": "Họ có điểm đánh giá cao hơn",
+  "Level or not recorded": "Cân bằng hoặc chưa ghi nhận",
+  "Select a player or a row to compare the two players": "Chọn một cầu thủ hoặc một hàng để so sánh hai cầu thủ"
 }

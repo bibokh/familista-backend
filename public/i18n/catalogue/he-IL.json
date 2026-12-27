@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "למועדון שלך עדיין אין אירועים.",
   "Familista has not published an event for your club yet.": "Familista עדיין לא פרסמה אירוע למועדון שלך.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "צרו אירוע באמצעות \"אירוע חדש\". הוא יישאר טיוטה שרק מארגני המועדון רואים, עד שתפרסמו אותו.",
-  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך."
+  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך.",
+  "Who faces whom": "מי מול מי",
+  "When they attack": "כשהם תוקפים",
+  "When we attack": "כשאנחנו תוקפים",
+  "No direct opponent": "אין יריב ישיר",
+  "Direct opponent": "יריב ישיר",
+  "Compare": "השוואה",
+  "Our player": "השחקן שלנו",
+  "We are rated higher": "הדירוג שלנו גבוה יותר",
+  "They are rated higher": "הדירוג שלהם גבוה יותר",
+  "Level or not recorded": "מאוזן או לא נרשם",
+  "Select a player or a row to compare the two players": "בחרו שחקן או שורה כדי להשוות בין שני השחקנים"
 }

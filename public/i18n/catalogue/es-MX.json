@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Tu club aún no tiene eventos.",
   "Familista has not published an event for your club yet.": "Familista aún no ha publicado ningún evento para tu club.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Crea uno con Nuevo evento. Seguirá siendo un borrador, visible solo para los organizadores del club, hasta que lo publiques.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Aquí aparecen los eventos que Familista publica para todos los clubes o para el tuyo."
+  "Events Familista publishes for every club, or for yours, appear here.": "Aquí aparecen los eventos que Familista publica para todos los clubes o para el tuyo.",
+  "Who faces whom": "Quién enfrenta a quién",
+  "When they attack": "Cuando atacan ellos",
+  "When we attack": "Cuando atacamos nosotros",
+  "No direct opponent": "Sin rival directo",
+  "Direct opponent": "Rival directo",
+  "Compare": "Comparar",
+  "Our player": "Nuestro jugador",
+  "We are rated higher": "Nuestra calificación es más alta",
+  "They are rated higher": "Su calificación es más alta",
+  "Level or not recorded": "Parejo o no registrado",
+  "Select a player or a row to compare the two players": "Selecciona un jugador o una fila para comparar a los dos jugadores"
 }

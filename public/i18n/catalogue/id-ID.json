@@ -2455,5 +2455,16 @@
   "Your club has no events yet.": "Klub Anda belum memiliki acara.",
   "Familista has not published an event for your club yet.": "Familista belum mempublikasikan acara untuk klub Anda.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Buat dengan Acara baru. Acara tetap menjadi draf yang hanya dilihat penyelenggara klub hingga Anda mempublikasikannya.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang dipublikasikan Familista untuk semua klub, atau untuk klub Anda, muncul di sini."
+  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang dipublikasikan Familista untuk semua klub, atau untuk klub Anda, muncul di sini.",
+  "Who faces whom": "Siapa melawan siapa",
+  "When they attack": "Saat mereka menyerang",
+  "When we attack": "Saat kita menyerang",
+  "No direct opponent": "Tidak ada lawan langsung",
+  "Direct opponent": "Lawan langsung",
+  "Compare": "Bandingkan",
+  "Our player": "Pemain kita",
+  "We are rated higher": "Rating kita lebih tinggi",
+  "They are rated higher": "Rating mereka lebih tinggi",
+  "Level or not recorded": "Seimbang atau tidak tercatat",
+  "Select a player or a row to compare the two players": "Pilih pemain atau baris untuk membandingkan kedua pemain"
 }

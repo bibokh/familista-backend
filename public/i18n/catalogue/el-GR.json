@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Ο σύλλογός σας δεν έχει ακόμη εκδηλώσεις.",
   "Familista has not published an event for your club yet.": "Η Familista δεν έχει δημοσιεύσει ακόμη εκδήλωση για τον σύλλογό σας.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Δημιουργήστε μία με το «Νέα εκδήλωση». Παραμένει πρόχειρο, ορατό μόνο στους διοργανωτές του συλλόγου, μέχρι να τη δημοσιεύσετε.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Εδώ εμφανίζονται οι εκδηλώσεις που δημοσιεύει η Familista για όλους τους συλλόγους ή για τον δικό σας."
+  "Events Familista publishes for every club, or for yours, appear here.": "Εδώ εμφανίζονται οι εκδηλώσεις που δημοσιεύει η Familista για όλους τους συλλόγους ή για τον δικό σας.",
+  "Who faces whom": "Ποιος αντιμετωπίζει ποιον",
+  "When they attack": "Όταν επιτίθενται εκείνοι",
+  "When we attack": "Όταν επιτιθέμεθα εμείς",
+  "No direct opponent": "Χωρίς άμεσο αντίπαλο",
+  "Direct opponent": "Άμεσος αντίπαλος",
+  "Compare": "Σύγκριση",
+  "Our player": "Ο παίκτης μας",
+  "We are rated higher": "Εμείς έχουμε υψηλότερη βαθμολόγηση",
+  "They are rated higher": "Εκείνοι έχουν υψηλότερη βαθμολόγηση",
+  "Level or not recorded": "Ισορροπία ή χωρίς καταγραφή",
+  "Select a player or a row to compare the two players": "Επιλέξτε παίκτη ή γραμμή για να συγκρίνετε τους δύο παίκτες"
 }

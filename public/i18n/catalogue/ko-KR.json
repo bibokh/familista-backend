@@ -2455,5 +2455,16 @@
   "Your club has no events yet.": "우리 클럽에는 아직 이벤트가 없습니다.",
   "Familista has not published an event for your club yet.": "Familista가 아직 우리 클럽에 이벤트를 게시하지 않았습니다.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "새 이벤트로 만드세요. 게시하기 전까지는 클럽 주최자만 볼 수 있는 초안으로 남습니다.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista가 모든 클럽 또는 우리 클럽에 게시한 이벤트가 여기에 표시됩니다."
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista가 모든 클럽 또는 우리 클럽에 게시한 이벤트가 여기에 표시됩니다.",
+  "Who faces whom": "누가 누구를 상대하나",
+  "When they attack": "상대가 공격할 때",
+  "When we attack": "우리가 공격할 때",
+  "No direct opponent": "직접 맞붙는 상대 없음",
+  "Direct opponent": "직접 맞붙는 상대",
+  "Compare": "비교",
+  "Our player": "우리 선수",
+  "We are rated higher": "우리 평점이 더 높음",
+  "They are rated higher": "상대 평점이 더 높음",
+  "Level or not recorded": "대등하거나 기록 없음",
+  "Select a player or a row to compare the two players": "선수나 행을 선택하면 두 선수를 비교합니다"
 }

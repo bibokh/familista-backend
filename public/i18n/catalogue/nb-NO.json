@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Klubben din har ingen arrangementer ennå.",
   "Familista has not published an event for your club yet.": "Familista har ikke publisert et arrangement for klubben din ennå.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Opprett et med Nytt arrangement. Det forblir et utkast som bare klubbens arrangører ser, til du publiserer det.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer Familista publiserer for alle klubber, eller for din, vises her."
+  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer Familista publiserer for alle klubber, eller for din, vises her.",
+  "Who faces whom": "Hvem møter hvem",
+  "When they attack": "Når de angriper",
+  "When we attack": "Når vi angriper",
+  "No direct opponent": "Ingen direkte motstander",
+  "Direct opponent": "Direkte motstander",
+  "Compare": "Sammenlign",
+  "Our player": "Vår spiller",
+  "We are rated higher": "Vi har høyest karakter",
+  "They are rated higher": "De har høyest karakter",
+  "Level or not recorded": "Jevnt eller ikke registrert",
+  "Select a player or a row to compare the two players": "Velg en spiller eller en rad for å sammenligne de to spillerne"
 }

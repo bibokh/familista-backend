@@ -2455,5 +2455,16 @@
   "Your club has no events yet.": "你的俱乐部还没有活动。",
   "Familista has not published an event for your club yet.": "Familista 尚未为你的俱乐部发布活动。",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "通过“新活动”创建。在你发布之前，它会保持为草稿，只有俱乐部的组织者可以看到。",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista 为所有俱乐部或你的俱乐部发布的活动会显示在这里。"
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista 为所有俱乐部或你的俱乐部发布的活动会显示在这里。",
+  "Who faces whom": "谁对位谁",
+  "When they attack": "对方进攻时",
+  "When we attack": "我方进攻时",
+  "No direct opponent": "无直接对位球员",
+  "Direct opponent": "直接对位球员",
+  "Compare": "对比",
+  "Our player": "我方球员",
+  "We are rated higher": "我方评分更高",
+  "They are rated higher": "对方评分更高",
+  "Level or not recorded": "评分相同或未记录",
+  "Select a player or a row to compare the two players": "选择一名球员或一行，即可对比两名球员"
 }

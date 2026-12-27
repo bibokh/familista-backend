@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Seurallasi ei ole vielä tapahtumia.",
   "Familista has not published an event for your club yet.": "Familista ei ole vielä julkaissut tapahtumaa seurallesi.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Luo sellainen painikkeella Uusi tapahtuma. Se pysyy luonnoksena, jonka vain seuran järjestäjät näkevät, kunnes julkaiset sen.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Tässä näkyvät tapahtumat, jotka Familista julkaisee kaikille seuroille tai sinun seurallesi."
+  "Events Familista publishes for every club, or for yours, appear here.": "Tässä näkyvät tapahtumat, jotka Familista julkaisee kaikille seuroille tai sinun seurallesi.",
+  "Who faces whom": "Kuka kohtaa kenet",
+  "When they attack": "Kun he hyökkäävät",
+  "When we attack": "Kun me hyökkäämme",
+  "No direct opponent": "Ei suoraa vastustajaa",
+  "Direct opponent": "Suora vastustaja",
+  "Compare": "Vertaa",
+  "Our player": "Meidän pelaaja",
+  "We are rated higher": "Meillä on korkeampi arvosana",
+  "They are rated higher": "Heillä on korkeampi arvosana",
+  "Level or not recorded": "Tasan tai ei kirjattu",
+  "Select a player or a row to compare the two players": "Valitse pelaaja tai rivi vertaillaksesi näitä kahta pelaajaa"
 }

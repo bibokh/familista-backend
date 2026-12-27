@@ -295,23 +295,25 @@ describe('Preparation shows both sides', () => {
   const PREP = APP.slice(APP.indexOf('function _mcPreparationHtml('),
                          APP.indexOf('function _mcOpponentHtml('));
 
-  it('draws two pitches through the same renderer, ours and theirs', () => {
-    // One board() helper, called twice: the two pitches cannot drift apart
-    // because there is only one place that draws either of them.
-    expect(PREP).toContain('var board = function (title, sub, xi, shape, avail, cls)');
-    expect((PREP.match(/\bboard\('/g) || []).length).toBe(2);
-    expect(PREP).toContain("board('Our shape'");
-    expect(PREP).toContain("board('Opponent shape'");
-    expect(PREP).toContain('lg-panel--pitch ');
+  it('draws both sides on one pitch, facing each other', () => {
+    // It used to draw two pitches, both the same way up: our right back stood on
+    // the same side as their right back, and nothing said whom he meets. One
+    // panel now places both elevens; tests/match-center-duels.unit.test.ts holds
+    // who faces whom.
+    expect((PREP.match(/_mcFaceHtml\(/g) || []).length).toBe(1);
+    expect(PREP).toContain("_mcPanel('Who faces whom', 'Likely XI by rating'");
+    expect(PREP).not.toContain('_mcPitchPro(');
     // And when the opponent has no squad on record it says so, rather than
-    // drawing an empty pitch or eleven invented names.
-    expect(PREP).toContain("_lgEmpty('No opponent squad recorded'");
+    // drawing eleven invented names.
+    const FACE = APP.slice(APP.indexOf('function _mcFaceHtml('), APP.indexOf('function _mcPreparationHtml('));
+    expect(FACE).toContain("_lgEmpty('No opponent squad recorded'");
   });
 
-  it('with the matchup between them rather than under them', () => {
+  it('with the matchup and the readiness under them, in two columns', () => {
     expect(PREP).toContain('mcx-cols--prep');
     const grid = CSS.slice(CSS.indexOf('.mcx-cols--prep{'), CSS.indexOf('.mcx-cols--prep{') + 300);
-    expect(grid).toContain('grid-template-columns:minmax(0,1fr) minmax(280px,.72fr) minmax(0,1fr)');
+    expect(grid).toContain('grid-template-columns:minmax(0,1fr) minmax(0,1fr)');
+    expect(CSS).toContain('.mcx-col--face{ grid-column:1 / -1; }');
     expect(PREP).toContain('Where the two shapes differ');
   });
 });
@@ -459,12 +461,14 @@ describe('the workspace opens over the calendar rather than replacing it', () =>
     expect(handler.slice(0, 400)).toContain('_MCC.open = null');
   });
 
-  it('both Preparation boards stay in view while the matchup beside them is read', () => {
-    expect(CSS).toMatch(/\.mcx-cols--prep \.mcx-col--pitch > \.lg-panel\{[\s\S]{0,240}position:sticky/);
-    // At its own height: stretched to the tallest column it would grow past
-    // anything a screen can show at once.
-    expect(CSS).toMatch(/\.mcx-cols--prep \.mcx-col--pitch > \.lg-panel\{[\s\S]{0,240}flex:0 0 auto/);
-    expect(CSS).toMatch(/\.mcx-cols--prep\{[\s\S]{0,240}align-items:stretch/);
+  it('the match keeps its header clear of the app bar, and scrolls as one page on a phone', () => {
+    // The workspace lives inside the page's column, whose own stacking context
+    // sat under the top bar: the bar lay across the match's header and its ✕.
+    expect(CSS).toContain('body:has(.mcx-float-bg) #pages-container{ z-index:1200; }');
+    const hatch = CSS.slice(CSS.indexOf('.mcx-float{ width:100%; height:100%;'));
+    expect(hatch.slice(0, 700)).toContain('overflow-y:auto');
+    expect(hatch.slice(0, 700)).toMatch(/\.mcx--float \.mcx-desk\{ overflow:visible;/);
+    expect(hatch.slice(0, 700)).toMatch(/\.mcx--float \.mcx-rail\{ position:sticky;/);
   });
 });
 
@@ -671,7 +675,7 @@ describe('a panel names itself, and a table is read in groups', () => {
     expect(fn).toContain('<i class="lg-rule" aria-hidden="true"></i>');
     expect(CSS).toMatch(/\.lg-rule\{[\s\S]{0,200}background:var\(--lg-accent\)/);
     // The opponent's panels take the other side's colour, as everywhere else.
-    expect(CSS).toContain('.lg-panel--pitch .lg-rule, .mcx-panel--theirs .lg-rule{ background:var(--lg-them); }');
+    expect(CSS).toContain('.lg-panel--pitch .lg-rule{ background:var(--lg-them); }');
   });
 
   it('the standings row is grouped: identity, what was played, what it came to', () => {

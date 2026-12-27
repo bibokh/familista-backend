@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Kulübünüzün henüz etkinliği yok.",
   "Familista has not published an event for your club yet.": "Familista henüz kulübünüz için etkinlik yayımlamadı.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Yeni etkinlik ile oluşturun. Siz yayımlayana kadar yalnızca kulübün organizatörlerinin görebildiği bir taslak olarak kalır.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür."
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür.",
+  "Who faces whom": "Kim kime karşı",
+  "When they attack": "Onlar hücumdayken",
+  "When we attack": "Biz hücumdayken",
+  "No direct opponent": "Doğrudan rakibi yok",
+  "Direct opponent": "Doğrudan rakip",
+  "Compare": "Karşılaştır",
+  "Our player": "Bizim oyuncumuz",
+  "We are rated higher": "Bizim puanımız daha yüksek",
+  "They are rated higher": "Onların puanı daha yüksek",
+  "Level or not recorded": "Başabaş veya kayıtlı değil",
+  "Select a player or a row to compare the two players": "İki oyuncuyu karşılaştırmak için bir oyuncu veya satır seçin"
 }

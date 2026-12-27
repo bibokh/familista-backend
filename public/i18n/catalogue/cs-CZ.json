@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Váš klub zatím nemá žádné akce.",
   "Familista has not published an event for your club yet.": "Familista zatím pro váš klub nezveřejnila žádnou akci.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Vytvořte ji tlačítkem Nová akce. Zůstane konceptem, který vidí jen organizátoři klubu, dokud ji nezveřejníte.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš."
+  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš.",
+  "Who faces whom": "Kdo hraje proti komu",
+  "When they attack": "Když útočí oni",
+  "When we attack": "Když útočíme my",
+  "No direct opponent": "Bez přímého soupeře",
+  "Direct opponent": "Přímý soupeř",
+  "Compare": "Porovnat",
+  "Our player": "Náš hráč",
+  "We are rated higher": "Vyšší hodnocení máme my",
+  "They are rated higher": "Vyšší hodnocení mají oni",
+  "Level or not recorded": "Vyrovnané nebo nezaznamenáno",
+  "Select a player or a row to compare the two players": "Vyberte hráče nebo řádek a porovnejte oba hráče"
 }

@@ -3247,5 +3247,16 @@
   "Your club has no events yet.": "لا توجد فعاليات لناديك بعد.",
   "Familista has not published an event for your club yet.": "لم تنشر Familista أي فعالية لناديك بعد.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "أنشئ واحدة عبر «فعالية جديدة». تبقى مسودة لا يراها إلا منظمو النادي حتى تنشرها.",
-  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك."
+  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك.",
+  "Who faces whom": "من يواجه من",
+  "When they attack": "عندما يهاجمون",
+  "When we attack": "عندما نهاجم",
+  "No direct opponent": "لا منافس مباشر",
+  "Direct opponent": "المنافس المباشر",
+  "Compare": "مقارنة",
+  "Our player": "لاعبنا",
+  "We are rated higher": "تقييمنا أعلى",
+  "They are rated higher": "تقييمهم أعلى",
+  "Level or not recorded": "متعادلان أو غير مسجَّل",
+  "Select a player or a row to compare the two players": "اختر لاعبًا أو صفًّا لمقارنة اللاعبَين"
 }

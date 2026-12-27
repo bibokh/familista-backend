@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "56d71a6e9fb4815ef79078a158f850a9f253150e7daa0f8ec2b2d4e78bbdb078",
+   "sha256": "17604b9e7bb9e396fc6823d09e5bdc45e1af01bc70774d740253c5303d9fad73",
    "bytes": 7196,
    "basis": "derived"
   }
@@ -1047,23 +1047,23 @@
    "depth": "full",
    "source": {
     "js": {"file":"public/app.js","symbol":"_lgPanel","sha256":"48d67543f6439c646a74f86fa2ecc520a8592df8cd9e021ceb37154d444c6c66","bytes":598},
-    "css": [{"file":"public/app.css","rules":24,"sha256":"cc6456893cf07b3a37b7dbca8590c327ee633c32a46a1ce6153ebaf68fe57dbc","bytes":2123}],
+    "css": [{"file":"public/app.css","rules":20,"sha256":"e92423f6422ed46195ff00bdc764b6bb153232dba678d6f1e677f0a04727a313","bytes":1685}],
     "presence": []
    },
    "styling": {
-    "selectors": [".fl-boards > .lg-panel",".fl-boards > .lg-panel > .lg-panel-b",".fl-body > .lg-panel",".lg-panel",".lg-panel--board .lg-panel-b",".lg-panel--fill .lg-empty",".lg-panel--fill .lg-panel-b > *",".lg-panel--fill, .lg-panel--pitch",".lg-panel--pitch .lg-panel-b, .lg-panel--fill .lg-panel-b",".lg-panel--pitch .lg-rule, .mcx-panel--theirs .lg-rule",".lg-panel--table .lg-panel-b",".lg-panel--tall",".lg-panel-b",".lg-panel-h",".lg-panel-h h2",".lg-panel-s",".lg-panel-s span",".mcx-col > .lg-panel",".mcx-col > .lg-panel--fill, .mcx-col > .lg-panel--pitch",".mcx-cols--prep .mcx-col--mu .lg-panel-h",".mcx-cols--prep .mcx-col--pitch > .lg-panel",".mcx-panel--ours .lg-panel-h h2",".mcx-panel--theirs .lg-panel-h h2"],
-    "selectorsTotal": 23,
-    "rules": 24,
+    "selectors": [".fl-boards > .lg-panel",".fl-boards > .lg-panel > .lg-panel-b",".fl-body > .lg-panel",".lg-panel",".lg-panel--board .lg-panel-b",".lg-panel--fill .lg-empty",".lg-panel--fill .lg-panel-b > *",".lg-panel--fill, .lg-panel--pitch",".lg-panel--pitch .lg-panel-b, .lg-panel--fill .lg-panel-b",".lg-panel--pitch .lg-rule",".lg-panel--table .lg-panel-b",".lg-panel--tall",".lg-panel-b",".lg-panel-h",".lg-panel-h h2",".lg-panel-s",".lg-panel-s span",".mcx-col > .lg-panel",".mcx-col > .lg-panel--fill, .mcx-col > .lg-panel--pitch"],
+    "selectorsTotal": 19,
+    "rules": 20,
     "states": [],
     "mediaQueries": [],
-    "customProperties": ["--lg-accent","--lg-bd","--lg-bd-soft","--lg-glass","--lg-r","--lg-shadow","--lg-them","--tx-2","--tx-3"],
-    "customPropertiesTotal": 9,
+    "customProperties": ["--lg-bd","--lg-bd-soft","--lg-glass","--lg-r","--lg-shadow","--lg-them","--tx-2","--tx-3"],
+    "customPropertiesTotal": 8,
     "focusVisible": false,
     "rtl": false,
     "reducedMotion": false
    },
    "anatomy": [
-    {"cls":"lg-panel-h","rules":6,"emitted":true},
+    {"cls":"lg-panel-h","rules":3,"emitted":true},
     {"cls":"lg-panel-s","rules":2,"emitted":true},
     {"cls":"lg-panel-b","rules":6,"emitted":true}
    ],
@@ -1184,13 +1184,13 @@
    "depth": "full",
    "source": {
     "js": {"file":"public/app.js","symbol":"_lgEmpty","sha256":"839554a4422d02582db17ba0b97cfd6d480118e8752ed6a02224efbf12231cb4","bytes":796},
-    "css": [{"file":"public/app.css","rules":7,"sha256":"bbb5e7d7394ca15c2ba44a1ce91056fefc75b555fc1cbead4fa444c63adaf775","bytes":793}],
+    "css": [{"file":"public/app.css","rules":8,"sha256":"4869840bc23b3359a81a5da0551900b2433047fe8e95cdefd214065fa3466084","bytes":831}],
     "presence": []
    },
    "styling": {
-    "selectors": [".lg-empty",".lg-empty--error .lg-empty-t",".lg-empty-ic",".lg-empty-s",".lg-empty-t",".lg-panel--fill .lg-empty"],
-    "selectorsTotal": 6,
-    "rules": 7,
+    "selectors": [".lg-empty",".lg-empty--error .lg-empty-t",".lg-empty-ic",".lg-empty-s",".lg-empty-t",".lg-panel--fill .lg-empty",".mcf > .lg-empty"],
+    "selectorsTotal": 7,
+    "rules": 8,
     "states": [],
     "mediaQueries": [],
     "customProperties": ["--lg-bd-soft","--lg-tile","--tx-2","--tx-3"],

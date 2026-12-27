@@ -2465,5 +2465,16 @@
   "Your club has no events yet.": "Clubul tău nu are încă evenimente.",
   "Familista has not published an event for your club yet.": "Familista nu a publicat încă niciun eveniment pentru clubul tău.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Creează unul cu Eveniment nou. Rămâne ciornă, vizibilă doar organizatorilor clubului, până când îl publici.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Aici apar evenimentele pe care Familista le publică pentru toate cluburile sau pentru clubul tău."
+  "Events Familista publishes for every club, or for yours, appear here.": "Aici apar evenimentele pe care Familista le publică pentru toate cluburile sau pentru clubul tău.",
+  "Who faces whom": "Cine joacă împotriva cui",
+  "When they attack": "Când atacă ei",
+  "When we attack": "Când atacăm noi",
+  "No direct opponent": "Fără adversar direct",
+  "Direct opponent": "Adversar direct",
+  "Compare": "Compară",
+  "Our player": "Jucătorul nostru",
+  "We are rated higher": "Nota noastră este mai mare",
+  "They are rated higher": "Nota lor este mai mare",
+  "Level or not recorded": "Echilibrat sau neînregistrat",
+  "Select a player or a row to compare the two players": "Alege un jucător sau un rând pentru a compara cei doi jucători"
 }
