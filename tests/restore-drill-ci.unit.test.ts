@@ -112,6 +112,21 @@ describe('images: pinned to immutable digests', () => {
     expect(DOCKERFILE).toContain(`FROM ${drillCi.PG_IMAGE}\n`);
   });
 
+  // Beside a digest Docker ignores the tag, so a tag that says 24 proves nothing about what runs. No test here can ask
+  // a registry; what was resolved is recorded as one piece, and the drill compares the version with the image it built.
+  it('the Node line is the recorded resolution: tag, version and digest move together, or not at all', () => {
+    const RESOLVED = { tag: '24-bookworm', version: '24.24.0', digest: 'sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f' };
+    expect(DOCKERFILE).toContain(`\nFROM node:${RESOLVED.tag}@${RESOLVED.digest} AS node\n`);
+    expect(drillCi.runnerNodeFrom(DOCKERFILE)).toBe(RESOLVED.version);
+    expect(RESOLVED.version.split('.')[0]).toBe(RESOLVED.tag.split('-')[0]);
+  });
+
+  it('no recorded version, or one of another major than the tag, is no record', () => {
+    expect(drillCi.runnerNodeFrom(DOCKERFILE.replace(/Node 24\.\d+\.\d+/, 'Node'))).toBeNull();
+    expect(drillCi.runnerNodeFrom(DOCKERFILE.replace(/Node 24\.\d+\.\d+/, 'Node 20.20.2'))).toBeNull();
+    expect(drillCi.runnerNodeFrom('')).toBeNull();
+  });
+
   it('a tag alone, another image, or no Dockerfile pins nothing', () => {
     expect(drillCi.postgresImageFrom('FROM postgres:18-bookworm\n')).toBeNull();
     expect(drillCi.postgresImageFrom(`FROM postgres:16-bookworm@sha256:${'a'.repeat(64)}\n`)).toBeNull();
@@ -332,7 +347,7 @@ describe('the Design Studio protections audit', () => {
 
 interface Call { args: string[]; files: Record<string, string>; input?: string }
 
-function fakeDocker(opts: { publishLeak?: boolean; notEmpty?: boolean; drillReport?: Row; listing?: Row; noDocker?: boolean; auditBroken?: boolean } = {}) {
+function fakeDocker(opts: { publishLeak?: boolean; notEmpty?: boolean; drillReport?: Row; listing?: Row; noDocker?: boolean; auditBroken?: boolean; node?: string } = {}) {
   const calls: Call[] = [];
   let label = '';
   const docker = (args: string[], o: Row = {}) => {
@@ -342,6 +357,7 @@ function fakeDocker(opts: { publishLeak?: boolean; notEmpty?: boolean; drillRepo
     const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
     if (args[0] === 'version') return opts.noDocker ? { code: 1, stdout: '', stderr: 'no daemon' } : ok('27.0.0');
     if (args[0] === 'build' || args[0] === 'rm') return ok();
+    if (args[0] === 'run' && args.slice(-2).join(' ') === 'node -v') return ok(`${opts.node ?? `v${drillCi.runnerNodeFrom(read('scripts/restore-drill/Dockerfile'))}`}\n`);
     if (args[0] === 'run' && args[1] === '-d') { label = args[args.indexOf('--label') + 1].split('=')[1]; return ok('cid\n'); }
     if (args[0] === 'inspect') {
       const bindings = opts.publishLeak ? { '5432/tcp': [{ HostIp: '0.0.0.0', HostPort: '5432' }] } : {};
@@ -494,6 +510,15 @@ describe('a whole drill run', () => {
     expect(r.out).toMatch(/Reason: Backup authenticated, decrypted and restored — the drill failed: backup does not match its signed manifest/);
     expect(r.out).not.toContain(SECRETS.BACKUP_S3_ENDPOINT);
     expect(d.calls.some((c) => c.args[0] === 'rm')).toBe(true);
+  });
+
+  it.each(['v20.20.2', 'v24.0.0', ''])('stops before any backup or key is touched when the built image runs another Node than its Dockerfile records (%s)', async (node) => {
+    const d = fakeDocker({ node });
+    const r = await runMain(SECRETS, d);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/Reason: the runner image runs Node .+, but scripts\/restore-drill\/Dockerfile records \d+\.\d+\.\d+/);
+    expect(d.calls.map((c) => c.args[0])).toEqual(['version', 'build', 'run']);
+    expect(d.calls.flatMap((c) => Object.keys(c.files))).toEqual([]);
   });
 
   it('fails without Docker, and when the listing finds no backup', async () => {

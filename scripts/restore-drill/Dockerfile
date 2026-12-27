@@ -12,8 +12,9 @@
 # index — so a tag that moves cannot change what the drill runs; the tag stays
 # for the reader. scripts/restore-drill-ci.js starts its throwaway server from
 # this same postgres reference. To update: resolve the tag's current index
-# digest from the registry, replace it here, and let the pull request's
-# restore-drill self-test prove the new images. A new Node major also moves
+# digest from the registry, replace it here with the version it holds, and let
+# the pull request's restore-drill self-test prove the new images: it refuses
+# an image whose Node is not the one recorded below. A new Node major also moves
 # both jobs of .github/workflows/restore-drill.yml: they install and build what
 # this image runs.
 #   node:24-bookworm      Node 24.24.0       (resolved 2026-12-27; supported until 2028-04-30)

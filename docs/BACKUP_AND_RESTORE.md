@@ -259,8 +259,9 @@ drill again after the next backup.
 `scripts/restore-drill/Dockerfile` (the drill reads its server image from there
 and refuses to run on a tag). To move to a newer PostgreSQL 18 or Node 24
 release, resolve the tag's current index digest from Docker Hub, replace it in
-that file, and open a pull request: the self-test proves the new images before
-they reach `main`. A new Node major also moves `node-version` in both jobs of
+that file together with the version it holds, and open a pull request: the
+self-test proves the new images before they reach `main`, and every drill refuses
+an image whose Node is not the recorded one. A new Node major also moves `node-version` in both jobs of
 `.github/workflows/restore-drill.yml`, which install and build what the image
 runs; a test keeps the two the same.
 
@@ -337,8 +338,12 @@ not a single token is refused and nothing is stored), then:
 
 1. builds `familista-restore-drill-runner:pg18` (`scripts/restore-drill/Dockerfile`:
    the official `postgres:18` image plus Node 24; nothing installed from a
-   package repository) — every time, so an image left by an earlier drill is
-   never reused with an older Node; unchanged, Docker's cache answers in seconds;
+   package repository), unless the image is already there and was built from the
+   same Dockerfile (a label holds that file's SHA-256). An image left by an older
+   Dockerfile is never used, and a current one needs neither Docker Hub nor
+   Docker's build cache. The `postgres:18-bookworm` image must be on the machine
+   too, or Docker fetches it in step 2. An image you name with `-Image` is used as
+   it is;
 2. starts a throwaway `postgres:18` target — new, empty, no published port, a
    random password nobody sees;
 3. writes the B2 key and the target URL to a temporary env file only you can
