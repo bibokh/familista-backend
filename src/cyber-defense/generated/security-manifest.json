@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T23:00:41.113Z",
+  "generatedAt": "2026-12-27T23:13:28.717Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -44,7 +44,7 @@
       {
         "route": "GET /matches/:id/live",
         "file": "src/routes/match.routes.ts",
-        "line": 34
+        "line": 37
       },
       {
         "route": "GET /phase-q/video/shared/:shareToken",
@@ -139,7 +139,7 @@
       {
         "route": "POST /device-infra/devices/by-serial/:serial/activate",
         "file": "src/routes/device-infra.routes.ts",
-        "line": 16
+        "line": 17
       },
       {
         "route": "POST /devices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/packet",

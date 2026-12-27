@@ -126,19 +126,24 @@ export async function closeSession(actor: DeviceSessionActor, sessionId: string)
 }
 
 /**
- * The sessions of these teams: those that name one, those of a match or a
- * training of one, and those recorded for no team at all.
+ * The sessions of these teams, and those of the club that are no team's. One
+ * that names no team is that of the match it recorded, else of the training: it
+ * is left out only where that is another team's.
  */
 async function recordedFor(clubId: string, teamIds: string[]): Promise<Prisma.DeviceSessionWhereInput[]> {
-  const theirs = { OR: [{ teamId: { in: teamIds } }, { teamId: null }] };
-  const attached = await prisma.deviceSession.findMany({ where: { clubId, teamId: null, trainingSessionId: { not: null } }, select: { trainingSessionId: true } });
-  const trainings = attached.length
-    ? await prisma.trainingSession.findMany({ where: { clubId, id: { in: attached.map((a) => a.trainingSessionId as string) }, ...theirs }, select: { id: true } }) : [];
+  const attached = await prisma.deviceSession.findMany({
+    where: { clubId, teamId: null, OR: [{ matchId: { not: null } }, { trainingSessionId: { not: null } }] },
+    select: { matchId: true, trainingSessionId: true }, distinct: ['matchId', 'trainingSessionId'],
+  });
+  const named = (ids: Array<string | null>) => ({ clubId, id: { in: ids.filter((id): id is string => id !== null) }, teamId: { notIn: teamIds } });
+  const [matches, trainings] = attached.length ? await Promise.all([
+    prisma.match.findMany({ where: named(attached.map((a) => a.matchId)), select: { id: true } }),
+    prisma.trainingSession.findMany({ where: named(attached.map((a) => a.trainingSessionId)), select: { id: true } }),
+  ]) : [[], []];
   return [
     { teamId: { in: teamIds } },
-    { teamId: null, matchId: null, trainingSessionId: null },
-    { teamId: null, match: theirs },
-    { teamId: null, matchId: null, trainingSessionId: { in: trainings.map((t) => t.id) } },
+    { teamId: null, matchId: { not: null, notIn: matches.map((m) => m.id) } },
+    { teamId: null, matchId: null, OR: [{ trainingSessionId: null }, { trainingSessionId: { notIn: trainings.map((t) => t.id) } }] },
   ];
 }
 

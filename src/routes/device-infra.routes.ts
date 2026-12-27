@@ -8,6 +8,7 @@ import { authenticate, authorize, authorizeClub } from '../middleware/auth.middl
 import { DEVICE_READING_ROLES } from '../security/club-roles';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 import { requirePlatformAuthority } from '../middleware/platform-authority.middleware';
+import { requireNamedRows } from '../middleware/team-scope.middleware';
 
 const router = Router();
 
@@ -21,7 +22,7 @@ router.use(authorizeClub(DEVICE_READING_ROLES));
 
 // Device registry
 router.get('/devices',                ctrl.list);
-router.post('/devices',               authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.register);
+router.post('/devices',               authorize('CLUB_ADMIN','HEAD_COACH'), ...requireNamedRows(), ctrl.register);
 router.get('/devices/:id',            tenantParam('device'), ctrl.getOne);
 router.post('/devices/:id/retire',    tenantParam('device'), authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.retire);
 router.post('/devices/:id/revoke',    tenantParam('device'), authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.revoke);

@@ -40,7 +40,7 @@ const id = () => randomUUID();
 const A = id(), B = id();
 const TEAM = { a1: id(), a2: id(), b1: id() };
 const PLAYER = { a1: id(), a2: id(), aNoTeam: id(), b1: id() };
-const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), news: id(), notice: id(), need: id() };
+const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), session6: id(), session7: id(), news: id(), notice: id(), need: id() };
 
 const R = MembershipRole;
 const ADMINS = [R.CLUB_OWNER, R.CLUB_ADMIN];
@@ -171,6 +171,9 @@ suite('Club role authorization on real PostgreSQL', () => {
       await tx.deviceSession.create({ data: { id: REC.session3, clubId: A, trainingSessionId: REC.training2, deviceModel: 'TEST', deviceSerial: `S3-${tag}`, startedAt: week } });
       await tx.deviceSession.create({ data: { id: REC.session4, clubId: A, matchId: REC.match2, deviceModel: 'TEST', deviceSerial: `S4-${tag}`, startedAt: week } });
       await tx.deviceSession.create({ data: { id: REC.session5, clubId: A, deviceModel: 'TEST', deviceSerial: `S5-${tag}`, startedAt: week } });
+      // And one for his own team's match and training, which do not name it either.
+      await tx.deviceSession.create({ data: { id: REC.session6, clubId: A, matchId: REC.match, deviceModel: 'TEST', deviceSerial: `S6-${tag}`, startedAt: week } });
+      await tx.deviceSession.create({ data: { id: REC.session7, clubId: A, trainingSessionId: REC.training, deviceModel: 'TEST', deviceSerial: `S7-${tag}`, startedAt: week } });
       await tx.clubRecruitmentNeed.create({ data: { id: REC.need, clubId: A, positions: 'ST', note: 'desk note', createdById: U.CLUB_ADMIN } });
       await tx.playerSeasonStats.create({ data: { id: REC.season, clubId: A, playerId: PLAYER.aNoTeam, season: '2026', goals: 12 } });
     });
@@ -416,7 +419,11 @@ suite('Club role authorization on real PostgreSQL', () => {
     }
     // A session that names no team is that of the match or the training it recorded.
     for (const s of [REC.session3, REC.session4]) expect([(await as(R.HEAD_COACH)('get', `${V1}/devices/sessions/${s}`)).status, (await as(R.HEAD_COACH)('post', `${V1}/devices/sessions/${s}/packets`, packet)).status]).toEqual([403, 403]);
-    expect((await as(R.HEAD_COACH)('get', `${V1}/devices/sessions/${REC.session5}`)).status).toBe(200);
+    for (const s of [REC.session5, REC.session6, REC.session7]) expect((await as(R.HEAD_COACH)('get', `${V1}/devices/sessions/${s}`)).status).toBe(200);
+    // Nor does his own match carry a reading into another team's session, or its equipment to that team.
+    for (const kind of ['sensor-packet', 'fusion-packet']) expect((await as(R.HEAD_COACH)('post', `${V1}/matches/${REC.match}/${kind}`, { ...packet, deviceSessionId: REC.session2 })).status).toBe(403);
+    expect((await as(R.HEAD_COACH)('post', `${V1}/device-infra/devices`, { serial: `D-${tag}`, model: 'FAMILISTA_WEARABLE_V1', teamId: TEAM.a2 })).status).toBe(403);
+    expect((await as(R.HEAD_COACH)('post', `${V1}/edge/nodes`, { serial: `E-${tag}`, kind: 'JETSON', teamId: TEAM.a2 })).status).toBe(403);
     // A player of his own put on the other team's register is refused as well.
     expect((await as(R.HEAD_COACH)('post', `${PO}/ops/attendance/training`, { trainingSessionId: REC.training2, playerId: PLAYER.a1, mark: 'ABSENT' })).status).toBe(403);
     const other = [
@@ -429,13 +436,13 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect(await system(async (tx) => [
       (await tx.trainingAttendanceRecord.findMany({ where: { trainingSessionId: REC.training2 } })).map((r: Row) => [r.playerId, r.mark]), (await tx.matchAttendanceRecord.findMany({ where: { matchId: REC.match2 } })).map((r: Row) => r.mark),
       await tx.playerEvaluationRecord.count(), await tx.sensorPacket.count(), await tx.deviceSession.count(), await tx.aIAlert.count(),
-    ])).toEqual([[[PLAYER.a2, 'INJURED']], ['INJURED'], 0, 0, 5, 0]);
+    ])).toEqual([[[PLAYER.a2, 'INJURED']], ['INJURED'], 0, 0, 7, 0]);
 
     // The same work for his own team, and the lists hold it and nothing else.
     const own = forTeam(REC.training, REC.match, PLAYER.a1, REC.session, TEAM.a1).filter(([m]) => m === 'get');
     expect(await states(R.HEAD_COACH, own)).toEqual(own.map(([m, u]) => [m, u, 200]));
     const list = async (who: string) => ((await as(who)('get', `${V1}/devices/sessions`)).body.data as Row[]).map((d) => d.id).sort();
-    expect([await list(R.HEAD_COACH), await list(R.CLUB_ADMIN)]).toEqual([[REC.session, REC.session5].sort(), [REC.session, REC.session2, REC.session3, REC.session4, REC.session5].sort()]);
+    expect([await list(R.HEAD_COACH), await list(R.CLUB_ADMIN)]).toEqual([[REC.session, REC.session5, REC.session6, REC.session7].sort(), [REC.session, REC.session2, REC.session3, REC.session4, REC.session5, REC.session6, REC.session7].sort()]);
     const written = await Promise.all([
       as(R.HEAD_COACH)('post', `${PO}/ops/attendance/training`, { trainingSessionId: REC.training, playerId: PLAYER.a1, mark: 'PRESENT' }),
       as(R.HEAD_COACH)('post', `${PO}/ops/attendance/match`, { matchId: REC.match, playerId: PLAYER.a1, mark: 'PRESENT' }),

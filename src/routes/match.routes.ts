@@ -13,12 +13,15 @@ import * as ann    from '../controllers/annotation.controller';
 import * as li     from '../controllers/live-intelligence.controller';
 import { matchLiveSse } from '../realtime/match-sse';
 import { authenticate, authorize } from '../middleware/auth.middleware';
-import { requireMatchTeamAccess, requireTeamManage } from '../middleware/team-scope.middleware';
+import { requireMatchTeamAccess, requireRowTeamPrivate, requireTeamManage } from '../middleware/team-scope.middleware';
 
 const router = Router();
 
 /** Putting a match into a team takes an assignment to manage that team too. */
 const namedTeam = requireTeamManage({ keys: ['teamId'] });
+
+/** A reading may say which sensor session it is for: that session's team is asked for as well as the match's. */
+const namedSession = requireRowTeamPrivate('deviceSession', 'deviceSessionId');
 
 // A match belongs to a team, and its preparation, lineup, events and analysis
 // are that team's private work. Every route addressed by :id is checked against
@@ -98,8 +101,8 @@ router.get('/:id/reports',         ai.listReports);
 // Sensor packet aliases — accept packets WITHOUT a deviceSession (resolves
 // the active matchId-scoped session server-side). Convenience for the
 // Live tab + opaque ingestion bridges.
-router.post('/:id/sensor-packet',  authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH','MEDICAL_STAFF'), si.ingestMatchSensorPacket);
-router.post('/:id/fusion-packet',  authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH','MEDICAL_STAFF'), si.ingestMatchFusionPacket);
+router.post('/:id/sensor-packet',  authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH','MEDICAL_STAFF'), namedSession, si.ingestMatchSensorPacket);
+router.post('/:id/fusion-packet',  authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH','MEDICAL_STAFF'), namedSession, si.ingestMatchFusionPacket);
 
 // ── Phase G · Coach tactical annotations ─────────────────────────────────
 // Match-scoped read+write. Tenant gate is enforced in annotation.service.
