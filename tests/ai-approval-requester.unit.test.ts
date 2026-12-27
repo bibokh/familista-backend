@@ -100,6 +100,7 @@ import { signToken } from '../src/security/jwt-tokens';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
 import { startAIAgentWorker, stopAIAgentWorker } from '../src/workers/ai-agent.worker';
 import { approve, reject, requestApproval, APPROVER_ROLES } from '../src/security/ai-approval.service';
+import { withMembership } from './helpers/memberships';
 
 const app = createApp();
 const ROOT = path.join(__dirname, '..');
@@ -138,7 +139,7 @@ const seedApproval = (over: Row) => { const r: Row = { id: `apr-${++_seq}`, crea
 beforeEach(() => {
   TABLES.clear(); AUDIT.length = 0; EVENTS.length = 0; EXECUTED.length = 0; forgetIdentity();
   const base = { isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: null };
-  for (const u of Object.values(USERS)) rows('user').push({ ...base, email: `${u.id}@x.test`, ...u });
+  for (const u of Object.values(USERS)) rows('user').push(withMembership({ ...base, email: `${u.id}@x.test`, ...u }));
 });
 
 describe('a forged requester, through the real routes and the real worker', () => {

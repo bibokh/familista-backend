@@ -90,7 +90,7 @@ function wireSocket(ws: WebSocket, matchId: string, session: RealtimeSession) {
   const userId = session.userId;
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId, tokenVersion: session.tokenVersion, channel: 'match-ws',
+    userId, tokenVersion: session.tokenVersion, channel: 'match-ws', opened: session,
     close: () => { try { ws.close(4401, 'session ended'); } catch (_) {} },
   });
   ws.send(JSON.stringify({ type: 'hello', matchId, ts: new Date().toISOString() }));

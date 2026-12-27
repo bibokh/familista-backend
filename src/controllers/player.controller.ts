@@ -10,7 +10,16 @@ import * as playerService from '../services/player.service';
 import * as teamAccess from '../identity/team-access.service';
 import * as aiService from '../services/ai.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
-import { BadRequestError } from '../utils/errors';
+import { BadRequestError, ForbiddenError } from '../utils/errors';
+import { presentPlayer, presentPlayerAudit } from '../security/player-record';
+import { FINANCE_ROLES, holdsClubRole } from '../security/club-roles';
+
+/** Somebody who may not read a wage does not set one. */
+function assertMayWriteWage(req: Request, dto: { weeklyWage?: number }): void {
+  if (dto.weeklyWage !== undefined && !holdsClubRole(req.user, FINANCE_ROLES)) {
+    throw new ForbiddenError('Your role in this club does not allow this');
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // Enums (mirrored — keep in lockstep with prisma/schema.prisma)
@@ -183,7 +192,7 @@ export async function getPlayers(req: Request, res: Response, next: NextFunction
       limit:         q.limit,
       teamId:        q.teamId === 'NULL' ? 'NULL' : (q.teamId || undefined),
     });
-    return sendPaginated(res, result.players, result.total, result.page, result.limit);
+    return sendPaginated(res, result.players.map((p) => presentPlayer(req.user, p)), result.total, result.page, result.limit);
   } catch (err) { return next(err); }
 }
 
@@ -193,7 +202,7 @@ export async function getPlayer(req: Request, res: Response, next: NextFunction)
     // handler runs — see player.routes.ts — so by here the record is one this
     // caller is allowed to have.
     const player = await playerService.getPlayerById(req.params.id, req.user!.clubId);
-    return sendSuccess(res, player);
+    return sendSuccess(res, presentPlayer(req.user, player));
   } catch (err) { return next(err); }
 }
 
@@ -202,8 +211,9 @@ export async function createPlayer(req: Request, res: Response, next: NextFuncti
     const parsed = createPlayerSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const dto    = stripEmptyStrings(parsed.data.body) as playerService.CreatePlayerDto;
+    assertMayWriteWage(req, dto);
     const player = await playerService.createPlayer(actorOf(req), dto);
-    return sendCreated(res, player, 'Player created');
+    return sendCreated(res, presentPlayer(req.user, player), 'Player created');
   } catch (err) { return next(err); }
 }
 
@@ -212,8 +222,9 @@ export async function updatePlayer(req: Request, res: Response, next: NextFuncti
     const parsed = updatePlayerSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const dto    = stripEmptyStrings(parsed.data.body) as playerService.UpdatePlayerDto;
+    assertMayWriteWage(req, dto);
     const player = await playerService.updatePlayer(actorOf(req), req.params.id, dto);
-    return sendSuccess(res, player, 'Player updated');
+    return sendSuccess(res, presentPlayer(req.user, player), 'Player updated');
   } catch (err) { return next(err); }
 }
 
@@ -233,7 +244,7 @@ export async function reactivatePlayer(req: Request, res: Response, next: NextFu
     const parsed = reasonSchema.safeParse({ body: req.body || {} });
     const reason = parsed.success ? parsed.data.body.reason : undefined;
     const player = await playerService.reactivatePlayer(actorOf(req), req.params.id, reason);
-    return sendSuccess(res, player, 'Player reactivated');
+    return sendSuccess(res, presentPlayer(req.user, player), 'Player reactivated');
   } catch (err) { return next(err); }
 }
 
@@ -286,7 +297,7 @@ export async function getPlayerAudit(req: Request, res: Response, next: NextFunc
       page:   q.page,
       limit:  q.limit,
     });
-    return sendPaginated(res, out.items, out.total, out.page, out.limit);
+    return sendPaginated(res, out.items.map((row) => presentPlayerAudit(req.user, row)), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
 

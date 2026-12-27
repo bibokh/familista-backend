@@ -2455,5 +2455,12 @@
   "Your club has no events yet.": "你的俱乐部还没有活动。",
   "Familista has not published an event for your club yet.": "Familista 尚未为你的俱乐部发布活动。",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "通过“新活动”创建。在你发布之前，它会保持为草稿，只有俱乐部的组织者可以看到。",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista 为所有俱乐部或你的俱乐部发布的活动会显示在这里。"
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista 为所有俱乐部或你的俱乐部发布的活动会显示在这里。",
+  "Restricted": "受限",
+  "Injury details are restricted to medical staff and administrators.": "伤病详情仅限医疗人员和管理员查看。",
+  "Contract details are restricted to administrators and finance.": "合同详情仅限管理员和财务人员查看。",
+  "No active membership for the current club": "在当前俱乐部没有有效的成员身份",
+  "No active membership for the requested club": "在所请求的俱乐部没有有效的成员身份",
+  "Your role in this club does not allow this": "您在该俱乐部的角色不允许此操作",
+  "That belongs to another club": "这属于另一家俱乐部"
 }

@@ -463,12 +463,21 @@ describe('the athlete medical history', () => {
     await settle();
     expect((one('medical.record.created').payload as Row).teamKind).toBe('ACADEMY_U17');
 
+    // A link that names no player resolves no kind. Not a guess.
     published = [];
-    state.links = [];
+    state.links = state.links.map((l) => ({ ...l, playerId: null }));
     await identity.recordMedical(MEDIC, ATHLETE, 'ASSESSMENT', {} as never, {} as never);
     await settle();
-    // No link, no kind. Not a guess.
     expect((one('medical.record.created').payload as Row).teamKind).toBeNull();
+
+    // No link to this club at all: nothing is written, and nothing is published.
+    published = [];
+    state.links = [];
+    const before = state.histories.length;
+    await expect(identity.recordMedical(MEDIC, ATHLETE, 'ASSESSMENT', {} as never, {} as never)).rejects.toThrow('Athlete not linked');
+    await settle();
+    expect(state.histories).toHaveLength(before);
+    expect(published).toEqual([]);
   });
 });
 

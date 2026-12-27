@@ -21,6 +21,7 @@ import { spawnSync } from 'child_process';
 import request from 'supertest';
 import type { Application } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { membershipFor } from './helpers/memberships';
 
 const ADMIN_URL = process.env.PRODUCT_DESIGN_DB_DATABASE_URL ?? '';
 if (!ADMIN_URL && process.env.PRODUCT_DESIGN_DB_REQUIRED === '1') throw new Error('PRODUCT_DESIGN_DB_DATABASE_URL is required');
@@ -102,7 +103,7 @@ suite('Creator Studio tenancy (P2), on real PostgreSQL', () => {
       await tx.organizationLimits.create({ data: { clubId: C1, featuresEnabled: ['club_design_studio', 'club_design_manufacturing'] } });
       // manufacturing fails closed for creators: here the Owner's default creator plan includes it
       await tx.commercialPlan.create({ data: { key: 'pilot-default', audience: 'CREATOR', name: 'Pilot', features: ['team_kit', 'brand_studio', 'reviews', 'manufacturing'], isDefault: true, createdById: USERS.owner.id } });
-      for (const u of Object.values(USERS)) await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role } });
+      for (const u of Object.values(USERS)) await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role, memberships: { create: membershipFor(u.role, u.clubId) } } });
     });
     process.env.DATABASE_URL = url; process.env.DIRECT_URL = url; process.env.DB_RLS_CONTEXT = 'on';
     // This suite makes more than ten credential calls for one address on purpose; the per-account auth limit that would

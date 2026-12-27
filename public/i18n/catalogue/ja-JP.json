@@ -2455,5 +2455,12 @@
   "Your club has no events yet.": "あなたのクラブにはまだイベントがありません。",
   "Familista has not published an event for your club yet.": "Familista はまだあなたのクラブ向けのイベントを公開していません。",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "「新しいイベント」から作成できます。公開するまでは下書きのままで、クラブの主催者だけが見られます。",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista がすべてのクラブ、またはあなたのクラブ向けに公開したイベントがここに表示されます。"
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista がすべてのクラブ、またはあなたのクラブ向けに公開したイベントがここに表示されます。",
+  "Restricted": "閲覧制限",
+  "Injury details are restricted to medical staff and administrators.": "負傷の詳細は医療スタッフと管理者のみが閲覧できます。",
+  "Contract details are restricted to administrators and finance.": "契約の詳細は管理者と財務担当のみが閲覧できます。",
+  "No active membership for the current club": "現在のクラブに有効な所属がありません",
+  "No active membership for the requested club": "指定されたクラブに有効な所属がありません",
+  "Your role in this club does not allow this": "このクラブでのあなたの役割では許可されていません",
+  "That belongs to another club": "これは別のクラブのものです"
 }

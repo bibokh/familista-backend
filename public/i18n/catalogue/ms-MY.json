@@ -2455,5 +2455,12 @@
   "Your club has no events yet.": "Kelab anda belum mempunyai acara.",
   "Familista has not published an event for your club yet.": "Familista belum menerbitkan acara untuk kelab anda.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Cipta satu dengan Acara baharu. Ia kekal sebagai draf yang hanya dilihat oleh penganjur kelab sehingga anda menerbitkannya.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang diterbitkan Familista untuk semua kelab, atau untuk kelab anda, dipaparkan di sini."
+  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang diterbitkan Familista untuk semua kelab, atau untuk kelab anda, dipaparkan di sini.",
+  "Restricted": "Terhad",
+  "Injury details are restricted to medical staff and administrators.": "Butiran kecederaan hanya untuk kakitangan perubatan dan pentadbir.",
+  "Contract details are restricted to administrators and finance.": "Butiran kontrak hanya untuk pentadbir dan bahagian kewangan.",
+  "No active membership for the current club": "Tiada keahlian aktif dalam kelab semasa",
+  "No active membership for the requested club": "Tiada keahlian aktif dalam kelab yang diminta",
+  "Your role in this club does not allow this": "Peranan anda dalam kelab ini tidak membenarkan perkara ini",
+  "That belongs to another club": "Ini milik kelab lain"
 }

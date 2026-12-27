@@ -23,7 +23,7 @@
 // "Passed a code" is the token's `mfa: true` claim, set only by
 // `completeMfaLogin` and carried by refresh — never by the password step.
 
-import { UserRole } from '@prisma/client';
+import { MembershipRole, UserRole } from '@prisma/client';
 import { prisma } from '../config/database';
 import { ForbiddenError, UnauthorizedError } from '../utils/errors';
 
@@ -38,9 +38,36 @@ export function isAdminRole(role: UserRole | string | null | undefined): boolean
   return ADMIN_ROLES.includes(role as UserRole);
 }
 
+/**
+ * The role the second-factor rule is asked about, at sign-in.
+ *
+ * Authority over a club is a membership, so an account that administers any
+ * club is an administrator here whatever its own role column says. Requests ask
+ * the same of the memberships they already hold (`actingIdentityOf`), so the
+ * sign-in and the session it opens cannot disagree.
+ */
+export async function mfaRoleOf(userId: string, accountRole: UserRole): Promise<UserRole> {
+  if (!adminMfaRequired() || isAdminRole(accountRole)) return accountRole;
+  const administers = await prisma.membership.count({
+    where: { userId, isActive: true, role: { in: [MembershipRole.CLUB_OWNER, MembershipRole.CLUB_ADMIN] } },
+  });
+  return administers > 0 ? UserRole.CLUB_ADMIN : accountRole;
+}
+
 /** True when the platform requires a second factor of this account's role. */
 export function roleRequiresMfa(role: UserRole | string | null | undefined): boolean {
   return adminMfaRequired() && isAdminRole(role);
+}
+
+/**
+ * Whether the platform requires a second factor of this ACCOUNT. Asked of the
+ * account and all of its memberships, never of the role a request is acting in:
+ * an administrator who has another club open is an administrator still.
+ */
+export async function accountRequiresMfa(userId: string): Promise<boolean> {
+  if (!adminMfaRequired()) return false;
+  const account = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return !!account && roleRequiresMfa(await mfaRoleOf(userId, account.role));
 }
 
 interface EnrolmentShape { method: string; enabledAt: Date | null; secretEncrypted?: string | null }

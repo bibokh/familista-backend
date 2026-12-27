@@ -2,7 +2,8 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/neuro.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { PERFORMANCE_ROLES } from '../security/club-roles';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
@@ -32,7 +33,7 @@ router.post('/rigs/sync-sessions/:sessionId/observations', tenantParam('cameraSy
 router.post('/runtimes',                       authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.provisionRuntime);
 router.get('/runtimes',                        ctrl.listRuntimes);
 router.post('/runtimes/:id/inference',         tenantParam('edgeVisionRuntime'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.recordInference);
-router.post('/runtimes/:id/health',            tenantParam('edgeVisionRuntime'), ctrl.recordRuntimeHealth);
+router.post('/runtimes/:id/health',            tenantParam('edgeVisionRuntime'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.recordRuntimeHealth);
 
 // Edge model manifests + versions
 router.post('/models/manifests',               authorize('SUPER_ADMIN','CLUB_ADMIN'), ctrl.publishManifest);
@@ -42,8 +43,8 @@ router.post('/models/versions',                authorize('SUPER_ADMIN','CLUB_ADM
 router.post('/matches/:id/detect/:kind',       tenantParam('match'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH'), ctrl.runTacticalDetector);
 
 // Biomechanical patches
-router.post('/biomech/:deviceId/packet',       tenantParam('device', 'deviceId'), ctrl.ingestBiomech);
-router.get('/biomech',                          ctrl.listBiomech);
+router.post('/biomech/:deviceId/packet',       tenantParam('device', 'deviceId'), authorizeClub(PERFORMANCE_ROLES), ctrl.ingestBiomech);
+router.get('/biomech',                          authorizeClub(PERFORMANCE_ROLES), ctrl.listBiomech);
 
 // Neuromorphic metric snapshot (pure-function utility)
 router.post('/metrics/snapshot',               ctrl.metricsSnapshot);

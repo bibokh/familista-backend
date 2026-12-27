@@ -19,6 +19,7 @@ import {
   publishMatchCancelled, publishMatchTimeChanged, publishMatchVenueChanged,
   publishMatchResultUpdated,
 } from '../fabric/producers/matches.producer';
+import { PLAYER_ON_A_TEAM_SHEET } from '../security/player-record';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The Data Fabric, from the one funnel every match change goes through
@@ -281,7 +282,7 @@ export async function getMatchById(id: string, clubId: string) {
   const match = await prisma.match.findUnique({
     where: { id },
     include: {
-      playerStats: { include: { player: true } },
+      playerStats: { include: { player: { select: PLAYER_ON_A_TEAM_SHEET } } },
       team:        { select: { id: true, name: true, kind: true } },
       deviceSession: { select: { id: true, deviceModel: true, deviceSerial: true, startedAt: true, endedAt: true } },
       lineups:     true,

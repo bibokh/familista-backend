@@ -143,6 +143,8 @@ function _mk(
 export async function getUnifiedPlayerIntelligence(
   actor: UnifiedActor,
   playerId: string,
+  /** Whether this reader's role covers the medical file. The score uses it either way; the detail is theirs only if so. */
+  opts: { medicalDetail?: boolean } = {},
 ): Promise<UnifiedPlayerIntelligence> {
   // ── Parallel data fetch ─────────────────────────────────────────────────
   const [playerRes, reportsRes, contractRes, marketRes, medicalRes, clipsRes, targetRes] =
@@ -228,7 +230,9 @@ export async function getUnifiedPlayerIntelligence(
     acwr,
   }), (score) => ({ outputs: [score], quality: acwr === null ? 'PARTIAL' : 'OK' }));
   const medicalRaw      = _invert(medicalRiskRaw);
-  const medicalEvidence = activeCount > 0
+  const medicalEvidence = !opts.medicalDetail
+    ? 'Detail restricted to medical staff and administrators'
+    : activeCount > 0
     ? `${activeCount} active injury/injuries; ${injuries.length} total recorded`
     : injuries.length > 0
       ? `Fully fit; ${injuries.length} historical injur${injuries.length === 1 ? 'y' : 'ies'} on record`

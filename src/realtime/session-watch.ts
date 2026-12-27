@@ -10,8 +10,9 @@
 // under. It is re-checked against the same rule `authenticate` applies:
 //
 //   at once      when that person's identity is dropped (forgetIdentity, which
-//                every process hears — revocation, deactivation, a club
-//                switch), so an ended session loses its streams within moments;
+//                every process hears — revocation, a changed role,
+//                deactivation), so a session that no longer holds loses its
+//                streams within moments;
 //   on a timer   every REALTIME_SESSION_RECHECK_MS (default 60 s), as the
 //                backstop for a change made where nothing announced it (a
 //                direct database edit, a process that missed the broadcast).
@@ -26,6 +27,8 @@ import { logger } from '../utils/logger';
 export interface WatchedSession {
   userId: string;
   tokenVersion: number | null;
+  /** The club and role the connection was opened in and with: it ends when either no longer holds. */
+  opened?: { clubId?: string; role?: string };
   /** Closes the connection. Called at most once. */
   close: (reason: 'session-ended') => void;
   /** For the log line only. */
@@ -69,11 +72,11 @@ export function endStream(res: Response): void {
  * the response closes.
  */
 export function watchRequestSession(req: Request, res: Response, channel: string): void {
-  const user = (req as Request & { user?: { id?: string } }).user;
+  const user = (req as Request & { user?: { id?: string; clubId?: string; role?: string } }).user;
   if (!user?.id) return;
   const tokenVersion = (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null;
   const unwatch = watchSession({
-    userId: user.id, tokenVersion, channel,
+    userId: user.id, tokenVersion, channel, opened: { clubId: user.clubId, role: user.role },
     close: () => endStream(res),
   });
   res.on('close', unwatch);
@@ -86,12 +89,12 @@ export function watchRequestSession(req: Request, res: Response, channel: string
 export async function recheckSessions(userId?: string | null): Promise<number> {
   const targets = [...watched.entries()].filter(([, w]) => !userId || w.userId === userId);
   let closed = 0;
-  // One identity read per person, however many connections they hold.
+  // One verdict per session, however many connections it holds.
   const verdicts = new Map<string, Promise<boolean>>();
   for (const [id, w] of targets) {
-    const key = `${w.userId}:${w.tokenVersion ?? 'none'}`;
+    const key = [w.userId, w.tokenVersion ?? 'none', w.opened?.clubId ?? '', w.opened?.role ?? ''].join(':');
     if (!verdicts.has(key)) {
-      verdicts.set(key, sessionStillValid(w.userId, w.tokenVersion).catch(() => true));
+      verdicts.set(key, sessionStillValid(w.userId, w.tokenVersion, w.opened).catch(() => true));
     }
     // A failed lookup keeps the connection: a database blip must not drop
     // every live stream. The next check decides.

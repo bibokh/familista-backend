@@ -17,6 +17,8 @@ import { meetsMembershipRank, strongestMembershipRole } from '../middleware/tena
 import { forgetIdentity } from '../middleware/auth.middleware';
 import { publishUserContextSwitched } from '../fabric/producers/users.producer';
 import { CLUB_DESIGN_ROLES } from '../platform/product-design/service';
+import { standingOf } from '../identity/club-standing';
+import { FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
 import { clubStudioEnabled, designParts, NO_PARTS } from '../platform/product-design/entitlements';
 
 /**
@@ -71,24 +73,12 @@ export async function getContext(userId: string) {
 
   const platformOwner = await resolvePlatformAuthority({ userId: user.id, role: user.role });
 
-  // Backward compat: if the user has no Memberships at all (legacy account),
-  // fall back to their primary clubId so the UI still works.
-  //
-  // Not for a platform owner. `User.clubId` is NOT NULL, so every account has
-  // one whether or not it means anything, and for the platform owner it means
-  // nothing at all — it is the club their account happened to be created
-  // against. Presenting it as "their club" is the same mistake as the CLUB_OWNER
-  // membership, one column further down. Their clubs come from platform
-  // authority below, and are marked as such.
-  if (!platformOwner && clubMap.size === 0 && user.clubId) {
-    const club = await prisma.club.findUnique({
-      where: { id: user.clubId },
-      select: { id: true, name: true, shortName: true, emblem: true, crestUrl: true, plan: true },
-    });
-    // A legacy account with no membership row has no authoritative role to
-    // report, and an empty list is the honest answer rather than a guess.
-    if (club) clubMap.set(club.id, { ...club, teams: [], roles: [] });
-  }
+  // Nothing stands in for a membership. `User.clubId` is NOT NULL, so every
+  // account has one whether or not it means anything: for somebody who was
+  // removed it still names the club they left, and for the platform owner it is
+  // the club the account happened to be created against. An account with no
+  // active membership is in no club, the requests it sends are answered the
+  // same way (`authenticate`), and the interface says so with its welcome state.
 
   // ── the clubs a PLATFORM owner may enter, as the platform ─────────────────
   //
@@ -261,12 +251,16 @@ export async function getContext(userId: string) {
     .map((m) => m.team!.kind as string);
   const canAccessAcademy = clubWideManage || myTeamKinds.some((k) => isAcademyKind(k));
 
-  // The Club Design Studio, as src/routes/club-design.routes.ts decides it: an account whose role designs the club's
+  // The Club Design Studio, as src/routes/club-design.routes.ts decides it: somebody whose role in the club designs its
   // kits (authorize(CLUB_ADMIN, MANAGER)), in a club whose entitlement `club_design_studio` is on. The route acts in the
-  // request's club (auth.middleware: currentClubId ?? clubId), so the capability holds only when that is the club open
-  // here: when they disagree, it says no rather than promise a club the route would not serve.
-  const requestClubId = user.currentClubId ?? user.clubId;
-  const canDesignClubKits = !!currentClubId && currentClubId === requestClubId && CLUB_DESIGN_ROLES.includes(user.role)
+  // request's club and with the role held there (auth.middleware), so the capability asks the same rule and holds only
+  // when that is the club open here: when they disagree, it says no rather than promise a club the route would not serve.
+  const standing = platformOwner
+    ? { clubId: user.currentClubId ?? user.clubId, role: user.role }
+    : standingOf(user, memberships);
+  const holder = { isPlatformOwner: platformOwner, clubRoles: currentRoles };
+  const canDesignClubKits = !!currentClubId && currentClubId === standing.clubId
+    && !!standing.role && CLUB_DESIGN_ROLES.includes(standing.role)
     && await clubStudioEnabled(currentClubId);
   // M7a: the parts of the studio the club's plan includes, mirroring each part's gate on the club routes.
   const clubDesignParts = canDesignClubKits ? await designParts(currentClubId!) : { ...NO_PARTS };
@@ -317,6 +311,8 @@ export async function getContext(userId: string) {
     inClubViaPlatform: platformOwner && currentRoles.length === 0 && !!currentClubId,
     /** The authoritative membership role in the club currently open. */
     currentClubRole,
+    /** The same role in the vocabulary `authorize` asks in: what this session acts as here. */
+    actingRole: standing.role,
     /**
      * The teams this person may work with in the club currently open.
      *
@@ -345,6 +341,10 @@ export async function getContext(userId: string) {
       canManageClub,
       /** Invite, suspend, remove — the People & Access screen. */
       canManagePeople: canManageClub,
+      /** The medical file: injuries and their detail. Mirrors MEDICAL_ROLES on the workload routes. */
+      canReadMedicalRecords: holdsClubRole(holder, MEDICAL_ROLES),
+      /** Contracts, wages and payments. Mirrors FINANCE_ROLES. */
+      canReadContracts: holdsClubRole(holder, FINANCE_ROLES),
       /**
        * Offer CLUB_OWNER — the club's president — in the invite dialog.
        *
@@ -494,25 +494,11 @@ export async function switchContext(
     }
   }
 
+  // `User.clubId` is NOT NULL, so it cannot be cleared when somebody leaves a
+  // club; it is therefore never a reason to let them back in.
   const ok = platformOwner || await hasActiveMembership(actor.userId, clubId);
   if (!ok) {
-    // Legacy accounts — the ones that predate memberships entirely — may still
-    // switch to their primary club, until the backfill has run everywhere.
-    //
-    // But ONLY those. `User.clubId` is NOT NULL, so it cannot be cleared when
-    // somebody is removed from a club, and without this check that column
-    // would quietly hand a removed or suspended member their club back: the
-    // membership says no, the legacy field says yes, and the legacy field
-    // wins. So the fallback is refused to anybody this system has actually
-    // managed. A membership row that exists and is not active is a decision
-    // the club made, and a column that predates it does not overrule it.
-    const [user, everManaged] = await Promise.all([
-      prisma.user.findUnique({ where: { id: actor.userId }, select: { clubId: true } }),
-      prisma.membership.count({ where: { userId: actor.userId, clubId } }),
-    ]);
-    if (!user || user.clubId !== clubId || everManaged > 0) {
-      throw new ForbiddenError('No active membership for the requested club');
-    }
+    throw new ForbiddenError('No active membership for the requested club');
   }
 
   // If a team is requested, verify it belongs to the club AND the user
@@ -534,24 +520,10 @@ export async function switchContext(
       select: { id: true },
     });
     if (!scoped && !platformOwner) {
-      // Final legacy fallback: a primary-clubId account with no memberships at
-      // all may pick any team in its own club.
-      //
-      // Emphatically NOT anybody who has memberships. A coach invited to the
-      // under-13s holds one team-scoped membership, and `registerInvitedUser`
-      // sets their `User.clubId` to the club they were invited to — so without
-      // the second condition this fallback would let that coach switch context
-      // into the first team, which is the whole thing team scoping exists to
-      // prevent. Private reads ask team-access and would still refuse them,
-      // but a context they were never granted must not be enterable in the
-      // first place.
-      const [u, everManaged] = await Promise.all([
-        prisma.user.findUnique({ where: { id: actor.userId }, select: { clubId: true } }),
-        prisma.membership.count({ where: { userId: actor.userId, clubId } }),
-      ]);
-      if (!u || u.clubId !== clubId || everManaged > 0) {
-        throw new ForbiddenError('No membership covers that team');
-      }
+      // A coach invited to the under-13s holds one team-scoped membership, and
+      // it covers that team only: a context they were never granted must not be
+      // enterable, whatever the private reads behind it would refuse.
+      throw new ForbiddenError('No membership covers that team');
     }
   }
 

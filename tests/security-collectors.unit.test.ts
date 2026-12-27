@@ -52,6 +52,7 @@ import {
   recordRateLimitHit, resetSecurityCollectors, securityCollectorStats,
   MAX_PER_TYPE_PER_MINUTE,
 } from '../src/cyber-defense/collectors';
+import { membershipFor } from './helpers/memberships';
 
 let published: FamilistaEvent[] = [];
 const transport = {
@@ -76,7 +77,7 @@ beforeAll(async () => {
   USERS.known = {
     id: 'u-known', email: 'known@familista.test', passwordHash, isActive: true, role: 'COACH',
     clubId: 'c-1', currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: null,
-    club: { name: 'Club' },
+    club: { name: 'Club' }, memberships: membershipFor('COACH', 'c-1'),
   };
   USERS.inactive = { ...USERS.known, id: 'u-off', email: 'off@familista.test', isActive: false };
   // Its own account: the account bucket is deliberately small in this file.

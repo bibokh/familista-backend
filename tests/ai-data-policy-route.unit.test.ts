@@ -49,6 +49,7 @@ import path from 'path';
 import { signToken } from '../src/security/jwt-tokens';
 import { __resetClubAiPolicyCache } from '../src/platform/intelligence/club-ai-policy';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
+import { withMembership } from './helpers/memberships';
 
 const app = createApp();
 const ROOT = path.join(__dirname, '..');
@@ -60,9 +61,9 @@ const as = (id: string, role: string) => ({
 
 beforeAll(() => {
   const base = { isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: null };
-  USERS.admin = { ...base, id: 'u-admin', email: 'a@x.test', role: 'CLUB_ADMIN', clubId: 'c-1' };
-  USERS.coach = { ...base, id: 'u-coach', email: 'c@x.test', role: 'HEAD_COACH', clubId: 'c-1' };
-  USERS.other = { ...base, id: 'u-other', email: 'o@x.test', role: 'CLUB_ADMIN', clubId: 'c-2' };
+  USERS.admin = withMembership({ ...base, id: 'u-admin', email: 'a@x.test', role: 'CLUB_ADMIN', clubId: 'c-1' });
+  USERS.coach = withMembership({ ...base, id: 'u-coach', email: 'c@x.test', role: 'HEAD_COACH', clubId: 'c-1' });
+  USERS.other = withMembership({ ...base, id: 'u-other', email: 'o@x.test', role: 'CLUB_ADMIN', clubId: 'c-2' });
 });
 beforeEach(() => { POLICIES.clear(); __resetClubAiPolicyCache(); forgetIdentity(); });
 

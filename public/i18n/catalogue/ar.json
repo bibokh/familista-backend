@@ -3247,5 +3247,12 @@
   "Your club has no events yet.": "لا توجد فعاليات لناديك بعد.",
   "Familista has not published an event for your club yet.": "لم تنشر Familista أي فعالية لناديك بعد.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "أنشئ واحدة عبر «فعالية جديدة». تبقى مسودة لا يراها إلا منظمو النادي حتى تنشرها.",
-  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك."
+  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك.",
+  "Restricted": "مقيّد",
+  "Injury details are restricted to medical staff and administrators.": "تفاصيل الإصابات مقصورة على الطاقم الطبي والمسؤولين.",
+  "Contract details are restricted to administrators and finance.": "تفاصيل العقود مقصورة على المسؤولين والإدارة المالية.",
+  "No active membership for the current club": "لا توجد عضوية نشطة في النادي الحالي",
+  "No active membership for the requested club": "لا توجد عضوية نشطة في النادي المطلوب",
+  "Your role in this club does not allow this": "دورك في هذا النادي لا يسمح بذلك",
+  "That belongs to another club": "هذا يخص ناديًا آخر"
 }

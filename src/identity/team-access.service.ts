@@ -368,12 +368,10 @@ export async function assertCanViewTeamPrivate(actor: TeamActor, teamId: string)
 /**
  * The teams whose private content this person may read, as a query scope.
  *
- * `unrestricted` is not a convenience: it is the legacy path, and it must stay.
- * A platform administrator, and an account that has never been given a
- * membership at all, are club-wide — narrowing those would be a migration that
- * locks existing users out of their own club rather than a boundary that
- * protects anybody. Only an ACTUAL assignment narrows, which is the same
- * decision `tenant-guard` makes about the same question.
+ * `unrestricted` is the whole club: a platform administrator, or a club-wide
+ * staff membership. Anybody else reaches the teams they are assigned to, and
+ * somebody with no active membership — never given one, or suspended, or
+ * removed — reaches none. The absence of a membership is never authority.
  */
 export interface PrivateTeamScope {
   unrestricted: boolean;
@@ -385,8 +383,6 @@ export async function privateTeamScope(actor: TeamActor): Promise<PrivateTeamSco
   if (!actor.userId || !actor.clubId) return { unrestricted: false, teamIds: [] };
 
   const rows = await membershipsOf(actor);
-  // Never assigned to anything: club-wide, as it has always been.
-  if (!rows.length) return { unrestricted: true, teamIds: [] };
   // A club-wide staff membership works across the club's teams; a club-wide
   // parent or player is in the club without working on any of them.
   const clubWide = rows.filter((r) => !r.teamId);
@@ -416,15 +412,13 @@ export async function hasAnyTeamPrivateAccess(actor: TeamActor): Promise<boolean
  *
  * The authority a legacy club session answers to: a row that belongs to no
  * team is nobody's team's to change, so only somebody who runs the club's
- * teams may change it — a platform administrator, a club-wide managing
- * membership, or a legacy account that has never been assigned to anything and
- * has always been club-wide.
+ * teams may change it — a platform administrator or a club-wide managing
+ * membership.
  */
 export async function hasClubWideManageAuthority(actor: TeamActor): Promise<boolean> {
   if (await resolvePlatformAuthority(actor)) return true;
   if (!actor.userId || !actor.clubId) return false;
   const rows = await membershipsOf(actor);
-  if (!rows.length) return true;
   return rows.some((r) => !r.teamId && TEAM_MANAGING_ROLES.has(r.role));
 }
 

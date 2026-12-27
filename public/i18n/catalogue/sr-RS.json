@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Vaš klub još nema događaja.",
   "Familista has not published an event for your club yet.": "Familista još nije objavila nijedan događaj za vaš klub.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Napravite ga dugmetom Novi događaj. Ostaje nacrt, vidljiv samo organizatorima kluba, dok ga ne objavite.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš."
+  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš.",
+  "Restricted": "Ograničeno",
+  "Injury details are restricted to medical staff and administrators.": "Detalji povreda dostupni su samo medicinskom osoblju i administratorima.",
+  "Contract details are restricted to administrators and finance.": "Detalji ugovora dostupni su samo administratorima i finansijama.",
+  "No active membership for the current club": "Nema aktivnog članstva u trenutnom klubu",
+  "No active membership for the requested club": "Nema aktivnog članstva u traženom klubu",
+  "Your role in this club does not allow this": "Vaša uloga u ovom klubu to ne dozvoljava",
+  "That belongs to another club": "To pripada drugom klubu"
 }

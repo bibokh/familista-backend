@@ -12,11 +12,10 @@ import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { verifyDeviceToken, DeviceJwtPayload } from '../services/device-auth.service';
 import { prisma } from '../config/database';
-import { config } from '../config';
 import { UnauthorizedError, ForbiddenError } from '../utils/errors';
-import type { UserRole } from '@prisma/client';
+import type { MembershipRole } from '@prisma/client';
 import { verifyToken } from '../security/jwt-tokens';
-import { assertSessionMayProceed, resolveSessionMfaState } from '../auth-prod/admin-mfa';
+import { attachSession, authorizeClub, type JwtPayload } from './auth.middleware';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -27,48 +26,18 @@ declare global {
   }
 }
 
-interface UserJwtPayload {
-  sub: string; email: string; role: UserRole; clubId: string;
-  iat: number; exp: number;
-  kind?: string;
-}
-
 function extractToken(req: Request): string | null {
   const auth = req.headers.authorization;
   if (!auth || !auth.startsWith('Bearer ')) return null;
   return auth.slice(7).trim() || null;
 }
 
+/** A person's token here is held to exactly what `authenticate` holds it to. */
 async function verifyUserToken(tok: string, req: Request): Promise<void> {
-  let payload: UserJwtPayload;
-  try { payload = verifyToken<UserJwtPayload>('access', tok); }
+  let payload: JwtPayload;
+  try { payload = verifyToken<JwtPayload>('access', tok); }
   catch { throw new UnauthorizedError('Invalid or expired token'); }
-
-  const user = await prisma.user.findFirst({
-    where: { id: payload.sub, isActive: true },
-    select: {
-      id: true, email: true, role: true, clubId: true, isActive: true,
-      currentClubId: true, currentTeamId: true,
-    },
-  });
-  if (!user) throw new UnauthorizedError('User not found or deactivated');
-  // R7: the admin MFA rule holds here too; a setup-only session reaches no device route.
-  assertSessionMayProceed(
-    await resolveSessionMfaState(user.id, user.role, (payload as unknown as { mfa?: unknown }).mfa === true),
-    req.method, req.baseUrl + req.path,
-  );
-  const effectiveClubId = user.currentClubId ?? user.clubId;
-
-  req.user = {
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    clubId: effectiveClubId,
-    primaryClubId: user.clubId,
-    currentClubId: user.currentClubId ?? null,
-    currentTeamId: user.currentTeamId ?? null,
-  } as Express.Request['user'];
-  req.clubId = effectiveClubId;
+  await attachSession(req, payload);
 }
 
 async function verifyDeviceTokenAndAttach(tok: string, req: Request): Promise<void> {
@@ -92,6 +61,15 @@ export async function requireDevice(req: Request, _res: Response, next: NextFunc
     await verifyDeviceTokenAndAttach(tok, req);
     next();
   } catch (err) { next(err); }
+}
+
+/** A device token writes as itself; a person needs one of these roles in the club they act in. */
+export function authorizeClubOrDevice(roles: readonly MembershipRole[]) {
+  const people = authorizeClub(roles);
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (req.device && !req.user) return next();
+    people(req, res, next);
+  };
 }
 
 // User OR device. Detects the token type by decoding the payload first

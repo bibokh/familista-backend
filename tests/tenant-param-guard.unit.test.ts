@@ -79,7 +79,7 @@ jest.mock('../src/middleware/auth.middleware', () => {
     ...actual,
     authenticate: (req: express.Request, _res: express.Response, next: express.NextFunction) => {
       const role = String(req.headers['x-role'] ?? 'CLUB_ADMIN');
-      (req as unknown as { user: unknown }).user = { id: 'user-a', email: 'a@test.invalid', role, clubId: CLUB_A };
+      (req as unknown as { user: unknown }).user = { id: 'user-a', email: 'a@test.invalid', role, clubId: CLUB_A, clubRoles: [role], clubTeamIds: null };
       next();
     },
   };

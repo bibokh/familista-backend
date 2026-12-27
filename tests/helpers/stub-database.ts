@@ -30,6 +30,8 @@
  * test assert against a stub.
  */
 
+import { membershipFor } from './memberships';
+
 /** The fields `authenticate` reads. Anything else it does not look at. */
 export interface StubIdentity {
   id: string;
@@ -69,6 +71,7 @@ export function stubDatabase(identity: StubIdentity): { prisma: unknown } {
     currentTeamId: null,
     tokenVersion: 0,
     platformAdmin: null,
+    memberships: identity.clubId ? membershipFor(identity.role ?? 'HEAD_COACH', identity.clubId) : [],
   };
 
   return {

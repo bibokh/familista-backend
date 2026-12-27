@@ -465,7 +465,7 @@ describe('14-15 · and it grants nothing and changes nothing', () => {
 
     const scope = fs.readFileSync(path.join(__dirname, '..', 'src/middleware/team-scope.middleware.ts'), 'utf8');
     expect(scope).toContain('await teamAccess.assertClubWideManageAuthority(actorOfRequest(req));');
-    expect(scope).toContain('await enforce(actorOfRequest(req), player.teamId, write ? \'manage\' : \'private\');');
+    expect(scope).toContain('await enforceRow(actorOfRequest(req), player, write ? \'manage\' : \'private\');');
   });
 
   it('and the club routes still carry exactly the guards they carried', () => {

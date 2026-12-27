@@ -41,7 +41,8 @@ function noStore(res: Response): void {
  * be able to enrol before and after it is switched on.
  */
 export function requireMfaSelfService(req: Request, _res: Response, next: NextFunction): void {
-  if (req.user?.isPlatformOwner || isAdminRole(req.user?.role)) return next();
+  // An administrator of any of their clubs, whichever one is open now.
+  if (req.user?.isPlatformOwner || isAdminRole(req.user?.role) || isAdminRole(req.user?.mfaRole)) return next();
   next(new ForbiddenError('Two-step sign-in setup here is for administrators'));
 }
 

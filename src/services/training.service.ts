@@ -7,6 +7,7 @@ import {
   publishTrainingAttendanceSaved, publishTrainingLocationChanged, publishTrainingStatusChanged,
   publishTrainingPlayerAdded, publishTrainingPlayerRemoved,
 } from '../fabric/producers/training.producer';
+import { PLAYER_ON_A_TEAM_SHEET } from '../security/player-record';
 
 // ─────────────────────────────────────────────────────────────────────────
 // The Data Fabric adapter
@@ -288,7 +289,7 @@ export async function createCleanSession(clubId: string, dto: CleanCreateSession
       }),
     },
     include: {
-      playerStats: { include: { player: true } },
+      playerStats: { include: { player: { select: PLAYER_ON_A_TEAM_SHEET } } },
     },
   });
 
@@ -340,7 +341,7 @@ export async function getTrainingById(id: string, clubId: string) {
     where: { id },
     include: {
       playerStats: {
-        include: { player: true },
+        include: { player: { select: PLAYER_ON_A_TEAM_SHEET } },
       },
     },
   });
@@ -386,7 +387,7 @@ export async function createTrainingSession(
       }),
     },
     include: {
-      playerStats: { include: { player: true } },
+      playerStats: { include: { player: { select: PLAYER_ON_A_TEAM_SHEET } } },
     },
   });
 

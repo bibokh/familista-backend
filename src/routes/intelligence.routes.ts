@@ -12,7 +12,8 @@
 // GET  /jobs/:jobId                         → getJob
 
 import { Router } from 'express';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF, RECRUITMENT_ROLES } from '../security/club-roles';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
 import * as C from '../controllers/intelligence.controller';
 
@@ -33,12 +34,12 @@ guardTeamScopedRouter(router);
 // Trigger endpoints — return 202 immediately; frontend polls for completion
 router.post('/jobs/match/:matchId/analysis',    C.triggerMatchAnalysis);
 router.post('/jobs/teams/:teamId/tactical',     C.triggerTacticalAdvisor);
-router.post('/jobs/recruitment',                C.triggerRecruitmentAdvisor);
+router.post('/jobs/recruitment',                authorizeClub(RECRUITMENT_ROLES), C.triggerRecruitmentAdvisor);
 router.post('/jobs/teams/:teamId/training',     C.triggerTrainingPlanner);
 router.post('/jobs/teams/:teamId/injury-risk',  C.triggerInjuryRiskScan);
 
-// Read endpoints
-router.get('/jobs',           C.listJobs);
-router.get('/jobs/:jobId',    C.getJob);
+// Read endpoints. What a job found is work for the club's staff.
+router.get('/jobs',           authorizeClub(CLUB_STAFF), C.listJobs);
+router.get('/jobs/:jobId',    authorizeClub(CLUB_STAFF), C.getJob);
 
 export default router;

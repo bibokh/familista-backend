@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "למועדון שלך עדיין אין אירועים.",
   "Familista has not published an event for your club yet.": "Familista עדיין לא פרסמה אירוע למועדון שלך.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "צרו אירוע באמצעות \"אירוע חדש\". הוא יישאר טיוטה שרק מארגני המועדון רואים, עד שתפרסמו אותו.",
-  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך."
+  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך.",
+  "Restricted": "מוגבל",
+  "Injury details are restricted to medical staff and administrators.": "פרטי פציעות זמינים לצוות הרפואי ולמנהלים בלבד.",
+  "Contract details are restricted to administrators and finance.": "פרטי חוזים זמינים למנהלים ולמחלקת הכספים בלבד.",
+  "No active membership for the current club": "אין חברות פעילה במועדון הנוכחי",
+  "No active membership for the requested club": "אין חברות פעילה במועדון המבוקש",
+  "Your role in this club does not allow this": "התפקיד שלך במועדון הזה אינו מאפשר זאת",
+  "That belongs to another club": "זה שייך למועדון אחר"
 }

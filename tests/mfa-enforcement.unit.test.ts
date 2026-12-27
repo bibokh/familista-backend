@@ -654,8 +654,9 @@ describe('no other way to a session for an existing account', () => {
 
   it('the password step asks before it records, issues or announces anything', () => {
     const body = AUTH.slice(AUTH.indexOf('export async function loginUser'), AUTH.indexOf('export async function completeMfaLogin'));
-    // R7 passes the role too, so administrators can be required to give a code.
-    const gate = body.search(/await loginSecondFactor\(user\.id(?:, user\.role)?\)/);
+    // R7 passes the role too, so administrators can be required to give a code —
+    // the role the account's memberships give it, not only its own column.
+    const gate = body.search(/await loginSecondFactor\(user\.id, mfaRole\)/);
     expect(gate).toBeGreaterThan(body.indexOf('verifyPassword('));
     for (const after of ['lastLoginAt', 'issueTokens(user)', 'publishUserLogin(']) {
       expect(`${after}: ${body.indexOf(after) > gate}`).toBe(`${after}: true`);

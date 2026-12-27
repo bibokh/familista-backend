@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Klubben din har ingen arrangementer ennå.",
   "Familista has not published an event for your club yet.": "Familista har ikke publisert et arrangement for klubben din ennå.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Opprett et med Nytt arrangement. Det forblir et utkast som bare klubbens arrangører ser, til du publiserer det.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer Familista publiserer for alle klubber, eller for din, vises her."
+  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer Familista publiserer for alle klubber, eller for din, vises her.",
+  "Restricted": "Begrenset",
+  "Injury details are restricted to medical staff and administrators.": "Skadedetaljer er forbeholdt det medisinske personalet og administratorer.",
+  "Contract details are restricted to administrators and finance.": "Kontraktdetaljer er forbeholdt administratorer og økonomi.",
+  "No active membership for the current club": "Ingen aktivt medlemskap i den aktuelle klubben",
+  "No active membership for the requested club": "Ingen aktivt medlemskap i den forespurte klubben",
+  "Your role in this club does not allow this": "Rollen din i denne klubben tillater ikke dette",
+  "That belongs to another club": "Det tilhører en annen klubb"
 }

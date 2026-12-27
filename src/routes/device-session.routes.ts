@@ -11,7 +11,8 @@ import * as ctrl        from '../controllers/device-session.controller';
 import * as authCtrl    from '../controllers/device-auth.controller';
 import * as gpsCtrl     from '../controllers/gps-status.controller';
 import { authenticate, authorize } from '../middleware/auth.middleware';
-import { acceptUserOrDevice }      from '../middleware/device-auth.middleware';
+import { acceptUserOrDevice, authorizeClubOrDevice } from '../middleware/device-auth.middleware';
+import { PERFORMANCE_ROLES }       from '../security/club-roles';
 
 const router = Router();
 
@@ -20,9 +21,11 @@ router.post('/auth/token', authCtrl.issueToken);
 
 // ── 3. Sensor packet ingest (user OR device JWT) ─────────────────────────
 // Registered BEFORE the user-only block so requests carrying a device JWT
-// are not rejected by `authenticate`.
-router.post('/sessions/:id/packets',       acceptUserOrDevice, ctrl.ingestPacket);
-router.post('/sessions/:id/packets/batch', acceptUserOrDevice, ctrl.ingestBatch);
+// are not rejected by `authenticate`. A device writes for the session its token
+// names; a person writes only as the staff who work with that data.
+const ingest = authorizeClubOrDevice(PERFORMANCE_ROLES);
+router.post('/sessions/:id/packets',       acceptUserOrDevice, ingest, ctrl.ingestPacket);
+router.post('/sessions/:id/packets/batch', acceptUserOrDevice, ingest, ctrl.ingestBatch);
 
 // Phase E · Device-keyed alias — `/devices/:id/packet` mirrors the
 // canonical `/devices/sessions/:id/packets` so wearables can use the
@@ -32,6 +35,7 @@ router.post('/sessions/:id/packets/batch', acceptUserOrDevice, ctrl.ingestBatch)
 router.post(
   '/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/packet',
   acceptUserOrDevice,
+  ingest,
   ctrl.ingestPacket,
 );
 

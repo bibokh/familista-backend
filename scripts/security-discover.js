@@ -260,7 +260,7 @@ const tenancy = {
 //   public          reachable without a session (justified in publicRoutes)
 //   platform-owner  requirePlatformAuthority, or assertPlatformOwner /
 //                   hasPlatformAuthority on the route, router or that call path
-//   roles:<…>       authorize(…) on the route or router-wide before it
+//   roles:<…>       authorize(…) or authorizeClub(…) on the route or router-wide before it
 //   scoped:<…>      a require*/ensure* guard on the route (team access, club access…)
 //   member          any signed-in member of the caller's club, and nothing else
 //   creator         a signed-in creator (authenticateCreator, P2), on their own
@@ -352,14 +352,14 @@ for (const m of indexSrc.matchAll(/router\.use\(\s*'([^']+)'\s*,([^;]+?)\);/g)) 
   const creatorGate = code.search(/router\.use\(\s*authenticateCreator\b/);
   // Route files name guard bundles once (`const tradeGuard = [requireMembership(…), …]`)
   // and use the name on each route: read the name as what it stands for.
-  const guardConsts = [...code.matchAll(/^const\s+(\w+)\s*=\s*(\[[^\]]*\]|authorize\([^)]*\)|(?:require|ensure)\w+\([^;]*\));/gm)];
+  const guardConsts = [...code.matchAll(/^const\s+(\w+)\s*=\s*(\[[^\]]*\]|authorize(?:Club)?\([^)]*\)|(?:require|ensure)\w+\([^;]*\));/gm)];
   const expand = (txt) => guardConsts.reduce((t, g) => t.replace(new RegExp(`\\b${g[1]}\\b`, 'g'), g[2]), txt);
   for (const r of code.matchAll(ROUTE_RE)) {
     const route = `${r[1].toUpperCase()} ${m[1]}${r[3] === '/' ? '' : r[3]}`;
     const close = code.indexOf(');', r.index);
     const ownRaw = code.slice(r.index, close < 0 ? r.index + 400 : close);
     const own = expand(ownRaw);
-    const roles = (own.match(/authorize\(([^)]*)\)/) || [])[1] || (roleGates.filter((g) => g.at < r.index).pop() || {}).roles;
+    const roles = (own.match(/authorize(?:Club(?:OrDevice)?)?\(([^)]*)\)/) || [])[1] || (roleGates.filter((g) => g.at < r.index).pop() || {}).roles;
     const scoped = [...own.matchAll(/\b((?:require|ensure)\w+)\b(?:\(\s*MembershipRole\.(\w+))?/g)]
       .map((x) => (x[2] ? `${x[1]}(${x[2]})` : x[1])).filter((n) => n !== 'requirePlatformAuthority');
     const handlerExpr = (ownRaw.replace(/\s+$/, '').match(/([\w.]+)\s*$/) || [])[1] || '';
@@ -643,7 +643,7 @@ const controls = [
   // step asks the enforcement service before issuing anything, the second step
   // has its route, and that route is in the credential rate-limit bucket.
   control('mfa-owner-enforcement-at-login',
-    /await loginSecondFactor\(user\.id(?:, user\.role)?\)[\s\S]*if \(challenge\) return challenge;[\s\S]*issueTokens\(user\)/.test(loginBody)
+    /await loginSecondFactor\(user\.id(?:, (?:user\.role|mfaRole))?\)[\s\S]*if \(challenge\) return challenge;[\s\S]*issueTokens\(user\)/.test(loginBody)
       && has('src/routes/auth.routes.ts', /router\.post\('\/login\/mfa',\s*ctrl\.loginMfa\)/)
       && has('src/middleware/rate-limit.middleware.ts', /'\/login\/mfa'/)
       ? 'PRESENT' : 'ABSENT', AUTH_SERVICE,
@@ -664,12 +664,14 @@ const controls = [
   control('mfa-required-for-admins',
     /process\.env\.MFA_REQUIRED_FOR_ADMINS === 'true'/.test(adminMfaSrc)
       && /ADMIN_ROLES[^=]*= \[UserRole\.SUPER_ADMIN, UserRole\.CLUB_ADMIN\]/.test(adminMfaSrc)
-      && /await loginSecondFactor\(user\.id, user\.role\)/.test(loginBody)
+      && /const mfaRole = await mfaRoleOf\(user\.id, user\.role\);\s*const challenge = await loginSecondFactor\(user\.id, mfaRole\)/.test(loginBody)
       && has('src/auth-prod/mfa-enforcement.service.ts', /roleRequiresMfa\(role\) && isEnrolled\(s\)/)
       && /assertSessionMayProceed\(mfaState, req\.method/.test(authMwSrc)
-      && /resolveSessionMfaState\(user\.id, user\.role, passedCode\)\) !== 'full'/.test(authMwSrc)
-      && has('src/middleware/device-auth.middleware.ts', /assertSessionMayProceed\(/)
-      && has('src/auth-prod/mfa.service.ts', /if \(roleRequiresMfa\(actor\.role\)\)/)
+      && /resolveSessionMfaState\(user\.id, acting\.mfaRole, passedCode\)\) !== 'full'/.test(authMwSrc)
+      // Device routes accept a person's session through the same function the API does.
+      && /export async function attachSession\([\s\S]*?assertSessionMayProceed\(/.test(authMwSrc)
+      && has('src/middleware/device-auth.middleware.ts', /await attachSession\(req, payload\)/)
+      && has('src/auth-prod/mfa.service.ts', /if \(await accountRequiresMfa\(actor\.userId\)\)/)
       && /issueTokens\(user, \{ passedCode: true \}\)/.test(authServiceSrc)
       ? 'PRESENT' : 'ABSENT', ADMIN_MFA,
     'Administrators give a code at sign-in, or get a setup-only session until they enrol; in force only while MFA_REQUIRED_FOR_ADMINS=true.'),
@@ -1627,7 +1629,7 @@ function rlsPilotPresent() {
     && rlsEnforcedInDatabase() !== null
     && /set_config\('familista\.rls_mode', \$\{s\.mode\}, true\)/.test(clientSrc)
     && /withRlsContext\(basePrisma, RLS_MODE/.test(dbSrc)
-    && /runInClubContext\(ctxUser\.clubId/.test(authSrc) && /runAsSystem\('platform-owner'/.test(authSrc)
+    && /runInClubContext\(acting\.hasStanding \? \(ctxUser\.clubId \?\? null\) : null, ctxUser\.id/.test(authSrc) && /runAsSystem\('platform-owner'/.test(authSrc)
     && /'--enable-row-security'/.test(runnerSrc) && /familista\.rls_mode=system/.test(bcfgSrc)
     && /tests\/rls-pilot\.integration\.test\.ts/.test(ci) && /RLS_DB_REQUIRED:\s*'1'/.test(ci);
 }

@@ -74,7 +74,7 @@ function wireMarketSocket(ws: WebSocket, session: RealtimeSession) {
   const { clubId, userId } = session;
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId, tokenVersion: session.tokenVersion, channel: 'market-ws',
+    userId, tokenVersion: session.tokenVersion, channel: 'market-ws', opened: session,
     close: () => { try { ws.close(4401, 'session ended'); } catch (_) {} },
   });
   ws.send(JSON.stringify({ type: 'hello', clubId, ts: new Date().toISOString() }));

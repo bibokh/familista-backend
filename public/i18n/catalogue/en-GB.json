@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Your club has no events yet.",
   "Familista has not published an event for your club yet.": "Familista has not published an event for your club yet.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here."
+  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here.",
+  "Restricted": "Restricted",
+  "Injury details are restricted to medical staff and administrators.": "Injury details are restricted to medical staff and administrators.",
+  "Contract details are restricted to administrators and finance.": "Contract details are restricted to administrators and finance.",
+  "No active membership for the current club": "No active membership for the current club",
+  "No active membership for the requested club": "No active membership for the requested club",
+  "Your role in this club does not allow this": "Your role in this club does not allow this",
+  "That belongs to another club": "That belongs to another club"
 }

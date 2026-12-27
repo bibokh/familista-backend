@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "У вашего клуба пока нет мероприятий.",
   "Familista has not published an event for your club yet.": "Familista пока не опубликовала мероприятий для вашего клуба.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Создайте его кнопкой «Новое мероприятие». Оно останется черновиком, видимым только организаторам клуба, пока вы его не опубликуете.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Здесь появляются мероприятия, которые Familista публикует для всех клубов или для вашего."
+  "Events Familista publishes for every club, or for yours, appear here.": "Здесь появляются мероприятия, которые Familista публикует для всех клубов или для вашего.",
+  "Restricted": "Ограничено",
+  "Injury details are restricted to medical staff and administrators.": "Подробности травм доступны только медицинскому персоналу и администраторам.",
+  "Contract details are restricted to administrators and finance.": "Подробности контрактов доступны только администраторам и финансовому отделу.",
+  "No active membership for the current club": "Нет активного членства в текущем клубе",
+  "No active membership for the requested club": "Нет активного членства в запрошенном клубе",
+  "Your role in this club does not allow this": "Ваша роль в этом клубе этого не позволяет",
+  "That belongs to another club": "Это принадлежит другому клубу"
 }

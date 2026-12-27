@@ -329,6 +329,15 @@ jobs:
           PRODUCT_DESIGN_DB_REQUIRED: '1'
         run: npx jest --runInBand --ci tests/people-access-center.integration.test.ts
 
+      # Club roles: what somebody may do in a club is their active membership of that club. The permission matrix for
+      # every club role, one person with two clubs, a membership that changes or ends, and records without the parts
+      # the reader's role does not cover, all with row-level security on.
+      - name: Club role authorization (real PostgreSQL)
+        env:
+          PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
+          PRODUCT_DESIGN_DB_REQUIRED: '1'
+        run: npx jest --runInBand --ci tests/club-role-authorization.integration.test.ts
+
       - name: Events Center (real PostgreSQL)
         env:
           PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres

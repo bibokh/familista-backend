@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Kulübünüzün henüz etkinliği yok.",
   "Familista has not published an event for your club yet.": "Familista henüz kulübünüz için etkinlik yayımlamadı.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Yeni etkinlik ile oluşturun. Siz yayımlayana kadar yalnızca kulübün organizatörlerinin görebildiği bir taslak olarak kalır.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür."
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür.",
+  "Restricted": "Kısıtlı",
+  "Injury details are restricted to medical staff and administrators.": "Sakatlık ayrıntıları yalnızca sağlık ekibine ve yöneticilere açıktır.",
+  "Contract details are restricted to administrators and finance.": "Sözleşme ayrıntıları yalnızca yöneticilere ve finans birimine açıktır.",
+  "No active membership for the current club": "Mevcut kulüpte etkin üyelik yok",
+  "No active membership for the requested club": "İstenen kulüpte etkin üyelik yok",
+  "Your role in this club does not allow this": "Bu kulüpteki rolünüz buna izin vermiyor",
+  "That belongs to another club": "Bu başka bir kulübe ait"
 }

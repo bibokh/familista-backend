@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Votre club n'a pas encore d'événement.",
   "Familista has not published an event for your club yet.": "Familista n'a pas encore publié d'événement pour votre club.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Créez-en un avec Nouvel événement. Il reste un brouillon, visible uniquement par les organisateurs du club, jusqu'à sa publication.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Les événements que Familista publie pour tous les clubs, ou pour le vôtre, apparaissent ici."
+  "Events Familista publishes for every club, or for yours, appear here.": "Les événements que Familista publie pour tous les clubs, ou pour le vôtre, apparaissent ici.",
+  "Restricted": "Accès restreint",
+  "Injury details are restricted to medical staff and administrators.": "Les détails des blessures sont réservés au personnel médical et aux administrateurs.",
+  "Contract details are restricted to administrators and finance.": "Les détails des contrats sont réservés aux administrateurs et au service financier.",
+  "No active membership for the current club": "Aucune adhésion active au club actuel",
+  "No active membership for the requested club": "Aucune adhésion active au club demandé",
+  "Your role in this club does not allow this": "Votre rôle dans ce club ne le permet pas",
+  "That belongs to another club": "Cela appartient à un autre club"
 }

@@ -24,7 +24,7 @@ import jwt from 'jsonwebtoken';
 import WebSocket from 'ws';
 import type { AddressInfo } from 'net';
 
-type UserRow = { id: string; email: string; role: string; clubId: string; isActive: boolean; currentClubId: string | null; currentTeamId: string | null; tokenVersion: number; platformAdmin: null };
+type UserRow = { id: string; email: string; role: string; clubId: string; isActive: boolean; currentClubId: string | null; currentTeamId: string | null; tokenVersion: number; platformAdmin: null; memberships: FixtureMembership[] };
 const users = new Map<string, UserRow>();
 const CLUB = '11111111-1111-4111-8111-111111111111';
 const MATCH = '22222222-2222-4222-8222-222222222222';
@@ -55,9 +55,10 @@ import { issueWsTicket } from '../src/realtime/ws-ticket';
 /** WebSockets open with a single-use ticket (R7); its claims are the session's. */
 const ticket = (sub: string, tv?: number) => issueWsTicket(sub, tv ?? null).ticket;
 import { signToken } from '../src/security/jwt-tokens';
+import { membershipFor, type FixtureMembership } from './helpers/memberships';
 
 function addUser(id: string, tv = 0): UserRow {
-  const u: UserRow = { id, email: `${id}@test.invalid`, role: 'HEAD_COACH', clubId: CLUB, isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: tv, platformAdmin: null };
+  const u: UserRow = { id, email: `${id}@test.invalid`, role: 'HEAD_COACH', clubId: CLUB, isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: tv, platformAdmin: null, memberships: membershipFor('HEAD_COACH', CLUB) };
   users.set(id, u);
   return u;
 }

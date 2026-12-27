@@ -2015,6 +2015,17 @@ function _access(capability) {
   } catch (_) { return false; }
 }
 
+/** A part of a record this reader's role does not cover: said plainly, never shown as "none recorded". */
+function _restrictedNote(text) {
+  return '<div class="empty" data-restricted><div class="empty-ttl">' + _esc(text) + '</div></div>';
+}
+var _RESTRICTED_MEDICAL = 'Injury details are restricted to medical staff and administrators.';
+var _RESTRICTED_CONTRACT = 'Contract details are restricted to administrators and finance.';
+/** Whether a withheld part of a server record is the reason a value is missing. */
+function _isRestricted(record, part) {
+  return !!(record && Array.isArray(record.restricted) && record.restricted.indexOf(part) >= 0);
+}
+
 /**
  * The controls that perform a write the server gates, by the capability that
  * gates it.
@@ -37922,6 +37933,9 @@ const AppContext = (function () {
           // What they may reach here. Read by the workspace navigation.
           effectiveAccess: _ctx.effectiveAccess || null,
         };
+        // The server answers as the role held in this club, not as the account's
+        // own field, so the controls ask the same thing the routes will.
+        if (State.user && _ctx.actingRole) State.user.role = _ctx.actingRole;
         // The sidebar was painted from the account field at boot, before this
         // answered. This is the authoritative answer, so the label is rewritten.
         _paintUserRole();
@@ -38530,7 +38544,7 @@ function playerModalTab(tab, el) {
       ['Joined',         p.joinedAt ? new Date(p.joinedAt).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'],
       ['Contract Until', p.contractUntil ? new Date(p.contractUntil).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'],
       ['Market Value',   p.marketValue != null ? fmtCurrency(p.marketValue) : '—'],
-      ['Weekly Wage',    p.weeklyWage != null ? fmtCurrency(p.weeklyWage) : '—'],
+      ['Weekly Wage',    p.weeklyWage != null ? fmtCurrency(p.weeklyWage) : (_isRestricted(p, 'wage') ? 'Restricted' : '—')],
       ['Potential',      p.potential != null ? p.potential : '—'],
     ];
     c.innerHTML = '<div class="pm2-content">'
@@ -38599,12 +38613,17 @@ function playerModalTab(tab, el) {
 
   if (tab === 'injuries') {
     const inj = Array.isArray(p.injuries) ? p.injuries : [];
+    const restrictedNote = _isRestricted(p, 'injuries') ? _restrictedNote(_RESTRICTED_MEDICAL) : '';
+    if (!inj.length && restrictedNote) {
+      c.innerHTML = '<div class="pm2-content">' + restrictedNote + '</div>';
+      return;
+    }
     if (!inj.length) {
       c.innerHTML = '<div class="pm2-content"><div class="pm2-empty">No injury history recorded.</div></div>';
       return;
     }
     c.innerHTML = '<div class="pm2-content">'
-                + '  <h3 class="pm2-section-title">INJURY HISTORY · ' + inj.length + '</h3>'
+                + '  <h3 class="pm2-section-title">INJURY HISTORY · ' + inj.length + '</h3>' + restrictedNote
                 + '  <div class="pm2-inj-list">'
                 +      inj.map(i => {
                         const active = !i.returnedAt;
@@ -38749,6 +38768,11 @@ const PlayerEditModal = (function () {
     set('pe-potential',    p && p.potential);
     set('pe-mvalue',       p && p.marketValue);
     set('pe-wage',         p && p.weeklyWage);
+    const wageEl = $('pe-wage');
+    if (wageEl) {
+      wageEl.disabled = !_access('canReadContracts');
+      wageEl.placeholder = wageEl.disabled ? 'Restricted' : '';
+    }
     set('pe-contract',     p ? isoDate(p.contractUntil) : '');
     set('pe-email',        p && p.email);
     set('pe-joined',       p ? isoDate(p.joinedAt) : '');
@@ -44279,7 +44303,7 @@ function renderMedicalHTML() {
           <button class="filter-btn"        type="button" data-action="medicalTab" data-tab="injuries">Injuries</button>
           <button class="filter-btn"        type="button" data-action="medicalTab" data-tab="players">Players</button>
         </div>
-        <button class="btn btn-primary btn-sm" id="med-record-btn" data-call="openRecordInjuryModal">+ Record Injury</button>
+        <button class="btn btn-primary btn-sm" id="med-record-btn" data-cap="canReadMedicalRecords" data-call="openRecordInjuryModal">+ Record Injury</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;padding:16px 20px;" id="medical-content">${loadingHTML('Loading medical data…')}</div>
@@ -44329,26 +44353,28 @@ function _renderMedDashboard(el) {
   const readiness = _MedData.readiness;
   const analytics = State.analytics;
   const activeInj = injuries.filter(i => !i.returnDate);
+  // Without the medical file the count is still known: the squad list says who is unavailable.
+  const activeCount = _MedData.restricted ? (State.players || []).filter(p => p.isInjured).length : activeInj.length;
   const hrCount   = (readiness && readiness.highRisk && readiness.highRisk.length) || 0;
   const available = readiness ? readiness.available : (analytics ? (analytics.overview && (analytics.overview.playerCount - analytics.overview.injuredCount)) : '—');
   const total     = readiness ? readiness.total      : (analytics ? (analytics.overview && analytics.overview.playerCount) : '—');
 
   const sub = document.getElementById('medical-sub');
-  if (sub) sub.textContent = `${activeInj.length} active injur${activeInj.length !== 1 ? 'ies' : 'y'} · ${hrCount} high-risk workload`;
+  if (sub) sub.textContent = `${activeCount} active injur${activeCount !== 1 ? 'ies' : 'y'} · ${hrCount} high-risk workload`;
 
   // KPI grid
   const kpis = `
-    <div class="card metric"><div class="metric-icon" style="background:var(--red-bg);">🏥</div><div class="metric-val" style="color:var(--red);">${activeInj.length}</div><div class="metric-lbl">Active Injuries</div></div>
+    <div class="card metric"><div class="metric-icon" style="background:var(--red-bg);">🏥</div><div class="metric-val" style="color:var(--red);">${activeCount}</div><div class="metric-lbl">Active Injuries</div></div>
     <div class="card metric"><div class="metric-icon" style="background:var(--amber-bg);">⚡</div><div class="metric-val" style="color:var(--amber);">${hrCount}</div><div class="metric-lbl">High Workload Risk</div></div>
     <div class="card metric"><div class="metric-icon" style="background:var(--green-bg);">✅</div><div class="metric-val" style="color:var(--green-l);">${available}</div><div class="metric-lbl">Available</div></div>
     <div class="card metric"><div class="metric-icon" style="background:var(--blue-bg);">👥</div><div class="metric-val">${total}</div><div class="metric-lbl">Squad Size</div></div>`;
 
   // Active injuries list
   const role    = State.user && State.user.role;
-  const canEdit = ['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
-  const canDel  = ['CLUB_ADMIN','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
+  const canEdit = _access('canReadMedicalRecords');
+  const canDel  = canEdit;
 
-  const injHTML = activeInj.length === 0
+  const injHTML = _MedData.restricted ? _restrictedNote(_RESTRICTED_MEDICAL) : activeInj.length === 0
     ? '<div class="empty"><div class="empty-ico">✅</div><div class="empty-ttl">No active injuries</div></div>'
     : activeInj.map(inj => {
         const daysSince = inj.injuryDate ? Math.round((Date.now() - new Date(inj.injuryDate).getTime()) / 86400000) : '—';
@@ -44464,10 +44490,15 @@ function _renderReadinessSide(readiness) {
 function _renderMedInjuries(el) {
   const injuries = _MedData.injuries || [];
   const role     = State.user && State.user.role;
-  const canEdit  = ['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
-  const canDel   = ['CLUB_ADMIN','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
+  const canEdit  = _access('canReadMedicalRecords');
+  const canDel   = canEdit;
 
   const sub = document.getElementById('medical-sub');
+  if (_MedData.restricted) {
+    if (sub) sub.textContent = '';
+    el.innerHTML = _restrictedNote(_RESTRICTED_MEDICAL);
+    return;
+  }
   if (sub) sub.textContent = injuries.length + ' injur' + (injuries.length !== 1 ? 'ies' : 'y') + ' total';
 
   if (injuries.length === 0) {
@@ -44547,6 +44578,11 @@ async function _renderMedPlayers(el) {
 }
 
 async function _renderPlayerMedProfile(playerId, el) {
+  if (_MedData.restricted) {
+    el.innerHTML = '<button class="btn btn-outline btn-sm" type="button" data-action="medBackToList">' + _dirArrow() + ' Players</button>'
+      + _restrictedNote(_RESTRICTED_MEDICAL);
+    return;
+  }
   el.innerHTML = loadingHTML('Loading player profile…');
   try {
     const res = await MedicalAPI.playerProfile(playerId);
@@ -44591,8 +44627,7 @@ async function _renderPlayerMedProfile(playerId, el) {
 }
 
 function openRecordInjuryModal() {
-  const role = State.user && State.user.role;
-  if (!['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role)) {
+  if (!_access('canReadMedicalRecords')) {
     showToast('Not authorized to record injuries', 'error'); return;
   }
   _populateInjuryPlayerSelect('');
@@ -44626,8 +44661,7 @@ function _populateInjuryPlayerSelect(selectedId) {
 }
 
 function openEditInjuryModal(id) {
-  const role = State.user && State.user.role;
-  if (!['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role)) {
+  if (!_access('canReadMedicalRecords')) {
     showToast('Not authorized to edit injuries', 'error'); return;
   }
   const inj = (_MedData.injuries || []).find(i => i.id === id);
@@ -44722,8 +44756,7 @@ async function submitInjuryForm(ev) {
 
 async function confirmDeleteInjury(id) {
   if (!id) return;
-  const role = State.user && State.user.role;
-  if (!['CLUB_ADMIN','SUPER_ADMIN','MEDICAL_STAFF'].includes(role)) {
+  if (!_access('canReadMedicalRecords')) {
     showToast('Not authorized to delete injuries', 'error'); return;
   }
   const inj   = (_MedData.injuries || []).find(i => i.id === id);
@@ -44757,6 +44790,7 @@ async function loadMedicalData() {
     const readiness = readinessRes.status === 'fulfilled' ? readinessRes.value : null;
 
     _MedData.injuries  = injuries;
+    _MedData.restricted = injuriesRes.status === 'rejected' && !!injuriesRes.reason && injuriesRes.reason.status === 403;
     _MedData.readiness = readiness;
 
     renderMedicalPage();
@@ -48928,6 +48962,7 @@ async function loadStatsData() {
 
   State.stats.competitions = (compRes.status === 'fulfilled' && compRes.value && compRes.value.items) ? compRes.value.items : [];
   State.stats.injuries     = (injRes.status  === 'fulfilled' && Array.isArray(injRes.value)) ? injRes.value : [];
+  State.stats.injuriesRestricted = injRes.status === 'rejected' && !!injRes.reason && injRes.reason.status === 403;
 
   // Try readiness for the first team found in State.players
   const firstTeamId = (State.players || []).find(function(p) { return p.teamId; });
@@ -48977,7 +49012,9 @@ function _siDashboard() {
   var comps     = State.stats.competitions;
   var injuries  = State.stats.injuries;
   var readiness = State.stats.squadReadiness;
-  var activeInj = injuries.filter(function(i) { return !i.returnDate; }).length;
+  var activeInj = State.stats.injuriesRestricted
+    ? (State.players || []).filter(function(p) { return p.isInjured; }).length
+    : injuries.filter(function(i) { return !i.returnDate; }).length;
   var available = readiness ? readiness.available : null;
   var total     = readiness ? readiness.total : null;
   var highRisk  = readiness ? readiness.highRisk.length : 0;
@@ -49312,6 +49349,7 @@ async function siLoadReadiness(teamId) {
 // ── Injury Risk ────────────────────────────────────────────────────────────
 
 function _siInjury() {
+  if (State.stats.injuriesRestricted) return _restrictedNote(_RESTRICTED_MEDICAL);
   var injuries   = State.stats.injuries || [];
   var search     = State.stats._injSearch || '';
   var activeOnly = State.stats._injActiveOnly || false;
@@ -49745,6 +49783,7 @@ async function loadTransferData() {
   State.transfer.pipeline       = (pipeRes.status  === 'fulfilled' && pipeRes.value && typeof pipeRes.value === 'object') ? pipeRes.value : {};
   State.transfer.reports        = (repRes.status   === 'fulfilled' && Array.isArray(repRes.value?.items))   ? repRes.value.items   : [];
   State.transfer.contracts      = (contrRes.status === 'fulfilled' && Array.isArray(contrRes.value))        ? contrRes.value       : [];
+  State.transfer.contractsRestricted = contrRes.status === 'rejected' && !!contrRes.reason && contrRes.reason.status === 403;
   State.transfer.squadVal       = (valRes.status   === 'fulfilled' && Array.isArray(valRes.value))          ? valRes.value         : [];
   State.transfer.squadIntel     = (sqRes.status    === 'fulfilled' && sqRes.value)                          ? sqRes.value          : null;
   State.transfer._rankedTargets = (rankRes.status  === 'fulfilled' && Array.isArray(rankRes.value?.items))  ? rankRes.value.items  : null;
@@ -50030,13 +50069,14 @@ function _tiMarket() {
   }
 
   // Squad overview KPIs
-  const wageBillM = (si.annualWageBillEur / 1_000_000).toFixed(1);
+  const wageBill = _isRestricted(si, 'wages') ? 'Restricted' : (si.annualWageBillEur / 1_000_000).toFixed(1) + 'M€';
+  const expiring = _isRestricted(si, 'contracts') ? 'Restricted' : si.expiringContracts.length;
   const kpis = `<div class="ti-kpi-row" style="margin-bottom:16px;">
     <div class="ti-kpi"><div class="ti-kpi-val">${si.squadSize}</div><div class="ti-kpi-label">Squad Size</div></div>
     <div class="ti-kpi"><div class="ti-kpi-val">${si.totalSquadValueMEur.toFixed(1)}M€</div><div class="ti-kpi-label">Total Squad Value</div></div>
-    <div class="ti-kpi"><div class="ti-kpi-val">${wageBillM}M€</div><div class="ti-kpi-label">Annual Wage Bill</div></div>
+    <div class="ti-kpi"><div class="ti-kpi-val">${wageBill}</div><div class="ti-kpi-label">Annual Wage Bill</div></div>
     <div class="ti-kpi"><div class="ti-kpi-val" style="color:${si.injuredCount > 3 ? 'var(--red)' : 'var(--amber)'}">${si.injuredCount}</div><div class="ti-kpi-label">Injured</div></div>
-    <div class="ti-kpi"><div class="ti-kpi-val" style="color:var(--red)">${si.expiringContracts.length}</div><div class="ti-kpi-label">Contracts Expiring (1yr)</div></div>
+    <div class="ti-kpi"><div class="ti-kpi-val" style="color:var(--red)">${expiring}</div><div class="ti-kpi-label">Contracts Expiring (1yr)</div></div>
   </div>`;
 
   // Age distribution
@@ -50171,6 +50211,7 @@ function _tiMarket() {
 
 function _tiContracts() {
   const T = State.transfer;
+  if (T.contractsRestricted) return _restrictedNote(_RESTRICTED_CONTRACT);
   const contracts = T.contracts.slice().sort(function(a, b) {
     return new Date(a.contractExpiry) - new Date(b.contractExpiry);
   });
@@ -50293,7 +50334,7 @@ function _tiVideoAnalytics() {
           </div>
           ${ct.isExpiringSoon ? '<div style="margin-top:8px;padding:6px;background:rgba(251,191,36,.15);border-radius:4px;font-size:11px;color:var(--amber);font-weight:600;">⚠ Expiring Soon</div>' : ''}
         </div>`
-      : '';
+      : _isRestricted(intel, 'contract') ? '<div class="ti-card ti-card-restricted">' + _restrictedNote(_RESTRICTED_CONTRACT) + '</div>' : '';
 
     // Medical
     var med = intel.medical;
@@ -50307,7 +50348,7 @@ function _tiVideoAnalytics() {
             <div style="color:var(--tx);">${(med.injuries||[]).length} recorded</div>
           </div>
         </div>`
-      : '';
+      : _isRestricted(intel, 'medical') ? '<div class="ti-card ti-card-restricted">' + _restrictedNote(_RESTRICTED_MEDICAL) + '</div>' : '';
 
     // Video clips
     var clips = (intel.clips && intel.clips.items) ? intel.clips.items.slice(0,5) : [];

@@ -1213,6 +1213,9 @@ async function completeMoveUnscoped(actor: StaffActor, approachId: string) {
     };
   });
 
+  // One club's authority ended and another's began: in force on the next request.
+  forgetIdentity(result.staffUserId);
+
   appendAuditEventAsync({
     actor: { userId: actor.userId, clubId: actor.clubId, ipAddress: null, userAgent: null },
     action: 'STAFF_TRANSFER_COMPLETED', entityType: 'StaffEngagement', entityId: result.engagementId,
@@ -2613,6 +2616,8 @@ export async function moveStaffMember(actor: StaffActor, staffUserId: string, dt
     });
   });
 
+  forgetIdentity(staffUserId);
+
   appendAuditEventAsync({
     actor: { userId: actor.userId, clubId: actor.clubId, ipAddress: null, userAgent: null },
     action: 'STAFF_MOVED', entityType: 'User', entityId: staffUserId,
@@ -2661,6 +2666,8 @@ export async function releaseStaffMember(actor: StaffActor, staffUserId: string)
       data: { availability: 'FREE_AGENT' },
     });
   });
+
+  forgetIdentity(staffUserId);
 
   appendAuditEventAsync({
     actor: { userId: actor.userId, clubId: actor.clubId, ipAddress: null, userAgent: null },

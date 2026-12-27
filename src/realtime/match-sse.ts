@@ -131,7 +131,7 @@ async function openLiveStream(
 
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId, tokenVersion: viewer.tokenVersion, channel: 'match-sse',
+    userId, tokenVersion: viewer.tokenVersion, channel: 'match-sse', opened: viewer,
     close: () => endStream(res),
   });
 

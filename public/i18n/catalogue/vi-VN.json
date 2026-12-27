@@ -2455,5 +2455,12 @@
   "Your club has no events yet.": "Câu lạc bộ của bạn chưa có sự kiện nào.",
   "Familista has not published an event for your club yet.": "Familista chưa công bố sự kiện nào cho câu lạc bộ của bạn.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Hãy tạo bằng nút Sự kiện mới. Sự kiện vẫn là bản nháp, chỉ ban tổ chức câu lạc bộ thấy được, cho đến khi bạn công bố.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây."
+  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây.",
+  "Restricted": "Bị hạn chế",
+  "Injury details are restricted to medical staff and administrators.": "Chi tiết chấn thương chỉ dành cho nhân viên y tế và quản trị viên.",
+  "Contract details are restricted to administrators and finance.": "Chi tiết hợp đồng chỉ dành cho quản trị viên và bộ phận tài chính.",
+  "No active membership for the current club": "Không có tư cách thành viên đang hoạt động trong câu lạc bộ hiện tại",
+  "No active membership for the requested club": "Không có tư cách thành viên đang hoạt động trong câu lạc bộ được yêu cầu",
+  "Your role in this club does not allow this": "Vai trò của bạn trong câu lạc bộ này không cho phép điều này",
+  "That belongs to another club": "Mục này thuộc về một câu lạc bộ khác"
 }

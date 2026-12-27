@@ -20,9 +20,9 @@
 //      enforced as pinned. A role-name allow-list could only ever disagree
 //      with the assignment it was meant to describe.
 //
-//      A user with NO team-scoped membership — a club-wide membership, or a
-//      legacy user with only User.role — is club-wide and bypasses team
-//      scope, so no existing behaviour breaks.
+//      A club-wide membership bypasses team scope. Somebody with no active
+//      membership of the club reaches none of its teams: `authenticate`
+//      refuses them already, and this does not read their absence as a grant.
 //
 //      A mismatch logs TENANT_MISMATCH (severity HIGH) and refuses 403.
 //
@@ -33,6 +33,8 @@ import type { Request, Response, NextFunction } from 'express';
 import { Prisma, UserRole } from '@prisma/client';
 import { prisma } from '../config/database';
 import { logSecurityEvent } from '../security/security-event.service';
+import { hasPlatformAuthority } from '../platform/access-levels';
+import { teamsReached } from '../identity/club-standing';
 
 interface Lookup {
   param: string;
@@ -53,51 +55,27 @@ const LOOKUPS: Lookup[] = [
   { param: 'approvalId',      loader: (id) => prisma.aIApprovalRequest.findUnique({ where: { id }, select: { clubId: true } }) },
 ];
 
-// Only the platform administrator stands outside a club's team structure.
-// Everybody else is scoped by what their memberships actually say, which is
-// what `loadTeamScope` reads: null for a club-wide membership, a set for
-// assignments to particular teams.
-function isTeamScoped(role: UserRole | undefined): boolean {
-  return role !== ('SUPER_ADMIN' as UserRole);
-}
-
-// Cache the team-scope decision per (userId, clubId) for 30s so we don't
-// pay a DB hit per request. Invalidation is lazy; worst case a recent
-// membership change takes 30s to propagate.
-interface ScopeEntry { teamIds: Set<string> | null; expiresAt: number }
-const scopeCache = new Map<string, ScopeEntry>();
-const SCOPE_TTL_MS = 30_000;
-
-async function loadTeamScope(userId: string, clubId: string): Promise<Set<string> | null> {
-  const key = `${userId}:${clubId}`;
-  const now = Date.now();
-  const cached = scopeCache.get(key);
-  if (cached && cached.expiresAt > now) return cached.teamIds;
-
+/**
+ * The teams this person's assignments narrow them to, or null when nothing
+ * does: platform authority, or a club-wide membership.
+ *
+ * `authenticate` resolved it with the memberships it read for this request, so
+ * a role or a team changed by the club is in force at once and the guard costs
+ * no query. A caller it did not build is answered from the database. With no
+ * active membership the set is empty and admits no team's resource, and a
+ * lookup that fails admits none either: not decided is not granted.
+ */
+async function teamScopeOf(u: GuardUser): Promise<Set<string> | null> {
+  if (hasPlatformAuthority(u)) return null;
+  if (u.clubTeamIds !== undefined) return u.clubTeamIds && new Set(u.clubTeamIds);
   try {
     const memberships = await prisma.membership.findMany({
-      where:  { userId, clubId, isActive: true },
-      select: { teamId: true },
+      where:  { userId: u.id, clubId: u.clubId, isActive: true },
+      select: { teamId: true, role: true },
     });
-    // If ANY membership is club-wide (teamId=null), the user is club-wide.
-    // So is a user with NO membership rows at all: a legacy account carrying
-    // only User.role has never been assigned to a team, and refusing it every
-    // team-scoped resource would be a migration breaking existing users rather
-    // than a boundary protecting anybody. Only an ACTUAL assignment narrows.
-    const hasClubWide = memberships.length === 0 || memberships.some((m) => !m.teamId);
-    const teamIds = hasClubWide
-      ? null                                          // null = no team scope (full club)
-      : new Set(memberships.map((m) => m.teamId!).filter(Boolean));
-    scopeCache.set(key, { teamIds, expiresAt: now + SCOPE_TTL_MS });
-    if (scopeCache.size > 10_000) {
-      // Eviction: drop a chunk of the oldest entries.
-      let i = 0;
-      for (const k of scopeCache.keys()) { scopeCache.delete(k); if (++i > 500) break; }
-    }
-    return teamIds;
+    return teamsReached(memberships);
   } catch {
-    // On failure, fall through to club-wide (legacy users).
-    return null;
+    return new Set<string>();
   }
 }
 
@@ -106,7 +84,7 @@ function ipOf(req: Request): string {
   return typeof xff === 'string' ? xff.split(',')[0].trim() : (req.ip || 'unknown');
 }
 
-interface GuardUser { id: string; clubId: string; role?: UserRole }
+interface GuardUser { id: string; clubId: string; role?: UserRole; isPlatformOwner?: boolean; clubTeamIds?: string[] | null }
 
 /**
  * The one comparison both guards make: is this row the caller's club's, and —
@@ -178,12 +156,8 @@ export async function tenantGuard(req: Request, res: Response, next: NextFunctio
   if (!u) return next();   // unauthenticated path — defer to authenticate
 
   try {
-    // Load team scope ONCE per request — if the user has no team-bound role,
-    // skip the call entirely so the guard adds zero DB hits for admins.
-    const teamScope: Set<string> | null | undefined =
-      isTeamScoped(u.role)
-        ? await loadTeamScope(u.id, u.clubId)
-        : undefined;
+    // Once per request, whichever parameters it carries.
+    const teamScope = await teamScopeOf(u);
 
     for (const { param, loader } of LOOKUPS) {
       const value = req.params[param];
@@ -301,7 +275,7 @@ export function tenantParam(resource: TenantResource, param = 'id') {
     try {
       const row = await loader(value);
       if (!row) return next();  // 404 will surface from the service
-      const teamScope = isTeamScoped(u.role) ? await loadTeamScope(u.id, u.clubId) : undefined;
+      const teamScope = await teamScopeOf(u);
       if (!admitRow(req, res, u, teamScope, param, value, row)) { recordOutcome('rbac', true); return; }
       recordOutcome('rbac', true);
       next();

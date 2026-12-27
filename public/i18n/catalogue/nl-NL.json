@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Je club heeft nog geen evenementen.",
   "Familista has not published an event for your club yet.": "Familista heeft nog geen evenement voor je club gepubliceerd.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Maak er een met Nieuw evenement. Het blijft een concept dat alleen de organisatoren van de club zien, tot je het publiceert.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Evenementen die Familista voor alle clubs of voor jouw club publiceert, verschijnen hier."
+  "Events Familista publishes for every club, or for yours, appear here.": "Evenementen die Familista voor alle clubs of voor jouw club publiceert, verschijnen hier.",
+  "Restricted": "Beperkt",
+  "Injury details are restricted to medical staff and administrators.": "Blessuredetails zijn voorbehouden aan de medische staf en beheerders.",
+  "Contract details are restricted to administrators and finance.": "Contractdetails zijn voorbehouden aan beheerders en financiën.",
+  "No active membership for the current club": "Geen actief lidmaatschap bij de huidige club",
+  "No active membership for the requested club": "Geen actief lidmaatschap bij de gevraagde club",
+  "Your role in this club does not allow this": "Je rol in deze club staat dit niet toe",
+  "That belongs to another club": "Dat hoort bij een andere club"
 }

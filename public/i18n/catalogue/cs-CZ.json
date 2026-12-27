@@ -2465,5 +2465,12 @@
   "Your club has no events yet.": "Váš klub zatím nemá žádné akce.",
   "Familista has not published an event for your club yet.": "Familista zatím pro váš klub nezveřejnila žádnou akci.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Vytvořte ji tlačítkem Nová akce. Zůstane konceptem, který vidí jen organizátoři klubu, dokud ji nezveřejníte.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš."
+  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš.",
+  "Restricted": "Omezeno",
+  "Injury details are restricted to medical staff and administrators.": "Podrobnosti o zraněních jsou vyhrazeny lékařskému týmu a správcům.",
+  "Contract details are restricted to administrators and finance.": "Podrobnosti smluv jsou vyhrazeny správcům a finančnímu oddělení.",
+  "No active membership for the current club": "Žádné aktivní členství v aktuálním klubu",
+  "No active membership for the requested club": "Žádné aktivní členství v požadovaném klubu",
+  "Your role in this club does not allow this": "Vaše role v tomto klubu to neumožňuje",
+  "That belongs to another club": "To patří jinému klubu"
 }

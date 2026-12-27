@@ -98,13 +98,16 @@ export async function listLinks(actor: IdentityActor, athleteId: string): Promis
 
 // ── Performance history ────────────────────────────────────────────────
 
+/** A club writes only about an athlete it is linked to. The platform writes about any. */
+async function assertAthleteLinked(actor: IdentityActor, athleteId: string): Promise<void> {
+  if (actor.role === 'SUPER_ADMIN') return;
+  const link = await prisma.athleteIdentityLink.findFirst({ where: { athleteId, clubId: actor.clubId } });
+  if (!link) throw new ForbiddenError('Athlete not linked to caller club');
+}
+
 export async function recordPerformance(actor: IdentityActor, athleteId: string, season: string, payload: Prisma.InputJsonValue): Promise<AthletePerformanceHistory> {
   if (!athleteId || !season) throw new BadRequestError('athleteId + season required');
-  // Verify there's at least one link from this club (or SUPER_ADMIN).
-  if (actor.role !== 'SUPER_ADMIN') {
-    const link = await prisma.athleteIdentityLink.findFirst({ where: { athleteId, clubId: actor.clubId } });
-    if (!link) throw new ForbiddenError('Athlete not linked to caller club');
-  }
+  await assertAthleteLinked(actor, athleteId);
   return prisma.athletePerformanceHistory.create({
     data: { athleteId, season, payload },
   });
@@ -125,6 +128,7 @@ export async function recordMedical(actor: IdentityActor, athleteId: string, rec
   if (actor.role !== 'MEDICAL_STAFF' && actor.role !== 'SUPER_ADMIN' && actor.role !== 'CLUB_ADMIN' && actor.role !== 'HEAD_COACH') {
     throw new ForbiddenError('Insufficient role for medical history');
   }
+  await assertAthleteLinked(actor, athleteId);
   const payloadHash = createHash('sha256').update(JSON.stringify(plainPayload ?? null)).digest('hex');
   const row = await prisma.athleteMedicalHistory.create({
     data: {
@@ -161,6 +165,7 @@ export async function listMedical(actor: IdentityActor, athleteId: string, recor
 
 export async function recordTransfer(actor: IdentityActor, dto: { athleteId: string; fromClubRef?: string; toClubRef?: string; feeCents?: number; currency?: string; occurredAt: string; payload?: Prisma.InputJsonValue }): Promise<AthleteTransferHistory> {
   if (!dto.athleteId || !dto.occurredAt) throw new BadRequestError('athleteId + occurredAt required');
+  await assertAthleteLinked(actor, dto.athleteId);
   return prisma.athleteTransferHistory.create({
     data: {
       athleteId:   dto.athleteId,

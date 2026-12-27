@@ -17,13 +17,20 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-o.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES } from '../security/club-roles';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 import { requirePlatformAuthority } from '../middleware/platform-authority.middleware';
 
 const router = Router();
 router.use(authenticate);
+
+// The reads that hold a guardian's contact, a payment, a contract or a
+// player's assessment name who in the club they are for (security/club-roles.ts).
+const staff = authorizeClub(CLUB_STAFF);
+const finance = authorizeClub(FINANCE_ROLES);
+const administrators = authorizeClub(CLUB_ADMINISTRATORS);
 
 // Team scope. Production-readiness reads reach into a team's matches and players.
 // The same access service the Squad, Training, the Match Center and the
@@ -45,23 +52,23 @@ router.post('/auth/mfa/disable',                                                
 
 // ── Operations: guardians ──────────────────────────────────────────────
 router.post  ('/ops/guardians',                          authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.linkGuardian);
-router.get   ('/ops/guardians/:playerId',                                                                         ctrl.listGuardians);
+router.get   ('/ops/guardians/:playerId',                          staff, ctrl.listGuardians);
 router.delete('/ops/guardians/:id',                      authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.unlinkGuardian);
 
 // ── Operations: attendance ─────────────────────────────────────────────
 router.post('/ops/attendance/training',                  authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','SUPER_ADMIN'), ctrl.markTrainingAttendance);
-router.get ('/ops/attendance/training/:sessionId',                                                                                                ctrl.listTrainingAttendance);
+router.get ('/ops/attendance/training/:sessionId',               staff, ctrl.listTrainingAttendance);
 router.post('/ops/attendance/match',                     authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','ANALYST','SUPER_ADMIN'), ctrl.markMatchAttendance);
 router.get ('/ops/attendance/match/:matchId',                                                                                                     ctrl.listMatchAttendance);
 
 // ── Operations: payments ───────────────────────────────────────────────
 router.post('/ops/payments',                             authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.createPayment);
 router.patch('/ops/payments/:id/state',                  authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.setPaymentState);
-router.get ('/ops/payments',                                                                                      ctrl.listPayments);
+router.get ('/ops/payments',                                             finance, ctrl.listPayments);
 
 // ── Operations: invoice lines (composes with Phase J InvoiceDraft) ─────
 router.post('/ops/invoices/:invoiceDraftId/lines',       tenantParam('invoiceDraft', 'invoiceDraftId'), authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.addInvoiceLine);
-router.get ('/ops/invoices/:invoiceDraftId/lines',                                                                tenantParam('invoiceDraft', 'invoiceDraftId'), ctrl.listInvoiceLines);
+router.get ('/ops/invoices/:invoiceDraftId/lines',                                                                tenantParam('invoiceDraft', 'invoiceDraftId'), finance, ctrl.listInvoiceLines);
 
 // ── Operations: calendar ───────────────────────────────────────────────
 router.post('/ops/calendar',                             authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','SUPER_ADMIN'), ctrl.createCalendarEntry);
@@ -70,14 +77,14 @@ router.get ('/ops/calendar',                                                    
 // ── Player lifecycle ───────────────────────────────────────────────────
 router.post('/lifecycle/onboarding/:playerId/seed',      authorize('CLUB_ADMIN','MANAGER','HEAD_COACH','SUPER_ADMIN'),  ctrl.seedOnboarding);
 router.post('/lifecycle/onboarding/:playerId/complete',  authorize('CLUB_ADMIN','MANAGER','HEAD_COACH','MEDICAL_STAFF','SUPER_ADMIN'), ctrl.completeOnboardingStep);
-router.get ('/lifecycle/onboarding/:playerId',                                                                                          ctrl.listOnboarding);
+router.get ('/lifecycle/onboarding/:playerId',                   staff, ctrl.listOnboarding);
 
 router.post('/lifecycle/evaluations',                    authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','ANALYST','SCOUT','MEDICAL_STAFF','SUPER_ADMIN'), ctrl.recordEvaluation);
-router.get ('/lifecycle/evaluations/:playerId',                                                                                                                          ctrl.listEvaluations);
+router.get ('/lifecycle/evaluations/:playerId',                  staff, ctrl.listEvaluations);
 
 router.post ('/lifecycle/contracts',                     authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.createContract);
 router.patch('/lifecycle/contracts/:id/state',           authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.transitionContract);
-router.get  ('/lifecycle/contracts',                                                                              ctrl.listContracts);
+router.get  ('/lifecycle/contracts',                             finance, ctrl.listContracts);
 
 // ── Hardware deploy ────────────────────────────────────────────────────
 router.post('/hw/inventory',                             authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.upsertInventory);
@@ -93,7 +100,7 @@ router.post('/notifications/report-runs',                authorize('CLUB_ADMIN',
 
 // ── Governance ─────────────────────────────────────────────────────────
 router.post ('/governance/retention',                    authorize('CLUB_ADMIN','SUPER_ADMIN'),                   ctrl.upsertRetention);
-router.get  ('/governance/retention',                                                                             ctrl.listRetention);
+router.get  ('/governance/retention',                            administrators, ctrl.listRetention);
 
 router.post ('/governance/gdpr/requests',                                                                          ctrl.openGdprRequest);
 router.patch('/governance/gdpr/requests/:id/state',      authorize('CLUB_ADMIN','SUPER_ADMIN'),                   ctrl.transitionGdpr);
@@ -108,7 +115,7 @@ router.get ('/monitoring/health/snapshot',                        authorize('SUP
 
 router.post ('/monitoring/alert-rules',                  authorize('CLUB_ADMIN','SUPER_ADMIN'),                   ctrl.upsertAlertRule);
 router.patch('/monitoring/alert-rules/:id/state',        authorize('CLUB_ADMIN','SUPER_ADMIN'),                   ctrl.setAlertRuleState);
-router.get  ('/monitoring/alert-rules',                                                                            ctrl.listAlertRules);
+router.get  ('/monitoring/alert-rules',                          administrators, ctrl.listAlertRules);
 
 // Backups hold the whole platform, not one club: platform authority only.
 router.post('/monitoring/backups',                       requirePlatformAuthority,                                ctrl.recordBackup);

@@ -64,7 +64,8 @@ jest.mock('../src/config/database', () => ({
     user: {
       findFirst: async ({ where }: { where: { id: string; isActive?: boolean } }) => {
         const u = users.get(where.id);
-        return u && (where.isActive === undefined || u.isActive === where.isActive) ? { ...u } : null;
+        return u && (where.isActive === undefined || u.isActive === where.isActive) 
+          ? { ...u, memberships: (memberships.get(u.id) ?? []).map((m) => ({ clubId: u.clubId, ...m })) } : null;
       },
     },
     match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null },

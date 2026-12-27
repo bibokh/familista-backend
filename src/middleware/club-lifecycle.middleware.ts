@@ -56,6 +56,12 @@ export function isIdentityRoute(pathname: string): boolean {
   return IDENTITY_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
+/** The path under the API mount, without its query. `req.path` inside `authenticate` is relative to the router. */
+function pathUnderApi(req: Request): string {
+  const url = (req.originalUrl || req.url || '').split('?')[0];
+  return url.replace(/^\/api\/v\d+/, '') || '/';
+}
+
 /** The refusal, in the words the person on the other end needs. */
 function refusal(lifecycle: string): ForbiddenError {
   return lifecycle === 'ARCHIVED'
@@ -81,11 +87,7 @@ function refusal(lifecycle: string): ForbiddenError {
  * losing a club rather than a way of holding one.
  */
 export async function assertActingClubOperable(req: Request): Promise<void> {
-  const url = (req.originalUrl || req.url || '').split('?')[0];
-  // The path under the API mount. `req.path` inside `authenticate` is relative
-  // to the router, so the original URL is what can be matched consistently.
-  const underApi = url.replace(/^\/api\/v\d+/, '') || '/';
-  if (isIdentityRoute(underApi)) return;
+  if (isIdentityRoute(pathUnderApi(req))) return;
 
   const user = req.user;
   if (!user) return;
@@ -103,6 +105,23 @@ export async function assertActingClubOperable(req: Request): Promise<void> {
   if (isOperableLifecycle(lifecycle)) return;
 
   throw refusal(String(lifecycle));
+}
+
+/**
+ * Refuse a request to operate a club its sender holds no active membership of.
+ *
+ * Called by `authenticate` when the memberships it resolved cover no club this
+ * request could act in: the person was removed or suspended, or the account was
+ * never in the club its columns name. The exempt families are the ones above,
+ * for the same reasons — signing in, reading one's own context, switching to a
+ * club that is theirs — and one more: accepting an invitation, which is how
+ * somebody with no membership comes to have one.
+ */
+export function assertHoldsClubStanding(req: Request): void {
+  const path = pathUnderApi(req);
+  if (isIdentityRoute(path)) return;
+  if (req.method === 'POST' && path.replace(/\/+$/, '') === '/invitations/accept') return;
+  throw new ForbiddenError('No active membership for the current club');
 }
 
 /**

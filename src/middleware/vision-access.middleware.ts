@@ -32,7 +32,7 @@ declare global {
 const SCOPE_CACHE_TTL_MS = 30 * 1000;
 const cache = new Map<string, { scope: VisionAccessScope; expiresAt: number }>();
 
-const USER_TO_VISION_ROLE: Record<UserRole, VisionActorRole> = {
+const USER_TO_VISION_ROLE: Record<UserRole, VisionActorRole | null> = {
   SUPER_ADMIN: 'PLATFORM_ADMIN',
   CLUB_ADMIN: 'CLUB_ADMIN',
   HEAD_COACH: 'HEAD_COACH',
@@ -43,8 +43,9 @@ const USER_TO_VISION_ROLE: Record<UserRole, VisionActorRole> = {
   // Phase O additions — map to the closest existing vision access role.
   MANAGER: 'CLUB_ADMIN',
   COACH: 'ASSISTANT_COACH',
-  PARENT: 'ANALYST',
-  PLAYER: 'ANALYST',
+  // In the club without working for it: neither reads nor writes here.
+  PARENT: null,
+  PLAYER: null,
 };
 
 function clientIp(req: Request): string | null {
@@ -53,8 +54,10 @@ function clientIp(req: Request): string | null {
   return req.ip ?? null;
 }
 
-async function deriveScope(userId: string, platformRole: PlatformRole | null): Promise<VisionAccessScope> {
-  const key = `${userId}:${platformRole ?? 'none'}`;
+/** The club and role are the request's own (`authenticate`): what this person is where they are acting. */
+async function deriveScope(acting: { id: string; clubId: string; role: UserRole }, platformRole: PlatformRole | null): Promise<VisionAccessScope> {
+  const userId = acting.id;
+  const key = `${userId}:${platformRole ?? 'none'}:${acting.clubId}:${acting.role}`;
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.scope;
 
@@ -70,13 +73,12 @@ async function deriveScope(userId: string, platformRole: PlatformRole | null): P
     return scope;
   }
 
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { clubId: true, role: true } });
   const scope: VisionAccessScope = {
     isPlatformAdmin: false,
     platformRole: null,
     userId,
-    clubId: user?.clubId ?? null,
-    userRole: user ? USER_TO_VISION_ROLE[user.role] : null,
+    clubId: acting.clubId,
+    userRole: USER_TO_VISION_ROLE[acting.role],
   };
   cache.set(key, { scope, expiresAt: Date.now() + SCOPE_CACHE_TTL_MS });
   return scope;
@@ -90,7 +92,7 @@ export async function attachVisionContext(req: Request, _res: Response, next: Ne
   try {
     if (!req.user) throw new UnauthorizedError('Authentication required');
     const platformRole = req.platformActor?.role ?? null;
-    const scope = await deriveScope(req.user.id, platformRole);
+    const scope = await deriveScope(req.user, platformRole);
     req.visionActor = { userId: req.user.id, scope, ipAddress: clientIp(req), userAgent: req.headers['user-agent'] ?? null };
     return next();
   } catch (err) {
