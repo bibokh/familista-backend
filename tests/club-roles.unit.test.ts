@@ -174,7 +174,7 @@ describe('a player’s record, as the reader may have it', () => {
     // One person, two appointments: each opens its own part.
     expect(read(R.FINANCE_MANAGER, R.PHYSIO)).toEqual(RECORD);
     for (const r of [R.PARENT, R.PLAYER]) {
-      expect(read(r)).toMatchObject({ firstName: 'A', weeklyWage: null, marketValue: null, contractUntil: null, email: null, parentEmail: null, notes: null, gpsData: [], injuries: [], restricted: ['wage', 'injuries', 'contact'] });
+      expect(read(r)).toMatchObject({ firstName: 'A', weeklyWage: null, marketValue: null, contractUntil: null, email: null, parentEmail: null, notes: null, gpsData: [], injuries: [], restricted: ['wage', 'injuries', 'terms', 'contact'] });
     }
   });
 
@@ -187,7 +187,7 @@ describe('a player’s record, as the reader may have it', () => {
   it('is read as the role held for that player’s team', () => {
     const reader = { clubRoles: [R.MEDICAL_STAFF, R.SCOUT, R.PARENT], clubAssignments: [{ role: R.MEDICAL_STAFF, teamId: 't1' }, { role: R.SCOUT, teamId: 't2' }, { role: R.PARENT, teamId: null }] };
     const of = (teamId: string) => (presentPlayer(reader, { ...RECORD, teamId }) as { restricted?: string[] }).restricted;
-    expect([of('t1'), of('t2'), of('t3')]).toEqual([['wage'], ['wage', 'injuries'], ['wage', 'injuries', 'contact']]);
+    expect([of('t1'), of('t2'), of('t3')]).toEqual([['wage'], ['wage', 'injuries'], ['wage', 'injuries', 'terms', 'contact']]);
   });
 
   it('analytics keep the figures and leave out the medical file', () => {

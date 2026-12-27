@@ -12,7 +12,8 @@
 import type { Prisma } from '@prisma/client';
 import { CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole, type ClubRoleHolder } from './club-roles';
 
-export type RestrictedPart = 'wage' | 'injuries' | 'contact';
+/** `terms`: when his contract ends, what he is worth, what is paid. `contact`: how to reach him and his family, and the staff's notes. */
+export type RestrictedPart = 'wage' | 'injuries' | 'terms' | 'contact';
 
 type Row = Record<string, unknown>;
 
@@ -42,7 +43,7 @@ export function presentPlayer<T extends object>(reader: ClubRoleHolder | null | 
   if (!staff) {
     for (const f of ['marketValue', 'contractUntil', 'paymentStatus', 'email', 'parentName', 'parentEmail', 'parentPhone', 'notes', 'device']) blank(f);
     blank('gpsData', []);
-    restricted.push('contact');
+    restricted.push('terms', 'contact');
   }
   if (restricted.length) out.restricted = restricted;
   return out as T & { restricted?: RestrictedPart[] };

@@ -269,6 +269,10 @@ describe('a club account lands on its clubs', () => {
     // are the application's, and this page does not remove them.
     expect(CLUB_LAYOUT).toContain('oh-footer');
     expect(APP).toContain('function doLogout');
+    // Without a club there is no sidebar, so the page itself carries both.
+    const without = CLUB_LAYOUT.slice(CLUB_LAYOUT.indexOf("${clubs.length ? '' : `"), CLUB_LAYOUT.indexOf('oh-footer'));
+    expect(without).toContain('data-action="navTo" data-page="settings"');
+    expect(without).toContain('data-action="doLogout"');
   });
 });
 

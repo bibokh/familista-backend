@@ -178,6 +178,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     ['body-sensor readings',         `${V1}/neuro/biomech`, [...TECHNICAL, R.MEDICAL_STAFF, R.PHYSIO]],
     ['the club’s billing account',   `${V1}/billing-j/account`, FINANCE],
     ['the club’s usage record',      `${V1}/billing-j/usage`, FINANCE],
+    ['the club’s invoices',          `${V1}/billing-j/invoices`, FINANCE],
     ['the club’s transfer balance',  `${V1}/transfer-market/balance`, STAFF],
     ['offers in progress',           `${V1}/transfer-market/offers/activity`, STAFF],
     ['the scouting pipeline',        `${V1}/scouting`, STAFF],
@@ -257,7 +258,7 @@ suite('Club role authorization on real PostgreSQL', () => {
       const list = await as(who)('get', `${V1}/players`);
       expect(list.status).toBe(200);
       for (const secret of ['4321', 'Hamstring', 'medical note', 'family@test.invalid', 'staff note']) expect(list.text).not.toContain(secret);
-      expect(list.body.data[0].restricted).toEqual(['wage', 'injuries', 'contact']);
+      expect(list.body.data[0].restricted).toEqual(['wage', 'injuries', 'terms', 'contact']);
     }
   });
 
@@ -313,7 +314,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     // Head coach of team 1, a parent in team 2.
     expect((await coach('delete', `${PQ}/events/${REC.event2}`)).status).toBe(403);
     expect((await coach('post', `${PQ}/video/clips/${REC.clip2}/share`, {})).status).toBe(403);
-    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'contact']);
+    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'terms', 'contact']);
     expect((await coach('get', `${V1}/players/${PLAYER.a1}`)).body.data.restricted).toEqual(['wage', 'injuries']);
     const shared = await coach('post', `${PQ}/video/clips/${REC.clip}/share`, {});
     expect(shared.status).toBe(200);
@@ -330,6 +331,10 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await club('put', `${PQ}/transfer/contracts/${PLAYER.aNoTeam}`, { ...about, playerId: PLAYER.b1 })).body.playerId).toBe(PLAYER.aNoTeam);
     expect([403, 404]).toContain((await club('put', `${PQ}/transfer/contracts/${PLAYER.b1}`, about)).status);
     expect(await system(async (tx) => (await tx.playerContractStatus.findUnique({ where: { playerId: PLAYER.b1 } })))).toMatchObject({ clubId: B, contractValueEur: 777 });
+
+    // The season's figures are rebuilt in the caller's club, whatever club the body names.
+    expect((await club('post', `${PQ}/stats/season-rollup`, { playerId: PLAYER.a1, clubId: B, season: '2031' })).status).toBeLessThan(300);
+    expect(await system(async (tx) => (await tx.playerSeasonStats.findMany({ where: { season: '2031' } })).map((s: Row) => s.clubId))).toEqual([A]);
 
     const athlete = await club('post', `${V1}/phase-n/identity/athletes`, { firstName: 'Q', lastName: 'Q', dateOfBirth: '2008-01-01T00:00:00.000Z', playerId: PLAYER.a1 });
     const move = (refs: Row) => club('post', `${V1}/phase-n/identity/transfers`, { athleteId: athlete.body.data.athlete.id, occurredAt: '2026-01-01T00:00:00.000Z', ...refs });
@@ -376,7 +381,8 @@ suite('Club role authorization on real PostgreSQL', () => {
       expect([url, r.status === 403 || r.status === 404]).toEqual([url, true]);
     }
     const ctx = (await both('get', `${V1}/me/context`)).body.data;
-    expect([ctx.actingRole, ctx.effectiveAccess.canManageClub, ctx.effectiveAccess.canReadMedicalRecords, ctx.effectiveAccess.canReadContracts]).toEqual(['PARENT', false, false, false]);
+    const { canManageClub, canReadMedicalRecords, canReadContracts, canUseTransferDesk } = ctx.effectiveAccess;
+    expect([ctx.actingRole, canManageClub, canReadMedicalRecords, canReadContracts, canUseTransferDesk]).toEqual(['PARENT', false, false, false, false]);
     expect((await both('post', `${V1}/me/context`, { clubId: B })).status).toBe(200);
     expect((await both('get', `${PO}/lifecycle/contracts`)).status).toBe(200);
   });
@@ -387,7 +393,8 @@ suite('Club role authorization on real PostgreSQL', () => {
       b('get', `${V1}/players/${PLAYER.a1}`), b('get', `${V1}/players/${PLAYER.aNoTeam}`),
       b('get', `${PQ}/stats/players/${PLAYER.aNoTeam}/profile`), b('get', `${PQ}/workload/players/${PLAYER.aNoTeam}/medical`),
       b('post', `${PQ}/workload/players/${PLAYER.aNoTeam}/recompute`), b('get', `${PQ}/workload/injuries/${REC.injury}`),
-      b('delete', `${PQ}/workload/injuries/${REC.injury}`), b('get', `${PQ}/transfer/contracts/${PLAYER.aNoTeam}`),
+      b('delete', `${PQ}/workload/injuries/${REC.injury}`), b('post', `${PQ}/workload/injuries`, { playerId: PLAYER.a1, injuryDate: '2026-01-01', bodyLocation: 'Knee' }),
+      b('get', `${PQ}/transfer/contracts/${PLAYER.aNoTeam}`),
       b('get', `${PQ}/video/clips/${REC.clip}`), b('post', `${PQ}/video/clips/${REC.clip}/share`, {}),
       b('post', `${PQ}/stats/season-rollup`, { playerId: PLAYER.aNoTeam, clubId: A, season: '2026' }), b('delete', `${PQ}/events/${REC.event}`),
     ]);

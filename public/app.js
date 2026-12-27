@@ -5516,9 +5516,14 @@ function _ownerHomeForClubMember(user) {
         <h1 class="oh-title"><span>${_esc(_greeting())}</span>${user.firstName ? ', <span data-user-content>' + _esc(user.firstName) + '</span>' : ''}</h1>
         <div class="oh-sub">${one ? 'Your club' : (clubs.length ? 'Your clubs' : (answered ? 'Welcome to Familista' : 'Something went wrong'))}</div>
       </div>
-      <div class="oh-cards${one ? ' oh-cards--single' : ''}">
+      <div class="oh-cards${clubs.length < 2 ? ' oh-cards--single' : ''}">
         ${cards}
       </div>
+      ${clubs.length ? '' : `
+      <div class="oh-account">
+        <button class="btn btn-outline" type="button" data-action="navTo" data-page="settings">Settings</button>
+        <button class="btn btn-outline" type="button" data-action="doLogout">Logout</button>
+      </div>`}
       <div class="oh-footer">
         Familista · ${_esc((user.email || '') + '')}
       </div>
@@ -38542,8 +38547,8 @@ function playerModalTab(tab, el) {
       ['Weight',         p.weight ? p.weight + ' kg' : '—'],
       ['Preferred Foot', p.preferredFoot || '—'],
       ['Joined',         p.joinedAt ? new Date(p.joinedAt).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'],
-      ['Contract Until', p.contractUntil ? new Date(p.contractUntil).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'],
-      ['Market Value',   p.marketValue != null ? fmtCurrency(p.marketValue) : '—'],
+      ['Contract Until', p.contractUntil ? new Date(p.contractUntil).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : (_isRestricted(p, 'terms') ? 'Restricted' : '—')],
+      ['Market Value',   p.marketValue != null ? fmtCurrency(p.marketValue) : (_isRestricted(p, 'terms') ? 'Restricted' : '—')],
       ['Weekly Wage',    p.weeklyWage != null ? fmtCurrency(p.weeklyWage) : (_isRestricted(p, 'wage') ? 'Restricted' : '—')],
       ['Potential',      p.potential != null ? p.potential : '—'],
     ];
@@ -55579,6 +55584,7 @@ function _tfSubSwitchHtml() {
   var mode = _tfWsMode();
   return '<div class="sq-sub-header tf-sub-header">'
     + '<div class="sql-tabs">' + TF_MODES.map(function (m) {
+      if ((m[0] === 'business' || m[0] === 'mine') && !_tfHasDesk()) return '';
       // m[2] is the translation key; m[1] remains the English fallback.
       var lbl = m[2] ? t(m[2]) : m[1];
       return m[0] === mode
@@ -56565,12 +56571,13 @@ function _tfViewHtml(C) {
 // ── the toolbar: Lineup's own meta line, search and segmented chips ─────────
 function _tfToolbarHtml(mode, chip, d) {
   var chips = (TF_CHIPS[mode] || []).map(function (c) {
+    if (c[0] === 'short' && !_tfHasDesk()) return '';
     var n = d.counts && d.counts[c[0]];
     return '<button class="sqlu-seg' + (chip === c[0] ? ' is-active' : '') + '"'
       + ' type="button" data-tf-chip="' + c[0] + '">' + _tfEsc(c[1])
       + (n != null ? ' <i class="tf-lu-n">' + n + '</i>' : '') + '</button>';
   }).join('');
-  var acts = mode === 'market'
+  var acts = !_tfHasDesk() ? '' : mode === 'market'
     ? '<button class="sq-mbtn sq-mbtn--add" data-om-publish type="button">'
       + '<svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Publish a player</button>'
     : mode === 'business'
@@ -57328,6 +57335,7 @@ function _tfMkStatusTone(s) {
   return s === 'AUCTION' ? 'auc' : s === 'OFFERED' ? 'o2c' : s === 'FOR SALE' ? 'sale' : 'open';
 }
 function _tfMkAct(r) {
+  if (!_tfHasDesk()) return '';
   // What this row lets a club do comes from which read it came from and whether
   // the club owns it — the same rule each board applied on its own page. Every
   // one of these hands off to the flow that already exists.
@@ -58740,6 +58748,14 @@ function _tfLiveListingCount(C) {
     return s === 'ACTIVE' || s === 'AVAILABLE' || s === 'ENDING SOON';
   }).length;
 }
+// The club's transfer desk — its budget, its negotiations, its shortlist — is
+// its staff's. A player or a parent reads the market, and is shown no figure
+// and no control of a desk the server does not open for them. Until the server
+// has said who is reading, the page is drawn as it always was.
+function _tfHasDesk() {
+  var a = window.State && State.context && State.context.effectiveAccess;
+  return !a || a.canUseTransferDesk !== false;
+}
 function _tfHeaderHtml(C) {
   var eco = _tfEconomy(C), reg = _tfTeamRegistry(), me = _tfCtxId(C);
   var live = _tfLiveListingCount(C);
@@ -58767,6 +58783,14 @@ function _tfHeaderHtml(C) {
       + '<span class="sqlu-stat-l">' + _tfEsc(label) + '</span>'
       + '<span class="sqlu-stat-v">' + val + (sub ? '<i>' + sub + '</i>' : '') + '</span></div>';
   };
+  // A signed-in club's budget is the server's figure or none: never the demo one.
+  var money = function (v) { return eco.source === 'demo' && _tfHasSession() ? '—' : _tfMoney(v); };
+  var desk = !_tfHasDesk() ? '' :
+        stat('Transfer budget', money(eco.total != null ? eco.total : eco.available), '', 'blue')
+    +   stat('Committed', money(eco.committed), '', 'amber')
+    +   stat('Available', money(eco.available), '', 'green')
+    +   stat('Active negotiations', _tfActivitySignals().live, '', 'violet')
+    +   stat('Shortlisted', shortN, '', 'teal');
   return '<header class="tf-head">'
     + '<div class="tf-head-top">'
     +   '<div class="tf-title">'
@@ -58777,11 +58801,7 @@ function _tfHeaderHtml(C) {
     +   '<div class="tf-head-right">' + teamSel + '</div>'
     + '</div>'
     + '<div class="sqlu-dash">'
-    +   stat('Transfer budget', _tfMoney(eco.total != null ? eco.total : eco.available), '', 'blue')
-    +   stat('Committed', _tfMoney(eco.committed), '', 'amber')
-    +   stat('Available', _tfMoney(eco.available), '', 'green')
-    +   stat('Active negotiations', _tfActivitySignals().live, '', 'violet')
-    +   stat('Shortlisted', shortN, '', 'teal')
+    +   desk
     +   stat('Live listings', live, '', live ? 'green' : 'muted')
     +   stat('Active needs', _tfNeedCounts().active, '', 'blue')
     + '</div>'

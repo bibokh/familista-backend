@@ -18,7 +18,7 @@ import { forgetIdentity } from '../middleware/auth.middleware';
 import { publishUserContextSwitched } from '../fabric/producers/users.producer';
 import { CLUB_DESIGN_ROLES } from '../platform/product-design/service';
 import { standingOf } from '../identity/club-standing';
-import { FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
+import { CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
 import { clubStudioEnabled, designParts, NO_PARTS } from '../platform/product-design/entitlements';
 
 /**
@@ -345,6 +345,8 @@ export async function getContext(userId: string) {
       canReadMedicalRecords: holdsClubRole(holder, MEDICAL_ROLES),
       /** Contracts, wages and payments. Mirrors FINANCE_ROLES. */
       canReadContracts: holdsClubRole(holder, FINANCE_ROLES),
+      /** The club's transfer desk: its balance, its offers, its shortlist. Mirrors CLUB_STAFF on the transfer routes. */
+      canUseTransferDesk: holdsClubRole(holder, CLUB_STAFF),
       /**
        * Offer CLUB_OWNER — the club's president — in the invite dialog.
        *

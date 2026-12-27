@@ -143,6 +143,15 @@ describe.each([
     b.ws.close(); await b.closed;
   });
 
+  it('closes an open socket when the person is given another role in the club', async () => {
+    const u = addUser('u-1', 0);
+    const a = await openWs(`${path}?ticket=${ticket('u-1', 0)}`);
+    await a.hello;
+    u.memberships = membershipFor('PARENT', CLUB);
+    forgetIdentity('u-1');
+    expect(await a.closed).toBe(4401);
+  });
+
   it('closes an open socket when the person is moved to another team, and admits it again on what they hold now', async () => {
     const mover = addUser('u-1', 0);
     const a = await openWs(`${path}?ticket=${ticket('u-1', 0)}`);

@@ -16,7 +16,7 @@ router.post('/account/cancel',                    authorize('CLUB_ADMIN','SUPER_
 router.get('/devices/:deviceId/plans',            authorizeClub(FINANCE_ROLES), ctrl.listDevicePlans);
 router.post('/devices/plans',                     authorize('CLUB_ADMIN','SUPER_ADMIN'), ctrl.assignDevicePlan);
 router.get('/usage',                              authorizeClub(FINANCE_ROLES), ctrl.listUsage);
-router.get('/invoices',                           authorize('CLUB_ADMIN','SUPER_ADMIN','HEAD_COACH'), ctrl.listInvoiceDrafts);
+router.get('/invoices',                           authorizeClub(FINANCE_ROLES), ctrl.listInvoiceDrafts);
 router.post('/invoices',                          authorize('CLUB_ADMIN','SUPER_ADMIN'), ctrl.createInvoiceDraft);
 
 export default router;

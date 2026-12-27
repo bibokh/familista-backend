@@ -8263,6 +8263,9 @@ body.club-theme .oh-card-cta{
 body.club-theme .oh-card-cta span{ font-size: 18px; }
 body.club-theme .oh-card--system .oh-card-cta{ color: var(--royal-400); }
 body.club-theme .oh-card--clubs .oh-card-cta{ color: var(--pitch-400); }
+/* Somebody with no club has no sidebar: their account and the way out are here. */
+body.club-theme .oh-account{ display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: center; }
+@media (pointer: coarse){ body.club-theme .oh-account .btn{ min-width: 44px; min-height: 44px; } }
 body.club-theme .oh-footer{
   text-align: center; font-size: 11px; color: var(--t-tertiary);
   letter-spacing: 0.08em; text-transform: uppercase;

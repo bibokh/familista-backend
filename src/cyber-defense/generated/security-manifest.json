@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T18:33:25.182Z",
+  "generatedAt": "2026-12-27T18:56:22.351Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1342,7 +1342,7 @@
         "GET /automation/tasks/:id/runs": "roles:CLUB_STAFF",
         "GET /billing-j/account": "roles:FINANCE_ROLES",
         "GET /billing-j/devices/:deviceId/plans": "roles:FINANCE_ROLES",
-        "GET /billing-j/invoices": "roles:CLUB_ADMIN,SUPER_ADMIN,HEAD_COACH",
+        "GET /billing-j/invoices": "roles:FINANCE_ROLES",
         "GET /billing-j/tiers": "member",
         "GET /billing-j/usage": "roles:FINANCE_ROLES",
         "GET /billing/plans": "public",
