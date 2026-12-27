@@ -1,0 +1,377 @@
+{
+ "contract": "familista.office-work/v1",
+ "taskId": "PILOT-DESIGN-1",
+ "events": [
+  {
+   "seq": 1,
+   "type": "task.assigned",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"at\":\"2026-12-27T11:59:13.987Z\",\"title\":\"One functional improvement to a surface analysts and coaches work in\",\"assignment\":\"Study the real workspaces, criticise them against the design system, choose the surface with the greatest cost to its user, and build one focused improvement with rationale, before and after screenshots and accessibility results.\",\"executor\":\"CLAUDE_CODE_AGENT\",\"definition\":{\"path\":\".claude/agents/product-designer.md\",\"sha256\":\"7e1cc21293c070f0b29931668c56699e9943013908d46b85ece5ace1571b2c0c\"},\"confidential\":false,\"baseCommit\":\"34528abe3ddf8739bcf85b554835e54afac7118f\"}",
+   "prev": "98273ba8ca6b23416a0e67b9f0ac0b3250ed6dea3c49de313a8b2b497e76c77b",
+   "hash": "d4f4154d94b8d1e8420c41c6d342c87b7d7c34fab04d45e619999843a5b213e5"
+  },
+  {
+   "seq": 2,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Every locale is complete, nothing new untranslated\",\"command\":\"npm run -s i18n:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:51:30.338Z\",\"finishedAt\":\"2026-12-27T12:51:42.298Z\",\"ms\":11959,\"outputSha256\":\"0838c6de44e8eaec1d0842fc5c347ef605e374ed1d41c68f4609b4d0040fd344\",\"outputBytes\":1316,\"log\":\"logs/20261227T125130338Z-622315.log\",\"commit\":\"ad881a1850a5f32723c45a518c1467db4e265605\"}",
+   "prev": "d4f4154d94b8d1e8420c41c6d342c87b7d7c34fab04d45e619999843a5b213e5",
+   "hash": "02368920ab4af9818ada89ebf633ea42763af40444fbf95db6af201f4668c705"
+  },
+  {
+   "seq": 3,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Static UI quality ratchet\",\"command\":\"npm run -s ui-quality:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:51:43.204Z\",\"finishedAt\":\"2026-12-27T12:51:44.722Z\",\"ms\":1517,\"outputSha256\":\"1826f6363e144a3073068d01dab2c34859b32d0381820365b330b31846352126\",\"outputBytes\":190,\"log\":\"logs/20261227T125143204Z-c54239.log\",\"commit\":\"ad881a1850a5f32723c45a518c1467db4e265605\"}",
+   "prev": "02368920ab4af9818ada89ebf633ea42763af40444fbf95db6af201f4668c705",
+   "hash": "526e267c99a9b3dc63aa49d124e90851185be78f8f70eca02c81bc0f787a2ca7"
+  },
+  {
+   "seq": 4,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Types compile\",\"command\":\"npm run -s typecheck\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:51:45.579Z\",\"finishedAt\":\"2026-12-27T12:52:49.920Z\",\"ms\":64340,\"outputSha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"outputBytes\":0,\"log\":\"logs/20261227T125145579Z-0dc177.log\",\"commit\":\"ad881a1850a5f32723c45a518c1467db4e265605\"}",
+   "prev": "526e267c99a9b3dc63aa49d124e90851185be78f8f70eca02c81bc0f787a2ca7",
+   "hash": "b53d7585f1c47e0c05a2e2812c3756cd03bbed513c7ab751a8b908d6fa71b66f"
+  },
+  {
+   "seq": 5,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Preparation before and after in a browser: axe WCAG 2.2 AA, overflow, names, mouse, keyboard, touch\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/design/tools/proof.cjs\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:52:56.526Z\",\"finishedAt\":\"2026-12-27T12:55:18.468Z\",\"ms\":141940,\"outputSha256\":\"60cf157af1b05464ffa486215f4b482d45cce4f297f901e8b11b55ab6396a624\",\"outputBytes\":5061,\"log\":\"logs/20261227T125256526Z-1bce20.log\",\"commit\":\"ad881a1850a5f32723c45a518c1467db4e265605\"}",
+   "prev": "b53d7585f1c47e0c05a2e2812c3756cd03bbed513c7ab751a8b908d6fa71b66f",
+   "hash": "47803ff560a871e2f6611e9449a137f47b2507115325719bfc61c79227230d45"
+  },
+  {
+   "seq": 6,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Match Center, league, UI, RTL, CSP and i18n tests\",\"command\":\"npx jest tests/match-center tests/league tests/ui- tests/rtl tests/csp tests/inline-style tests/i18n\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:55:19.642Z\",\"finishedAt\":\"2026-12-27T12:56:01.650Z\",\"ms\":42006,\"outputSha256\":\"87fd78aab1756494b5e2d8447187f7fb1665ad03ed51f41807f50f1b36c1c092\",\"outputBytes\":234,\"log\":\"logs/20261227T125519642Z-4e63fb.log\",\"commit\":\"ad881a1850a5f32723c45a518c1467db4e265605\"}",
+   "prev": "47803ff560a871e2f6611e9449a137f47b2507115325719bfc61c79227230d45",
+   "hash": "ce50c6dc8a276c5310e812e8afc6105467ac44deebdd7266adb8923759088c17"
+  },
+  {
+   "seq": 7,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"The whole test suite\",\"command\":\"npm test -- --maxWorkers=2\",\"check\":true,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:56:09.020Z\",\"finishedAt\":\"2026-12-27T13:03:16.471Z\",\"ms\":427450,\"outputSha256\":\"ff64c438471ddab9b8af37fffc57f69389dd87de3c94ddd29577aa64621b3cb8\",\"outputBytes\":405107,\"log\":\"logs/20261227T125609020Z-406aab.log\",\"commit\":\"ad881a1850a5f32723c45a518c1467db4e265605\"}",
+   "prev": "ce50c6dc8a276c5310e812e8afc6105467ac44deebdd7266adb8923759088c17",
+   "hash": "d95422c58610b96b036b60049a52107177d7000860946a19b9fc05477665b2fb"
+  },
+  {
+   "seq": 8,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Every locale is complete, nothing new untranslated\",\"command\":\"npm run -s i18n:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:10:52.120Z\",\"finishedAt\":\"2026-12-27T13:11:03.299Z\",\"ms\":11178,\"outputSha256\":\"0838c6de44e8eaec1d0842fc5c347ef605e374ed1d41c68f4609b4d0040fd344\",\"outputBytes\":1316,\"log\":\"logs/20261227T131052120Z-2993c2.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "d95422c58610b96b036b60049a52107177d7000860946a19b9fc05477665b2fb",
+   "hash": "be5c45430f1220b69c48815a5f7ad6dfc98b846dea84972fcc4cd02e3f30910f"
+  },
+  {
+   "seq": 9,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Static UI quality ratchet\",\"command\":\"npm run -s ui-quality:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:11:04.140Z\",\"finishedAt\":\"2026-12-27T13:11:05.585Z\",\"ms\":1443,\"outputSha256\":\"1826f6363e144a3073068d01dab2c34859b32d0381820365b330b31846352126\",\"outputBytes\":190,\"log\":\"logs/20261227T131104140Z-a72986.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "be5c45430f1220b69c48815a5f7ad6dfc98b846dea84972fcc4cd02e3f30910f",
+   "hash": "0eca305028a46e41ee45bdf3c3ce963ae34d0ac0d0438b81c82d60ab2ce986bb"
+  },
+  {
+   "seq": 10,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Types compile\",\"command\":\"npm run -s typecheck\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:11:06.347Z\",\"finishedAt\":\"2026-12-27T13:12:03.333Z\",\"ms\":56984,\"outputSha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"outputBytes\":0,\"log\":\"logs/20261227T131106347Z-a05d8f.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "0eca305028a46e41ee45bdf3c3ce963ae34d0ac0d0438b81c82d60ab2ce986bb",
+   "hash": "b367eb15f5626af78117d327ee23805871016f7e1cf02d03a8841c5159da2b53"
+  },
+  {
+   "seq": 11,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Preparation before and after in a browser: axe WCAG 2.2 AA, overflow, names, mouse, keyboard, touch\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/design/tools/proof.cjs\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:12:04.339Z\",\"finishedAt\":\"2026-12-27T13:14:19.308Z\",\"ms\":134968,\"outputSha256\":\"60cf157af1b05464ffa486215f4b482d45cce4f297f901e8b11b55ab6396a624\",\"outputBytes\":5061,\"log\":\"logs/20261227T131204339Z-c42f4c.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "b367eb15f5626af78117d327ee23805871016f7e1cf02d03a8841c5159da2b53",
+   "hash": "1652009c8882587ff78ceacea08fbc2183d2c1ffce92c544425d9d7e48eaa686"
+  },
+  {
+   "seq": 12,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"The whole test suite\",\"command\":\"env -u FAMILISTA_ENV npm test -- --maxWorkers=3\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:14:30.603Z\",\"finishedAt\":\"2026-12-27T13:18:58.096Z\",\"ms\":267491,\"outputSha256\":\"6faf9686b2f7be9228f877b499ab0c81fe6b85f91d67ca58cab2e256e7c8cdd2\",\"outputBytes\":235,\"log\":\"logs/20261227T131430603Z-617da9.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "1652009c8882587ff78ceacea08fbc2183d2c1ffce92c544425d9d7e48eaa686",
+   "hash": "f516864c5d551c1d869fdaa92fcc9cf474856a0fd71b42e6335579b9d2311d4b"
+  },
+  {
+   "seq": 13,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"540 other pairings of line-ups: does any player or name cover another\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/design/tools/stress.cjs\",\"check\":false,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:33:18.740Z\",\"finishedAt\":\"2026-12-27T17:33:54.238Z\",\"ms\":35494,\"outputSha256\":\"0579e019117451392e6f4d6734d903243021538dfc441fca106cb0c2735eee50\",\"outputBytes\":182,\"log\":\"logs/20261227T173318740Z-637355.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "f516864c5d551c1d869fdaa92fcc9cf474856a0fd71b42e6335579b9d2311d4b",
+   "hash": "4e78ce8213e3334d412da8e26181617f9449bbb18d7363769435a79ef8db3fde"
+  },
+  {
+   "seq": 14,
+   "type": "command.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": null,
+   "detail": "{\"label\":\"Contrast of the board's text, measured where axe cannot decide\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/design/tools/contrast.cjs\",\"check\":false,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:33:54.993Z\",\"finishedAt\":\"2026-12-27T17:34:02.513Z\",\"ms\":7517,\"outputSha256\":\"0913e26eb14e55defefb584a09d58261f1f8b844a57c01dcae022cf9aa5cc9ec\",\"outputBytes\":1109,\"log\":\"logs/20261227T173354993Z-12e9dc.log\",\"commit\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "4e78ce8213e3334d412da8e26181617f9449bbb18d7363769435a79ef8db3fde",
+   "hash": "b992e9fc874f9026813726ae0b84e7d990c9632a8a2c191f9b121f816e97d17d"
+  },
+  {
+   "seq": 15,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "COMMIT",
+   "detail": "{\"at\":\"2026-12-27T17:35:30.550Z\",\"label\":\"Match Center: who faces whom on one pitch, in Preparation (local, not pushed)\",\"ref\":\"c9256e248df3d801a86e4dbac82d8df4730bf23a\"}",
+   "prev": "b992e9fc874f9026813726ae0b84e7d990c9632a8a2c191f9b121f816e97d17d",
+   "hash": "9eec026c14b9f7ea10115a0a5e996700399d57d052ee8177fb82dcbe65142632"
+  },
+  {
+   "seq": 16,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "REPORT",
+   "detail": "{\"at\":\"2026-12-27T17:35:31.764Z\",\"label\":\"Design rationale: task, measurements, ideas, critique rounds, what is still weak\",\"sha256\":\"d2fe30e8403c1f755cb2f0a9f555259abfbfa82e1a9f7f0034b5674d90998da8\",\"bytes\":6862}",
+   "prev": "9eec026c14b9f7ea10115a0a5e996700399d57d052ee8177fb82dcbe65142632",
+   "hash": "5e715869bfaf0750fb40b420dca5b3ad2abf1ad90db594428ad7730296213007"
+  },
+  {
+   "seq": 17,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "CODE",
+   "detail": "{\"at\":\"2026-12-27T17:35:32.971Z\",\"label\":\"Browser proof script, before and after\",\"sha256\":\"748d195d99041caf4f7fb415b2c7c85c530abff58b4fd5f209a540048ef461ef\",\"bytes\":14975}",
+   "prev": "5e715869bfaf0750fb40b420dca5b3ad2abf1ad90db594428ad7730296213007",
+   "hash": "b347ebe04152270a510b06373fb5bdee58ed7c0764351859eb1b37f3b02b77de"
+  },
+  {
+   "seq": 18,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "TEST_RESULT",
+   "detail": "{\"at\":\"2026-12-27T17:35:33.965Z\",\"label\":\"Browser proof output on the commit\",\"sha256\":\"60cf157af1b05464ffa486215f4b482d45cce4f297f901e8b11b55ab6396a624\",\"bytes\":5061}",
+   "prev": "b347ebe04152270a510b06373fb5bdee58ed7c0764351859eb1b37f3b02b77de",
+   "hash": "1cedbb041d7c0881c339275adbaa67532f9d24bd0a507c434ae726a4d8b2faaa"
+  },
+  {
+   "seq": 19,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:35.473Z\",\"label\":\"before: Preparation, English, 1440\",\"sha256\":\"b7810c35a2a2f2c122b63f1da7b518e6c5da55556c55a817a907f30c54ad13e9\",\"bytes\":2284485}",
+   "prev": "1cedbb041d7c0881c339275adbaa67532f9d24bd0a507c434ae726a4d8b2faaa",
+   "hash": "f7e701aef0722341441ec31a83cede08d9c1dca16247d3a8f040f200b5dee914"
+  },
+  {
+   "seq": 20,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:37.112Z\",\"label\":\"before: Preparation, German, 1440\",\"sha256\":\"65e72798cb3fedbeb35c705861c5e3dc53b00e3f4b66973cd830c044b95956b6\",\"bytes\":2294554}",
+   "prev": "f7e701aef0722341441ec31a83cede08d9c1dca16247d3a8f040f200b5dee914",
+   "hash": "194776a1d251620f5b380271b42b4878f0643856b1f7f6e9fe7f48af7f377ad1"
+  },
+  {
+   "seq": 21,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:39.169Z\",\"label\":\"before: Preparation, Arabic, 1440\",\"sha256\":\"f5f2a7ff6cddfa42df79b06bc12f04193daac480ae3aefebb3486f8176c7daf4\",\"bytes\":2263700}",
+   "prev": "194776a1d251620f5b380271b42b4878f0643856b1f7f6e9fe7f48af7f377ad1",
+   "hash": "2ee73e040b02952f742f8d71a703a8e29e8795919b61627700266a794b5104e6"
+  },
+  {
+   "seq": 22,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:40.784Z\",\"label\":\"before: Preparation, English, 390\",\"sha256\":\"9138d41bc683ca984ec3b4eb0b16e8c1a3eba7ddae7aff71c8d14ea5754ac28c\",\"bytes\":2441229}",
+   "prev": "2ee73e040b02952f742f8d71a703a8e29e8795919b61627700266a794b5104e6",
+   "hash": "70b093ad01a6070296a8548237e014bec3706ed22f4af8a9cea3fc0a2bf13f31"
+  },
+  {
+   "seq": 23,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:42.214Z\",\"label\":\"before: Preparation, German, 390\",\"sha256\":\"4e612dd94fef01da1a4843476a9d1f1d0e94f6b07a52f35c7ea3cdb698a25662\",\"bytes\":2427834}",
+   "prev": "70b093ad01a6070296a8548237e014bec3706ed22f4af8a9cea3fc0a2bf13f31",
+   "hash": "313a8708c49dc0ac5308eec529e721939370a36b6dc9374b7be6de48a47d95f7"
+  },
+  {
+   "seq": 24,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:43.727Z\",\"label\":\"before: Preparation, Arabic, 390\",\"sha256\":\"c80bed6123fd8e638a5dd029c64987d1371e7c822f189f5783924e58f6d4b17f\",\"bytes\":2409094}",
+   "prev": "313a8708c49dc0ac5308eec529e721939370a36b6dc9374b7be6de48a47d95f7",
+   "hash": "932b9acba0e80d9138721f1bad116be09053de41d5b1e37ab0f747426e6f6b85"
+  },
+  {
+   "seq": 25,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:45.272Z\",\"label\":\"before: one click on our right back\",\"sha256\":\"38bd073ad5c4e84ec66df775d68c03660765510029bfe01d28bdf7fbbe99ac02\",\"bytes\":1541819}",
+   "prev": "932b9acba0e80d9138721f1bad116be09053de41d5b1e37ab0f747426e6f6b85",
+   "hash": "8cc19936ec8fe75487a79f7fe8a86340472e6a3ccfc09949f7e75caf662a4e9c"
+  },
+  {
+   "seq": 26,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:46.512Z\",\"label\":\"after: Preparation, English, 1440\",\"sha256\":\"d104d1084709b8ae7ac21f37e1f1bc7f5cb736cf1742534a2076922bd6636b2a\",\"bytes\":2111959}",
+   "prev": "8cc19936ec8fe75487a79f7fe8a86340472e6a3ccfc09949f7e75caf662a4e9c",
+   "hash": "67c1fda735ae1228e464034b8925bae11f26c806d0aa02c24e0f6acfc5fcbebe"
+  },
+  {
+   "seq": 27,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:48.255Z\",\"label\":\"after: Preparation, German, 1440\",\"sha256\":\"92258266b338bbabdc707b9fd0f40a60d35cc93d3d2abd0c0615670ba2cbd159\",\"bytes\":2134612}",
+   "prev": "67c1fda735ae1228e464034b8925bae11f26c806d0aa02c24e0f6acfc5fcbebe",
+   "hash": "6b2c155a2980b917a1b134bd10e93018657e5e415cbe78a822cafcd0ca1d9e9f"
+  },
+  {
+   "seq": 28,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:49.863Z\",\"label\":\"after: Preparation, Arabic, 1440\",\"sha256\":\"60aae9cbc01196539d19602b8dd8fa3eeab282aeb29521e19fc25787868f3d3b\",\"bytes\":2059243}",
+   "prev": "6b2c155a2980b917a1b134bd10e93018657e5e415cbe78a822cafcd0ca1d9e9f",
+   "hash": "213431e9bca2e6bce0d927966577eb3cd369905be55ca68b93b79aed04360bf9"
+  },
+  {
+   "seq": 29,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:51.070Z\",\"label\":\"after: Preparation, English, 390\",\"sha256\":\"b66fddd8ae7e54506acbc787cfa54121daa4367b329dcdafd5ed269c61088fe8\",\"bytes\":2120334}",
+   "prev": "213431e9bca2e6bce0d927966577eb3cd369905be55ca68b93b79aed04360bf9",
+   "hash": "e656e0e37fc14f340400f26660757ffa7ebeecf6e5a7cd71ab80c1db6d198505"
+  },
+  {
+   "seq": 30,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:52.232Z\",\"label\":\"after: Preparation, German, 390\",\"sha256\":\"0755a58000af46fd293dfe81edee8ae31ffec7edc4b49bea2190ebe72c3647bf\",\"bytes\":2131476}",
+   "prev": "e656e0e37fc14f340400f26660757ffa7ebeecf6e5a7cd71ab80c1db6d198505",
+   "hash": "40a0e0a29daa8f3f649ac4105758a48a037c5c05a88e6a6a5654d48191ac1d6a"
+  },
+  {
+   "seq": 31,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:53.392Z\",\"label\":\"after: Preparation, Arabic, 390\",\"sha256\":\"3c0ead269d33094b002c12fc6b03f051e2f754be0b0ad02e5e540de426f780ba\",\"bytes\":2123821}",
+   "prev": "40a0e0a29daa8f3f649ac4105758a48a037c5c05a88e6a6a5654d48191ac1d6a",
+   "hash": "219fb5ded899610e4d69163364e41b4ec7e2b2fa6d4317873bf7e788eee03a03"
+  },
+  {
+   "seq": 32,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SCREENSHOT",
+   "detail": "{\"at\":\"2026-12-27T17:35:54.715Z\",\"label\":\"after: one click on our right back\",\"sha256\":\"28baa514531f2de4f3f2942cedd4f2a0d69ea9e3461e2a96df26e56ad24fba2a\",\"bytes\":1602747}",
+   "prev": "219fb5ded899610e4d69163364e41b4ec7e2b2fa6d4317873bf7e788eee03a03",
+   "hash": "2bd894d914996557eeda3f4d1cf7ce0711ae4b3caa32069cd98caec8fd7d4fa2"
+  },
+  {
+   "seq": 33,
+   "type": "result.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "TASK_MEASURED",
+   "detail": "{\"at\":\"2026-12-27T17:35:56.115Z\",\"label\":\"Duels opened right by one click on our player\",\"value\":\"before 2 of 9, after 9 of 9\"}",
+   "prev": "2bd894d914996557eeda3f4d1cf7ce0711ae4b3caa32069cd98caec8fd7d4fa2",
+   "hash": "1d04b7e6a467a8514e605bdc6604e20090c5de5b97ddc26c193e17abbcf83584"
+  },
+  {
+   "seq": 34,
+   "type": "result.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "KNOWN_LIMIT",
+   "detail": "{\"at\":\"2026-12-27T17:35:56.984Z\",\"label\":\"Names on the phone pitch\",\"value\":\"in 73 of 540 other pairings of line-ups at least one name still touches a neighbour at 390 px; 0 of 540 at 1440 px\"}",
+   "prev": "1d04b7e6a467a8514e605bdc6604e20090c5de5b97ddc26c193e17abbcf83584",
+   "hash": "6593ec6dc8f0fdd9d253257871b320d229828c5e643ec65d58ab9cc8fbd450b7"
+  },
+  {
+   "seq": 35,
+   "type": "result.recorded",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "FIRST_FULL_TEST_RUN_FAILED",
+   "detail": "{\"at\":\"2026-12-27T17:35:58.361Z\",\"label\":\"Why the first full test run failed\",\"value\":\"7 suites, 23 tests. Three suites were this change: 26 raw colours over the baseline, two undeclared custom properties, stale design-system manifests; fixed. Four suites failed because the recorder passes FAMILISTA_ENV=LAB to the command; run again without that variable, as CI does.\"}",
+   "prev": "6593ec6dc8f0fdd9d253257871b320d229828c5e643ec65d58ab9cc8fbd450b7",
+   "hash": "0b162af51965bc8f5ce68a1e955d582f6294556e0b2caaa8a9ce360e07e748b5"
+  },
+  {
+   "seq": 36,
+   "type": "gate.waiting",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "OPEN_PULL_REQUEST",
+   "detail": "{\"at\":\"2026-12-27T17:35:59.652Z\",\"about\":\"Match Center, Preparation: both likely elevens on one pitch with the nine duels as a table. Commit c9256e2 on claude/pilot-design, local only.\"}",
+   "prev": "0b162af51965bc8f5ce68a1e955d582f6294556e0b2caaa8a9ce360e07e748b5",
+   "hash": "0d773662a3f8d94a7df3e669f8f2210be0c575e6cda2100982f6952a26f51efe"
+  },
+  {
+   "seq": 37,
+   "type": "task.finished",
+   "taskId": "PILOT-DESIGN-1",
+   "agentId": "platform.office-design",
+   "code": "SUCCEEDED",
+   "detail": "{\"at\":\"2026-12-27T17:36:01.226Z\"}",
+   "prev": "0d773662a3f8d94a7df3e669f8f2210be0c575e6cda2100982f6952a26f51efe",
+   "hash": "39ab7011998a75a7cd5e432ea882d3f3cfd7d8be76c0e4231cd9e2618311e0e9"
+  }
+ ],
+ "digest": "473793d82ad7a80be47bd94739f359a7c4827450eef315031b0ff4bf8ffe5017"
+}

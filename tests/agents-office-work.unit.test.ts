@@ -202,6 +202,22 @@ describe('the reader', () => {
   });
 });
 
+describe('the published records', () => {
+  const DIR = path.join(ROOT, 'src/platform/office/work');
+  const files = fs.readdirSync(DIR);
+
+  it.each(files)('%s is whole, closed, under its own name and not confidential', (f) => {
+    const r = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')) as WorkRecord;
+    expect(verifyWork(r)).toEqual([]);
+    const s = summariseWork(r);
+    expect(s.issues).toEqual([]);
+    expect(`${s.taskId.toLowerCase()}.json`).toBe(f);
+    expect(['SUCCEEDED', 'FAILED', 'BLOCKED']).toContain(s.state);
+    expect(s.confidential).toBe(false);
+    expect(officeAgentRegistry().get(s.agentId)).toBeTruthy();
+  });
+});
+
 describe('the published contract', () => {
   it('holds for a record of every kind, and refuses one that does not verify', async () => {
     const { AgentsOfficeOverviewSchema } = await import('../src/contracts/owner-api.contracts');
