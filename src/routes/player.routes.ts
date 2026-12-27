@@ -5,7 +5,8 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/player.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF, PERFORMANCE_ROLES } from '../security/club-roles';
 import { requirePlayerTeamAccess } from '../middleware/team-scope.middleware';
 
 const router = Router();
@@ -42,8 +43,8 @@ router.post('/:id/reactivate',  authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.react
 router.delete('/:id/hard',      authorize('CLUB_ADMIN'),              ctrl.deletePlayerHard);
 
 // ── GPS + AI (existing) ──────────────────────────────────────────────────
-router.post('/:id/gps',         ctrl.addGpsData);
-router.post('/:id/ai-analysis', ctrl.analyzePlayer);
+router.post('/:id/gps',         authorizeClub(PERFORMANCE_ROLES), ctrl.addGpsData);
+router.post('/:id/ai-analysis', authorizeClub(CLUB_STAFF), ctrl.analyzePlayer);
 
 // ── Performance / Attributes ─────────────────────────────────────────────
 // IMPORTANT: /performance/squad must be registered before /:id to prevent

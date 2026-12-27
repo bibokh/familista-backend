@@ -22,7 +22,7 @@ router.get('/performance-trend', ctrl.getPerformanceTrend);
 router.get('/gps-load',          ctrl.getGpsLoadTrend);
 
 // ── New endpoints ──────────────────────────────────────────────────────────
-// Player drill-down analytics (any authenticated club member)
+// Player drill-down analytics. What of it a reader sees follows the player's record (security/player-record.ts).
 router.get('/player/:playerId',  ctrl.getPlayerAnalytics);
 
 // Team analytics (coaches, analysts, admins)

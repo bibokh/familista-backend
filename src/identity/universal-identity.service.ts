@@ -166,6 +166,13 @@ export async function listMedical(actor: IdentityActor, athleteId: string, recor
 export async function recordTransfer(actor: IdentityActor, dto: { athleteId: string; fromClubRef?: string; toClubRef?: string; feeCents?: number; currency?: string; occurredAt: string; payload?: Prisma.InputJsonValue }): Promise<AthleteTransferHistory> {
   if (!dto.athleteId || !dto.occurredAt) throw new BadRequestError('athleteId + occurredAt required');
   await assertAthleteLinked(actor, dto.athleteId);
+  // A move between two Familista clubs is written by the market when both have
+  // agreed to it, and each reads it among its completed deals. Written by hand
+  // is what happened elsewhere, so no other club of the platform is named here.
+  const others = [dto.fromClubRef, dto.toClubRef].filter((ref): ref is string => !!ref && ref !== actor.clubId);
+  if (others.length && actor.role !== 'SUPER_ADMIN' && await prisma.club.count({ where: { id: { in: others } } })) {
+    throw new ForbiddenError('That belongs to another club');
+  }
   return prisma.athleteTransferHistory.create({
     data: {
       athleteId:   dto.athleteId,

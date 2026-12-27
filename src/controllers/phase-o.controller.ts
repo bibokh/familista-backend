@@ -12,6 +12,7 @@ import * as gov   from '../governance/governance.service';
 import * as mon   from '../monitoring/monitoring.service';
 import { sendSuccess, sendCreated, sendPaginated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { CLUB_ADMINISTRATORS, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
 
 const ATTENDANCE     = ['PRESENT','ABSENT','LATE','EXCUSED'] as const;
 const PAYMENT_STATE  = ['PENDING','PAID','OVERDUE','REFUNDED','CANCELED'] as const;
@@ -384,7 +385,7 @@ const gdprSchema = z.object({ body: z.object({ kind: z.enum(GDPR_KIND), subjectU
 export async function openGdprRequest(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = gdprSchema.safeParse({ body: req.body }); if (!parsed.success) throw zerr(parsed.error);
-    return sendCreated(res, bigintSafe(await gov.openRequest(actor(req), parsed.data.body as never)));
+    return sendCreated(res, bigintSafe(await gov.openRequest({ ...actor<gov.GovActor>(req), keepsRecords: holdsClubRole(req.user, CLUB_ADMINISTRATORS) }, parsed.data.body as never)));
   } catch (err) { return next(err); }
 }
 
@@ -412,7 +413,7 @@ const consentSchema = z.object({ body: z.object({ scope: z.enum(CONSENT_SCOPE), 
 export async function recordConsent(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = consentSchema.safeParse({ body: req.body }); if (!parsed.success) throw zerr(parsed.error);
-    return sendCreated(res, bigintSafe(await gov.recordConsent(actor(req), parsed.data.body as never)));
+    return sendCreated(res, bigintSafe(await gov.recordConsent({ ...actor<gov.GovActor>(req), keepsRecords: holdsClubRole(req.user, MEDICAL_ROLES) }, parsed.data.body as never)));
   } catch (err) { return next(err); }
 }
 

@@ -13,10 +13,11 @@ import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils
 import { BadRequestError, ForbiddenError } from '../utils/errors';
 import { presentPlayer, presentPlayerAudit } from '../security/player-record';
 import { FINANCE_ROLES, holdsClubRole } from '../security/club-roles';
+import { roleReaches } from '../security/role-reach';
 
 /** Somebody who may not read a wage does not set one. */
 function assertMayWriteWage(req: Request, dto: { weeklyWage?: number }): void {
-  if (dto.weeklyWage !== undefined && !holdsClubRole(req.user, FINANCE_ROLES)) {
+  if (dto.weeklyWage !== undefined && !(holdsClubRole(req.user, FINANCE_ROLES) && roleReaches(req, (held) => FINANCE_ROLES.includes(held)))) {
     throw new ForbiddenError('Your role in this club does not allow this');
   }
 }
@@ -258,9 +259,24 @@ export async function deletePlayerHard(req: Request, res: Response, next: NextFu
   } catch (err) { return next(err); }
 }
 
+// What a sensor session measured. Whose it is comes from the path, never from the body.
+const reading = (max: number) => z.number().min(0).max(max);
+const gpsDataSchema = z.object({
+  topSpeed:     reading(100),
+  avgSpeed:     reading(100),
+  distance:     reading(200_000),
+  sprintCount:  reading(10_000).int(),
+  heartRateAvg: reading(300).int(),
+  heartRateMax: reading(300).int(),
+  playerLoad:   reading(100_000),
+  riskScore:    reading(100).optional(),
+  sessionType:  z.string().trim().min(1).max(60).optional(),
+  sessionId:    z.string().trim().min(1).max(64).optional(),
+});
+
 export async function addGpsData(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await playerService.addGpsData(req.params.id, req.user!.clubId, req.body);
+    const data = await playerService.addGpsData(req.params.id, req.user!.clubId, await gpsDataSchema.parseAsync(req.body));
     return sendCreated(res, data, 'GPS data recorded');
   } catch (err) { return next(err); }
 }
@@ -297,7 +313,7 @@ export async function getPlayerAudit(req: Request, res: Response, next: NextFunc
       page:   q.page,
       limit:  q.limit,
     });
-    return sendPaginated(res, out.items.map((row) => presentPlayerAudit(req.user, row)), out.total, out.page, out.limit);
+    return sendPaginated(res, out.items.map((row) => presentPlayerAudit(req.user, out.teamId, row)), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
 

@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import express from 'express';
 import * as ctrl from '../controllers/billing.controller';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, authorizeClub } from '../middleware/auth.middleware';
+import { FINANCE_ROLES } from '../security/club-roles';
 
 const router = Router();
 
@@ -15,7 +16,8 @@ router.post(
 // Authenticated routes
 router.get('/plans',        ctrl.getPlans);
 router.get('/subscription', authenticate, ctrl.getSubscription);
-router.post('/checkout',    authenticate, ctrl.createCheckout);
-router.post('/portal',      authenticate, ctrl.createPortal);
+// What the club pays is for the people who keep its money.
+router.post('/checkout',    authenticate, authorizeClub(FINANCE_ROLES), ctrl.createCheckout);
+router.post('/portal',      authenticate, authorizeClub(FINANCE_ROLES), ctrl.createPortal);
 
 export default router;

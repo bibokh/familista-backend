@@ -13,7 +13,7 @@
 
 import { Router } from 'express';
 import { authenticate, authorizeClub } from '../middleware/auth.middleware';
-import { CLUB_STAFF, RECRUITMENT_ROLES } from '../security/club-roles';
+import { CLUB_STAFF, RECRUITMENT_ROLES, TECHNICAL_ROLES } from '../security/club-roles';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
 import * as C from '../controllers/intelligence.controller';
 
@@ -32,7 +32,7 @@ router.use(authenticate);
 guardTeamScopedRouter(router);
 
 // Trigger endpoints — return 202 immediately; frontend polls for completion
-router.post('/jobs/match/:matchId/analysis',    C.triggerMatchAnalysis);
+router.post('/jobs/match/:matchId/analysis',    authorizeClub(TECHNICAL_ROLES), C.triggerMatchAnalysis);
 router.post('/jobs/teams/:teamId/tactical',     C.triggerTacticalAdvisor);
 router.post('/jobs/recruitment',                authorizeClub(RECRUITMENT_ROLES), C.triggerRecruitmentAdvisor);
 router.post('/jobs/teams/:teamId/training',     C.triggerTrainingPlanner);

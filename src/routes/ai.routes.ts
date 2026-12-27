@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/ai.controller';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 import rateLimit from 'express-rate-limit';
 
 const aiLimiter = rateLimit({
@@ -11,6 +12,8 @@ const aiLimiter = rateLimit({
 
 const router = Router();
 router.use(authenticate);
+// The staff's own work: a player, a parent or a device reads none of it.
+router.use(authorizeClub(CLUB_STAFF));
 
 router.post('/analyze',           aiLimiter, ctrl.analyze);
 router.post('/analyze-player/:id',aiLimiter, ctrl.analyzePlayer);

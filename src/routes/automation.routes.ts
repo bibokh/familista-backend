@@ -3,11 +3,14 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/automation.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 
 const router = Router();
 
 router.use(authenticate);
+// The staff's own work: a player, a parent or a device reads none of it.
+router.use(authorizeClub(CLUB_STAFF));
 
 // ── Tasks (declarative recurring jobs) ───────────────────────────────────
 router.get('/tasks',                  ctrl.listTasks);

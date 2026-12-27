@@ -49,6 +49,9 @@ import { clubLifecycleOf, isOperableLifecycle } from '../platform/club-lifecycle
  */
 const IDENTITY_PREFIXES = ['/auth', '/me', '/system', '/health', '/telemetry'];
 
+/** What somebody sends for themselves, whether or not they are in a club. */
+const PERSONAL_REQUESTS = new Set(['/invitations/accept', '/phase-o/governance/gdpr/requests']);
+
 /** Is this request one of the exempt families? */
 export function isIdentityRoute(pathname: string): boolean {
   const p = String(pathname || '');
@@ -114,13 +117,16 @@ export async function assertActingClubOperable(req: Request): Promise<void> {
  * request could act in: the person was removed or suspended, or the account was
  * never in the club its columns name. The exempt families are the ones above,
  * for the same reasons — signing in, reading one's own context, switching to a
- * club that is theirs — and one more: accepting an invitation, which is how
- * somebody with no membership comes to have one.
+ * club that is theirs — and three more: accepting an invitation, which is how
+ * somebody with no membership comes to have one; their own sign-ins and second
+ * factor; and asking about the data held on them, which is owed to somebody
+ * who has left as much as to somebody who is there.
  */
 export function assertHoldsClubStanding(req: Request): void {
   const path = pathUnderApi(req);
   if (isIdentityRoute(path)) return;
-  if (req.method === 'POST' && path.replace(/\/+$/, '') === '/invitations/accept') return;
+  if (req.method === 'POST' && PERSONAL_REQUESTS.has(path.replace(/\/+$/, ''))) return;
+  if (path.startsWith('/phase-o/auth/')) return;
   throw new ForbiddenError('No active membership for the current club');
 }
 

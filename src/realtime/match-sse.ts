@@ -26,7 +26,7 @@
 import type { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
-import { verifySessionToken } from '../middleware/auth.middleware';
+import { assignmentsKey, verifySessionToken } from '../middleware/auth.middleware';
 import { subscribe, subscriberCount, trainingTopic, MatchChannelEvent } from './match-channel';
 import { getState } from './tactical-state';
 import { endStream, watchSession } from './session-watch';
@@ -39,6 +39,7 @@ interface LiveViewerSession {
   userId: string;
   clubId: string | undefined;
   role: string | undefined;
+  holds?: string;
   tokenVersion: number | null;
 }
 
@@ -49,12 +50,13 @@ interface LiveViewerSession {
  * the refusal itself and returns null.
  */
 async function liveViewer(req: Request, res: Response): Promise<LiveViewerSession | null> {
-  const reqUser = (req as Request & { user?: { id: string; clubId?: string; currentClubId?: string | null; role?: string } }).user;
+  const reqUser = req.user;
   if (reqUser?.id) {
     return {
       userId: reqUser.id,
       clubId: reqUser.currentClubId ?? reqUser.clubId,
       role: reqUser.role,
+      holds: reqUser.clubAssignments && assignmentsKey(reqUser.clubAssignments),
       tokenVersion: (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null,
     };
   }
@@ -65,7 +67,7 @@ async function liveViewer(req: Request, res: Response): Promise<LiveViewerSessio
   }
   try {
     const session = await verifySessionToken(token);
-    return { userId: session.userId, clubId: session.clubId, role: session.role, tokenVersion: session.tokenVersion };
+    return { userId: session.userId, clubId: session.clubId, role: session.role, holds: session.holds, tokenVersion: session.tokenVersion };
   } catch (err) {
     const msg = (err as Error)?.message ?? '';
     const error = /deactivated/.test(msg) ? 'inactive user' : /Session ended/.test(msg) ? 'session ended' : 'invalid token';

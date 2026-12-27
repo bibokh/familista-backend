@@ -317,7 +317,9 @@ export async function offerPlayerToNeed(
 export type FeedScope = 'PUBLIC' | 'CLUB';
 const FEED_TAKE = 30;
 
-export async function readMarketFeed(actor: MarketActor) {
+// `desk`: whether the reader works at this club's transfer desk. A member who
+// does not reads the public half and never learns what the club negotiates.
+export async function readMarketFeed(actor: MarketActor, reader: { desk: boolean }) {
   // Anything whose deadline has passed is settled first, so the feed never
   // reports a market one settlement behind.
   await settleDueAuctions();
@@ -335,14 +337,14 @@ export async function readMarketFeed(actor: MarketActor) {
     // a player changed clubs
     prisma.athleteTransferHistory.findMany({ orderBy: { occurredAt: 'desc' }, take: FEED_TAKE }),
     // and, for this club alone, the negotiations it is part of
-    prisma.transferOffer.findMany({
+    reader.desk ? prisma.transferOffer.findMany({
       where: { OR: [{ sellerClubId: actor.clubId }, { buyerClubId: actor.clubId }] },
       orderBy: { updatedAt: 'desc' }, take: FEED_TAKE,
-    }),
-    prisma.playerOfferToClub.findMany({
+    }) : [],
+    reader.desk ? prisma.playerOfferToClub.findMany({
       where: { OR: [{ fromClubId: actor.clubId }, { toClubId: actor.clubId }] },
       orderBy: { createdAt: 'desc' }, take: FEED_TAKE,
-    }),
+    }) : [],
   ]);
 
   // one lookup per distinct club and player, not one per event

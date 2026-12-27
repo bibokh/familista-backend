@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import * as analyticsService from '../services/analytics.service';
 import { sendSuccess } from '../utils/response';
 import { BadRequestError, NotFoundError } from '../utils/errors';
+import { presentPlayerAnalytics, presentTeamAnalytics } from '../security/player-record';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,14 +45,14 @@ export async function getPlayerAnalytics(req: Request, res: Response, next: Next
     }
     const data = await analyticsService.getPlayerAnalytics(req.user!.clubId, playerId);
     if (!data) return next(new NotFoundError('Player'));
-    return sendSuccess(res, data);
+    return sendSuccess(res, presentPlayerAnalytics(req.user, data.player.teamId, data));
   } catch (err) { return next(err); }
 }
 
 export async function getTeamAnalytics(req: Request, res: Response, next: NextFunction) {
   try {
     const data = await analyticsService.getTeamAnalytics(req.user!.clubId);
-    return sendSuccess(res, data);
+    return sendSuccess(res, presentTeamAnalytics(req.user, data));
   } catch (err) { return next(err); }
 }
 

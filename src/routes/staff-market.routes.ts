@@ -8,7 +8,8 @@
 
 import { Router } from 'express';
 import { MembershipRole } from '@prisma/client';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 import { requireMembership } from '../middleware/tenant.middleware';
 import { requireClubWideManage, requireActingClubMembership } from '../middleware/team-scope.middleware';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
@@ -16,6 +17,8 @@ import * as ctrl from '../controllers/staff-market.controller';
 
 const router = Router();
 router.use(authenticate);
+// The staff's own work: a player, a parent or a device reads none of it.
+router.use(authorizeClub(CLUB_STAFF));
 
 // Team scope, on every route of this router that names a team, a player or a
 // match. A team's staffing is that team's business.

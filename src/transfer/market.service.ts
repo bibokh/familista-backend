@@ -133,8 +133,9 @@ export async function upsertContractStatus(
   actor: MarketActor,
   dto: UpsertContractStatusDto,
 ): Promise<PlayerContractStatus> {
-  const player = await prisma.player.findUnique({ where: { id: dto.playerId }, select: { id: true } });
-  if (!player) throw new NotFoundError('Player');
+  // A club keeps the contracts of its own players; the record follows the player when he moves.
+  const player = await prisma.player.findUnique({ where: { id: dto.playerId }, select: { id: true, clubId: true } });
+  if (!player || player.clubId !== actor.clubId) throw new NotFoundError('Player');
 
   const alertDays    = dto.expiryAlertDays ?? 180;
   const expiryDate   = new Date(dto.contractExpiry);

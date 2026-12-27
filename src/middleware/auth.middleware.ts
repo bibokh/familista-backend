@@ -9,7 +9,8 @@ import { assertActingClubOperable, assertHoldsClubStanding } from './club-lifecy
 import { verifyToken } from '../security/jwt-tokens';
 import { assertSessionMayProceed, isAdminRole, resolveSessionMfaState } from '../auth-prod/admin-mfa';
 import { isOwnerAssignment } from '../platform/access-levels';
-import { holdsClubRole } from '../security/club-roles';
+import { holdsClubRole, type HeldRole } from '../security/club-roles';
+import { roleReaches } from '../security/role-reach';
 import { accountRoleFor, administersAClub, standingOf, teamsReached, type ClubStanding, type HeldMembership } from '../identity/club-standing';
 
 export interface JwtPayload {
@@ -144,6 +145,8 @@ export interface ActingIdentity {
   /** What `authorize` and the services read. A club role is only ever the acting club's. */
   role: UserRole;
   clubRoles: MembershipRole[];
+  /** Those memberships, each with the team it was given for. */
+  clubAssignments: HeldRole[];
   /** The teams those memberships are pinned to; null for the whole club. */
   clubTeamIds: string[] | null;
   /** False when no active membership covers the acting club and platform authority does not either. */
@@ -166,12 +169,15 @@ export function actingIdentityOf(user: Pick<Identity, 'role' | 'clubId' | 'curre
   // second factor whichever club is open: the sign-in is one, the clubs many.
   const mfaRole = isAdminRole(user.role) || !administersAClub(memberships) ? user.role : UserRole.CLUB_ADMIN;
 
+  const held = (clubId: string): HeldRole[] => memberships.filter((m) => m.clubId === clubId)
+    .map((m) => ({ role: m.role, teamId: m.teamId ?? null }));
+
   if (isPlatformOwner) {
     const clubId = user.currentClubId ?? user.clubId;
     return {
       isPlatformOwner, clubId, currentClubId: user.currentClubId ?? null, currentTeamId: user.currentTeamId ?? null,
       role: user.role, clubRoles: memberships.filter((m) => m.clubId === clubId).map((m) => m.role),
-      clubTeamIds: null, hasStanding: true, mfaRole,
+      clubAssignments: held(clubId), clubTeamIds: null, hasStanding: true, mfaRole,
     };
   }
 
@@ -186,6 +192,7 @@ export function actingIdentityOf(user: Pick<Identity, 'role' | 'clubId' | 'curre
     currentTeamId: moved ? null : (user.currentTeamId ?? null),
     role: standing.role ?? UserRole.PLAYER,
     clubRoles: standing.clubRoles,
+    clubAssignments: held(standing.clubId),
     clubTeamIds: teams && [...teams],
     hasStanding: standing.role !== null,
     mfaRole,
@@ -205,8 +212,15 @@ export interface RealtimeSession {
   role: UserRole;
   /** The club the person is acting in: their chosen context, else their primary club. */
   clubId: string;
+  /** What they hold in that club (`assignmentsKey`): the connection was admitted on it. */
+  holds: string;
   /** The token's `tv` claim, or null for a token minted before the claim existed. */
   tokenVersion: number | null;
+}
+
+/** Somebody's memberships of one club as one comparable value: each role, and the team it was given for. */
+export function assignmentsKey(held: readonly HeldRole[] | null | undefined): string {
+  return (held ?? []).map((a) => `${a.role}@${a.teamId ?? '*'}`).sort().join(' ');
 }
 
 /** Verifies a token the way `authenticate` does, for a connection that cannot send headers. */
@@ -241,6 +255,7 @@ export async function realtimeSessionFor(sub: string, claimed: number | undefine
     userId: user.id,
     role: acting.role,
     clubId: acting.clubId,
+    holds: assignmentsKey(acting.clubAssignments),
     tokenVersion: typeof claimed === 'number' ? claimed : null,
   };
 }
@@ -248,11 +263,12 @@ export async function realtimeSessionFor(sub: string, claimed: number | undefine
 /**
  * Whether a session opened earlier would still be accepted now: the person is
  * still active, their token version has not moved on, and — for a connection
- * opened in a club — they still hold there the role it was opened with. Read
- * through the same short-lived identity cache as every request.
+ * opened in a club — they still hold there what it was opened with: the same
+ * roles, for the same teams. Whatever changed, the connection is opened again
+ * and admitted on what is true now. Read through the same short-lived identity cache as every request.
  */
 export async function sessionStillValid(
-  userId: string, tokenVersion: number | null, opened?: { clubId?: string; role?: string },
+  userId: string, tokenVersion: number | null, opened?: { clubId?: string; role?: string; holds?: string },
 ): Promise<boolean> {
   const user = await loadIdentity(userId);
   if (!user) return false;
@@ -260,7 +276,8 @@ export async function sessionStillValid(
   if (!opened?.clubId) return true;
   // Asked of the club the connection was opened in, not of the one open now.
   const now = actingIdentityOf({ ...user, currentClubId: opened.clubId });
-  return now.hasStanding && now.clubId === opened.clubId && (!opened.role || now.role === opened.role);
+  return now.hasStanding && now.clubId === opened.clubId && (!opened.role || now.role === opened.role)
+    && (opened.holds === undefined || assignmentsKey(now.clubAssignments) === opened.holds);
 }
 
 /**
@@ -322,6 +339,7 @@ export async function attachSession(req: Request, payload: JwtPayload): Promise<
     // The membership roles held in that club, exactly as the club granted
     // them, and the one question that is about the account and all its clubs.
     clubRoles: acting.clubRoles,
+    clubAssignments: acting.clubAssignments,
     clubTeamIds: acting.clubTeamIds,
     mfaRole: acting.mfaRole,
     // Who this person is to FAMILISTA, carried beside — never merged into —
@@ -424,6 +442,8 @@ export async function authenticate(
   }
 }
 
+const NOT_YOUR_ROLE = 'Your role in this club does not allow this';
+
 /**
  * The acting role, or any other the club has given the same person: somebody
  * who is head coach AND medical staff of one club may do both jobs. Never the
@@ -450,6 +470,13 @@ export function authorize(...roles: UserRole[]) {
         )
       );
     }
+    // And for the team the request names, not for another one (role-reach.ts).
+    const manager = req.user.role === UserRole.MANAGER;
+    const accepts = (held: MembershipRole): boolean => {
+      const as = accountRoleFor(held);
+      return roles.includes(manager && as === UserRole.CLUB_ADMIN ? UserRole.MANAGER : as);
+    };
+    if (roles.length > 0 && !roleReaches(req, accepts)) return next(new ForbiddenError(NOT_YOUR_ROLE));
 
     next();
   };
@@ -468,8 +495,8 @@ export function authorize(...roles: UserRole[]) {
 export function authorizeClub(roles: readonly MembershipRole[]) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) return next(new UnauthorizedError());
-    if (holdsClubRole(req.user, roles)) return next();
-    next(new ForbiddenError('Your role in this club does not allow this'));
+    if (holdsClubRole(req.user, roles) && roleReaches(req, (held) => roles.includes(held))) return next();
+    next(new ForbiddenError(NOT_YOUR_ROLE));
   };
 }
 

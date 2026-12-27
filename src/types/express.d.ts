@@ -12,6 +12,8 @@ declare global {
 
         /** The membership roles held in `clubId`, as the club granted them. */
         clubRoles?: MembershipRole[];
+        /** The same memberships with the team each was given for (null: the whole club). */
+        clubAssignments?: Array<{ role: MembershipRole; teamId: string | null }>;
         /** The teams of `clubId` the memberships are pinned to; null when one covers the whole club. */
         clubTeamIds?: string[] | null;
         /** The role the administrators' second-factor rule is asked about: of any club, not of `clubId`. */

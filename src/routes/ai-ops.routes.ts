@@ -6,10 +6,13 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/ai-ops.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 
 const router = Router();
 router.use(authenticate);
+// Alerts, recommendations and reports about the club's people: its staff's desk.
+router.use(authorizeClub(CLUB_STAFF));
 
 // ── Alerts ─────────────────────────────────────────────────────────────
 router.get('/alerts',                ctrl.listAlerts);

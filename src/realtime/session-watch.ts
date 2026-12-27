@@ -21,14 +21,14 @@
 // function: code 4401 on a WebSocket, the end of the response on a stream.
 
 import type { Request, Response } from 'express';
-import { onIdentityForgotten, sessionStillValid } from '../middleware/auth.middleware';
+import { assignmentsKey, onIdentityForgotten, sessionStillValid } from '../middleware/auth.middleware';
 import { logger } from '../utils/logger';
 
 export interface WatchedSession {
   userId: string;
   tokenVersion: number | null;
-  /** The club and role the connection was opened in and with: it ends when either no longer holds. */
-  opened?: { clubId?: string; role?: string };
+  /** The club the connection was opened in and what was held there: it ends when either changes. */
+  opened?: { clubId?: string; role?: string; holds?: string };
   /** Closes the connection. Called at most once. */
   close: (reason: 'session-ended') => void;
   /** For the log line only. */
@@ -72,11 +72,11 @@ export function endStream(res: Response): void {
  * the response closes.
  */
 export function watchRequestSession(req: Request, res: Response, channel: string): void {
-  const user = (req as Request & { user?: { id?: string; clubId?: string; role?: string } }).user;
+  const user = req.user;
   if (!user?.id) return;
   const tokenVersion = (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null;
   const unwatch = watchSession({
-    userId: user.id, tokenVersion, channel, opened: { clubId: user.clubId, role: user.role },
+    userId: user.id, tokenVersion, channel, opened: { clubId: user.clubId, role: user.role, holds: user.clubAssignments && assignmentsKey(user.clubAssignments) },
     close: () => endStream(res),
   });
   res.on('close', unwatch);
@@ -92,7 +92,7 @@ export async function recheckSessions(userId?: string | null): Promise<number> {
   // One verdict per session, however many connections it holds.
   const verdicts = new Map<string, Promise<boolean>>();
   for (const [id, w] of targets) {
-    const key = [w.userId, w.tokenVersion ?? 'none', w.opened?.clubId ?? '', w.opened?.role ?? ''].join(':');
+    const key = [w.userId, w.tokenVersion ?? 'none', w.opened?.clubId ?? '', w.opened?.role ?? '', w.opened?.holds ?? ''].join(':');
     if (!verdicts.has(key)) {
       verdicts.set(key, sessionStillValid(w.userId, w.tokenVersion, w.opened).catch(() => true));
     }

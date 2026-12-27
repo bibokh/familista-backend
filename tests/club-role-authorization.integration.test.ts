@@ -40,7 +40,7 @@ const id = () => randomUUID();
 const A = id(), B = id();
 const TEAM = { a1: id(), a2: id(), b1: id() };
 const PLAYER = { a1: id(), a2: id(), aNoTeam: id(), b1: id() };
-const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), season: id(), session: id() };
+const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id() };
 
 const R = MembershipRole;
 const ADMINS = [R.CLUB_OWNER, R.CLUB_ADMIN];
@@ -54,6 +54,8 @@ const PEOPLE: ReadonlyArray<{ role: MembershipRole; team?: string; account: stri
 ];
 const U: Record<string, string> = Object.fromEntries(PEOPLE.map((p) => [p.role, id()]));
 const OWNER = id(), OUTSIDER = id(), B_ADMIN = id(), BOTH = id(), LEAVER = id(), COACH_AND_PARENT = id();
+/** Two appointments in one club: medical staff of team 1 who scouts for all of it; head coach of team 1 with a child in team 2. */
+const MEDIC_AND_SCOUT = id(), COACH_WITH_CHILD = id();
 const PASSWORD = `Test-${randomBytes(8).toString('hex')}!`;
 
 suite('Club role authorization on real PostgreSQL', () => {
@@ -62,13 +64,13 @@ suite('Club role authorization on real PostgreSQL', () => {
   let app: Application;
   let signToken: (kind: string, claims: Row, opts: Row) => string;
 
-  const call = (token: string | null, method: 'get' | 'post' | 'patch' | 'delete', p: string, body?: Row) => {
+  const call = (token: string | null, method: 'get' | 'post' | 'patch' | 'put' | 'delete', p: string, body?: Row) => {
     const r = request(app)[method](p);
     if (token) r.set('Authorization', `Bearer ${token}`);
     return body ? r.send(body) : r;
   };
   const tokenOf = (userId: string, tv = 0) => signToken('access', { sub: userId, role: 'CLUB_ADMIN', tv }, { expiresIn: '10m' });
-  const as = (who: string) => (method: 'get' | 'post' | 'patch' | 'delete', p: string, body?: Row) => call(tokenOf(U[who] ?? who), method, p, body);
+  const as = (who: string) => (method: 'get' | 'post' | 'patch' | 'put' | 'delete', p: string, body?: Row) => call(tokenOf(U[who] ?? who), method, p, body);
   const signIn = async (userId: string): Promise<string> => {
     const r = await call(null, 'post', `${V1}/auth/login`, { email: `${userId}@test.invalid`, password: PASSWORD });
     expect(r.status).toBe(200);
@@ -103,6 +105,9 @@ suite('Club role authorization on real PostgreSQL', () => {
       await tx.team.create({ data: { id: TEAM.a2, clubId: A, name: 'Under 17', kind: 'ACADEMY_U17' } });
       await tx.team.create({ data: { id: TEAM.b1, clubId: B, name: 'First team' } });
 
+      // A club that has been here for a while has its transfer balance.
+      await tx.clubTransferBalance.createMany({ data: [{ clubId: A }, { clubId: B }] });
+
       const person = (userId: string, clubId: string, role: string) => tx.user.create({ data: { id: userId, clubId, role, email: `${userId}@test.invalid`, passwordHash, firstName: 'T', lastName: role } });
       const member = (userId: string, clubId: string, role: MembershipRole, teamId: string | null = null) => tx.membership.create({ data: { userId, clubId, role, teamId } });
       for (const p of PEOPLE) { await person(U[p.role], A, p.account); await member(U[p.role], A, p.role, p.team ?? null); }
@@ -111,6 +116,8 @@ suite('Club role authorization on real PostgreSQL', () => {
       await person(B_ADMIN, B, 'CLUB_ADMIN'); await member(B_ADMIN, B, R.CLUB_ADMIN);
       await person(BOTH, B, 'CLUB_ADMIN'); await member(BOTH, B, R.CLUB_ADMIN); await member(BOTH, A, R.PARENT);
       await person(COACH_AND_PARENT, A, 'HEAD_COACH'); await member(COACH_AND_PARENT, A, R.HEAD_COACH, TEAM.a1); await member(COACH_AND_PARENT, A, R.PARENT);
+      await person(MEDIC_AND_SCOUT, A, 'SCOUT'); await member(MEDIC_AND_SCOUT, A, R.MEDICAL_STAFF, TEAM.a1); await member(MEDIC_AND_SCOUT, A, R.SCOUT);
+      await person(COACH_WITH_CHILD, A, 'HEAD_COACH'); await member(COACH_WITH_CHILD, A, R.HEAD_COACH, TEAM.a1); await member(COACH_WITH_CHILD, A, R.PARENT, TEAM.a2);
       await person(LEAVER, A, 'HEAD_COACH'); await member(LEAVER, A, R.HEAD_COACH);
 
       const player = (pid: string, clubId: string, teamId: string | null, n: number) => tx.player.create({ data: {
@@ -126,6 +133,10 @@ suite('Club role authorization on real PostgreSQL', () => {
       const match = (mid: string, teamId: string) => tx.match.create({ data: { id: mid, clubId: A, teamId, homeTeam: 'A', awayTeam: 'Z', scheduledAt: new Date(), venue: 'Ground' } });
       await match(REC.match, TEAM.a1); await match(REC.match2, TEAM.a2);
       await tx.matchEvent.create({ data: { id: REC.event, clubId: A, matchId: REC.match, type: 'SHOT' } });
+      await tx.matchEvent.create({ data: { id: REC.event2, clubId: A, matchId: REC.match2, type: 'SHOT' } });
+      await tx.device.create({ data: { id: REC.device, clubId: A, serial: `D-${tag}`, model: 'TEST', hmacSecret: 'unused', status: 'ACTIVE' } });
+      await tx.playerGuardianLink.create({ data: { clubId: A, playerId: PLAYER.a1, guardianUserId: U.PARENT, relationship: 'PARENT' } });
+      await tx.playerContractStatus.create({ data: { clubId: B, playerId: PLAYER.b1, contractExpiry: new Date(Date.now() + 90 * 86_400_000), contractValueEur: 777 } });
       await tx.videoAsset.create({ data: { id: REC.asset, clubId: A, teamId: TEAM.a1, title: 'One' } });
       await tx.videoAsset.create({ data: { id: REC.asset2, clubId: A, teamId: TEAM.a2, title: 'Two' } });
       await tx.videoClip.create({ data: { id: REC.clip, clubId: A, assetId: REC.asset, title: 'One', startSec: 0, endSec: 5 } });
@@ -149,6 +160,7 @@ suite('Club role authorization on real PostgreSQL', () => {
   const FINANCE = [...ADMINS, R.FINANCE_MANAGER];
   const RECRUITMENT = [...ADMINS, R.HEAD_COACH, R.ANALYST, R.SCOUT];
   const TECHNICAL = [...ADMINS, R.HEAD_COACH, R.ANALYST];
+  const GPS = { topSpeed: 30, avgSpeed: 7, distance: 9000, sprintCount: 12, heartRateAvg: 150, heartRateMax: 190, playerLoad: 400 };
   const PUBLISHING = [...ADMINS, R.HEAD_COACH, R.ANALYST];
 
   it.each<[string, string, MembershipRole[]]>([
@@ -168,6 +180,15 @@ suite('Club role authorization on real PostgreSQL', () => {
     ['the club’s usage record',      `${V1}/billing-j/usage`, FINANCE],
     ['the club’s transfer balance',  `${V1}/transfer-market/balance`, STAFF],
     ['offers in progress',           `${V1}/transfer-market/offers/activity`, STAFF],
+    ['the scouting pipeline',        `${V1}/scouting`, STAFF],
+    ['recruitment targets',          `${V1}/phase-m/recruitment/targets`, STAFF],
+    ['talent discoveries',           `${V1}/phase-n/scouting/discoveries`, STAFF],
+    ['alerts about people',          `${V1}/ai-ops/alerts`, STAFF],
+    ['the staff market',             `${V1}/staff-market/summary`, STAFF],
+    ['the club’s automations',       `${V1}/automation/tasks`, STAFF],
+    ['the club’s devices',           `${V1}/device-infra/devices`, STAFF],
+    ['device sessions',              `${V1}/devices/sessions`, STAFF],
+    ['the club’s cameras',           `${V1}/vision/cameras`, STAFF],
     ['the public transfer market',   `${V1}/transfer-market/market`, PEOPLE.map((p) => p.role)],
   ])('%s: read by the roles it belongs to and by nobody else', async (_name, url, admitted) => {
     const answers = await Promise.all(PEOPLE.map(async (p) => [p.role, (await as(p.role)('get', url)).status] as const));
@@ -184,6 +205,12 @@ suite('Club role authorization on real PostgreSQL', () => {
     ['rebuild season figures',  'post',   `${PQ}/stats/season-rollup`, { playerId: PLAYER.a1, season: '2026' }, TECHNICAL],
     ['write a contract record', 'post',   `${PO}/lifecycle/contracts`, { playerId: PLAYER.a1, startsAt: '2026-01-01T00:00:00.000Z' }, ADMINS],
     ['record a payment',        'post',   `${PO}/ops/payments`, { payerUserId: OUTSIDER, amountCents: 1, category: 'FEE' }, ADMINS],
+    ['record sensor readings',  'post',   `${V1}/players/${PLAYER.aNoTeam}/gps`, GPS, [...TECHNICAL, R.MEDICAL_STAFF, R.PHYSIO]],
+    ['analyse a match',         'post',   `${V1}/phase-s/intelligence/jobs/match/${REC.match}/analysis`, {}, TECHNICAL],
+    ['ask the AI for a report', 'post',   `${V1}/players/${PLAYER.aNoTeam}/ai-analysis`, {}, STAFF],
+    ['report for a device',     'post',   `${V1}/phase-l/security/attestation`, { deviceId: REC.device, nonce: 'n-0123456789', sigB64: 'AAAAAAAAAAAA' }, [...ADMINS, R.HEAD_COACH]],
+    ['open the billing portal', 'post',   `${V1}/billing/portal`, {}, FINANCE],
+    ['change the subscription', 'post',   `${V1}/billing/checkout`, { plan: 'PRO' }, FINANCE],
     ['set a wage',              'patch',  `${V1}/players/${PLAYER.a1}`, { weeklyWage: 1 }, ADMINS],
   ])('%s: refused to every other role, and nothing changes', async (_name, method, url, body, admitted) => {
     const refused = PEOPLE.filter((p) => !admitted.includes(p.role));
@@ -193,8 +220,9 @@ suite('Club role authorization on real PostgreSQL', () => {
       await tx.injuryRecord.count({ where: { clubId: A } }), await tx.matchEvent.count({ where: { id: REC.event } }),
       await tx.videoClip.count({ where: { clubId: A, shareToken: null } }), await tx.playerContractRecord.count(),
       (await tx.player.findUnique({ where: { id: PLAYER.a1 } })).weeklyWage,
+      await tx.playerGpsData.count(), (await tx.device.findUnique({ where: { id: REC.device } })).status,
     ]);
-    expect(left).toEqual([2, 1, 2, 1, 4321]);
+    expect(left).toEqual([2, 1, 2, 1, 4321, 0, 'ACTIVE']);
   });
 
   it('the roles the work belongs to still do it', async () => {
@@ -255,6 +283,80 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await as(R.HEAD_COACH)('post', `${PQ}/video/clips`, { assetId: REC.asset2, startSec: 0, endSec: 1 })).status).toBe(403);
   });
 
+  it('the analytics follow the same rule as the record', async () => {
+    const url = `${V1}/analytics/player/${PLAYER.a1}`;
+    const [medical, coach] = await Promise.all([R.MEDICAL_STAFF, R.HEAD_COACH].map(async (w) => (await as(w)('get', url)).body.data as Row));
+    expect([medical.injuryImpact.history[0].bodyLocation, medical.restricted]).toEqual(['Hamstring', undefined]);
+    expect([coach.injuryImpact.totalInjuries, coach.injuryImpact.history[0].severity, coach.injuryImpact.history[0].bodyLocation, coach.injuryImpact.byBodyLocation, coach.restricted])
+      .toEqual([1, 'MODERATE', null, {}, ['injuries']]);
+    const noTeam = (await as(R.PARENT)('get', `${V1}/analytics/player/${PLAYER.aNoTeam}`)).body.data as Row;
+    expect([noTeam.injuryImpact, noTeam.gpsTrend, noTeam.restricted]).toEqual([null, [], ['injuries']]);
+    const team = `${V1}/analytics/team`;
+    expect((await as(R.HEAD_COACH)('get', team)).body.data).toMatchObject({ injurySummary: { totalInjuries: 2, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] });
+    expect((await as(R.CLUB_ADMIN)('get', team)).body.data.injurySummary.byBodyLocation).toEqual({ Hamstring: 1, Ankle: 1 });
+  });
+
+  // ── one person, two appointments in one club ───────────────────────────────
+
+  it('a role given for one team is held for that team, whatever else the person is in the club', async () => {
+    const medic = as(MEDIC_AND_SCOUT), coach = as(COACH_WITH_CHILD);
+    // Medical staff of team 1; the scouting appointment covers the club and brings no medical file with it.
+    expect((await medic('get', `${PQ}/workload/injuries/${REC.injury}`)).status).toBe(200);
+    expect((await medic('get', `${PQ}/workload/injuries/${REC.injury2}`)).status).toBe(403);
+    expect((await medic('patch', `${PQ}/workload/injuries/${REC.injury2}`, { notes: 'x' })).status).toBe(403);
+    expect((await medic('delete', `${PQ}/workload/injuries/${REC.injury2}`)).status).toBe(403);
+    expect((await medic('get', `${PQ}/workload/players/${PLAYER.a2}/medical`)).status).toBe(403);
+    expect((await medic('post', `${PQ}/workload/injuries`, { playerId: PLAYER.a2, injuryDate: '2026-01-01', bodyLocation: 'Knee' })).status).toBe(403);
+    expect(((await medic('get', `${PQ}/workload/injuries`)).body as Row[]).map((i) => i.id)).toEqual([REC.injury]);
+    expect((await medic('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries']);
+    expect((await medic('get', `${PQ}/transfer/reports`)).status).toBe(200);
+    // Head coach of team 1, a parent in team 2.
+    expect((await coach('delete', `${PQ}/events/${REC.event2}`)).status).toBe(403);
+    expect((await coach('post', `${PQ}/video/clips/${REC.clip2}/share`, {})).status).toBe(403);
+    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'contact']);
+    expect((await coach('get', `${V1}/players/${PLAYER.a1}`)).body.data.restricted).toEqual(['wage', 'injuries']);
+    const shared = await coach('post', `${PQ}/video/clips/${REC.clip}/share`, {});
+    expect(shared.status).toBe(200);
+    expect((await coach('delete', `${PQ}/video/clips/${REC.clip}/share`)).status).toBe(200);
+  });
+
+  // ── whose record it is ─────────────────────────────────────────────────────
+
+  it('a record is written for whom the address names, and only for the club’s own people', async () => {
+    const club = as(R.CLUB_ADMIN), about = { contractExpiry: '2027-07-01', contractValueEur: 1 };
+    const reading = await club('post', `${V1}/players/${PLAYER.aNoTeam}/gps`, { ...GPS, playerId: PLAYER.b1 });
+    expect([reading.status, reading.body.data.playerId]).toEqual([201, PLAYER.aNoTeam]);
+    expect((await club('post', `${V1}/players/${PLAYER.aNoTeam}/gps`, { ...GPS, distance: 'far' })).status).toBeLessThan(500);
+    expect((await club('put', `${PQ}/transfer/contracts/${PLAYER.aNoTeam}`, { ...about, playerId: PLAYER.b1 })).body.playerId).toBe(PLAYER.aNoTeam);
+    expect([403, 404]).toContain((await club('put', `${PQ}/transfer/contracts/${PLAYER.b1}`, about)).status);
+    expect(await system(async (tx) => (await tx.playerContractStatus.findUnique({ where: { playerId: PLAYER.b1 } })))).toMatchObject({ clubId: B, contractValueEur: 777 });
+
+    const athlete = await club('post', `${V1}/phase-n/identity/athletes`, { firstName: 'Q', lastName: 'Q', dateOfBirth: '2008-01-01T00:00:00.000Z', playerId: PLAYER.a1 });
+    const move = (refs: Row) => club('post', `${V1}/phase-n/identity/transfers`, { athleteId: athlete.body.data.athlete.id, occurredAt: '2026-01-01T00:00:00.000Z', ...refs });
+    expect((await move({ fromClubRef: B, toClubRef: B })).status).toBe(403);
+    expect((await move({ fromClubRef: B, toClubRef: A })).status).toBe(403);
+    expect((await move({ fromClubRef: 'An earlier club', toClubRef: A })).status).toBe(201);
+  });
+
+  it('consent and data requests: for oneself, for the player one is guardian of, or by who keeps the files', async () => {
+    const consent = (who: string, about: Row) => as(who)('post', `${PO}/governance/consent`, { scope: 'MEDICAL', granted: true, ...about }).then((r) => r.status);
+    const ask = (who: string, about: Row) => as(who)('post', `${PO}/governance/gdpr/requests`, { kind: 'EXPORT', ...about }).then((r) => r.status);
+    expect([await consent(R.PARENT, { userId: U.PARENT }), await consent(R.PARENT, { playerId: PLAYER.a1 })]).toEqual([201, 201]);
+    expect([await consent(R.PARENT, { userId: U.CLUB_ADMIN }), await consent(R.PARENT, { playerId: PLAYER.a2 }), await consent(R.SCOUT, { playerId: PLAYER.a1 })]).toEqual([403, 403, 403]);
+    expect([await consent(R.MEDICAL_STAFF, { playerId: PLAYER.a2 }), await consent(R.CLUB_ADMIN, { userId: U.PARENT })]).toEqual([201, 201]);
+    expect([await consent(R.CLUB_ADMIN, { playerId: PLAYER.b1 }), await consent(R.CLUB_ADMIN, { userId: B_ADMIN })]).toEqual([403, 403]);
+    expect([await ask(R.PARENT, { subjectPlayerId: PLAYER.a1 }), await ask(R.PARENT, { subjectPlayerId: PLAYER.a2 }), await ask(R.CLUB_ADMIN, { subjectPlayerId: PLAYER.a2 })]).toEqual([201, 403, 201]);
+    // Somebody who has left still asks about their own data, still sees where they are signed in, and speaks for nobody else.
+    expect([await ask(OUTSIDER, { subjectUserId: OUTSIDER }), await ask(OUTSIDER, { subjectPlayerId: PLAYER.a1 }), await consent(OUTSIDER, { userId: OUTSIDER })]).toEqual([201, 403, 403]);
+    expect((await as(OUTSIDER)('get', `${PO}/auth/sessions`)).status).toBe(200);
+  });
+
+  it('the market’s feed names the club’s own negotiations to its staff only', async () => {
+    await system((tx) => tx.transferOffer.create({ data: { sellerClubId: A, buyerClubId: B, playerId: PLAYER.a1, feeEur: 1_000_000n, createdByClubId: B } }));
+    const own = async (who: string) => ((await as(who)('get', `${V1}/transfer-market/feed`)).body.data.items as Row[]).filter((i) => i.scope === 'CLUB').length;
+    expect([await own(R.CLUB_ADMIN), await own(R.PARENT), await own(R.PLAYER)]).toEqual([1, 0, 0]);
+  });
+
   // ── one person, two clubs ──────────────────────────────────────────────────
 
   it('the same person is an administrator in one club and a parent in the other', async () => {
@@ -269,7 +371,7 @@ suite('Club role authorization on real PostgreSQL', () => {
       ['get', `${PQ}/workload/injuries`, undefined], ['get', `${PO}/governance/consent`, undefined],
       ['delete', `${PO}/auth/users/${U.HEAD_COACH}/sessions`, undefined], ['post', `${V1}/billing-j/account/cancel`, {}],
       ['post', `${V1}/memberships`, { userId: OUTSIDER, role: 'PLAYER' }], ['get', `${V1}/platform/overview`, undefined],
-    ] as Array<['get' | 'post' | 'patch' | 'delete', string, Row | undefined]>) {
+    ] as Array<['get' | 'post' | 'patch' | 'put' | 'delete', string, Row | undefined]>) {
       const r = await both(method, url, body);
       expect([url, r.status === 403 || r.status === 404]).toEqual([url, true]);
     }
@@ -292,7 +394,8 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect(answers.map((r) => r.status === 403 || r.status === 404)).toEqual(answers.map(() => true));
     expect(await system(async (tx) => (await tx.playerSeasonStats.findUnique({ where: { id: REC.season } })).goals)).toBe(12);
     expect(((await b('get', `${PQ}/workload/injuries`)).body as Row[]).length).toBe(0);
-    expect(((await b('get', `${PQ}/transfer/contracts-expiring`)).body as Row[]).length).toBe(0);
+    // Its own contract that expires is there; none of this club's is.
+    expect(((await b('get', `${PQ}/transfer/contracts-expiring`)).body as Row[]).map((c) => c.playerId)).toEqual([PLAYER.b1]);
   });
 
   // ── a membership that changes ──────────────────────────────────────────────

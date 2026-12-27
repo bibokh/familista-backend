@@ -197,7 +197,7 @@ export async function getPlayerAnalytics(clubId: string, playerId: string) {
     select: {
       id: true, firstName: true, lastName: true, number: true,
       position: true, overallRating: true, potential: true,
-      condition: true, isInjured: true, clubId: true,
+      condition: true, isInjured: true, clubId: true, teamId: true,
     },
   });
   if (!player || player.clubId !== clubId) return null;

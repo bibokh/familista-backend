@@ -29,6 +29,7 @@ import { tenantGuard } from './tenant-guard.middleware';
 import { meetsMembershipRank } from './tenant.middleware';
 import { ForbiddenError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
+import { roleReaches, teamReached, WHOLE_CLUB } from '../security/role-reach';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -73,18 +74,27 @@ export const TEAM_ID_KEYS = ['teamId', 'academyTeamId', 'ageGroupTeamId'];
 
 type Mode = 'view' | 'private' | 'manage';
 
-async function enforce(actor: teamAccess.TeamActor, teamId: string, mode: Mode): Promise<void> {
-  if (mode === 'manage') { await teamAccess.assertCanManageTeam(actor, teamId); return; }
-  if (mode === 'private') { await teamAccess.assertCanViewTeamPrivate(actor, teamId); return; }
-  await teamAccess.assertCanViewTeam(actor, teamId);
+async function enforce(req: Request, teamId: string, mode: Mode): Promise<void> {
+  const actor = actorOfRequest(req);
+  // The team's shell: every member of the club may see it, in whatever role.
+  if (mode === 'view') { await teamAccess.assertCanViewTeam(actor, teamId); return; }
+  if (mode === 'manage') await teamAccess.assertCanManageTeam(actor, teamId);
+  else await teamAccess.assertCanViewTeamPrivate(actor, teamId);
+  assertRoleHeldFor(req, teamId);
+}
+
+/** The role the route asked for is held for this team, not only for another one (security/role-reach.ts). */
+function assertRoleHeldFor(req: Request, team: string): void {
+  if (!teamReached(req, team)) throw new ForbiddenError('Your role in this club does not allow this');
 }
 
 interface OwnedRow { clubId: string | null; teamId: string | null }
 const OWNER = { clubId: true, teamId: true } as const;
 
 /** The rule for a row: its team's where it has one, its club's where it has none. */
-async function enforceRow(actor: teamAccess.TeamActor, row: OwnedRow, mode: Mode): Promise<void> {
-  if (row.teamId) { await enforce(actor, row.teamId, mode); return; }
+async function enforceRow(req: Request, row: OwnedRow, mode: Mode): Promise<void> {
+  if (row.teamId) { await enforce(req, row.teamId, mode); return; }
+  const actor = actorOfRequest(req);
   if (row.clubId === actor.clubId || await resolvePlatformAuthority(actor)) return;
   throw new ForbiddenError('That belongs to another club');
 }
@@ -103,7 +113,7 @@ export function requireTeamPrivate(opts: { keys?: string[]; required?: boolean }
       const teamIds = idsNamedIn(req, keys);
       if (!teamIds.length && opts.required) throw new ForbiddenError('A team must be named for this request');
       // Every team the request names, not the first: a handler may read any of them.
-      for (const teamId of teamIds) await enforce(actorOfRequest(req), teamId, 'private');
+      for (const teamId of teamIds) await enforce(req, teamId, 'private');
       next();
     } catch (err) { next(err); }
   };
@@ -117,7 +127,7 @@ export function requireTeamManage(opts: { keys?: string[]; required?: boolean } 
       const teamIds = idsNamedIn(req, keys);
       if (!teamIds.length && opts.required) throw new ForbiddenError('A team must be named for this request');
       // Every team the request names, not the first: a handler may read any of them.
-      for (const teamId of teamIds) await enforce(actorOfRequest(req), teamId, 'manage');
+      for (const teamId of teamIds) await enforce(req, teamId, 'manage');
       next();
     } catch (err) { next(err); }
   };
@@ -160,6 +170,7 @@ export function requireClubWideManage() {
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
       await teamAccess.assertClubWideManageAuthority(actorOfRequest(req));
+      assertRoleHeldFor(req, WHOLE_CLUB);
       traceAuthz(req, 'requireClubWideManage', true);
       next();
     } catch (err) {
@@ -209,6 +220,9 @@ export function requireActingClubMembership(minRole: MembershipRole) {
       if (!meetsMembershipRank(memberships.map((m) => m.role), minRole)) {
         throw new ForbiddenError(`Insufficient membership role (need ${minRole} or higher)`);
       }
+      if (!roleReaches(req, (held) => meetsMembershipRank([held], minRole))) {
+        throw new ForbiddenError('Your role in this club does not allow this');
+      }
       traceAuthz(req, 'requireActingClubMembership', true, { need: String(minRole) });
       next();
     } catch (err) {
@@ -242,7 +256,7 @@ export function requirePlayerTeamAccess(param = 'id') {
       // not pre-empt it.
       if (!player) return next();
       const write = req.method !== 'GET' && req.method !== 'HEAD';
-      await enforceRow(actorOfRequest(req), player, write ? 'manage' : 'private');
+      await enforceRow(req, player, write ? 'manage' : 'private');
       traceAuthz(req, 'requirePlayerTeamAccess', true, { mode: write ? 'manage' : 'private' });
       next();
     } catch (err) {
@@ -264,7 +278,7 @@ export function requireTeamRowAccess(param = 'id') {
       const teamId = req.params?.[param];
       if (!teamId) return next();
       const write = req.method !== 'GET' && req.method !== 'HEAD';
-      await enforce(actorOfRequest(req), teamId, write ? 'manage' : 'view');
+      await enforce(req, teamId, write ? 'manage' : 'view');
       next();
     } catch (err) { next(err); }
   };
@@ -305,7 +319,7 @@ export function requireTrainingSessionAccess(param = 'id') {
         else await teamAccess.assertAnyTeamPrivateAccess(actor);
         return next();
       }
-      await enforce(actor, row.teamId, write ? 'manage' : 'private');
+      await enforce(req, row.teamId, write ? 'manage' : 'private');
       next();
     } catch (err) { next(err); }
   };
@@ -324,7 +338,7 @@ export function requireTeamManageForCreate(opts: { keys?: string[] } = {}) {
     try {
       const teamIds = idsNamedIn(req, keys);
       const actor = actorOfRequest(req);
-      for (const teamId of teamIds) await enforce(actor, teamId, 'manage');
+      for (const teamId of teamIds) await enforce(req, teamId, 'manage');
       if (teamIds.length) return next();
       // No team named. Somebody who manages exactly one team is naming it by
       // implication, and the controller resolves it the same way — from their
@@ -361,7 +375,7 @@ export function requireMatchTeamAccess(param = 'id') {
       });
       if (!row) return next();
       const write = req.method !== 'GET' && req.method !== 'HEAD';
-      await enforceRow(actorOfRequest(req), row, write ? 'manage' : 'private');
+      await enforceRow(req, row, write ? 'manage' : 'private');
       next();
     } catch (err) { next(err); }
   };
@@ -417,7 +431,7 @@ export function requireRowTeamPrivate(row: NamedRow, key: string) {
       for (const id of idsNamedIn(req, [key])) {
         const owned = await ROW_OWNER[row](id);
         // No such row: the handler answers that with a 404.
-        if (owned) await enforceRow(actorOfRequest(req), owned, 'private');
+        if (owned) await enforceRow(req, owned, 'private');
       }
       next();
     } catch (err) { next(err); }

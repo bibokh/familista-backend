@@ -41538,8 +41538,9 @@ function _renderAnalyticsPlayers(el) {
              ['Days Absent', inj.totalDaysAbsent, 'var(--amber)'],
              ['Active', inj.activeInjury ? 'Yes' : 'No', inj.activeInjury ? 'var(--red)' : 'var(--green-l)']].map(([l, v, c]) =>
           `<div><div style="font-size:9px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;font-family:var(--mono);">${l}</div><div style="font-size:16px;font-weight:700;color:${c};font-family:var(--mono);">${v}</div></div>`).join('')}
-        </div>`
-      : '<div style="color:var(--tx-3);font-size:12px;margin-bottom:10px;">No injury history</div>';
+        </div>${_isRestricted(pd, 'injuries') ? _restrictedNote(_RESTRICTED_MEDICAL) : ''}`
+      : _isRestricted(pd, 'injuries') && !inj ? _restrictedNote(_RESTRICTED_MEDICAL)
+        : '<div style="color:var(--tx-3);font-size:12px;margin-bottom:10px;">No injury history</div>';
 
     el.innerHTML = `
       <button class="btn btn-ghost btn-sm" style="margin-bottom:14px;" type="button" data-action="analyticsBackToList">${_dirArrow()} Back to Players</button>
@@ -41728,7 +41729,8 @@ function _renderAnalyticsTeam(el) {
               <span style="font-size:12px;color:var(--tx);">${loc}</span>
               <span style="font-size:12px;font-weight:700;color:var(--red);font-family:var(--mono);">${cnt}</span>
             </div>`).join('')
-          : '<div style="color:var(--tx-3);font-size:12px;">No injury data recorded</div>'
+          : _isRestricted(td, 'injuries') ? _restrictedNote(_RESTRICTED_MEDICAL)
+            : '<div style="color:var(--tx-3);font-size:12px;">No injury data recorded</div>'
         }
       </div>
     </div>`;

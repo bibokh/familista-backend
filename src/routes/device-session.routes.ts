@@ -10,11 +10,14 @@ import { Router } from 'express';
 import * as ctrl        from '../controllers/device-session.controller';
 import * as authCtrl    from '../controllers/device-auth.controller';
 import * as gpsCtrl     from '../controllers/gps-status.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { acceptUserOrDevice, authorizeClubOrDevice } from '../middleware/device-auth.middleware';
-import { PERFORMANCE_ROLES }       from '../security/club-roles';
+import { DEVICE_READING_ROLES, PERFORMANCE_ROLES } from '../security/club-roles';
 
 const router = Router();
+
+/** Reading the club's devices and what they recorded: its staff, and the devices themselves. */
+const reading = authorizeClub(DEVICE_READING_ROLES);
 
 // ── 1. Public device handshake (NO auth middleware) ──────────────────────
 router.post('/auth/token', authCtrl.issueToken);
@@ -40,13 +43,13 @@ router.post(
 );
 
 // ── Phase 14: GPS fleet status (user auth, read-only) ────────────────────
-router.get('/gps-status',                authenticate, gpsCtrl.getFleetStatus);
+router.get('/gps-status',                authenticate, reading, gpsCtrl.getFleetStatus);
 
 // ── 2. User-authenticated session lifecycle ──────────────────────────────
-router.get('/sessions',                  authenticate, ctrl.listSessions);
+router.get('/sessions',                  authenticate, reading, ctrl.listSessions);
 router.post('/sessions',                 authenticate, authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF','ANALYST'), ctrl.openSession);
-router.get('/sessions/:id',              authenticate, ctrl.getSession);
+router.get('/sessions/:id',              authenticate, reading, ctrl.getSession);
 router.post('/sessions/:id/close',       authenticate, authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF','ANALYST'), ctrl.closeSession);
-router.get('/sessions/:id/packets',      authenticate, ctrl.listPackets);
+router.get('/sessions/:id/packets',      authenticate, reading, ctrl.listPackets);
 
 export default router;

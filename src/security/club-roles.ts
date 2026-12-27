@@ -47,16 +47,36 @@ export const RECRUITMENT_ROLES: readonly R[] = unique(
 /** The recruitment desk's figures, which finance reads as well. */
 export const VALUATION_ROLES: readonly R[] = unique(RECRUITMENT_ROLES, FINANCE_ROLES);
 
+/** Registering a device, and reporting for one: whoever keeps the club's devices, and the devices themselves. */
+export const DEVICE_KEEPING_ROLES: readonly R[] = unique(CLUB_ADMINISTRATORS, [R.HEAD_COACH, R.DEVICE]);
+
+/** Reading the club's devices, cameras and edge nodes: the staff, and the devices themselves. */
+export const DEVICE_READING_ROLES: readonly R[] = unique(CLUB_STAFF, [R.DEVICE]);
+
+/** One membership of the acting club: the role, and the team it was given for (null: the whole club). */
+export interface HeldRole { role: R; teamId: string | null }
+
 /** Who a caller is, as far as these groups are concerned. */
 export interface ClubRoleHolder {
   clubRoles?: readonly R[] | null;
+  clubAssignments?: readonly HeldRole[] | null;
   isPlatformOwner?: boolean;
   role?: string | null;
 }
 
-/** Whether somebody holds one of these roles in their acting club. Platform authority always does. */
-export function holdsClubRole(who: ClubRoleHolder | null | undefined, roles: readonly R[]): boolean {
+/**
+ * Whether somebody holds one of these roles in their acting club. Platform
+ * authority always does.
+ *
+ * With a team named, whether they hold it THERE: a club gives a role for one
+ * team or for all of them, and the physiotherapist of one team is not the
+ * physiotherapist of the next because they scout for the whole club.
+ */
+export function holdsClubRole(who: ClubRoleHolder | null | undefined, roles: readonly R[], teamId?: string | null): boolean {
   if (!who) return false;
   if (who.isPlatformOwner === true || who.role === 'SUPER_ADMIN') return true;
+  if (teamId && who.clubAssignments) {
+    return who.clubAssignments.some((a) => roles.includes(a.role) && (!a.teamId || a.teamId === teamId));
+  }
   return (who.clubRoles ?? []).some((r) => roles.includes(r));
 }

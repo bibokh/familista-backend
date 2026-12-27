@@ -10,6 +10,7 @@ import * as con from '../transfer-market/transfer-contract.service';
 import * as opm from '../transfer-market/transfer-open-market.service';
 import { sendSuccess, sendCreated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { CLUB_STAFF, holdsClubRole } from '../security/club-roles';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function requireUUID(id: string | undefined, name: string): string {
@@ -244,7 +245,7 @@ export async function cancelAuction(req: Request, res: Response, next: NextFunct
 // to the caller's own club — the request cannot ask for another club's side.
 export async function readMarketFeed(req: Request, res: Response, next: NextFunction) {
   try {
-    return sendSuccess(res, await neg.readMarketFeed(actor(req)));
+    return sendSuccess(res, await neg.readMarketFeed(actor(req), { desk: holdsClubRole(req.user, CLUB_STAFF) }));
   } catch (err) { return next(err); }
 }
 

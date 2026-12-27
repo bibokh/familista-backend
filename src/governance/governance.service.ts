@@ -13,6 +13,31 @@ export interface GovActor {
   userId: string;
   clubId: string;
   role?:  string;
+  /** Whether they keep the club's files on its people: its administrators and its medical staff. */
+  keepsRecords?: boolean;
+}
+
+/**
+ * Consent and requests about somebody's data are that person's to give and to
+ * make. Everybody speaks for themselves and for the player whose guardian the
+ * club has recorded them as. For anybody else — a signed form, a player without
+ * an account — it takes the people who keep the club's files, and then only for
+ * the club's own people.
+ */
+async function assertMaySpeakFor(actor: GovActor, about: { userId?: string; playerId?: string }): Promise<void> {
+  if (actor.role === 'SUPER_ADMIN') return;
+  const { clubId } = actor;
+  const forThemselves = !about.userId || about.userId === actor.userId;
+  const asGuardian = !about.playerId || !!await prisma.playerGuardianLink.findFirst({
+    where: { clubId, playerId: about.playerId, guardianUserId: actor.userId }, select: { id: true },
+  });
+  if (forThemselves && asGuardian) return;
+  if (!actor.keepsRecords) throw new ForbiddenError('Your role in this club does not allow this');
+  const [member, player] = await Promise.all([
+    forThemselves || prisma.membership.findFirst({ where: { userId: about.userId, clubId }, select: { id: true } }),
+    asGuardian || prisma.player.findFirst({ where: { id: about.playerId, clubId }, select: { id: true } }),
+  ]);
+  if (!member || !player) throw new ForbiddenError('That belongs to another club');
 }
 
 // ── Retention policies ──────────────────────────────────────────────────
@@ -52,6 +77,7 @@ export interface OpenRequestDto {
 export async function openRequest(actor: GovActor, dto: OpenRequestDto): Promise<GdprDataRequest> {
   if (!dto.kind) throw new BadRequestError('kind required');
   if (!dto.subjectUserId && !dto.subjectPlayerId) throw new BadRequestError('subjectUserId or subjectPlayerId required');
+  await assertMaySpeakFor(actor, { userId: dto.subjectUserId, playerId: dto.subjectPlayerId });
   const payloadHash = createHash('sha256').update(JSON.stringify({ kind: dto.kind, subjectUserId: dto.subjectUserId ?? null, subjectPlayerId: dto.subjectPlayerId ?? null, scope: dto.scope ?? null })).digest('hex');
   const row = await prisma.gdprDataRequest.create({
     data: {
@@ -110,6 +136,7 @@ export interface GrantConsentDto {
 export async function recordConsent(actor: GovActor, dto: GrantConsentDto): Promise<UserConsentRecord> {
   if (!dto.scope) throw new BadRequestError('scope required');
   if (!dto.userId && !dto.playerId) throw new BadRequestError('userId or playerId required');
+  await assertMaySpeakFor(actor, { userId: dto.userId, playerId: dto.playerId });
   const granted = dto.granted !== false;
   const row = await prisma.userConsentRecord.create({
     data: {

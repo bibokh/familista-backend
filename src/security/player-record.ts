@@ -16,6 +16,8 @@ export type RestrictedPart = 'wage' | 'injuries' | 'contact';
 
 type Row = Record<string, unknown>;
 
+const teamOf = (row: Row): string | null => (typeof row.teamId === 'string' ? row.teamId : null);
+
 /** What the technical staff plan with: that he is out, since when, how badly and until when. */
 function availabilityOf(injury: Row): Row {
   return { ...injury, bodyPart: null, injuryType: null, notes: null };
@@ -26,12 +28,14 @@ export function presentPlayer<T extends object>(reader: ClubRoleHolder | null | 
   const restricted: RestrictedPart[] = [];
   const blank = (field: string, value: unknown = null): void => { if (field in out) out[field] = value; };
 
-  const staff = holdsClubRole(reader, CLUB_STAFF);
-  if (!holdsClubRole(reader, FINANCE_ROLES)) {
+  // What this reader is for HIS team: a coach of one team may be a parent in another.
+  const team = teamOf(out);
+  const staff = holdsClubRole(reader, CLUB_STAFF, team);
+  if (!holdsClubRole(reader, FINANCE_ROLES, team)) {
     blank('weeklyWage');
     restricted.push('wage');
   }
-  if (!holdsClubRole(reader, MEDICAL_ROLES)) {
+  if (!holdsClubRole(reader, MEDICAL_ROLES, team)) {
     if (Array.isArray(out.injuries)) out.injuries = staff ? (out.injuries as Row[]).map(availabilityOf) : [];
     restricted.push('injuries');
   }
@@ -44,9 +48,40 @@ export function presentPlayer<T extends object>(reader: ClubRoleHolder | null | 
   return out as T & { restricted?: RestrictedPart[] };
 }
 
+/** An injury as the analytics read it from the medical file. */
+interface AnalysedInjury { bodyLocation: string | null; mechanism: string | null }
+
+/**
+ * One player's analytics, by the same rule as his record: the staff see how
+ * often, how long and how badly he was out, the medical staff see with what,
+ * and everybody else sees neither, nor his sensor readings.
+ */
+export function presentPlayerAnalytics<
+  I extends AnalysedInjury,
+  T extends { injuryImpact: { activeInjury: I | null; byBodyLocation: Record<string, number>; history: I[] }; gpsTrend: unknown[] },
+>(reader: ClubRoleHolder | null | undefined, teamId: string | null, data: T): Omit<T, 'injuryImpact'> & { injuryImpact: T['injuryImpact'] | null; restricted?: RestrictedPart[] } {
+  if (holdsClubRole(reader, MEDICAL_ROLES, teamId)) return data;
+  if (!holdsClubRole(reader, CLUB_STAFF, teamId)) return { ...data, injuryImpact: null, gpsTrend: [], restricted: ['injuries'] };
+  const plain = (i: I): I => ({ ...i, bodyLocation: null, mechanism: null });
+  const { activeInjury, history } = data.injuryImpact;
+  return {
+    ...data,
+    injuryImpact: { ...data.injuryImpact, activeInjury: activeInjury && plain(activeInjury), byBodyLocation: {}, history: history.map(plain) },
+    restricted: ['injuries'],
+  };
+}
+
+/** The club's analytics: how many are out and for how long, without the medical file behind it. */
+export function presentTeamAnalytics<
+  T extends { injurySummary: { byBodyLocation: Record<string, number>; byMechanism: Record<string, number>; recentInjuries: unknown[] } },
+>(reader: ClubRoleHolder | null | undefined, data: T): T & { restricted?: RestrictedPart[] } {
+  if (holdsClubRole(reader, MEDICAL_ROLES)) return data;
+  return { ...data, injurySummary: { ...data.injurySummary, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] };
+}
+
 /** The same rule for the record of who changed what: a withheld field is withheld from its history too. */
-export function presentPlayerAudit<T extends { before?: unknown; after?: unknown }>(reader: ClubRoleHolder | null | undefined, entry: T): T {
-  if (holdsClubRole(reader, FINANCE_ROLES)) return entry;
+export function presentPlayerAudit<T extends { before?: unknown; after?: unknown }>(reader: ClubRoleHolder | null | undefined, teamId: string | null, entry: T): T {
+  if (holdsClubRole(reader, FINANCE_ROLES, teamId)) return entry;
   const strip = (v: unknown): unknown => {
     if (!v || typeof v !== 'object' || Array.isArray(v) || !('weeklyWage' in v)) return v;
     const { weeklyWage: _withheld, ...rest } = v as Row;

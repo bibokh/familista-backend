@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/scouting.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
 
 const router = Router();
 
 // All scouting routes require authentication
 router.use(authenticate);
+// The staff's own work: a player, a parent or a device reads none of it.
+router.use(authorizeClub(CLUB_STAFF));
 
 // Team scope, on every route of this router that names a team, a player or a
 // match. Scouting reads a club's players; a named team narrows it to that team.

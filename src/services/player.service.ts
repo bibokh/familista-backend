@@ -732,7 +732,7 @@ export async function addGpsData(
   },
 ) {
   await getPlayerById(playerId, clubId);
-  return prisma.playerGpsData.create({ data: { playerId, ...data } });
+  return prisma.playerGpsData.create({ data: { ...data, playerId } });
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -804,7 +804,7 @@ export async function getPlayerAudit(
   clubId: string,
   opts: { page?: number; limit?: number; action?: PlayerAuditAction } = {},
 ) {
-  await getPlayerById(playerId, clubId);
+  const { teamId } = await getPlayerById(playerId, clubId);
   const page  = Math.max(1, opts.page  ?? 1);
   const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
   const where: Prisma.PlayerAuditLogWhereInput = {
@@ -821,7 +821,7 @@ export async function getPlayerAudit(
     }),
     prisma.playerAuditLog.count({ where }),
   ]);
-  return { items: rows, total, page, limit };
+  return { items: rows, teamId, total, page, limit };
 }
 
 // ─────────────────────────────────────────────────────────────────────────

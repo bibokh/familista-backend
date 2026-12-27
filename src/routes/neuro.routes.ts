@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/neuro.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
-import { PERFORMANCE_ROLES } from '../security/club-roles';
+import { DEVICE_READING_ROLES, PERFORMANCE_ROLES } from '../security/club-roles';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
@@ -12,6 +12,8 @@ const router = Router();
 router.post('/streams/:id/event-batch', ctrl.ingestEventBatch);
 
 router.use(authenticate);
+// The club's equipment: its staff, and the devices themselves.
+router.use(authorizeClub(DEVICE_READING_ROLES));
 
 // Event streams
 router.post('/streams',                  authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.openStream);

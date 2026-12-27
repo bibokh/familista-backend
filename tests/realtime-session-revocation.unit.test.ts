@@ -143,6 +143,20 @@ describe.each([
     b.ws.close(); await b.closed;
   });
 
+  it('closes an open socket when the person is moved to another team, and admits it again on what they hold now', async () => {
+    const mover = addUser('u-1', 0);
+    const a = await openWs(`${path}?ticket=${ticket('u-1', 0)}`);
+    await a.hello;
+    mover.memberships = mover.memberships.map((m) => ({ ...m, teamId: '33333333-3333-4333-8333-333333333333' }));
+    forgetIdentity('u-1');
+    expect(await a.closed).toBe(4401);
+    const again = await openWs(`${path}?ticket=${ticket('u-1', 0)}`);
+    await again.hello;
+    await recheckSessions();
+    expect(again.ws.readyState).toBe(WebSocket.OPEN);
+    again.ws.close(); await again.closed;
+  });
+
   it('closes an open socket when the account is deactivated', async () => {
     addUser('u-1', 0);
     const a = await openWs(`${path}?ticket=${ticket('u-1', 0)}`);

@@ -3,11 +3,14 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/provisioning.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { DEVICE_READING_ROLES } from '../security/club-roles';
 import { requirePlatformAuthority } from '../middleware/platform-authority.middleware';
 
 const router = Router();
 router.use(authenticate);
+// The club's equipment: its staff, and the devices themselves.
+router.use(authorizeClub(DEVICE_READING_ROLES));
 
 // Batch management — factory operators / club admins only.
 router.get('/batches',                     authorize('SUPER_ADMIN','CLUB_ADMIN'), ctrl.listBatches);

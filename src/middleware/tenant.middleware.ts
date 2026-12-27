@@ -21,6 +21,7 @@ import { MembershipRole } from '@prisma/client';
 import { prisma } from '../config/database';
 import { UnauthorizedError, ForbiddenError } from '../utils/errors';
 import { traceAuthz } from '../observability/trace.middleware';
+import { roleReaches } from '../security/role-reach';
 import { hasPlatformAuthority } from '../platform/access-levels';
 
 // Hierarchy used when caller passes a *minimum* required role.
@@ -100,6 +101,9 @@ export function requireMembership(minRole?: MembershipRole) {
         const max     = Math.max(...memberships.map((m) => ROLE_RANK[m.role] ?? 0));
         if (max < minRank) {
           throw new ForbiddenError(`Insufficient membership role (need ${minRole} or higher)`);
+        }
+        if (!roleReaches(req, (held) => (ROLE_RANK[held] ?? 0) >= minRank)) {
+          throw new ForbiddenError('Your role in this club does not allow this');
         }
       }
 

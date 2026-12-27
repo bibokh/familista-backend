@@ -348,7 +348,7 @@ for (const m of indexSrc.matchAll(/router\.use\(\s*'([^']+)'\s*,([^;]+?)\);/g)) 
   const ownerGates = [...code.matchAll(/router\.use\(\s*(?:requirePlatformAuthority\b|async\s*\([^)]*\)\s*(?::\s*\w+\s*)?=>\s*\{)/g)]
     .filter((g) => g[0].includes('requirePlatformAuthority') || OWNER_RE.test(code.slice(g.index, code.indexOf('\n});', g.index))))
     .map((g) => g.index);
-  const roleGates = [...code.matchAll(/router\.use\(\s*authorize\(([^)]*)\)/g)].map((g) => ({ at: g.index, roles: g[1] }));
+  const roleGates = [...code.matchAll(/router\.use\(\s*authorize(?:Club)?\(([^)]*)\)/g)].map((g) => ({ at: g.index, roles: g[1] }));
   const creatorGate = code.search(/router\.use\(\s*authenticateCreator\b/);
   // Route files name guard bundles once (`const tradeGuard = [requireMembership(…), …]`)
   // and use the name on each route: read the name as what it stands for.

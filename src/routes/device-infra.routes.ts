@@ -4,7 +4,8 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/device-infra.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { DEVICE_READING_ROLES } from '../security/club-roles';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 import { requirePlatformAuthority } from '../middleware/platform-authority.middleware';
 
@@ -15,6 +16,8 @@ const router = Router();
 router.post('/devices/by-serial/:serial/activate', ctrl.activate);
 
 router.use(authenticate);
+// The club's equipment: its staff, and the devices themselves.
+router.use(authorizeClub(DEVICE_READING_ROLES));
 
 // Device registry
 router.get('/devices',                ctrl.list);

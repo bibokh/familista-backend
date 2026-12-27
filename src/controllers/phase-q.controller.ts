@@ -38,6 +38,7 @@ import { observedAsync } from '../algorithms/telemetry';
 import { actorOfRequest } from '../middleware/team-scope.middleware';
 import { privateTeamScope } from '../identity/team-access.service';
 import { FINANCE_ROLES, MEDICAL_ROLES, VIDEO_PUBLISHING_ROLES, holdsClubRole } from '../security/club-roles';
+import { teamsOfRoles } from '../security/role-reach';
 import { observeMatchRatings } from '../player-stats/rating-observation';
 
 // ─── Actor helpers ────────────────────────────────────────────────────────────
@@ -53,14 +54,17 @@ function actor(req: Request): { userId: string; clubId: string; role?: string } 
 /** The teams a list is narrowed to for this caller; undefined for the whole club. */
 async function teamsOf(req: Request): Promise<string[] | undefined> {
   const scope = await privateTeamScope(actorOfRequest(req));
-  return scope.unrestricted ? undefined : scope.teamIds;
+  // And, of those, the ones they hold the route's role for (security/role-reach.ts).
+  const byRole = teamsOfRoles(req);
+  if (scope.unrestricted) return byRole ?? undefined;
+  return byRole ? scope.teamIds.filter((id) => byRole.includes(id)) : scope.teamIds;
 }
 
 /** A clip's public link is for the people who may make one. */
-function presentClip<T extends { shareToken?: string | null }>(req: Request, clip: T): T {
-  return holdsClubRole(req.user, VIDEO_PUBLISHING_ROLES) ? clip : { ...clip, shareToken: null };
+function presentClip<T extends { shareToken?: string | null; teamId?: string | null }>(req: Request, clip: T): T {
+  return holdsClubRole(req.user, VIDEO_PUBLISHING_ROLES, clip.teamId) ? clip : { ...clip, shareToken: null };
 }
-function presentClips<T extends { shareToken?: string | null }>(req: Request, page: { items: T[]; total: number }): { items: T[]; total: number } {
+function presentClips<T extends { shareToken?: string | null; teamId?: string | null }>(req: Request, page: { items: T[]; total: number }): { items: T[]; total: number } {
   return { ...page, items: page.items.map((c) => presentClip(req, c)) };
 }
 
@@ -642,7 +646,7 @@ export async function squadValuationSummary(req: Request, res: Response, next: N
 // Contract status
 export async function upsertContractStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await MarketSvc.upsertContractStatus(actor(req), req.body);
+    const result = await MarketSvc.upsertContractStatus(actor(req), { ...req.body, playerId: req.params.playerId });
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -861,8 +865,9 @@ export async function getPlayerTransferIntelligence(req: Request, res: Response,
 
     // The card gathers what several desks keep. A part this reader's role does
     // not cover is not read at all, and is named so the screen can say so.
-    const readsContract = holdsClubRole(req.user, FINANCE_ROLES);
-    const readsMedical  = holdsClubRole(req.user, MEDICAL_ROLES);
+    const his = await prisma.player.findUnique({ where: { id: playerId }, select: { teamId: true } });
+    const readsContract = holdsClubRole(req.user, FINANCE_ROLES, his?.teamId);
+    const readsMedical  = holdsClubRole(req.user, MEDICAL_ROLES, his?.teamId);
     const restricted = [...(readsContract ? [] : ['contract']), ...(readsMedical ? [] : ['medical'])];
 
     const [reports, marketHistory, contract, medical, clips] = await Promise.allSettled([
@@ -1000,7 +1005,8 @@ export async function getUnifiedPlayerIntelligence(req: Request, res: Response, 
   try {
     const { playerId } = req.params;
     if (!playerId) { res.status(400).json({ error: 'playerId required' }); return; }
-    const result = await UnifiedSvc.getUnifiedPlayerIntelligence(actor(req), playerId, { medicalDetail: holdsClubRole(req.user, MEDICAL_ROLES) });
+    const his = await prisma.player.findUnique({ where: { id: playerId }, select: { teamId: true } });
+    const result = await UnifiedSvc.getUnifiedPlayerIntelligence(actor(req), playerId, { medicalDetail: holdsClubRole(req.user, MEDICAL_ROLES, his?.teamId) });
     res.json(result);
   } catch (err) { next(err); }
 }
