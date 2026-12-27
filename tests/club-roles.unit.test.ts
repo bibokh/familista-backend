@@ -6,6 +6,8 @@
  *   · what a player's record leaves out for whom (security/player-record.ts).
  * tests/club-role-authorization.integration.test.ts proves the same on PostgreSQL through the application.
  */
+import { readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { MembershipRole as R, UserRole } from '@prisma/client';
 
 jest.mock('../src/config/database', () => ({ prisma: {} }));
@@ -13,10 +15,10 @@ jest.mock('../src/config/database', () => ({ prisma: {} }));
 import { accountRoleFor, administersAClub, standingOf, teamsReached, type HeldMembership } from '../src/identity/club-standing';
 import {
   CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES, holdsClubRole, MEDICAL_ROLES, PERFORMANCE_ROLES,
-  RECRUITMENT_ROLES, TECHNICAL_ROLES, VALUATION_ROLES, VIDEO_PUBLISHING_ROLES,
+  RECRUITMENT_ROLES, TECHNICAL_ROLES, teamsHeldFor, VALUATION_ROLES, VIDEO_PUBLISHING_ROLES,
 } from '../src/security/club-roles';
 import { PLAYER_ON_A_TEAM_SHEET, presentPlayer, presentPlayerAnalytics, presentPlayerAudit, presentTeamAnalytics } from '../src/security/player-record';
-import { roleReaches, teamReached, teamsOfRoles, WHOLE_CLUB } from '../src/security/role-reach';
+import { actingRoleOf, holdsForTeamsNamed, roleReaches, teamReached, teamsOfRoles, WHOLE_CLUB } from '../src/security/role-reach';
 import { actingIdentityOf, authorize } from '../src/middleware/auth.middleware';
 
 const m = (clubId: string, role: R, teamId: string | null = null): HeldMembership => ({ clubId, teamId, role });
@@ -146,6 +148,47 @@ describe('a role and the team it was given for', () => {
     expect(teamsOfRoles(r)).toEqual(['t1']);
   });
 
+  it('a role asked for after several teams were named is held for each of them', () => {
+    const two = asked(coachAndParent);
+    expect([teamReached(two, 't1'), teamReached(two, 't2'), roleReaches(two, coach), holdsForTeamsNamed(two, [R.HEAD_COACH])]).toEqual([true, true, false, false]);
+    const one = asked(coachAndParent, { clubRoles: [R.HEAD_COACH, R.PARENT] });
+    expect([teamReached(one, 't1'), holdsForTeamsNamed(one, [R.HEAD_COACH]), holdsForTeamsNamed(one, [R.PARENT])]).toEqual([true, true, false]);
+  });
+
+  it('from there on the request acts in the role held for the team it names', () => {
+    const role = (r: unknown) => (r as { user: { role: string } }).user.role;
+    const medicAndScout = asked([{ role: R.HEAD_COACH, teamId: 't1' }, { role: R.PARENT, teamId: 't2' }, { role: R.SCOUT, teamId: null }]);
+    teamReached(medicAndScout, 't2');
+    expect([role(medicAndScout), actingRoleOf(medicAndScout)]).toEqual(['SCOUT', 'HEAD_COACH']);
+    const child = asked(coachAndParent);
+    expect([role(child), actingRoleOf(child)]).toEqual(['HEAD_COACH', 'HEAD_COACH']);
+    teamReached(child, 't2');
+    expect([role(child), actingRoleOf(child)]).toEqual(['PARENT', 'HEAD_COACH']);
+    // A manager stays one: narrowed by title, never widened by the team.
+    const manager = asked([{ role: R.CLUB_ADMIN, teamId: null }], { role: 'MANAGER' });
+    teamReached(manager, 't1');
+    expect(role(manager)).toBe('MANAGER');
+  });
+
+  it('the teams a kind of work covers: the club, the named ones, or none', () => {
+    const who = (clubAssignments: Array<{ role: R; teamId: string | null }>) => teamsHeldFor({ clubRoles: clubAssignments.map((a) => a.role), clubAssignments }, PERFORMANCE_ROLES);
+    expect(who([{ role: R.PHYSIO, teamId: null }])).toBeNull();
+    expect(who([{ role: R.PHYSIO, teamId: 't1' }, { role: R.SCOUT, teamId: null }])).toEqual(['t1']);
+    expect(who([{ role: R.SCOUT, teamId: null }])).toEqual([]);
+    expect(teamsHeldFor({ clubRoles: [], isPlatformOwner: true }, PERFORMANCE_ROLES)).toBeNull();
+    expect(teamsHeldFor(null, PERFORMANCE_ROLES)).toEqual([]);
+  });
+
+  it('a team is asked for through the request, where the role is asked with it', () => {
+    // These read by team and carry no role of their own beyond the route’s; anything new goes through team-scope.middleware.
+    const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
+    const asks = files('src').filter((f) => f.endsWith('.ts') && /assertCan(ViewTeamPrivate|ManageTeam)\(/.test(readFileSync(f, 'utf8')));
+    expect(asks.map((f) => f.replace(/^src\//, '')).sort()).toEqual([
+      'competition/match-center.service.ts', 'controllers/match.controller.ts', 'controllers/player.controller.ts', 'controllers/training.controller.ts',
+      'identity/team-access.service.ts', 'middleware/team-scope.middleware.ts', 'realtime/live-access.ts', 'routes/familista-vision.routes.ts', 'video/video-asset.service.ts',
+    ]);
+  });
+
   it('platform authority is not asked for a membership', () => {
     const owner = asked([], { isPlatformOwner: true });
     expect([roleReaches(owner, coach), teamReached(owner, 't1'), teamsOfRoles(owner)]).toEqual([true, true, null]);
@@ -200,8 +243,12 @@ describe('a player’s record, as the reader may have it', () => {
     expect(asRole(R.PLAYER)).toEqual({ form: 7, gpsTrend: [], injuryImpact: null, restricted: ['injuries'] });
 
     const team = { injurySummary: { totalInjuries: 3, byBodyLocation: { Knee: 3 }, byMechanism: { Contact: 3 }, recentInjuries: [injury] } };
-    expect(presentTeamAnalytics({ clubRoles: [R.CLUB_ADMIN] }, team)).toEqual(team);
-    expect(presentTeamAnalytics({ clubRoles: [R.ANALYST] }, team)).toEqual({ injurySummary: { totalInjuries: 3, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] });
+    expect(presentTeamAnalytics({ clubRoles: [R.CLUB_ADMIN] }, null, team)).toEqual(team);
+    const without = { injurySummary: { totalInjuries: 3, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] };
+    expect(presentTeamAnalytics({ clubRoles: [R.ANALYST] }, null, team)).toEqual(without);
+    // Medical staff of one team: the file of that team, not of a list that covers others or the club.
+    const medic = { clubRoles: [R.ANALYST, R.MEDICAL_STAFF], clubAssignments: [{ role: R.ANALYST, teamId: null }, { role: R.MEDICAL_STAFF, teamId: 't1' }] };
+    expect([['t1'], ['t1', 't2'], null].map((teams) => presentTeamAnalytics(medic, teams, team))).toEqual([team, without, without]);
   });
 
   it('a team sheet names the player and none of the withheld fields', () => {

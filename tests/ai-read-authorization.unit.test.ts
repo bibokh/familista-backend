@@ -525,10 +525,11 @@ describe('the live match channel', () => {
   });
 
   it('is applied by both match streams, and the alert event names its agent', () => {
-    // Both streams present each event through presentLiveEvent, which applies
+    // Both streams present each event for what the subscriber is for the team
+    // (liveViewOf), through presentLiveEvent, which applies
     // this policy first and the biometric field registry after it (S1).
-    expect(read('src/realtime/match-sse.ts')).toContain('const visible = presentLiveEvent(role, event);');
-    expect(read('src/realtime/match-ws.ts')).toContain('const visible = presentLiveEvent(session.role, event);');
+    expect(read('src/realtime/match-sse.ts')).toContain('const visible = presentLiveEvent(view, event);');
+    expect(read('src/realtime/match-ws.ts')).toContain('const visible = presentLiveEvent(view, event);');
     expect(read('src/security/biometric-telemetry.ts')).toContain('const visible = presentMatchEvent(role, event);');
     expect(read('src/services/ai-ops.service.ts')).toContain('payload: { id: row.id, kind: row.kind, agent: row.agent, severity: row.severity');
   });

@@ -11,13 +11,13 @@ import * as teamAccess from '../identity/team-access.service';
 import * as aiService from '../services/ai.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError, ForbiddenError } from '../utils/errors';
-import { presentPlayer, presentPlayerAudit } from '../security/player-record';
-import { FINANCE_ROLES, holdsClubRole } from '../security/club-roles';
-import { roleReaches } from '../security/role-reach';
+import { presentPlayer, presentPlayerAudit, presentSeasonStats, withoutStaffNotes } from '../security/player-record';
+import { FINANCE_ROLES } from '../security/club-roles';
+import { holdsForTeamsNamed } from '../security/role-reach';
 
 /** Somebody who may not read a wage does not set one. */
 function assertMayWriteWage(req: Request, dto: { weeklyWage?: number }): void {
-  if (dto.weeklyWage !== undefined && !(holdsClubRole(req.user, FINANCE_ROLES) && roleReaches(req, (held) => FINANCE_ROLES.includes(held)))) {
+  if (dto.weeklyWage !== undefined && !holdsForTeamsNamed(req, FINANCE_ROLES)) {
     throw new ForbiddenError('Your role in this club does not allow this');
   }
 }
@@ -283,15 +283,15 @@ export async function addGpsData(req: Request, res: Response, next: NextFunction
 
 export async function getPlayerStats(req: Request, res: Response, next: NextFunction) {
   try {
-    const stats = await playerService.getPlayerSeasonStats(req.params.id, req.user!.clubId);
-    return sendSuccess(res, stats);
+    const { teamId, stats } = await playerService.getPlayerSeasonStats(req.params.id, req.user!.clubId);
+    return sendSuccess(res, presentSeasonStats(req.user, teamId, stats));
   } catch (err) { return next(err); }
 }
 
 export async function getPlayerAttendance(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await playerService.getPlayerAttendance(req.params.id, req.user!.clubId);
-    return sendSuccess(res, data);
+    const { teamId, attendance } = await playerService.getPlayerAttendance(req.params.id, req.user!.clubId);
+    return sendSuccess(res, { ...attendance, recent: withoutStaffNotes(req.user, teamId, attendance.recent) });
   } catch (err) { return next(err); }
 }
 

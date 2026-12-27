@@ -201,7 +201,7 @@ describe('2-4 · his own team\'s players are his; nobody else\'s are', () => {
 
   it('and the guards that decide all of this are untouched', () => {
     const routes = fs.readFileSync(path.join(ROOT, 'src/routes/player.routes.ts'), 'utf8');
-    expect(routes).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);");
+    expect(routes).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);");
     expect(routes).toContain("router.param('id', (req, res, next) => requirePlayerTeamAccess('id')(req, res, next));");
     const ctrl = fs.readFileSync(path.join(ROOT, 'src/controllers/player.controller.ts'), 'utf8');
     expect(ctrl).toContain('teamScope:     scope.unrestricted ? undefined : scope.teamIds,');

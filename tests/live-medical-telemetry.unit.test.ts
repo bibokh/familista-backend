@@ -27,6 +27,7 @@ import http from 'http';
 import express from 'express';
 import WebSocket from 'ws';
 import type { AddressInfo } from 'net';
+import type { MembershipRole, UserRole } from '@prisma/client';
 
 const CLUB_A = '11111111-1111-4111-8111-111111111111';
 const CLUB_B = '11111111-1111-4111-8111-bbbbbbbbbbbb';
@@ -142,6 +143,7 @@ import { emitSensorPacket, emitSensorBatch } from '../src/fusion/realtime-ingest
 import { signToken } from '../src/security/jwt-tokens';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
 import { mayReadBiometrics, presentLiveEvent, presentTacticalState } from '../src/security/biometric-telemetry';
+import { liveViewOf } from '../src/realtime/live-access';
 import { getTacticalState, getMatchBrain, getReplay } from '../src/controllers/realtime.controller';
 import { getFusionFrame } from '../src/controllers/fusion.controller';
 import { listPackets } from '../src/controllers/device-session.controller';
@@ -380,9 +382,30 @@ describe('S1 — the two existing policies, each on its own records', () => {
 
   it('a big-data AI alert relay follows the AI policy for every role', () => {
     const ev = { kind: 'BIG_DATA_PUBLISH', payload: { type: 'AI_ALERT', payload: { agent: 'MEDICAL', kind: 'X' } } };
-    expect(presentLiveEvent('CLUB_ADMIN', ev)).toBeNull();
-    expect(presentLiveEvent('HEAD_COACH', ev)).toBeNull();
-    expect(presentLiveEvent('MEDICAL_STAFF', ev)).not.toBeNull();
+    const as = (role: UserRole) => presentLiveEvent({ role, readsLoad: true }, ev);
+    expect(as('CLUB_ADMIN')).toBeNull();
+    expect(as('HEAD_COACH')).toBeNull();
+    expect(as('MEDICAL_STAFF')).not.toBeNull();
+  });
+
+  it('the match picture goes out without the players’ load to a subscriber who does not work with it', () => {
+    const calm = { spacingAnomalies: [], width: 40, depth: 40, compactness: 60 };
+    const bundle = {
+      fatigueIndicators: [{ playerId: 'p-9', name: 'Test Nine', fatigueIndex: 81 }],
+      coachRecommendations: [{ priority: 'HIGH', area: 'Fitness', suggestion: 'Rest Test Nine' }, { priority: 'LOW', area: 'Shape', suggestion: 'Narrow' }],
+      spatialAnalysis: { homeShape: calm, awayShape: calm, overloadZones: [] }, momentum: { index: 0 }, predictions: { fatigueRisk: { peakRisk: 'HIGH', riskPlayers: [{ name: 'Test Nine' }] } },
+    };
+    const ev = { kind: 'INTEL_UPDATE', payload: bundle };
+    expect(presentLiveEvent({ role: 'HEAD_COACH', readsLoad: true }, ev)!.payload).toEqual(bundle);
+    const seen = presentLiveEvent({ role: 'PLAYER', readsLoad: false }, ev)!.payload as unknown as typeof bundle & { restricted: string[] };
+    expect(JSON.stringify(seen)).not.toContain('Test Nine');
+    expect([seen.restricted, seen.predictions.fatigueRisk, seen.coachRecommendations.map((r) => r.area)]).toEqual([['load'], null, ['Shape']]);
+  });
+
+  it('a subscriber sees a team’s channel in the role held for that team', () => {
+    const reader = { role: 'MEDICAL_STAFF' as UserRole, clubRoles: ['MEDICAL_STAFF', 'PARENT'] as MembershipRole[], clubAssignments: [{ role: 'MEDICAL_STAFF' as MembershipRole, teamId: TEAM_1 }, { role: 'PARENT' as MembershipRole, teamId: TEAM_2 }] };
+    expect([liveViewOf(reader, TEAM_1), liveViewOf(reader, TEAM_2)]).toEqual([{ role: 'MEDICAL_STAFF', readsLoad: true }, { role: 'PARENT', readsLoad: false }]);
+    expect(liveViewOf({ role: 'SUPER_ADMIN', isPlatformOwner: true, clubRoles: [] }, TEAM_2)).toEqual({ role: 'SUPER_ADMIN', readsLoad: true });
   });
 });
 

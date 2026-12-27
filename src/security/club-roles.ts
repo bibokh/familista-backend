@@ -36,7 +36,7 @@ export const TECHNICAL_ROLES: readonly R[] = unique([...TEAM_MANAGING_ROLES], [R
 /** Making a recording available outside the club. */
 export const VIDEO_PUBLISHING_ROLES: readonly R[] = unique(CLUB_ADMINISTRATORS, [R.HEAD_COACH, R.ANALYST]);
 
-/** Training load and sensor data: the technical staff and the medical staff. */
+/** Training load, sensor data and the risk read from them: the technical staff and the medical staff. */
 export const PERFORMANCE_ROLES: readonly R[] = unique(TECHNICAL_ROLES, MEDICAL_ROLES);
 
 /** Scouting reports, transfer targets and the recruitment pipeline. */
@@ -79,4 +79,12 @@ export function holdsClubRole(who: ClubRoleHolder | null | undefined, roles: rea
     return who.clubAssignments.some((a) => roles.includes(a.role) && (!a.teamId || a.teamId === teamId));
   }
   return (who.clubRoles ?? []).some((r) => roles.includes(r));
+}
+
+/** The teams somebody holds one of these roles for: null for the whole club, empty for none. */
+export function teamsHeldFor(who: ClubRoleHolder | null | undefined, roles: readonly R[]): string[] | null {
+  if (!holdsClubRole(who, roles)) return [];
+  if (who?.isPlatformOwner === true || who?.role === 'SUPER_ADMIN' || !who?.clubAssignments) return null;
+  const teams = who.clubAssignments.filter((a) => roles.includes(a.role)).map((a) => a.teamId);
+  return teams.includes(null) ? null : [...new Set(teams as string[])];
 }

@@ -17,8 +17,9 @@
 // `identity/team-access.service.ts`.
 
 import type { Request } from 'express';
-import type { MembershipRole } from '@prisma/client';
-import type { HeldRole } from './club-roles';
+import type { MembershipRole, UserRole } from '@prisma/client';
+import { roleForTeams } from '../identity/club-standing';
+import { holdsClubRole, type HeldRole } from './club-roles';
 
 /** Which membership roles a gate accepts. */
 export type RoleTest = (role: MembershipRole) => boolean;
@@ -26,7 +27,7 @@ export type RoleTest = (role: MembershipRole) => boolean;
 /** Named instead of a team by a guard that asks for the club as a whole: only a club-wide membership covers it. */
 export const WHOLE_CLUB = '*';
 
-interface Asked { gates: RoleTest[]; teams: Set<string> }
+interface Asked { gates: RoleTest[]; teams: Set<string>; acting?: UserRole }
 const askedOf = new WeakMap<Request, Asked>();
 
 function asked(req: Request): Asked {
@@ -56,12 +57,33 @@ export function roleReaches(req: Request, accepts: RoleTest): boolean {
   return !held || [...a.teams].every((team) => covers(held, accepts, team));
 }
 
-/** Called by a team guard that has passed: whether every role asked for so far is held for this team. */
+/** For a handler: whether the caller holds one of these roles for every team the request has named. */
+export function holdsForTeamsNamed(req: Request, roles: readonly MembershipRole[]): boolean {
+  return holdsClubRole(req.user, roles) && roleReaches(req, (held) => roles.includes(held));
+}
+
+/**
+ * Called by a team guard that has passed: whether every role asked for so far is held for this team.
+ *
+ * From here on the request acts in the role held for the teams it names, so what a handler shows by role
+ * (sensor readings, AI records) is what this person may see of THIS team.
+ */
 export function teamReached(req: Request, team: string): boolean {
   const a = asked(req);
   a.teams.add(team);
   const held = assignmentsOf(req);
-  return !held || a.gates.every((accepts) => covers(held, accepts, team));
+  if (!held) return true;
+  if (!a.gates.every((accepts) => covers(held, accepts, team))) return false;
+  if (team !== WHOLE_CLUB && req.user) {
+    a.acting ??= req.user.role;
+    req.user.role = roleForTeams(a.acting, held, [...a.teams].filter((t) => t !== WHOLE_CLUB));
+  }
+  return true;
+}
+
+/** The role this person acts in across the club, whatever team the request has named since. */
+export function actingRoleOf(req: Request): UserRole | undefined {
+  return askedOf.get(req)?.acting ?? req.user?.role;
 }
 
 /**

@@ -10,6 +10,7 @@
 // "restricted" instead of showing a gap that reads as "never recorded".
 
 import type { Prisma } from '@prisma/client';
+import { WHOLE_CLUB } from './role-reach';
 import { CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole, type ClubRoleHolder } from './club-roles';
 
 /** `terms`: when his contract ends, what he is worth, what is paid. `contact`: how to reach him and his family, and the staff's notes. */
@@ -72,12 +73,27 @@ export function presentPlayerAnalytics<
   };
 }
 
-/** The club's analytics: how many are out and for how long, without the medical file behind it. */
+/** The analytics of these teams (null: the club): how many are out and for how long, without the medical file behind it. */
 export function presentTeamAnalytics<
   T extends { injurySummary: { byBodyLocation: Record<string, number>; byMechanism: Record<string, number>; recentInjuries: unknown[] } },
->(reader: ClubRoleHolder | null | undefined, data: T): T & { restricted?: RestrictedPart[] } {
-  if (holdsClubRole(reader, MEDICAL_ROLES)) return data;
+>(reader: ClubRoleHolder | null | undefined, teams: string[] | null, data: T): T & { restricted?: RestrictedPart[] } {
+  if ((teams ?? [WHOLE_CLUB]).every((team) => holdsClubRole(reader, MEDICAL_ROLES, team))) return data;
   return { ...data, injurySummary: { ...data.injurySummary, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] };
+}
+
+/** A season in figures: what he did in the matches is the team's to see, what his sensors read the staff's. */
+export function presentSeasonStats<T extends { gpsAverages: unknown }>(reader: ClubRoleHolder | null | undefined, teamId: string | null, stats: T): T | (Omit<T, 'gpsAverages'> & { gpsAverages: null }) {
+  return holdsClubRole(reader, CLUB_STAFF, teamId) ? stats : { ...stats, gpsAverages: null };
+}
+
+/** What the staff wrote down about a player in a session is for the staff: who came, and how it went, stays. */
+export function withoutStaffNotes<N extends { notes?: string | null }>(reader: ClubRoleHolder | null | undefined, teamId: string | null | undefined, rows: N[]): N[] {
+  return holdsClubRole(reader, CLUB_STAFF, teamId) ? rows : rows.map((r) => ({ ...r, notes: null }));
+}
+
+/** A training session, by that rule. */
+export function presentTrainingSession<T extends { teamId: string | null; playerStats: Array<{ notes?: string | null }> }>(reader: ClubRoleHolder | null | undefined, session: T): T {
+  return { ...session, playerStats: withoutStaffNotes(reader, session.teamId, session.playerStats) };
 }
 
 /** The same rule for the record of who changed what: a withheld field is withheld from its history too. */

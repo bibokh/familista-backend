@@ -214,6 +214,9 @@ export interface RealtimeSession {
   clubId: string;
   /** What they hold in that club (`assignmentsKey`): the connection was admitted on it. */
   holds: string;
+  /** The same memberships, for asking what they are for one team. */
+  clubAssignments: HeldRole[];
+  isPlatformOwner: boolean;
   /** The token's `tv` claim, or null for a token minted before the claim existed. */
   tokenVersion: number | null;
 }
@@ -256,6 +259,8 @@ export async function realtimeSessionFor(sub: string, claimed: number | undefine
     role: acting.role,
     clubId: acting.clubId,
     holds: assignmentsKey(acting.clubAssignments),
+    clubAssignments: acting.clubAssignments,
+    isPlatformOwner: acting.isPlatformOwner,
     tokenVersion: typeof claimed === 'number' ? claimed : null,
   };
 }

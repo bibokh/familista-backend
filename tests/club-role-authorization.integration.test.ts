@@ -40,7 +40,7 @@ const id = () => randomUUID();
 const A = id(), B = id();
 const TEAM = { a1: id(), a2: id(), b1: id() };
 const PLAYER = { a1: id(), a2: id(), aNoTeam: id(), b1: id() };
-const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id() };
+const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), news: id(), notice: id(), need: id() };
 
 const R = MembershipRole;
 const ADMINS = [R.CLUB_OWNER, R.CLUB_ADMIN];
@@ -56,6 +56,11 @@ const U: Record<string, string> = Object.fromEntries(PEOPLE.map((p) => [p.role, 
 const OWNER = id(), OUTSIDER = id(), B_ADMIN = id(), BOTH = id(), LEAVER = id(), COACH_AND_PARENT = id();
 /** Two appointments in one club: medical staff of team 1 who scouts for all of it; head coach of team 1 with a child in team 2. */
 const MEDIC_AND_SCOUT = id(), COACH_WITH_CHILD = id();
+/** Administrator for team 1 who is head coach of the whole club: the administrator’s work reaches team 1. */
+const ADMIN_OF_ONE = id();
+/** A parent and a player who belong to team 1, as most do: they read what the team reads. */
+const TEAM_PARENT = id(), TEAM_PLAYER = id();
+const GPS = { topSpeed: 30, avgSpeed: 7, distance: 9000, sprintCount: 12, heartRateAvg: 150, heartRateMax: 190, playerLoad: 400 };
 const PASSWORD = `Test-${randomBytes(8).toString('hex')}!`;
 
 suite('Club role authorization on real PostgreSQL', () => {
@@ -118,6 +123,8 @@ suite('Club role authorization on real PostgreSQL', () => {
       await person(COACH_AND_PARENT, A, 'HEAD_COACH'); await member(COACH_AND_PARENT, A, R.HEAD_COACH, TEAM.a1); await member(COACH_AND_PARENT, A, R.PARENT);
       await person(MEDIC_AND_SCOUT, A, 'SCOUT'); await member(MEDIC_AND_SCOUT, A, R.MEDICAL_STAFF, TEAM.a1); await member(MEDIC_AND_SCOUT, A, R.SCOUT);
       await person(COACH_WITH_CHILD, A, 'HEAD_COACH'); await member(COACH_WITH_CHILD, A, R.HEAD_COACH, TEAM.a1); await member(COACH_WITH_CHILD, A, R.PARENT, TEAM.a2);
+      await person(ADMIN_OF_ONE, A, 'CLUB_ADMIN'); await member(ADMIN_OF_ONE, A, R.CLUB_ADMIN, TEAM.a1); await member(ADMIN_OF_ONE, A, R.HEAD_COACH);
+      await person(TEAM_PARENT, A, 'PARENT'); await member(TEAM_PARENT, A, R.PARENT, TEAM.a1); await person(TEAM_PLAYER, A, 'PLAYER'); await member(TEAM_PLAYER, A, R.PLAYER, TEAM.a1);
       await person(LEAVER, A, 'HEAD_COACH'); await member(LEAVER, A, R.HEAD_COACH);
 
       const player = (pid: string, clubId: string, teamId: string | null, n: number) => tx.player.create({ data: {
@@ -141,6 +148,19 @@ suite('Club role authorization on real PostgreSQL', () => {
       await tx.videoAsset.create({ data: { id: REC.asset2, clubId: A, teamId: TEAM.a2, title: 'Two' } });
       await tx.videoClip.create({ data: { id: REC.clip, clubId: A, assetId: REC.asset, title: 'One', startSec: 0, endSec: 5 } });
       await tx.videoClip.create({ data: { id: REC.clip2, clubId: A, assetId: REC.asset2, title: 'Two', startSec: 0, endSec: 5 } });
+      // What the staff works with: a week at risk for a player of each team, a register, sensors, a message about an offer.
+      const week = new Date(Date.now() - 86_400_000);
+      for (const playerId of [PLAYER.a1, PLAYER.a2]) {
+        await tx.workloadRecord.create({ data: { clubId: A, playerId, weekStart: week, acuteLoad: 900, chronicLoad: 480, trainingStressBalance: -30, acwr: 1.87, isHighRisk: true, injuryRiskScore: 0.93 } });
+        await tx.playerGpsData.create({ data: { playerId, ...GPS, riskScore: 88 } });
+        await tx.trainingAttendanceRecord.create({ data: { clubId: A, trainingSessionId: REC.training, playerId, mark: 'INJURED', notes: 'staff note' } });
+        await tx.matchAttendanceRecord.create({ data: { clubId: A, matchId: playerId === PLAYER.a1 ? REC.match : REC.match2, playerId, mark: 'INJURED', notes: 'staff note' } });
+      }
+      await tx.trainingSession.create({ data: { id: REC.training, clubId: A, teamId: TEAM.a1, title: 'T', status: 'completed', scheduledAt: week, duration: 60 } });
+      await tx.playerTrainingStat.create({ data: { sessionId: REC.training, playerId: PLAYER.a1, notes: 'staff note' } });
+      await tx.deviceSession.create({ data: { id: REC.session, clubId: A, teamId: TEAM.a1, deviceModel: 'TEST', deviceSerial: `S1-${tag}`, startedAt: week } });
+      await tx.deviceSession.create({ data: { id: REC.session2, clubId: A, teamId: TEAM.a2, deviceModel: 'TEST', deviceSerial: `S2-${tag}`, startedAt: week } });
+      await tx.clubRecruitmentNeed.create({ data: { id: REC.need, clubId: A, positions: 'ST', note: 'desk note', createdById: U.CLUB_ADMIN } });
       await tx.playerSeasonStats.create({ data: { id: REC.season, clubId: A, playerId: PLAYER.aNoTeam, season: '2026', goals: 12 } });
     });
   }, 240_000);
@@ -160,7 +180,7 @@ suite('Club role authorization on real PostgreSQL', () => {
   const FINANCE = [...ADMINS, R.FINANCE_MANAGER];
   const RECRUITMENT = [...ADMINS, R.HEAD_COACH, R.ANALYST, R.SCOUT];
   const TECHNICAL = [...ADMINS, R.HEAD_COACH, R.ANALYST];
-  const GPS = { topSpeed: 30, avgSpeed: 7, distance: 9000, sprintCount: 12, heartRateAvg: 150, heartRateMax: 190, playerLoad: 400 };
+  const PERFORMANCE = [...TECHNICAL, R.MEDICAL_STAFF, R.PHYSIO];
   const PUBLISHING = [...ADMINS, R.HEAD_COACH, R.ANALYST];
 
   it.each<[string, string, MembershipRole[]]>([
@@ -175,7 +195,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     ['scouting reports',             `${PQ}/transfer/reports`, RECRUITMENT],
     ['transfer targets',             `${PQ}/transfer/targets`, RECRUITMENT],
     ['guardians of a player',        `${PO}/ops/guardians/${PLAYER.a1}`, STAFF],
-    ['body-sensor readings',         `${V1}/neuro/biomech`, [...TECHNICAL, R.MEDICAL_STAFF, R.PHYSIO]],
+    ['body-sensor readings',         `${V1}/neuro/biomech`, PERFORMANCE],
     ['the club’s billing account',   `${V1}/billing-j/account`, FINANCE],
     ['the club’s usage record',      `${V1}/billing-j/usage`, FINANCE],
     ['the club’s invoices',          `${V1}/billing-j/invoices`, FINANCE],
@@ -190,6 +210,13 @@ suite('Club role authorization on real PostgreSQL', () => {
     ['the club’s devices',           `${V1}/device-infra/devices`, STAFF],
     ['device sessions',              `${V1}/devices/sessions`, STAFF],
     ['the club’s cameras',           `${V1}/vision/cameras`, STAFF],
+    ['a team’s readiness',           `${PQ}/workload/teams/${TEAM.a1}/readiness`, PERFORMANCE],
+    ['the training load',            `${V1}/analytics/gps-load`, PERFORMANCE],
+    ['the training register',        `${V1}/phase-p/reports/attendance/training`, STAFF],
+    ['the match register',           `${V1}/phase-p/reports/attendance/match`, STAFF],
+    ['a player’s attendance',        `${V1}/phase-p/reports/attendance/players/${PLAYER.a1}`, STAFF],
+    ['who came to a match',          `${PO}/ops/attendance/match/${REC.match}`, STAFF],
+    ['the club’s dashboard',         `${V1}/home/dashboard`, STAFF],
     ['the public transfer market',   `${V1}/transfer-market/market`, PEOPLE.map((p) => p.role)],
   ])('%s: read by the roles it belongs to and by nobody else', async (_name, url, admitted) => {
     const answers = await Promise.all(PEOPLE.map(async (p) => [p.role, (await as(p.role)('get', url)).status] as const));
@@ -206,7 +233,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     ['rebuild season figures',  'post',   `${PQ}/stats/season-rollup`, { playerId: PLAYER.a1, season: '2026' }, TECHNICAL],
     ['write a contract record', 'post',   `${PO}/lifecycle/contracts`, { playerId: PLAYER.a1, startsAt: '2026-01-01T00:00:00.000Z' }, ADMINS],
     ['record a payment',        'post',   `${PO}/ops/payments`, { payerUserId: OUTSIDER, amountCents: 1, category: 'FEE' }, ADMINS],
-    ['record sensor readings',  'post',   `${V1}/players/${PLAYER.aNoTeam}/gps`, GPS, [...TECHNICAL, R.MEDICAL_STAFF, R.PHYSIO]],
+    ['record sensor readings',  'post',   `${V1}/players/${PLAYER.aNoTeam}/gps`, GPS, PERFORMANCE],
     ['analyse a match',         'post',   `${V1}/phase-s/intelligence/jobs/match/${REC.match}/analysis`, {}, TECHNICAL],
     ['ask the AI for a report', 'post',   `${V1}/players/${PLAYER.aNoTeam}/ai-analysis`, {}, STAFF],
     ['report for a device',     'post',   `${V1}/phase-l/security/attestation`, { deviceId: REC.device, nonce: 'n-0123456789', sigB64: 'AAAAAAAAAAAA' }, [...ADMINS, R.HEAD_COACH]],
@@ -223,7 +250,7 @@ suite('Club role authorization on real PostgreSQL', () => {
       (await tx.player.findUnique({ where: { id: PLAYER.a1 } })).weeklyWage,
       await tx.playerGpsData.count(), (await tx.device.findUnique({ where: { id: REC.device } })).status,
     ]);
-    expect(left).toEqual([2, 1, 2, 1, 4321, 0, 'ACTIVE']);
+    expect(left).toEqual([2, 1, 2, 1, 4321, 2, 'ACTIVE']);
   });
 
   it('the roles the work belongs to still do it', async () => {
@@ -293,7 +320,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     const noTeam = (await as(R.PARENT)('get', `${V1}/analytics/player/${PLAYER.aNoTeam}`)).body.data as Row;
     expect([noTeam.injuryImpact, noTeam.gpsTrend, noTeam.restricted]).toEqual([null, [], ['injuries']]);
     const team = `${V1}/analytics/team`;
-    expect((await as(R.HEAD_COACH)('get', team)).body.data).toMatchObject({ injurySummary: { totalInjuries: 2, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] });
+    expect((await as(R.HEAD_COACH)('get', team)).body.data).toMatchObject({ injurySummary: { totalInjuries: 1, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] });
     expect((await as(R.CLUB_ADMIN)('get', team)).body.data.injurySummary.byBodyLocation).toEqual({ Hamstring: 1, Ankle: 1 });
   });
 
@@ -319,6 +346,124 @@ suite('Club role authorization on real PostgreSQL', () => {
     const shared = await coach('post', `${PQ}/video/clips/${REC.clip}/share`, {});
     expect(shared.status).toBe(200);
     expect((await coach('delete', `${PQ}/video/clips/${REC.clip}/share`)).status).toBe(200);
+  });
+
+  it('a row that names its team itself is asked for by the role held for that team', async () => {
+    const coach = as(COACH_WITH_CHILD), medic = as(MEDIC_AND_SCOUT);
+    const opening = (teamId: string) => ({ teamId, deviceModel: 'FAMILISTA_WEARABLE_V1', deviceSerial: `N-${teamId}`, startedAt: new Date().toISOString() });
+    const theirs = await Promise.all([
+      coach('delete', `${PQ}/video/assets/${REC.asset2}`), coach('post', `${PQ}/video/assets/confirm-upload`, { assetId: REC.asset2 }),
+      coach('post', `${V1}/devices/sessions`, opening(TEAM.a2)), coach('post', `${V1}/devices/sessions/${REC.session2}/close`, {}),
+      coach('get', `${V1}/devices/sessions/${REC.session2}/packets`), coach('get', `${PQ}/workload/teams/${TEAM.a2}/readiness`),
+      coach('patch', `${V1}/players/${PLAYER.a1}`, { teamId: TEAM.a2 }), coach('post', `${V1}/players`, { teamId: TEAM.a2 }),
+      medic('get', `${PQ}/workload/teams/${TEAM.a2}/readiness`), medic('post', `${PO}/governance/consent`, { scope: 'MEDICAL', granted: true, playerId: PLAYER.a2 }),
+    ]);
+    expect(theirs.map((r) => r.status)).toEqual(theirs.map(() => 403));
+    const mine = await Promise.all([
+      coach('get', `${V1}/devices/sessions/${REC.session}/packets`), coach('get', `${PQ}/workload/teams/${TEAM.a1}/readiness`),
+      medic('get', `${PQ}/workload/teams/${TEAM.a1}/readiness`),
+    ]);
+    expect(mine.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect((await medic('post', `${PO}/governance/consent`, { scope: 'MEDICAL', granted: true, playerId: PLAYER.a1 })).status).toBe(201);
+    const left = await system(async (tx) => [
+      await tx.videoAsset.count({ where: { id: REC.asset2 } }), await tx.deviceSession.count({ where: { teamId: TEAM.a2, endedAt: null } }),
+      (await tx.player.findUnique({ where: { id: PLAYER.a1 } })).teamId,
+    ]);
+    expect(left).toEqual([1, 1, TEAM.a1]);
+  });
+
+  it('an administrator of one team administers that team, and the club’s own affairs need the whole club', async () => {
+    const one = as(ADMIN_OF_ONE);
+    expect((await one('patch', `${V1}/teams/${TEAM.a1}`, { name: 'First team' })).status).toBe(200);
+    expect((await one('patch', `${V1}/teams/${TEAM.a2}`, { name: 'Renamed' })).status).toBe(403);
+    expect((await one('delete', `${V1}/coaches/demo-staff`)).status).toBe(403);
+    expect((await as(R.CLUB_ADMIN)('delete', `${V1}/coaches/demo-staff`)).status).toBeLessThan(300);
+  });
+
+  // ── load, attendance and what the staff wrote ──────────────────────────────
+
+  it('training load is read by the technical and medical staff, each for their own teams', async () => {
+    const names = (rows: Row[]) => rows.map((r) => r.playerId ?? r.id).sort();
+    const club = [PLAYER.a1, PLAYER.a2].sort();
+    const overview = async (who: string) => (await as(who)('get', `${V1}/analytics/overview`)).body.data as Row;
+    for (const [who, players] of [[R.CLUB_ADMIN, club], [R.MEDICAL_STAFF, club], [R.HEAD_COACH, [PLAYER.a1]], [COACH_WITH_CHILD, [PLAYER.a1]], [MEDIC_AND_SCOUT, [PLAYER.a1]], [R.SCOUT, []], [R.PARENT, []], [R.PLAYER, []]] as Array<[string, string[]]>) {
+      expect([who, names((await overview(who)).highRiskPlayers)]).toEqual([who, players]);
+    }
+    for (const list of ['readiness', 'risks']) {
+      const read = async (who: string) => { const d = (await as(who)('get', `${V1}/analytics/${list}`)).body.data; return JSON.stringify(d); };
+      expect([(await read(R.CLUB_ADMIN)).includes(PLAYER.a2), (await read(COACH_WITH_CHILD)).includes(PLAYER.a1), (await read(COACH_WITH_CHILD)).includes(PLAYER.a2)]).toEqual([true, true, false]);
+    }
+
+    // The team's tactics are for everybody assigned to it; who is overloaded is not among them.
+    const tactics = async (who: string, team: string) => (await as(who)('get', `${V1}/tactical-ai/teams/${team}`)).body.data as Row;
+    expect([names((await tactics(R.HEAD_COACH, TEAM.a1)).playerWorkloadRisk), (await tactics(R.HEAD_COACH, TEAM.a1)).restricted]).toEqual([[PLAYER.a1], undefined]);
+    for (const [who, team] of [[TEAM_PARENT, TEAM.a1], [TEAM_PLAYER, TEAM.a1], [R.SCOUT, TEAM.a1], [COACH_WITH_CHILD, TEAM.a2]] as const) {
+      const t = await tactics(who, team);
+      expect([t.playerWorkloadRisk, t.restricted, typeof t.avgScores]).toEqual([[], ['load'], 'object']);
+    }
+    const live = async (who: string, match: string) => (await as(who)('get', `${V1}/matches/${match}/live-intelligence`)).body.data as Row;
+    expect((await live(R.HEAD_COACH, REC.match)).restricted).toBeUndefined();
+    for (const [who, match] of [[TEAM_PARENT, REC.match], [R.SCOUT, REC.match], [COACH_WITH_CHILD, REC.match2]] as const) {
+      const b = await live(who, match);
+      expect([b.restricted, b.fatigueIndicators, b.predictions?.fatigueRisk ?? null]).toEqual([['load'], [], null]);
+    }
+
+    const sensors = async (who: string) => (await as(who)('get', `${V1}/players/${PLAYER.a1}/stats`)).body.data.gpsAverages;
+    expect([await sensors(R.HEAD_COACH), await sensors(TEAM_PARENT)]).toEqual([expect.objectContaining({ _avg: expect.anything() }), null]);
+  });
+
+  it('a register counts the reader’s own teams, and names nobody else’s player', async () => {
+    const report = (who: string, q = '') => as(who)('get', `${V1}/phase-p/reports/attendance/training${q}`);
+    expect([(await report(R.CLUB_ADMIN)).body.data.total, (await report(R.HEAD_COACH)).body.data.total, (await report(COACH_WITH_CHILD)).body.data.total]).toEqual([2, 1, 1]);
+    expect((await report(R.CLUB_ADMIN, `?teamId=${TEAM.a2}`)).body.data.total).toBe(1);
+    expect((await report(R.HEAD_COACH, `?teamId=${TEAM.a2}`)).status === 403 || (await report(R.HEAD_COACH, `?teamId=${TEAM.a2}`)).body.data.total === 0).toBe(true);
+    for (const who of [R.HEAD_COACH, COACH_WITH_CHILD]) for (const kind of ['training', 'match']) {
+      expect((await as(who)('get', `${V1}/phase-p/reports/attendance/${kind}?playerId=${PLAYER.a2}`)).status).toBe(403);
+    }
+    expect((await as(R.HEAD_COACH)('get', `${V1}/phase-p/reports/attendance/match?playerId=${PLAYER.a1}`)).body.data.byMark.INJURED).toBe(1);
+  });
+
+  it('what the staff wrote about a player stays with the staff', async () => {
+    const urls = [`${V1}/training/${REC.training}`, `${V1}/training`, `${V1}/training/${REC.training}/attendance`, `${V1}/players/${PLAYER.a1}/attendance`];
+    for (const url of urls) {
+      const [coach, parent, player] = await Promise.all([R.HEAD_COACH, TEAM_PARENT, TEAM_PLAYER].map((w) => as(w)('get', url)));
+      expect([url, coach.status, parent.status, player.status]).toEqual([url, 200, 200, 200]);
+      expect([url, coach.text.includes('staff note'), parent.text.includes('staff note'), player.text.includes('staff note')]).toEqual([url, true, false, false]);
+    }
+  });
+
+  it('the club’s people are listed to its staff; a member reads their own places in it', async () => {
+    const list = async (who: string, q = '') => ((await as(who)('get', `${V1}/memberships${q}`)).body.data as Row[]).map((m) => m.userId ?? m.user?.id);
+    expect(new Set(await list(R.CLUB_ADMIN)).size).toBeGreaterThan(5);
+    expect([await list(R.PARENT), await list(R.PLAYER, `?userId=${U.CLUB_ADMIN}`)]).toEqual([[U.PARENT], [U.PLAYER]]);
+  });
+
+  // ── the club's transfer news ───────────────────────────────────────────────
+
+  it('news of an offer reaches the receiving club’s staff, and only them', async () => {
+    const inbox = async (who: string) => ((await as(who)('get', `${V1}/phase-p/notifications/inbox`)).body.data as Row[] | { items: Row[] });
+    const kinds = async (who: string) => { const b = await inbox(who); return (Array.isArray(b) ? b : b.items).map((n) => n.kind).sort(); };
+    const made = await as(B_ADMIN)('post', `${V1}/transfer-market/offers`, { playerId: PLAYER.a2, feeEur: 1000, offerEur: 1000, amountEur: 1000 });
+    expect(made.status).toBeLessThan(300);
+    const told = await Promise.all(PEOPLE.map(async (p) => [p.role, (await kinds(p.role)).includes('TRANSFER_OFFER_RECEIVED')] as const));
+    expect(Object.fromEntries(told)).toEqual(Object.fromEntries(PEOPLE.map((p) => [p.role, p.role !== R.PARENT && p.role !== R.PLAYER])));
+
+    // A message somebody was sent before the rule is not theirs to open now; what else they were sent still is.
+    await system(async (tx) => {
+      await tx.userNotification.create({ data: { id: REC.news, clubId: A, userId: U.PARENT, kind: 'TRANSFER_OFFER_RECEIVED', title: 'An offer', body: '€1M' } });
+      await tx.userNotification.create({ data: { id: REC.notice, clubId: A, userId: U.PARENT, kind: 'SYSTEM', title: 'A notice' } });
+    });
+    expect(await kinds(R.PARENT)).toEqual(['SYSTEM']);
+    expect(JSON.stringify((await as(R.PARENT)('get', `${V1}/phase-p/notifications/inbox/counts`)).body.data)).not.toContain('TRANSFER');
+    expect((await as(R.PARENT)('patch', `${V1}/phase-p/notifications/inbox/${REC.news}/read`, {})).status).toBe(404);
+    expect((await as(R.PARENT)('delete', `${V1}/phase-p/notifications/inbox/${REC.news}`)).status).toBe(404);
+    expect((await as(R.PARENT)('patch', `${V1}/phase-p/notifications/inbox/read-all`, {})).status).toBe(200);
+    expect(await system(async (tx) => [(await tx.userNotification.findUnique({ where: { id: REC.news } })).readAt, (await tx.userNotification.findUnique({ where: { id: REC.notice } })).readAt])).toEqual([null, expect.any(Date)]);
+
+    const needs = async (who: string) => (await as(who)('get', `${V1}/transfer-market/needs`)).text.includes('desk note');
+    expect([await needs(R.CLUB_ADMIN), await needs(R.PARENT)]).toEqual([true, false]);
+    const matches = async (who: string) => { const r = await as(who)('get', `${V1}/transfer-market/needs/${REC.need}/matches`); return [r.status, r.text.includes('desk note')]; };
+    expect([await matches(R.CLUB_ADMIN), await matches(R.PARENT)]).toEqual([[200, true], [200, false]]);
   });
 
   // ── whose record it is ─────────────────────────────────────────────────────
@@ -351,6 +496,9 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([await consent(R.MEDICAL_STAFF, { playerId: PLAYER.a2 }), await consent(R.CLUB_ADMIN, { userId: U.PARENT })]).toEqual([201, 201]);
     expect([await consent(R.CLUB_ADMIN, { playerId: PLAYER.b1 }), await consent(R.CLUB_ADMIN, { userId: B_ADMIN })]).toEqual([403, 403]);
     expect([await ask(R.PARENT, { subjectPlayerId: PLAYER.a1 }), await ask(R.PARENT, { subjectPlayerId: PLAYER.a2 }), await ask(R.CLUB_ADMIN, { subjectPlayerId: PLAYER.a2 })]).toEqual([201, 403, 201]);
+    // A guardian speaks for the child in the club that recorded it, not from another one.
+    await system((tx) => tx.playerGuardianLink.create({ data: { clubId: B, playerId: PLAYER.a2, guardianUserId: U.PARENT, relationship: 'PARENT' } }));
+    expect([await ask(R.PARENT, { subjectPlayerId: PLAYER.a2 }), await consent(R.PARENT, { playerId: PLAYER.a2 })]).toEqual([403, 403]);
     // Somebody who has left still asks about their own data, still sees where they are signed in, and speaks for nobody else.
     expect([await ask(OUTSIDER, { subjectUserId: OUTSIDER }), await ask(OUTSIDER, { subjectPlayerId: PLAYER.a1 }), await consent(OUTSIDER, { userId: OUTSIDER })]).toEqual([201, 403, 403]);
     expect((await as(OUTSIDER)('get', `${PO}/auth/sessions`)).status).toBe(200);
@@ -358,7 +506,8 @@ suite('Club role authorization on real PostgreSQL', () => {
 
   it('the market’s feed names the club’s own negotiations to its staff only', async () => {
     await system((tx) => tx.transferOffer.create({ data: { sellerClubId: A, buyerClubId: B, playerId: PLAYER.a1, feeEur: 1_000_000n, createdByClubId: B } }));
-    const own = async (who: string) => ((await as(who)('get', `${V1}/transfer-market/feed`)).body.data.items as Row[]).filter((i) => i.scope === 'CLUB').length;
+    const about = JSON.stringify(PLAYER.a1);
+    const own = async (who: string) => ((await as(who)('get', `${V1}/transfer-market/feed`)).body.data.items as Row[]).filter((i) => i.scope === 'CLUB' && JSON.stringify(i).includes(about)).length;
     expect([await own(R.CLUB_ADMIN), await own(R.PARENT), await own(R.PLAYER)]).toEqual([1, 0, 0]);
   });
 

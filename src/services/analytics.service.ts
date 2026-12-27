@@ -15,11 +15,20 @@
 
 import { prisma } from '../config/database';
 
+/** Narrows rows about players to those of the teams the reader works with; null: the whole club. */
+async function playersOf(clubId: string, teams: string[] | null): Promise<{ playerId?: { in: string[] } }> {
+  if (!teams) return {};
+  if (!teams.length) return { playerId: { in: [] } };
+  const players = await prisma.player.findMany({ where: { clubId, teamId: { in: teams } }, select: { id: true } });
+  return { playerId: { in: players.map((p) => p.id) } };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Existing: Overview (unchanged except small cleanup)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function getClubAnalytics(clubId: string) {
+export async function getClubAnalytics(clubId: string, teams: string[] | null) {
+  const theirs = await playersOf(clubId, teams);
   const [
     playerCount,
     injuredCount,
@@ -45,7 +54,7 @@ export async function getClubAnalytics(clubId: string) {
 
     prisma.playerGpsData.aggregate({
       where: {
-        player: { clubId },
+        player: { clubId }, ...theirs,
         recordedAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
       },
       _avg: {
@@ -67,7 +76,7 @@ export async function getClubAnalytics(clubId: string) {
 
     prisma.playerGpsData.findMany({
       where: {
-        player: { clubId },
+        player: { clubId }, ...theirs,
         riskScore: { gte: 70 },
         recordedAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
       },
@@ -148,12 +157,13 @@ export async function getPerformanceTrend(clubId: string, weeks = 8) {
 // Existing: GPS load trend — BUG 2 FIXED (per-day bucketed aggregation)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function getGpsLoadTrend(clubId: string, days = 14) {
+export async function getGpsLoadTrend(clubId: string, days: number, teams: string[] | null) {
+  const theirs = await playersOf(clubId, teams);
   const since = new Date();
   since.setDate(since.getDate() - days);
 
   const rows = await prisma.playerGpsData.findMany({
-    where: { player: { clubId }, recordedAt: { gte: since } },
+    where: { player: { clubId }, ...theirs, recordedAt: { gte: since } },
     select: {
       recordedAt: true,
       playerLoad: true,
@@ -347,7 +357,8 @@ export async function getPlayerAnalytics(clubId: string, playerId: string) {
 // NEW: Team Analytics
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function getTeamAnalytics(clubId: string) {
+export async function getTeamAnalytics(clubId: string, teams: string[] | null) {
+  const theirs = await playersOf(clubId, teams);
   const [
     players,
     attendanceRows,
@@ -357,7 +368,7 @@ export async function getTeamAnalytics(clubId: string) {
   ] = await Promise.all([
     // Squad with latest attributes
     prisma.player.findMany({
-      where: { clubId, isActive: true },
+      where: { clubId, isActive: true, ...(teams && { teamId: { in: teams } }) },
       select: {
         id: true, firstName: true, lastName: true, position: true,
         overallRating: true, potential: true, condition: true,
@@ -369,7 +380,7 @@ export async function getTeamAnalytics(clubId: string) {
     // Training attendance last 30 days
     prisma.playerTrainingStat.findMany({
       where: {
-        player: { clubId },
+        player: { clubId }, ...theirs,
         session: {
           scheduledAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
         },
@@ -380,7 +391,7 @@ export async function getTeamAnalytics(clubId: string) {
     // Workload records last 4 weeks
     prisma.workloadRecord.findMany({
       where: {
-        clubId,
+        clubId, ...theirs,
         weekStart: { gte: new Date(Date.now() - 28 * 24 * 60 * 60 * 1000) },
       },
       include: {
@@ -391,7 +402,7 @@ export async function getTeamAnalytics(clubId: string) {
 
     // All injury records (Phase Q)
     prisma.injuryRecord.findMany({
-      where: { clubId },
+      where: { clubId, ...theirs },
       select: {
         id: true, playerId: true, injuryDate: true,
         bodyLocation: true, severity: true, mechanism: true,
@@ -404,7 +415,7 @@ export async function getTeamAnalytics(clubId: string) {
     // GPS aggregates per player (last 30 days)
     prisma.playerGpsData.findMany({
       where: {
-        player: { clubId },
+        player: { clubId }, ...theirs,
         recordedAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
       },
       select: { playerId: true, playerLoad: true, riskScore: true, distance: true },
@@ -542,10 +553,11 @@ export async function getTeamAnalytics(clubId: string) {
 // NEW: AI Readiness Scores
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function getReadinessScores(clubId: string) {
+export async function getReadinessScores(clubId: string, teams: string[] | null) {
+  const theirs = await playersOf(clubId, teams);
   const [players, gpsLatest, matchStats, workloads] = await Promise.all([
     prisma.player.findMany({
-      where: { clubId, isActive: true },
+      where: { clubId, isActive: true, ...(teams && { teamId: { in: teams } }) },
       select: {
         id: true, firstName: true, lastName: true, number: true,
         position: true, overallRating: true, potential: true, condition: true,
@@ -557,7 +569,7 @@ export async function getReadinessScores(clubId: string) {
     // Latest GPS entry per player
     prisma.playerGpsData.findMany({
       where: {
-        player: { clubId },
+        player: { clubId }, ...theirs,
         recordedAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
       },
       select: { playerId: true, riskScore: true, playerLoad: true, recordedAt: true },
@@ -566,7 +578,7 @@ export async function getReadinessScores(clubId: string) {
 
     // Last 6 match ratings per player
     prisma.playerMatchStat.findMany({
-      where: { player: { clubId } },
+      where: { player: { clubId }, ...theirs },
       select: { playerId: true, rating: true },
       orderBy: { match: { scheduledAt: 'desc' } },
       take: 300, // enough for 50 players × 6 matches
@@ -575,7 +587,7 @@ export async function getReadinessScores(clubId: string) {
     // Latest workload record per player
     prisma.workloadRecord.findMany({
       where: {
-        clubId,
+        clubId, ...theirs,
         weekStart: { gte: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000) },
       },
       select: { playerId: true, acwr: true, injuryRiskScore: true, isHighRisk: true },
@@ -660,14 +672,15 @@ export async function getReadinessScores(clubId: string) {
 // NEW: Risk Alerts
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function getRiskAlerts(clubId: string) {
+export async function getRiskAlerts(clubId: string, teams: string[] | null) {
+  const theirs = await playersOf(clubId, teams);
   const since30  = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const since7   = new Date(Date.now() - 7  * 24 * 60 * 60 * 1000);
   const since24h = new Date(Date.now() -      24 * 60 * 60 * 1000);
 
   const [players, workloads, gpsData, trainingStats, matchStats] = await Promise.all([
     prisma.player.findMany({
-      where: { clubId, isActive: true },
+      where: { clubId, isActive: true, ...(teams && { teamId: { in: teams } }) },
       select: {
         id: true, firstName: true, lastName: true, position: true,
         overallRating: true, isInjured: true,
@@ -676,7 +689,7 @@ export async function getRiskAlerts(clubId: string) {
 
     // High-risk workload records
     prisma.workloadRecord.findMany({
-      where: { clubId, weekStart: { gte: since7 } },
+      where: { clubId, ...theirs, weekStart: { gte: since7 } },
       include: {
         player: { select: { id: true, firstName: true, lastName: true, position: true } },
       },
@@ -684,7 +697,7 @@ export async function getRiskAlerts(clubId: string) {
 
     // GPS risk data (last 24 h)
     prisma.playerGpsData.findMany({
-      where: { player: { clubId }, recordedAt: { gte: since24h } },
+      where: { player: { clubId }, ...theirs, recordedAt: { gte: since24h } },
       include: {
         player: { select: { id: true, firstName: true, lastName: true, position: true } },
       },
@@ -694,7 +707,7 @@ export async function getRiskAlerts(clubId: string) {
     // Training attendance (last 30 days)
     prisma.playerTrainingStat.findMany({
       where: {
-        player: { clubId },
+        player: { clubId }, ...theirs,
         session: { scheduledAt: { gte: since30 } },
       },
       select: { playerId: true, attended: true },
@@ -702,7 +715,7 @@ export async function getRiskAlerts(clubId: string) {
 
     // Match stats for performance decline detection (last 6 matches per player)
     prisma.playerMatchStat.findMany({
-      where: { player: { clubId } },
+      where: { player: { clubId }, ...theirs },
       select: { playerId: true, rating: true },
       orderBy: { match: { scheduledAt: 'desc' } },
       take: 400,

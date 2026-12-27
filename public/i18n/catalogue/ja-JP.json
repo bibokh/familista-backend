@@ -2458,6 +2458,7 @@
   "Events Familista publishes for every club, or for yours, appear here.": "Familista がすべてのクラブ、またはあなたのクラブ向けに公開したイベントがここに表示されます。",
   "Restricted": "閲覧制限",
   "Injury details are restricted to medical staff and administrators.": "負傷の詳細は医療スタッフと管理者のみが閲覧できます。",
+  "Training load and readiness are restricted to the technical and medical staff.": "トレーニング負荷とコンディションはテクニカルスタッフとメディカルスタッフのみ閲覧できます。",
   "Contract details are restricted to administrators and finance.": "契約の詳細は管理者と財務担当のみが閲覧できます。",
   "No active membership for the current club": "現在のクラブに有効な所属がありません",
   "No active membership for the requested club": "指定されたクラブに有効な所属がありません",

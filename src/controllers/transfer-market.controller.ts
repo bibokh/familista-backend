@@ -21,6 +21,9 @@ function actor(req: Request): svc.MarketActor {
   return { userId: req.user!.id, clubId: req.user!.clubId, role: req.user!.role };
 }
 
+/** Whether the reader is one of the club's staff, whom its transfer business is for. */
+const desk = (req: Request): { desk: boolean } => ({ desk: holdsClubRole(req.user, CLUB_STAFF) });
+
 export async function readMarket(req: Request, res: Response, next: NextFunction) {
   try {
     const page  = req.query.page  ? parseInt(String(req.query.page), 10)  : 1;
@@ -164,7 +167,7 @@ export async function readOwnNeeds(req: Request, res: Response, next: NextFuncti
   catch (err) { return next(err); }
 }
 export async function readMarketNeeds(req: Request, res: Response, next: NextFunction) {
-  try { return sendSuccess(res, await neg.readMarketNeeds(actor(req))); }
+  try { return sendSuccess(res, await neg.readMarketNeeds(actor(req), desk(req))); }
   catch (err) { return next(err); }
 }
 
@@ -182,7 +185,7 @@ export async function matchesForPlayer(req: Request, res: Response, next: NextFu
 export async function matchesForNeed(req: Request, res: Response, next: NextFunction) {
   try {
     const id = requireUUID(req.params.needId, 'needId');
-    return sendSuccess(res, await neg.matchesForNeed(actor(req), id));
+    return sendSuccess(res, await neg.matchesForNeed(actor(req), id, desk(req)));
   } catch (err) { return next(err); }
 }
 
@@ -245,7 +248,7 @@ export async function cancelAuction(req: Request, res: Response, next: NextFunct
 // to the caller's own club — the request cannot ask for another club's side.
 export async function readMarketFeed(req: Request, res: Response, next: NextFunction) {
   try {
-    return sendSuccess(res, await neg.readMarketFeed(actor(req), { desk: holdsClubRole(req.user, CLUB_STAFF) }));
+    return sendSuccess(res, await neg.readMarketFeed(actor(req), desk(req)));
   } catch (err) { return next(err); }
 }
 

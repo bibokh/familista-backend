@@ -7,6 +7,9 @@
 
 import { Prisma, UserNotification, UserNotificationKind } from '@prisma/client';
 import { prisma } from '../config/database';
+import { resolvePlatformAuthority } from '../platform/access-levels';
+import { CLUB_STAFF } from '../security/club-roles';
+import { TRANSFER_NEWS } from '../transfer-market/transfer-notify';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 
@@ -14,6 +17,7 @@ export interface InboxActor {
   userId: string;
   clubId: string;
   role?:  string;
+  isPlatformOwner?: boolean;
 }
 
 export interface CreateNotificationDto {
@@ -67,11 +71,24 @@ export interface InboxQuery {
   limit?:      number;
 }
 
+/**
+ * What of their inbox somebody reads: all of it, except the transfer news of a
+ * club whose staff they are not. News is written to the staff only
+ * (transfer-notify.ts); this holds for what was written before somebody left.
+ */
+async function theirs(actor: InboxActor): Promise<Prisma.UserNotificationWhereInput> {
+  if (await resolvePlatformAuthority(actor)) return { userId: actor.userId };
+  const staffOf = await prisma.membership.findMany({
+    where: { userId: actor.userId, isActive: true, role: { in: [...CLUB_STAFF] } }, select: { clubId: true },
+  });
+  return { userId: actor.userId, NOT: { kind: { in: [...TRANSFER_NEWS] }, clubId: { notIn: staffOf.map((m) => m.clubId) } } };
+}
+
 export async function listInbox(actor: InboxActor, opts: InboxQuery = {}): Promise<UserNotification[]> {
   const limit = Math.min(opts.limit ?? 50, 200);
   return prisma.userNotification.findMany({
     where: {
-      userId:   actor.userId,
+      ...await theirs(actor),
       archived: false,
       ...(opts.unreadOnly ? { readAt: null } : {}),
       ...(opts.kind ? { kind: opts.kind } : {}),
@@ -82,32 +99,39 @@ export async function listInbox(actor: InboxActor, opts: InboxQuery = {}): Promi
 }
 
 export async function inboxCounts(actor: InboxActor): Promise<{ total: number; unread: number }> {
+  const own = await theirs(actor);
   const [total, unread] = await Promise.all([
-    prisma.userNotification.count({ where: { userId: actor.userId, archived: false } }),
-    prisma.userNotification.count({ where: { userId: actor.userId, archived: false, readAt: null } }),
+    prisma.userNotification.count({ where: { ...own, archived: false } }),
+    prisma.userNotification.count({ where: { ...own, archived: false, readAt: null } }),
   ]);
   return { total, unread };
 }
 
-export async function markRead(actor: InboxActor, id: string): Promise<UserNotification> {
+/** One row of the caller's inbox. A row they do not read is not there for them. */
+async function rowFor(actor: InboxActor, id: string): Promise<UserNotification> {
   const row = await prisma.userNotification.findUnique({ where: { id } });
   if (!row) throw new NotFoundError('UserNotification');
   if (row.userId !== actor.userId && actor.role !== 'SUPER_ADMIN') throw new ForbiddenError();
+  if (row.userId === actor.userId && TRANSFER_NEWS.includes(row.kind)
+    && !await prisma.userNotification.count({ where: { ...await theirs(actor), id } })) throw new NotFoundError('UserNotification');
+  return row;
+}
+
+export async function markRead(actor: InboxActor, id: string): Promise<UserNotification> {
+  const row = await rowFor(actor, id);
   if (row.readAt) return row;
   return prisma.userNotification.update({ where: { id }, data: { readAt: new Date() } });
 }
 
 export async function markAllRead(actor: InboxActor): Promise<{ updated: number }> {
   const res = await prisma.userNotification.updateMany({
-    where: { userId: actor.userId, readAt: null, archived: false },
+    where: { ...await theirs(actor), readAt: null, archived: false },
     data:  { readAt: new Date() },
   });
   return { updated: res.count };
 }
 
 export async function archive(actor: InboxActor, id: string): Promise<UserNotification> {
-  const row = await prisma.userNotification.findUnique({ where: { id } });
-  if (!row) throw new NotFoundError('UserNotification');
-  if (row.userId !== actor.userId && actor.role !== 'SUPER_ADMIN') throw new ForbiddenError();
+  const row = await rowFor(actor, id);
   return prisma.userNotification.update({ where: { id }, data: { archived: true } });
 }

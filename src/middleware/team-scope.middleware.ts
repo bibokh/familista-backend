@@ -29,7 +29,7 @@ import { tenantGuard } from './tenant-guard.middleware';
 import { meetsMembershipRank } from './tenant.middleware';
 import { ForbiddenError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
-import { roleReaches, teamReached, WHOLE_CLUB } from '../security/role-reach';
+import { roleReaches, teamReached, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -81,6 +81,21 @@ async function enforce(req: Request, teamId: string, mode: Mode): Promise<void> 
   if (mode === 'manage') await teamAccess.assertCanManageTeam(actor, teamId);
   else await teamAccess.assertCanViewTeamPrivate(actor, teamId);
   assertRoleHeldFor(req, teamId);
+}
+
+/** For a handler that finds the team itself: the same question its route would have asked. */
+export const assertTeamPrivateFor = (req: Request, teamId: string): Promise<void> => enforce(req, teamId, 'private');
+
+/**
+ * The teams a list is narrowed to for this request; undefined for the whole club.
+ * Those the caller has private sight of and, of those, the ones they hold the
+ * route's role for.
+ */
+export async function teamsReadIn(req: Request): Promise<string[] | undefined> {
+  const scope = await teamAccess.privateTeamScope(actorOfRequest(req));
+  const byRole = teamsOfRoles(req);
+  if (scope.unrestricted) return byRole ?? undefined;
+  return byRole ? scope.teamIds.filter((id) => byRole.includes(id)) : scope.teamIds;
 }
 
 /** The role the route asked for is held for this team, not only for another one (security/role-reach.ts). */
@@ -382,7 +397,7 @@ export function requireMatchTeamAccess(param = 'id') {
 }
 
 /** What a request names: a row, by the parameter, query or body key that carries its id. */
-export type NamedRow = 'player' | 'match' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist';
+export type NamedRow = 'player' | 'match' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist' | 'deviceSession';
 
 /**
  * A clip belongs to its own team where it names one, else to its recording's.
@@ -414,6 +429,7 @@ const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
     return row && ownerOfClip(row.clipId);
   },
   videoPlaylist: (id) => prisma.videoPlaylist.findUnique({ where: { id }, select: OWNER }),
+  deviceSession: (id) => prisma.deviceSession.findUnique({ where: { id }, select: OWNER }),
 };
 
 /**

@@ -459,16 +459,6 @@
         "PATCH /phase-p/notifications/inbox/:id/read"
       ]
     },
-    "phase-q.routes :assetId": {
-      "basis": "service-scoped",
-      "reason": "video-asset.service getAsset/getStreamUrl/streamHlsFile/deleteAsset take the caller and compare the asset's club.",
-      "routes": [
-        "DELETE /phase-q/video/assets/:assetId",
-        "GET /phase-q/video/assets/:assetId",
-        "GET /phase-q/video/assets/:assetId/hls/:filename",
-        "GET /phase-q/video/assets/:assetId/stream"
-      ]
-    },
     "phase-q.routes :competitionId": {
       "basis": "service-scoped",
       "reason": "competition.service _assertCompOwner refuses another club's competition (getCompetition, getStandings, rebuild, add/remove team, round robin); listFixtures filters by the caller's clubId.",
@@ -1086,7 +1076,6 @@
       "GET /ai-data-policy"
     ],
     "analytics.routes": [
-      "GET /analytics/gps-load",
       "GET /analytics/overview",
       "GET /analytics/performance-trend",
       "GET /analytics/player/:playerId"
@@ -1223,9 +1212,6 @@
       "POST /familista-vision/sources",
       "GET /familista-vision/sessions/:id/media"
     ],
-    "home.routes": [
-      "GET /home/dashboard"
-    ],
     "intelligence.routes": [
       "POST /phase-s/intelligence/jobs/teams/:teamId/injury-risk",
       "POST /phase-s/intelligence/jobs/teams/:teamId/tactical",
@@ -1268,7 +1254,6 @@
       "DELETE /phase-o/auth/sessions/:sessionId",
       "GET /phase-o/auth/sessions",
       "GET /phase-o/notifications/channels",
-      "GET /phase-o/ops/attendance/match/:matchId",
       "GET /phase-o/ops/calendar",
       "POST /phase-o/auth/mfa/confirm",
       "POST /phase-o/auth/mfa/disable",
@@ -1285,9 +1270,6 @@
       "GET /phase-p/finance/history",
       "GET /phase-p/notifications/inbox",
       "GET /phase-p/notifications/inbox/counts",
-      "GET /phase-p/reports/attendance/match",
-      "GET /phase-p/reports/attendance/players/:playerId",
-      "GET /phase-p/reports/attendance/training",
       "PATCH /phase-p/notifications/inbox/:id/read",
       "PATCH /phase-p/notifications/inbox/read-all"
     ],

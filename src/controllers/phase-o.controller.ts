@@ -1,6 +1,7 @@
 // Familista — Phase O bundled controller.
 
 import type { Request, Response, NextFunction } from 'express';
+import type { MembershipRole } from '@prisma/client';
 import { z } from 'zod';
 import * as sess  from '../auth-prod/session.service';
 import * as mfa   from '../auth-prod/mfa.service';
@@ -380,12 +381,18 @@ export async function listRetention(req: Request, res: Response, next: NextFunct
   catch (err) { return next(err); }
 }
 
+/** The caller, and whose files they keep in one of these roles: a role given for one team is not one for the next. */
+function recordKeeper(req: Request, roles: readonly MembershipRole[]): gov.GovActor {
+  const keeper = holdsClubRole(req.user, roles);
+  return { ...actor<gov.GovActor>(req), keepsRecordsOf: keeper ? (team) => holdsClubRole(req.user, roles, team) : undefined };
+}
+
 const gdprSchema = z.object({ body: z.object({ kind: z.enum(GDPR_KIND), subjectUserId: z.string().guid().optional(), subjectPlayerId: z.string().guid().optional(), scope: z.any().optional() }) });
 
 export async function openGdprRequest(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = gdprSchema.safeParse({ body: req.body }); if (!parsed.success) throw zerr(parsed.error);
-    return sendCreated(res, bigintSafe(await gov.openRequest({ ...actor<gov.GovActor>(req), keepsRecords: holdsClubRole(req.user, CLUB_ADMINISTRATORS) }, parsed.data.body as never)));
+    return sendCreated(res, bigintSafe(await gov.openRequest(recordKeeper(req, CLUB_ADMINISTRATORS), parsed.data.body as never)));
   } catch (err) { return next(err); }
 }
 
@@ -413,7 +420,7 @@ const consentSchema = z.object({ body: z.object({ scope: z.enum(CONSENT_SCOPE), 
 export async function recordConsent(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = consentSchema.safeParse({ body: req.body }); if (!parsed.success) throw zerr(parsed.error);
-    return sendCreated(res, bigintSafe(await gov.recordConsent({ ...actor<gov.GovActor>(req), keepsRecords: holdsClubRole(req.user, MEDICAL_ROLES) }, parsed.data.body as never)));
+    return sendCreated(res, bigintSafe(await gov.recordConsent(recordKeeper(req, MEDICAL_ROLES), parsed.data.body as never)));
   } catch (err) { return next(err); }
 }
 

@@ -7,6 +7,7 @@ import { MembershipRole } from '@prisma/client';
 import * as svc from '../services/membership.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { CLUB_STAFF, holdsClubRole } from '../security/club-roles';
 
 // Roles are validated against the Prisma enum with z.nativeEnum, not against a
 // hand-written list beside it. The list this replaced had already fallen
@@ -74,8 +75,10 @@ export async function list(req: Request, res: Response, next: NextFunction) {
     const parsed = listQuerySchema.safeParse({ query: req.query });
     if (!parsed.success) throw zerr(parsed.error);
     const q = parsed.data.query;
+    // The club's people, with their addresses, are for its staff. A member reads their own places in it.
+    const staff = holdsClubRole(req.user, CLUB_STAFF);
     const out = await svc.listMemberships(req.user!.clubId, {
-      userId:   q.userId,
+      userId:   staff ? q.userId : req.user!.id,
       teamId:   q.teamId,
       role:     q.role,
       isActive: q.isActive === undefined ? undefined : q.isActive === 'true',

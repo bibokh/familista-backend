@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T18:56:22.351Z",
+  "generatedAt": "2026-12-27T20:18:16.399Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -49,7 +49,7 @@
       {
         "route": "GET /phase-q/video/shared/:shareToken",
         "file": "src/routes/phase-q.routes.ts",
-        "line": 65
+        "line": 66
       },
       {
         "route": "GET /training/:trainingId/live",
@@ -144,22 +144,22 @@
       {
         "route": "POST /devices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/packet",
         "file": "src/routes/device-session.routes.ts",
-        "line": 38
+        "line": 39
       },
       {
         "route": "POST /devices/auth/token",
         "file": "src/routes/device-session.routes.ts",
-        "line": 23
+        "line": 24
       },
       {
         "route": "POST /devices/sessions/:id/packets",
         "file": "src/routes/device-session.routes.ts",
-        "line": 30
+        "line": 31
       },
       {
         "route": "POST /devices/sessions/:id/packets/batch",
         "file": "src/routes/device-session.routes.ts",
-        "line": 31
+        "line": 32
       },
       {
         "route": "POST /invitations/accept-with-account",
@@ -745,8 +745,8 @@
     ],
     "tenancy": {
       "idParameters": 530,
-      "guarded": 241,
-      "exempt": 289,
+      "guarded": 245,
+      "exempt": 285,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -933,8 +933,8 @@
           "unguarded": 0
         },
         "phase-q.routes": {
-          "guarded": 37,
-          "exempt": 26,
+          "guarded": 41,
+          "exempt": 22,
           "unguarded": 0
         },
         "player.routes": {
@@ -1018,9 +1018,9 @@
       "handlers": 1031,
       "byKind": {
         "public": 35,
-        "member": 172,
-        "scoped": 61,
-        "roles": 495,
+        "member": 166,
+        "scoped": 60,
+        "roles": 502,
         "platform-owner": 206,
         "creator": 62
       },
@@ -1048,8 +1048,8 @@
           "platform-owner": 9
         },
         "analytics.routes": {
-          "member": 4,
-          "roles": 3
+          "member": 3,
+          "roles": 4
         },
         "architecture.routes": {
           "platform-owner": 2
@@ -1137,7 +1137,7 @@
           "member": 20
         },
         "home.routes": {
-          "member": 1
+          "roles": 1
         },
         "infrastructure.routes": {
           "platform-owner": 9
@@ -1194,18 +1194,18 @@
           "roles": 29
         },
         "phase-o.routes": {
-          "member": 13,
-          "roles": 38,
+          "member": 12,
+          "roles": 39,
           "platform-owner": 2
         },
         "phase-p.routes": {
-          "roles": 5,
-          "member": 10
+          "roles": 8,
+          "member": 7
         },
         "phase-q.routes": {
           "public": 1,
-          "roles": 66,
-          "scoped": 6,
+          "roles": 67,
+          "scoped": 5,
           "member": 17
         },
         "player.routes": {
@@ -1325,7 +1325,7 @@
         "GET /ai-ops/reports": "roles:CLUB_STAFF",
         "GET /ai-ops/reports/:id": "roles:CLUB_STAFF",
         "GET /ai/history": "roles:CLUB_STAFF",
-        "GET /analytics/gps-load": "member",
+        "GET /analytics/gps-load": "roles:PERFORMANCE_ROLES",
         "GET /analytics/overview": "member",
         "GET /analytics/performance-trend": "member",
         "GET /analytics/player/:playerId": "member",
@@ -1462,7 +1462,7 @@
         "GET /familista-vision/sessions/:id/tracks": "member",
         "GET /familista-vision/sources": "member",
         "GET /familista-vision/status": "member",
-        "GET /home/dashboard": "member",
+        "GET /home/dashboard": "roles:CLUB_STAFF",
         "GET /invitations": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "GET /invitations/preview": "public",
         "GET /live-video/play/*": "public",
@@ -1547,7 +1547,7 @@
         "GET /phase-o/monitoring/backups": "platform-owner",
         "GET /phase-o/monitoring/health/snapshot": "roles:SUPER_ADMIN",
         "GET /phase-o/notifications/channels": "member",
-        "GET /phase-o/ops/attendance/match/:matchId": "member",
+        "GET /phase-o/ops/attendance/match/:matchId": "roles:CLUB_STAFF",
         "GET /phase-o/ops/attendance/training/:sessionId": "roles:CLUB_STAFF",
         "GET /phase-o/ops/calendar": "member",
         "GET /phase-o/ops/guardians/:playerId": "roles:CLUB_STAFF",
@@ -1559,9 +1559,9 @@
         "GET /phase-p/finance/history": "member",
         "GET /phase-p/notifications/inbox": "member",
         "GET /phase-p/notifications/inbox/counts": "member",
-        "GET /phase-p/reports/attendance/match": "member",
-        "GET /phase-p/reports/attendance/players/:playerId": "member",
-        "GET /phase-p/reports/attendance/training": "member",
+        "GET /phase-p/reports/attendance/match": "roles:CLUB_STAFF",
+        "GET /phase-p/reports/attendance/players/:playerId": "roles:CLUB_STAFF",
+        "GET /phase-p/reports/attendance/training": "roles:CLUB_STAFF",
         "GET /phase-p/status": "roles:CLUB_ADMIN,MANAGER,ANALYST,SUPER_ADMIN",
         "GET /phase-q/competitions": "member",
         "GET /phase-q/competitions/:competitionId": "member",
@@ -1606,7 +1606,7 @@
         "GET /phase-q/workload/injuries": "roles:MEDICAL_ROLES",
         "GET /phase-q/workload/injuries/:injuryId": "roles:MEDICAL_ROLES",
         "GET /phase-q/workload/players/:playerId/medical": "roles:MEDICAL_ROLES",
-        "GET /phase-q/workload/teams/:teamId/readiness": "scoped:requireTeamPrivate+required",
+        "GET /phase-q/workload/teams/:teamId/readiness": "roles:PERFORMANCE_ROLES",
         "GET /phase-s/intelligence/jobs": "roles:CLUB_STAFF",
         "GET /phase-s/intelligence/jobs/:jobId": "roles:CLUB_STAFF",
         "GET /players": "member",
@@ -2499,7 +2499,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "241 of 530 route id parameter(s) checked against the caller's club before the handler; 289 exempted by name with a reason; 0 unguarded."
+      "note": "245 of 530 route id parameter(s) checked against the caller's club before the handler; 285 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2729,7 +2729,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1031 handler(s) classified: 35 public, 172 member, 61 scoped, 495 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1031 handler(s) classified: 35 public, 166 member, 60 scoped, 502 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

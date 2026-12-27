@@ -973,7 +973,7 @@ export async function readOwnNeeds(actor: MarketActor) {
 
 // The public board: what every club is looking for. A need is a public
 // statement — the club chose to publish it — but its private note is not.
-export async function readMarketNeeds(actor: MarketActor) {
+export async function readMarketNeeds(actor: MarketActor, reader: { desk: boolean } = { desk: true }) {
   const rows = await prisma.clubRecruitmentNeed.findMany({
     where: { isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }], take: 200,
@@ -985,7 +985,7 @@ export async function readMarketNeeds(actor: MarketActor) {
     where: { clubId: actor.clubId, isActive: true }, select: publicPlayerSelect, take: 500,
   })).map(scoringShape);
   const items = await Promise.all(rows.map(async (n) => ({
-    ...needShape(n, n.clubId === actor.clubId),
+    ...needShape(n, reader.desk && n.clubId === actor.clubId),
     club: await publicClub(n.clubId),
     isMine: n.clubId === actor.clubId,
     myMatches: n.clubId === actor.clubId ? 0 : scoreSquadAgainstNeed(squad, n).filter((r) => r.eligible).length,
@@ -1159,7 +1159,7 @@ function scoreSquadAgainstNeed(
   });
 }
 
-export async function matchesForNeed(actor: MarketActor, needId: string) {
+export async function matchesForNeed(actor: MarketActor, needId: string, reader: { desk: boolean } = { desk: true }) {
   const need = await prisma.clubRecruitmentNeed.findUnique({ where: { id: needId } });
   if (!need) throw new NotFoundError('Need');
   // A need that has lapsed or been withdrawn is not something to match against.
@@ -1184,7 +1184,7 @@ export async function matchesForNeed(actor: MarketActor, needId: string) {
     criteria: scored[i].m.criteria,
   })).filter((r) => r.eligible).sort((a, b) => b.matchPct - a.matchPct);
 
-  return { needId: need.id, club, need: needShape(need, mine), isMine: mine, items };
+  return { needId: need.id, club, need: needShape(need, reader.desk && mine), isMine: mine, items };
 }
 
 // ── the owner takes his player to those clubs ────────────────────────────────

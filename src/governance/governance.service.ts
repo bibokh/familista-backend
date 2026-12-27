@@ -6,6 +6,7 @@
 import { createHash } from 'crypto';
 import { ConsentScope, DataRetentionPolicy, GdprDataRequest, GdprRequestKind, GdprRequestState, Prisma, UserConsentRecord } from '@prisma/client';
 import { prisma } from '../config/database';
+import { WHOLE_CLUB } from '../security/role-reach';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 
@@ -13,8 +14,8 @@ export interface GovActor {
   userId: string;
   clubId: string;
   role?:  string;
-  /** Whether they keep the club's files on its people: its administrators and its medical staff. */
-  keepsRecords?: boolean;
+  /** Whether they keep the files on the people of this team (`WHOLE_CLUB`: on everybody the club has). */
+  keepsRecordsOf?: (team: string) => boolean;
 }
 
 /**
@@ -32,12 +33,16 @@ async function assertMaySpeakFor(actor: GovActor, about: { userId?: string; play
     where: { clubId, playerId: about.playerId, guardianUserId: actor.userId }, select: { id: true },
   });
   if (forThemselves && asGuardian) return;
-  if (!actor.keepsRecords) throw new ForbiddenError('Your role in this club does not allow this');
-  const [member, player] = await Promise.all([
-    forThemselves || prisma.membership.findFirst({ where: { userId: about.userId, clubId }, select: { id: true } }),
-    asGuardian || prisma.player.findFirst({ where: { id: about.playerId, clubId }, select: { id: true } }),
+  const keeps = (person: { teamId: string | null }): boolean => actor.keepsRecordsOf?.(person.teamId ?? WHOLE_CLUB) === true;
+  const refused = (): ForbiddenError => new ForbiddenError('Your role in this club does not allow this');
+  // Whoever keeps nobody's files is told so before anything is looked up.
+  if (!actor.keepsRecordsOf) throw refused();
+  const [memberships, player] = await Promise.all([
+    forThemselves ? [] : prisma.membership.findMany({ where: { userId: about.userId, clubId }, select: { teamId: true } }),
+    asGuardian ? null : prisma.player.findFirst({ where: { id: about.playerId, clubId }, select: { teamId: true } }),
   ]);
-  if (!member || !player) throw new ForbiddenError('That belongs to another club');
+  if ((!forThemselves && !memberships.length) || (!asGuardian && !player)) throw new ForbiddenError('That belongs to another club');
+  if ((!forThemselves && !memberships.some(keeps)) || (player && !keeps(player))) throw refused();
 }
 
 // ── Retention policies ──────────────────────────────────────────────────

@@ -35,10 +35,8 @@ import * as SuccessionSvc  from '../intelligence/succession.service';
 import * as CompetitionSvc from '../competition/competition.service';
 // Algorithms Step 2 — production telemetry of the registered algorithms
 import { observedAsync } from '../algorithms/telemetry';
-import { actorOfRequest } from '../middleware/team-scope.middleware';
-import { privateTeamScope } from '../identity/team-access.service';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 import { FINANCE_ROLES, MEDICAL_ROLES, VIDEO_PUBLISHING_ROLES, holdsClubRole } from '../security/club-roles';
-import { teamsOfRoles } from '../security/role-reach';
 import { observeMatchRatings } from '../player-stats/rating-observation';
 
 // ─── Actor helpers ────────────────────────────────────────────────────────────
@@ -49,15 +47,6 @@ function actor(req: Request): { userId: string; clubId: string; role?: string } 
     clubId: (req as any).user?.clubId  ?? '',
     role:   (req as any).user?.role,
   };
-}
-
-/** The teams a list is narrowed to for this caller; undefined for the whole club. */
-async function teamsOf(req: Request): Promise<string[] | undefined> {
-  const scope = await privateTeamScope(actorOfRequest(req));
-  // And, of those, the ones they hold the route's role for (security/role-reach.ts).
-  const byRole = teamsOfRoles(req);
-  if (scope.unrestricted) return byRole ?? undefined;
-  return byRole ? scope.teamIds.filter((id) => byRole.includes(id)) : scope.teamIds;
 }
 
 /** A clip's public link is for the people who may make one. */
@@ -257,7 +246,7 @@ export async function listInjuries(req: Request, res: Response, next: NextFuncti
       playerId:   req.query.playerId  as string | undefined,
       teamId:     req.query.teamId    as string | undefined,
       activeOnly: req.query.active === 'true' ? true : undefined,
-      teamScope:  await teamsOf(req),
+      teamScope:  await teamsReadIn(req),
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -328,7 +317,7 @@ export async function listVideoAssets(req: Request, res: Response, next: NextFun
       status:     req.query.status     as string | undefined,
       limit:      req.query.limit      ? +req.query.limit  : undefined,
       offset:     req.query.offset     ? +req.query.offset : undefined,
-      teamScope:  await teamsOf(req),
+      teamScope:  await teamsReadIn(req),
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -400,7 +389,7 @@ export async function listVideoClips(req: Request, res: Response, next: NextFunc
       matchId:  req.query.matchId  as string | undefined,
       limit:    req.query.limit    ? +req.query.limit  : undefined,
       offset:   req.query.offset   ? +req.query.offset : undefined,
-      teamScope: await teamsOf(req),
+      teamScope: await teamsReadIn(req),
     });
     res.json(presentClips(req, result));
   } catch (err) { next(err); }
@@ -455,7 +444,7 @@ export async function listVideoPlaylists(req: Request, res: Response, next: Next
       teamId: req.query.teamId as string | undefined,
       limit:  req.query.limit  ? +req.query.limit  : undefined,
       offset: req.query.offset ? +req.query.offset : undefined,
-      teamScope: await teamsOf(req),
+      teamScope: await teamsReadIn(req),
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -799,7 +788,7 @@ export async function rebuildStandings(req: Request, res: Response, next: NextFu
 export async function getVideoDashboard(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const a = actor(req);
-    const teamScope = await teamsOf(req);
+    const teamScope = await teamsReadIn(req);
     // Fetch assets (up to 100 most recent) + clip total + playlist total in parallel.
     const [assetsRes, clipsRes, playlistsRes] = await Promise.all([
       VideoAssetSvc.listAssets(a, { limit: 100, teamScope }),

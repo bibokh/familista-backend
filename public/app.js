@@ -2020,6 +2020,7 @@ function _restrictedNote(text) {
   return '<div class="empty" data-restricted><div class="empty-ttl">' + _esc(text) + '</div></div>';
 }
 var _RESTRICTED_MEDICAL = 'Injury details are restricted to medical staff and administrators.';
+var _RESTRICTED_LOAD = 'Training load and readiness are restricted to the technical and medical staff.';
 var _RESTRICTED_CONTRACT = 'Contract details are restricted to administrators and finance.';
 /** Whether a withheld part of a server record is the reason a value is missing. */
 function _isRestricted(record, part) {
@@ -39848,7 +39849,8 @@ function _renderIntelligenceBundle(c, d) {
         <td style="font-size:12px;color:var(--tx-2);">${f.pressureSuccess}%</td>
         <td><span style="font-size:10px;font-weight:700;color:${fatRiskColor[f.riskLevel] || 'var(--tx-3)'};">${f.riskLevel}</span></td>
       </tr>`).join('');
-  const fatiguePanelHTML = `
+  // How tired each player is belongs to the staff who act on it: for anybody else there is no such panel.
+  const fatiguePanelHTML = _isRestricted(d, 'load') ? '' : `
     <div class="card" style="padding:12px;margin-bottom:12px;">
       <div style="font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Fatigue & Pressure Indicators</div>
       <div style="overflow-x:auto;">
@@ -40205,8 +40207,8 @@ function _renderPredictionPanels(el, pred, d) {
 
   // ── P4: Fatigue Risk Forecast ─────────────────────────────────────────────
   const fr      = pred.fatigueRisk;
-  const frColor = RISK_COLOR[fr.peakRisk];
-  const fatigueHTML = `
+  const frColor = fr ? RISK_COLOR[fr.peakRisk] : '';
+  const fatigueHTML = !fr ? '' : `
   <div style="${CARD_STYLE}background:var(--glass);">
     ${HDR('Fatigue Risk Forecast')}
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
@@ -41301,6 +41303,10 @@ let _analyticsReadiness  = null;
 let _analyticsRisks      = null;
 let _analyticsPlayerData = null;
 let _analyticsPlayerId   = null;
+// The server refused load, readiness and risk to this reader's role: said on the panels, not left loading.
+let _analyticsLoadRestricted = false;
+let _analyticsRiskRestricted = false;
+let _analyticsTeamRestricted = false;
 
 function renderAnalyticsHTML() {
   return `<div class="page" id="pg-analytics">
@@ -41376,6 +41382,7 @@ function _renderAnalyticsDashboard(el) {
           <div class="bar-val" style="font-family:var(--mono);color:var(--blue);">${g.avgLoad.toFixed(0)}</div>
         </div>`;
       }).join('')
+    : _analyticsLoadRestricted ? _restrictedNote(_RESTRICTED_LOAD)
     : '<div style="color:var(--tx-3);font-size:12px;">No GPS data in last 14 days</div>';
 
   // BUG 4 FIX: bars built from real team attribute averages (no hardcoded values)
@@ -41582,6 +41589,7 @@ function _renderAnalyticsPlayers(el) {
 
   // List view — readiness cards
   const rd = _analyticsReadiness;
+  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_LOAD); return; }
   if (!rd) { el.innerHTML = loadingHTML('Loading player analytics…'); return; }
   if (!rd.length) {
     el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--tx-3);">No active players found</div>';
@@ -41639,6 +41647,7 @@ async function openPlayerAnalytics(playerId) {
 
 function _renderAnalyticsTeam(el) {
   const td = _analyticsTeam;
+  if (!td && _analyticsTeamRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_LOAD); return; }
   if (!td) { el.innerHTML = loadingHTML('Loading team analytics…'); return; }
 
   const s  = td.summary || {};
@@ -41743,6 +41752,7 @@ function _renderAnalyticsTeam(el) {
 
 function _renderAnalyticsRisks(el) {
   const rd = _analyticsRisks;
+  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_LOAD); return; }
   if (!rd) { el.innerHTML = loadingHTML('Loading risk alerts…'); return; }
 
   const alerts = rd.alerts || [];
@@ -41814,6 +41824,10 @@ async function loadAnalyticsData() {
     if (readR.status === 'fulfilled' && readR.value?.data)    _analyticsReadiness= readR.value.data;
     if (risksR.status=== 'fulfilled' && risksR.value?.data)   _analyticsRisks    = risksR.value.data;
     if (teamR.status === 'fulfilled' && teamR.value?.data)    _analyticsTeam     = teamR.value.data;
+    const refused = (r) => r.status === 'rejected' && !!r.reason && r.reason.status === 403;
+    _analyticsLoadRestricted = refused(gpsR);
+    _analyticsTeamRestricted = refused(teamR);
+    _analyticsRiskRestricted = refused(readR) || refused(risksR);
 
     // Refresh overview if not already loaded
     if (!_analyticsOverview) {
@@ -47239,6 +47253,7 @@ function _taiRenderRecs() {
 function _taiRenderWorkload() {
   var tai = State.tacticalAI;
   var risks = tai.teamAnalysis ? tai.teamAnalysis.playerWorkloadRisk : null;
+  if (_isRestricted(tai.teamAnalysis, 'load')) return _restrictedNote(_RESTRICTED_LOAD);
   if (!risks) return '<div class="card" style="padding:24px;text-align:center;color:var(--tx-3);">No workload data — load team analysis first.</div>';
   if (risks.length === 0) return '<div class="card" style="padding:24px;text-align:center;color:var(--green-l);">✓ No players in high ACWR risk zone this week.</div>';
 
@@ -47319,8 +47334,8 @@ async function loadTacticalAIData() {
       var sub = document.getElementById('tai-sub');
       if (sub && res) {
         sub.textContent = res.matchesAnalyzed + ' matches analysed · ' +
-          res.topRecommendations.length + ' recommendations · ' +
-          res.playerWorkloadRisk.length + ' workload risk';
+          res.topRecommendations.length + ' recommendations' +
+          (_isRestricted(res, 'load') ? '' : ' · ' + res.playerWorkloadRisk.length + ' workload risk');
       }
     } catch (e) {
       State.tacticalAI.teamAnalysis = null;
@@ -48977,7 +48992,7 @@ async function loadStatsData() {
     State.stats._selectedTeamId = firstTeamId.teamId;
     try {
       State.stats.squadReadiness = await api('/phase-q/workload/teams/' + firstTeamId.teamId + '/readiness');
-    } catch (_) { State.stats.squadReadiness = null; }
+    } catch (err) { State.stats.squadReadiness = null; State.stats.readinessRestricted = !!err && err.status === 403; }
   }
 
   State.stats._loading = false;
@@ -49310,6 +49325,8 @@ function _siWorkload() {
   var body = '';
   if (!selTeam) {
     body = '<div class="si-no-data">Select a team to load workload data.</div>';
+  } else if (!readiness && State.stats.readinessRestricted) {
+    body = _restrictedNote(_RESTRICTED_LOAD);
   } else if (!readiness) {
     body = loadingHTML('Loading readiness…');
   } else if (readiness.highRisk.length === 0) {
@@ -49347,8 +49364,10 @@ async function siLoadReadiness(teamId) {
   siRenderTab();
   try {
     State.stats.squadReadiness = await api('/phase-q/workload/teams/' + teamId + '/readiness');
+    State.stats.readinessRestricted = false;
   } catch (err) {
-    showToast('Failed to load workload: ' + ((err && err.userMessage) || (err && err.message) || 'Error'), 'error');
+    State.stats.readinessRestricted = !!err && err.status === 403;
+    if (!State.stats.readinessRestricted) showToast('Failed to load workload: ' + ((err && err.userMessage) || (err && err.message) || 'Error'), 'error');
   }
   siRenderTab();
 }
@@ -65773,7 +65792,8 @@ function _tfRtFlush() {
   var open = typeof document !== 'undefined' && document.getElementById('pg-transfers');
   var tab = _TF.tab;
 
-  if (d.market)   jobs.push(_tfSyncServerMarket().then(function () { return _tfSyncMyListings(); }));
+  if (!_tfHasDesk()) d.balance = d.shortlist = d.activity = d.offers = false;   // the desk's own reads
+  if (d.market)   jobs.push(_tfSyncServerMarket().then(function () { return _tfHasDesk() ? _tfSyncMyListings() : null; }));
   if (d.auctions) jobs.push(_tfAucLoad().then(function () { _TF_AUC.detail = {}; }));
   if (d.balance)  jobs.push(_tfSyncBalance());
   if (d.notifications) jobs.push(_tfNotifLoad());
@@ -68905,9 +68925,10 @@ async function _tfSyncAllNow() {
   // The header states how many needs are open and how many negotiations are
   // live. Both were read only when their own tab was opened, so a manager
   // landing on Auctions saw zero for them however much the server held.
-  await Promise.all([_tfSyncServerMarket(), _tfSyncMyListings(), _tfSyncBalance(), _tfNotifLoad(),
-    _tfScoutLoadShortlist(), _tfDeskLoad(),
-    _tfNegLoadNeeds(), _tfNegLoadActivity(),
+  // The desk's own reads are asked for by its staff: the server answers nobody else.
+  const desk = _tfHasDesk();
+  await Promise.all([_tfSyncServerMarket(), _tfNotifLoad(), _tfNegLoadNeeds(),
+    ...(desk ? [_tfSyncMyListings(), _tfSyncBalance(), _tfScoutLoadShortlist(), _tfDeskLoad(), _tfNegLoadActivity()] : []),
     // The staff market used to be read here too — six more requests, fired by
     // the player market's hydration, for a board nobody had asked for. Nothing
     // the Transfers page draws comes from them, so this was Coach Market being

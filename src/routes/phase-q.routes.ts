@@ -54,6 +54,7 @@ router.param('injuryId', (req, res, next) => requireRowTeamPrivate('injury', 'in
 router.param('playlistId', (req, res, next) => requireRowTeamPrivate('videoPlaylist', 'playlistId')(req, res, next));
 router.param('annotationId', (req, res, next) => requireRowTeamPrivate('videoAnnotation', 'annotationId')(req, res, next));
 router.param('clipId', (req, res, next) => requireRowTeamPrivate('videoClip', 'clipId')(req, res, next));
+router.param('assetId', (req, res, next) => requireRowTeamPrivate('videoAsset', 'assetId')(req, res, next));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC routes — no JWT required (share token IS the credential).
@@ -116,7 +117,7 @@ router.post  ('/workload/players/:playerId/recompute', performance, C.recomputeW
 // Squad readiness dashboard — a team's own availability, which is private to
 // the people who work on that team. The team named in the URL is checked
 // against the caller's assignments before the dashboard is read.
-router.get   ('/workload/teams/:teamId/readiness',   requireTeamPrivate({ keys: ['teamId'], required: true }), C.squadReadiness);
+router.get   ('/workload/teams/:teamId/readiness',   performance, requireTeamPrivate({ keys: ['teamId'], required: true }), C.squadReadiness);
 
 // Injuries — CRUD
 router.post  ('/workload/injuries',                   medical, requireRowTeamPrivate('player', 'playerId'), C.recordInjury);
@@ -134,7 +135,7 @@ router.get   ('/workload/players/:playerId/medical',   medical, C.getPlayerMedic
 
 // Assets
 router.post  ('/video/assets/request-upload',        technical, requireTeamPrivate({ keys: ['teamId'] }), C.requestVideoUpload);
-router.post  ('/video/assets/confirm-upload',        technical, C.confirmVideoUpload);
+router.post  ('/video/assets/confirm-upload',        technical, requireRowTeamPrivate('videoAsset', 'assetId'), C.confirmVideoUpload);
 router.get   ('/video/assets',                       C.listVideoAssets);
 router.get   ('/video/assets/:assetId',              C.getVideoAsset);
 router.get   ('/video/assets/:assetId/stream',               C.getVideoStreamUrl);

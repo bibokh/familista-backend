@@ -35,6 +35,7 @@ import { prisma } from '../config/database';
 import { logSecurityEvent } from '../security/security-event.service';
 import { hasPlatformAuthority } from '../platform/access-levels';
 import { teamsReached } from '../identity/club-standing';
+import { teamReached } from '../security/role-reach';
 
 interface Lookup {
   param: string;
@@ -137,6 +138,11 @@ function admitRow(
       payload:   { route: req.originalUrl, param, value, scope: 'TEAM', attemptedTeam: row.teamId, allowedTeams: [...teamScope] },
     });
     res.status(403).json({ success: false, message: 'Forbidden — team scope' });
+    return false;
+  }
+  // And the role the route asks for is held for that team (security/role-reach.ts).
+  if (row.teamId && !teamReached(req, row.teamId)) {
+    res.status(403).json({ success: false, message: 'Your role in this club does not allow this' });
     return false;
   }
   return true;

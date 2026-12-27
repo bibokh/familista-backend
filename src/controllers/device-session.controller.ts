@@ -6,8 +6,7 @@ import * as svc from '../services/device-session.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { presentSensorPackets } from '../security/biometric-telemetry';
-import { actorOfRequest } from '../middleware/team-scope.middleware';
-import { assertCanViewTeamPrivate } from '../identity/team-access.service';
+import { assertTeamPrivateFor } from '../middleware/team-scope.middleware';
 
 const SENSOR_KIND = ['GPS','IMU','ECG','HEART_RATE','HEALTH_BUNDLE','EVENT','VISION_FRAME','TURF_NODE','POWER','DIAGNOSTIC'] as const;
 const DEVICE_MODELS = [
@@ -155,7 +154,7 @@ export async function listPackets(req: Request, res: Response, next: NextFunctio
     // A session recorded for a team is that team's private data, as its
     // matches are (team-scope.middleware.ts): the club, then the team.
     const session = await svc.getSession(req.params.id, req.user!.clubId);
-    if (session.teamId) await assertCanViewTeamPrivate(actorOfRequest(req), session.teamId);
+    if (session.teamId) await assertTeamPrivateFor(req, session.teamId);
     const items = await svc.listPackets(req.params.id, req.user!.clubId, {
       kind:  q.kind,
       from:  parseDateMaybe(q.from),

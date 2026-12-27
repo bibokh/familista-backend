@@ -12,6 +12,7 @@ import * as authCtrl    from '../controllers/device-auth.controller';
 import * as gpsCtrl     from '../controllers/gps-status.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { acceptUserOrDevice, authorizeClubOrDevice } from '../middleware/device-auth.middleware';
+import { requireRowTeamPrivate, requireTeamPrivate } from '../middleware/team-scope.middleware';
 import { DEVICE_READING_ROLES, PERFORMANCE_ROLES } from '../security/club-roles';
 
 const router = Router();
@@ -47,9 +48,9 @@ router.get('/gps-status',                authenticate, reading, gpsCtrl.getFleet
 
 // ── 2. User-authenticated session lifecycle ──────────────────────────────
 router.get('/sessions',                  authenticate, reading, ctrl.listSessions);
-router.post('/sessions',                 authenticate, authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF','ANALYST'), ctrl.openSession);
+router.post('/sessions',                 authenticate, authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF','ANALYST'), requireTeamPrivate({ keys: ['teamId'] }), requireRowTeamPrivate('match', 'matchId'), ctrl.openSession);
 router.get('/sessions/:id',              authenticate, reading, ctrl.getSession);
-router.post('/sessions/:id/close',       authenticate, authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF','ANALYST'), ctrl.closeSession);
+router.post('/sessions/:id/close',       authenticate, authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF','ANALYST'), requireRowTeamPrivate('deviceSession', 'id'), ctrl.closeSession);
 router.get('/sessions/:id/packets',      authenticate, reading, ctrl.listPackets);
 
 export default router;

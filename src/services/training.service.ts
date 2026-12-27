@@ -558,7 +558,7 @@ export async function getTrainingAttendance(sessionId: string, clubId: string) {
   });
 
   const summary = summariseMarks(records.map((r) => r.mark));
-  return { sessionId, items, summary };
+  return { sessionId, teamId: session.teamId, items, summary };
 }
 
 export async function setTrainingAttendance(

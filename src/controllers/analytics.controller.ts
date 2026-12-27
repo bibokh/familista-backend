@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import * as analyticsService from '../services/analytics.service';
 import { sendSuccess } from '../utils/response';
 import { BadRequestError, NotFoundError } from '../utils/errors';
+import { PERFORMANCE_ROLES, teamsHeldFor } from '../security/club-roles';
 import { presentPlayerAnalytics, presentTeamAnalytics } from '../security/player-record';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,9 +13,12 @@ function safeInt(raw: unknown, fallback: number, min: number, max: number): numb
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 }
 
+/** The teams whose load, readiness and risk this reader works with: null for the whole club, empty for none. */
+const loadTeams = (req: Request): string[] | null => teamsHeldFor(req.user, PERFORMANCE_ROLES);
+
 export async function getOverview(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await analyticsService.getClubAnalytics(req.user!.clubId);
+    const data = await analyticsService.getClubAnalytics(req.user!.clubId, loadTeams(req));
     return sendSuccess(res, data);
   } catch (err) { return next(err); }
 }
@@ -32,7 +36,7 @@ export async function getGpsLoadTrend(req: Request, res: Response, next: NextFun
   try {
     // BUG 3 FIX: same NaN-safe treatment for days.
     const days = safeInt(req.query.days, 14, 1, 90);
-    const data  = await analyticsService.getGpsLoadTrend(req.user!.clubId, days);
+    const data  = await analyticsService.getGpsLoadTrend(req.user!.clubId, days, loadTeams(req));
     return sendSuccess(res, data);
   } catch (err) { return next(err); }
 }
@@ -51,21 +55,22 @@ export async function getPlayerAnalytics(req: Request, res: Response, next: Next
 
 export async function getTeamAnalytics(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await analyticsService.getTeamAnalytics(req.user!.clubId);
-    return sendSuccess(res, presentTeamAnalytics(req.user, data));
+    const teams = loadTeams(req);
+    const data = await analyticsService.getTeamAnalytics(req.user!.clubId, teams);
+    return sendSuccess(res, presentTeamAnalytics(req.user, teams, data));
   } catch (err) { return next(err); }
 }
 
 export async function getReadinessScores(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await analyticsService.getReadinessScores(req.user!.clubId);
+    const data = await analyticsService.getReadinessScores(req.user!.clubId, loadTeams(req));
     return sendSuccess(res, data);
   } catch (err) { return next(err); }
 }
 
 export async function getRiskAlerts(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await analyticsService.getRiskAlerts(req.user!.clubId);
+    const data = await analyticsService.getRiskAlerts(req.user!.clubId, loadTeams(req));
     return sendSuccess(res, data);
   } catch (err) { return next(err); }
 }

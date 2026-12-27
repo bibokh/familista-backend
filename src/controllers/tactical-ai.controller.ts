@@ -3,6 +3,8 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import { sendSuccess }   from '../utils/response';
+import { PERFORMANCE_ROLES } from '../security/club-roles';
+import { holdsForTeamsNamed } from '../security/role-reach';
 import * as svc          from '../tactical/tactical-ai.service';
 
 export async function getMatchAnalysis(
@@ -21,6 +23,7 @@ export async function getTeamAnalysis(
     const raw   = req.query['matches'];
     const limit = Math.min(parseInt(typeof raw === 'string' ? raw : '5', 10) || 5, 10);
     const data  = await svc.analyzeTeam(req.params['teamId']!, req.user!.clubId, limit);
-    sendSuccess(res, data);
+    // The team's tactics are for everybody assigned to it; who is overloaded is for the staff who act on it.
+    sendSuccess(res, holdsForTeamsNamed(req, PERFORMANCE_ROLES) ? data : svc.withoutWorkload(data));
   } catch (err) { next(err); }
 }

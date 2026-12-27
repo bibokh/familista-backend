@@ -59,7 +59,7 @@ router.delete('/ops/guardians/:id',                      authorize('CLUB_ADMIN',
 router.post('/ops/attendance/training',                  authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','SUPER_ADMIN'), ctrl.markTrainingAttendance);
 router.get ('/ops/attendance/training/:sessionId',               staff, ctrl.listTrainingAttendance);
 router.post('/ops/attendance/match',                     authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','ANALYST','SUPER_ADMIN'), ctrl.markMatchAttendance);
-router.get ('/ops/attendance/match/:matchId',                                                                                                     ctrl.listMatchAttendance);
+router.get ('/ops/attendance/match/:matchId',                    staff, ctrl.listMatchAttendance);
 
 // ── Operations: payments ───────────────────────────────────────────────
 router.post('/ops/payments',                             authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.createPayment);

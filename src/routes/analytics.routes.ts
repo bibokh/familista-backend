@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/analytics.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { PERFORMANCE_ROLES } from '../security/club-roles';
 
 const router = Router();
 router.use(authenticate);
@@ -19,7 +20,7 @@ guardTeamScopedRouter(router);
 // ── Existing endpoints ─────────────────────────────────────────────────────
 router.get('/overview',          ctrl.getOverview);
 router.get('/performance-trend', ctrl.getPerformanceTrend);
-router.get('/gps-load',          ctrl.getGpsLoadTrend);
+router.get('/gps-load',          authorizeClub(PERFORMANCE_ROLES), ctrl.getGpsLoadTrend);
 
 // ── New endpoints ──────────────────────────────────────────────────────────
 // Player drill-down analytics. What of it a reader sees follows the player's record (security/player-record.ts).

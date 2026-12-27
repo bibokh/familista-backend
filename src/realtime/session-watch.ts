@@ -22,6 +22,7 @@
 
 import type { Request, Response } from 'express';
 import { assignmentsKey, onIdentityForgotten, sessionStillValid } from '../middleware/auth.middleware';
+import { actingRoleOf } from '../security/role-reach';
 import { logger } from '../utils/logger';
 
 export interface WatchedSession {
@@ -76,7 +77,7 @@ export function watchRequestSession(req: Request, res: Response, channel: string
   if (!user?.id) return;
   const tokenVersion = (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null;
   const unwatch = watchSession({
-    userId: user.id, tokenVersion, channel, opened: { clubId: user.clubId, role: user.role, holds: user.clubAssignments && assignmentsKey(user.clubAssignments) },
+    userId: user.id, tokenVersion, channel, opened: { clubId: user.clubId, role: actingRoleOf(req), holds: user.clubAssignments && assignmentsKey(user.clubAssignments) },
     close: () => endStream(res),
   });
   res.on('close', unwatch);

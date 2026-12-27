@@ -740,7 +740,7 @@ export async function addGpsData(
 // ─────────────────────────────────────────────────────────────────────────
 
 export async function getPlayerSeasonStats(playerId: string, clubId: string) {
-  await getPlayerById(playerId, clubId);
+  const { teamId } = await getPlayerById(playerId, clubId);
 
   const stats = await prisma.playerMatchStat.aggregate({
     where: { playerId },
@@ -755,11 +755,11 @@ export async function getPlayerSeasonStats(playerId: string, clubId: string) {
     _max: { topSpeed: true },
   });
 
-  return { matchStats: stats, gpsAverages: gps };
+  return { teamId, stats: { matchStats: stats, gpsAverages: gps } };
 }
 
 export async function getPlayerAttendance(playerId: string, clubId: string) {
-  await getPlayerById(playerId, clubId);
+  const { teamId } = await getPlayerById(playerId, clubId);
 
   // Training attendance via PlayerTrainingStat rows. Only schema-valid fields
   // are aggregated here; richer metrics (rpe / load / distance) live on the
@@ -778,7 +778,7 @@ export async function getPlayerAttendance(playerId: string, clubId: string) {
     }),
   ]);
 
-  return {
+  const attendance = {
     aggregate: {
       sessions:  aggregate._count?._all ?? 0,
       avgRating: aggregate._avg?.rating ?? null,
@@ -793,6 +793,7 @@ export async function getPlayerAttendance(playerId: string, clubId: string) {
       notes:       r.notes,
     })),
   };
+  return { teamId, attendance };
 }
 
 // ─────────────────────────────────────────────────────────────────────────

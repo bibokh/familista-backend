@@ -8,6 +8,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import * as att   from '../launch/attendance-report.service';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 import * as bal   from '../launch/balance.service';
 import * as inbox from '../launch/notifications-inbox.service';
 import * as stat  from '../launch/status.service';
@@ -55,14 +56,14 @@ const reportQuery = z.object({
 export async function trainingAttendance(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = reportQuery.safeParse(req.query); if (!parsed.success) throw zerr(parsed.error);
-    return sendSuccess(res, await att.trainingAttendanceReport(actor(req), parsed.data));
+    return sendSuccess(res, await att.trainingAttendanceReport(actor(req), { ...parsed.data, teamIds: await teamsReadIn(req) }));
   } catch (err) { return next(err); }
 }
 
 export async function matchAttendance(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = reportQuery.safeParse(req.query); if (!parsed.success) throw zerr(parsed.error);
-    return sendSuccess(res, await att.matchAttendanceReport(actor(req), parsed.data));
+    return sendSuccess(res, await att.matchAttendanceReport(actor(req), { ...parsed.data, teamIds: await teamsReadIn(req) }));
   } catch (err) { return next(err); }
 }
 

@@ -78,11 +78,29 @@ export function standingOf(
   if (!clubId) return { clubId: open ?? person.clubId, role: null, clubRoles: [] };
 
   const clubRoles = [...new Set(memberships.filter((m) => m.clubId === clubId).map((m) => m.role))];
+  return { clubId, role: strongestOf(clubRoles, person.role === UserRole.MANAGER && clubId === person.clubId), clubRoles };
+}
+
+/** The strongest of these roles, as an account-level role. `manager`: the club's administrator carries the manager's title. */
+function strongestOf(clubRoles: readonly MembershipRole[], manager: boolean): UserRole {
   const asAccount = clubRoles.map(accountRoleFor);
   const role = SENIORITY.find((r) => asAccount.includes(r)) ?? UserRole.PLAYER;
-  const manager = person.role === UserRole.MANAGER && clubId === person.clubId
-    && role === UserRole.CLUB_ADMIN && !clubRoles.includes(MembershipRole.CLUB_OWNER);
-  return { clubId, role: manager ? UserRole.MANAGER : role, clubRoles };
+  return manager && role === UserRole.CLUB_ADMIN && !clubRoles.includes(MembershipRole.CLUB_OWNER) ? UserRole.MANAGER : role;
+}
+
+/**
+ * What somebody acting as `acting` is for these teams: the strongest role they
+ * hold for each, and of those the least. Medical staff of one team whose child
+ * plays in another reads the other as a parent does.
+ */
+export function roleForTeams(acting: UserRole, held: ReadonlyArray<Pick<HeldMembership, 'teamId' | 'role'>>, teamIds: Iterable<string>): UserRole {
+  if (acting === UserRole.SUPER_ADMIN || !held.length) return acting;
+  let role: UserRole | null = null;
+  for (const id of teamIds) {
+    const here = strongestOf(held.filter((m) => !m.teamId || m.teamId === id).map((m) => m.role), acting === UserRole.MANAGER);
+    if (!role || SENIORITY.indexOf(here) > SENIORITY.indexOf(role)) role = here;
+  }
+  return role ?? acting;
 }
 
 /**
