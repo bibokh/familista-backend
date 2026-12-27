@@ -634,6 +634,117 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([await own(R.CLUB_ADMIN), await own(R.PARENT), await own(R.PLAYER)]).toEqual([1, 0, 0]);
   });
 
+  it('what was found about a team, by the AI layer or in a plan, is read by the people of that team', async () => {
+    // Where a record may belong: the first five are team 1's to read, the last two everybody's, the rest team 2's.
+    const PLACES: Record<string, Row> = {
+      team: { teamId: TEAM.a1 }, player: { playerId: PLAYER.a1 }, match: { matchId: REC.match }, calledUp: { playerId: PLAYER.a2, matchId: REC.match }, lentOut: { playerId: PLAYER.a1, matchId: REC.match2 },
+      otherTeam: { teamId: TEAM.a2 }, otherPlayer: { playerId: PLAYER.a2 }, otherMatch: { matchId: REC.match2 },
+      noTeam: { playerId: PLAYER.aNoTeam }, club: {},
+    };
+    const MINE = ['team', 'player', 'match', 'calledUp', 'lentOut', 'noTeam', 'club'], ALL = Object.keys(PLACES);
+    const placed: Record<string, Record<string, string>> = {};
+    const base = { clubId: A }, player = ({ playerId, ...rest }: Row) => { void playerId; return rest; }, day = new Date();
+    await system(async (tx) => {
+      const put = async (name: string, table: string, row: (at: Row) => Row, places = ALL) => {
+        placed[name] = {};
+        for (const place of places) placed[name][place] = (await tx[table].create({ data: { ...base, ...row(PLACES[place]) } })).id;
+      };
+      await put('tacticalAlert', 'aIAlert', (at) => ({ ...at, kind: 'FORMATION_DRIFT' }));
+      await put('medicalAlert', 'aIAlert', (at) => ({ ...at, kind: 'FATIGUE' }));
+      await put('recommendation', 'aIRecommendation', (at) => ({ ...at, agent: 'TACTICAL', kind: 'TACTICAL_ADJUSTMENT', content: {} }));
+      const byMatch = ['team', 'match', 'otherTeam', 'otherMatch', 'club'];
+      await put('report', 'aIReport', (at) => ({ ...player(at), agent: 'MATCH_OPS', kind: 'MATCH_SUMMARY', title: 'T', content: 'C' }), byMatch);
+      await put('tacticalPrediction', 'prediction', (at) => ({ ...at, kind: 'TACTICAL_COLLAPSE', score: 0.5, components: {} }));
+      await put('medicalPrediction', 'prediction', (at) => ({ ...at, kind: 'INJURY_RISK', score: 0.5, components: {} }));
+      await put('coaching', 'coachRecommendation', (at) => ({ ...at, kind: 'TACTICAL', rationale: 'R', payload: {} }));
+      await put('job', 'aIAgentJob', (at) => ({ ...at, agent: 'TACTICAL', kind: 'INTELLIGENCE.TACTICAL_ADVISOR', input: {} }), ['team', 'otherTeam', 'club']);
+      await put('scan', 'aIAgentJob', (at) => ({ ...at, agent: 'MEDICAL', kind: 'INTELLIGENCE.INJURY_RISK_SCAN', input: {} }), ['team', 'otherTeam', 'club']);
+      await put('loadPlan', 'loadDistributionPlan', (at) => ({ ...at, weekStart: day, payload: {} }), ['team', 'otherTeam', 'club']);
+      await put('recovery', 'recoveryPlan', (at) => ({ ...at, fromDate: day, toDate: day, payload: {} }), ['player', 'otherPlayer', 'noTeam']);
+    });
+    const seen = (name: string, body: unknown) => { const text = JSON.stringify(body); return Object.keys(placed[name]).filter((k) => text.includes(placed[name][k])); };
+    const of = (name: string, places: string[]) => Object.keys(placed[name]).filter((k) => places.includes(k));
+    const lists: Array<[string, string]> = [
+      ['tacticalAlert', `${V1}/ai-ops/alerts?limit=200`], ['recommendation', `${V1}/ai-ops/recommendations?limit=200`], ['report', `${V1}/ai-ops/reports?limit=200`],
+      ['tacticalPrediction', `${V1}/predictive/predictions?limit=200`], ['coaching', `${V1}/phase-l/coaching/recommendations`],
+      ['job', `${V1}/automation/agents/jobs?limit=100`], ['job', `${V1}/phase-s/intelligence/jobs?limit=50`], ['loadPlan', `${V1}/phase-m/training/plans`], ['recovery', `${V1}/phase-m/training/plans`],
+    ];
+    const medical: Array<[string, string]> = [['medicalAlert', lists[0][1]], ['medicalPrediction', lists[3][1]], ['scan', lists[5][1]], ['scan', lists[6][1]]];
+    const reads = (who: string, asked: Array<[string, string]>) => Promise.all(asked.map(async ([name, p]) => [name, p, seen(name, (await as(who)('get', p)).body)]));
+    const wanted = (asked: Array<[string, string]>, places: string[]) => asked.map(([name, p]) => [name, p, of(name, places)]);
+    expect(await reads(R.HEAD_COACH, lists)).toEqual(wanted(lists, MINE));
+    expect(await reads(COACH_WITH_CHILD, lists)).toEqual(wanted(lists, MINE));
+    expect(await reads(R.CLUB_ADMIN, lists)).toEqual(wanted(lists, ALL));
+    // Medical records are the medical staff's: one team's, or the club's.
+    expect(await reads(R.HEAD_COACH, medical)).toEqual(wanted(medical, []));
+    expect(await reads(R.MEDICAL_STAFF, medical)).toEqual(wanted(medical, ALL));
+    // Who is medical staff of one team and scouts for the club reads that team's.
+    expect(await reads(MEDIC_AND_SCOUT, medical)).toEqual(wanted(medical, MINE));
+    expect((await as(R.SCOUT)('get', `${V1}/phase-m/training/plans`)).status).toBe(403);
+
+    // Asked for under a match, the lists are that match's.
+    for (const [name, at] of [['tacticalAlert', 'alerts'], ['recommendation', 'recommendations'], ['report', 'reports']]) {
+      expect([at, seen(name, (await as(R.HEAD_COACH)('get', `${V1}/matches/${REC.match}/${at}?limit=200`)).body)]).toEqual([at, of(name, ['match', 'calledUp'])]);
+      expect((await as(R.HEAD_COACH)('get', `${V1}/matches/${REC.match2}/${at}`)).status).toBe(403);
+      // The path says which match, whatever the query adds.
+      expect([at, seen(name, (await as(R.CLUB_ADMIN)('get', `${V1}/matches/${REC.match}/${at}?matchId=${REC.match2}`)).body)]).toEqual([at, of(name, ['match', 'calledUp'])]);
+    }
+
+    // One record by its id: the same people, and for anybody else there is none.
+    const one = (name: string, place: string): Array<['get' | 'post', string]> => {
+      const it = placed[name][place];
+      if (/Alert/.test(name)) return ['ack', 'resolve'].map((v) => ['post', `${V1}/ai-ops/alerts/${it}/${v}`]);
+      if (name === 'recommendation') return [['post', `${V1}/ai-ops/recommendations/${it}/ack`]];
+      if (name === 'report') return [['get', `${V1}/ai-ops/reports/${it}`]];
+      return [['get', `${V1}/ai-ops/jobs/${it}`], ['get', `${V1}/automation/agents/jobs/${it}`], ['get', `${V1}/phase-s/intelligence/jobs/${it}`]];
+    };
+    for (const [who, names] of [[R.HEAD_COACH, ['tacticalAlert', 'recommendation', 'report', 'job']], [MEDIC_AND_SCOUT, ['medicalAlert', 'scan']]] as Array<[string, string[]]>) {
+      for (const name of names) for (const place of Object.keys(placed[name])) for (const [m, p] of one(name, place)) {
+        expect([name, place, p, (await as(who)(m, p)).status]).toEqual([name, place, p, MINE.includes(place) ? 200 : 404]);
+      }
+    }
+    // The refusal is the answer to an id that names nothing; muting and cancelling ask the same.
+    const [refused, nothing] = [await as(R.HEAD_COACH)('get', `${V1}/ai-ops/reports/${placed.report.otherTeam}`), await as(R.HEAD_COACH)('get', `${V1}/ai-ops/reports/${id()}`)];
+    expect([refused.status, refused.body.message]).toEqual([nothing.status, nothing.body.message]);
+    expect((await as(R.HEAD_COACH)('post', `${V1}/ai-ops/alerts/${placed.tacticalAlert.otherTeam}/mute`)).status).toBe(404);
+    expect((await as(R.HEAD_COACH)('post', `${V1}/automation/agents/jobs/${placed.job.otherTeam}/cancel`, {})).status).toBe(404);
+    expect((await as(R.HEAD_COACH)('post', `${V1}/automation/agents/jobs/${placed.job.team}/cancel`, {})).status).toBe(200);
+    expect(await system(async (tx) => [(await tx.aIAlert.findUnique({ where: { id: placed.tacticalAlert.otherTeam } })).status, (await tx.aIAgentJob.findUnique({ where: { id: placed.job.otherTeam } })).status])).toEqual(['OPEN', 'PENDING']);
+
+    // A job started for a team or a match is that team's from the start; one from before says it in its input.
+    const started = [await as(R.CLUB_ADMIN)('post', `${V1}/ai-ops/agents/TACTICAL/run`, { kind: 'REVIEW', matchId: REC.match2 }), await as(R.MEDICAL_STAFF)('post', `${V1}/phase-s/intelligence/jobs/teams/${TEAM.a2}/injury-risk`, {})];
+    const before = await system((tx) => tx.aIAgentJob.create({ data: { ...base, agent: 'MEDICAL', kind: 'INTELLIGENCE.INJURY_RISK_SCAN', input: { entityId: TEAM.a2 } } }));
+    const jobIds = started.map((r) => r.body.data?.id ?? r.body.id ?? r.body.job?.id);
+    expect(await system(async (tx) => Promise.all(jobIds.map(async (j) => (await tx.aIAgentJob.findUnique({ where: { id: j } }))?.teamId)))).toEqual([TEAM.a2, TEAM.a2]);
+    expect([(await as(MEDIC_AND_SCOUT)('get', `${V1}/phase-s/intelligence/jobs/${before.id}`)).status, (await as(R.MEDICAL_STAFF)('get', `${V1}/phase-s/intelligence/jobs/${before.id}`)).status]).toEqual([404, 200]);
+  });
+
+  it('sensors, cameras, edge nodes and questions to the AI name rows of the caller’s team', async () => {
+    const [rig, node, assetB, clipB] = [id(), id(), id(), id()];
+    const packets = await system(async (tx) => {
+      await tx.cameraRig.create({ data: { id: rig, clubId: A, label: 'Rig' } });
+      await tx.edgeNode.create({ data: { id: node, clubId: A, kind: 'CAMERA' } });
+      await tx.videoAsset.create({ data: { id: assetB, clubId: B, title: 'B' } });
+      await tx.videoClip.create({ data: { id: clipB, clubId: B, assetId: assetB, title: 'B', startSec: 0, endSec: 1 } });
+      return Promise.all([PLAYER.a1, PLAYER.a2].map(async (playerId) => (await tx.biomechanicalPacket.create({ data: { clubId: A, playerId, monotonicMs: 1n, deviceTsMs: 1n } })).id));
+    });
+    const coach = as(R.HEAD_COACH);
+    const about = (match: string, player: string): Array<['post', string, Row]> => [
+      ['post', `${V1}/neuro/rigs/${rig}/sync-sessions`, { matchId: match }],
+      ['post', `${V1}/neuro/biomech/${REC.device}/packet`, { playerId: player, payload: { deviceTsMs: Date.now() } }],
+      ['post', `${V1}/edge/nodes/${node}/inference`, { matchId: match, kind: 'K', payload: {}, capturedAt: 1 }],
+    ];
+    const states = (asked: Array<['post', string, Row]>) => Promise.all(asked.map(async ([m, u, b]) => [u, (await coach(m, u, b)).status]));
+    expect(await states(about(REC.match2, PLAYER.a2))).toEqual(about(REC.match2, PLAYER.a2).map(([, u]) => [u, 403]));
+    expect(await states(about(REC.match, PLAYER.a1))).toEqual(about(REC.match, PLAYER.a1).map(([, u]) => [u, 201]));
+    const listed = async (who: string) => { const t = JSON.stringify((await as(who)('get', `${V1}/neuro/biomech`)).body); return packets.map((p: string) => t.includes(p)); };
+    expect([await listed(R.HEAD_COACH), await listed(R.CLUB_ADMIN)]).toEqual([[true, false], [true, true]]);
+    expect((await coach('post', `${V1}/ai/analyze`, { prompt: 'How is he?', playerId: PLAYER.a2 })).status).toBe(403);
+    expect((await coach('get', `${V1}/predictive/predictions?matchId=${REC.match2}`)).status).toBe(403);
+    // A playlist holds the club's own clips.
+    expect([403, 404]).toContain((await as(R.CLUB_ADMIN)('post', `${PQ}/video/playlists`, { title: 'T', clipIds: [REC.clip, clipB] })).status);
+  });
+
   // ── one person, two clubs ──────────────────────────────────────────────────
 
   it('the same person is an administrator in one club and a parent in the other', async () => {

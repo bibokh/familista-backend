@@ -27,9 +27,10 @@ import { prisma } from '../config/database';
 import * as teamAccess from '../identity/team-access.service';
 import { tenantGuard } from './tenant-guard.middleware';
 import { meetsMembershipRank } from './tenant.middleware';
-import { ForbiddenError } from '../utils/errors';
+import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
-import { roleReaches, teamReached, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
+import { roleReaches, teamReached, teamsOfActingRole, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
+import { AI_RECORD, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -97,6 +98,14 @@ export async function teamsReadIn(req: Request): Promise<string[] | undefined> {
   const byRole = teamsOfRoles(req);
   if (scope.unrestricted) return byRole ?? undefined;
   return byRole ? scope.teamIds.filter((id) => byRole.includes(id)) : scope.teamIds;
+}
+
+/** `teamsReadIn` for a list whose rows are shown by role: of those teams, the ones that role is held for. */
+export async function teamsReadAsActing(req: Request): Promise<string[] | undefined> {
+  const teams = await teamsReadIn(req);
+  const acting = teamsOfActingRole(req);
+  if (!acting) return teams;
+  return teams ? teams.filter((id) => acting.includes(id)) : acting;
 }
 
 /** The role the route asked for is held for this team, not only for another one (security/role-reach.ts). */
@@ -465,6 +474,27 @@ export function requireRowTeamPrivate(row: NamedRow, key: string) {
   };
 }
 
+/**
+ * The same rule for an AI record named by its id, answered as its policy does
+ * (security/ai-read-policy.ts): a record the caller may not see is not found.
+ */
+export function requireAIRecordTeam(record: AIRecordName, param = 'id') {
+  return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
+    try {
+      const row = await AI_RECORD[record].find(req.params[param]);
+      // No such record, or another club's: the handler answers that.
+      if (!row || row.clubId !== actorOfRequest(req).clubId) return next();
+      const teams = await teamsOfRecord(row);
+      if (teams.includes(null)) return next();
+      // Two teams' people may read it: the one the caller acts for comes first.
+      const inOne = (of: string[] | undefined) => teams.find((id): id is string => id !== null && (!of || of.includes(id)));
+      const team = inOne(await teamsReadAsActing(req)) ?? inOne(await teamsReadIn(req));
+      if (!team) throw new NotFoundError(AI_RECORD[record].label);
+      await enforce(req, team, 'private');
+      next();
+    } catch (err) { next(err); }
+  };
+}
 
 /** The keys that mean one thing wherever a request carries them, and the row each names. */
 const ROW_KEYS: ReadonlyArray<readonly [NamedRow, string]> = [

@@ -15,6 +15,7 @@ import {
   AIReader, accessTier, assertAIReader, assertMayAct, listConditions, presentAlert, presentList,
   presentRecommendation, presentReport,
 } from '../security/ai-read-policy';
+import { recordsOfTeams } from '../security/ai-record-teams';
 import { publish } from '../realtime/match-channel';
 import { logger } from '../utils/logger';
 import { afterCommit } from '../infra/after-commit';
@@ -149,7 +150,7 @@ export async function listAlerts(
     ...(status   && { status }),
     ...(severity && { severity }),
     ...(kind     && { kind }),
-    AND: readable,
+    AND: [...readable, ...await recordsOfTeams(reader.clubId, reader.teamIds, { match: true, player: true })],
   } as Prisma.AIAlertWhereInput;
   const [rows, total] = await Promise.all([
     prisma.aIAlert.findMany({
@@ -270,7 +271,7 @@ export async function listRecommendations(
     ...(matchId && { matchId }),
     ...(status  && { status }),
     ...(agent   && { agent }),
-    AND: readable,
+    AND: [...readable, ...await recordsOfTeams(reader.clubId, reader.teamIds, { match: true, player: true })],
   } as Prisma.AIRecommendationWhereInput;
   const [rows, total] = await Promise.all([
     prisma.aIRecommendation.findMany({
@@ -344,7 +345,7 @@ export async function listReports(
     ...(matchId && { matchId }),
     ...(agent   && { agent }),
     ...(kind    && { kind }),
-    AND: readable,
+    AND: [...readable, ...await recordsOfTeams(reader.clubId, reader.teamIds, { match: true, player: false })],
   } as Prisma.AIReportWhereInput;
   const [rows, total] = await Promise.all([
     prisma.aIReport.findMany({

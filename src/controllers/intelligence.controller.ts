@@ -6,6 +6,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import * as Svc from '../intelligence/intelligence.service';
+import { teamsReadAsActing } from '../middleware/team-scope.middleware';
 
 // ─── Actor helper ─────────────────────────────────────────────────────────────
 
@@ -64,7 +65,7 @@ export async function listJobs(req: Request, res: Response, next: NextFunction):
   try {
     const domain = (req.query.domain as string) ?? '';
     const limit  = parseInt((req.query.limit as string) ?? '20', 10);
-    const jobs   = await Svc.listJobs(actor(req), domain, limit);
+    const jobs   = await Svc.listJobs({ ...actor(req), teamIds: await teamsReadAsActing(req) }, domain, limit);
     res.json({ items: jobs, total: jobs.length });
   } catch (err) { next(err); }
 }

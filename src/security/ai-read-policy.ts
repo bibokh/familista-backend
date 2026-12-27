@@ -51,6 +51,8 @@ export interface AIReader {
   userId: string;
   clubId: string | null;
   role?:  string | null;
+  /** The teams a list covers for this reader (ai-record-teams.ts); undefined for the whole club. */
+  teamIds?: string[];
 }
 
 type Row = Record<string, unknown>;

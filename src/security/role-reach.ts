@@ -102,3 +102,18 @@ export function teamsOfRoles(req: Request): string[] | null {
   }
   return teams;
 }
+
+/**
+ * The teams for which the caller holds the role the request acts in: null when
+ * that is the whole club. A list whose rows are shown by role covers these, so
+ * the medical staff of one team who scout for the club read one team's records
+ * as medical staff, not everybody's.
+ */
+export function teamsOfActingRole(req: Request): string[] | null {
+  const held = assignmentsOf(req);
+  const acting = req.user?.role;
+  if (!held?.length || !acting) return null;
+  const actsFor = (team: string): boolean => roleForTeams(acting, held, [team]) === acting;
+  if (actsFor(WHOLE_CLUB)) return null;
+  return [...new Set(held.flatMap((a) => (a.teamId ? [a.teamId] : [])))].filter(actsFor);
+}

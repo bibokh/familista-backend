@@ -14,7 +14,7 @@
 import { Router } from 'express';
 import { authenticate, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_STAFF, RECRUITMENT_ROLES, TECHNICAL_ROLES } from '../security/club-roles';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { guardTeamScopedRouter, requireAIRecordTeam } from '../middleware/team-scope.middleware';
 import * as C from '../controllers/intelligence.controller';
 
 const router = Router();
@@ -40,6 +40,6 @@ router.post('/jobs/teams/:teamId/injury-risk',  C.triggerInjuryRiskScan);
 
 // Read endpoints. What a job found is work for the club's staff.
 router.get('/jobs',           authorizeClub(CLUB_STAFF), C.listJobs);
-router.get('/jobs/:jobId',    authorizeClub(CLUB_STAFF), C.getJob);
+router.get('/jobs/:jobId',    authorizeClub(CLUB_STAFF), requireAIRecordTeam('job', 'jobId'), C.getJob);
 
 export default router;

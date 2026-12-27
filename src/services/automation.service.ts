@@ -14,6 +14,7 @@ import {
 import { prisma } from '../config/database';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../utils/errors';
 import { AIReader, accessTier, assertAIReader, assertMayAct, assertNotDeclaredKind, listConditions, presentJob, presentList } from '../security/ai-read-policy';
+import { recordsOfTeams } from '../security/ai-record-teams';
 import { publishAIRequestCreated } from '../fabric/producers/ai.producer';
 
 export interface AutomationActor {
@@ -197,7 +198,7 @@ export async function listAgentJobs(reader: AIReader, filters: { agent?: AIAgent
     clubId: reader.clubId,
     ...(agent  && { agent }),
     ...(status && { status }),
-    AND: readable,
+    AND: [...readable, ...await recordsOfTeams(reader.clubId, reader.teamIds, { match: false, player: false })],
   } as Prisma.AIAgentJobWhereInput;
   const [rows, total] = await Promise.all([
     prisma.aIAgentJob.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }),

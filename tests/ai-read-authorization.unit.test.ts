@@ -577,8 +577,8 @@ describe('the source', () => {
   });
 
   it('the mute and cancel routes admit medical staff; the service limits them to medical or unclassified records', () => {
-    expect(read('src/routes/ai-ops.routes.ts')).toContain("router.post('/alerts/:id/mute',      authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','MEDICAL_STAFF'), ctrl.muteAlert);");
-    expect(read('src/routes/automation.routes.ts')).toContain("router.post('/agents/jobs/:id/cancel', authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF'), ctrl.cancelAgentJob);");
+    expect(read('src/routes/ai-ops.routes.ts')).toContain("router.post('/alerts/:id/mute',      authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','MEDICAL_STAFF'), requireAIRecordTeam('alert'), ctrl.muteAlert);");
+    expect(read('src/routes/automation.routes.ts')).toContain("router.post('/agents/jobs/:id/cancel', authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF'), requireAIRecordTeam('job'), ctrl.cancelAgentJob);");
   });
 
   it('every AI read path goes through the policy module', () => {

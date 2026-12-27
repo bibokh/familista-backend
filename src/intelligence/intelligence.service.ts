@@ -23,12 +23,15 @@ import { Prisma } from '@prisma/client';
 import { prisma }  from '../config/database';
 import { NotFoundError } from '../utils/errors';
 import { accessTier, assertAIReader, listConditions, presentJob, presentList, tierOf } from '../security/ai-read-policy';
+import { recordsOfTeams } from '../security/ai-record-teams';
 import { publishAIRequestCreated } from '../fabric/producers/ai.producer';
 
 export interface IntelligenceActor {
   userId: string;
   clubId: string;
   role?:  string;
+  /** The teams a list covers for this reader; undefined for the whole club. */
+  teamIds?: string[];
 }
 
 // ─── Domain constants ─────────────────────────────────────────────────────────
@@ -111,7 +114,7 @@ export async function triggerMatchAnalysis(
     eventSummary,
   };
 
-  return _createJob(actor, 'MATCH_OPS', KIND.MATCH_ANALYSIS, context, matchId);
+  return _createJob(actor, 'MATCH_OPS', KIND.MATCH_ANALYSIS, context, matchId, match.teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -170,7 +173,7 @@ export async function triggerTacticalAdvisor(
     request: 'Analyse current squad composition, recent results, and recommend tactical system + formation with rationale.',
   };
 
-  return _createJob(actor, 'TACTICAL', KIND.TACTICAL_ADVISOR, context, teamId);
+  return _createJob(actor, 'TACTICAL', KIND.TACTICAL_ADVISOR, context, teamId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -238,7 +241,7 @@ export async function triggerRecruitmentAdvisor(actor: IntelligenceActor) {
     })),
   };
 
-  return _createJob(actor, 'SCOUTING', KIND.RECRUITMENT, context, actor.clubId);
+  return _createJob(actor, 'SCOUTING', KIND.RECRUITMENT, context, actor.clubId, null);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -310,7 +313,7 @@ export async function triggerTrainingPlanner(
     request: 'Generate a 7-day training microcycle (Mon-Sun) with session types, intensities, durations, and focus areas. Account for upcoming matches and player workload where available.',
   };
 
-  return _createJob(actor, 'TRAINING', KIND.TRAINING_PLANNER, context, teamId);
+  return _createJob(actor, 'TRAINING', KIND.TRAINING_PLANNER, context, teamId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -385,7 +388,7 @@ export async function triggerInjuryRiskScan(
     request: 'Identify players at elevated injury risk, explain the mechanism, and recommend protective measures (load reduction, rest, targeted conditioning).',
   };
 
-  return _createJob(actor, 'MEDICAL', KIND.INJURY_RISK, context, teamId);
+  return _createJob(actor, 'MEDICAL', KIND.INJURY_RISK, context, teamId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -415,7 +418,7 @@ export async function listJobs(
     where: {
       clubId: actor.clubId,
       ...(kind ? { kind } : { kind: { startsWith: 'INTELLIGENCE.' } }),
-      AND: readable,
+      AND: [...readable, ...await recordsOfTeams(actor.clubId, actor.teamIds, { match: false, player: false })],
     } as Prisma.AIAgentJobWhereInput,
     orderBy: { createdAt: 'desc' },
     take:    Math.min(limit, 50),
@@ -452,10 +455,13 @@ async function _createJob(
   kind:     string,
   context:  unknown,
   entityId: string,
+  /** The team the job is about: its answer is read by that team's people. */
+  teamId:   string | null,
 ) {
   const job = await prisma.aIAgentJob.create({
     data: {
       clubId: actor.clubId,
+      teamId,
       agent:  agent as any,
       kind,
       input: {

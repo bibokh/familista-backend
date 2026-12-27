@@ -70,7 +70,8 @@ jest.mock('../src/config/database', () => ({
           ? { ...u, memberships: (memberships.get(u.id) ?? []).map((m) => ({ clubId: u.clubId, ...m })) } : null;
       },
     },
-    match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null },
+    match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null, findMany: async () => [] },
+    player: { findMany: async () => [] },
     trainingSession: { findUnique: async ({ where }: { where: { id: string } }) => TRAININGS[where.id] ?? null },
     team: { findUnique: async ({ where }: { where: { id: string } }) => TEAMS[where.id] ?? null },
     club: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, lifecycle: 'ACTIVE' }) },
@@ -485,7 +486,9 @@ describe('S1 — REST exits are presented for the reader', () => {
     await call(listPredictionsCtl, 'coach-on-team');
     await call(listPredictionsCtl, 'coach-on-team', { query: { kind: 'INJURY_RISK' } });
     await call(listPredictionsCtl, 'medic-on-team');
-    const [coachAll, coachNamed, medicAll] = predictionWheres as Array<{ kind: { in: string[] } }>;
+    const [coachAll, coachNamed, medicAll] = predictionWheres as Array<{ kind: { in: string[] }; AND: Array<{ OR: unknown[] }> }>;
+    // And only what is about their own team, or the club's.
+    for (const where of [coachAll, coachNamed, medicAll]) expect(where.AND[0].OR[0]).toEqual({ teamId: { in: [TEAM_1] } });
     expect(coachAll.kind.in).toEqual(['TACTICAL_COLLAPSE', 'POSITIONING_DEGRADATION', 'MOMENTUM_SHIFT', 'SUBSTITUTION_WINDOW']);
     expect(coachNamed.kind.in).toEqual([]);
     expect(medicAll.kind.in).toEqual(expect.arrayContaining(['INJURY_RISK', 'FATIGUE_TRAJECTORY']));

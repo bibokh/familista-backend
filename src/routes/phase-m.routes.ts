@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-m.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
-import { CLUB_STAFF } from '../security/club-roles';
+import { CLUB_STAFF, PERFORMANCE_ROLES } from '../security/club-roles';
 import { requireNamedRows } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
@@ -48,7 +48,8 @@ router.post('/training/optimization',         authorize('CLUB_ADMIN','SUPER_ADMI
 router.post('/training/recovery',             authorize('CLUB_ADMIN','SUPER_ADMIN','HEAD_COACH','MEDICAL_STAFF'),              ctrl.createRecovery);
 router.post('/training/microcycle',           authorize('CLUB_ADMIN','SUPER_ADMIN','HEAD_COACH','ASSISTANT_COACH'),            ctrl.createMicrocycle);
 router.post('/training/season',               authorize('CLUB_ADMIN','SUPER_ADMIN','HEAD_COACH'),                              ctrl.upsertSeasonPlan);
-router.get('/training/plans',                 ctrl.listTrainingPlans);
+// Load and recovery plans among them: read by whoever reads load, for the teams they hold that role for.
+router.get('/training/plans',                 authorizeClub(PERFORMANCE_ROLES), ctrl.listTrainingPlans);
 
 // Economics
 router.post('/economics/asset-value',         authorize('CLUB_ADMIN','SUPER_ADMIN','HEAD_COACH','ANALYST'), ctrl.recordAssetValue);

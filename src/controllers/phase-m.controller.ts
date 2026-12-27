@@ -13,6 +13,7 @@ import * as market  from '../marketplace/marketplace.service';
 import * as know    from '../knowledge/knowledge.service';
 import { sendSuccess, sendCreated, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 
 const ROLES        = ['SPORTING_DIRECTOR','RECRUITMENT','MEDICAL_EXEC','FINANCE_EXEC','MARKETING','ACADEMY_HEAD','PERFORMANCE'] as const;
 const VOTE_TYPES   = ['APPROVE','REJECT','ABSTAIN'] as const;
@@ -303,7 +304,7 @@ export async function upsertSeasonPlan(req: Request, res: Response, next: NextFu
 }
 
 export async function listTrainingPlans(req: Request, res: Response, next: NextFunction) {
-  try { return sendSuccess(res, bigintSafe(await plans.listPlans(actor(req)))); }
+  try { return sendSuccess(res, bigintSafe(await plans.listPlans(actor(req), await teamsReadIn(req)))); }
   catch (err) { return next(err); }
 }
 
@@ -426,11 +427,12 @@ export async function publishMedicalNode(req: Request, res: Response, next: Next
 export async function phaseMSnapshot(req: Request, res: Response, next: NextFunction) {
   try {
     const a = actor<{ userId: string; clubId: string; role?: string }>(req);
+    const teamIds = await teamsReadIn(req);
     const [twinsRow, execs, councils, plansRow] = await Promise.all([
       twins.listTwins(a),
       exec.listExecutives(a),
       council.listCouncils(a, { limit: 5 }),
-      plans.listPlans(a),
+      plans.listPlans(a, teamIds),
     ]);
     return sendSuccess(res, bigintSafe({ twins: twinsRow, executives: execs, councils, plans: plansRow }));
   } catch (err) { return next(err); }

@@ -9,11 +9,16 @@ import * as anomaly from '../services/anomaly-detector.service';
 import { sendSuccess, sendCreated, sendPaginated } from '../utils/response';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { AIReader, accessTier, assertNotDeclaredKind, presentJob, tierFor } from '../security/ai-read-policy';
+import { teamsReadAsActing } from '../middleware/team-scope.middleware';
 import type { Prisma } from '@prisma/client';
 import { publishAIRequestCreated } from '../fabric/producers/ai.producer';
 
 // The reader every AI read is decided for: src/security/ai-read-policy.ts.
 const readerOf = (req: Request): AIReader => ({ userId: req.user!.id, clubId: req.user!.clubId, role: req.user!.role });
+// A list also covers only the reader's teams.
+const listReaderOf = async (req: Request): Promise<AIReader> => ({ ...readerOf(req), teamIds: await teamsReadAsActing(req) });
+// The match lists are also served under /matches/:id, where the path names the match.
+const listQueryOf = (req: Request): Record<string, unknown> => (req.params.id ? { ...req.query, matchId: req.params.id } : req.query);
 
 const AGENTS = ['CLUB_MANAGER','TACTICAL','MEDICAL','SCOUTING','FINANCE','TRAINING','MATCH_OPS','COMMS','DEVICE_MGMT','BIG_DATA'] as const;
 const SEVERITIES = ['INFO','WARN','CRITICAL'] as const;
@@ -65,9 +70,9 @@ export async function createAlert(req: Request, res: Response, next: NextFunctio
 
 export async function listAlerts(req: Request, res: Response, next: NextFunction) {
   try {
-    const parsed = listAlertSchema.safeParse({ query: req.query });
+    const parsed = listAlertSchema.safeParse({ query: listQueryOf(req) });
     if (!parsed.success) throw zerr(parsed.error);
-    const out = await svc.listAlerts(readerOf(req), parsed.data.query);
+    const out = await svc.listAlerts(await listReaderOf(req), parsed.data.query);
     return sendPaginated(res, out.items, out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
@@ -135,9 +140,9 @@ export async function createRecommendation(req: Request, res: Response, next: Ne
 
 export async function listRecommendations(req: Request, res: Response, next: NextFunction) {
   try {
-    const parsed = listRecSchema.safeParse({ query: req.query });
+    const parsed = listRecSchema.safeParse({ query: listQueryOf(req) });
     if (!parsed.success) throw zerr(parsed.error);
-    const out = await svc.listRecommendations(readerOf(req), parsed.data.query);
+    const out = await svc.listRecommendations(await listReaderOf(req), parsed.data.query);
     return sendPaginated(res, out.items, out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
@@ -185,9 +190,9 @@ export async function createReport(req: Request, res: Response, next: NextFuncti
 
 export async function listReports(req: Request, res: Response, next: NextFunction) {
   try {
-    const parsed = listReportSchema.safeParse({ query: req.query });
+    const parsed = listReportSchema.safeParse({ query: listQueryOf(req) });
     if (!parsed.success) throw zerr(parsed.error);
-    const out = await svc.listReports(readerOf(req), parsed.data.query);
+    const out = await svc.listReports(await listReaderOf(req), parsed.data.query);
     return sendPaginated(res, out.items, out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
@@ -227,10 +232,12 @@ export async function runAgent(req: Request, res: Response, next: NextFunction) 
 
     // Enqueue an AIAgentJob — the worker will pick it up on its next tick
     // (deterministic handler first, LLM fallback only if configured).
+    // Started for a match alone, the job is that match's team's.
+    const teamId = body.teamId ?? (body.matchId ? (await prisma.match.findUnique({ where: { id: body.matchId }, select: { teamId: true } }))?.teamId : null) ?? null;
     const job = await prisma.aIAgentJob.create({
       data: {
         clubId: req.user!.clubId,
-        teamId: body.teamId ?? null,
+        teamId,
         agent:  agentParam as never,
         kind:   body.kind,
         input:  (body.input ?? { matchId: body.matchId, teamId: body.teamId, kind: body.kind }) as Prisma.InputJsonValue,
@@ -241,7 +248,7 @@ export async function runAgent(req: Request, res: Response, next: NextFunction) 
     });
     publishAIRequestCreated(
       {
-        runId: job.id, clubId: req.user!.clubId, teamId: body.teamId ?? null,
+        runId: job.id, clubId: req.user!.clubId, teamId,
         correlationId: job.id, actorUserId: req.user!.id, sourceType: 'USER',
       },
       job.agent,

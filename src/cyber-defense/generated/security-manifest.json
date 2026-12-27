@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T23:21:28.186Z",
+  "generatedAt": "2026-12-27T23:50:37.196Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1522,7 +1522,7 @@
         "GET /phase-m/recruitment/targets": "roles:CLUB_STAFF",
         "GET /phase-m/scouting/scouts": "roles:CLUB_STAFF",
         "GET /phase-m/snapshot": "roles:CLUB_ADMIN,SUPER_ADMIN,HEAD_COACH,ANALYST",
-        "GET /phase-m/training/plans": "roles:CLUB_STAFF",
+        "GET /phase-m/training/plans": "roles:PERFORMANCE_ROLES",
         "GET /phase-m/twins": "roles:CLUB_STAFF",
         "GET /phase-n/kg/anchors": "roles:CLUB_STAFF",
         "GET /phase-n/kg/anchors/:anchorId/verify": "roles:CLUB_STAFF",
