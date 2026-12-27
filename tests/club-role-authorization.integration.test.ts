@@ -40,7 +40,7 @@ const id = () => randomUUID();
 const A = id(), B = id();
 const TEAM = { a1: id(), a2: id(), b1: id() };
 const PLAYER = { a1: id(), a2: id(), aNoTeam: id(), b1: id() };
-const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), session6: id(), session7: id(), news: id(), notice: id(), need: id() };
+const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), session6: id(), session7: id(), runtime: id(), news: id(), notice: id(), need: id() };
 
 const R = MembershipRole;
 const ADMINS = [R.CLUB_OWNER, R.CLUB_ADMIN];
@@ -174,6 +174,7 @@ suite('Club role authorization on real PostgreSQL', () => {
       // And one for his own team's match and training, which do not name it either.
       await tx.deviceSession.create({ data: { id: REC.session6, clubId: A, matchId: REC.match, deviceModel: 'TEST', deviceSerial: `S6-${tag}`, startedAt: week } });
       await tx.deviceSession.create({ data: { id: REC.session7, clubId: A, trainingSessionId: REC.training, deviceModel: 'TEST', deviceSerial: `S7-${tag}`, startedAt: week } });
+      await tx.edgeVisionRuntime.create({ data: { id: REC.runtime, clubId: A, label: 'R' } });
       await tx.clubRecruitmentNeed.create({ data: { id: REC.need, clubId: A, positions: 'ST', note: 'desk note', createdById: U.CLUB_ADMIN } });
       await tx.playerSeasonStats.create({ data: { id: REC.season, clubId: A, playerId: PLAYER.aNoTeam, season: '2026', goals: 12 } });
     });
@@ -429,8 +430,13 @@ suite('Club role authorization on real PostgreSQL', () => {
     const other = [
       ['post', `${V1}/predictive/matches/${REC.match2}/run`, {}], ['post', `${V1}/ai/analyze-player/${PLAYER.a2}`, {}], ['post', `${V1}/neuro/streams`, { cameraId: id(), sessionRef: 's', matchId: REC.match2 }],
       ['post', `${V1}/phase-m/training/recovery`, { playerId: PLAYER.a2 }], ['post', `${V1}/phase-m/economics/asset-value`, { playerId: PLAYER.a2 }], ['post', `${V1}/phase-n/identity/links`, { playerId: PLAYER.a2 }],
+      ['post', `${V1}/neuro/runtimes/${REC.runtime}/inference`, { matchId: REC.match2, kind: 'K', payload: {} }], ['post', `${PQ}/video/assets/request-upload`, { matchId: REC.match2, title: 'T', filename: 'a.mp4', contentType: 'video/mp4' }],
+      ['post', `${PQ}/video/clips`, { assetId: REC.asset, matchId: REC.match2, title: 'T', startSec: 0, endSec: 1 }], ['post', `${PQ}/video/playlists`, { title: 'T', clipIds: [REC.clip, REC.clip2] }],
     ] as Array<['post', string, Row]>;
     expect(await states(R.HEAD_COACH, other)).toEqual(other.map(([m, u]) => [m, u, 403]));
+    const mine = await as(R.HEAD_COACH)('post', `${PQ}/video/playlists`, { title: 'Mine', clipIds: [REC.clip] });
+    expect([mine.status, (await as(R.HEAD_COACH)('get', `${PQ}/video/playlists/${mine.body.id}`)).body.items.map((i: Row) => i.clipId)]).toEqual([201, [REC.clip]]);
+    await system((tx) => tx.videoPlaylist.delete({ where: { id: mine.body.id } }));
     expect(await states(TEAM_PARENT, [['get', `${V1}/spatial/matches/${REC.match2}/frame`], ['get', `${V1}/spatial/matches/${REC.match2}/twin`], ['get', `${V1}/vision/matches/${REC.match2}/frames`]])).toEqual([
       ['get', `${V1}/spatial/matches/${REC.match2}/frame`, 403], ['get', `${V1}/spatial/matches/${REC.match2}/twin`, 403], ['get', `${V1}/vision/matches/${REC.match2}/frames`, 403]]);
     expect(await system(async (tx) => [

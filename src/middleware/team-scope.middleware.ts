@@ -61,7 +61,8 @@ export function actorOfRequest(req: Request): teamAccess.TeamActor {
 /** Every id the request names under these keys, wherever it names it: the path, the query and the body. */
 function idsNamedIn(req: Request, keys: string[]): string[] {
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const named = keys.flatMap((key) => [req.params?.[key], req.query?.[key], body[key]]);
+  // A key may carry a list (a playlist's clips, a repeated query parameter): each of them is named.
+  const named = keys.flatMap((key) => [req.params?.[key], req.query?.[key], body[key]]).flat();
   return [...new Set(named.filter((v): v is string => typeof v === 'string' && v !== ''))];
 }
 

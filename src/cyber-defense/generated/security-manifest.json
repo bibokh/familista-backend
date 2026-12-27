@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T23:13:28.717Z",
+  "generatedAt": "2026-12-27T23:21:28.186Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",

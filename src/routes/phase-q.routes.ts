@@ -134,7 +134,7 @@ router.get   ('/workload/players/:playerId/medical',   medical, C.getPlayerMedic
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Assets
-router.post  ('/video/assets/request-upload',        technical, requireTeamPrivate({ keys: ['teamId'] }), C.requestVideoUpload);
+router.post  ('/video/assets/request-upload',        technical, requireTeamPrivate({ keys: ['teamId'] }), matchTeam, C.requestVideoUpload);
 router.post  ('/video/assets/confirm-upload',        technical, requireRowTeamPrivate('videoAsset', 'assetId'), C.confirmVideoUpload);
 router.get   ('/video/assets',                       C.listVideoAssets);
 router.get   ('/video/assets/:assetId',              C.getVideoAsset);
@@ -144,7 +144,7 @@ router.get   ('/video/assets/:assetId/hls/:filename',        C.streamHlsFile);
 router.delete('/video/assets/:assetId',                      technical, C.deleteVideoAsset);
 
 // Clips
-router.post  ('/video/clips',                        technical, requireRowTeamPrivate('videoAsset', 'assetId'), requireTeamPrivate({ keys: ['teamId'] }), C.createVideoClip);
+router.post  ('/video/clips',                        technical, requireRowTeamPrivate('videoAsset', 'assetId'), requireTeamPrivate({ keys: ['teamId'] }), matchTeam, C.createVideoClip);
 router.get   ('/video/clips',                        C.listVideoClips);
 router.get   ('/video/clips/:clipId',                C.getVideoClip);
 router.patch ('/video/clips/:clipId',                technical, C.updateVideoClip);
@@ -155,7 +155,7 @@ router.post  ('/video/clips/:clipId/share',          publishing, C.shareVideoCli
 router.delete('/video/clips/:clipId/share',          publishing, C.revokeVideoShare);
 
 // Playlists
-router.post  ('/video/playlists',                    technical, requireTeamPrivate({ keys: ['teamId'] }), C.createVideoPlaylist);
+router.post  ('/video/playlists',                    technical, requireTeamPrivate({ keys: ['teamId'] }), requireRowTeamPrivate('videoClip', 'clipIds'), C.createVideoPlaylist);
 router.get   ('/video/playlists',                    C.listVideoPlaylists);
 router.get   ('/video/playlists/:playlistId',        C.getVideoPlaylist);
 router.delete('/video/playlists/:playlistId',        technical, C.deleteVideoPlaylist);

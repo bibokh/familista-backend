@@ -197,6 +197,8 @@ export async function createPlaylist(
   actor: ClipActor,
   dto: CreatePlaylistDto,
 ): Promise<VideoPlaylist> {
+  // The same question as for a clip added later: is it the club's.
+  for (const clipId of new Set(dto.clipIds ?? [])) await _assertClipOwner(actor, clipId);
   const playlist = await prisma.videoPlaylist.create({
     data: {
       clubId:      actor.clubId,

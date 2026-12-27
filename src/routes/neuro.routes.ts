@@ -37,7 +37,7 @@ router.post('/rigs/sync-sessions/:sessionId/observations', tenantParam('cameraSy
 // Edge vision runtime
 router.post('/runtimes',                       authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.provisionRuntime);
 router.get('/runtimes',                        ctrl.listRuntimes);
-router.post('/runtimes/:id/inference',         tenantParam('edgeVisionRuntime'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.recordInference);
+router.post('/runtimes/:id/inference',         tenantParam('edgeVisionRuntime'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ...named, ctrl.recordInference);
 router.post('/runtimes/:id/health',            tenantParam('edgeVisionRuntime'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.recordRuntimeHealth);
 
 // Edge model manifests + versions
