@@ -4,8 +4,10 @@
 // Owner's office, not a company's legal structure: no department signs, buys,
 // sells or speaks for Familista outside the Owner's own screen.
 //
-// Eighteen departments are declared. Five form the first working group and each
-// has one agent identity, registered here as a PLATFORM agent in the LAB
+// Eighteen departments are declared. Seven have an agent: five work the objectives
+// the Owner sets (loop.ts), and four, engineering and quality assurance among them,
+// also do recorded work as Claude Code agents (.claude/agents/, work.ts). Each has
+// one agent identity, registered here as a PLATFORM agent in the LAB
 // lifecycle: it answers to the Platform Owner, reads and writes INTERNAL data at
 // most (manifest.ts refuses more for a platform agent), holds a report for a
 // person to read and the read-only tools its work needs (tools.ts; milestone 2;
@@ -49,7 +51,7 @@ export interface OfficeDepartment {
 
 const D = (d: OfficeDepartment): OfficeDepartment => d;
 
-/** The eighteen departments, the Executive Director first. The first five active ones are milestone 1. */
+/** The eighteen departments, the Executive Director first. The five that work an objective are milestone 1. */
 export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
   D({ id: 'executive', title: 'Executive Director', reportsTo: null, status: 'LAB_ACTIVE', agentId: 'platform.office-executive',
     mandate: 'Turns the Owner\'s objective into a plan, consolidates what the departments produce and asks the Owner for the decision.',
@@ -68,11 +70,11 @@ export const OFFICE_DEPARTMENTS: readonly OfficeDepartment[] = Object.freeze([
     relatedClubAgents: [], relatedModules: ['product-analytics', 'platform-analytics'] }),
   D({ id: 'ai-engineering', title: 'AI Engineering', reportsTo: 'software-engineering', status: 'PLANNED', agentId: null,
     mandate: 'Models, prompts, evaluation and the agent runtime.', relatedClubAgents: [], relatedModules: ['models', 'agents', 'intelligence'] }),
-  D({ id: 'cybersecurity', title: 'Cybersecurity', reportsTo: 'executive', status: 'PLANNED', agentId: null,
+  D({ id: 'cybersecurity', title: 'Cybersecurity', reportsTo: 'executive', status: 'LAB_ACTIVE', agentId: 'platform.office-security',
     mandate: 'Threats, controls and the security posture.', relatedClubAgents: [], relatedModules: ['security', 'audit'] }),
   D({ id: 'devops', title: 'DevOps', reportsTo: 'software-engineering', status: 'PLANNED', agentId: null,
     mandate: 'Builds, deployments, backups and the running infrastructure.', relatedClubAgents: [], relatedModules: ['infrastructure', 'health', 'backup', 'releases'] }),
-  D({ id: 'design', title: 'Design', reportsTo: 'project-management', status: 'PLANNED', agentId: null,
+  D({ id: 'design', title: 'Design', reportsTo: 'project-management', status: 'LAB_ACTIVE', agentId: 'platform.office-design',
     mandate: 'The design system, interfaces and product design.',
     relatedClubAgents: ['club.design-intelligence', 'club.design-brand', 'club.design-quality'], relatedModules: ['product-design'] }),
   D({ id: 'sports-science', title: 'Sports Science', reportsTo: 'research-innovation', status: 'PLANNED', agentId: null,
@@ -129,6 +131,10 @@ export const OFFICE_AGENT_MANIFESTS: readonly AgentManifest[] = Object.freeze([
   officeAgent({ id: 'platform.office-business', title: 'Business Development',
     purpose: 'Names the audiences an objective serves and the recorded plans it relates to, and says which commercial evidence does not exist yet.' },
     ['readCommercialPlans']),
+  officeAgent({ id: 'platform.office-security', title: 'Security Engineer',
+    purpose: 'Audits tenant isolation, server-side authorization, row-level security and access to sensitive data, reproduces what it finds on a throwaway database, and reports it by severity with its evidence.' }),
+  officeAgent({ id: 'platform.office-design', title: 'Principal Product Designer',
+    purpose: 'Studies how a surface is used, criticises it against the design system, and builds one functional improvement with its rationale, screenshots and accessibility results.' }),
 ]);
 
 let registry: AgentRegistry | null = null;
@@ -161,15 +167,17 @@ export const OFFICE_CAPABILITIES: readonly OfficeCapability[] = Object.freeze([
     note: 'An approved brief becomes one text with its own branch, checks and rules. You give it to a separate session yourself; the office sends nothing and starts nothing.' },
   { key: 'pull-tracking', label: 'Pull request tracking', status: 'LAB_ONLY',
     note: 'On your request, one tool reads the pull request that carries a hand-off: its commit, files, reviews and the rules on main, and another reads its checks. Anonymous and read-only: nothing is opened, approved, merged or re-run.' },
-  { key: 'agent-work', label: 'Agent work', status: 'SIMULATED',
+  { key: 'agent-work', label: 'Agent work on an objective', status: 'SIMULATED',
     note: 'Deterministic rules over what the read-only tools return. No language model is called, so no token is spent.' },
+  { key: 'recorded-work', label: 'Recorded work of Claude Code agents', status: 'LAB_ONLY',
+    note: 'Four agents (security, engineering, quality assurance and design) work in a Claude Code session you open. A recorder starts their commands itself and keeps the time, exit code and output digest of each in a chained record; a success needs a result and passing checks. The office shows the records and starts no agent.' },
   { key: 'decisions', label: 'Owner decisions', status: 'LAB_ONLY',
     note: 'A platform approval the Owner alone decides; nothing is carried out automatically after it.' },
   { key: 'emergency-stop', label: 'Emergency stop', status: 'IMPLEMENTED',
     note: 'A HALT on everything, or on loop:platform.office-objective, stops the next step. A stop for one office agent is planned.' },
   { key: 'costs', label: 'Cost and resources', status: 'IMPLEMENTED',
     note: 'Measured per run: steps, wall-clock time, tokens and euros. The budget is EUR 0.' },
-  { key: 'remaining-departments', label: 'The other thirteen departments', status: 'PLANNED',
+  { key: 'remaining-departments', label: 'The other eleven departments', status: 'PLANNED',
     note: 'Declared with their mandates; no agent identity until the first group has proved itself.' },
   { key: 'external-actions', label: 'External actions: email, purchases, contracts, deployments', status: 'UNAVAILABLE',
     note: 'Refused by design. The office prepares; a person acts.' },

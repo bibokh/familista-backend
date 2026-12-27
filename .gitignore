@@ -23,3 +23,6 @@ vision-screenshots-tmp/
 
 # AI-0.4: LAB execution records and the LAB kill switch state (lab/orchestrator/execute-cli.ts); they never leave the Lab
 lab/orchestrator/.executions/
+
+# The full output of the office agents' recorded commands (lab/office/work-cli.ts); the published record holds its digests
+lab/office/.work/
