@@ -2460,6 +2460,7 @@
   "Injury details are restricted to medical staff and administrators.": "Detail cedera hanya untuk staf medis dan administrator.",
   "Training load and readiness are restricted to the technical and medical staff.": "Beban latihan dan kesiapan hanya untuk staf teknis dan medis.",
   "Contract details are restricted to administrators and finance.": "Detail kontrak hanya untuk administrator dan bagian keuangan.",
+  "This view is not open to your role in this club.": "Tampilan ini tidak terbuka untuk peran Anda di klub ini.",
   "No active membership for the current club": "Tidak ada keanggotaan aktif di klub saat ini",
   "No active membership for the requested club": "Tidak ada keanggotaan aktif di klub yang diminta",
   "Your role in this club does not allow this": "Peran Anda di klub ini tidak mengizinkan hal ini",

@@ -11,10 +11,10 @@
 
 import type { Prisma } from '@prisma/client';
 import { WHOLE_CLUB } from './role-reach';
-import { CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole, type ClubRoleHolder } from './club-roles';
+import { CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, PERFORMANCE_ROLES, holdsClubRole, type ClubRoleHolder } from './club-roles';
 
-/** `terms`: when his contract ends, what he is worth, what is paid. `contact`: how to reach him and his family, and the staff's notes. */
-export type RestrictedPart = 'wage' | 'injuries' | 'terms' | 'contact';
+/** `terms`: when his contract ends, what he is worth, what is paid. `contact`: how to reach him and his family, and the staff's notes. `load`: what his sensors read. */
+export type RestrictedPart = 'wage' | 'injuries' | 'load' | 'terms' | 'contact';
 
 type Row = Record<string, unknown>;
 
@@ -41,9 +41,12 @@ export function presentPlayer<T extends object>(reader: ClubRoleHolder | null | 
     if (Array.isArray(out.injuries)) out.injuries = staff ? (out.injuries as Row[]).map(availabilityOf) : [];
     restricted.push('injuries');
   }
+  if (!holdsClubRole(reader, PERFORMANCE_ROLES, team)) {
+    blank('gpsData', []);
+    restricted.push('load');
+  }
   if (!staff) {
     for (const f of ['marketValue', 'contractUntil', 'paymentStatus', 'email', 'parentName', 'parentEmail', 'parentPhone', 'notes', 'device']) blank(f);
-    blank('gpsData', []);
     restricted.push('terms', 'contact');
   }
   if (restricted.length) out.restricted = restricted;
@@ -56,20 +59,24 @@ interface AnalysedInjury { bodyLocation: string | null; mechanism: string | null
 /**
  * One player's analytics, by the same rule as his record: the staff see how
  * often, how long and how badly he was out, the medical staff see with what,
- * and everybody else sees neither, nor his sensor readings.
+ * and everybody else sees neither. His sensor readings are for those who train and treat him.
  */
 export function presentPlayerAnalytics<
   I extends AnalysedInjury,
   T extends { injuryImpact: { activeInjury: I | null; byBodyLocation: Record<string, number>; history: I[] }; gpsTrend: unknown[] },
 >(reader: ClubRoleHolder | null | undefined, teamId: string | null, data: T): Omit<T, 'injuryImpact'> & { injuryImpact: T['injuryImpact'] | null; restricted?: RestrictedPart[] } {
   if (holdsClubRole(reader, MEDICAL_ROLES, teamId)) return data;
-  if (!holdsClubRole(reader, CLUB_STAFF, teamId)) return { ...data, injuryImpact: null, gpsTrend: [], restricted: ['injuries'] };
+  const readsLoad = holdsClubRole(reader, PERFORMANCE_ROLES, teamId);
+  const gpsTrend = readsLoad ? data.gpsTrend : [];
+  const restricted: RestrictedPart[] = readsLoad ? ['injuries'] : ['injuries', 'load'];
+  if (!holdsClubRole(reader, CLUB_STAFF, teamId)) return { ...data, injuryImpact: null, gpsTrend, restricted };
   const plain = (i: I): I => ({ ...i, bodyLocation: null, mechanism: null });
   const { activeInjury, history } = data.injuryImpact;
   return {
     ...data,
+    gpsTrend,
     injuryImpact: { ...data.injuryImpact, activeInjury: activeInjury && plain(activeInjury), byBodyLocation: {}, history: history.map(plain) },
-    restricted: ['injuries'],
+    restricted,
   };
 }
 
@@ -81,9 +88,9 @@ export function presentTeamAnalytics<
   return { ...data, injurySummary: { ...data.injurySummary, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] };
 }
 
-/** A season in figures: what he did in the matches is the team's to see, what his sensors read the staff's. */
-export function presentSeasonStats<T extends { gpsAverages: unknown }>(reader: ClubRoleHolder | null | undefined, teamId: string | null, stats: T): T | (Omit<T, 'gpsAverages'> & { gpsAverages: null }) {
-  return holdsClubRole(reader, CLUB_STAFF, teamId) ? stats : { ...stats, gpsAverages: null };
+/** A season in figures: what he did in the matches is the team's to see, what his sensors read the technical and the medical staff's. */
+export function presentSeasonStats<T extends { gpsAverages: unknown }>(reader: ClubRoleHolder | null | undefined, teamId: string | null, stats: T): T | (Omit<T, 'gpsAverages'> & { gpsAverages: null; restricted: RestrictedPart[] }) {
+  return holdsClubRole(reader, PERFORMANCE_ROLES, teamId) ? stats : { ...stats, gpsAverages: null, restricted: ['load'] };
 }
 
 /** What the staff wrote down about a player in a session is for the staff: who came, and how it went, stays. */

@@ -2470,6 +2470,7 @@
   "Injury details are restricted to medical staff and administrators.": "Loukkaantumistiedot näkyvät vain lääkintähenkilöstölle ja ylläpitäjille.",
   "Training load and readiness are restricted to the technical and medical staff.": "Harjoituskuormitus ja valmius näkyvät vain valmennus- ja lääkintähenkilöstölle.",
   "Contract details are restricted to administrators and finance.": "Sopimustiedot näkyvät vain ylläpitäjille ja taloushallinnolle.",
+  "This view is not open to your role in this club.": "Tämä näkymä ei ole avoinna roolillesi tässä seurassa.",
   "No active membership for the current club": "Ei aktiivista jäsenyyttä nykyisessä seurassa",
   "No active membership for the requested club": "Ei aktiivista jäsenyyttä pyydetyssä seurassa",
   "Your role in this club does not allow this": "Roolisi tässä seurassa ei salli tätä",

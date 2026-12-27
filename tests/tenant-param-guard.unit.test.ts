@@ -85,6 +85,7 @@ jest.mock('../src/middleware/auth.middleware', () => {
   };
 });
 
+import { authorizeClub } from '../src/middleware/auth.middleware';
 import { tenantGuard, tenantParam, TENANT_RESOURCES } from '../src/middleware/tenant-guard.middleware';
 
 function appWith(mount: string, router: express.Router) {
@@ -111,6 +112,18 @@ describe('the old wiring: router.use(tenantGuard) checks nothing', () => {
     const res = await request(appWith('/x', r)).get(`/x/matches/${FOREIGN}`);
     expect(res.body).toEqual({ handler: 'ran' });
     expect(events).toEqual([]);
+  });
+
+  it('asks for the role the route takes, held for the team of the row', async () => {
+    // Medical staff of team 1 who scouts for the whole club: every team's match is in reach, as a scout.
+    const held = [{ role: 'MEDICAL_STAFF', teamId: 't1' }, { role: 'SCOUT', teamId: null }];
+    rows.match.t1 = { clubId: CLUB_A, teamId: 't1' }; rows.match.t2 = { clubId: CLUB_A, teamId: 't2' };
+    const r = express.Router();
+    r.use((req, _res, next) => { (req as unknown as { user: unknown }).user = { id: 'u', clubId: CLUB_A, role: 'MEDICAL_STAFF', clubRoles: ['MEDICAL_STAFF', 'SCOUT'], clubTeamIds: null, clubAssignments: held }; next(); });
+    for (const [path, role] of [['medical', 'MEDICAL_STAFF'], ['scouting', 'SCOUT']] as const) r.get(`/${path}/:matchId`, authorizeClub([role]), tenantParam('match', 'matchId'), (_req, res) => res.json({ handler: 'ran' }));
+    const app = appWith('/x', r);
+    const status = async (path: string) => (await request(app).get(`/x/${path}`)).status;
+    expect([await status('medical/t1'), await status('medical/t2'), await status('scouting/t2')]).toEqual([200, 403, 200]);
   });
 
   it('the same guard as a route parameter check refuses it', async () => {

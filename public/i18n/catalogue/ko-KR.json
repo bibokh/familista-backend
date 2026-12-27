@@ -2460,6 +2460,7 @@
   "Injury details are restricted to medical staff and administrators.": "부상 세부 정보는 의료진과 관리자만 볼 수 있습니다.",
   "Training load and readiness are restricted to the technical and medical staff.": "훈련 부하와 준비 상태는 기술 및 의료 스태프만 볼 수 있습니다.",
   "Contract details are restricted to administrators and finance.": "계약 세부 정보는 관리자와 재무 담당자만 볼 수 있습니다.",
+  "This view is not open to your role in this club.": "이 화면은 이 클럽에서의 회원님 역할로는 볼 수 없습니다.",
   "No active membership for the current club": "현재 클럽에 활성 소속이 없습니다",
   "No active membership for the requested club": "요청한 클럽에 활성 소속이 없습니다",
   "Your role in this club does not allow this": "이 클럽에서의 역할로는 허용되지 않습니다",

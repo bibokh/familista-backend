@@ -2470,6 +2470,7 @@
   "Injury details are restricted to medical staff and administrators.": "Os detalhes das lesões são reservados à equipe médica e aos administradores.",
   "Training load and readiness are restricted to the technical and medical staff.": "A carga de treino e a prontidão são restritas à comissão técnica e à equipe médica.",
   "Contract details are restricted to administrators and finance.": "Os detalhes dos contratos são reservados aos administradores e ao financeiro.",
+  "This view is not open to your role in this club.": "Esta visualização não está disponível para a sua função neste clube.",
   "No active membership for the current club": "Sem vínculo ativo com o clube atual",
   "No active membership for the requested club": "Sem vínculo ativo com o clube solicitado",
   "Your role in this club does not allow this": "Sua função neste clube não permite isso",

@@ -5,7 +5,7 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/predictive.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_STAFF } from '../security/club-roles';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { guardTeamScopedRouter, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
 
 const router = Router();
 router.use(authenticate);
@@ -26,6 +26,6 @@ guardTeamScopedRouter(router);
 router.get('/predictions',              ctrl.listPredictionsCtl);
 
 // Run all 4 predictors against a match. Persists Prediction rows unless body { "dryRun": true }.
-router.post('/matches/:id/run',         authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH','MEDICAL_STAFF'), ctrl.runPredictors);
+router.post('/matches/:id/run',         authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','ASSISTANT_COACH','MEDICAL_STAFF'), requireRowTeamPrivate('match', 'id'), ctrl.runPredictors);
 
 export default router;

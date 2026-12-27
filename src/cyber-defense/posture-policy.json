@@ -591,15 +591,6 @@
         "GET /system/sources/:id/lineage"
       ]
     },
-    "spatial.routes :id": {
-      "basis": "service-scoped",
-      "reason": "buildSpatialFrame/twinAt/listAnchors(matchId, caller's clubId) load the match and compare its club.",
-      "routes": [
-        "GET /spatial/matches/:id/frame",
-        "GET /spatial/matches/:id/twin",
-        "GET /spatial/matches/:id/twin/anchors"
-      ]
-    },
     "staff-market.routes :approachId": {
       "basis": "cross-club-by-design",
       "reason": "An approach is between two clubs (and the staff member); staff-market.service lets only its parties act.",
@@ -1345,7 +1336,6 @@
       "GET /transfer-market/players/:playerId"
     ],
     "vision.routes": [
-      "GET /vision/matches/:id/frames",
       "GET /vision/sports"
     ],
     "live-video.routes": [

@@ -8,11 +8,14 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/ai-ops.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_STAFF } from '../security/club-roles';
+import { requireNamedRows } from '../middleware/team-scope.middleware';
 
 const router = Router();
 router.use(authenticate);
 // Alerts, recommendations and reports about the club's people: its staff's desk.
 router.use(authorizeClub(CLUB_STAFF));
+// A player, a match, a training session or a team named here is asked for with the caller's role for its team.
+router.use(...requireNamedRows());
 
 // ── Alerts ─────────────────────────────────────────────────────────────
 router.get('/alerts',                ctrl.listAlerts);

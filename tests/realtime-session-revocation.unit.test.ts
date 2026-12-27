@@ -48,9 +48,11 @@ import { config } from '../src/config';
 import { forgetIdentity, verifySessionToken } from '../src/middleware/auth.middleware';
 import { mountMatchWebSocket } from '../src/realtime/match-ws';
 import { mountMarketWebSocket } from '../src/realtime/market-ws';
+import { publishPublic, publishToClubs } from '../src/realtime/market-channel';
 import { matchLiveSse } from '../src/realtime/match-sse';
 import { recheckSessions, watchedSessionCount, watchRequestSession } from '../src/realtime/session-watch';
 import { issueWsTicket } from '../src/realtime/ws-ticket';
+import { teamReached } from '../src/security/role-reach';
 
 /** WebSockets open with a single-use ticket (R7); its claims are the session's. */
 const ticket = (sub: string, tv?: number) => issueWsTicket(sub, tv ?? null).ticket;
@@ -85,6 +87,15 @@ beforeAll(async () => {
     watchRequestSession(req, res, 'test-sse');
     const beat = setInterval(() => res.write(': beat\n\n'), 20);
     req.on('close', () => { clearInterval(beat); streamTornDown += 1; });
+  });
+  // One for a team this person is a parent in: the request acts as that, the session is the coach's.
+  app.get('/team/stream', (req, res) => {
+    (req as any).user = { id: 'u-1', role: 'HEAD_COACH', clubId: CLUB, clubAssignments: [{ teamId: 't1', role: 'HEAD_COACH' }, { teamId: 't2', role: 'PARENT' }] }; (req as any).sessionTokenVersion = 0;
+    teamReached(req, 't2');
+    expect((req as any).user.role).toBe('PARENT');
+    res.status(200).setHeader('Content-Type', 'text/event-stream');
+    res.write(': open\n\n');
+    watchRequestSession(req, res, 'team-sse');
   });
   server = http.createServer(app);
   mountMatchWebSocket(server);
@@ -174,6 +185,26 @@ describe.each([
   });
 });
 
+describe('what the market socket carries', () => {
+  it('the public market reaches everybody, the club’s own dealings its staff', async () => {
+    addUser('u-1', 0); addUser('u-2', 0).memberships = membershipFor('PARENT', CLUB);
+    const heard = async (id: string) => {
+      const s = await openWs(`/ws/market?ticket=${ticket(id, 0)}`);
+      const kinds: string[] = [];
+      s.ws.on('message', (m) => { const e = JSON.parse(String(m)); if (e.type === 'event') kinds.push(e.event.kind); });
+      await s.hello;
+      return { kinds, close: async () => { s.ws.close(); await s.closed; } };
+    };
+    const [staff, parent] = [await heard('u-1'), await heard('u-2')];
+    // The club's event first: once the public one has arrived, nothing is still under way.
+    publishToClubs([CLUB], { kind: 'OFFER_CREATED', surfaces: ['offers'] });
+    publishPublic({ kind: 'LISTING_CREATED', surfaces: ['market'] });
+    await until(() => staff.kinds.length === 2 && parent.kinds.length > 0);
+    expect([staff.kinds, parent.kinds]).toEqual([['OFFER_CREATED', 'LISTING_CREATED'], ['LISTING_CREATED']]);
+    await staff.close(); await parent.close();
+  });
+});
+
 describe('live match stream (SSE)', () => {
   const get = (tok: string) => new Promise<http.IncomingMessage>((resolve) => {
     http.get(`http://127.0.0.1:${port}/api/v1/matches/${MATCH}/live?token=${tok}`, resolve);
@@ -211,6 +242,19 @@ describe('streams behind authenticate (data-pulse, infrastructure, owner-trace, 
     endSession('owner-1');
     await ended;
     await until(() => streamTornDown === before + 1);
+  });
+});
+
+describe('a stream opened for one team', () => {
+  it('stays open for somebody who is something else in the rest of the club', async () => {
+    const u = addUser('u-1', 0);
+    u.memberships = [{ clubId: CLUB, teamId: 't1', role: 'HEAD_COACH' }, { clubId: CLUB, teamId: 't2', role: 'PARENT' }];
+    const res = await new Promise<http.IncomingMessage>((r) => http.get(`http://127.0.0.1:${port}/team/stream`, r));
+    res.resume();
+    await until(() => watchedSessionCount() > 0);
+    expect(await recheckSessions()).toBe(0);
+    endSession('u-1');
+    await new Promise((r) => { res.on('close', r); res.on('end', r); });
   });
 });
 

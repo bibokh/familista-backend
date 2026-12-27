@@ -2470,6 +2470,7 @@
   "Injury details are restricted to medical staff and administrators.": "פרטי פציעות זמינים לצוות הרפואי ולמנהלים בלבד.",
   "Training load and readiness are restricted to the technical and medical staff.": "עומס האימונים והמוכנות מוגבלים לצוות המקצועי ולצוות הרפואי.",
   "Contract details are restricted to administrators and finance.": "פרטי חוזים זמינים למנהלים ולמחלקת הכספים בלבד.",
+  "This view is not open to your role in this club.": "התצוגה הזו אינה פתוחה לתפקידך במועדון זה.",
   "No active membership for the current club": "אין חברות פעילה במועדון הנוכחי",
   "No active membership for the requested club": "אין חברות פעילה במועדון המבוקש",
   "Your role in this club does not allow this": "התפקיד שלך במועדון הזה אינו מאפשר זאת",

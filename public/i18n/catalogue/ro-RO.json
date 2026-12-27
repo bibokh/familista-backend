@@ -2470,6 +2470,7 @@
   "Injury details are restricted to medical staff and administrators.": "Detaliile accidentărilor sunt rezervate personalului medical și administratorilor.",
   "Training load and readiness are restricted to the technical and medical staff.": "Încărcarea la antrenament și starea de pregătire sunt rezervate personalului tehnic și medical.",
   "Contract details are restricted to administrators and finance.": "Detaliile contractelor sunt rezervate administratorilor și departamentului financiar.",
+  "This view is not open to your role in this club.": "Această vizualizare nu este disponibilă pentru rolul dumneavoastră în acest club.",
   "No active membership for the current club": "Nicio apartenență activă la clubul curent",
   "No active membership for the requested club": "Nicio apartenență activă la clubul solicitat",
   "Your role in this club does not allow this": "Rolul tău în acest club nu permite acest lucru",

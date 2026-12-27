@@ -128,6 +128,9 @@ describe('a role and the team it was given for', () => {
   it('the gate and the guard are answered by one membership, whichever runs first', () => {
     const gateFirst = asked(coachAndParent);
     expect([roleReaches(gateFirst, coach), teamReached(gateFirst, 't1'), teamReached(gateFirst, 't2')]).toEqual([true, true, false]);
+    // Every role asked for counts, not the last one.
+    const twoGates = asked(coachAndParent);
+    expect([roleReaches(twoGates, coach), roleReaches(twoGates, anybody), teamReached(twoGates, 't2')]).toEqual([true, true, false]);
     const guardFirst = asked(coachAndParent);
     expect([teamReached(guardFirst, 't2'), roleReaches(guardFirst, anybody), roleReaches(guardFirst, coach)]).toEqual([true, true, false]);
   });
@@ -164,6 +167,12 @@ describe('a role and the team it was given for', () => {
     expect([role(child), actingRoleOf(child)]).toEqual(['HEAD_COACH', 'HEAD_COACH']);
     teamReached(child, 't2');
     expect([role(child), actingRoleOf(child)]).toEqual(['PARENT', 'HEAD_COACH']);
+    // Two teams named: what this person is for both of them, in whichever order they came.
+    for (const order of [['t1', 't2'], ['t2', 't1']]) {
+      const both = asked(coachAndParent);
+      order.forEach((team) => teamReached(both, team));
+      expect(role(both)).toBe('PARENT');
+    }
     // A manager stays one: narrowed by title, never widened by the team.
     const manager = asked([{ role: R.CLUB_ADMIN, teamId: null }], { role: 'MANAGER' });
     teamReached(manager, 't1');
@@ -213,11 +222,11 @@ describe('a player’s record, as the reader may have it', () => {
   it('names what it leaves out, so a gap never reads as "not recorded"', () => {
     expect(read(R.HEAD_COACH)).toMatchObject({ weeklyWage: null, marketValue: 5, restricted: ['wage', 'injuries'], injuries: [{ bodyPart: null, injuryType: null, notes: null, severity: 'MINOR', expectedReturn: 'r' }] });
     expect(read(R.PHYSIO)).toMatchObject({ weeklyWage: null, restricted: ['wage'], injuries: RECORD.injuries });
-    expect(read(R.FINANCE_MANAGER)).toMatchObject({ weeklyWage: 900, restricted: ['injuries'] });
+    expect(read(R.FINANCE_MANAGER)).toMatchObject({ weeklyWage: 900, gpsData: [], restricted: ['injuries', 'load'] });
     // One person, two appointments: each opens its own part.
     expect(read(R.FINANCE_MANAGER, R.PHYSIO)).toEqual(RECORD);
     for (const r of [R.PARENT, R.PLAYER]) {
-      expect(read(r)).toMatchObject({ firstName: 'A', weeklyWage: null, marketValue: null, contractUntil: null, email: null, parentEmail: null, notes: null, gpsData: [], injuries: [], restricted: ['wage', 'injuries', 'terms', 'contact'] });
+      expect(read(r)).toMatchObject({ firstName: 'A', weeklyWage: null, marketValue: null, contractUntil: null, email: null, parentEmail: null, notes: null, gpsData: [], injuries: [], restricted: ['wage', 'injuries', 'load', 'terms', 'contact'] });
     }
   });
 
@@ -230,7 +239,7 @@ describe('a player’s record, as the reader may have it', () => {
   it('is read as the role held for that player’s team', () => {
     const reader = { clubRoles: [R.MEDICAL_STAFF, R.SCOUT, R.PARENT], clubAssignments: [{ role: R.MEDICAL_STAFF, teamId: 't1' }, { role: R.SCOUT, teamId: 't2' }, { role: R.PARENT, teamId: null }] };
     const of = (teamId: string) => (presentPlayer(reader, { ...RECORD, teamId }) as { restricted?: string[] }).restricted;
-    expect([of('t1'), of('t2'), of('t3')]).toEqual([['wage'], ['wage', 'injuries'], ['wage', 'injuries', 'terms', 'contact']]);
+    expect([of('t1'), of('t2'), of('t3')]).toEqual([['wage'], ['wage', 'injuries', 'load'], ['wage', 'injuries', 'load', 'terms', 'contact']]);
   });
 
   it('analytics keep the figures and leave out the medical file', () => {
@@ -240,7 +249,8 @@ describe('a player’s record, as the reader may have it', () => {
     expect(asRole(R.PHYSIO)).toEqual(player);
     const plain = { bodyLocation: null, mechanism: null, severity: 'MINOR' };
     expect(asRole(R.HEAD_COACH)).toEqual({ form: 7, gpsTrend: [1], injuryImpact: { totalInjuries: 1, activeInjury: plain, byBodyLocation: {}, history: [plain] }, restricted: ['injuries'] });
-    expect(asRole(R.PLAYER)).toEqual({ form: 7, gpsTrend: [], injuryImpact: null, restricted: ['injuries'] });
+    expect(asRole(R.SCOUT)).toMatchObject({ gpsTrend: [], injuryImpact: { totalInjuries: 1 }, restricted: ['injuries', 'load'] });
+    expect(asRole(R.PLAYER)).toEqual({ form: 7, gpsTrend: [], injuryImpact: null, restricted: ['injuries', 'load'] });
 
     const team = { injurySummary: { totalInjuries: 3, byBodyLocation: { Knee: 3 }, byMechanism: { Contact: 3 }, recentInjuries: [injury] } };
     expect(presentTeamAnalytics({ clubRoles: [R.CLUB_ADMIN] }, null, team)).toEqual(team);

@@ -21,7 +21,7 @@
 //                         the ordinary club member, and does not pretend to a
 //                         per-team separation the data cannot express.
 
-import type { Request, Response, NextFunction, Router } from 'express';
+import type { Request, RequestHandler, Response, NextFunction, Router } from 'express';
 import type { MembershipRole } from '@prisma/client';
 import { prisma } from '../config/database';
 import * as teamAccess from '../identity/team-access.service';
@@ -397,7 +397,7 @@ export function requireMatchTeamAccess(param = 'id') {
 }
 
 /** What a request names: a row, by the parameter, query or body key that carries its id. */
-export type NamedRow = 'player' | 'match' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist' | 'deviceSession';
+export type NamedRow = 'player' | 'match' | 'trainingSession' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist' | 'deviceSession';
 
 /**
  * A clip belongs to its own team where it names one, else to its recording's.
@@ -411,9 +411,19 @@ async function ownerOfClip(id: string): Promise<OwnedRow | null> {
   return { clubId: clip.clubId, teamId: asset?.teamId ?? null };
 }
 
+/** A sensor session belongs to its own team where it names one, else to that of the match or the training it recorded. */
+async function ownerOfDeviceSession(id: string): Promise<OwnedRow | null> {
+  const session = await prisma.deviceSession.findUnique({ where: { id }, select: { ...OWNER, matchId: true, trainingSessionId: true } });
+  if (!session || session.teamId) return session;
+  const recorded = session.matchId ? await prisma.match.findUnique({ where: { id: session.matchId }, select: { teamId: true } })
+    : session.trainingSessionId ? await prisma.trainingSession.findUnique({ where: { id: session.trainingSessionId }, select: { teamId: true } }) : null;
+  return { clubId: session.clubId, teamId: recorded?.teamId ?? null };
+}
+
 const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
   player: (id) => prisma.player.findUnique({ where: { id }, select: OWNER }),
   match: (id) => prisma.match.findUnique({ where: { id }, select: OWNER }),
+  trainingSession: (id) => prisma.trainingSession.findUnique({ where: { id }, select: OWNER }),
   injury: async (id) => {
     const row = await prisma.injuryRecord.findUnique({ where: { id }, select: { clubId: true, player: { select: { teamId: true } } } });
     return row && { clubId: row.clubId, teamId: row.player?.teamId ?? null };
@@ -429,7 +439,7 @@ const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
     return row && ownerOfClip(row.clipId);
   },
   videoPlaylist: (id) => prisma.videoPlaylist.findUnique({ where: { id }, select: OWNER }),
-  deviceSession: (id) => prisma.deviceSession.findUnique({ where: { id }, select: OWNER }),
+  deviceSession: ownerOfDeviceSession,
 };
 
 /**
@@ -455,6 +465,24 @@ export function requireRowTeamPrivate(row: NamedRow, key: string) {
 }
 
 
+/** The keys that mean one thing wherever a request carries them, and the row each names. */
+const ROW_KEYS: ReadonlyArray<readonly [NamedRow, string]> = [
+  ['player', 'playerId'], ['match', 'matchId'], ['trainingSession', 'trainingSessionId'],
+];
+
+/**
+ * The same rule for every player, match and training session a request names in
+ * its query or its body, whichever of the router's routes it is for. The path is
+ * the parameter guards' (`guardTeamScopedRouter`).
+ *
+ * Not for the routers that work across clubs by design (the transfer market, the
+ * league), where another club's player is what the request is about, nor for a
+ * record somebody keeps as a player's guardian: that is asked where it is kept.
+ */
+export function requireNamedRows(): RequestHandler[] {
+  return [requireTeamPrivate({ keys: ['teamId'] }), ...ROW_KEYS.map(([row, key]) => requireRowTeamPrivate(row, key))];
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Installing the boundary on a whole router
 // ─────────────────────────────────────────────────────────────────────────────
@@ -474,12 +502,13 @@ export function requireRowTeamPrivate(row: NamedRow, key: string) {
 //                       and a team-pinned membership must match the row's team.
 //   the team boundary   private sight to read, an assignment to write.
 //
-// `queryAndBody` adds the check for a team id that arrives as `?teamId=` or in
-// a JSON body. That one needs no route parameter, so it is a plain `use`.
+// `queryAndBody` adds the check for a team, a player, a match or a training
+// session that arrives in the query string or in a JSON body. That one needs no
+// route parameter, so it is a plain `use`.
 
 export interface GuardOptions {
-  /** Also check a team id arriving in the query string or the body. Default true. */
-  queryAndBody?: boolean;
+  /** Also check what arrives in the query string or the body. Default true; 'team' leaves the rows to the router. */
+  queryAndBody?: boolean | 'team';
   /** Parameter names to guard. Defaults to teamId, playerId and matchId. */
   params?: Array<'teamId' | 'playerId' | 'matchId'>;
 }
@@ -514,9 +543,9 @@ export function guardTeamScopedRouter(router: Router, opts: GuardOptions = {}): 
   }
 
   if (opts.queryAndBody !== false) {
-    // Only acts when a team is actually named: a club-wide read that names no
-    // team is left exactly as it was.
-    router.use(requireTeamPrivate({ keys: ['teamId'] }));
+    // Only acts on what is actually named: a club-wide read that names no team
+    // and no row is left exactly as it was.
+    router.use(...(opts.queryAndBody === 'team' ? [requireTeamPrivate({ keys: ['teamId'] })] : requireNamedRows()));
   }
 
   return router;

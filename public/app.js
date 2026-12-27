@@ -2021,6 +2021,7 @@ function _restrictedNote(text) {
 }
 var _RESTRICTED_MEDICAL = 'Injury details are restricted to medical staff and administrators.';
 var _RESTRICTED_LOAD = 'Training load and readiness are restricted to the technical and medical staff.';
+var _RESTRICTED_VIEW = 'This view is not open to your role in this club.';
 var _RESTRICTED_CONTRACT = 'Contract details are restricted to administrators and finance.';
 /** Whether a withheld part of a server record is the reason a value is missing. */
 function _isRestricted(record, part) {
@@ -21659,7 +21660,7 @@ function renderMedicalCenter() {
           <!-- 4) Workload Monitor -->
           <div class="md-tile">
             <div class="md-tile-lbl">Workload Monitor — Top Loaded</div>
-            ${wlList.length === 0
+            ${wlList.some(x => _isRestricted(x.p, 'load')) ? _restrictedNote(_RESTRICTED_LOAD) : wlList.length === 0
               ? `<div style="font-size:11px;color:var(--tx-3);padding:8px 0;">No workload data available.</div>`
               : wlList.map((x, i) => {
                   const g = _pcLatestGps(x.p);
@@ -38611,8 +38612,9 @@ function playerModalTab(tab, el) {
     c.innerHTML = '<div class="pm2-content">'
                 + '  <h3 class="pm2-section-title">FITNESS &amp; LOAD</h3>'
                 + '  <div class="pm2-fitness-grid">'
-                +      tiles.map(t => '<div class="pm2-fitness-tile"><div class="pm2-fitness-lbl">' + t.lbl + '</div><div class="pm2-fitness-val" style="color:' + t.col + ';">' + _esc(String(t.val)) + '</div></div>').join('')
+                +      (_isRestricted(p, 'load') ? tiles.slice(0, 2) : tiles).map(t => '<div class="pm2-fitness-tile"><div class="pm2-fitness-lbl">' + t.lbl + '</div><div class="pm2-fitness-val" style="color:' + t.col + ';">' + _esc(String(t.val)) + '</div></div>').join('')
                 + '  </div>'
+                + (_isRestricted(p, 'load') ? _restrictedNote(_RESTRICTED_LOAD) : '')
                 + '</div>';
     return;
   }
@@ -41589,7 +41591,7 @@ function _renderAnalyticsPlayers(el) {
 
   // List view — readiness cards
   const rd = _analyticsReadiness;
-  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_LOAD); return; }
+  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_VIEW); return; }
   if (!rd) { el.innerHTML = loadingHTML('Loading player analytics…'); return; }
   if (!rd.length) {
     el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--tx-3);">No active players found</div>';
@@ -41647,7 +41649,7 @@ async function openPlayerAnalytics(playerId) {
 
 function _renderAnalyticsTeam(el) {
   const td = _analyticsTeam;
-  if (!td && _analyticsTeamRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_LOAD); return; }
+  if (!td && _analyticsTeamRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_VIEW); return; }
   if (!td) { el.innerHTML = loadingHTML('Loading team analytics…'); return; }
 
   const s  = td.summary || {};
@@ -41752,7 +41754,7 @@ function _renderAnalyticsTeam(el) {
 
 function _renderAnalyticsRisks(el) {
   const rd = _analyticsRisks;
-  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_LOAD); return; }
+  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_VIEW); return; }
   if (!rd) { el.innerHTML = loadingHTML('Loading risk alerts…'); return; }
 
   const alerts = rd.alerts || [];
@@ -47435,6 +47437,12 @@ function showQuantumTab(tab, el) {
   if (!content) return;
 
   const players = State.players || [];
+
+  // Read from the players' sensors: somebody who does not see those is told so, and shown no figure in their place.
+  if ((tab === 'energy' || tab === 'radar' || tab === 'training') && players.some(p => _isRestricted(p, 'load'))) {
+    content.innerHTML = _restrictedNote(_RESTRICTED_LOAD);
+    return;
+  }
 
   if (tab === 'energy') {
     content.innerHTML = `

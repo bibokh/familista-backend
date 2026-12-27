@@ -19,7 +19,7 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/phase-o.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES } from '../security/club-roles';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { guardTeamScopedRouter, requireNamedRows, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 import { requirePlatformAuthority } from '../middleware/platform-authority.middleware';
 
@@ -36,7 +36,10 @@ const administrators = authorizeClub(CLUB_ADMINISTRATORS);
 // The same access service the Squad, Training, the Match Center and the
 // Familista League use: a team, player or match id from another team or
 // another club is refused with 403 before the handler runs.
-guardTeamScopedRouter(router);
+// Consent and data requests are also made by a player's guardian, so whose they
+// are is asked where they are kept (governance.service).
+guardTeamScopedRouter(router, { queryAndBody: 'team' });
+router.use(['/ops', '/lifecycle'], ...requireNamedRows());
 
 // ── Auth: sessions ─────────────────────────────────────────────────────
 router.get   ('/auth/sessions',                                                                                  ctrl.listAuthSessions);
@@ -57,7 +60,7 @@ router.delete('/ops/guardians/:id',                      authorize('CLUB_ADMIN',
 
 // ── Operations: attendance ─────────────────────────────────────────────
 router.post('/ops/attendance/training',                  authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','SUPER_ADMIN'), ctrl.markTrainingAttendance);
-router.get ('/ops/attendance/training/:sessionId',               staff, ctrl.listTrainingAttendance);
+router.get ('/ops/attendance/training/:sessionId',               staff, requireRowTeamPrivate('trainingSession', 'sessionId'), ctrl.listTrainingAttendance);
 router.post('/ops/attendance/match',                     authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','ANALYST','SUPER_ADMIN'), ctrl.markMatchAttendance);
 router.get ('/ops/attendance/match/:matchId',                    staff, ctrl.listMatchAttendance);
 

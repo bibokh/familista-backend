@@ -199,7 +199,7 @@ for (const m of indexSrc.matchAll(/router\.use\(\s*'([^']+)'\s*,([^;]+?)\);/g)) 
   const code = (read(file) || '').replace(/\/\/[^\n]*/g, (c) => ' '.repeat(c.length));
   if (/router\.use\(\s*tenantGuard\s*\)/.test(code)) deadTenantGuardMounts.push(file);
   const hooked = new Set([...code.matchAll(/router\.param\(\s*'(\w+)'/g)].map((x) => x[1]));
-  if (/guardTeamScopedRouter\(\s*router\s*\)/.test(code)) TEAM_SCOPED_DEFAULT.forEach((x) => hooked.add(x));
+  if (/guardTeamScopedRouter\(\s*router\s*(,\s*\{\s*queryAndBody:[^{}]*\})?\s*\)/.test(code)) TEAM_SCOPED_DEFAULT.forEach((x) => hooked.add(x));
   for (const r of code.matchAll(ROUTE_RE)) {
     const params = [...r[3].matchAll(/:(\w+)/g)].map((x) => x[1]);
     if (!params.length) continue;

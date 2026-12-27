@@ -2470,6 +2470,7 @@
   "Injury details are restricted to medical staff and administrators.": "Detalji povreda dostupni su samo medicinskom osoblju i administratorima.",
   "Training load and readiness are restricted to the technical and medical staff.": "Trenažno opterećenje i spremnost dostupni su samo stručnom i medicinskom štabu.",
   "Contract details are restricted to administrators and finance.": "Detalji ugovora dostupni su samo administratorima i finansijama.",
+  "This view is not open to your role in this club.": "Ovaj prikaz nije dostupan za vašu ulogu u ovom klubu.",
   "No active membership for the current club": "Nema aktivnog članstva u trenutnom klubu",
   "No active membership for the requested club": "Nema aktivnog članstva u traženom klubu",
   "Your role in this club does not allow this": "Vaša uloga u ovom klubu to ne dozvoljava",

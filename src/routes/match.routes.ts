@@ -13,9 +13,12 @@ import * as ann    from '../controllers/annotation.controller';
 import * as li     from '../controllers/live-intelligence.controller';
 import { matchLiveSse } from '../realtime/match-sse';
 import { authenticate, authorize } from '../middleware/auth.middleware';
-import { requireMatchTeamAccess } from '../middleware/team-scope.middleware';
+import { requireMatchTeamAccess, requireTeamManage } from '../middleware/team-scope.middleware';
 
 const router = Router();
+
+/** Putting a match into a team takes an assignment to manage that team too. */
+const namedTeam = requireTeamManage({ keys: ['teamId'] });
 
 // A match belongs to a team, and its preparation, lineup, events and analysis
 // are that team's private work. Every route addressed by :id is checked against
@@ -35,10 +38,10 @@ router.use(authenticate);
 // ── Match CRUD ───────────────────────────────────────────────────────────
 router.get('/',              ctrl.getMatches);
 router.get('/results',       ctrl.getResults);
-router.post('/',             authorize('CLUB_ADMIN','HEAD_COACH'),            ctrl.createMatch);
+router.post('/',             authorize('CLUB_ADMIN','HEAD_COACH'),            namedTeam, ctrl.createMatch);
 router.get('/:id',           ctrl.getMatch);
-router.put('/:id',           authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'),  ctrl.updateMatch);
-router.patch('/:id',         authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'),  ctrl.updateMatch);
+router.put('/:id',           authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'),  namedTeam, ctrl.updateMatch);
+router.patch('/:id',         authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'),  namedTeam, ctrl.updateMatch);
 router.delete('/:id',        authorize('CLUB_ADMIN'),                         ctrl.deleteMatch);
 
 // ── Live-state transitions ───────────────────────────────────────────────

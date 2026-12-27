@@ -40,7 +40,7 @@ const id = () => randomUUID();
 const A = id(), B = id();
 const TEAM = { a1: id(), a2: id(), b1: id() };
 const PLAYER = { a1: id(), a2: id(), aNoTeam: id(), b1: id() };
-const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), news: id(), notice: id(), need: id() };
+const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), news: id(), notice: id(), need: id() };
 
 const R = MembershipRole;
 const ADMINS = [R.CLUB_OWNER, R.CLUB_ADMIN];
@@ -60,6 +60,10 @@ const MEDIC_AND_SCOUT = id(), COACH_WITH_CHILD = id();
 const ADMIN_OF_ONE = id();
 /** A parent and a player who belong to team 1, as most do: they read what the team reads. */
 const TEAM_PARENT = id(), TEAM_PLAYER = id();
+/** A scout of club A until the appointment was suspended, and a parent there still. */
+const SUSPENDED = id();
+/** The account the club’s equipment signs in with. */
+const EQUIPMENT = id();
 const GPS = { topSpeed: 30, avgSpeed: 7, distance: 9000, sprintCount: 12, heartRateAvg: 150, heartRateMax: 190, playerLoad: 400 };
 const PASSWORD = `Test-${randomBytes(8).toString('hex')}!`;
 
@@ -125,6 +129,8 @@ suite('Club role authorization on real PostgreSQL', () => {
       await person(COACH_WITH_CHILD, A, 'HEAD_COACH'); await member(COACH_WITH_CHILD, A, R.HEAD_COACH, TEAM.a1); await member(COACH_WITH_CHILD, A, R.PARENT, TEAM.a2);
       await person(ADMIN_OF_ONE, A, 'CLUB_ADMIN'); await member(ADMIN_OF_ONE, A, R.CLUB_ADMIN, TEAM.a1); await member(ADMIN_OF_ONE, A, R.HEAD_COACH);
       await person(TEAM_PARENT, A, 'PARENT'); await member(TEAM_PARENT, A, R.PARENT, TEAM.a1); await person(TEAM_PLAYER, A, 'PLAYER'); await member(TEAM_PLAYER, A, R.PLAYER, TEAM.a1);
+      await person(SUSPENDED, A, 'SCOUT'); await member(SUSPENDED, A, R.PARENT); await tx.membership.create({ data: { userId: SUSPENDED, clubId: A, role: R.SCOUT, isActive: false } });
+      await person(EQUIPMENT, A, 'PLAYER'); await member(EQUIPMENT, A, R.DEVICE);
       await person(LEAVER, A, 'HEAD_COACH'); await member(LEAVER, A, R.HEAD_COACH);
 
       const player = (pid: string, clubId: string, teamId: string | null, n: number) => tx.player.create({ data: {
@@ -153,13 +159,18 @@ suite('Club role authorization on real PostgreSQL', () => {
       for (const playerId of [PLAYER.a1, PLAYER.a2]) {
         await tx.workloadRecord.create({ data: { clubId: A, playerId, weekStart: week, acuteLoad: 900, chronicLoad: 480, trainingStressBalance: -30, acwr: 1.87, isHighRisk: true, injuryRiskScore: 0.93 } });
         await tx.playerGpsData.create({ data: { playerId, ...GPS, riskScore: 88 } });
-        await tx.trainingAttendanceRecord.create({ data: { clubId: A, trainingSessionId: REC.training, playerId, mark: 'INJURED', notes: 'staff note' } });
+        await tx.trainingAttendanceRecord.create({ data: { clubId: A, trainingSessionId: playerId === PLAYER.a1 ? REC.training : REC.training2, playerId, mark: 'INJURED', notes: 'staff note' } });
         await tx.matchAttendanceRecord.create({ data: { clubId: A, matchId: playerId === PLAYER.a1 ? REC.match : REC.match2, playerId, mark: 'INJURED', notes: 'staff note' } });
       }
       await tx.trainingSession.create({ data: { id: REC.training, clubId: A, teamId: TEAM.a1, title: 'T', status: 'completed', scheduledAt: week, duration: 60 } });
+      await tx.trainingSession.create({ data: { id: REC.training2, clubId: A, teamId: TEAM.a2, title: 'T2', status: 'completed', scheduledAt: week, duration: 60 } });
       await tx.playerTrainingStat.create({ data: { sessionId: REC.training, playerId: PLAYER.a1, notes: 'staff note' } });
-      await tx.deviceSession.create({ data: { id: REC.session, clubId: A, teamId: TEAM.a1, deviceModel: 'TEST', deviceSerial: `S1-${tag}`, startedAt: week } });
-      await tx.deviceSession.create({ data: { id: REC.session2, clubId: A, teamId: TEAM.a2, deviceModel: 'TEST', deviceSerial: `S2-${tag}`, startedAt: week } });
+      await tx.deviceSession.create({ data: { id: REC.session, clubId: A, teamId: TEAM.a1, deviceModel: 'TEST', deviceSerial: `S1-${tag}`, startedAt: week, sessionKey: 'signing-key' } });
+      await tx.deviceSession.create({ data: { id: REC.session2, clubId: A, teamId: TEAM.a2, deviceModel: 'TEST', deviceSerial: `S2-${tag}`, startedAt: week, sessionKey: 'signing-key' } });
+      // Recorded for a training of team 2 and for its match, without naming the team; and one for the club.
+      await tx.deviceSession.create({ data: { id: REC.session3, clubId: A, trainingSessionId: REC.training2, deviceModel: 'TEST', deviceSerial: `S3-${tag}`, startedAt: week } });
+      await tx.deviceSession.create({ data: { id: REC.session4, clubId: A, matchId: REC.match2, deviceModel: 'TEST', deviceSerial: `S4-${tag}`, startedAt: week } });
+      await tx.deviceSession.create({ data: { id: REC.session5, clubId: A, deviceModel: 'TEST', deviceSerial: `S5-${tag}`, startedAt: week } });
       await tx.clubRecruitmentNeed.create({ data: { id: REC.need, clubId: A, positions: 'ST', note: 'desk note', createdById: U.CLUB_ADMIN } });
       await tx.playerSeasonStats.create({ data: { id: REC.season, clubId: A, playerId: PLAYER.aNoTeam, season: '2026', goals: 12 } });
     });
@@ -279,13 +290,13 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([coachView.weeklyWage, coachView.injuries[0].bodyPart, coachView.injuries[0].injuryType, coachView.injuries[0].notes, coachView.injuries[0].severity])
       .toEqual([null, null, null, null, 'MODERATE']);
     expect([financeView.weeklyWage, financeView.injuries[0].bodyPart]).toEqual([4321, null]);
-    expect(parentView.restricted).toEqual(['wage', 'injuries']);
+    expect([parentView.restricted, financeView.restricted, coachView.restricted]).toEqual([['wage', 'injuries', 'load'], ['injuries', 'load'], ['wage', 'injuries']]);
 
     for (const who of [R.PARENT, R.PLAYER]) {
       const list = await as(who)('get', `${V1}/players`);
       expect(list.status).toBe(200);
       for (const secret of ['4321', 'Hamstring', 'medical note', 'family@test.invalid', 'staff note']) expect(list.text).not.toContain(secret);
-      expect(list.body.data[0].restricted).toEqual(['wage', 'injuries', 'terms', 'contact']);
+      expect(list.body.data[0].restricted).toEqual(['wage', 'injuries', 'load', 'terms', 'contact']);
     }
   });
 
@@ -318,7 +329,12 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([coach.injuryImpact.totalInjuries, coach.injuryImpact.history[0].severity, coach.injuryImpact.history[0].bodyLocation, coach.injuryImpact.byBodyLocation, coach.restricted])
       .toEqual([1, 'MODERATE', null, {}, ['injuries']]);
     const noTeam = (await as(R.PARENT)('get', `${V1}/analytics/player/${PLAYER.aNoTeam}`)).body.data as Row;
-    expect([noTeam.injuryImpact, noTeam.gpsTrend, noTeam.restricted]).toEqual([null, [], ['injuries']]);
+    expect([noTeam.injuryImpact, noTeam.gpsTrend, noTeam.restricted]).toEqual([null, [], ['injuries', 'load']]);
+    const scout = (await as(R.SCOUT)('get', url)).body.data as Row;
+    expect([scout.injuryImpact.totalInjuries, scout.gpsTrend, scout.restricted, coach.gpsTrend.length]).toEqual([1, [], ['injuries', 'load'], 1]);
+    // Medical staff of one team who scouts for the club: the other team's medical file stays shut.
+    const other = (await as(MEDIC_AND_SCOUT)('get', `${V1}/analytics/player/${PLAYER.a2}`)).body.data as Row;
+    expect([other.injuryImpact.totalInjuries, other.injuryImpact.history[0].bodyLocation, other.restricted]).toEqual([1, null, ['injuries', 'load']]);
     const team = `${V1}/analytics/team`;
     expect((await as(R.HEAD_COACH)('get', team)).body.data).toMatchObject({ injurySummary: { totalInjuries: 1, byBodyLocation: {}, byMechanism: {}, recentInjuries: [] }, restricted: ['injuries'] });
     expect((await as(R.CLUB_ADMIN)('get', team)).body.data.injurySummary.byBodyLocation).toEqual({ Hamstring: 1, Ankle: 1 });
@@ -336,12 +352,12 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await medic('get', `${PQ}/workload/players/${PLAYER.a2}/medical`)).status).toBe(403);
     expect((await medic('post', `${PQ}/workload/injuries`, { playerId: PLAYER.a2, injuryDate: '2026-01-01', bodyLocation: 'Knee' })).status).toBe(403);
     expect(((await medic('get', `${PQ}/workload/injuries`)).body as Row[]).map((i) => i.id)).toEqual([REC.injury]);
-    expect((await medic('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries']);
+    expect((await medic('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'load']);
     expect((await medic('get', `${PQ}/transfer/reports`)).status).toBe(200);
     // Head coach of team 1, a parent in team 2.
     expect((await coach('delete', `${PQ}/events/${REC.event2}`)).status).toBe(403);
     expect((await coach('post', `${PQ}/video/clips/${REC.clip2}/share`, {})).status).toBe(403);
-    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'terms', 'contact']);
+    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'load', 'terms', 'contact']);
     expect((await coach('get', `${V1}/players/${PLAYER.a1}`)).body.data.restricted).toEqual(['wage', 'injuries']);
     const shared = await coach('post', `${PQ}/video/clips/${REC.clip}/share`, {});
     expect(shared.status).toBe(200);
@@ -351,11 +367,13 @@ suite('Club role authorization on real PostgreSQL', () => {
   it('a row that names its team itself is asked for by the role held for that team', async () => {
     const coach = as(COACH_WITH_CHILD), medic = as(MEDIC_AND_SCOUT);
     const opening = (teamId: string) => ({ teamId, deviceModel: 'FAMILISTA_WEARABLE_V1', deviceSerial: `N-${teamId}`, startedAt: new Date().toISOString() });
+    const fixture = (teamId: string) => ({ teamId, homeTeam: 'H', awayTeam: 'A', isHome: true, competition: 'FRIENDLY', scheduledAt: new Date().toISOString() });
     const theirs = await Promise.all([
       coach('delete', `${PQ}/video/assets/${REC.asset2}`), coach('post', `${PQ}/video/assets/confirm-upload`, { assetId: REC.asset2 }),
       coach('post', `${V1}/devices/sessions`, opening(TEAM.a2)), coach('post', `${V1}/devices/sessions/${REC.session2}/close`, {}),
       coach('get', `${V1}/devices/sessions/${REC.session2}/packets`), coach('get', `${PQ}/workload/teams/${TEAM.a2}/readiness`),
-      coach('patch', `${V1}/players/${PLAYER.a1}`, { teamId: TEAM.a2 }), coach('post', `${V1}/players`, { teamId: TEAM.a2 }),
+      coach('patch', `${V1}/players/${PLAYER.a1}`, { teamId: TEAM.a2 }), coach('put', `${V1}/players/${PLAYER.a1}`, { teamId: TEAM.a2 }), coach('post', `${V1}/players`, { teamId: TEAM.a2 }),
+      coach('post', `${V1}/matches`, fixture(TEAM.a2)), coach('patch', `${V1}/matches/${REC.match}`, { teamId: TEAM.a2 }), coach('put', `${V1}/matches/${REC.match}`, { teamId: TEAM.a2 }),
       medic('get', `${PQ}/workload/teams/${TEAM.a2}/readiness`), medic('post', `${PO}/governance/consent`, { scope: 'MEDICAL', granted: true, playerId: PLAYER.a2 }),
     ]);
     expect(theirs.map((r) => r.status)).toEqual(theirs.map(() => 403));
@@ -367,9 +385,87 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await medic('post', `${PO}/governance/consent`, { scope: 'MEDICAL', granted: true, playerId: PLAYER.a1 })).status).toBe(201);
     const left = await system(async (tx) => [
       await tx.videoAsset.count({ where: { id: REC.asset2 } }), await tx.deviceSession.count({ where: { teamId: TEAM.a2, endedAt: null } }),
-      (await tx.player.findUnique({ where: { id: PLAYER.a1 } })).teamId,
+      (await tx.player.findUnique({ where: { id: PLAYER.a1 } })).teamId, (await tx.match.findUnique({ where: { id: REC.match } })).teamId,
     ]);
-    expect(left).toEqual([1, 1, TEAM.a1]);
+    expect(left).toEqual([1, 1, TEAM.a1, TEAM.a1]);
+    const added = await coach('post', `${V1}/matches`, fixture(TEAM.a1));
+    expect([added.status, (await coach('patch', `${V1}/matches/${added.body.data.id}`, { teamId: TEAM.a1, venue: 'V' })).status]).toEqual([201, 200]);
+    await system((tx) => tx.match.delete({ where: { id: added.body.data.id } }));
+  });
+
+  it('a row named in the body, the query or by its own id is asked for by the role held for its team', async () => {
+    const day = new Date().toISOString(), packet = { kind: 'GPS', capturedAt: day, payload: { x: 1, y: 2 } };
+    const wearable = (more: Row) => ({ deviceModel: 'FAMILISTA_WEARABLE_V1', deviceSerial: `R-${id()}`, ...more });
+    // Each is what the staff of one team do every day, for a player, a match, a training session or a sensor of the other.
+    const forTeam = (training: string, match: string, player: string, session: string, team: string): Array<['get' | 'post', string, Row?]> => [
+      ['get',  `${PO}/ops/attendance/training/${training}`], ['get', `${PO}/ops/attendance/match/${match}`],
+      ['post', `${PO}/ops/attendance/training`, { trainingSessionId: training, playerId: player, mark: 'PRESENT' }],
+      ['post', `${PO}/ops/attendance/match`, { matchId: match, playerId: player, mark: 'PRESENT' }],
+      ['post', `${PO}/lifecycle/evaluations`, { playerId: player, kind: 'TECHNICAL', payload: { pace: 1 } }],
+      ['get',  `${V1}/devices/sessions/${session}`], ['get', `${V1}/devices/sessions/${session}/packets`],
+      ['post', `${V1}/devices/sessions/${session}/packets`, packet], ['post', `${V1}/devices/sessions/${session}/packets/batch`, { packets: [packet] }],
+      ['post', `${V1}/devices/sessions`, wearable({ trainingSessionId: training })], ['post', `${V1}/devices/sessions`, wearable({ matchId: match })],
+      ['get',  `${V1}/matches/${match}`], ['get', `${V1}/spatial/matches/${match}/twin/anchors`], ['get', `${V1}/vision/matches/${match}/frames`],
+      ['post', `${V1}/ai-ops/alerts`, { kind: 'NOTE', title: 'T', message: 'm', playerId: player }], ['get', `${V1}/neuro/biomech?playerId=${player}`],
+      ['post', `${V1}/automation/tasks`, { name: 'Weekly', kind: 'CUSTOM', schedule: '0 0 * * 0', teamId: team }],
+    ];
+    const states = (who: string, asked: Array<['get' | 'post', string, Row?]>) => Promise.all(asked.map(async ([m, u, b]) => [m, u, (await as(who)(m, u, b)).status] as const));
+    for (const who of [R.HEAD_COACH, COACH_WITH_CHILD]) {
+      const theirs = forTeam(REC.training2, REC.match2, PLAYER.a2, REC.session2, TEAM.a2).filter(([, u]) => who === R.HEAD_COACH || !/matches\//.test(u));
+      expect(await states(who, theirs)).toEqual(theirs.map(([m, u]) => [m, u, 403]));
+    }
+    // A session that names no team is that of the match or the training it recorded.
+    for (const s of [REC.session3, REC.session4]) expect([(await as(R.HEAD_COACH)('get', `${V1}/devices/sessions/${s}`)).status, (await as(R.HEAD_COACH)('post', `${V1}/devices/sessions/${s}/packets`, packet)).status]).toEqual([403, 403]);
+    expect((await as(R.HEAD_COACH)('get', `${V1}/devices/sessions/${REC.session5}`)).status).toBe(200);
+    // A player of his own put on the other team's register is refused as well.
+    expect((await as(R.HEAD_COACH)('post', `${PO}/ops/attendance/training`, { trainingSessionId: REC.training2, playerId: PLAYER.a1, mark: 'ABSENT' })).status).toBe(403);
+    const other = [
+      ['post', `${V1}/predictive/matches/${REC.match2}/run`, {}], ['post', `${V1}/ai/analyze-player/${PLAYER.a2}`, {}], ['post', `${V1}/neuro/streams`, { cameraId: id(), sessionRef: 's', matchId: REC.match2 }],
+      ['post', `${V1}/phase-m/training/recovery`, { playerId: PLAYER.a2 }], ['post', `${V1}/phase-m/economics/asset-value`, { playerId: PLAYER.a2 }], ['post', `${V1}/phase-n/identity/links`, { playerId: PLAYER.a2 }],
+    ] as Array<['post', string, Row]>;
+    expect(await states(R.HEAD_COACH, other)).toEqual(other.map(([m, u]) => [m, u, 403]));
+    expect(await states(TEAM_PARENT, [['get', `${V1}/spatial/matches/${REC.match2}/frame`], ['get', `${V1}/spatial/matches/${REC.match2}/twin`], ['get', `${V1}/vision/matches/${REC.match2}/frames`]])).toEqual([
+      ['get', `${V1}/spatial/matches/${REC.match2}/frame`, 403], ['get', `${V1}/spatial/matches/${REC.match2}/twin`, 403], ['get', `${V1}/vision/matches/${REC.match2}/frames`, 403]]);
+    expect(await system(async (tx) => [
+      (await tx.trainingAttendanceRecord.findMany({ where: { trainingSessionId: REC.training2 } })).map((r: Row) => [r.playerId, r.mark]), (await tx.matchAttendanceRecord.findMany({ where: { matchId: REC.match2 } })).map((r: Row) => r.mark),
+      await tx.playerEvaluationRecord.count(), await tx.sensorPacket.count(), await tx.deviceSession.count(), await tx.aIAlert.count(),
+    ])).toEqual([[[PLAYER.a2, 'INJURED']], ['INJURED'], 0, 0, 5, 0]);
+
+    // The same work for his own team, and the lists hold it and nothing else.
+    const own = forTeam(REC.training, REC.match, PLAYER.a1, REC.session, TEAM.a1).filter(([m]) => m === 'get');
+    expect(await states(R.HEAD_COACH, own)).toEqual(own.map(([m, u]) => [m, u, 200]));
+    const list = async (who: string) => ((await as(who)('get', `${V1}/devices/sessions`)).body.data as Row[]).map((d) => d.id).sort();
+    expect([await list(R.HEAD_COACH), await list(R.CLUB_ADMIN)]).toEqual([[REC.session, REC.session5].sort(), [REC.session, REC.session2, REC.session3, REC.session4, REC.session5].sort()]);
+    const written = await Promise.all([
+      as(R.HEAD_COACH)('post', `${PO}/ops/attendance/training`, { trainingSessionId: REC.training, playerId: PLAYER.a1, mark: 'PRESENT' }),
+      as(R.HEAD_COACH)('post', `${PO}/ops/attendance/match`, { matchId: REC.match, playerId: PLAYER.a1, mark: 'PRESENT' }),
+      as(R.HEAD_COACH)('post', `${PO}/lifecycle/evaluations`, { playerId: PLAYER.a1, kind: 'TECHNICAL', payload: { pace: 1 } }),
+      as(R.HEAD_COACH)('post', `${V1}/devices/sessions/${REC.session}/packets`, packet), as(R.CLUB_ADMIN)('post', `${V1}/devices/sessions/${REC.session2}/packets`, packet),
+    ]);
+    expect(written.map((w) => w.status)).toEqual([201, 201, 201, 201, 201]);
+    // The register as it was, for the tests that read it.
+    await system(async (tx) => { for (const t of [tx.trainingAttendanceRecord, tx.matchAttendanceRecord]) await t.updateMany({ where: { playerId: PLAYER.a1 }, data: { mark: 'INJURED', notes: 'staff note' } }); });
+  });
+
+  it('the key a sensor session signs with is told on opening it, and never again', async () => {
+    const admin_ = as(R.CLUB_ADMIN);
+    const opened = await admin_('post', `${V1}/devices/sessions`, { teamId: TEAM.a2, deviceModel: 'FAMILISTA_WEARABLE_V1', deviceSerial: `K-${tag}` });
+    expect([opened.status, typeof opened.body.data.sessionKey]).toEqual([201, 'string']);
+    const { id: own, sessionKey } = opened.body.data;
+    const read = await Promise.all([admin_('get', `${V1}/devices/sessions`), admin_('get', `${V1}/devices/sessions/${own}`), admin_('get', `${V1}/devices/sessions/${REC.session}`), as(R.SCOUT)('get', `${V1}/devices/sessions`)]);
+    const closed = await admin_('post', `${V1}/devices/sessions/${own}/close`, {});
+    for (const r of [...read, closed]) expect([r.status, r.text.includes('sessionKey'), r.text.includes(sessionKey), r.text.includes('signing-key')]).toEqual([200, false, false, false]);
+    await system((tx) => tx.deviceSession.delete({ where: { id: own } }));
+    // Nor do the club's devices and cameras tell theirs.
+    for (const list of ['device-infra/devices', 'vision/cameras']) expect([list, (await admin_('get', `${V1}/${list}`)).text.includes('hmacSecret')]).toEqual([list, false]);
+  });
+
+  it('an account given to the club’s equipment sees which sessions there are, not what was recorded in them', async () => {
+    const equipment = as(EQUIPMENT), session = `${V1}/devices/sessions/${REC.session2}`;
+    const seen = ((await equipment('get', `${V1}/devices/sessions`)).body.data as Row[]).map((d) => d.id);
+    expect([seen.includes(REC.session), seen.includes(REC.session2)]).toEqual([true, true]);
+    const packet = { kind: 'GPS', capturedAt: new Date().toISOString(), payload: { x: 1, y: 2 } };
+    expect([(await equipment('get', session)).status, (await equipment('get', `${session}/packets`)).status, (await equipment('post', `${session}/packets`, packet)).status]).toEqual([200, 403, 403]);
   });
 
   it('an administrator of one team administers that team, and the club’s own affairs need the whole club', async () => {
@@ -409,7 +505,10 @@ suite('Club role authorization on real PostgreSQL', () => {
     }
 
     const sensors = async (who: string) => (await as(who)('get', `${V1}/players/${PLAYER.a1}/stats`)).body.data.gpsAverages;
-    expect([await sensors(R.HEAD_COACH), await sensors(TEAM_PARENT)]).toEqual([expect.objectContaining({ _avg: expect.anything() }), null]);
+    expect([await sensors(R.HEAD_COACH), await sensors(TEAM_PARENT), await sensors(R.SCOUT), await sensors(R.FINANCE_MANAGER)]).toEqual([expect.objectContaining({ _avg: expect.anything() }), null, null, null]);
+    // The same readings inside the player's record and the squad list.
+    const shown = async (who: string) => Promise.all([`${V1}/players/${PLAYER.a1}`, `${V1}/players`].map(async (u) => (await as(who)('get', u)).text.includes('"riskScore":88')));
+    for (const [who, seen] of [[R.HEAD_COACH, true], [R.MEDICAL_STAFF, true], [R.ANALYST, true], [R.SCOUT, false], [R.FINANCE_MANAGER, false], [TEAM_PARENT, false]] as const) expect([who, await shown(who)]).toEqual([who, [seen, seen]]);
   });
 
   it('a register counts the reader’s own teams, and names nobody else’s player', async () => {
@@ -421,6 +520,8 @@ suite('Club role authorization on real PostgreSQL', () => {
       expect((await as(who)('get', `${V1}/phase-p/reports/attendance/${kind}?playerId=${PLAYER.a2}`)).status).toBe(403);
     }
     expect((await as(R.HEAD_COACH)('get', `${V1}/phase-p/reports/attendance/match?playerId=${PLAYER.a1}`)).body.data.byMark.INJURED).toBe(1);
+    // The registers themselves are the staff's, not the team's.
+    for (const who of [TEAM_PARENT, TEAM_PLAYER]) for (const register of [`training/${REC.training}`, `match/${REC.match}`]) expect((await as(who)('get', `${PO}/ops/attendance/${register}`)).status).toBe(403);
   });
 
   it('what the staff wrote about a player stays with the staff', async () => {
@@ -448,12 +549,21 @@ suite('Club role authorization on real PostgreSQL', () => {
     const told = await Promise.all(PEOPLE.map(async (p) => [p.role, (await kinds(p.role)).includes('TRANSFER_OFFER_RECEIVED')] as const));
     expect(Object.fromEntries(told)).toEqual(Object.fromEntries(PEOPLE.map((p) => [p.role, p.role !== R.PARENT && p.role !== R.PLAYER])));
 
+    // Written to the club's active staff and to nobody else, whatever their account says: a reader's inbox is not the only thing that keeps it from them.
+    const staffOf = await system(async (tx) => (await tx.membership.findMany({ where: { clubId: A, isActive: true, role: { notIn: [R.PARENT, R.PLAYER, R.DEVICE] } } })).map((m: Row) => m.userId));
+    const rows: string[] = await system(async (tx) => (await tx.userNotification.findMany({ where: { clubId: A, kind: 'TRANSFER_OFFER_RECEIVED' } })).map((n: Row) => n.userId));
+    expect(rows.filter((u) => u !== OWNER).sort()).toEqual([...new Set(staffOf as string[])].sort());
+    expect([rows.includes(OUTSIDER), rows.includes(BOTH), rows.includes(U.PARENT)]).toEqual([false, false, false]);
+
     // A message somebody was sent before the rule is not theirs to open now; what else they were sent still is.
     await system(async (tx) => {
       await tx.userNotification.create({ data: { id: REC.news, clubId: A, userId: U.PARENT, kind: 'TRANSFER_OFFER_RECEIVED', title: 'An offer', body: '€1M' } });
       await tx.userNotification.create({ data: { id: REC.notice, clubId: A, userId: U.PARENT, kind: 'SYSTEM', title: 'A notice' } });
     });
     expect(await kinds(R.PARENT)).toEqual(['SYSTEM']);
+    // Nor is it for somebody who is staff of another club only, or was staff here once.
+    await system((tx) => tx.userNotification.createMany({ data: [BOTH, SUSPENDED].map((userId) => ({ clubId: A, userId, kind: 'TRANSFER_OFFER_RECEIVED', title: 'An offer' })) }));
+    expect([await kinds(BOTH), await kinds(SUSPENDED)]).toEqual([[], []]);
     expect(JSON.stringify((await as(R.PARENT)('get', `${V1}/phase-p/notifications/inbox/counts`)).body.data)).not.toContain('TRANSFER');
     expect((await as(R.PARENT)('patch', `${V1}/phase-p/notifications/inbox/${REC.news}/read`, {})).status).toBe(404);
     expect((await as(R.PARENT)('delete', `${V1}/phase-p/notifications/inbox/${REC.news}`)).status).toBe(404);

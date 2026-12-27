@@ -5,12 +5,15 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/automation.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_STAFF } from '../security/club-roles';
+import { requireNamedRows } from '../middleware/team-scope.middleware';
 
 const router = Router();
 
 router.use(authenticate);
 // The staff's own work: a player, a parent or a device reads none of it.
 router.use(authorizeClub(CLUB_STAFF));
+// A player, a match, a training session or a team named here is asked for with the caller's role for its team.
+router.use(...requireNamedRows());
 
 // ── Tasks (declarative recurring jobs) ───────────────────────────────────
 router.get('/tasks',                  ctrl.listTasks);

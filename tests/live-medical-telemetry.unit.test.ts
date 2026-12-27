@@ -38,6 +38,7 @@ const MATCH_CLUB = '22222222-2222-4222-8222-222222222222';   // club A, no team
 const MATCH_B = '22222222-2222-4222-8222-22222222222b';      // club B
 const TRAINING_TEAM = '55555555-5555-4555-8555-555555555551';  // club A, TEAM_1
 const TRAINING_CLUB = '55555555-5555-4555-8555-555555555552';  // club A, no team
+const SESSION_TEAM = '44444444-4444-4444-8444-444444444444';   // club A, a sensor session of TEAM_1
 const TRAININGS: Record<string, { id: string; clubId: string; teamId: string | null }> = {
   [TRAINING_TEAM]: { id: TRAINING_TEAM, clubId: CLUB_A, teamId: TEAM_1 },
   [TRAINING_CLUB]: { id: TRAINING_CLUB, clubId: CLUB_A, teamId: null },
@@ -72,6 +73,8 @@ jest.mock('../src/config/database', () => ({
     match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null },
     trainingSession: { findUnique: async ({ where }: { where: { id: string } }) => TRAININGS[where.id] ?? null },
     team: { findUnique: async ({ where }: { where: { id: string } }) => TEAMS[where.id] ?? null },
+    club: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, lifecycle: 'ACTIVE' }) },
+    deviceSession: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === SESSION_TEAM ? { clubId: CLUB_A, teamId: TEAM_1, matchId: null, trainingSessionId: null } : null) },
     membership: {
       findMany: async ({ where }: { where: { userId: string; clubId: string } }) =>
         users.get(where.userId)?.clubId === where.clubId ? (memberships.get(where.userId) ?? []) : [],
@@ -146,7 +149,8 @@ import { mayReadBiometrics, presentLiveEvent, presentTacticalState } from '../sr
 import { liveViewOf } from '../src/realtime/live-access';
 import { getTacticalState, getMatchBrain, getReplay } from '../src/controllers/realtime.controller';
 import { getFusionFrame } from '../src/controllers/fusion.controller';
-import { listPackets } from '../src/controllers/device-session.controller';
+import deviceSessionRoutes from '../src/routes/device-session.routes';
+import { errorHandler } from '../src/middleware/error.middleware';
 import { listPredictionsCtl, runPredictors } from '../src/controllers/predictive.controller';
 
 // ── People ──────────────────────────────────────────────────────────────────
@@ -179,6 +183,8 @@ beforeAll(async () => {
   const app = express();
   app.get('/api/v1/matches/:id/live', matchLiveSse);
   app.get('/api/v1/training/:trainingId/live', trainingLiveSse);
+  app.use('/api/v1/devices', deviceSessionRoutes);
+  app.use(errorHandler);
   server = http.createServer(app);
   mountMatchWebSocket(server);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -464,14 +470,14 @@ describe('S1 — REST exits are presented for the reader', () => {
   });
 
   it('raw packets: team assignment first, then biometric packets only for a medic role', async () => {
-    const params = { id: '44444444-4444-4444-8444-444444444444' };
-    const coach = await call(listPackets, 'coach-on-team', { params });
-    const medic = await call(listPackets, 'medic-on-team', { params });
-    const elsewhere = await call(listPackets, 'coach-elsewhere', { params });
+    const read = async (who: string) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/v1/devices/sessions/${SESSION_TEAM}/packets`, { headers: { Authorization: `Bearer ${token(who)}` } });
+      return { status: res.status, body: await res.json() as any };
+    };
+    const [coach, medic, elsewhere] = await Promise.all(['coach-on-team', 'medic-on-team', 'coach-elsewhere'].map(read));
     expect(coach.body.data.map((p: { kind: string }) => p.kind)).toEqual(['GPS']);
     expect(medic.body.data.map((p: { kind: string }) => p.kind)).toEqual(['GPS', 'HEART_RATE', 'ECG', 'HEALTH_BUNDLE']);
-    expect(elsewhere.error).toBeDefined();
-    expect((elsewhere.error as { statusCode?: number }).statusCode).toBe(403);
+    expect([elsewhere.status, elsewhere.body.data]).toEqual([403, undefined]);
   });
 
   it('predictions: injury risk and fatigue trajectory only for a role that may read them', async () => {

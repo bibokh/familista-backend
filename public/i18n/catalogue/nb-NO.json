@@ -2470,6 +2470,7 @@
   "Injury details are restricted to medical staff and administrators.": "Skadedetaljer er forbeholdt det medisinske personalet og administratorer.",
   "Training load and readiness are restricted to the technical and medical staff.": "Treningsbelastning og beredskap er forbeholdt det tekniske og medisinske støtteapparatet.",
   "Contract details are restricted to administrators and finance.": "Kontraktdetaljer er forbeholdt administratorer og økonomi.",
+  "This view is not open to your role in this club.": "Denne visningen er ikke åpen for rollen din i denne klubben.",
   "No active membership for the current club": "Ingen aktivt medlemskap i den aktuelle klubben",
   "No active membership for the requested club": "Ingen aktivt medlemskap i den forespurte klubben",
   "Your role in this club does not allow this": "Rollen din i denne klubben tillater ikke dette",

@@ -3252,6 +3252,7 @@
   "Injury details are restricted to medical staff and administrators.": "تفاصيل الإصابات مقصورة على الطاقم الطبي والمسؤولين.",
   "Training load and readiness are restricted to the technical and medical staff.": "الحمل التدريبي والجاهزية مقصوران على الطاقم الفني والطبي.",
   "Contract details are restricted to administrators and finance.": "تفاصيل العقود مقصورة على المسؤولين والإدارة المالية.",
+  "This view is not open to your role in this club.": "هذا العرض غير متاح لدورك في هذا النادي.",
   "No active membership for the current club": "لا توجد عضوية نشطة في النادي الحالي",
   "No active membership for the requested club": "لا توجد عضوية نشطة في النادي المطلوب",
   "Your role in this club does not allow this": "دورك في هذا النادي لا يسمح بذلك",

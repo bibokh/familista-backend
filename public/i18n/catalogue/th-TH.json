@@ -2460,6 +2460,7 @@
   "Injury details are restricted to medical staff and administrators.": "รายละเอียดการบาดเจ็บดูได้เฉพาะทีมแพทย์และผู้ดูแลระบบ",
   "Training load and readiness are restricted to the technical and medical staff.": "ภาระการฝึกซ้อมและความพร้อมจำกัดเฉพาะทีมงานเทคนิคและทีมแพทย์",
   "Contract details are restricted to administrators and finance.": "รายละเอียดสัญญาดูได้เฉพาะผู้ดูแลระบบและฝ่ายการเงิน",
+  "This view is not open to your role in this club.": "มุมมองนี้ไม่เปิดให้บทบาทของคุณในสโมสรนี้",
   "No active membership for the current club": "ไม่มีสมาชิกภาพที่ใช้งานอยู่ในสโมสรปัจจุบัน",
   "No active membership for the requested club": "ไม่มีสมาชิกภาพที่ใช้งานอยู่ในสโมสรที่ร้องขอ",
   "Your role in this club does not allow this": "บทบาทของคุณในสโมสรนี้ไม่อนุญาตให้ทำสิ่งนี้",

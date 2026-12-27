@@ -4,12 +4,16 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/phase-m.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_STAFF } from '../security/club-roles';
+import { requireNamedRows } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
 router.use(authenticate);
 // The staff's own work: a player, a parent or a device reads none of it.
 router.use(authorizeClub(CLUB_STAFF));
+// A plan or a valuation is for one of the club's own players or teams: asked for with the caller's role there.
+// Recruitment is about other clubs' players, and names them.
+router.use(['/training', '/economics'], ...requireNamedRows());
 
 // Twins
 router.post('/twins/organization',           authorize('CLUB_ADMIN','SUPER_ADMIN'),                                   ctrl.captureOrgTwin);

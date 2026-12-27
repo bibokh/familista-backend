@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/ai.controller';
 import { authenticate, authorizeClub } from '../middleware/auth.middleware';
 import { CLUB_STAFF } from '../security/club-roles';
+import { requireNamedRows, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
 import rateLimit from 'express-rate-limit';
 
 const aiLimiter = rateLimit({
@@ -14,9 +15,11 @@ const router = Router();
 router.use(authenticate);
 // The staff's own work: a player, a parent or a device reads none of it.
 router.use(authorizeClub(CLUB_STAFF));
+// A player, a match, a training session or a team named here is asked for with the caller's role for its team.
+router.use(...requireNamedRows());
 
 router.post('/analyze',           aiLimiter, ctrl.analyze);
-router.post('/analyze-player/:id',aiLimiter, ctrl.analyzePlayer);
+router.post('/analyze-player/:id',aiLimiter, requireRowTeamPrivate('player', 'id'), ctrl.analyzePlayer);
 router.get('/history',            ctrl.getHistory);
 
 export default router;

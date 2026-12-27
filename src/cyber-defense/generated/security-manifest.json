@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-27T20:18:16.399Z",
+  "generatedAt": "2026-12-27T23:00:41.113Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -44,7 +44,7 @@
       {
         "route": "GET /matches/:id/live",
         "file": "src/routes/match.routes.ts",
-        "line": 31
+        "line": 34
       },
       {
         "route": "GET /phase-q/video/shared/:shareToken",
@@ -144,22 +144,22 @@
       {
         "route": "POST /devices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/packet",
         "file": "src/routes/device-session.routes.ts",
-        "line": 39
+        "line": 46
       },
       {
         "route": "POST /devices/auth/token",
         "file": "src/routes/device-session.routes.ts",
-        "line": 24
+        "line": 31
       },
       {
         "route": "POST /devices/sessions/:id/packets",
         "file": "src/routes/device-session.routes.ts",
-        "line": 31
+        "line": 38
       },
       {
         "route": "POST /devices/sessions/:id/packets/batch",
         "file": "src/routes/device-session.routes.ts",
-        "line": 32
+        "line": 39
       },
       {
         "route": "POST /invitations/accept-with-account",
@@ -179,7 +179,7 @@
       {
         "route": "POST /neuro/streams/:id/event-batch",
         "file": "src/routes/neuro.routes.ts",
-        "line": 12
+        "line": 13
       },
       {
         "route": "POST /vision/cameras/:id/frame",
@@ -745,8 +745,8 @@
     ],
     "tenancy": {
       "idParameters": 530,
-      "guarded": 245,
-      "exempt": 285,
+      "guarded": 248,
+      "exempt": 282,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -973,8 +973,8 @@
           "unguarded": 0
         },
         "spatial.routes": {
-          "guarded": 0,
-          "exempt": 3,
+          "guarded": 3,
+          "exempt": 0,
           "unguarded": 0
         },
         "staff-market.routes": {
@@ -1018,8 +1018,8 @@
       "handlers": 1031,
       "byKind": {
         "public": 35,
-        "member": 166,
-        "scoped": 60,
+        "member": 165,
+        "scoped": 61,
         "roles": 502,
         "platform-owner": 206,
         "creator": 62
@@ -1269,8 +1269,9 @@
         },
         "vision.routes": {
           "public": 1,
-          "member": 2,
-          "roles": 6
+          "member": 1,
+          "roles": 6,
+          "scoped": 1
         }
       },
       "perHandler": {
@@ -1802,7 +1803,7 @@
         "GET /vision/cameras": "roles:DEVICE_READING_ROLES",
         "GET /vision/cameras/:id": "roles:DEVICE_READING_ROLES",
         "GET /vision/cameras/:id/calibration": "roles:DEVICE_READING_ROLES",
-        "GET /vision/matches/:id/frames": "member",
+        "GET /vision/matches/:id/frames": "scoped:requireMatchTeamAccess",
         "GET /vision/sports": "member",
         "PATCH /automation/tasks/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PATCH /clubs/:clubId": "roles:CLUB_ADMIN,SUPER_ADMIN",
@@ -2499,7 +2500,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "245 of 530 route id parameter(s) checked against the caller's club before the handler; 285 exempted by name with a reason; 0 unguarded."
+      "note": "248 of 530 route id parameter(s) checked against the caller's club before the handler; 282 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2729,7 +2730,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1031 handler(s) classified: 35 public, 166 member, 60 scoped, 502 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1031 handler(s) classified: 35 public, 165 member, 61 scoped, 502 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

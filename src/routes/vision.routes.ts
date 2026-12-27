@@ -5,7 +5,7 @@ import { Router } from 'express';
 import * as ctrl from '../controllers/vision.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { DEVICE_READING_ROLES } from '../security/club-roles';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { guardTeamScopedRouter, requireMatchTeamAccess } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
@@ -43,6 +43,6 @@ router.get('/cameras/:id/calibration', tenantParam('camera'), reading, ctrl.getC
 router.post('/cameras/:id/calibration', tenantParam('camera'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.applyCalibration);
 
 // Frame log (read)
-router.get('/matches/:id/frames', ctrl.listFrames);
+router.get('/matches/:id/frames', requireMatchTeamAccess(), ctrl.listFrames);
 
 export default router;

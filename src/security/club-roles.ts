@@ -78,7 +78,15 @@ export function holdsClubRole(who: ClubRoleHolder | null | undefined, roles: rea
   if (teamId && who.clubAssignments) {
     return who.clubAssignments.some((a) => roles.includes(a.role) && (!a.teamId || a.teamId === teamId));
   }
-  return (who.clubRoles ?? []).some((r) => roles.includes(r));
+  return rolesOf(who).some((r) => roles.includes(r));
+}
+
+/** The roles somebody holds in the club, for whichever team. A live connection carries the appointments alone. */
+const rolesOf = (who: ClubRoleHolder): readonly R[] => who.clubRoles ?? (who.clubAssignments ?? []).map((a) => a.role);
+
+/** An account a club gave to its equipment: a device, and nobody of the staff. */
+export function isDeviceAccount(who: ClubRoleHolder | null | undefined): boolean {
+  return !!who && who.isPlatformOwner !== true && rolesOf(who).includes(R.DEVICE) && !rolesOf(who).some((r) => CLUB_STAFF.includes(r));
 }
 
 /** The teams somebody holds one of these roles for: null for the whole club, empty for none. */
