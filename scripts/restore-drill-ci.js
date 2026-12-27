@@ -17,7 +17,7 @@
 //      (DATABASE_URL, DIRECT_URL, BACKUP_DATABASE_URL, …) or NODE_ENV is
 //      production, and names — never shows — any required setting that is missing
 //   2. builds the runner image from scripts/restore-drill/Dockerfile
-//      (pg_restore 18 from the official postgres image, plus Node 20; both
+//      (pg_restore 18 from the official postgres image, plus Node 24; both
 //      bases pinned by digest)
 //   3. finds the newest complete backup — a .fbk whose signed manifest is
 //      beside it — with the store settings only (`backup.js latest`)
@@ -763,7 +763,7 @@ async function main(argv = process.argv.slice(2), env = process.env, deps = {}) 
     }
     if (!fs.existsSync(path.join(ROOT, 'dist', 'scripts', 'backup.js'))) throw new DrillError('dist/scripts/backup.js is missing: run npm run build first');
     if (docker(['version', '--format', '{{.Server.Version}}']).code !== 0) throw new DrillError('Docker is not available on this host');
-    ctx.log(`Building ${RUNNER_IMAGE} (pg_restore 18 + Node 20) ...`);
+    ctx.log(`Building ${RUNNER_IMAGE} (pg_restore 18 + Node 24) ...`);
     const built = docker(['build', '-q', '-t', RUNNER_IMAGE, path.join(ROOT, 'scripts', 'restore-drill')], { timeoutMs: 15 * 60_000 });
     if (built.code !== 0) throw new DrillError(`could not build ${RUNNER_IMAGE}: ${redact(lastLine(built.stderr))}`);
     if (mode === 'self-test') {

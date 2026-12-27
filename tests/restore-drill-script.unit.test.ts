@@ -78,6 +78,14 @@ describe('scripts/restore-drill.ps1', () => {
     expect(code).toMatch(/Remove-Item Env:BACKUP_S3_ACCESS_KEY_ID, Env:BACKUP_S3_SECRET_ACCESS_KEY/);
   });
 
+  // An image left on the workstation by an earlier drill has the same tag. Built only when the tag is missing, the
+  // drill would keep an end-of-life Node after the Dockerfile moved on; Docker's layer cache makes an unchanged build quick.
+  it('builds the runner from today\'s Dockerfile on every run, never reusing an image because its tag exists', () => {
+    expect(code).toMatch(/\n  & docker build -q -t \$Image \(Join-Path \$PSScriptRoot 'restore-drill'\)/);
+    expect(code).toMatch(/if \(\$buildExit -ne 0\) \{ Fail "could not build \$Image" \}/);
+    expect(code).not.toMatch(/'image', 'inspect'/);
+  });
+
   it('restores only into a throwaway PostgreSQL 18 container, never a production URL', () => {
     expect(code).toMatch(/'run', '-d', '--name', \$target,[^\n]*'postgres:18-bookworm'/);
     expect(code).not.toMatch(/'-p'|--publish/);
@@ -135,10 +143,10 @@ describe('scripts/restore-drill.ps1', () => {
 });
 
 describe('scripts/restore-drill/Dockerfile', () => {
-  it('is pg_restore 18 from the official postgres image plus Node 20, nothing from a package repository', () => {
+  it('is pg_restore 18 from the official postgres image plus Node 24, nothing from a package repository', () => {
     const lines = DOCKERFILE.split('\n').filter((l) => l && !l.startsWith('#'));
     expect(lines.map((l) => l.replace(/@sha256:[0-9a-f]{64}/, ''))).toEqual([
-      'FROM node:20-bookworm AS node',
+      'FROM node:24-bookworm AS node',
       'FROM postgres:18-bookworm',
       'COPY --from=node /usr/local/bin/node /usr/local/bin/node',
       'USER postgres',
@@ -148,6 +156,6 @@ describe('scripts/restore-drill/Dockerfile', () => {
   it('pins both bases to an immutable digest, so a moved tag cannot change what the drill runs', () => {
     const froms = DOCKERFILE.split('\n').filter((l) => l.startsWith('FROM '));
     expect(froms).toHaveLength(2);
-    for (const l of froms) expect(l).toMatch(/^FROM (node:20|postgres:18)-bookworm@sha256:[0-9a-f]{64}( AS node)?$/);
+    for (const l of froms) expect(l).toMatch(/^FROM (node:24|postgres:18)-bookworm@sha256:[0-9a-f]{64}( AS node)?$/);
   });
 });

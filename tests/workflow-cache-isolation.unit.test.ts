@@ -28,6 +28,8 @@ const DRILL = wf('restore-drill.yml');
 const [beforeDrill, drill] = DRILL.split(/(?=\n {2}drill:\n)/);
 const inDrill = (...pairs: [string, string][]) => beforeDrill + edit(drill, ...pairs);
 const NONE: [string, string] = ['    cache-mode: none\n', ''];
+/** The drill's node-version line as written; which version it names is pinned in restore-drill-ci.unit.test.ts. */
+const NODE = /node-version: '\d+'/.exec(drill)![0];
 
 describe('the workflows as written', () => {
   it.each(FILES)('%s leaves no way from a branch\'s code through a cache to a secret', (f) => {
@@ -80,7 +82,7 @@ describe('every way of loosening them is caught', () => {
     ['the drill may write it', () => inDrill(['cache-mode: none', 'cache-mode: write'])],
     ['the drill may write it, in quotes', () => inDrill(['cache-mode: none', "cache-mode: 'write-only'"])],
     ['the drill restores a cache by its own step', () => inDrill([install, step('actions/cache/restore')])],
-    ['the drill asks in another style', () => inDrill(['        with:\n          node-version: \'20\'\n', '        with: { node-version: \'20\', "cache": npm }\n        env:\n'])],
+    ['the drill asks in another style', () => inDrill([`        with:\n          ${NODE}\n`, `        with: { ${NODE}, "cache": npm }\n        env:\n`])],
     ['the drill builds its images from the cache', () => inDrill([install, step('docker/build-push-action', '        with:\n          cache-from: type=gha\n')])],
     ['the self-test, with an environment of its own', () => edit(DRILL, ['    cache-mode: none\n    timeout-minutes: 30\n', '    environment: restore-drill\n    timeout-minutes: 30\n'])],
     ['the self-test, given a secret', () => edit(DRILL, ['          CACHE_HIT:', '          KEY: ${{ secrets.BACKUP_ENCRYPTION_PRIVATE_KEY }}\n          CACHE_HIT:'])],
@@ -112,7 +114,7 @@ describe('the live proof in the restore drill\'s self-test', () => {
 
   it('asks for the cache while GitHub is told to refuse it, holds no secret, and stands before the real drill', () => {
     expect(selfTest).toMatch(/^ {4}cache-mode: none$/m);
-    expect(selfTest).toMatch(/id: node\n\s+uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+\n\s+with:\n\s+node-version: '20'\n\s+cache: 'npm'\n/);
+    expect(selfTest).toMatch(/id: node\n\s+uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+\n\s+with:\n\s+node-version: '\d+'\n\s+cache: 'npm'\n/);
     expect(selfTest).toContain('CACHE_HIT: ${{ steps.node.outputs.cache-hit }}');
     expect(selfTest).not.toMatch(/\$\{\{[^}]*secrets|environment:|continue-on-error/);
     expect(at('      - name: The shared cache is out of reach\n')).toBeGreaterThan(0);

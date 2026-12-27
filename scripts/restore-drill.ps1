@@ -32,7 +32,7 @@
        only by you, and passes it and the offline key file to the container
        with --env-file; the temporary file is deleted whatever happens
     5. runs the repository's own drill - `node dist/scripts/backup.js drill` -
-       in a throwaway container (Node 20 + pg_restore 18) that shares the
+       in a throwaway container (Node 24 + pg_restore 18) that shares the
        target's network and has no production URL
     6. queries the restored database directly, compares it with the drill's
        report, then removes the target (unless -KeepDatabase)
@@ -140,15 +140,15 @@ try {
   $accessKeyId = Read-Secret 'BACKUP_S3_ACCESS_KEY_ID' '^[A-Za-z0-9]{12,64}$'
   $secretKey = Read-Secret 'BACKUP_S3_SECRET_ACCESS_KEY' '^[A-Za-z0-9+/=._-]{20,128}$'
 
-  # -- 3 - the runner image: Node 20 + pg_restore 18 ---------------------
-  if (-not (Invoke-Quiet 'docker' @('image', 'inspect', '--format', '{{.Id}}', $Image))) {
-    Write-Host "Building $Image (once)..."
-    $ErrorActionPreference = 'Continue'
-    & docker build -q -t $Image (Join-Path $PSScriptRoot 'restore-drill') 2>&1 | Out-Null
-    $buildExit = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    if ($buildExit -ne 0) { Fail "could not build $Image" }
-  }
+  # -- 3 - the runner image: Node 24 + pg_restore 18 ---------------------
+  # Built every time: an image an earlier drill left under this tag may hold an
+  # older, unsupported Node. Unchanged, Docker's cache answers in seconds.
+  Write-Host "Building $Image ..."
+  $ErrorActionPreference = 'Continue'
+  & docker build -q -t $Image (Join-Path $PSScriptRoot 'restore-drill') 2>&1 | Out-Null
+  $buildExit = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
+  if ($buildExit -ne 0) { Fail "could not build $Image" }
 
   # -- 4 - the B2 settings to a temporary env file only you can read ------
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('fam-drill-' + [guid]::NewGuid().ToString('N'))

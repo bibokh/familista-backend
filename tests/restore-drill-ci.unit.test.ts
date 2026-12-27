@@ -523,6 +523,16 @@ describe('the workflow', () => {
     expect(drillJob).toMatch(/run: node scripts\/restore-drill-ci\.js\s*$/);
   });
 
+  // The runner mounts the job's node_modules and dist, installed and built by the job's Node, into the container.
+  it('both jobs and the runner image use one Node major, and everything that describes the drill names that one', () => {
+    const [, major] = /^FROM node:(\d+)-bookworm@sha256:/m.exec(read('scripts/restore-drill/Dockerfile'))!;
+    expect([...W.matchAll(/node-version:\s*(\S+)/g)].map((m) => m[1])).toEqual([`'${major}'`, `'${major}'`]);
+    for (const f of ['.github/workflows/restore-drill.yml', 'scripts/restore-drill/Dockerfile', 'scripts/restore-drill-ci.js', 'scripts/restore-drill.ps1', 'docs/BACKUP_AND_RESTORE.md']) {
+      const named = [...read(f).matchAll(/\bnode[ :]v?(\d+)/gi)].map((m) => m[1]);
+      expect(`${f}: ${[...new Set(named)].join(', ')}`).toBe(`${f}: ${major}`);
+    }
+  });
+
   it('hands the drill the bucket and restore keys only — no database URL, no deploy or trigger secret', () => {
     const names = [...W.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]).sort();
     expect(names).toEqual([...drillCi.STORE_SETTINGS, ...drillCi.KEY_SETTINGS, 'BACKUP_S3_PREFIX'].sort());
