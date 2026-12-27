@@ -184,7 +184,7 @@ restore-drill → Run workflow** (on `main`). `scripts/restore-drill-ci.js`:
    `DRILL_DATABASE_URL`) or `NODE_ENV=production`, and names — never shows — a
    missing secret;
 2. builds the runner from `scripts/restore-drill/Dockerfile` (pg_restore 18 from
-   the official `postgres:18` image, plus Node 20 — both pinned to an immutable
+   the official `postgres:18` image, plus Node 24 — both pinned to an immutable
    image digest, so a moved tag cannot change what the drill runs);
 3. picks the newest **complete** backup (`backup.js latest`, store settings
    only);
@@ -257,10 +257,13 @@ drill again after the next backup.
 
 **Updating the images.** The digests live in one place, the two `FROM` lines of
 `scripts/restore-drill/Dockerfile` (the drill reads its server image from there
-and refuses to run on a tag). To move to a newer PostgreSQL 18 or Node 20
+and refuses to run on a tag). To move to a newer PostgreSQL 18 or Node 24
 release, resolve the tag's current index digest from Docker Hub, replace it in
-that file, and open a pull request: the self-test proves the new images before
-they reach `main`.
+that file together with the version it holds, and open a pull request: the
+self-test proves the new images before they reach `main`, and every drill refuses
+an image whose Node is not the recorded one. A new Node major also moves `node-version` in both jobs of
+`.github/workflows/restore-drill.yml`, which install and build what the image
+runs; a test keeps the two the same.
 
 Pull requests that touch the drill run its **self-test** instead: the same
 script, containers and checks on a synthetic database migrated with the
@@ -333,9 +336,14 @@ Run it as one command — do not paste its steps into the console. It asks for
 the Backblaze **Read Only** key id and key at hidden prompts (a value that is
 not a single token is refused and nothing is stored), then:
 
-1. builds `familista-restore-drill-runner:pg18` once (`scripts/restore-drill/Dockerfile`:
-   the official `postgres:18` image plus Node 20; nothing installed from a
-   package repository);
+1. builds `familista-restore-drill-runner:pg18` (`scripts/restore-drill/Dockerfile`:
+   the official `postgres:18` image plus Node 24; nothing installed from a
+   package repository), unless the image is already there and was built from the
+   same Dockerfile (a label holds that file's SHA-256). An image left by an older
+   Dockerfile is never used, and a current one needs neither Docker Hub nor
+   Docker's build cache. The `postgres:18-bookworm` image must be on the machine
+   too, or Docker fetches it in step 2. An image you name with `-Image` is used as
+   it is;
 2. starts a throwaway `postgres:18` target — new, empty, no published port, a
    random password nobody sees;
 3. writes the B2 key and the target URL to a temporary env file only you can

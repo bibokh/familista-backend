@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T20:45:49.572Z",
+  "generatedAt": "2026-12-27T12:03:12.704Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1802,13 +1802,13 @@
         "jobs": 5,
         "steps": [
           "Checkout",
-          "Setup Node 20",
+          "Setup Node 24",
           "The shared cache is out of reach",
           "Install deps",
           "Build",
           "Restore drill self-test",
           "Checkout",
-          "Setup Node 20",
+          "Setup Node 24",
           "Install deps",
           "Build",
           "Restore and verify the newest backup"

@@ -32,7 +32,7 @@
        only by you, and passes it and the offline key file to the container
        with --env-file; the temporary file is deleted whatever happens
     5. runs the repository's own drill - `node dist/scripts/backup.js drill` -
-       in a throwaway container (Node 20 + pg_restore 18) that shares the
+       in a throwaway container (Node 24 + pg_restore 18) that shares the
        target's network and has no production URL
     6. queries the restored database directly, compares it with the drill's
        report, then removes the target (unless -KeepDatabase)
@@ -50,6 +50,12 @@
   Restore the newest complete backup under the prefix instead of a named one.
   Give either -Latest or -Object, not both. The choice is only a choice: the
   drill still verifies the manifest signature, hash, size and key.
+
+.PARAMETER Image
+  A runner image of your own, by tag or digest. If it is on this machine it is
+  used as it is, whatever Node it holds. Left out, the drill uses the image
+  built from scripts/restore-drill/Dockerfile, building it when it is missing
+  or was built from another version of that file.
 #>
 [CmdletBinding()]
 param(
@@ -140,14 +146,24 @@ try {
   $accessKeyId = Read-Secret 'BACKUP_S3_ACCESS_KEY_ID' '^[A-Za-z0-9]{12,64}$'
   $secretKey = Read-Secret 'BACKUP_S3_SECRET_ACCESS_KEY' '^[A-Za-z0-9+/=._-]{20,128}$'
 
-  # -- 3 - the runner image: Node 20 + pg_restore 18 ---------------------
-  if (-not (Invoke-Quiet 'docker' @('image', 'inspect', '--format', '{{.Id}}', $Image))) {
-    Write-Host "Building $Image (once)..."
+  # -- 3 - the runner image: Node 24 + pg_restore 18 ---------------------
+  # The default image runs only if it was built from today's Dockerfile: the
+  # build labels it with that file's SHA-256. So an image an older Dockerfile
+  # left here never runs, and a current one needs no registry. An image named
+  # with -Image is the caller's: used as it is, never built over.
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $dockerfileSha = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'restore-drill/Dockerfile')))).Replace('-', '').ToLowerInvariant()
+  $ownImage = $PSBoundParameters.ContainsKey('Image')
+  $format = if ($ownImage) { '{{.Id}}' } else { '{{index .Config.Labels `familista.restore-drill.dockerfile-sha256`}}' }
+  $found = Invoke-Quiet 'docker' @('image', 'inspect', '--format', $format, $Image)
+  $usable = if ($ownImage) { [bool]$found } else { $found -eq $dockerfileSha }
+  if (-not $usable) {
+    Write-Host "Building $Image ..."
     $ErrorActionPreference = 'Continue'
-    & docker build -q -t $Image (Join-Path $PSScriptRoot 'restore-drill') 2>&1 | Out-Null
+    $buildOutput = @(& docker build -q --label "familista.restore-drill.dockerfile-sha256=$dockerfileSha" -t $Image (Join-Path $PSScriptRoot 'restore-drill') 2>&1 | ForEach-Object { "$_" })
     $buildExit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if ($buildExit -ne 0) { Fail "could not build $Image" }
+    if ($buildExit -ne 0) { Fail "could not build ${Image}: $($buildOutput | Where-Object { $_.Trim() } | Select-Object -Last 1)" }
   }
 
   # -- 4 - the B2 settings to a temporary env file only you can read ------

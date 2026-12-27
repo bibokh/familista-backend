@@ -17,8 +17,9 @@
 //      (DATABASE_URL, DIRECT_URL, BACKUP_DATABASE_URL, …) or NODE_ENV is
 //      production, and names — never shows — any required setting that is missing
 //   2. builds the runner image from scripts/restore-drill/Dockerfile
-//      (pg_restore 18 from the official postgres image, plus Node 20; both
-//      bases pinned by digest)
+//      (pg_restore 18 from the official postgres image, plus Node 24; both
+//      bases pinned by digest) and checks that the Node in it is the release
+//      the Dockerfile records
 //   3. finds the newest complete backup — a .fbk whose signed manifest is
 //      beside it — with the store settings only (`backup.js latest`)
 //   4. starts the target: a new container from the same digest-pinned
@@ -63,9 +64,30 @@ function postgresImageFrom(dockerfile) {
   const m = /^FROM (postgres:18-[a-z]+@sha256:[0-9a-f]{64})\s*$/m.exec(String(dockerfile || ''));
   return m ? m[1] : null;
 }
-const PG_IMAGE = postgresImageFrom((() => {
+const DOCKERFILE = (() => {
   try { return fs.readFileSync(path.join(ROOT, 'scripts', 'restore-drill', 'Dockerfile'), 'utf8'); } catch { return ''; }
-})());
+})();
+const PG_IMAGE = postgresImageFrom(DOCKERFILE);
+
+/**
+ * The Node release the Dockerfile records for its pinned digest. Beside a digest
+ * Docker ignores the tag, so the tag proves nothing: the drill compares this with
+ * the Node it finds in the image it built. Null without a record, or when the
+ * record and the tag name different majors.
+ */
+function runnerNodeFrom(dockerfile) {
+  const tag = /^FROM node:(\d+)-[a-z]+@sha256:[0-9a-f]{64} AS node\s*$/m.exec(String(dockerfile || ''));
+  const recorded = /^#\s+node:\d+-[a-z]+\s+Node (\d+)(\.\d+\.\d+)\b/m.exec(String(dockerfile || ''));
+  return tag && recorded && tag[1] === recorded[1] ? recorded[1] + recorded[2] : null;
+}
+
+/** Refuses a runner image whose Node is not the recorded one, before any backup or key is touched. */
+function proveRunnerNode(docker, expected) {
+  const found = docker(['run', '--rm', '--network', 'none', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', RUNNER_IMAGE, 'node', '-v']).stdout.trim();
+  if (!expected || found !== `v${expected}`) {
+    throw new DrillError(`the runner image runs Node ${found || '(none)'}, but scripts/restore-drill/Dockerfile records ${expected || 'no version for its tag'}`);
+  }
+}
 const DRILL_DB = 'familista_drill';
 const SOURCE_DB = 'familista_selftest';
 const LABEL = 'familista.restore-drill';
@@ -763,9 +785,10 @@ async function main(argv = process.argv.slice(2), env = process.env, deps = {}) 
     }
     if (!fs.existsSync(path.join(ROOT, 'dist', 'scripts', 'backup.js'))) throw new DrillError('dist/scripts/backup.js is missing: run npm run build first');
     if (docker(['version', '--format', '{{.Server.Version}}']).code !== 0) throw new DrillError('Docker is not available on this host');
-    ctx.log(`Building ${RUNNER_IMAGE} (pg_restore 18 + Node 20) ...`);
+    ctx.log(`Building ${RUNNER_IMAGE} (pg_restore 18 + Node 24) ...`);
     const built = docker(['build', '-q', '-t', RUNNER_IMAGE, path.join(ROOT, 'scripts', 'restore-drill')], { timeoutMs: 15 * 60_000 });
     if (built.code !== 0) throw new DrillError(`could not build ${RUNNER_IMAGE}: ${redact(lastLine(built.stderr))}`);
+    proveRunnerNode(docker, runnerNodeFrom(DOCKERFILE));
     if (mode === 'self-test') {
       const made = await selfTestBackup(ctx);
       store = made.store; keysFile = made.keysFile; storeMount = made.store;
@@ -800,7 +823,7 @@ async function main(argv = process.argv.slice(2), env = process.env, deps = {}) 
 }
 
 module.exports = {
-  main, evaluate, render, postgresImageFrom, refuseProductionSettings, refuseSecretsInSelfTest, realSettings, isBackupKey,
+  main, evaluate, render, postgresImageFrom, runnerNodeFrom, refuseProductionSettings, refuseSecretsInSelfTest, realSettings, isBackupKey,
   targetUrl, assertLoopbackTarget, proveIsolated, latestMigration, protectedTables, redactor, writeEnvFile,
   runnerArgs, lastJsonLine, inspectRestored, inspectAudit, AUDIT_TAMPERING, DrillError, designProtectionSql, describeDesignProtections, DESIGN_PROTECTIONS,
   telemetryProtectionSql, describeTelemetryProtections, TELEMETRY_PROTECTIONS,

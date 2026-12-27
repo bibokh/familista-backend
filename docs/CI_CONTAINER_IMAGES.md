@@ -111,7 +111,7 @@ registries. Never remove the digest to make a pull work.
 ## Other Docker Hub dependencies, not changed here
 
 - `scripts/restore-drill/Dockerfile` builds the weekly restore drill's runner
-  from `node:20-bookworm@sha256:8f693eaa…` and `postgres:18-bookworm@sha256:afc7e2d4…`,
+  from `node:24-bookworm@sha256:94e2ee3f…` and `postgres:18-bookworm@sha256:afc7e2d4…`,
   both pinned by digest. Both digests are also on ECR Public. The drill accepts
   only a server image written as `postgres:18-…@sha256:…`
   (`scripts/restore-drill-ci.js`), so moving it changes that check and its tests.
