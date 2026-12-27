@@ -48,8 +48,8 @@ module.exports = async function p30(H) {
       const nav = await page.$$eval('#workspace-nav-items .nav-item[data-nav]', (els) => els.map((e) => ({ slug: e.getAttribute('data-nav'), label: e.textContent.trim(), icon: !!e.querySelector('svg path') })));
       const order = nav.map((n) => n.slug), i = order.indexOf('club-design'), pa = order.indexOf('people-access');
       // People & Access is drawn only for a session that may manage people; where it is, it comes straight after.
-      check('P30 ' + name + ': Design Studio, with its garment icon, sits right after Match Center (and before People & Access)',
-        i > 0 && order[i - 1] === 'match-center' && (pa === -1 || pa === i + 1) && nav[i].label === 'Design Studio' && nav[i].icon, { order });
+      check('P30 ' + name + ': Design Studio, with its garment icon, sits right after Match Center and Events (and before People & Access)',
+        i > 1 && order[i - 2] === 'match-center' && order[i - 1] === 'events' && (pa === -1 || pa === i + 1) && nav[i].label === 'Design Studio' && nav[i].icon, { order });
       await shot(page, 'sidebar-' + slug);
       await page.click('#workspace-nav-items .nav-item[data-nav="club-design"]');
       await page.waitForFunction(() => { const m = window.__familistaProductDesignMetrics && window.__familistaProductDesignMetrics(); return !!m && !!m.team; }, null, { timeout: 60000 });

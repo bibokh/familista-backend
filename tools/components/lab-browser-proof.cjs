@@ -82,7 +82,7 @@ const NOTICE = /Failed to load resource|Refused to (apply|connect)|(Applying inl
 
 // The database is the one thing replaced: every query answers "nothing".
 const OWNER = { id: 'u-owner', email: 'owner@familista.test', role: 'SUPER_ADMIN', clubId: null, isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: { isActive: true } };
-const COACH = { id: 'u-coach', email: 'coach@familista.test', role: 'COACH', clubId: 'club-1', isActive: true, currentClubId: 'club-1', currentTeamId: null, tokenVersion: 0, platformAdmin: null };
+const COACH = { id: 'u-coach', email: 'coach@familista.test', role: 'COACH', clubId: 'club-1', isActive: true, currentClubId: 'club-1', currentTeamId: null, tokenVersion: 0, platformAdmin: null, memberships: [{ clubId: 'club-1', teamId: null, role: 'YOUTH_COACH' }] };
 let CURRENT = OWNER;
 const dbProxy = new Proxy({}, {
   get(_t, k) {

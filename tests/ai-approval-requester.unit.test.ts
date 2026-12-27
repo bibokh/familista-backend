@@ -139,7 +139,7 @@ const seedApproval = (over: Row) => { const r: Row = { id: `apr-${++_seq}`, crea
 beforeEach(() => {
   TABLES.clear(); AUDIT.length = 0; EVENTS.length = 0; EXECUTED.length = 0; forgetIdentity();
   const base = { isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: null };
-  for (const u of Object.values(USERS)) rows('user').push(withMembership({ ...base, email: `${u.id}@x.test`, ...u }));
+  for (const u of Object.values(USERS) as Array<Row & { id: string; role: string; clubId: string }>) rows('user').push(withMembership({ ...base, email: `${u.id}@x.test`, ...u }));
 });
 
 describe('a forged requester, through the real routes and the real worker', () => {

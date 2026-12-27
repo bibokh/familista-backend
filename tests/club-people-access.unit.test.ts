@@ -192,7 +192,6 @@ import * as ctx from '../src/services/context.service';
 import * as teamAccess from '../src/identity/team-access.service';
 import { isPlatformOwner } from '../src/platform/access-levels';
 import { assertPlatformOwner } from '../src/platform/system.service';
-import { MembershipRole } from '@prisma/client';
 import { accountRoleFor } from '../src/identity/club-standing';
 
 const ROOT = path.join(__dirname, '..');

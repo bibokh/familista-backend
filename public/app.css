@@ -19246,6 +19246,9 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
   .oh-agent, .fam-back, .trn-aibanner-go, .trn-btn, .trn-qa, .mcc-seg, .mcx-back, .fl-rules-btn, .fl-tab, .sq-mbtn{ min-height:44px; }
   .owner-nav-btn, .trn-bell, .trnw-btn, .trn-qa{ min-width:44px; min-height:44px; }
   .mcc-sel select, .mcc-sel input, .tf-teamsel select, .sqlu-search-input{ min-height:44px; }
+  /* People & Access: its rows, tabs, panel and form */
+  .pa-btn, .pa-x{ min-width:44px; min-height:44px; }
+  .pa-invite, .pa-tab, .pa-in, .pa-check{ min-height:44px; }
 }
 /* A phone's header holds the menu, Back, the club and team pill and the bell, each now 44 wide: Back becomes its arrow,
    named by its label (hidden visually, still read), and the pill is the height of its selects, so nothing overlaps. */

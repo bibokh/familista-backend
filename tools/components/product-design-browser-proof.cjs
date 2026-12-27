@@ -105,6 +105,8 @@ async function prepareDatabase() {
     await tx.club.create({ data: { id: 'club-2', name: 'Away FC', city: 'Y' } });
     for (const u of [CLUB_ADMIN, OTHER_ADMIN]) await tx.user.create({ data: { id: u.id, clubId: u.clubId || 'club-1', email: u.email, passwordHash: 'x', firstName: 'Admin', lastName: 'Proof', role: u.role } });
     await tx.user.create({ data: { id: CLUB_MANAGER.id, clubId: 'club-1', email: CLUB_MANAGER.email, passwordHash: 'x', firstName: 'Manager', lastName: 'Proof', role: CLUB_MANAGER.role } });
+    // What each of them is in their club: authority in a club is an active membership of it (the Owner's is the platform's).
+    for (const [u, role] of [[COACH, 'YOUTH_COACH'], [CLUB_ADMIN, 'CLUB_ADMIN'], [CLUB_MANAGER, 'CLUB_ADMIN'], [OTHER_ADMIN, 'CLUB_ADMIN']]) await tx.membership.create({ data: { userId: u.id, clubId: u.clubId || 'club-1', role } });
     await tx.featureFlag.create({ data: { key: 'club_design_studio', name: 'Club Design Studio', defaultEnabled: false, enabledForPlans: [] } });
     await tx.organizationLimits.create({ data: { clubId: 'club-1', featuresEnabled: ['club_design_studio'] } });
     // M3 (P19): Home FC's squad: three active players, one who has left, one whose surname cannot be printed; and Away FC's.
