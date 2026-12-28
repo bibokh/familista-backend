@@ -12,6 +12,7 @@
 // These functions are the auditable core of every AI decision. The LLM only
 // wraps these with narrative — it never changes the score or the action.
 
+import { meanRecorded } from '../utils/recorded';
 import type {
   DeterministicScore,
   ScoreFactor,
@@ -54,6 +55,9 @@ function paramNum(params: Record<string, unknown> | undefined, key: string, fall
 // PLAYER — 7 scoring functions
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Said beside a score that would normally start from the players' condition. */
+const NO_CONDITION = 'No condition is recorded, so it is left out of this score';
+
 export function scoreInjuryRisk(f: PlayerFeatures, p?: Record<string, unknown>): DeterministicScore {
   const factors: ScoreFactor[] = [];
   let score = 0;
@@ -64,7 +68,7 @@ export function scoreInjuryRisk(f: PlayerFeatures, p?: Record<string, unknown>):
     score = 100;
   } else {
     const conditionTarget = paramNum(p, 'conditionThreshold', 70);
-    if (f.condition < conditionTarget) {
+    if (f.condition !== null && f.condition < conditionTarget) {
       const contribution = Math.min(35, (conditionTarget - f.condition) * 0.7);
       factors.push({ name: 'low_condition', value: f.condition, contribution: round2(contribution), weight: 'HIGH', description: `Condition ${f.condition} < ${conditionTarget}` });
       score += contribution;
@@ -214,9 +218,11 @@ export function scoreFatigue(f: PlayerFeatures, p?: Record<string, unknown>): De
   const factors: ScoreFactor[] = [];
   let score = 0;
 
-  const conditionPenalty = clamp((100 - f.condition) * 0.4, 0, 40);
-  factors.push({ name: 'condition_drop', value: f.condition, contribution: round2(conditionPenalty), weight: 'HIGH', description: '100 minus current condition' });
-  score += conditionPenalty;
+  if (f.condition !== null) {
+    const conditionPenalty = clamp((100 - f.condition) * 0.4, 0, 40);
+    factors.push({ name: 'condition_drop', value: f.condition, contribution: round2(conditionPenalty), weight: 'HIGH', description: '100 minus current condition' });
+    score += conditionPenalty;
+  }
 
   if (f.playerLoadDelta14dVs30d != null && f.playerLoadDelta14dVs30d > 0) {
     const c = Math.min(30, f.playerLoadDelta14dVs30d * 120);
@@ -239,9 +245,9 @@ export function scoreFatigue(f: PlayerFeatures, p?: Record<string, unknown>): De
 
   return {
     score: round2(score),
-    confidence: clamp(0.5 + factors.length * 0.1, 0, 0.9),
+    confidence: factors.length ? clamp(0.5 + factors.length * 0.1, 0, 0.9) : 0.1,
     factors,
-    warnings: [],
+    warnings: f.condition === null ? [NO_CONDITION] : [],
     urgency: urgencyFromScore(score),
     recommendation,
   };
@@ -298,7 +304,8 @@ export function scoreTrainingOptimization(f: PlayerFeatures, _p?: Record<string,
   const factors: ScoreFactor[] = [];
   let score = 50;
 
-  if (f.condition < 80) {
+  const tired = f.condition !== null && f.condition < 80;
+  if (tired) {
     factors.push({ name: 'recovery_priority', value: f.condition, contribution: -15, weight: 'HIGH', description: 'Recovery should dominate training' });
     score -= 15;
   }
@@ -312,7 +319,7 @@ export function scoreTrainingOptimization(f: PlayerFeatures, _p?: Record<string,
   }
 
   const drills =
-    f.condition < 80
+    tired
       ? ['RECOVERY', 'TECHNICAL_PASSING']
       : f.recentGoalsPer90 != null && f.recentGoalsPer90 < 0.3 && f.position === 'ST'
         ? ['SHOOTING_PRACTICE', 'POSSESSION']
@@ -325,7 +332,7 @@ export function scoreTrainingOptimization(f: PlayerFeatures, _p?: Record<string,
     kind: 'CUSTOM_TRAINING_PLAN',
     label: `Drills: ${drills.join(', ')}`,
     target: { type: 'Player', id: f.playerId },
-    params: { drills, sessionsPerWeek: f.condition < 80 ? 3 : 5 },
+    params: { drills, sessionsPerWeek: tired ? 3 : 5 },
   };
 
   return {
@@ -347,7 +354,7 @@ export function scoreLineup(
 
   // Greedy selection by overallRating, excluding injured / high fatigue
   const eligible = candidates
-    .filter((c) => !c.isInjured && c.condition >= 65)
+    .filter((c) => !c.isInjured && (c.condition === null || c.condition >= 65))
     .sort((a, b) => b.overallRating - a.overallRating);
 
   if (eligible.length < 11) {
@@ -450,7 +457,7 @@ export function scoreMatchPreparation(squad: PlayerFeatures[], match: MatchFeatu
   let score = 60;
 
   const injured = squad.filter((p) => p.isInjured).length;
-  const fatigued = squad.filter((p) => p.condition < 70).length;
+  const fatigued = squad.filter((p) => p.condition !== null && p.condition < 70).length;
   factors.push({ name: 'injured_players', value: injured, contribution: -injured * 4, weight: 'HIGH' });
   factors.push({ name: 'fatigued_players', value: fatigued, contribution: -fatigued * 2, weight: 'MEDIUM' });
   score -= injured * 4 + fatigued * 2;
@@ -479,17 +486,18 @@ export function scoreMatchPreparation(squad: PlayerFeatures[], match: MatchFeatu
 export function scoreSubstitution(squad: PlayerFeatures[], _p?: Record<string, unknown>): DeterministicScore {
   // Identify highest-fatigue starters and best fresh bench options
   const factors: ScoreFactor[] = [];
-  const sorted = squad.filter((p) => !p.isInjured).sort((a, b) => a.condition - b.condition);
-  const candidates = sorted.slice(0, 3);
+  // Only a player whose condition somebody recorded can be called tired.
+  const known = squad.filter((p): p is PlayerFeatures & { condition: number } => !p.isInjured && p.condition !== null);
+  const candidates = known.sort((a, b) => a.condition - b.condition).slice(0, 3);
   for (const c of candidates) {
     factors.push({ name: `sub_off_candidate_${c.playerId}`, value: c.condition, contribution: -10, weight: 'MEDIUM' });
   }
-  const score = clamp(40 + (60 - (candidates[0]?.condition ?? 100)));
+  const score = candidates.length ? clamp(40 + (60 - candidates[0].condition)) : 0;
   return {
     score,
-    confidence: 0.7,
+    confidence: candidates.length ? 0.7 : 0.1,
     factors,
-    warnings: [],
+    warnings: candidates.length ? [] : [NO_CONDITION],
     urgency: urgencyFromScore(score),
     recommendation: {
       kind: 'SUBSTITUTE',
@@ -500,14 +508,14 @@ export function scoreSubstitution(squad: PlayerFeatures[], _p?: Record<string, u
 }
 
 export function scoreTrainingPlan(squad: PlayerFeatures[], _p?: Record<string, unknown>): DeterministicScore {
-  const avgCond = squad.reduce((s, p) => s + p.condition, 0) / Math.max(squad.length, 1);
-  const drills = avgCond < 75 ? ['RECOVERY', 'TECHNICAL_PASSING'] : ['PRESSING', 'TRANSITION_PLAY', 'SET_PIECES'];
-  const score = 50 + (avgCond - 70);
+  const avgCond = meanRecorded(squad.map((p) => p.condition));
+  const drills = avgCond !== null && avgCond < 75 ? ['RECOVERY', 'TECHNICAL_PASSING'] : ['PRESSING', 'TRANSITION_PLAY', 'SET_PIECES'];
+  const score = avgCond === null ? 50 : 50 + (avgCond - 70);
   return {
     score: clamp(score),
-    confidence: 0.7,
-    factors: [{ name: 'avg_squad_condition', value: round2(avgCond), contribution: round2(avgCond - 70), weight: 'HIGH' }],
-    warnings: [],
+    confidence: avgCond === null ? 0.3 : 0.7,
+    factors: avgCond === null ? [] : [{ name: 'avg_squad_condition', value: round2(avgCond), contribution: round2(avgCond - 70), weight: 'HIGH' }],
+    warnings: avgCond === null ? [NO_CONDITION] : [],
     urgency: 'MEDIUM',
     recommendation: { kind: 'TRAINING_PLAN', label: `Drills: ${drills.join(', ')}`, params: { drills, sessions: 4 } },
   };

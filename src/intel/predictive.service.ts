@@ -14,6 +14,7 @@
 // `modelVersion` is bumped on logic changes so replay can pin a version.
 
 import type { Prisma, SportKind } from '@prisma/client';
+import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import { logger } from '../utils/logger';
@@ -71,11 +72,11 @@ export async function predictAll(matchId: string, clubId: string, opts: PredictA
   out.push(await predictPositioningDegradation(matchId, clubId, sport, opts.dryRun));
 
   // 3 + 4. Per-player: injury + fatigue.
-  const players = await prisma.player.findMany({
+  const players = await withRecorded(await prisma.player.findMany({
     where:  { clubId, ...(match.teamId ? { teamId: match.teamId } : {}), isActive: true },
     select: { id: true, firstName: true, lastName: true, number: true, condition: true, isInjured: true, medicalStatus: true },
     take:   30,
-  });
+  }));
   for (const p of players) {
     out.push(await predictInjury(matchId, clubId, p, opts.dryRun));
   }
@@ -201,8 +202,9 @@ function meanDistanceToTemplate(players: Array<{ x: number; y: number }>, spots:
 // ─────────────────────────────────────────────────────────────────────────
 
 async function predictInjury(matchId: string, clubId: string, p: { id: string; firstName: string; lastName: string; number: number | null; condition: number | null; isInjured: boolean; medicalStatus: string | null }, dryRun?: boolean): Promise<PredictResult> {
-  const condition = Math.max(0, Math.min(100, p.condition ?? 80));
-  const conditionGap = 1 - condition / 100;
+  // Without a recorded condition the score rests on the medical status alone, and says so.
+  const condition = p.condition === null ? null : Math.max(0, Math.min(100, p.condition));
+  const conditionGap = condition === null ? 0 : 1 - condition / 100;
   let medicalLoad = 0;
   if (p.isInjured) medicalLoad = 1.0;
   else if (p.medicalStatus === 'RECOVERING') medicalLoad = 0.7;
@@ -215,8 +217,8 @@ async function predictInjury(matchId: string, clubId: string, p: { id: string; f
   return persistOrReturn({
     kind: 'INJURY_RISK', matchId, playerId: p.id,
     score, horizonMs: 24 * 60 * 60_000,           // 24h
-    components: { condition, conditionGap, medicalLoad, isInjured: p.isInjured ? 1 : 0, medicalStatus: p.medicalStatus ?? 'HEALTHY' },
-    rationale: `#${p.number ?? '?'} ${p.firstName} ${p.lastName} — condition ${condition}, status ${p.medicalStatus ?? 'HEALTHY'}${p.isInjured ? ' (INJURED)' : ''}.`,
+    components: { condition, conditionGap, medicalLoad, isInjured: p.isInjured ? 1 : 0, medicalStatus: p.medicalStatus ?? 'not recorded' },
+    rationale: `#${p.number ?? '?'} ${p.firstName} ${p.lastName} — condition ${condition ?? 'not recorded'}, status ${p.medicalStatus ?? 'not recorded'}${p.isInjured ? ' (INJURED)' : ''}.`,
     clubId, dryRun,
   });
 }

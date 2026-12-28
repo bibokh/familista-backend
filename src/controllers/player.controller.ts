@@ -11,6 +11,7 @@ import * as teamAccess from '../identity/team-access.service';
 import * as aiService from '../services/ai.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError, ForbiddenError } from '../utils/errors';
+import { withRecorded, withRecordedOne } from '../services/player-recorded';
 import { presentPlayer, presentPlayerAudit, presentSeasonStats, withoutStaffNotes } from '../security/player-record';
 import { FINANCE_ROLES } from '../security/club-roles';
 import { holdsForTeamsNamed } from '../security/role-reach';
@@ -82,6 +83,8 @@ const playerCoreShape = {
   roles:        z.string().trim().max(60).nullable().optional(),
   morale:       z.enum(['Excellent', 'Good', 'Content', 'Poor']).nullable().optional(),
   form:         z.number().int().min(1).max(10).nullable().optional(),
+  // 0 to 100, when the club keeps it. Left out, it is not recorded.
+  condition:    z.number().int().min(0).max(100).optional(),
   joinedAt:     z.string().optional().or(z.literal('')),
   // Phase A — optional team scoping (null = unassign)
   teamId:       z.string().guid().nullable().optional(),
@@ -92,7 +95,6 @@ const createPlayerSchema = z.object({ body: z.object(playerCoreShape) });
 const updatePlayerSchema = z.object({
   body: z.object({
     ...Object.fromEntries(Object.entries(playerCoreShape).map(([k, v]) => [k, (v as z.ZodTypeAny).optional()])),
-    condition: z.number().int().min(0).max(100).optional(),
     isInjured: z.boolean().optional(),
   }).refine((b) => Object.keys(b).length > 0, { message: 'No fields supplied to update' }),
 });
@@ -197,7 +199,7 @@ export async function getPlayers(req: Request, res: Response, next: NextFunction
       limit:         q.limit,
       teamId:        q.teamId === 'NULL' ? 'NULL' : (q.teamId || undefined),
     });
-    return sendPaginated(res, result.players.map((p) => presentPlayer(req.user, p)), result.total, result.page, result.limit);
+    return sendPaginated(res, (await withRecorded(result.players)).map((p) => presentPlayer(req.user, p)), result.total, result.page, result.limit);
   } catch (err) { return next(err); }
 }
 
@@ -207,7 +209,7 @@ export async function getPlayer(req: Request, res: Response, next: NextFunction)
     // handler runs — see player.routes.ts — so by here the record is one this
     // caller is allowed to have.
     const player = await playerService.getPlayerById(req.params.id, req.user!.clubId);
-    return sendSuccess(res, presentPlayer(req.user, player));
+    return sendSuccess(res, presentPlayer(req.user, await withRecordedOne(player)));
   } catch (err) { return next(err); }
 }
 
@@ -218,7 +220,7 @@ export async function createPlayer(req: Request, res: Response, next: NextFuncti
     const dto    = stripEmptyStrings(parsed.data.body) as playerService.CreatePlayerDto;
     assertMayWriteWage(req, dto);
     const player = await playerService.createPlayer(actorOf(req), dto);
-    return sendCreated(res, presentPlayer(req.user, player), 'Player created');
+    return sendCreated(res, presentPlayer(req.user, await withRecordedOne(player)), 'Player created');
   } catch (err) { return next(err); }
 }
 
@@ -229,7 +231,7 @@ export async function updatePlayer(req: Request, res: Response, next: NextFuncti
     const dto    = stripEmptyStrings(parsed.data.body) as playerService.UpdatePlayerDto;
     assertMayWriteWage(req, dto);
     const player = await playerService.updatePlayer(actorOf(req), req.params.id, dto);
-    return sendSuccess(res, presentPlayer(req.user, player), 'Player updated');
+    return sendSuccess(res, presentPlayer(req.user, await withRecordedOne(player)), 'Player updated');
   } catch (err) { return next(err); }
 }
 
@@ -249,7 +251,7 @@ export async function reactivatePlayer(req: Request, res: Response, next: NextFu
     const parsed = reasonSchema.safeParse({ body: req.body || {} });
     const reason = parsed.success ? parsed.data.body.reason : undefined;
     const player = await playerService.reactivatePlayer(actorOf(req), req.params.id, reason);
-    return sendSuccess(res, presentPlayer(req.user, player), 'Player reactivated');
+    return sendSuccess(res, presentPlayer(req.user, await withRecordedOne(player)), 'Player reactivated');
   } catch (err) { return next(err); }
 }
 

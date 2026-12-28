@@ -164,7 +164,8 @@ export type PlayerFeatures = FeatureMap & {
   position: string;
   overallRating: number;
   potential: number;
-  condition: number;
+  /** 0 to 100 as the club recorded it; null when nobody did. */
+  condition: number | null;
   isInjured: boolean;
   contractDaysLeft: number | null;
   marketValue: number;

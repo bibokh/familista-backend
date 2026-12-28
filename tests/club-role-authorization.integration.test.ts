@@ -1204,6 +1204,30 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await c('patch', `${V1}/players/${id1}`, { roles: null, morale: null, form: null })).body.data).toMatchObject({ roles: null, morale: null, form: null });
     expect([(await c('patch', `${V1}/players/${id1}`, { form: 11 })).status, (await c('patch', `${V1}/players/${id1}`, { morale: 'Superb' })).status]).toEqual([400, 400]);
 
+    // Condition, medical and payment status: nobody named one, so none is told, wherever the player is read.
+    const NONE = { condition: null, medicalStatus: null, paymentStatus: null };
+    expect(made.body.data).toMatchObject(NONE);
+    const read = async () => [
+      (await c('get', `${V1}/players/${id1}`)).body.data,
+      ((await c('get', `${V1}/players?isActive=true`)).body.data as Row[]).find((p) => p.id === id1),
+    ];
+    for (const r of await read()) expect(r).toMatchObject(NONE);
+    const club = async () => (await c('get', `${V1}/analytics/overview`)).body.data.overview.teamCondition;
+    expect(await club()).toBeNull();
+    expect(((await c('get', `${V1}/analytics/readiness`)).body.data as Row[]).map((r) => [r.fitnessScore, r.readinessScore])).toEqual([[null, null], [null, null]]);
+    // Named, the same values are facts, also the ones the columns start with.
+    const named = { condition: 100, medicalStatus: 'HEALTHY', paymentStatus: 'PAID' };
+    expect((await c('patch', `${V1}/players/${id1}`, named)).body.data).toMatchObject(named);
+    for (const r of await read()) expect(r).toMatchObject(named);
+    expect(await club()).toBe(100);
+    // The other player still has none, and an average counts only who has a figure.
+    expect((await c('patch', `${V1}/players/${id1}`, { condition: 60 })).body.data.condition).toBe(60);
+    expect(await club()).toBe(60);
+    expect((await c('get', `${V1}/players/${other.body.data.id}`)).body.data).toMatchObject(NONE);
+    // Nothing was written to answer that: the rows hold what they held.
+    expect(await system((tx) => tx.player.findUnique({ where: { id: other.body.data.id }, select: { condition: true, medicalStatus: true, paymentStatus: true } })))
+      .toEqual(named);
+
     // Removed from the squad: no longer listed, the record stays.
     expect((await c('delete', `${V1}/players/${id1}`)).status).toBeLessThan(300);
     expect(((await c('get', `${V1}/players?isActive=true`)).body.data as Row[]).map((p) => p.id)).toEqual([other.body.data.id]);

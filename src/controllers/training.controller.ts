@@ -6,6 +6,7 @@ import * as teamAccess from '../identity/team-access.service';
 import { importSquadForClub, verifyForClub } from '../services/squad-import.service';
 import { prisma } from '../config/database';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
+import { sheetWithRecorded } from '../services/player-recorded';
 import { BadRequestError } from '../utils/errors';
 import { presentTrainingSession, withoutStaffNotes } from '../security/player-record';
 
@@ -153,7 +154,7 @@ export async function savePerformance(req: Request, res: Response, next: NextFun
     const parsed = performanceSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const result = await trainingService.savePerformance(req.params.id, req.user!.clubId, parsed.data.body.marks);
-    return sendSuccess(res, result, 'Performance saved');
+    return sendSuccess(res, await sheetWithRecorded(result), 'Performance saved');
   } catch (err) { return next(err); }
 }
 
@@ -162,7 +163,7 @@ export async function completeSession(req: Request, res: Response, next: NextFun
     const parsed = completeSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const result = await trainingService.completeSession(req.params.id, req.user!.clubId, parsed.data.body);
-    return sendSuccess(res, result, 'Session completed');
+    return sendSuccess(res, await sheetWithRecorded(result), 'Session completed');
   } catch (err) { return next(err); }
 }
 
@@ -224,7 +225,7 @@ export async function createNewSession(req: Request, res: Response, next: NextFu
     // from the request, and authorised by the route before this ran.
     const teamId = parsed.data.body.teamId ?? await teamAccess.soleManagedTeamId(teamActorOf(req));
     const session = await trainingService.createCleanSession(req.user.clubId, { ...parsed.data.body, teamId });
-    return sendCreated(res, session, 'Training session created');
+    return sendCreated(res, await sheetWithRecorded(session), 'Training session created');
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
       const meta = err.meta ? ` ${JSON.stringify(err.meta)}` : '';
@@ -258,7 +259,7 @@ export async function getSessions(req: Request, res: Response, next: NextFunctio
 export async function getSession(req: Request, res: Response, next: NextFunction) {
   try {
     const session = await trainingService.getTrainingById(req.params.id, req.user!.clubId);
-    return sendSuccess(res, presentTrainingSession(req.user, session));
+    return sendSuccess(res, presentTrainingSession(req.user, await sheetWithRecorded(session)));
   } catch (err) { return next(err); }
 }
 
@@ -268,7 +269,7 @@ export async function createSession(req: Request, res: Response, next: NextFunct
     if (!parsed.success) throw zerr(parsed.error);
     const teamId = parsed.data.body.teamId ?? await teamAccess.soleManagedTeamId(teamActorOf(req));
     const session = await trainingService.createTrainingSession(req.user!.clubId, { ...parsed.data.body, teamId });
-    return sendCreated(res, session, 'Training session created');
+    return sendCreated(res, await sheetWithRecorded(session), 'Training session created');
   } catch (err) {
     // Endpoint-scoped surfacing: any Prisma known-request error (P2002 unique,
     // P2003 FK, P2011 null, P2025 not-found, …) becomes a 400 with code + meta
@@ -287,7 +288,7 @@ export async function updateSession(req: Request, res: Response, next: NextFunct
     const parsed = updateSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const session = await trainingService.updateTrainingSession(req.params.id, req.user!.clubId, parsed.data.body);
-    return sendSuccess(res, session, 'Training session updated');
+    return sendSuccess(res, await sheetWithRecorded(session), 'Training session updated');
   } catch (err) {
     // Endpoint-scoped surfacing — mirrors createSession. Any Prisma known
     // request error (P2002 unique, P2003 FK, P2011 null, P2025 not-found, …)

@@ -14,6 +14,8 @@
 //   getRiskAlerts       — injury / overload / attendance / decline risks
 
 import { prisma } from '../config/database';
+import { withRecorded, withRecordedOne } from './player-recorded';
+import { meanRecorded } from '../utils/recorded';
 
 /** Narrows rows about players to those of the teams the reader works with; null: the whole club. */
 async function playersOf(clubId: string, teams: string[] | null): Promise<{ playerId?: { in: string[] } }> {
@@ -98,17 +100,19 @@ export async function getClubAnalytics(clubId: string, teams: string[] | null) {
     results.map((r) => [r.result!, r._count.id]),
   );
 
-  const conditionAvg = await prisma.player.aggregate({
-    where: { clubId },
-    _avg: { condition: true, overallRating: true },
-  });
+  const [ratingAvg, squad] = await Promise.all([
+    prisma.player.aggregate({ where: { clubId }, _avg: { overallRating: true } }),
+    prisma.player.findMany({ where: { clubId, isActive: true }, select: { id: true, condition: true } }),
+  ]);
+  // The mean of the conditions somebody recorded; null when nobody recorded one.
+  const teamCondition = meanRecorded((await withRecorded(squad)).map((p) => p.condition));
 
   return {
     overview: {
       playerCount,
       injuredCount,
-      teamCondition: Math.round(conditionAvg._avg.condition ?? 0),
-      teamRating:    Math.round((conditionAvg._avg.overallRating ?? 0) * 10) / 10,
+      teamCondition: teamCondition === null ? null : Math.round(teamCondition),
+      teamRating:    ratingAvg._avg.overallRating === null ? null : Math.round(ratingAvg._avg.overallRating * 10) / 10,
       wins:   resultMap['WIN']  ?? 0,
       draws:  resultMap['DRAW'] ?? 0,
       losses: resultMap['LOSS'] ?? 0,
@@ -342,7 +346,7 @@ export async function getPlayerAnalytics(clubId: string, playerId: string) {
   } : null;
 
   return {
-    player,
+    player: await withRecordedOne(player),
     performanceTrend,
     trainingTrend,
     attendanceRate,
@@ -431,7 +435,7 @@ export async function getTeamAnalytics(clubId: string, teams: string[] | null) {
   }
 
   const teamAvgRating    = avg(players.map((p) => p.overallRating));
-  const teamAvgCondition = avg(players.map((p) => p.condition));
+  const teamAvgCondition = meanRecorded((await withRecorded(players)).map((p) => p.condition));
 
   // Performance distribution buckets
   const distribution = { elite: 0, good: 0, average: 0, developing: 0 };
@@ -525,7 +529,7 @@ export async function getTeamAnalytics(clubId: string, teams: string[] | null) {
     summary: {
       playerCount:        players.length,
       avgRating:          +teamAvgRating.toFixed(1),
-      avgCondition:       +teamAvgCondition.toFixed(1),
+      avgCondition:       teamAvgCondition === null ? null : +teamAvgCondition.toFixed(1),
       teamAttendanceRate,
       avgTrainingRating,
     },
@@ -616,27 +620,30 @@ export async function getReadinessScores(clubId: string, teams: string[] | null)
     if (!latestWorkload[w.playerId]) latestWorkload[w.playerId] = w;
   }
 
-  return players.map((p) => {
+  return (await withRecorded(players)).map((p) => {
     const gps  = latestGps[p.id];
     const wl   = latestWorkload[p.id];
     const rtgs = playerRatings[p.id] ?? [];
 
-    // Fitness Score (0–100): condition + GPS risk (inverse) + workload signal
-    const conditionScore = p.condition ?? 80;
+    // Fitness Score (0–100): condition + GPS risk (inverse) + workload signal.
+    // It starts from the recorded condition: without one there is no figure to give.
+    const conditionScore = p.condition;
     const gpsRiskPenalty = gps ? gps.riskScore * 0.3 : 0;
     const wlPenalty      = wl?.isHighRisk ? 10 : 0;
     const injuryPenalty  = p.isInjured ? 25 : 0;
-    const fitnessScore   = Math.max(0, Math.min(100,
+    const fitnessScore   = conditionScore === null ? null : Math.round(Math.max(0, Math.min(100,
       conditionScore * 0.7 - gpsRiskPenalty - wlPenalty - injuryPenalty,
-    ));
+    )));
 
-    // Form Score (0–100): based on recent match ratings (scale 0–10 → 0–100)
+    // Form Score (0–100): based on recent match ratings (scale 0–10 → 0–100); none without a rated match
     const formScore = rtgs.length > 0
       ? Math.min(100, Math.round(avg(rtgs) * 10))
-      : Math.round((p.overallRating / 99) * 60 + 20); // fallback estimate
+      : null;
 
-    // Readiness Score (0–100): composite of fitness and form
-    const readinessScore = Math.round((fitnessScore * 0.6 + formScore * 0.4));
+    // Readiness Score (0–100): composite of fitness and form, so it needs both
+    const readinessScore = fitnessScore === null || formScore === null
+      ? null
+      : Math.round(fitnessScore * 0.6 + formScore * 0.4);
 
     // Development Score (0–100): overallRating vs potential
     const developmentScore = p.potential > 0
@@ -650,14 +657,14 @@ export async function getReadinessScores(clubId: string, teams: string[] | null)
       number:           p.number,
       position:         p.position,
       overallRating:    p.overallRating,
-      fitnessScore:     Math.round(fitnessScore),
+      fitnessScore,
       formScore,
       readinessScore,
       developmentScore,
       isHighRisk:       wl?.isHighRisk ?? false,
       acwr:             wl?.acwr ?? null,
       radarData: {
-        fitness:     Math.round(fitnessScore),
+        fitness:     fitnessScore,
         form:        formScore,
         readiness:   readinessScore,
         development: developmentScore,
@@ -665,7 +672,7 @@ export async function getReadinessScores(clubId: string, teams: string[] | null)
         rating:      Math.round((p.overallRating / 99) * 100),
       },
     };
-  }).sort((a, b) => b.readinessScore - a.readinessScore);
+  }).sort((a, b) => (b.readinessScore ?? -1) - (a.readinessScore ?? -1));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

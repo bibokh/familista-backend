@@ -203,7 +203,7 @@ export async function recommendLineup(
     matchId,
     clubId: match.clubId,
     squadSize: playerFeatureList.length,
-    eligibleCount: playerFeatureList.filter((p) => !p.isInjured && p.condition >= 65).length,
+    eligibleCount: playerFeatureList.filter((p) => !p.isInjured && (p.condition === null || p.condition >= 65)).length,
     avgRating:
       playerFeatureList.length > 0
         ? playerFeatureList.reduce((s, p) => s + p.overallRating, 0) / playerFeatureList.length

@@ -14,6 +14,7 @@
 //
 // Everything here is read-only. There is no function in this file that writes.
 
+import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { NotFoundError } from '../utils/errors';
 import { LEAGUE_CODE } from './familista-league.bootstrap';
@@ -561,7 +562,8 @@ export interface LeagueSquadPlayer {
   morale: string | null;
   isInjured: boolean;
   /** HEALTHY | INJURED | RECOVERING | SUSPENDED | UNAVAILABLE. */
-  medicalStatus: string;
+  /** As the club recorded it; null when nobody did. */
+  medicalStatus: string | null;
   /** Date of birth, so a reader can be shown an age rather than a guess. */
   dateOfBirth: string | null;
   avatar: string | null;
@@ -652,7 +654,7 @@ async function matchSides(
   });
   const compMatchIds = compFixtures.map((f) => f.matchId).filter((id): id is string => !!id);
 
-  const [entries, players, coaches, contributions] = await Promise.all([
+  const [entries, squadRows, coaches, contributions] = await Promise.all([
     prisma.standingsEntry.findMany({ where: { competitionId, teamId: { in: [homeTeamId, awayTeamId] } } }),
     prisma.player.findMany({
       where: { teamId: { in: [homeTeamId, awayTeamId] } },
@@ -689,6 +691,9 @@ async function matchSides(
         })
       : Promise.resolve([]),
   ]);
+
+  // A condition nobody recorded is no figure to show beside a rival's.
+  const players = await withRecorded(squadRows);
 
   type Tally = LeaguePlayerRecordLine & { ratingSum: number; ratingCount: number };
   const blank = (): Tally => ({

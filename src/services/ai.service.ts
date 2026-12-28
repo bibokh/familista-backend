@@ -1,3 +1,4 @@
+import { withRecorded, withRecordedOne } from './player-recorded';
 import { prisma } from '../config/database';
 import { config } from '../config';
 import { NotFoundError, AppError } from '../utils/errors';
@@ -59,7 +60,7 @@ export async function buildSystemContext(clubId: string, policy: ClubAiPolicy): 
     prisma.player.findMany({
       where: { clubId },
       select: {
-        firstName: true, lastName: true, number: true, dateOfBirth: true,
+        id: true, firstName: true, lastName: true, number: true, dateOfBirth: true,
         position: true, overallRating: true, condition: true,
         isInjured: true,
         gpsData: { orderBy: { recordedAt: 'desc' }, take: 1,
@@ -82,12 +83,12 @@ export async function buildSystemContext(clubId: string, policy: ClubAiPolicy): 
   const classes = new Set<DataClass>(['PUBLIC', 'INTERNAL']);
   const subjects = players.map((p) => `${p.firstName} ${p.lastName}`);
 
-  const playerSummary = players
+  const playerSummary = (await withRecorded(players))
     .map((p) => {
       const minor = isMinor(p.dateOfBirth);
       let line = `${p.firstName} ${p.lastName} (#${p.number}, ${p.position}): OVR ${p.overallRating}`;
       if (restricted) {
-        line += `, Cond ${p.condition}%${p.isInjured ? ' [INJURED]' : ''}`;
+        line += `${p.condition === null ? '' : `, Cond ${p.condition}%`}${p.isInjured ? ' [INJURED]' : ''}`;
         classes.add('RESTRICTED');
       }
       const gps = p.gpsData[0];
@@ -252,7 +253,8 @@ export async function analyzePlayer(
   const classes: DataClass[] = ['INTERNAL'];
   const lines = [`Provide a detailed performance analysis for ${name} (${player.position}, #${player.number}).`, `Overall rating: ${player.overallRating}.`];
   if (policy.restrictedEgress) {
-    lines.push(`Current condition: ${player.condition}%.`);
+    const { condition } = await withRecordedOne({ id: player.id, condition: player.condition });
+    if (condition !== null) lines.push(`Current condition: ${condition}%.`);
     if (player.isInjured) lines.push('CURRENTLY INJURED.');
     classes.push('RESTRICTED');
   }

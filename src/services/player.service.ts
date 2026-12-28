@@ -30,6 +30,7 @@ import {
 } from '../fabric/producers/medical.producer';
 import { withMedicalContext } from '../fabric/producers/medical-context';
 import { logger } from '../utils/logger';
+import { namedFields } from './player-recorded';
 
 // ─────────────────────────────────────────────────────────────────────────
 // DTOs
@@ -64,6 +65,7 @@ export interface CreatePlayerDto {
   isActive?: boolean;
   notes?: string;
   roles?: string | null;
+  condition?: number;
   morale?: string | null;
   form?: number | null;
   joinedAt?: string;
@@ -443,6 +445,7 @@ export async function createPlayer(actor: PlayerActor, dto: CreatePlayerDto): Pr
         paymentStatus:dto.paymentStatus,
         isActive:     dto.isActive ?? true,
         notes:        dto.notes,
+        condition:    dto.condition,
         joinedAt:     dto.joinedAt ? new Date(dto.joinedAt) : undefined,
         teamId:       dto.teamId ?? null,
         clubId:       actor.clubId,
@@ -454,7 +457,7 @@ export async function createPlayer(actor: PlayerActor, dto: CreatePlayerDto): Pr
         clubId:   actor.clubId,
         userId:   actor.userId,
         action:   PlayerAuditAction.CREATE,
-        after:    snapshot(player) as Prisma.InputJsonValue,
+        after:    { ...snapshot(player), recorded: namedFields(dto) } as Prisma.InputJsonValue,
         ipAddress: actor.ipAddress ?? undefined,
         userAgent: actor.userAgent ?? undefined,
       },
@@ -541,7 +544,7 @@ export async function updatePlayer(actor: PlayerActor, id: string, dto: UpdatePl
         userId:   actor.userId,
         action,
         before:   snapshot(existing as Player) as Prisma.InputJsonValue,
-        after:    snapshot(row)                as Prisma.InputJsonValue,
+        after:    { ...snapshot(row), recorded: namedFields(dto) } as Prisma.InputJsonValue,
         ipAddress: actor.ipAddress ?? undefined,
         userAgent: actor.userAgent ?? undefined,
       },

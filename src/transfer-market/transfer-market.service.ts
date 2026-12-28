@@ -18,6 +18,7 @@
 // active listings; only the owner may delist one; only somebody else may buy it.
 
 import { MarketplaceItem, Player, Prisma } from '@prisma/client';
+import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
@@ -103,7 +104,7 @@ export async function archiveShortlistAfterTransfer(playerId: string, newClubId:
 // empty club; a page that was opened before that ended still calls it, and is answered with the roster as it stands.
 export async function bootstrapRoster(actor: MarketActor) {
   const players = await prisma.player.findMany({ where: { clubId: actor.clubId, isActive: true } });
-  return { seeded: false, reason: 'a club enters its own players', players };
+  return { seeded: false, reason: 'a club enters its own players', players: await withRecorded(players) };
 }
 
 // ── listing ──────────────────────────────────────────────────────────────────
