@@ -6058,6 +6058,7 @@ function _sqSignedIn() { try { return !!(window.State && window.State.user); } c
 // A figure nobody recorded is a dash; a recorded zero stays a zero.
 function _sqHas(v) { return typeof v === 'number' && isFinite(v); }
 function _sqOr(v, suffix) { return (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) ? '—' : v + (suffix || ''); }
+function _sqFoot(p) { return { Left: 'Left foot', Right: 'Right foot', Both: 'Both feet' }[p.foot]; }
 function _sqAvg(list) { return list.length ? Math.round(list.reduce(function (a, b) { return a + b; }, 0) / list.length) : null; }
 function _sqSeed(s) {
   var h = 0; s = String(s);
@@ -6499,7 +6500,7 @@ function _sqPanelOverview(p) {
   return '<div class="sq-panel">'
     + '<div class="sq-sec-title">Player overview</div>'
     + _sqKv([['Position', p.pos], ['Roles', p.roles], ['Age', _sqOr(p.age, ' yrs')], ['Nationality', p.natName],
-      ['Height', p.height], ['Preferred foot', p.foot], ['Market value', p.value], ['Squad number', p.num ? '#' + p.num : null]])
+      ['Height', p.height], ['Preferred foot', _sqFoot(p)], ['Market value', p.value], ['Squad number', p.num ? '#' + p.num : null]])
     + '<div class="sq-sec-title">Current status</div>'
     + '<div class="sq-meters">' + meterHtml + '</div>'
     + '<div class="sq-sec-title">Key attributes</div>'
@@ -6520,7 +6521,7 @@ function _sqPanelPlaystyle(p) {
   var trained = Array.isArray(p.trainedPositions) ? p.trainedPositions.join(' · ') : p.trainedPositions;
   return '<div class="sq-panel">'
     + '<div class="sq-sec-title">Playing style</div>'
-    + _sqKv([['Preferred role', p.roles], ['Preferred foot', p.foot], ['Best position', p.pos], ['Trained positions', trained]])
+    + _sqKv([['Preferred role', p.roles], ['Preferred foot', _sqFoot(p)], ['Best position', p.pos], ['Trained positions', trained]])
     + '</div>';
 }
 function _sqPanelStats(p) {
@@ -6689,13 +6690,13 @@ function _sqAdaptBackendPlayer(bp) {
     // The public projection sends age and withholds the birth date; our own
     // squad sends the date. Either answers the question.
     age: (typeof bp.age === 'number') ? bp.age : _sqAgeFromDob(bp.dateOfBirth),
-    value: _sqFmtValue(bp.marketValue),
+    value: bp.marketValue > 0 ? _sqFmtValue(bp.marketValue) : '—',
     // What the record leaves out stays out: no form, no condition and no
     // height is a dash on every screen, never a middling number.
     form: (typeof bp.form === 'number') ? bp.form : undefined,
     mv: +bp.marketValue || 0,
     weight: (typeof bp.weight === 'number') ? bp.weight : undefined,
-    cond: (typeof bp.condition === 'number') ? bp.condition : undefined, morale: bp.morale || '—',
+    cond: (typeof bp.condition === 'number') ? bp.condition : undefined, morale: bp.morale || undefined,
     availability: bp.isInjured ? 'Injured' : 'Available', medicalStatus: bp.medicalStatus || null,
     secondary: bp.roles || null, trainedPositions: bp.trainedPositions || null,
     // `sq-15` is a label now, never the footballer's identity
@@ -7905,7 +7906,7 @@ function _sqMyChip(id) {
     + '<div class="sqfp-stars">' + _sqStarStr(_sqStars(p.qual)) + '</div>'
     + '<div class="sqfp-name">' + _sqEsc(_sqLastName(p.name)) + '</div>';
   if (SQ_FORM.showRoles) html += '<div class="sqfp-role">' + _sqEsc(p.roles) + '</div>';
-  if (SQ_FORM.showCond) html += '<div class="sqfp-ind"><span class="sqfp-cond"><span style="width:' + p.cond + '%"></span></span><span class="sqfp-mor sql-mor--' + _sqMorClass(p.morale) + '"></span></div>';
+  if (SQ_FORM.showCond) html += '<div class="sqfp-ind"><span class="sqfp-cond"><span style="width:' + (_sqHas(p.cond) ? p.cond : 0) + '%"></span></span>' + (_sqMoraleKnown(p.morale) ? '<span class="sqfp-mor sql-mor--' + _sqMorClass(p.morale) + '"></span>' : '') + '</div>';
   html += '</div>';
   return html;
 }
@@ -10434,7 +10435,7 @@ function _sqCmpPopup(id, ctx) {
       + '<div class="sqcmp-names"><span class="' + (c.betterSelf ? 'sqcmp-win' : '') + '">' + _sqEsc(_sqLastName(c.p.name)) + '</span><span class="' + (!c.betterSelf ? 'sqcmp-win' : '') + '">' + _sqEsc(_sqLastName(c.alt.p.name)) + '</span></div>'
       + row('OVR', a.eff, b.eff, '', a.eff >= b.eff)
       + row('Condition', _sqOr(c.p.cond), _sqOr(c.alt.p.cond), '%', a.cond >= b.cond)
-      + row('Morale', a.morale, b.morale, '', _sqMoralePctSafe(a.morale) >= _sqMoralePctSafe(b.morale))
+      + row('Morale', _sqOr(a.morale), _sqOr(b.morale), '', _sqMoralePctSafe(a.morale) >= _sqMoralePctSafe(b.morale))
       + row('Role fit', a.fit, b.fit, '%', a.fit >= b.fit)
       + row('Success', a.known ? a.success : '—', b.known ? b.success : '—', '%', a.success >= b.success)
       + '<div class="sqcmp-verdict">' + _sqEsc(c.betterSelf ? _sqLastName(c.p.name) : _sqLastName(c.alt.p.name)) + ' is more ready for ' + c.pos + '</div>';
@@ -15725,7 +15726,7 @@ function _trnIndividual() {
   var head = '<div class="trn-ind-head">' + _trnAvatar(p) + '<div class="trn-ind-id"><b data-user-content>' + _sqEsc(p.name) + '</b><span>' + _trJoin([p.pos, p.num ? '#' + p.num : '', p.age ? p.age + ' yrs' : '']) + '</span></div></div>';
   var groups = _sqAttrGroups(p);
   var attrs = groups.length ? '<div class="trn-attrs">' + groups.map(function (g) { return g[1].map(function (v) { return '<div class="trn-attr"><span class="trn-attr-l">' + v[0] + '</span><span class="trn-attr-track"><i class="trn-mini--' + _trnTone(v[1]) + '" style="width:' + _trnClamp(v[1], 0, 100) + '%"></i></span><b>' + v[1] + '</b></div>'; }).join(''); }).join('') + '</div>' : _trNote('No attributes recorded for this player yet.');
-  var profile = '<div class="trn-rmetrics">' + _trnStat('Availability', _trAvailLabel(sel.avail), '', sel.avail === 'available' ? 'green' : 'red') + _trnStat('Condition', sel.fitness, '%', 'teal') + _trnStat('Height', p.height || null, '', 'n') + _trnStat('Weight', p.weight || null, 'kg', 'n') + _trnStat('Preferred foot', p.foot || null, '', 'n') + _trnStat('Overall', p.qual || null, '', 'amber') + '</div>';
+  var profile = '<div class="trn-rmetrics">' + _trnStat('Availability', _trAvailLabel(sel.avail), '', sel.avail === 'available' ? 'green' : 'red') + _trnStat('Condition', sel.fitness, '%', 'teal') + _trnStat('Height', p.height || null, '', 'n') + _trnStat('Weight', p.weight || null, 'kg', 'n') + _trnStat('Preferred foot', _sqFoot(p), '', 'n') + _trnStat('Overall', p.qual || null, '', 'amber') + '</div>';
   var stats = '<div class="trn-rmetrics">' + _trnStat('Sessions', an.mine.length, '', 'violet') + _trnStat('Attendance', a.attendancePct, '%', 'green') + _trnStat('Present', a.attendancePct == null ? null : a.present, '', 'green') + _trnStat('Late', a.attendancePct == null ? null : a.late, '', 'amber') + _trnStat('Absent', a.attendancePct == null ? null : a.absent, '', a.absent ? 'red' : 'n')
     + _trnStat('Training minutes', an.minutes, 'min', 'teal') + _trnStat('Average rating', _trFix(a.avgRating, 2), '/10', 'blue') + _trnStat('Rating trend', an.trend == null ? null : (an.trend > 0 ? '+' : '') + an.trend.toFixed(1), '', an.trend < 0 ? 'red' : 'green') + _trnStat('Best player', an.mvp, '', 'amber') + '</div>';
   var graphs = an.mine.length ? '<div class="trn-chtgrid">' + _trChartCard('Rating', 'Per session', an.ratings, '', _trLine('96,165,250')) + _trChartCard('Training minutes', 'Per session', an.mins, ' min', _trLine('167,139,250', ' min')) + '</div>'
@@ -38189,7 +38190,7 @@ const PlayerEditModal = (function () {
     set('pe-parent-email', p && p.parentEmail);
     set('pe-parent-phone', p && p.parentPhone);
     set('pe-medical',      (p && p.medicalStatus) || 'HEALTHY');
-    set('pe-payment',      (p && p.paymentStatus) || '');
+    set('pe-payment',      (p && p.paymentStatus) || 'PAID');
     set('pe-isactive',     p ? (p.isActive === false ? 'false' : 'true') : 'true');
     set('pe-notes',        p && p.notes);
     fillTeamSelect(p && p.teamId);
@@ -38251,7 +38252,7 @@ const PlayerEditModal = (function () {
       parentEmail:   str(val('pe-parent-email')),
       parentPhone:   str(val('pe-parent-phone')),
       medicalStatus: val('pe-medical') || 'HEALTHY',
-      paymentStatus: val('pe-payment') || undefined,
+      paymentStatus: val('pe-payment') || 'PAID',
       isActive:      val('pe-isactive') === 'false' ? false : true,
       notes:         str(val('pe-notes')),
     };
