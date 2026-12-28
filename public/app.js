@@ -6095,6 +6095,7 @@ function _sqLuStatusLabel(p, ctx) { var C = _sqCtx(ctx); if (typeof C.statusLabe
 // Vice-captain = highest-quality non-captain (same derivation Formation uses for its VC badge).
 function _sqLuViceId(ctx) {
   var best = null;
+  if (_sqCtx(ctx).recordedOnly) { best = (_sqCtx(ctx).roster || []).filter(function (p) { return p.vice; })[0]; return best ? best.id : null; }
   (_sqCtx(ctx).roster || []).forEach(function (p) { if (p.captain) return; if (!best || p.qual > best.qual) best = p; });
   return best ? best.id : null;
 }
@@ -6151,6 +6152,8 @@ function _sqLuDash(ctx) {
       + '<span class="sqlu-stat-v">' + val + (sub ? '<i>' + sub + '</i>' : '') + '</span></div>';
   }
   var L = C.dashLabels || {};
+  // Counts of what is recorded, for a team that has no ratings to average.
+  if (C.dashCards) return '<div class="sqlu-dash">' + C.dashCards(s).map(function (k) { return card('rec', k[0], k[1], '', k[2]); }).join('') + '</div>';
   return '<div class="sqlu-dash">'
     + card('total', 'Total players', s.total, '', 'blue')
     + card('ovr', L.ovr || 'Average OVR', s.ovr, '', 'green')
@@ -6176,7 +6179,7 @@ function _sqLuToolbar(ctx) {
   }).join('');
   return '<div class="sqlu-meta">'
     + '<div class="sqlu-meta-l"><span class="sqlu-meta-title">Squad</span><span class="sqlu-meta-count" id="sq-lineup-count">' + (f === t ? t + ' players' : f + ' of ' + t + ' players') + '</span></div>'
-    + '<button class="sq-mbtn sq-mbtn--add" data-action="' + (C.addAction || 'sqAddPlayer') + '" type="button"><svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add player</button>'
+    + (C.permissions && C.permissions.canEdit === false ? '' : '<button class="sq-mbtn sq-mbtn--add" data-action="' + (C.addAction || 'sqAddPlayer') + '" type="button"><svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add player</button>')
     + '</div>'
     + '<div class="sqlu-filters">'
     +   '<div class="sqlu-search">' + _SQLU_ICON_SEARCH + '<input class="sqlu-search-input" type="text" placeholder="' + (C.searchHint || 'Search name, position, role, nationality…') + '" value="' + _sqEsc(st.q) + '" aria-label="Search players"></div>'
@@ -6186,19 +6189,24 @@ function _sqLuToolbar(ctx) {
 }
 // ── premium cell renderers ──
 function _sqLuPos(p) { return '<span class="sqlu-pos sqlu-pos--cat-' + p.cat + ' sqlu-pos--' + p.pos + '">' + p.pos + '</span>'; }
+function _sqLuNone() { return '<span class="sqlu-none">—</span>'; }   // nothing recorded
 function _sqLuQual(q) {
+  if (q == null) return _sqLuNone();
   var t = q >= 87 ? ['elite', 'Elite'] : q >= 82 ? ['excellent', 'Excellent'] : q >= 78 ? ['good', 'Good'] : ['avg', 'Average'];
   return '<span class="sqlu-qual sqlu-qual--' + t[0] + '"><b>' + q + '</b><i>' + t[1] + '</i></span>';
 }
 function _sqLuCond(v) {
+  if (v == null) return _sqLuNone();
   var tone = v >= 85 ? 'is-hi' : v >= 70 ? 'is-mid' : 'is-lo';
   return '<div class="sqlu-cond"><div class="sqlu-cond-fill ' + tone + '" style="width:' + Math.min(100, v) + '%"></div><span class="sqlu-cond-v">' + v + '%</span></div>';
 }
 function _sqLuMorale(m) {
+  if (m == null) return _sqLuNone();
   var t = m === 'Excellent' ? 'exc' : m === 'Good' ? 'good' : (m === 'Content' || m === 'Okay') ? 'ok' : 'low';
   return '<span class="sqlu-mor sqlu-mor--' + t + '"><i></i>' + m + '</span>';
 }
 function _sqLuForm(f) {
+  if (f == null) return _sqLuNone();
   var t = f >= 7 ? 'up' : f >= 5 ? 'mid' : 'down', g = f >= 7 ? '▲' : f >= 5 ? '▬' : '▼';
   return '<span class="sqlu-form sqlu-form--' + t + '">' + g + ' ' + f + '</span>';
 }
@@ -6734,6 +6742,7 @@ function _sqAvatar(p) {
 
 function _sqLineupRows(ctx) {
   var C = _sqCtx(ctx), list = _sqLineupFiltered(C);
+  if (!list.length && !(C.roster || []).length && C.emptyRoster) return '<tr class="sqlu-empty-row"><td colspan="11">' + C.emptyRoster() + '</td></tr>';
   if (!list.length) return '<tr class="sqlu-empty-row"><td colspan="11"><div class="sqlu-empty">No players match the current search or filters.</div></td></tr>';
   var viceId = _sqLuViceId(C);
   return list.map(function (p) {
@@ -6749,7 +6758,7 @@ function _sqLineupRows(ctx) {
       + '<td class="sqlu-c-name">' + _sqLuIdentity(p, viceId, C) + '</td>'
       + '<td class="sqlu-c-roles"><div class="sqlu-roles">' + _sqLuRoles(p.roles, p.cat) + '</div></td>'
       + '<td class="sqlu-c-nat">' + natCell + '</td>'
-      + '<td class="sqlu-c-age">' + p.age + '</td>'
+      + '<td class="sqlu-c-age">' + (p.age == null ? '—' : p.age) + '</td>'
       + '<td class="sqlu-c-val">' + valCell + '</td>'
       + '<td class="sqlu-c-form">' + _sqLuForm(p.form) + '</td>'
       + '<td class="sqlu-c-cond">' + _sqLuCond(p.cond) + '</td>'
@@ -8588,7 +8597,7 @@ function _sqTacFormSelect(side, cls) {
   var cur = side === 'opp' ? _sqTbOppForm() : _sqTbForm();
   var names = _sqTbFirst() ? _sqTacFormNames() : (_sqTbCtx().formationOptions || _sqTacFormNames());
   var opts = names.map(function (nm) { return '<option value="' + _sqTacEsc(nm) + '"' + (nm === cur ? ' selected' : '') + '>' + _sqTacEsc(nm) + '</option>'; }).join('');
-  return '<select class="sqtac-form-sel' + (cls ? ' ' + cls : '') + '" data-side="' + side + '">' + opts + '</select>';
+  return '<select class="sqtac-form-sel' + (cls ? ' ' + cls : '') + '" data-side="' + side + '" aria-label="Formation">' + opts + '</select>';
 }
 
 // drawing toolbar
@@ -8655,6 +8664,7 @@ function _sqTacLiveBalance(team) {
   return { balance: Math.max(0, Math.min(100, Math.round(posBal * 0.7 + exec * 0.3))), out: out, partial: partial };
 }
 function _sqTacUpdateLiveBalance(team) {
+  if (_sqTbCtx().recordedOnly) return;
   var host = document.getElementById('sqtac-board-host'); if (!host) return; var lb = _sqTacLiveBalance(team); if (!lb) return;
   var cell = host.querySelector('[data-bal="' + team + '"][data-balkey="balance"]');
   if (cell) { var v = cell.querySelector('.sqtac-bal2-v'), bar = cell.querySelector('.sqtac-bal2-track>i'); if (v) v.textContent = lb.balance + '%'; if (bar) bar.style.width = lb.balance + '%'; cell.classList.toggle('is-low', lb.balance < 70); }
@@ -8669,7 +8679,7 @@ function _sqTacLeftPanel() {
   var focusChips = _SQ_TAC_CATORDER.map(function (k) { var m = _SQ_TAC_CATMETA[k]; return '<button class="sqtac-bd-fbtn' + (k === focus ? ' is-on' : '') + '" style="--ac:' + m.ac + '" data-cat="' + k + '" data-action="sqTacFocus" type="button"><span class="sqtac-bd-fno">' + m.no + '</span>' + m.tab + '</button>'; }).join('');
   return '<div class="sqtac-side-hd"><span class="sqtac-side-dot sqtac-side-dot--my"></span>' + _sqTacEsc(String(_sqTbLabel()).toUpperCase()) + '</div>'
     + '<div class="sqtac-sec"><span class="sqtac-sec-l">Formation</span>' + _sqTacFormSelect('my', 'sqtac-form-sel--panel') + '</div>'
-    + '<div class="sqtac-sec"><span class="sqtac-sec-l">Team Balance</span>' + _sqTacBalanceHtml('my') + '</div>'
+    + (_sqTbCtx().recordedOnly ? '' : '<div class="sqtac-sec"><span class="sqtac-sec-l">Team Balance</span>' + _sqTacBalanceHtml('my') + '</div>')
     + '<div class="sqtac-sec"><span class="sqtac-sec-l">Tactical Presets</span><div class="sqtac-chiprow">' + presets + '</div>' + savedHtml + '</div>'
     + '<div class="sqtac-sec"><div class="sqtac-actrow">'
     +   '<button class="sqtac-act" data-action="sqTacNewPlan" type="button">New Plan</button>'
@@ -8687,7 +8697,7 @@ function _sqTacRightPanel() {
   var focusChips = _SQ_TAC_CATORDER.map(function (k) { var m = _SQ_TAC_CATMETA[k]; return '<button class="sqtac-bd-fbtn' + (k === focus ? ' is-on' : '') + '" style="--ac:' + m.ac + '" data-cat="' + k + '" data-team="opp" data-action="sqTacFocus" type="button"><span class="sqtac-bd-fno">' + m.no + '</span>' + m.tab + '</button>'; }).join('');
   return '<div class="sqtac-side-hd"><span class="sqtac-side-dot sqtac-side-dot--opp"></span>OPPONENT</div>'
     + '<div class="sqtac-sec"><span class="sqtac-sec-l">Formation</span>' + _sqTacFormSelect('opp', 'sqtac-form-sel--panel') + '</div>'
-    + '<div class="sqtac-sec"><span class="sqtac-sec-l">Team Balance</span>' + _sqTacBalanceHtml('opp') + '</div>'
+    + (_sqTbCtx().recordedOnly ? '' : '<div class="sqtac-sec"><span class="sqtac-sec-l">Team Balance</span>' + _sqTacBalanceHtml('opp') + '</div>')
     + '<div class="sqtac-sec"><span class="sqtac-sec-l">Tactical Presets</span><div class="sqtac-chiprow">' + presets + '</div></div>'
     + '<div class="sqtac-sec"><div class="sqtac-actrow"><button class="sqtac-act" data-action="sqTacNewPlan" data-team="opp" type="button">New Plan</button></div></div>'
     + '<div class="sqtac-sec"><span class="sqtac-sec-l">Quick Edit <em class="sqtac-sec-tag" style="--ac:' + meta.ac + '">' + meta.tab + '</em></span>'
@@ -8815,7 +8825,7 @@ function sqTacFormation(side, name) {
   if (!_sqTbFirst()) {
     var C = _sqTbCtx();
     if (side === 'opp') { if (typeof C.setOppFormation === 'function') C.setOppFormation(name); }
-    else if (typeof AT !== 'undefined' && AT.active && _acCanOpen(AT.active)) { _atTeam(AT.active).formation.name = name; _atBoard(AT.active).formation = name; _atSave(); }
+    else if (typeof AT !== 'undefined' && AT.active && _acCanManage(AT.active)) { _atTeam(AT.active).formation.name = name; _atBoard(AT.active).formation = name; _atSave(); }
     if (typeof renderAcademyTeamPage === 'function') renderAcademyTeamPage();
     return;
   }
@@ -8836,7 +8846,7 @@ function sqTacNewPlan(team) {
   for (var k in d) _sqTbTac()[k] = d[k]; _sqTbTac().team = {}; _sqTbTac().players = {}; _sqTbSave(); SQ_TAC_ACTIVE = 'my'; _sqRenderTacticsBody(); _sqTacRenderSides(); _sqTacApply(true);
 }
 function sqTacSavePreset() { var name = 'Plan ' + (Object.keys(SQ_TAC_PRESETS).length + 1); SQ_TAC_PRESETS[name] = JSON.parse(JSON.stringify({ mentality: _sqTbTac().mentality, style: _sqTbTac().style, width: _sqTbTac().width, tempo: _sqTbTac().tempo, buildUp: _sqTbTac().buildUp, finalThird: _sqTbTac().finalThird, crossing: _sqTbTac().crossing, defLine: _sqTbTac().defLine, pressLine: _sqTbTac().pressLine, compactness: _sqTbTac().compactness, offsideTrap: _sqTbTac().offsideTrap, transWon: _sqTbTac().transWon, transLost: _sqTbTac().transLost, gkDist: _sqTbTac().gkDist })); _sqTacPresetsSave(); _sqTacRenderSides(); _sqTacToast('Saved “' + name + '”'); }
-function _sqTacPlanText() { var T = _sqTbTac(); return 'FC Familista — ' + _sqTbForm() + ' vs ' + _sqTbOppForm() + '\nMentality: ' + T.mentality + ' · Style: ' + T.style + '\nWidth ' + T.width + ' · Tempo ' + T.tempo + ' · Build-up ' + T.buildUp + ' · Crossing ' + T.crossing + '\nDef Line ' + T.defLine + ' · Press ' + T.pressLine + ' · Compact ' + T.compactness + (T.offsideTrap ? ' · Offside Trap' : '') + '\nTransitions: won ' + T.transWon + ' / lost ' + T.transLost; }
+function _sqTacPlanText() { var T = _sqTbTac(); return _sqTbLabel() + ' — ' + _sqTbForm() + ' vs ' + _sqTbOppForm() + '\nMentality: ' + T.mentality + ' · Style: ' + T.style + '\nWidth ' + T.width + ' · Tempo ' + T.tempo + ' · Build-up ' + T.buildUp + ' · Crossing ' + T.crossing + '\nDef Line ' + T.defLine + ' · Press ' + T.pressLine + ' · Compact ' + T.compactness + (T.offsideTrap ? ' · Offside Trap' : '') + '\nTransitions: won ' + T.transWon + ' / lost ' + T.transLost; }
 function sqTacCopy() { _sqTacClip(_sqTacPlanText(), 'Tactics copied to clipboard'); }
 function sqTacShare() { _sqTacClip(_sqTacPlanText(), 'Shareable plan copied'); }
 function sqTacOppPlan(name) { sqTacFormation('opp', name); }
@@ -9381,10 +9391,12 @@ function _sqImgFallback(img) {
     img.classList.add('is-sil');
   }
 }
+// A team shown from its records shows the photo on the player's record, or the silhouette.
+function _sqCtxPhoto(p, C) { return p.photo || (C && C.recordedOnly ? _SQ_SILHOUETTE : null); }
 function _sqPlayerPortrait(photo, name, id, side, num, ovr) {
   return '<span class="sqpm-av sqpm-av--' + side + '">' + _sqImgTag('sqmd-pimg', photo, name, id) + '</span>'
     + '<span class="sqmd-num">' + num + '</span>'
-    + '<span class="sqmd-ovr">' + ovr + '</span>';
+    + (ovr == null ? '' : '<span class="sqmd-ovr">' + ovr + '</span>');   // no rating, no badge
 }
 function _sqMdCard(side, num, name, pos, ovr, badges, bad, photo, id, instrType, sel, cat, positions, cond) {
   var rbs = (badges && badges.length) ? badges.slice(0, 2).map(function (b) { return '<i class="sqmd-rb sqmd-rb--' + b.toLowerCase() + '" title="' + SQ_ROLE_LABEL[b] + '">' + b + '</i>'; }).join('') : '';
@@ -9436,7 +9448,7 @@ function _sqMdPitch(side) {
       var L = Math.max(8, Math.min(92, 100 - pos.y)), T = Math.max(11, Math.min(89, pos.x));
       var d = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p)), q = _sqEffQual(p, d), bad = d > 16; if (bad) oop = true;
       var it = SQ_INSTR[_sqInstrOf(id, C)], itype = it ? it.type : 'neutral';
-      cards += '<div class="sqmd-slot" data-cmdmove="1" data-id="' + id + '" style="left:' + L + '%;top:' + T + '%">' + _sqMdCard('my', p.num, _sqLastName(p.name), _sqActiveRole(id, p, C), q, rm[id], bad, p.photo, id, itype, _sqSelIdOf(C) === id, p.cat, _sqPlayerAllPos(p).join(' / '), p.cond) + '</div>';
+      cards += '<div class="sqmd-slot" data-cmdmove="1" data-id="' + id + '" style="left:' + L + '%;top:' + T + '%">' + _sqMdCard('my', p.num, _sqLastName(p.name), _sqActiveRole(id, p, C), q, rm[id], bad, _sqCtxPhoto(p, C), id, itype, _sqSelIdOf(C) === id, p.cat, _sqPlayerAllPos(p).join(' / '), p.cond) + '</div>';
     });
   } else {
     _sqAssignXI(SQ_FORMATIONS[SQ_FORM.oppFormation] || [], _sqOppXi()).forEach(function (a) {
@@ -9457,17 +9469,18 @@ function _sqMdPitchShared(ctx) {
   var C = _sqCtx(ctx);
   var cards = '', oop = false, so = _sqShowOpp(C) && C.hasOpponent;
   if (C.ensureBoard) C.ensureBoard();
-  var rm = _sqRoleMap(C);
+  var rm = C.recordedOnly ? {} : _sqRoleMap(C);
   // My team — depth (pos.y) → horizontal L, width (pos.x) → vertical T. Always the full pitch
   // (GK at left goal, attack toward right). The opponent overlays the same field when toggled on.
   (C.starterIds || []).forEach(function (id) {
     var p = _sqCtxP(id, C), pos = C.posMy[id]; if (!p || !pos) return;
     var L = Math.max(6, Math.min(94, 100 - pos.y));
     var T = Math.max(6, Math.min(94, pos.x));
-    var d = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p, C, (C.slotMy || {})[p.id || id]), C), q = _sqEffQual(p, d), bad = d > 16;
+    var d = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p, C, (C.slotMy || {})[p.id || id]), C), q = C.recordedOnly ? null : _sqEffQual(p, d), bad = d > 16;
     if (bad) oop = true;
-    var it = SQ_INSTR[_sqInstrOf(id, C)], itype = it ? it.type : 'neutral';
-    cards += '<div class="sqmd-slot" data-cmdmove="1" data-id="' + id + '" style="left:' + L + '%;top:' + T + '%">' + _sqMdCard('my', p.num, _sqLastName(p.name), _sqActiveRole(id, p, C), q, rm[id], bad, p.photo, id, itype, _sqSelIdOf(C) === id, p.cat, _sqPlayerAllPos(p).join(' / '), p.cond) + '</div>';
+    if (C.recordedOnly && p.captain) rm[id] = ['C'];
+    var it = (C.recordedOnly && !(C.instr || {})[id]) ? null : SQ_INSTR[_sqInstrOf(id, C)], itype = it ? it.type : (C.recordedOnly ? null : 'neutral');
+    cards += '<div class="sqmd-slot" data-cmdmove="1" data-id="' + id + '" style="left:' + L + '%;top:' + T + '%">' + _sqMdCard('my', p.num, _sqLastName(p.name), _sqActiveRole(id, p, C), q, rm[id], bad, _sqCtxPhoto(p, C), id, itype, _sqSelIdOf(C) === id, p.cat, _sqPlayerAllPos(p).join(' / '), C.recordedOnly ? null : p.cond) + '</div>';
   });
   // Opponent — only when toggled on. SAME full pitch as a transparent overlay (defends right goal,
   // attacks toward left), so the coach can read how My Team reacts to opponent movement. One field only.
@@ -9495,7 +9508,7 @@ function _sqMdPitchShared(ctx) {
   if (selId) {
     var ss = C.sideOf ? C.sideOf(selId) : ((C.starterIds || []).indexOf(selId) >= 0 ? 'my' : 'opp');
     zones = '<div class="sqmd-zonelayer">' + _sqMdZonesShared(selId, ss, C) + '</div>';
-    popup = _sqCmpPopup(selId, C);
+    popup = C.recordedOnly ? _sqSlotPopup(selId, C) : _sqCmpPopup(selId, C);
   }
   var warn = oop ? '<div class="sqmd-oop">⚠ Out of position — reduced efficiency</div>' : '';
   return '<div class="sqmd-pitch sqmd-pitch--shared' + (so ? ' sqmd-pitch--overlay' : ' sqmd-pitch--solo') + '">' + _sqMdFieldShared() + zones + cards + popup + warn + '</div>';
@@ -9513,8 +9526,8 @@ function _sqMdBench(side, ctx) {
   if (side === 'my') {
     var ids = (C.benchIds || []).concat((C.reserve || []).map(function (p) { return p.id; }));
     var chips = ids.map(function (id) { return _sqCtxP(id, C); }).filter(Boolean).map(function (p) {
-      return '<div class="sqmd-bench-chip sql-pos--' + p.cat + '" data-sub="' + p.id + '" data-tier="bench" title="Drag onto a starter to substitute"><span class="sqmd-bc-av sqmd-bc-av--my">' + _sqImgTag('sqmd-bc-img', p.photo, _sqLastName(p.name), p.id) + '</span>'
-        + '<span class="sqmd-bc-meta"><span class="sqmd-bc-nm">' + _sqEsc(_sqLastName(p.name)) + '</span><span class="sqmd-bc-sub">' + p.pos + ' · ' + p.qual + '</span></span></div>';
+      return '<div class="sqmd-bench-chip sql-pos--' + p.cat + '" data-sub="' + p.id + '" data-tier="bench" title="Drag onto a starter to substitute"><span class="sqmd-bc-av sqmd-bc-av--my">' + _sqImgTag('sqmd-bc-img', _sqCtxPhoto(p, C), _sqLastName(p.name), p.id) + '</span>'
+        + '<span class="sqmd-bc-meta"><span class="sqmd-bc-nm">' + _sqEsc(_sqLastName(p.name)) + '</span><span class="sqmd-bc-sub">' + p.pos + (C.recordedOnly ? '' : ' · ' + p.qual) + '</span></span></div>';
     }).join('');
     var benchLbl = _sqEsc(C.benchLabel || C.label) + ' bench';
     return '<div class="sqmd-bench"><span class="sqmd-bench-lbl">' + benchLbl + ' <em class="sqmd-bench-hint">drag onto a starter to swap</em></span><div class="sqmd-bench-row">' + (chips || '<span class="sqmd-bench-empty">No substitutes named</span>') + '</div></div>';
@@ -9653,7 +9666,8 @@ function _sqTcHead(side, rep, ctx) {
   var sel = '<select class="sqtc-form-sel" data-side="' + side + '"' + (C.formSelAttr || '') + ' aria-label="Formation">' + opts.map(function (n) { return '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>';
   return '<div class="sqtc-head sqtc-head--' + side + '"><span class="sqtc-badge sqtc-badge--' + side + '">' + ini + '</span>'
     + '<div class="sqtc-head-id"><span class="sqtc-head-nm"' + (side === 'opp' ? '' : ' data-user-content') + '>' + _sqEsc(name) + '</span>' + sel + '</div>'   // a club name is data, 'Opponent' is interface
-    + '<div class="sqtc-chips">' + chip('OVR', rep.ovr, '') + chip('Bal', rep.balance, '%') + chip('XI', rep.xiOvr, '') + chip('XI bal', rep.xiBalance, '%') + chip('Bench', rep.benchOvr, '') + chip('Bench bal', rep.benchBalance, '%') + '</div></div>';
+    // A team that shows only what is recorded has no computed ratings to head its board with.
+    + (C.recordedOnly ? '' : '<div class="sqtc-chips">' + chip('OVR', rep.ovr, '') + chip('Bal', rep.balance, '%') + chip('XI', rep.xiOvr, '') + chip('XI bal', rep.xiBalance, '%') + chip('Bench', rep.benchOvr, '') + chip('Bench bal', rep.benchBalance, '%') + '</div>') + '</div>';
 }
 // The same five readings for an age group, from its own stored values only:
 // development scores by line, real fitness, and how deep the squad is for the
@@ -9682,7 +9696,7 @@ function _sqTcOverview(my, op, ctx) {
     + top
     + '<div class="sqtc-shared-wrap">' + _sqMdPitchShared(C) + '</div>'
     + benches
-    + _sqTcSummaryCards(C)
+    + (C.recordedOnly ? '' : _sqTcSummaryCards(C))
     + '</div>';
 }
 // ── Matchup popup: floating controller + independent floating glass sub-panels (one per tab) — UI only, no data/calc change ──
@@ -10257,6 +10271,21 @@ function _sqCmpData(id, ctx) {
   return { p: p, side: side, me: me, pos: pos, alt: alt, betterSelf: betterSelf,
     opp: opp, oppQual: oq, diff: diff, lab: lab };
 }
+// The player's panel on a board that shows only what is recorded: where he stands, what he
+// plays, and the instruction his coach chose.
+function _sqSlotPopup(id, ctx) {
+  var C = _sqCtx(ctx), p = _sqCtxP(id, C), live = _sqLiveSlot(id, C), pos = (C.posMy || {})[id];
+  if (!p || !pos) return '';
+  var oop = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p, C, live), C) > 16, cur = (C.instr || {})[id];
+  var may = !C.permissions || C.permissions.canEdit !== false;
+  return '<div class="sqcmp"><div class="sqcmp-hd"><span data-user-content>' + _sqEsc(p.name) + '</span><button class="sqcmp-x" data-action="sqCmdSelect" data-id="' + id + '" type="button" aria-label="Close">✕</button></div>'
+    + '<div class="sqcmp-slot' + (oop ? ' is-bad' : '') + '">'
+    + '<span><i>Current slot</i><b>' + _sqEsc((live && live.r) || p.pos) + '</b></span>'
+    + '<span><i>Natural</i><b>' + _sqEsc([p.pos].concat(String(p.secondary || '').split(/[,\s\/]+/)).filter(Boolean).join(', ')) + '</b></span>'
+    + '</div>'
+    + (may ? '<div class="sqcmp-sec">Instruction</div><div class="sqcmp-instr">' + SQ_COACH_INSTR.map(function (it) { var a = _sqInstrArrow((SQ_INSTR[it[1]] || {}).type); return '<button class="sqcmp-ib sqcmp-ib--' + a.c + (cur === it[1] ? ' is-on' : '') + '" data-action="sqCmdInstr" data-id="' + id + '" data-key="' + it[1] + '" aria-pressed="' + (cur === it[1]) + '" type="button"><i>' + a.g + '</i>' + it[0] + '</button>'; }).join('') + '</div>' : '')
+    + '</div>';
+}
 function _sqCmpPopup(id, ctx) {
   var C = _sqCtx(ctx);
   var c = _sqCmpData(id, C); if (!c) return '';
@@ -10655,6 +10684,13 @@ function _sqCmdWinBind() {
 }
 function _sqCmdInner(ctx) {
   var C = _sqCtx(ctx);
+  // The recorded shape and the recorded squad, and nothing computed on top of them:
+  // no ratings, no simulation, no matchup. The coach's own instructions stay on the player.
+  if (C.recordedOnly) {
+    var both = _sqShowOpp(C) && C.hasOpponent, mine = { formation: C.formation }, theirs = { formation: C.oppFormation };
+    return '<div class="sqtc"><div class="sqtc-heads' + (both ? '' : ' is-solo') + '">' + _sqTcHead('my', mine, C) + (both ? _sqTcHead('opp', theirs, C) : '') + '</div>'
+      + '<div class="sqtc-content sqtc-content--overview">' + _sqTcOverview(mine, theirs, C) + '</div></div>';
+  }
   var my = _sqTeamReport('my', C), op = _sqTeamReport('opp', C);
   if (!SQ_FORM.cmdWins) SQ_FORM.cmdWins = {};
   var isSim = !!SQ_FORM.cmdSim && C.hasOpponent;
@@ -14215,7 +14251,7 @@ function _deDetail(d) {
     + '<div class="de-hero" style="--c:' + ac + '"><span class="de-hero-img">' + _deScene(d.kind, ac) + '</span>'
     + '<div class="de-hero-info"><span class="de-hero-cat" style="--c:' + ac + '">' + d.cat + '</span><h1 class="de-hero-nm">' + _deEsc(d.name) + '</h1>'
     + '<div class="de-hero-meta"><span class="de-mchip"><i>Intensity</i><b class="i-' + _deIntKey(d.intensity) + '">' + d.intensity + '</b></span><span class="de-mchip"><i>Condition Cost</i><b>' + d.cost + '</b></span><span class="de-mchip"><i>Availability</i><b>Lv ' + d.avail + '</b></span><span class="de-mchip"><i>Overall</i><b>' + _deStars(d.ratings.ov) + '</b></span></div>'
-    + '<button class="de-add" data-de-action="addsession" data-de="' + d.id + '" type="button" style="--c:' + ac + '"><i>' + _deIcon('plus') + '</i>Add directly to today\'s training session</button>'
+    + (_trRec() ? '' : '<button class="de-add" data-de-action="addsession" data-de="' + d.id + '" type="button" style="--c:' + ac + '"><i>' + _deIcon('plus') + '</i>Add directly to today\'s training session</button>')
     + '</div></div>'
     + _deSection('&#9881;', 'Session Setup', setup)
     + _deSection('&#128279;', 'Live Squad Integration', _deIntegration(d), ac)
@@ -14317,6 +14353,10 @@ function _trFormNames() { var o = _trCtx().formationOptions; return (o && o.leng
 function _trTac() { return _trCtx().tactics || {}; }
 function _trFeel() { var c = _trCtx(); return (typeof c.feel === 'function') ? c.feel() : ((typeof _sqTeamFeel === 'function') ? _sqTeamFeel() : { attacking: 78, defensive: 78 }); }
 function _trTypes() { return _trCtx().types || TR_TYPES; }
+// A team that shows only what is recorded (recordedOnly): the sections its records can fill, and its
+// controls only for somebody the server lets write.
+function _trRec() { return !!_trCtx().recordedOnly; }
+function _trMayEdit() { return _trCtx().canEdit !== false; }
 // Squad-selection label: 'Starting XI' only for 11-a-side, otherwise the real
 // small-sided count (e.g. 'Starting 7') so an age group is never mislabelled.
 function _trXiLabel() { var c = _trCtx(); if (c.xiLabel) return c.xiLabel; var n = 0; String(_trFormationName()).split('-').forEach(function (x) { n += parseInt(x, 10) || 0; }); n += 1; return n === 11 ? 'Starting XI' : 'Starting ' + n; }
@@ -14550,12 +14590,12 @@ var TR_STATUS = { draft: ['Draft', 'muted'], planned: ['Planned', 'blue'], in_pr
 function _trScope() { var club = (typeof _sqClubName === 'function') ? _sqClubName() : 'FC Familista'; var c = _trCtx(); return { club: club, team: c.label || 'First Team', teamId: c.teamId || 'first-team', season: '2025/26' }; }
 function _trLoadDB() {
   var id = _trCtxId(), db = _trDb();
-  if (_TR_DB_LOADED[id]) return db;
+  if (_TR_DB_LOADED[id] || _trCtx().serverTeamId) return db;             // a server team's sessions live on the server only
   _TR_DB_LOADED[id] = true;
   try { if (typeof window !== 'undefined' && window.localStorage) { var raw = window.localStorage.getItem(_trNs(TR_KEY)); if (raw) { var o = JSON.parse(raw); if (o && Array.isArray(o.sessions)) db.sessions = o.sessions; } } } catch (e) {}
   return db;
 }
-function _trSaveDB() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_trNs(TR_KEY), JSON.stringify(TR_DB)); } catch (e) {} }
+function _trSaveDB() { if (_trCtx().serverTeamId) return; try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_trNs(TR_KEY), JSON.stringify(TR_DB)); } catch (e) {} }
 function _trAllSessions() { _trLoadDB(); var sc = _trScope(); return (TR_DB.sessions || []).filter(function (s) { return s.club === sc.club && (s.teamId || 'first-team') === sc.teamId; }); }
 function _trSessionsSorted() { return _trAllSessions().slice().sort(function (a, b) { var ka = (a.date || '') + (a.startTime || ''), kb = (b.date || '') + (b.startTime || ''); return ka < kb ? 1 : ka > kb ? -1 : 0; }); }
 function _trSession(id) { _trLoadDB(); var a = (TR_DB.sessions || []).filter(function (s) { return s.id === id; }); return a[0] || null; }
@@ -14565,8 +14605,10 @@ function _trDefaultDraft() {
   var today; try { today = new Date().toISOString().slice(0, 10); } catch (e) { today = '2026-07-12'; }
   var xi = (_trCtx().xi || []).slice();
   var tc0 = _trTac(); var foc = (tc0.style && tc0.style !== 'Balanced') ? tc0.style : 'Possession';
+  if (_trRec()) foc = TR_FOCI[0];
   var base = { date: today, startTime: '10:00', duration: 90, type: 'technical', objective: '', location: 'Main Pitch', players: xi, formation: _trFormationName(), tacticalFocus: foc, drills: [], intensity: 'Medium', pitch: 'Main Pitch', weather: '', temperature: '', equipment: '', coach: '' };
   // Prefill from a duplicated session or a saved template (real config, new date).
+  if (_trRec()) base.pitch = '';
   if (_TRN.tpl) { var t = _TRN.tpl; ['startTime', 'duration', 'type', 'objective', 'location', 'formation', 'tacticalFocus', 'intensity', 'pitch', 'weather', 'temperature', 'equipment', 'coach'].forEach(function (k) { if (t[k] != null && t[k] !== '') base[k] = t[k]; }); if (Array.isArray(t.drills)) base.drills = t.drills.slice(); if (Array.isArray(t.players) && t.players.length) base.players = t.players.slice(); _TRN.tpl = null; }
   return base;
 }
@@ -14587,9 +14629,9 @@ function trCreateSession(data) {
 }
 function trUpdateSession(id, patch) { var s = _trSession(id); if (!s) return false; for (var k in patch) s[k] = patch[k]; _trSaveDB(); return true; }
 function trDeleteSession(id) { _trLoadDB(); var s = _trSession(id); var bid = s && s.backendId; TR_DB.sessions = (TR_DB.sessions || []).filter(function (s) { return s.id !== id; }); _trSaveDB(); _trSyncDelete(bid); return true; }
-function trSaveAttendance(id, map, notes) { var s = _trSession(id); if (!s) return false; s.attendance = {}; for (var k in map) if (map[k]) s.attendance[k] = map[k]; if (notes != null) s.attendanceNotes = notes; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trSyncAttendance(s); return true; }
-function trSavePerformance(id, map) { var s = _trSession(id); if (!s) return false; s.performance = {}; for (var k in map) if (map[k]) s.performance[k] = map[k]; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trSyncPerformance(s); return true; }
-function trCompleteSession(id, info) { var s = _trSession(id); if (!s) return false; s.status = 'completed'; s.completedAt = Date.now(); s.sessionRating = info.sessionRating || null; s.bestPlayer = info.bestPlayer || null; s.coachNote = info.coachNote || ''; _trSaveDB(); _trSyncComplete(s); return true; }
+function trSaveAttendance(id, map, notes) { var s = _trSession(id); if (!s) return false; s.attendance = {}; for (var k in map) if (map[k]) s.attendance[k] = map[k]; if (notes != null) s.attendanceNotes = notes; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trTrack(_trSyncAttendance(s)); return true; }
+function trSavePerformance(id, map) { var s = _trSession(id); if (!s) return false; s.performance = {}; for (var k in map) if (map[k]) s.performance[k] = map[k]; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trTrack(_trSyncPerformance(s)); return true; }
+function trCompleteSession(id, info) { var s = _trSession(id); if (!s) return false; s.status = 'completed'; s.completedAt = Date.now(); s.sessionRating = info.sessionRating || null; s.bestPlayer = info.bestPlayer || null; s.coachNote = info.coachNote || ''; _trSaveDB(); _trTrack(_trSyncComplete(s)); return true; }
 
 // ─────────────────────────────────────────────────────────────────────────
 // Stage 2 — backend persistence sync (PostgreSQL).
@@ -14604,7 +14646,8 @@ var _TR_MARK_UP = { present: 'PRESENT', late: 'LATE', absent: 'ABSENT', excused:
 var _TR_MARK_DN = { PRESENT: 'present', LATE: 'late', ABSENT: 'absent', EXCUSED: 'excused', INJURED: 'injured' };
 function _trBackendOn() {
   try {
-    if (_trCtx().backend === false) return false;                        // Academy age group → client store only
+    if (_trCtx().backend === false) return false;
+    if (_trCtx().serverTeamId) return typeof TrainingAPI !== 'undefined' && !!(window.State && window.State.user);
     if (typeof _sqBackendSquad !== 'function') return false;
     var b = _sqBackendSquad();
     if (!b || !b.length) return false;                                   // demo squad → stay on localStorage
@@ -14618,13 +14661,35 @@ function _trSchedIso(s) {
   try { var t = (s.startTime && /^\d{2}:\d{2}/.test(s.startTime)) ? s.startTime : '10:00'; return new Date((s.date || new Date().toISOString().slice(0, 10)) + 'T' + t + ':00').toISOString(); }
   catch (e) { return new Date().toISOString(); }
 }
+// For a team whose sessions live on the server, a write is done when the server says so: what
+// it refused is said, and the sessions are read again.
+var _TR_WRITE = Promise.resolve(), _TR_REFUSED = null, _TR_CREATING = {};
+function _trTrack(p) { _TR_WRITE = Promise.all([_TR_WRITE, p]).catch(function () {}); return p; }
+function _trRefused(e) { if (_trCtx().serverTeamId) _TR_REFUSED = e || new Error(''); }
+function _trnSaved(msg) {
+  if (!_trCtx().serverTeamId) { _trnToast(msg); return; }
+  var C = _trCtx(), own = _trCtxId();
+  _TR_WRITE.then(function () {
+    var no = _TR_REFUSED; _TR_REFUSED = null;
+    try { if (no) showToast(no.message || 'Something went wrong. Please retry.', 'error'); else _trnToast(msg); } catch (e) {}
+    if (_trCtxId() !== own) return;
+    _trPullTeam(_trnRender);
+    if (typeof C.changed === 'function') C.changed();
+  });
+}
 // Ensure a backend row exists for a client session; returns its UUID or null.
 async function _trEnsureBackend(s) {
   if (!_trBackendOn() || !s) return null;
   if (s.backendId) return s.backendId;
+  if (!_trCtx().serverTeamId) return _trCreateRow(s);
+  return _TR_CREATING[s.id] || (_TR_CREATING[s.id] = _trCreateRow(s));    // one row, however many writes wait for it
+}
+async function _trCreateRow(s) {
   try {
     var pids = (s.players || []).filter(_trIsUuid);
+    var own = _trCtx().serverTeamId;
     var resp = await TrainingAPI.createSession({
+      teamId:        own || undefined,
       title:         s.objective ? (s.objective.slice(0, 120)) : ((TR_TYPES.reduce(function (m, t) { m[t[0]] = t[1]; return m; }, {})[s.type] || 'Training') + ' Session'),
       scheduledAt:   _trSchedIso(s),
       duration:      parseInt(s.duration, 10) || 90,
@@ -14645,10 +14710,10 @@ async function _trEnsureBackend(s) {
     });
     var row = resp && (resp.data || resp);
     if (row && row.id) { s.backendId = row.id; _trSaveDB(); return row.id; }
-  } catch (e) { /* best-effort: localStorage remains the store */ }
+  } catch (e) { _trRefused(e); /* best-effort: localStorage remains the store */ }
   return null;
 }
-function _trSyncCreate(s) { if (_trBackendOn()) { _trEnsureBackend(s); } }
+function _trSyncCreate(s) { if (_trBackendOn()) { _trTrack(_trEnsureBackend(s)); } }
 async function _trSyncAttendance(s) {
   if (!_trBackendOn() || !s) return;
   try {
@@ -14657,14 +14722,14 @@ async function _trSyncAttendance(s) {
     var att = s.attendance || {};
     for (var pid in att) { if (_trIsUuid(pid) && _TR_MARK_UP[att[pid]]) marks.push({ playerId: pid, mark: _TR_MARK_UP[att[pid]] }); }
     if (marks.length) await TrainingAPI.saveAttendance(bid, { marks: marks });
-  } catch (e) {}
+  } catch (e) { _trRefused(e); }
 }
 async function _trSyncPerformance(s) {
   if (!_trBackendOn() || !s) return;
   try {
     var bid = await _trEnsureBackend(s); if (!bid) return;
     var marks = _trPerfMarks(s); if (marks.length) await TrainingAPI.savePerformance(bid, { marks: marks });
-  } catch (e) {}
+  } catch (e) { _trRefused(e); }
 }
 function _trPerfMarks(s) {
   var marks = [], perf = s.performance || {};
@@ -14672,7 +14737,7 @@ function _trPerfMarks(s) {
     if (!_trIsUuid(pid)) continue;
     var p = perf[pid] || {};
     var m = { playerId: pid };
-    if (typeof p.rating === 'number') m.rating = p.rating;
+    if (typeof p.rating === 'number' && (p.rating > 0 || !_trRec())) m.rating = p.rating;
     if (p.participation === 'full' || p.participation === 'partial') m.participation = p.participation;
     if (m.rating !== undefined || m.participation !== undefined) marks.push(m);
   }
@@ -14688,9 +14753,9 @@ async function _trSyncComplete(s) {
       coachNote:     s.coachNote || undefined,
       performance:   _trPerfMarks(s),
     });
-  } catch (e) {}
+  } catch (e) { _trRefused(e); }
 }
-function _trSyncDelete(backendId) { if (_trBackendOn() && backendId && _trIsUuid(backendId)) { try { TrainingAPI.remove(backendId); } catch (e) {} } }
+function _trSyncDelete(backendId) { if (_trBackendOn() && backendId && _trIsUuid(backendId)) { try { _trTrack(TrainingAPI.remove(backendId).catch(_trRefused)); } catch (e) {} } }
 // Backend-first read: replace this club's sessions with PostgreSQL rows (mapped
 // to the client shape) so a fresh login on any device sees the same sessions.
 // Best-effort and additive — on any failure the existing localStorage sessions
@@ -14715,9 +14780,38 @@ function _trBackendToClient(row, sc) {
     _needsAttendance: true,
   };
 }
+// The same row for a team that shows only what is recorded: the club's own day and hour, and a dash
+// where the session does not say.
+function _trRowRecorded(row, sc) {
+  var s = _trBackendToClient(row, sc), at = new Date(row.scheduledAt), two = function (n) { return (n < 10 ? '0' : '') + n; };
+  s.teamId = sc.teamId;
+  if (!isNaN(at)) { s.date = at.getFullYear() + '-' + two(at.getMonth() + 1) + '-' + two(at.getDate()); s.startTime = row.startTime || two(at.getHours()) + ':' + two(at.getMinutes()); }
+  s.duration = row.duration || '—'; s.location = row.location || '—'; s.formation = row.formation || '—'; s.tacticalFocus = row.tacticalFocus || '—'; s.intensity = row.intensity || '—';
+  s.objective = row.objective || row.title || ''; s.type = row.sessionType || '';
+  return s;
+}
+// One team's sessions and the marks taken at them, read from the server and kept in memory only.
+async function _trPullTeam(cb) {
+  var C = _trCtx(), id = _trCtxId(), sc = _trScope(), db = _trDb(), ui = _trnUi();
+  try {
+    var resp = await FamilistaAPI.get('/training?limit=200&teamId=' + encodeURIComponent(C.serverTeamId));
+    var list = ((resp && resp.data) || resp || []);
+    list = (Array.isArray(list) ? list : []).map(function (r) { return _trRowRecorded(r, sc); });
+    var open = ui.open, today = new Date().toISOString().slice(0, 10);
+    await Promise.all(list.filter(function (s) { return s.date <= today || s.id === open; }).slice(0, 40).map(function (s) {
+      return TrainingAPI.getAttendance(s.backendId).then(function (ar) {
+        (((ar && ar.data) || ar || {}).items || []).forEach(function (it) { if (it && _TR_MARK_DN[it.mark]) s.attendance[it.playerId] = _TR_MARK_DN[it.mark]; });
+        s._needsAttendance = false;
+      }).catch(function () { s._attUnread = true; });
+    }));
+    db.sessions = list; _TR_PULLS[id] = true; ui.unread = false;
+  } catch (e) { ui.unread = true; }
+  if (_trCtxId() === id && typeof cb === 'function') cb();
+}
 // _TR_PULLED is bound to the active team context (see the isolation block).
 async function _trPullBackend(cb) {
   if (!_trBackendOn()) return;
+  if (_trCtx().serverTeamId) return _trPullTeam(cb);
   try {
     var resp = await TrainingAPI.list('limit=200');
     var rows = (resp && (resp.data || resp)) || [];
@@ -14805,13 +14899,13 @@ function _trBestDiscipline(sessions) {
   return best;
 }
 // ── shared UI atoms for the training data engine ──
-function _trTypeMeta(ty) { return TRN_TYPE[ty] || { c: '148,163,184', l: ty }; }
+function _trTypeMeta(ty) { return TRN_TYPE[ty] || { c: '148,163,184', l: ty || 'Training' }; }
 function _trEmpty(icon, title, sub, cta) {
-  return '<div class="trn-empty"><div class="trn-empty-ic">' + icon + '</div><b>' + title + '</b><p>' + sub + '</p>' + (cta ? '<button class="trn-btn trn-btn--go" data-trn-act="create" type="button">+ Create your first training session</button>' : '') + '</div>';
+  return '<div class="trn-empty"><div class="trn-empty-ic">' + icon + '</div><b>' + title + '</b><p>' + sub + '</p>' + (cta && _trMayEdit() ? '<button class="trn-btn trn-btn--go" data-trn-act="create" type="button">+ Create your first training session</button>' : '') + '</div>';
 }
 function _trStatusBadge(s) { var m = TR_STATUS[s.status] || ['—', 'muted']; return '<span class="trn-sbadge trn-sbadge--' + m[1] + '">' + m[0] + '</span>'; }
 function _trAttChip(a) { var m = { present: ['Present', 'ok'], late: ['Late', 'late'], excused: ['Excused', 'exc'], absent: ['Absent', 'abs'], injured: ['Injured', 'inj'] }[a]; return m ? '<span class="trn-att-badge trn-att-badge--' + m[1] + '">' + m[0] + '</span>' : ''; }
-function _trFmtDate(d) { try { var dt = new Date(d + 'T00:00:00'); return dt.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d; } }
+function _trFmtDate(d) { try { var dt = new Date(d + 'T00:00:00'); return dt.toLocaleDateString(typeof _mcLocale === 'function' ? _mcLocale() : undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d; } }
 // ── Sessions manager (list + detail) ──
 var TR_TPL_KEY = 'familista.training.templates.v1';
 function _trTplLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var r = window.localStorage.getItem(_trNs(TR_TPL_KEY)); if (r) { var o = JSON.parse(r); if (Array.isArray(o)) return o; } } } catch (e) {} return []; }
@@ -14838,7 +14932,7 @@ function _trnSessionsReal() {
   if (_TRN.open) { var s = _trSession(_TRN.open); if (s) return _trnSessionDetail(s); _TRN.open = null; }
   var sessions = _trSessionsSorted();
   var top = '<div class="trn-sess-top"><div class="trn-sess-topl"><b>Training sessions</b><span>' + sessions.length + ' session' + (sessions.length === 1 ? '' : 's') + ' &middot; ' + _trCompleted().length + ' completed</span></div>'
-    + '<button class="trn-btn trn-btn--primary" data-trn-act="create" type="button">+ Create Session</button></div>';
+    + (_trMayEdit() ? '<button class="trn-btn trn-btn--primary" data-trn-act="create" type="button">+ Create Session</button>' : '') + '</div>';
   if (!sessions.length) return top + _trEmpty('&#128197;', 'No training sessions yet', 'Create your first training session — attendance, ratings and reports will build automatically from real data.', true);
   var cards = sessions.map(function (s) {
     var tm = _trTypeMeta(s.type), p = _trP(s.bestPlayer);
@@ -14854,12 +14948,13 @@ function _trnSessionsReal() {
       + '</button>';
   }).join('');
   var tpls = _trTplLoad();
-  var tplStrip = tpls.length ? _trnPanel('Session templates', tpls.length + ' saved', '<div class="trn-tpls">' + tpls.map(function (t, i) { return '<div class="trn-tpl"><b>' + _sqEsc(t.name || _trTypeMeta(t.type).l) + '</b><span>' + _trTypeMeta(t.type).l + ' &middot; ' + t.duration + '\'</span><div class="trn-tpl-a"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="applytpl" data-trn-i="' + i + '" type="button">Use</button><button class="trn-btn trn-btn--sm" data-trn-act="deltpl" data-trn-i="' + i + '" type="button">Delete</button></div></div>'; }).join('') + '</div>') : '';
+  var tplStrip = tpls.length && _trMayEdit() ? _trnPanel('Session templates', _trRec() ? 'Saved on this device' : tpls.length + ' saved', '<div class="trn-tpls">' + tpls.map(function (t, i) { return '<div class="trn-tpl"><b>' + _sqEsc(t.name || _trTypeMeta(t.type).l) + '</b><span>' + _trTypeMeta(t.type).l + ' &middot; ' + t.duration + '\'</span><div class="trn-tpl-a"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="applytpl" data-trn-i="' + i + '" type="button">Use</button><button class="trn-btn trn-btn--sm" data-trn-act="deltpl" data-trn-i="' + i + '" type="button">Delete</button></div></div>'; }).join('') + '</div>') : '';
   var cmp = (_TRN.cmp || []).filter(function (id) { return !!_trSession(id); });
   var recent = sessions.slice(0, 10);
   var cmpChips = recent.map(function (s2) { var on = cmp.indexOf(s2.id) >= 0; return '<button class="trn-cmpchip' + (on ? ' is-on' : '') + '" data-trn-act="cmptoggle" data-trn-id="' + s2.id + '" type="button">' + _trFmtDate(s2.date) + '</button>'; }).join('');
   var cmpResult = cmp.length === 2 ? _trnCompare(_trSession(cmp[0]), _trSession(cmp[1])) : '<p class="trn-note">Select two sessions above to compare them side by side.</p>';
   var cmpSection = _trnPanel('Session comparison', 'Pick two sessions', '<div class="trn-cmpchips">' + cmpChips + '</div>' + cmpResult);
+  if (_trRec() && sessions.length < 2) cmpSection = '';
   return top + tplStrip + cmpSection + '<div class="trn-scards">' + cards + '</div>';
 }
 // Session timeline (duration breakdown) — phase minutes derived from the real total duration.
@@ -14883,11 +14978,13 @@ function _trnSessionDetail(s) {
   var head = '<div class="trn-det-head"><button class="trn-btn trn-btn--ghost" data-trn-act="back" type="button">&#8249; All sessions</button>'
     + '<div class="trn-det-title"><span class="trn-badge" style="--c:' + tm.c + '">' + tm.l + '</span>' + _trStatusBadge(s) + '<b>' + (_sqEsc(s.objective) || tm.l + ' session') + '</b></div>'
     + '<div class="trn-det-meta"><span>&#128197; ' + _trFmtDate(s.date) + '</span><span>&#9201; ' + s.startTime + ' · ' + s.duration + '\'</span><span>&#128205; ' + _sqEsc(s.location) + '</span><span>&#9917; ' + s.formation + ' · ' + _sqEsc(s.tacticalFocus) + '</span></div>'
-    + (s.status !== 'completed' ? '<button class="trn-btn trn-btn--danger-ghost" data-trn-act="delsession" data-trn-id="' + s.id + '" type="button">Delete</button>' : '') + '</div>';
+    + (s.status !== 'completed' && _trCtx().canDelete !== false ? '<button class="trn-btn trn-btn--danger-ghost" data-trn-act="delsession" data-trn-id="' + s.id + '" type="button">Delete</button>' : '') + '</div>';
   var tools = '<div class="trn-stools"><button class="trn-btn trn-btn--sm" data-trn-act="dupsession" data-trn-id="' + s.id + '" type="button">&#128203; Duplicate</button><button class="trn-btn trn-btn--sm" data-trn-act="savetemplate" data-trn-id="' + s.id + '" type="button">&#11088; Save as template</button></div>';
-  var extras = tools
+  if (!_trMayEdit()) tools = '';
+  // The phases of a session are not recorded, so a team that shows only records has no timeline.
+  var extras = _trRec() ? tools + _trnPanel('Session context', '', _trnSessionContext(s)) : tools
     + '<div class="trn-grid2">' + _trnPanel('Session context', 'Real coach-entered data', _trnSessionContext(s)) + _trnPanel('Session timeline', 'Duration breakdown', _trnTimeline(s)) + '</div>';
-  if (s.status === 'completed') return head + extras + _trnCompletedView(s);
+  if (s.status === 'completed' || !_trMayEdit()) return head + extras + _trnCompletedView(s);
   // attendance center
   var attStates = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused'], ['injured', 'Injured']];
   var attRows = players.map(function (p) {
@@ -14897,10 +14994,10 @@ function _trnSessionDetail(s) {
   }).join('');
   var attPanel = _trnPanel('Attendance', players.length + ' players', '<div class="trn-atools"><button class="trn-btn trn-btn--sm" data-trn-act="markall" type="button">Mark all present</button><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="saveatt" type="button">Save attendance</button></div>'
     + '<div class="trn-arows">' + attRows + '</div>'
-    + '<div class="trn-afield"><label>Attendance notes (optional)</label><input id="trn-attnote" class="trn-input" type="text" value="' + _sqEsc(s.attendanceNotes || '') + '" placeholder="e.g. bus arrived late from school"></div>');
+    + (_trRec() ? '' : '<div class="trn-afield"><label>Attendance notes (optional)</label><input id="trn-attnote" class="trn-input" type="text" value="' + _sqEsc(s.attendanceNotes || '') + '" placeholder="e.g. bus arrived late from school"></div>'));
   // performance
   var perfRows = players.map(function (p) {
-    var pf = perf[p.id] || {}, part = pf.participation || 'full', rating = pf.rating || 0;
+    var pf = perf[p.id] || {}, part = pf.participation || (_trRec() ? '' : 'full'), rating = pf.rating || 0;
     var rbtns = ''; for (var r = 1; r <= 10; r++) rbtns += '<button class="trn-rbtn' + (rating === r ? ' is-on' : '') + '" data-trn-act="rate" data-trn-id="' + p.id + '" data-trn-v="' + r + '" type="button">' + r + '</button>';
     return '<div class="trn-prow"><span class="trn-prow-p">' + _trnAvatar(p) + '<b>' + _sqEsc(_trnLast(p.name)) + '</b></span>'
       + '<span class="trn-part"><button class="trn-partb' + (part === 'full' ? ' is-on' : '') + '" data-trn-act="part" data-trn-id="' + p.id + '" data-trn-v="full" type="button">Full</button><button class="trn-partb' + (part === 'partial' ? ' is-on' : '') + '" data-trn-act="part" data-trn-id="' + p.id + '" data-trn-v="partial" type="button">Partial</button></span>'
@@ -14915,7 +15012,7 @@ function _trnSessionDetail(s) {
     var c = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }; (s.players || []).forEach(function (id) { var a = att2[id]; if (a && c[a] != null) c[a]++; });
     var rs = []; (s.players || []).forEach(function (id) { var pf = perf2[id]; if (pf && pf.rating) rs.push(pf.rating); });
     var avg = rs.length ? (rs.reduce(function (x, y) { return x + y; }, 0) / rs.length).toFixed(2) : '—';
-    var sum = '<div class="trn-csum">' + _trnStat('Present', c.present, '', 'green') + _trnStat('Late', c.late, '', 'amber') + _trnStat('Absent', c.absent, '', c.absent ? 'red' : 'muted') + _trnStat('Injured', c.injured, '', c.injured ? 'red' : 'muted') + _trnStat('Avg rating', avg, '<i>/10</i>', 'blue') + _trnStat('Duration', s.duration, '<i>min</i>', 'violet') + _trnStat('Drills', (s.drills || []).length, '', 'teal') + '</div>';
+    var sum = '<div class="trn-csum">' + _trnStat('Present', c.present, '', 'green') + _trnStat('Late', c.late, '', 'amber') + _trnStat('Absent', c.absent, '', c.absent ? 'red' : 'muted') + _trnStat('Injured', c.injured, '', c.injured ? 'red' : 'muted') + _trnStat('Avg rating', avg, '<i>/10</i>', 'blue') + _trnStat('Duration', s.duration, '<i>min</i>', 'violet') + (_trRec() ? '' : _trnStat('Drills', (s.drills || []).length, '', 'teal')) + '</div>';
     var bestOpts = '<option value="">— none —</option>' + (s.players || []).map(_trP).filter(Boolean).map(function (p) { return '<option value="' + p.id + '">' + _sqEsc(_trnLast(p.name)) + '</option>'; }).join('');
     var srb = ''; for (var r2 = 1; r2 <= 10; r2++) srb += '<button class="trn-rbtn' + ((_TRN.sr || 0) === r2 ? ' is-on' : '') + '" data-trn-act="srate" data-trn-v="' + r2 + '" type="button">' + r2 + '</button>';
     completeBar = _trnPanel('Complete session', 'Confirm summary', sum
@@ -14940,7 +15037,8 @@ function _trnCompletedView(s) {
     return '<tr class="trn-att-row"><td class="trn-att-p">' + _trnAvatar(p) + '<span><b>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + p.pos + '</i></span></td><td>' + (_trAttChip(a) || '<span class="trn-att-note">—</span>') + '</td><td class="trn-att-pct">' + (pf.participation ? (pf.participation === 'full' ? 'Full' : 'Partial') : '—') + '</td><td class="trn-att-pct"><b>' + (pf.rating ? pf.rating + '/10' : '—') + '</b></td></tr>';
   }).join('');
   var mvp = bp ? '<div class="trn-mvpbox">&#11088; <b>Best player:</b> ' + _sqEsc(bp.name) + (s.sessionRating ? ' &middot; session rated ' + s.sessionRating + '/10' : '') + (s.coachNote ? '<span class="trn-mvp-note">“' + _sqEsc(s.coachNote) + '”</span>' : '') + '</div>' : (s.coachNote ? '<div class="trn-mvpbox"><span class="trn-mvp-note">“' + _sqEsc(s.coachNote) + '”</span></div>' : '');
-  return _trnPanel('Completed session summary', _trFmtDate(s.date), sum + mvp + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Attendance</th><th>Participation</th><th>Rating</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
+  if (_trRec() && s._attUnread) sum = '<p class="trn-note">Something went wrong. Please retry.</p>';
+  return _trnPanel(s.status === 'completed' ? 'Completed session summary' : 'Attendance', _trFmtDate(s.date), sum + mvp + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Attendance</th><th>Participation</th><th>Rating</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
 }
 // ── create-session modal + best-player explanation modal ──
 function _trnNotifHtml() {
@@ -14961,7 +15059,9 @@ function _trnSearch(q) {
   var sessions = _trSessionsSorted().filter(function (s) {
     return String(s.objective || '').toLowerCase().indexOf(q) >= 0 || _trTypeMeta(s.type).l.toLowerCase().indexOf(q) >= 0 || String(s.date || '').indexOf(q) >= 0 || String(s.coach || '').toLowerCase().indexOf(q) >= 0 || String(s.location || '').toLowerCase().indexOf(q) >= 0;
   }).slice(0, 8);
+  var allowed = _trCtx().sections;
   var sections = [['reports', 'Reports'], ['attendance', 'Attendance'], ['load', 'Load & Fitness'], ['ai', 'AI Coach'], ['individual', 'Player analytics'], ['calendar', 'Calendar'], ['sessions', 'Sessions'], ['drills', 'Drills']];
+  if (allowed) sections = sections.filter(function (s) { return allowed.indexOf(s[0]) >= 0; });
   var hints = sections.filter(function (s) { return s[1].toLowerCase().indexOf(q) >= 0 || (q === 'medical' && s[0] === 'load') || (q === 'ai notes' && s[0] === 'ai') || (q === 'training' && s[0] === 'sessions'); }).slice(0, 5);
   return { players: players, sessions: sessions, hints: hints };
 }
@@ -15013,7 +15113,7 @@ function _trnModalHtml() {
     var drills = (typeof DE_DRILLS !== 'undefined' ? DE_DRILLS : []).map(function (dr) { var on = d.drills.indexOf(dr.id) >= 0, ac = (typeof DE_CATS !== 'undefined' && DE_CATS[dr.cat]) ? DE_CATS[dr.cat] : '148,163,184'; return '<button class="trn-dsel' + (on ? ' is-on' : '') + '" style="--c:' + ac + '" data-trn-act="toggled" data-trn-id="' + dr.id + '" type="button"><b>' + _sqEsc(dr.name) + '</b><span>' + dr.cat + '</span></button>'; }).join('');
     body = '<div class="trn-frow"><div class="trn-afield"><label>Formation (session override)</label><select id="trn-f-form" class="trn-input">' + (_trFormNames().length ? _trFormNames() : ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2']).map(function (f) { return '<option' + (d.formation === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div>'
       + '<div class="trn-afield"><label>Tactical focus</label><select id="trn-f-foc" class="trn-input">' + TR_FOCI.map(function (f) { return '<option' + (d.tacticalFocus === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div></div>'
-      + '<div class="trn-afield"><label>Drills from the Encyclopedia (optional · ' + d.drills.length + ' selected)</label><div class="trn-dgrid">' + drills + '</div></div>'
+      + (_trRec() ? '' : '<div class="trn-afield"><label>Drills from the Encyclopedia (optional · ' + d.drills.length + ' selected)</label><div class="trn-dgrid">' + drills + '</div></div>')
       + '<p class="trn-note">Formation &amp; tactical focus default to the club setup and only apply to this session — they don\'t change your saved Formation / Tactics.</p>';
   }
   var foot = '<div class="trn-modal-foot">'
@@ -15969,6 +16069,7 @@ function _trnAttStreaks(pid, recorded) {
 }
 function _trnAttendance() {
   var recorded = _trRecorded();
+  if (_trRec()) recorded = _trAllSessions().filter(function (s) { return Object.keys(s.attendance || {}).length; });   // only sessions somebody marked
   if (!recorded.length) return _trnPanel('Attendance analytics', 'No data yet', _trEmpty('&#9989;', 'No attendance recorded yet', 'Record attendance on a session and the register, history chart, calendar, ranking and streaks build here automatically.', true));
   var rows = [], tot = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }, sessions = recorded.length;
   _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recorded); if (a.required < 1) return;['present', 'late', 'absent', 'excused', 'injured'].forEach(function (k) { tot[k] += a[k]; }); var st = _trnAttStreaks(p.id, recorded); rows.push({ p: p, a: a, st: st }); });
@@ -16319,7 +16420,7 @@ function _trnRepData(range) {
     if (r.a.avgRating != null && (!topRat || r.a.avgRating > topRat.a.avgRating)) topRat = r;
     if (!worstDisc || r._dem > worstDisc._dem) worstDisc = r;
   });
-  var t = _trnTeam();
+  var t = _trRec() ? {} : _trnTeam();
   return {
     range: range, sessions: sessions, recSessions: recSessions, sessionCount: sessions.length,
     attPct: den ? Math.round(att / den * 100) : null,
@@ -16346,7 +16447,7 @@ function _trnPrintReport() {
   var range = _TRN.repRange || 'weekly', d = _trnRepData(range), nm = function (r) { return r ? _trnLast(r.p.name) : '—'; };
   var h = '<html><head><title>Training Report</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:26px;color:#111}h1{font-size:20px;margin:0 0 4px}p.sub{color:#666;margin:0 0 16px}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border:1px solid #d1d5db;padding:6px 9px;font-size:12px;text-align:left}th{background:#f3f4f6}.m{display:inline-block;margin:4px 20px 8px 0;font-size:13px}.m span{color:#666;font-size:11px;display:block}.m b{font-size:17px}</style></head><body>';
   h += '<h1>Training Report</h1><p class="sub">' + _trnRepLabel(range) + ' · generated ' + new Date().toLocaleString() + '</p>';
-  var M = [['Sessions', d.sessionCount], ['Attendance', d.attPct == null ? '—' : d.attPct + '%'], ['Avg rating', d.avgRating == null ? '—' : d.avgRating.toFixed(2)], ['Training minutes', d.minutes], ['Fitness', d.fitness + '%'], ['Recovery', d.recovery + '%'], ['Readiness', d.readiness + '%'], ['Injury risk', d.injuryRisk], ['Best player', nm(d.bestPlayer)], ['Most improved', d.mostImproved ? _trnLast(d.mostImproved.p.name) : '—'], ['Top attendance', nm(d.topAttendance)], ['Top rating', nm(d.topRating)]];
+  var M = [['Sessions', d.sessionCount], ['Attendance', d.attPct == null ? '—' : d.attPct + '%'], ['Avg rating', d.avgRating == null ? '—' : d.avgRating.toFixed(2)], ['Training minutes', d.minutes], ].concat(_trRec() ? [] : [['Fitness', d.fitness + '%'], ['Recovery', d.recovery + '%'], ['Readiness', d.readiness + '%'], ['Injury risk', d.injuryRisk]], [['Best player', nm(d.bestPlayer)], ['Most improved', d.mostImproved ? _trnLast(d.mostImproved.p.name) : '—'], ['Top attendance', nm(d.topAttendance)], ['Top rating', nm(d.topRating)]]);
   h += '<div>' + M.map(function (m) { return '<span class="m"><span>' + m[0] + '</span><b>' + m[1] + '</b></span>'; }).join('') + '</div>';
   h += '<table><thead><tr><th>Player</th><th>Pos</th><th>Sessions</th><th>Present</th><th>Late</th><th>Absent</th><th>Attendance %</th><th>Avg rating</th></tr></thead><tbody>';
   d.per.forEach(function (r) { var a = r.a; h += '<tr><td>' + _sqEsc(_trnLast(r.p.name)) + '</td><td>' + r.p.pos + '</td><td>' + a.required + '</td><td>' + a.present + '</td><td>' + a.late + '</td><td>' + a.absent + '</td><td>' + (a.attendancePct == null ? '—' : a.attendancePct + '%') + '</td><td>' + (a.avgRating == null ? '—' : a.avgRating.toFixed(2)) + '</td></tr>'; });
@@ -16368,10 +16469,10 @@ function _trnReports() {
     + _trnStat('Avg rating', d.avgRating == null ? '—' : d.avgRating.toFixed(2), '', 'blue')
     + _trnStat('Training minutes', d.minutes, '', 'teal')
     + _trnStat('Load', d.minutes, '<i>AU</i>', 'blue')
-    + _trnStat('Fitness', d.fitness, '<i>%</i>', 'green')
+    + (_trRec() ? '' : _trnStat('Fitness', d.fitness, '<i>%</i>', 'green')
     + _trnStat('Recovery', d.recovery, '<i>%</i>', 'teal')
     + _trnStat('Readiness', d.readiness, '<i>%</i>', 'green')
-    + _trnStat('Injury risk', d.injuryRisk, '', d.injuryRisk === 'High' ? 'red' : d.injuryRisk === 'Moderate' ? 'amber' : 'green')
+    + _trnStat('Injury risk', d.injuryRisk, '', d.injuryRisk === 'High' ? 'red' : d.injuryRisk === 'Moderate' ? 'amber' : 'green'))
     + _trnStat('Late', d.latePct == null ? '—' : d.latePct, d.latePct == null ? '' : '<i>%</i>', 'amber')
     + _trnStat('Absent', d.absentPct == null ? '—' : d.absentPct, d.absentPct == null ? '' : '<i>%</i>', d.absentPct ? 'red' : 'muted')
     + _trnStat('Excused', d.excusedPct == null ? '—' : d.excusedPct, d.excusedPct == null ? '' : '<i>%</i>', 'violet')
@@ -16389,7 +16490,9 @@ function _trnReports() {
   var ratS = ser(function (s) { var rs = []; (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); return rs.length ? Math.round(rs.reduce(function (x, y) { return x + y; }, 0) / rs.length * 10) / 10 : 0; });
   var loadS = ser(function (s) { return (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0); });
   var lv = function (a) { return a.length ? a[a.length - 1].v : 0; };
-  var charts = '<div class="trn-chtgrid">'
+  // A session without marks or ratings has no point on the line, rather than a zero.
+  if (_trRec()) { attS = attS.filter(function (x) { return x.v; }); ratS = ratS.filter(function (x) { return x.v; }); }
+  var charts = _trRec() && (!attS.length || !ratS.length) ? '' : '<div class="trn-chtgrid">'
     + _trnChtCard('Attendance', 'Per session', lv(attS) + '%', _trnChtLine(attS, '52,211,153', '%'))
     + _trnChtCard('Average rating', 'Per session', (lv(ratS)).toFixed(1), _trnChtLine(ratS, '244,183,64'))
     + _trnChtCard('Training load', 'Minutes / session', lv(loadS) + ' min', _trnChtLine(loadS, '96,165,250', ' min'))
@@ -16412,12 +16515,13 @@ function _trnReports() {
 }
 // Professional notifications derived from real records + real team state.
 function _trnNotifications() {
-  var out = [], comp = _trCompleted(), recorded = _trRecorded(), t = _trnTeam();
+  var out = [], comp = _trCompleted(), recorded = _trRecorded(), t = _trRec() ? null : _trnTeam();
   var latest = comp.slice().sort(function (a, b) { return (b.completedAt || 0) - (a.completedAt || 0); })[0];
   // Each notification carries a real route: {act, id?/v?} → clicking opens the relevant page/record.
   if (latest) out.push({ ic: '&#9989;', type: 'Training completed', text: (_sqEsc(latest.objective) || _trTypeMeta(latest.type).l) + ' · ' + _trFmtDate(latest.date), tone: 'adv', act: 'gotosession', id: latest.id });
   if (latest && latest.bestPlayer) { var bp = _trP(latest.bestPlayer); if (bp) out.push({ ic: '&#11088;', type: 'Best player updated', text: _sqEsc(_trnLast(bp.name)) + (latest.sessionRating ? ' · ' + latest.sessionRating + '/10' : ''), tone: 'slt', act: 'gotoplayer', id: latest.bestPlayer }); }
   _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recorded); if (a.required >= 3 && a.attendancePct != null && a.attendancePct < 70) out.push({ ic: '&#9888;&#65039;', type: 'Attendance alert', text: _sqEsc(_trnLast(p.name)) + ' attendance ' + a.attendancePct + '%', tone: 'risk', act: 'gototab', v: 'attendance' }); });
+  if (!t) { _trRoster().forEach(function (p) { if (_trAvail(p) === 'injured') out.push({ ic: '&#127973;', type: 'Injury alert', text: _sqEsc(_trnLast(p.name)) + ' flagged injured', tone: 'risk', act: 'gotoplayer', id: p.id }); }); return out; }
   t.ps.forEach(function (x) { if (x.avail === 'injured') out.push({ ic: '&#127973;', type: 'Injury alert', text: _sqEsc(_trnLast(x.p.name)) + ' flagged injured', tone: 'risk', act: 'gotoplayer', id: x.p.id }); });
   t.ps.filter(function (x) { return x.fitness < 65; }).slice(0, 3).forEach(function (x) { out.push({ ic: '&#128201;', type: 'Low fitness warning', text: _sqEsc(_trnLast(x.p.name)) + ' fitness ' + x.fitness + '%', tone: 'slt', act: 'gotoplayer', id: x.p.id }); });
   t.ps.filter(function (x) { return x.readiness < 50; }).slice(0, 3).forEach(function (x) { out.push({ ic: '&#128308;', type: 'Readiness warning', text: _sqEsc(_trnLast(x.p.name)) + ' readiness ' + x.readiness + '%', tone: 'slt', act: 'gototab', v: 'load' }); });
@@ -16426,10 +16530,16 @@ function _trnNotifications() {
   return out;
 }
 function _trnHead() {
-  var t = _trnTeam(), notes = _trnNotifications(), nn = notes.length;
+  var t = _trRec() ? null : _trnTeam(), notes = _trnNotifications(), nn = notes.length;
   var search = '<button class="trn-bell trn-search-btn" data-trn-act="search" type="button" aria-label="Search">&#128269;</button>';
   // its name is the word and the count a reader sees ("Notifications 3"), not a label that leaves the count out
   var bell = search + '<button class="trn-bell" data-trn-act="notif" type="button"><span class="fam-sr-only">Notifications</span><span aria-hidden="true">&#128276;</span>' + (nn ? '<span class="trn-bell-badge">' + (nn > 9 ? '9+' : nn) + '</span>' : '') + '</button>';
+  if (!t) {
+    var chip = function (l, v, own) { return '<span class="trn-hchip"><i>' + l + '</i><b' + (own ? ' data-user-content' : '') + '>' + v + '</b></span>'; }, ready = _TR_PULLED;
+    return '<div class="trn-head"><div class="trn-head-id"><span class="trn-head-ic">' + TRN_TABS_ICON + '</span><div><h2>Training Centre</h2></div></div>'
+      + '<div class="trn-head-chips">' + chip('Team', _sqEsc(_trCtx().label), true) + chip('Players', _trRoster().length) + chip('Injured', _trRec() && _trRoster().some(function (p) { return p.availability == null; }) ? '—' : _trRoster().filter(function (p) { return _trAvail(p) === 'injured'; }).length)
+      + chip('Sessions', ready ? _trAllSessions().length : '—') + bell + '</div></div>';
+  }
   return '<div class="trn-head"><div class="trn-head-id"><span class="trn-head-ic">' + TRN_TABS_ICON + '</span><div><h1>Training Centre</h1><p>AI training management · synced with Lineup, Formation &amp; Tactics</p></div></div>'
     + '<div class="trn-head-chips">'
     // Team chip only where the team asks for one, so a team that is the default
@@ -16541,10 +16651,16 @@ var TRN_GROUPS = [
   { k: 'analytics', label: 'Analytics', subs: [['analytics', 'Analytics'], ['exec', 'Executive']] },
   { k: 'reports', label: 'Reports', subs: [['reports', 'Reports']] }
 ];
-function _trnGroup(key) { for (var i = 0; i < TRN_GROUPS.length; i++) if (TRN_GROUPS[i].k === key) return TRN_GROUPS[i]; return null; }
+// The groups this team has: all of them, or those holding a section it names (a group left with one is called by it).
+function _trnGroups() {
+  var only = _trCtx().sections; if (!only) return TRN_GROUPS;
+  return TRN_GROUPS.map(function (g) { var subs = g.subs.filter(function (x) { return only.indexOf(x[0]) >= 0; }); return { k: g.k, label: subs.length === 1 ? subs[0][1] : g.label, subs: subs }; }).filter(function (g) { return g.subs.length; });
+}
+function _trnGroup(key) { var G = _trnGroups(); for (var i = 0; i < G.length; i++) if (G[i].k === key) return G[i]; return null; }
 // Which top-level group + sub a raw section belongs to (so click-throughs still work).
 function _trnGroupFor(section) {
-  for (var i = 0; i < TRN_GROUPS.length; i++) { var g = TRN_GROUPS[i]; for (var j = 0; j < g.subs.length; j++) if (g.subs[j][0] === section) return { group: g.k, sub: section }; }
+  var G = _trnGroups();
+  for (var i = 0; i < G.length; i++) { var g = G[i]; for (var j = 0; j < g.subs.length; j++) if (g.subs[j][0] === section) return { group: g.k, sub: section }; }
   return { group: section, sub: section };
 }
 function _trnSubNav(key, g) {
@@ -16555,6 +16671,9 @@ function _trnSubNav(key, g) {
 // Window body content for a top-level group: sub-nav (if grouped) + the active sub's real section.
 function _trnWinContent(key) {
   var g = _trnGroup(key);
+  if (_trCtx().serverTeamId && !_TR_PULLED && key !== 'training') return _TRN.unread
+    ? _trEmpty('&#9888;&#65039;', 'Something went wrong. Please retry.', '', false).replace('<p></p>', '<button class="trn-btn trn-btn--go" data-trn-act="retry" type="button">Try again</button>')
+    : _trnSkeleton();
   if (!g) return _trnSectionHtml(key);
   if (g.subs.length < 2) return _trnSectionHtml(g.subs[0][0]);
   var active = (_TRN.sub && _TRN.sub[key]) || g.subs[0][0];
@@ -16616,7 +16735,7 @@ function _trnDeskInner() {
   var keys = []; for (var k in (_TRN.win || {})) if (_TRN.win[k].open && !_TRN.win[k].min) keys.push(k);
   keys.sort(function (a, b) { return _TRN.win[a].z - _TRN.win[b].z; });
   var wins = keys.map(function (key) { return _trnWinHtml(key); }).join('');
-  var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
+  var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', _trRec() ? '' : 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
 function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (!d) return; d.innerHTML = _famInlineToData(_trnDeskInner());
@@ -16625,7 +16744,7 @@ function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWin
     if (st.open && !st.max && d.clientWidth >= 900 && d.clientHeight >= 420) { st.x = 0; st.y = 0; st.w = d.clientWidth; st.h = d.clientHeight; docked = true; } }
   if (docked) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
 function _trnToolbar() {
-  var btns = TRN_GROUPS.map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
+  var btns = _trnGroups().map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
   return '<div class="trn-toolbar"><div class="trn-qawrap">' + btns + extra + '</div></div>';
 }
@@ -16651,9 +16770,10 @@ function _trnWinBind() {
   document.addEventListener('dblclick', function (e) { var bar = e.target.closest && e.target.closest('[data-trnw-drag]'); if (!bar) return; var win = e.target.closest('.trnw'); if (win) _trnWinMax(win.getAttribute('data-trnw')); });
 }
 function _trnInner() {
-  if (!_TRN.win) { _TRN.win = {}; _TRN.winZ = 10; _trnWinOpen('dashboard', true); }
-  if (_TRN.win.dashboard && _TRN.win.dashboard.fit && typeof requestAnimationFrame === 'function') requestAnimationFrame(_trnDeskRender);   // dock before the first paint
-  return _trnHead() + _trnToolbar() + '<div class="trn-desk" id="trn-desk">' + _trnDeskInner() + '</div>' + '<div id="trn-modal" class="trn-modal"' + (_TRN.modal ? '' : ' hidden') + '>' + _trnModalHtml() + '</div>' + _trnChatPanelHtml();
+  if (!_TRN.win) { _TRN.win = {}; _TRN.winZ = 10; _trnWinOpen(_trCtx().sections ? 'sessions' : 'dashboard', true); }
+  var first = _TRN.win.dashboard || _TRN.win.sessions;
+  if (first && first.fit && typeof requestAnimationFrame === 'function') requestAnimationFrame(_trnDeskRender);   // dock before the first paint
+  return _trnHead() + _trnToolbar() + '<div class="trn-desk" id="trn-desk">' + _trnDeskInner() + '</div>' + '<div id="trn-modal" class="trn-modal"' + (_TRN.modal ? '' : ' hidden') + '>' + _trnModalHtml() + '</div>' + (_trRec() ? '' : _trnChatPanelHtml());
 }
 // Re-render only the OPEN window bodies (light path for in-window actions/filters).
 function _trnRenderBody() {
@@ -16678,9 +16798,10 @@ function _trnOpenSession(id) {
   var s = _trSession(id); if (!s) return;
   _TRN.tab = 'sessions'; _TRN.open = id; _TRN.completing = false; _TRN.sr = 0; _TRN.att = {}; _TRN.perf = {};
   (s.players || []).forEach(function (pid) {
-    _TRN.att[pid] = (s.attendance && s.attendance[pid]) ? s.attendance[pid] : 'present';
+    _TRN.att[pid] = (s.attendance && s.attendance[pid]) ? s.attendance[pid] : _trRec() ? '' : 'present';   // never a mark nobody took
     var pf = s.performance && s.performance[pid];
-    _TRN.perf[pid] = pf ? { participation: pf.participation || 'full', rating: pf.rating || 0, note: pf.note || '' } : { participation: 'full', rating: 0, note: '' };
+    _TRN.perf[pid] = pf ? { participation: pf.participation || 'full', rating: pf.rating || 0, note: pf.note || '' } : { participation: _trRec() ? null : 'full', rating: 0, note: '' };
+    if (_trRec() && pf) _TRN.perf[pid].participation = pf.participation || null;
   });
   _trnWinOpen('sessions'); _trnRenderModal();
 }
@@ -16696,16 +16817,16 @@ function _trnAction(act, el) {
     case 'selall': _TRN.draft.players = _trRoster().map(function (p) { return p.id; }); _trnRenderModal(); break;
     case 'clrall': _TRN.draft.players = []; _trnRenderModal(); break;
     case 'toggled': { var dd = _TRN.draft.drills, j = dd.indexOf(id); if (j >= 0) dd.splice(j, 1); else dd.push(id); _trnRenderModal(); break; }
-    case 'createsession': { _trnReadStep(3); var d = _TRN.draft; if (!d.date) d.date = new Date().toISOString().slice(0, 10); trCreateSession(d); _TRN.modal = null; _TRN.tab = 'sessions'; _TRN.open = null; _trnWinOpen('sessions', true); _trnToast('Session created'); _trnRender(); break; }
+    case 'createsession': { _trnReadStep(3); var d = _TRN.draft; if (!d.date) d.date = new Date().toISOString().slice(0, 10); trCreateSession(d); _TRN.modal = null; _TRN.tab = 'sessions'; _TRN.open = null; _trnWinOpen('sessions', true); _trnSaved('Session created'); _trnRender(); break; }
     case 'open': case 'opensession': _trnOpenSession(id); break;
     case 'back': _TRN.open = null; _TRN.completing = false; _trnRender(); break;
     case 'att': if (_TRN.att) _TRN.att[id] = v; _trnRenderBody(); break;
     case 'markall': { var sm = _trSession(_TRN.open); if (sm) (sm.players || []).forEach(function (pid) { _TRN.att[pid] = 'present'; }); _trnRenderBody(); break; }
-    case 'saveatt': { var en = _trnEl('trn-attnote'); trSaveAttendance(_TRN.open, _TRN.att, en ? en.value : ''); _trnToast('Attendance saved'); _trnRender(); break; }
+    case 'saveatt': { var en = _trnEl('trn-attnote'); trSaveAttendance(_TRN.open, _TRN.att, en ? en.value : ''); _trnSaved('Attendance saved'); _trnRender(); break; }
     case 'rate': _TRN.perf[id] = _TRN.perf[id] || { participation: 'full', rating: 0 }; _TRN.perf[id].rating = parseInt(v, 10) || 0; _trnRenderBody(); break;
     case 'part': _TRN.perf[id] = _TRN.perf[id] || { participation: 'full', rating: 0 }; _TRN.perf[id].participation = v; _trnRenderBody(); break;
     case 'rateall': { var sr = _trSession(_TRN.open); if (sr) (sr.players || []).forEach(function (pid) { _TRN.perf[pid] = _TRN.perf[pid] || { participation: 'full', rating: 0 }; _TRN.perf[pid].rating = parseInt(v, 10) || 0; }); _trnRenderBody(); break; }
-    case 'saveperf': trSavePerformance(_TRN.open, _TRN.perf); _trnToast('Ratings saved'); _trnRender(); break;
+    case 'saveperf': trSavePerformance(_TRN.open, _TRN.perf); _trnSaved('Ratings saved'); _trnRender(); break;
     case 'complete': _TRN.completing = true; _TRN.sr = 0; _trnRenderBody(); break;
     case 'srate': _TRN.sr = parseInt(v, 10) || 0; _trnRenderBody(); break;
     case 'cancelcomplete': _TRN.completing = false; _trnRenderBody(); break;
@@ -16714,9 +16835,9 @@ function _trnAction(act, el) {
       trSavePerformance(_TRN.open, _TRN.perf);
       var bpEl = _trnEl('trn-bestp'), cnEl = _trnEl('trn-cnote');
       trCompleteSession(_TRN.open, { sessionRating: _TRN.sr || null, bestPlayer: bpEl ? bpEl.value : '', coachNote: cnEl ? cnEl.value : '' });
-      _TRN.completing = false; _trnToast('Session completed'); _trnRender(); break;
+      _TRN.completing = false; _trnSaved('Session completed'); _trnRender(); break;
     }
-    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; _trnRender(); } }); break;
+    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; if (_trCtx().serverTeamId) _trnSaved(t('common.saved')); _trnRender(); } }); break;
     case 'explainp': { var b1 = _trnBestPlayers(), it = b1.podium[parseInt(el.getAttribute('data-trn-i'), 10)]; if (it) { var ag = it.agg; _TRN.explain = { pid: it.p.id, label: 'Best training player', text: 'Average coach rating ' + it.rating.toFixed(2) + (ag.attendancePct == null ? '' : ', ' + ag.attendancePct + '% attendance') + ', across ' + ag.completed + ' completed session' + (ag.completed === 1 ? '' : 's') + '.' }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
     case 'explaina': { var b2 = _trnBestPlayers(), aw = b2.awards[parseInt(el.getAttribute('data-trn-i'), 10)]; if (aw) { _TRN.explain = { pid: aw.p.id, label: aw.label, text: aw.text }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
     case 'chattoggle': _TRN.chatOpen = !_TRN.chatOpen; _TRN.chat = _TRN.chat || []; _trnRenderChat(); break;
@@ -16724,7 +16845,9 @@ function _trnAction(act, el) {
     case 'chatsend': { var ci = _trnEl('trn-chat-in'); _trnChatAsk(ci ? ci.value : ''); break; }
     case 'notif': _TRN.modal = 'notif'; _trnRenderModal(); break;
     case 'search': _TRN.modal = 'search'; _trnRenderModal(); setTimeout(function () { try { var si = _trnEl('trn-search'); if (si) si.focus(); } catch (e) {} }, 30); break;
-    case 'gotoplayer': _TRN.modal = null; _TRN.player = id; _trnOpenSection('individual'); _trnRenderModal(); break;
+    case 'retry': _TRN.unread = false; _trnRender(); _trPullBackend(_trnRender); break;
+    case 'gotoplayer': if (typeof _trCtx().openPlayer === 'function') { _TRN.modal = null; _trnRenderModal(); _trCtx().openPlayer(id); break; }
+      _TRN.modal = null; _TRN.player = id; _trnOpenSection('individual'); _trnRenderModal(); break;
     case 'gotosession': _TRN.modal = null; _trnOpenSession(id); break;
     case 'gototab': _TRN.modal = null; _trnOpenSection(v); _trnRenderModal(); break;
     case 'subnav': { var parts = (v || '').split(':'); if (parts.length === 2) { _TRN.sub = _TRN.sub || {}; _TRN.sub[parts[0]] = parts[1]; var bd = _trnEl('trnw-body-' + parts[0]); if (bd) bd.innerHTML = _trnWinContent(parts[0]); } break; }
@@ -17100,25 +17223,19 @@ function _dashFirstCtx() {
 }
 
 // ── Academy context — same engine, an age group's widgets ─────────────────
+var AT_STAFF_ROLES = { HEAD_COACH: 'Head coach', ASSISTANT_COACH: 'Assistant coach', GOALKEEPING_COACH: 'Goalkeeping coach', GOALKEEPER_COACH: 'Goalkeeping coach', FITNESS_COACH: 'Fitness coach',
+  ANALYST: 'Analyst', SCOUT: 'Scout', MEDICAL_STAFF: 'Medical staff', PHYSIO: 'Medical staff', ACADEMY_COACH: 'Academy coach' };
 function _dashAcademyCtx(id) {
-  var c = _atCtx(id), st = c.stage, pl = _acInStage(id), team = _atTeam(id);
-  var pro = _atShowProKpis(id);
-  var avgAtt = pl.length ? Math.round(pl.reduce(function (a, p) { return a + (p.attendance || 0); }, 0) / pl.length) : 0;
-  var tiles = pro
-    ? [['👥', pl.length, t('academy.players').toUpperCase(), 'in this age group', ''],
-       ['⭐', _acStageAvg(id) || '—', t('academy.avgOverall').toUpperCase(), 'stage average', 'gold'],
-       ['📋', avgAtt + '%', t('academy.attendance').toUpperCase(), 'sessions attended', ''],
-       ['⚡', team.training.sessions.length, t('academy.sessions').toUpperCase(), 'on the plan', ''],
-       ['🎓', st.coachN, t('academy.coaches').toUpperCase(), 'assigned to the group', '']]
-    : [['👥', pl.length, t('academy.players').toUpperCase(), 'in this age group', ''],
-       ['🎓', st.coachN, t('academy.coaches').toUpperCase(), 'assigned to the group', ''],
-       ['⚡', team.training.sessions.length, t('academy.sessions').toUpperCase(), 'on the plan', ''],
-       ['🙂', 'High', t('academy.enjoyment').toUpperCase(), 'how the group is doing', ''],
-       ['🎯', 'Fun & skills', t('academy.focus').toUpperCase(), 'what this stage works on', '']];
+  var c = _atCtx(id), st = c.stage, roster = _atRosterReady() ? _atRoster(id) : null, ahead = _acAhead(id), people = _ACF.people[id] || { state: 'loading', list: [] };
+  var tiles = [['👥', _acNum(roster && roster.length), 'Players', 'in this age group'],
+    ['🎓', _acNum(_acStaffCount(id)), 'Technical staff', 'assigned to the group'],
+    ['✚', _acNum(_acInjured(roster)), 'Injured', 'in this age group'],
+    ['⚡', _acNum(ahead && ahead.length), 'Sessions', 'on the plan'],
+    ['📅', ahead && ahead[0] ? _acWhen(ahead[0].scheduledAt) : '—', 'Next session', (ahead && ahead[0] && (ahead[0].objective || ahead[0].title)) || '']];
   return {
     type: 'academy',
     id: id,
-    cls: 'dash-v2--academy dash-v2--' + id,
+    cls: 'dash-v2--academy dash-v2--' + st.id,
     accent: c.accent,
     widgets: [
       // A compact stage header rather than a hero band. It carries exactly what
@@ -17127,7 +17244,7 @@ function _dashAcademyCtx(id) {
       // metrics start near the top of the screen instead of below a tall block.
       { id: 'ad-hero', region: 'hero', tag: 'section', cls: 'acd-stage', body: function () {
           return '<div class="acd-stage-id">'
-            + '<span class="acd-stage-crest">' + _viEscSafe(c.label) + '</span>'
+            + '<span class="acd-stage-crest" data-no-i18n>' + _viEscSafe(c.age) + '</span>'
             + '<span class="acd-stage-txt">'
               + '<span class="acd-stage-kicker">' + t('academy.ageGroup').toUpperCase() + '</span>'
               + '<b class="acd-stage-name">' + _viEscSafe(c.name) + ' Stage</b>'
@@ -17137,14 +17254,24 @@ function _dashAcademyCtx(id) {
         } },
       // The same five metrics, as small premium cards on one rail.
       { id: 'ad-kpi', region: 'kpi', tag: 'section', cls: 'acd-kpis', body: function () {
-          return tiles.map(function (k) {
-            return '<div class="acd-kpi' + (k[4] ? ' acd-kpi--' + k[4] : '') + '">'
-              + '<span class="acd-kpi-ic">' + k[0] + '</span>'
-              + '<span class="acd-kpi-v">' + _viEscSafe(String(k[1])) + '</span>'
-              + '<span class="acd-kpi-l">' + _viEscSafe(k[2]) + '</span>'
-              + '<span class="acd-kpi-s">' + _viEscSafe(k[3]) + '</span>'
+          return tiles.map(function (k, i) {
+            return '<div class="acd-kpi">'
+              + '<span class="acd-kpi-ic" aria-hidden="true">' + k[0] + '</span>'
+              + '<span class="acd-kpi-v' + (i === 4 ? ' acd-kpi-v--when' : '') + '" data-user-content>' + _viEscSafe(k[1]) + '</span>'
+              + '<span class="acd-kpi-l">' + k[2] + '</span>'
+              + '<span class="acd-kpi-s"' + (i === 4 && ahead && ahead[0] ? ' data-user-content' : '') + '>' + _viEscSafe(k[3]) + '</span>'
               + '</div>';
           }).join('');
+        } },
+      // Who works with the team, as the People records hold it.
+      { id: 'ad-staff', region: 'main', cls: 'd-card acd-panel acd-panel--staff', head: 'Technical staff',
+        body: function () {
+          if (people.state === 'loading') return _atWaiting(people);
+          if (people.state === 'failed') return _atWaiting(people).replace('data-at-do="reread"', 'data-ac-retry');
+          if (!people.list.length) return _lgEmpty('No staff in this team yet', 'Staff assigned to this team in People & Access appear here.');
+          return '<ul class="acd-people">' + people.list.map(function (s) {
+            return '<li><span class="acd-people-av" aria-hidden="true">' + (s.avatar ? '<img src="' + _viEscSafe(s.avatar) + '" alt="">' : _viEscSafe(_atInitials(s.name))) + '</span><b data-user-content>' + _viEscSafe(s.name) + '</b><span>' + (AT_STAFF_ROLES[s.role] || '—') + '</span></li>';
+          }).join('') + '</ul>';
         } },
       // Four panels, each given its own modifier so the stylesheet can tell
       // them apart. Same headings, same bodies, same values.
@@ -18605,6 +18732,8 @@ function _mccListHtml() {
   }
   var all = (_MCC.data && _MCC.data.fixtures) || [];
   if (!all.length) {
+    if (_MCC.teamId) return _lgEmpty('No fixtures for this team yet',
+      'Every match this team plays — league, cup, friendly or pre-season — appears here as soon as the fixture exists.');
     return _lgEmpty('No fixtures for the first team yet',
       'Every match this club plays — league, cup, friendly or pre-season — appears here as soon as the fixture exists.');
   }
@@ -52146,23 +52275,10 @@ if (typeof document !== 'undefined' && !window._famBackBound) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// ACADEMY — youth-development operating system (Club Workspace module)
-// Holistic, age-appropriate development. Reuses the Familista design system,
-// nav, auth and page architecture. Own durable data store (localStorage), no
-// duplicate player records, no fabricated results (shows "Insufficient Data").
+// ACADEMY — the club's age-group teams (Club Workspace module)
+// The teams, players, staff and sessions are the server's. What follows describes how each age band
+// plays and is coached: guidance of the platform, the same for every club, and never a record of one.
 // ═══════════════════════════════════════════════════════════════════════════
-var AC_KEY = 'familista.academy.v1';
-var _AC = { tab: 'dashboard', stage: 'discovery' };
-var AC_DB = { players: [], seeded: false };
-var _AC_LOADED = false;
-
-var AC_DIMS = [
-  ['technical', 'Technical'], ['tactical', 'Tactical'], ['physical', 'Physical'],
-  ['psychological', 'Psychological'], ['social', 'Social & Cultural'],
-  ['educational', 'Educational & Citizenship'], ['medical', 'Medical'],
-  ['nutrition', 'Nutrition'], ['decision', 'Decision Making']
-];
-
 // The formation libraries an age group can be given. Named once so two groups
 // on the same match format share one list rather than repeating it.
 var AT_FORMATIONS_9V9 = ['3-3-2', '2-3-3', '3-2-3', '3-4-1', '2-3-2-1', '3-1-3-1', '2-4-2', '4-3-1'];
@@ -52175,7 +52291,7 @@ var AC_STAGES = [
       proKpis: false, promotion: false, tier: 0,
       tactics: { mentality: 'Encourage', tempo: 'Relaxed', width: 'Balanced',
         pressing: 'Low', line: 'Deep', build: 'Play out from the back' },
-      playerTactics: false }, label: 'U8–U10', name: 'Discovery', accent: '#38bdf8', coachN: 4,
+      playerTactics: false }, label: 'U8–U10', name: 'Discovery', accent: '#38bdf8',
     summary: 'Technical discovery. Players explore what they can do with the ball and grow in confidence.',
     objectives: ['Technical discovery & repetition', '1v1 dribbling confidence', 'Passing & receiving basics', 'Early spatial awareness', 'Growing self-belief'],
     curriculum: ['Dribbling & feints', 'Passing pairs & triangles', 'Ball control under light pressure', '3v3 / 4v4 games', 'Finishing games'],
@@ -52199,7 +52315,7 @@ var AC_STAGES = [
       proKpis: false, promotion: false, tier: 1,
       tactics: { mentality: 'Balanced', tempo: 'Medium', width: 'Balanced',
         pressing: 'Medium', line: 'Medium', build: 'Play out from the back' },
-      playerTactics: true }, label: 'U11–U13', name: 'Development', accent: '#a78bfa', coachN: 4,
+      playerTactics: true }, label: 'U11–U13', name: 'Development', accent: '#a78bfa',
     summary: 'The golden age of learning. Positional understanding, decision making and tactical principles begin.',
     objectives: ['Positional understanding', 'Decision making under pressure', 'Core tactical principles', 'Monitor physical/biological maturation', 'Technical consolidation'],
     curriculum: ['Positional games (rondos)', 'Building up & switching play', 'Pressing & defending principles', '7v7 → 9v9 → 11v11 transition', 'Position-specific technique'],
@@ -52224,7 +52340,7 @@ var AC_STAGES = [
       tactics: { mentality: 'Balanced', tempo: 'Medium', width: 'Balanced',
         pressing: 'Medium', line: 'Medium', build: 'Play out from the back' },
       playerTactics: true },
-    label: 'U14–U16', name: 'Performance', accent: '#f59e0b', coachN: 3,
+    label: 'U14–U16', name: 'Performance', accent: '#f59e0b',
     summary: 'Performance habits form. Position-specific development, tactical intelligence and structured S&C.',
     objectives: ['Performance habits & professionalism', 'Position-specific mastery', 'Tactical intelligence', 'Strength & conditioning', 'Psychological resilience'],
     curriculum: ['Unit & team tactics', 'Position-specific sessions', 'Structured strength & conditioning', 'Game-model application', 'Individual development plans'],
@@ -52248,7 +52364,7 @@ var AC_STAGES = [
       proKpis: true, promotion: true, tier: 3,
       tactics: { mentality: 'Positive', tempo: 'Medium', width: 'Balanced',
         pressing: 'High', line: 'Medium', build: 'Play out from the back' },
-      playerTactics: true }, label: 'U17–U19', name: 'Elite', accent: '#f472b6', coachN: 3,
+      playerTactics: true }, label: 'U17–U19', name: 'Elite', accent: '#f472b6',
     summary: 'Elite performance & preparation. Match preparation, individual plans and professional standards.',
     objectives: ['Elite performance level', 'Match preparation & analysis', 'Individual development plans', 'Professional standards', 'Transition readiness'],
     curriculum: ['Opposition analysis & prep', 'High-intensity tactical work', 'Advanced S&C & recovery', 'Individual video analysis', 'Career & lifestyle education'],
@@ -52272,7 +52388,7 @@ var AC_STAGES = [
       proKpis: true, promotion: true, tier: 4,
       tactics: { mentality: 'Positive', tempo: 'Medium', width: 'Balanced',
         pressing: 'High', line: 'Medium', build: 'Play out from the back' },
-      playerTactics: true }, label: 'U20–U23', name: 'Professional Path', accent: '#cbd5e1', coachN: 3,
+      playerTactics: true }, label: 'U20–U23', name: 'Professional Path', accent: '#cbd5e1',
     summary: 'First-team readiness & professional pathway. Career, contract and high-performance monitoring.',
     objectives: ['First-team readiness', 'Professional pathway & loans', 'Contract & career preparation', 'High-performance monitoring', 'Full senior standards'],
     curriculum: ['First-team integration & training', 'Loan management & review', 'Elite recovery & monitoring', 'Contract & career education', 'Leadership & professionalism'],
@@ -52290,72 +52406,123 @@ var AC_STAGES = [
     ai: ['Match loan level to development need', 'Monitor availability & workload', 'Support career & contract decisions'] }
 ];
 
-function _acStage(id) { for (var i = 0; i < AC_STAGES.length; i++) if (AC_STAGES[i].id === id) return AC_STAGES[i]; return AC_STAGES[0]; }
-function _acStageIdx(id) { for (var i = 0; i < AC_STAGES.length; i++) if (AC_STAGES[i].id === id) return i; return 0; }
-
-// ── durable roster (seeded once, deterministic) — the academy's own youth players ──
-// Bumped whenever the seeded squad sizes change.
-var AC_ROSTER_V = 7;
-function _acLoad() {
-  if (_AC_LOADED) return AC_DB; _AC_LOADED = true;
-  try { var raw = window.localStorage.getItem(AC_KEY); if (raw) { var o = JSON.parse(raw); if (o && Array.isArray(o.players)) AC_DB = o; } } catch (e) {}
-  // Reseed when the squad shape changes, so an existing store gains the players
-  // a newer format needs instead of staying short.
-  if (!AC_DB.seeded || !AC_DB.players.length || AC_DB.rosterV !== AC_ROSTER_V) { _acSeed(); }
-  // A stored roster can still hold players from an age group that no longer
-  // exists. Drop them, so a removed group cannot come back on refresh.
-  var live = {}; AC_STAGES.forEach(function (x) { live[x.id] = 1; });
-  var kept = AC_DB.players.filter(function (pl) { return live[pl.stage]; });
-  if (kept.length !== AC_DB.players.length) { AC_DB.players = kept; _acSave(); }
-  return AC_DB;
+// ── the club's own academy teams ────────────────────────────────────────────
+// A card, a workspace and every read behind them are one Team row, and its id is the id used
+// throughout. The bands of AC_STAGES say how an age plays; they are not teams.
+function _acTeams() { return _TA.teams.filter(function (x) { return x.isAcademy && x.isActive !== false; }); }
+function _acTeam(id) {
+  var row = _TA.byTeamId[id];
+  if (!row || !row.isAcademy) return null;
+  var full = ((typeof _TH !== 'undefined' && _TH && _TH.teams) || []).filter(function (x) { return x.id === id; })[0] || {};
+  return { id: id, name: row.name, kind: row.kind, ageMin: full.ageMin || 0, ageMax: full.ageMax || 0 };
 }
-function _acSave() { try { window.localStorage.setItem(AC_KEY, JSON.stringify(AC_DB)); } catch (e) {} }
-function _acRng(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-function _acSeed() {
-  var FN = ['Liam', 'Noah', 'Adam', 'Yanis', 'Omar', 'Leo', 'Rayan', 'Tomas', 'Mika', 'Elias', 'Aaron', 'Samir', 'Nael', 'Ilyas', 'Enzo', 'Malik', 'Timo', 'Youssef', 'Diego', 'Kai'];
-  var LN = ['Diaz', 'Bakri', 'Nowak', 'Silva', 'Haddad', 'Meyer', 'Kone', 'Rossi', 'Petit', 'Ferreira', 'Ahmed', 'Novak', 'Traore', 'Weber', 'Costa', 'Sow', 'Berg', 'Reyes', 'Hassan', 'Lang'];
-  var players = [], gid = 1;
-  AC_STAGES.forEach(function (st, si) {
-    // Enough players to field the format and still name five substitutes, so
-    // every group can demonstrate the full matchday workflow.
-    var n = _atStarterCount(_atDefaultFormation(st.id)) + 6;
-    var rng = _acRng(1000 * (si + 7) + 13);
-    for (var k = 0; k < n; k++) {
-      var base = 46 + Math.round(rng() * 30) + si * 3;     // older stages skew higher
-      var dims = {}; AC_DIMS.forEach(function (d) { dims[d[0]] = Math.max(30, Math.min(96, base + Math.round((rng() - 0.5) * 26))); });
-      var overall = Math.round(AC_DIMS.reduce(function (a, d) { return a + dims[d[0]]; }, 0) / AC_DIMS.length);
-      var attend = 78 + Math.round(rng() * 21);
-      var minAge = parseInt(st.label.replace(/[^0-9]/g, '').slice(0, 2), 10) - 1;
-      players.push({ id: 'ac' + (gid++), name: FN[(si * 5 + k) % FN.length] + ' ' + LN[(si * 3 + k) % LN.length],
-        stage: st.id, age: minAge + (k % 3), entryYear: 2026 - Math.min(6, si + 1 + (k % 3)),
-        dims: dims, overall: overall, attendance: attend,
-        coachEval: Math.max(40, Math.min(95, overall + Math.round((rng() - 0.5) * 12))),
-        aiEval: Math.max(40, Math.min(95, overall + Math.round((rng() - 0.5) * 10))),
-        attention: (overall < 52 || attend < 82) });
-    }
-  });
-  AC_DB = { players: players, seeded: true, rosterV: AC_ROSTER_V }; _acSave();
+// The ages a team is for, in the order the server reads them: the range in its name, the ages on
+// its record, one age in its name, then its kind.
+function _acAges(id) {
+  var tm = _acTeam(id); if (!tm) return null;
+  var m = String(tm.name).match(/\bU\s?-?(\d{1,2})\s*[–—-]\s*U?\s?(\d{1,2})\b/i);
+  if (m) return { min: +m[1], max: +m[2], label: 'U' + m[1] + '–U' + m[2] };
+  if (tm.ageMin > 0 && tm.ageMax > 0) return { min: tm.ageMin, max: tm.ageMax, label: 'U' + tm.ageMax };
+  m = String(tm.name).match(/\bU\s?-?(\d{1,2})\b/i) || String(tm.kind).match(/U(\d{1,2})/);
+  return m ? { min: +m[1], max: +m[1], label: 'U' + m[1] } : null;
 }
-function _acInStage(id) { _acLoad(); return AC_DB.players.filter(function (p) { return p.stage === id; }); }
-function _acAll() { _acLoad(); return AC_DB.players; }
-function _acAvgOverall() { var a = _acAll(); return a.length ? Math.round(a.reduce(function (s, p) { return s + p.overall; }, 0) / a.length) : 0; }
-function _acAvgDim(dk) { var a = _acAll(); return a.length ? Math.round(a.reduce(function (s, p) { return s + (p.dims[dk] || 0); }, 0) / a.length) : 0; }
-function _acReadyPromotion() { var a = _acAll(); return a.filter(function (p) { return p.overall >= 78 && p.attendance >= 88; }).length; }
-function _acAttention() { return _acAll().filter(function (p) { return p.attention; }).length; }
-function _acCoaches() { return AC_STAGES.reduce(function (s, st) { return s + (st.coachN || 0); }, 0); }
+function _acStage(id) {
+  var i, a;
+  for (i = 0; i < AC_STAGES.length; i++) if (AC_STAGES[i].id === id) return AC_STAGES[i];
+  a = _acAges(id); if (!a) return AC_STAGES[AC_STAGES.length - 1];
+  for (i = 0; i < AC_STAGES.length - 1; i++) if (a.max <= _atStageRange(AC_STAGES[i].id)[1]) return AC_STAGES[i];
+  return AC_STAGES[AC_STAGES.length - 1];
+}
 
 // ── Academy = an operating structure: each age group is a full team. The
 // Academy page is a responsibility-gated PORTAL — opening a card enters that
 // team's scope and loads the EXISTING club software (Squad/Formation/Tactics/
-// Training/Medical/Reports/Video Intelligence). It is an entry point, not a
-// separate module. Aggregation-ready + scalable to unlimited clubs/age groups.
+// Training/Match Center). It is an entry point, not a separate module.
 function _viEscSafe(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-var AC_COACHES = { discovery: 'Sofia Almeida', development: 'Ahmed Hassan', performance: 'Lucas Meyer', elite: 'David Silva', propath: 'Marco Rossi', firstteam: 'Head Coach' };
-function _acStageAvg(id) { var pl = _acInStage(id); return pl.length ? Math.round(pl.reduce(function (a, p) { return a + p.overall; }, 0) / pl.length) : 0; }
-function _acResponsible(id) { return AC_COACHES[id] || '—'; }
 function _acRole() { try { return String((window.State && State.user && State.user.role) || '').toUpperCase(); } catch (e) { return ''; } }
-function _acIsManager() { return /ADMIN|MANAGER|OWNER|DIRECTOR|SUPER|HEAD|PRESIDENT/.test(_acRole()); }
-function _acMyName() { try { var u = window.State && State.user; return u ? ([u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.email || '') : ''; } catch (e) { return ''; } }
+
+// ── what the cards and the workspace say beside the squad ───────────────────
+// Who works with each team and what its training holds: one read of each per club, dropped when the
+// club changes. A read that failed leaves its figures as a dash.
+var _ACF = { state: 'idle', gen: 0, at: 0, staff: null, people: {}, sessions: null, failed: false };
+async function _acFacts(force) {
+  var club = _famActiveClubId();
+  if (!club || _ACF.state === 'loading' || (!force && _ACF.state === 'ready' && Date.now() - _ACF.at < 60000)) return;
+  var gen = _ACF.gen; _ACF.state = 'loading';
+  var miss = function () { return null; };
+  var got = await Promise.all([_thApi('GET', '/coaches/clubs/' + encodeURIComponent(club) + '/teams').then(_thUnwrap).catch(miss),
+    _thApi('GET', '/training?limit=200').then(_thUnwrap).catch(miss)]);
+  if (gen !== _ACF.gen) return;
+  var by = got[0] ? {} : null;
+  ((got[0] && got[0].groups) || []).forEach(function (g) { by[g.teamId] = g; });
+  _ACF.staff = by; _ACF.sessions = Array.isArray(got[1]) ? got[1] : null;
+  _ACF.failed = !by || !_ACF.sessions; _ACF.state = 'ready'; _ACF.at = Date.now();
+  _acRepaint();
+}
+// The people of one team, read when its workspace opens.
+async function _acPeople(id) {
+  var gen = _ACF.gen; if (_ACF.people[id] || !_acCanSeeInside(id)) return;
+  _ACF.people[id] = { state: 'loading', list: [] };
+  try {
+    var r = _thUnwrap(await _thApi('GET', '/coaches/teams/' + encodeURIComponent(id) + '/staff'));
+    if (gen !== _ACF.gen) return;
+    _ACF.people[id] = { state: 'ready', list: (((r && r.group) || r || {}).staff) || [] };
+  } catch (e) { if (gen !== _ACF.gen) return; _ACF.people[id] = { state: 'failed', list: [] }; }
+  _acRepaint();
+}
+function _acResetClubScoped() {
+  _ACF = { state: 'idle', gen: _ACF.gen + 1, at: 0, staff: null, people: {}, sessions: null, failed: false };
+  _TA.gen = (_TA.gen || 0) + 1; _TA.state = 'idle'; _TA.teams = []; _TA.byTeamId = {};
+  AT.active = null; AT.openPlayer = null;
+}
+function _acStaffOf(id) { return (_ACF.staff && _ACF.staff[id]) || null; }
+function _acResponsible(id) { var g = _acStaffOf(id); return (g && g.headCoach && g.headCoach.name) || '—'; }
+function _acStaffCount(id) { var g = _acStaffOf(id); return g ? g.staffCount : (_ACF.staff && _acCanSeeInside(id) ? 0 : null); }
+// The team's sessions from today on, earliest first; null when they could not be read, or when the
+// list read stops before it reaches today.
+function _acAhead(id) {
+  var all = _ACF.sessions; if (!all || !_acCanSeeInside(id)) return null;
+  var start = new Date(); start.setHours(0, 0, 0, 0);
+  if (all.length >= 200 && new Date(all[all.length - 1].scheduledAt) >= start) return null;
+  return all.filter(function (s) { return s.teamId === id && s.status !== 'cancelled' && new Date(s.scheduledAt) >= start; })
+    .sort(function (a, b) { return new Date(a.scheduledAt) - new Date(b.scheduledAt); });
+}
+function _acToday(id) { var l = _acAhead(id) || []; return l.length > 0 && new Date(l[0].scheduledAt).toDateString() === new Date().toDateString(); }
+function _acWhen(at) { var d = new Date(at); return d.toLocaleDateString(_mcLocale(), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + d.toLocaleTimeString(_mcLocale(), { hour: '2-digit', minute: '2-digit' }); }
+// Injured players on record; null when this reader is not told who is injured.
+function _acInjured(roster) { return !roster || roster.some(function (p) { return p.availability == null; }) ? null : roster.filter(function (p) { return p.availability === 'Injured'; }).length; }
+function _acNum(v) { return v == null ? '—' : String(v); }
+
+// Draws again what the reads just changed, and only that: a form or a calendar somebody is working in
+// is not rebuilt under them.
+function _acRepaint() {
+  if (typeof document === 'undefined') return;
+  try { if (document.getElementById('ac-portal-slot')) renderAcademyPage(); } catch (_) {}
+  try {
+    var id = AT.active, shell = document.getElementById('at-shell'), head = shell && shell.querySelector('.at-head'); if (!id || !shell) return;
+    if (!head || !!shell.querySelector('.at-body--locked') === _acCanSeeInside(id)) { renderAcademyTeamPage(); return; }
+    head.outerHTML = _famInlineToData(_atHeadHtml(id, !_acCanSeeInside(id)));
+    var box = shell.querySelector('#at-content');
+    if (box && (AT.section === 'dashboard' || (AT.section === 'squad' && !AT.luView))) box.innerHTML = _famInlineToData(_atSection(id, AT.section));
+  } catch (_) {}
+}
+// The roster is read once for the whole app; the Academy waits for it rather than reading it again.
+function _acWatchRoster(n) {
+  n = n || 0;
+  if (!n && _ACF.watching) return;
+  _ACF.watching = !_atRosterReady() && _TH.state !== 'failed' && n < 240;
+  if (!_ACF.watching) { if (n) _acRepaint(); return; }
+  setTimeout(function () { _acWatchRoster(n + 1); }, 250);
+}
+function _acEnsure() {
+  if (_TA.state === 'idle') _taLoad();
+  _acFacts(); _acWatchRoster();
+}
+function _acRetry() {
+  _TA.state = _TA.teams.length ? _TA.state : 'idle'; _acFacts(true); _taLoad(true);
+  if (_TH.state === 'failed') _thHydrate().then(function () { try { if (typeof _sqLoad === 'function') _sqLoad(); } catch (_) {} _acRepaint(); });
+  _acRepaint();
+}
 
 // ── who may run which team, as the server answers it ────────────────────────
 //
@@ -52369,57 +52536,43 @@ var _TA = { state: 'idle', byTeamId: {}, teams: [] };
 async function _taLoad(force) {
   if (_TA.state === 'loading') return _TA;
   if (_TA.state === 'ready' && !force) return _TA;
+  var gen = _TA.gen;
   _TA.state = 'loading';
   try {
     var r = await api('/match-center/teams');
+    if (gen !== _TA.gen) return _TA;                 // the club was left meanwhile
     var teams = ((r && r.data) || {}).teams || [];
     var by = {};
     teams.forEach(function (t) { by[t.teamId] = t; });
     _TA.teams = teams; _TA.byTeamId = by; _TA.state = 'ready';
   } catch (e) {
-    // Unreachable is not "denied": the local rule below keeps working, and the
-    // server still refuses anything it should.
+    if (gen !== _TA.gen) return _TA;
+    // Unreachable is not "denied": what was read before stays on screen, and
+    // the server still refuses anything it should.
     _TA.state = 'failed';
   }
-  try { if (document.getElementById('ac-portal-slot')) renderAcademyPage(); } catch (_) {}
-  try { if (AT.active && document.getElementById('at-shell')) renderAcademyTeamPage(); } catch (_) {}
+  _acRepaint();
   return _TA;
 }
 window._taLoad = _taLoad;
 
-// What this person may do with one age group, by its real team row.
+// What this person may do with one team. No row, no access: nothing is said to
+// be anybody's until the server has said so.
 function _acAccess(id) {
-  var teamId = null;
-  try { teamId = _atServerTeamId(id); } catch (_) {}
-  if (_TA.state === 'ready' && teamId && _TA.byTeamId[teamId]) {
-    var a = _TA.byTeamId[teamId].access || {};
-    // Three answers, not two. canView opens the team's shell — its name, its
-    // age group, its crest, who is responsible for it. canViewPrivate opens
-    // what is inside it: the squad, the training week, the preparation, the
-    // analysis. canManage changes any of it. The server decides all three; this
-    // is its answer, and the screen never substitutes its own.
-    return {
-      known: true, teamId: teamId,
-      canView: !!a.canView,
-      canViewPrivate: !!a.canViewPrivate,
-      canManage: !!a.canManage,
-      reason: a.reason || '',
-    };
-  }
-  if (_TA.state === 'ready') {
-    // The server answered, and this age group has no team row behind it. There
-    // is nothing on the server to control, so nobody is said to control it —
-    // falling back to the old local rule here is exactly how a First Team coach
-    // would end up "managing" an academy side they were never assigned to.
-    return { known: true, teamId: null, canView: true, canViewPrivate: true, canManage: false, reason: 'NO_TEAM_RECORD' };
-  }
-  // Not hydrated yet — the pre-existing local rule, unchanged, so a session
-  // that has not loaded its teams behaves exactly as it did before.
-  var local = _acIsManager() || (function () {
-    var me = _acMyName().toLowerCase();
-    return !!me && _acResponsible(id).toLowerCase() === me;
-  })();
-  return { known: false, teamId: teamId, canView: local, canViewPrivate: local, canManage: local, reason: '' };
+  var row = _TA.byTeamId[id], a = row && row.access;
+  if (!a) return { known: _TA.state === 'ready', teamId: null, canView: false, canViewPrivate: false, canManage: false, reason: 'NO_TEAM_RECORD' };
+  // Three answers, not two. canView opens the team's shell — its name, its
+  // age group, its crest, who is responsible for it. canViewPrivate opens
+  // what is inside it: the squad, the training week, the preparation, the
+  // analysis. canManage changes any of it. The server decides all three; this
+  // is its answer, and the screen never substitutes its own.
+  return {
+    known: true, teamId: id,
+    canView: !!a.canView,
+    canViewPrivate: !!a.canViewPrivate,
+    canManage: !!a.canManage,
+    reason: a.reason || '',
+  };
 }
 
 // Opening a team is reading it. Control is a separate question, asked below.
@@ -52429,38 +52582,49 @@ function _acCanOpen(id) { return _acAccess(id).canView; }
 // of somebody else's squad is still somebody else's squad on the page.
 function _acCanSeeInside(id) { return _acAccess(id).canViewPrivate !== false; }
 function _acCanManage(id) { return _acAccess(id).canManage; }
+// Writing a player or a session asks for the role as well (the authorize lists of the player and
+// training routes): an assistant works on the team and does not change its records.
+function _acCanWrite(id) { return _acCanManage(id) && /^(CLUB_ADMIN|HEAD_COACH|SUPER_ADMIN)$/.test(_acRole()); }
 
 function renderAcademyHTML() {
-  _acLoad();
   if (typeof document !== 'undefined') setTimeout(function () { try { renderAcademyPage(); } catch (e) {} }, 0);
   return '<div class="page" id="pg-academy">' + _famBackBtn() + '<div id="ac-portal-slot">' + _acPortal() + '</div></div>';
 }
 function renderAcademyPage() {
   var el = document.getElementById('ac-portal-slot'); if (!el) return;
   el.innerHTML = _famInlineToData(_acPortal());
-  // Asked once, and repainted when it lands. A card drawn before the answer
-  // arrives uses the local rule and is corrected in place.
-  if (_TA.state === 'idle' || _TA.state === 'failed') { try { _taLoad(); } catch (_) {} }
+  _acEnsure();
 }
 
 function _acPortal() {
-  var cards = AC_STAGES.map(_acTeamCard).join('');
-  return '<div class="ac-portal">'
-    + '<div class="ac-portal-head"><div><h1>Academy</h1><p>Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.</p></div>'
-    + '<div class="ac-portal-meta"><span>' + AC_STAGES.length + ' age-group teams</span><span>' + _acAll().length + ' players</span></div></div>'
-    + '<div class="ac-portal-grid">' + cards + '</div></div>';
+  var teams = _acTeams(), known = _TA.state === 'ready' || teams.length > 0, body, meta = '', note = '';
+  var again = '<button class="at-btn" type="button" data-ac-retry>Try again</button>';
+  if (known) {
+    body = AC_STAGES.map(function (s) {
+      var mine = teams.filter(function (x) { return _acStage(x.teamId) === s; });
+      return mine.length ? mine.map(function (x) { return _acTeamCard(x.teamId); }).join('') : _acBandCard(s);
+    }).join('');
+    // The players of the whole academy are a figure only for somebody who may see every team of it.
+    var all = _atRosterReady() && teams.every(function (x) { return _acCanSeeInside(x.teamId); });
+    meta = '<div class="ac-portal-meta"><span>' + teams.length + ' age-group teams</span>'
+      + (all ? '<span>' + teams.reduce(function (n, x) { return n + _atRoster(x.teamId).length; }, 0) + ' players</span>' : '') + '</div>';
+    if (_TA.state === 'failed' || _TH.state === 'failed' || _ACF.failed) note = '<div class="ac-note" role="status"><span>Something went wrong. Please retry.</span>' + again + '</div>';
+  } else if (_TA.state === 'failed') {
+    return '<div class="ac-portal"><div class="ac-portal-head"><div><h1>Academy</h1><p>Age groups and player development</p></div></div>'
+      + _lgPanel('Academy', '', _lgEmpty('Something went wrong. Please retry.', '') + '<div class="ac-again">' + again + '</div>') + '</div>';
+  } else {
+    body = AC_STAGES.map(function () { return '<div class="ac-tcard ac-tcard--sk" aria-hidden="true"><i class="ac-sk ac-sk--hero"></i><i class="ac-sk ac-sk--kpis"></i><i class="ac-sk ac-sk--line"></i><i class="ac-sk ac-sk--cta"></i></div>'; }).join('');
+  }
+  return '<div class="ac-portal"' + (known ? '' : ' aria-busy="true"') + '>'
+    + '<div class="ac-portal-head"><div><h1>Academy</h1><p>Age groups and player development</p></div>' + meta + '</div>' + note
+    + '<div class="ac-portal-grid">' + body + '</div></div>';
 }
-// Purely-derived visual status for a portal card — reads only EXISTING
-// per-team data (roster availability/attention/promotion + training dates).
-// No new stored field, no logic/permission change — presentational only.
+// One word about today, from what is on record: who is injured, or that the team trains today.
 function _acCardStatus(id) {
-  var roster = _atRoster(id);
-  if (roster.some(function (p) { return p.availability === 'Injured'; })) return { label: 'Medical Alert', tone: 'danger', icon: '✚' };
-  if (roster.some(function (p) { return p.devStatus === 'Needs attention' || p.attention; })) return { label: 'Attention Needed', tone: 'warn', icon: '!' };
-  if (roster.some(function (p) { return p.promotion >= 78; })) return { label: 'Promotion Ready', tone: 'cyan', icon: '▲' };
-  var t = _atTeam(id), today = ''; try { today = new Date().toISOString().slice(0, 10); } catch (e) {}
-  if (t.training && t.training.sessions.some(function (s) { return s.date === today; })) return { label: 'Training Today', tone: 'accent', icon: '●' };
-  return { label: 'Healthy', tone: 'ok', icon: '✓' };
+  var hurt = _acCanSeeInside(id) ? _acInjured(_atRosterReady() ? _atRoster(id) : null) : null;
+  if (hurt) return { label: hurt + ' injured', tone: 'danger', icon: '✚' };
+  if (_acToday(id)) return { label: 'Today\'s session', tone: 'accent', icon: '●' };
+  return null;
 }
 // A team has no crest of its own. The first team and every academy age group
 // belong to one club and show that club's crest — which is the whole point of
@@ -52478,17 +52642,16 @@ function _teamClubBadgeHtml() {
 var AC_IC = {
   players: 'M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z',
   coach: 'M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z',
-  trend: 'M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V8.414l-4.293 4.293a1 1 0 01-1.414 0L8 10.414l-4.293 4.293a1 1 0 01-1.414-1.414l5-5a1 1 0 011.414 0L11 10.586 14.586 7H12z',
+  cross: 'M8 3h4v5h5v4h-5v5H8v-5H3V8h5z',
   locked: 'M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z',
   eye: 'M10 12a2 2 0 100-4 2 2 0 000 4zM.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z'
 };
 function _acSvg(d, cls) { return '<svg class="' + cls + '" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" focusable="false"><path fill-rule="evenodd" clip-rule="evenodd" d="' + d + '"/></svg>'; }
 function _acKpiIc(d) { return _acSvg(d, 'ac-tcard-kpi-ic'); }
 function _acCtaIc(d) { return '<span class="ac-cta-ic" aria-hidden="true">' + _acSvg(d, 'ac-cta-svg') + '</span>'; }
-function _acTeamCard(s) {
-  var pl = _acInStage(s.id).length, acc = _acAccess(s.id), can = acc.canView, resp = _acResponsible(s.id), avg = _acStageAvg(s.id);
-  var crest = s.label.replace(/U/g, '').split('–')[0];
-  var status = _acCardStatus(s.id);
+function _acTeamCard(id) {
+  var s = _acStage(id), c = _atCtx(id), acc = _acAccess(id), can = acc.canView, inside = _acCanSeeInside(id), resp = _acResponsible(id);
+  var roster = inside && _atRosterReady() ? _atRoster(id) : null, status = _acCardStatus(id);
   // Three states, and none of them is ambiguous: this team is yours to run,
   // this team is yours to read, or it is not yours at all.
   // Only the team you run gets the filled action, in the club's violet; the two
@@ -52498,97 +52661,99 @@ function _acTeamCard(s) {
     : acc.canManage
       ? '<span class="ac-tcard-cta-btn"><span>Open Workspace</span><b class="ac-tcard-cta-arrow">→</b></span>'
       : '<span class="ac-tcard-cta-btn ac-tcard-cta-btn--ro">' + _acCtaIc(AC_IC.eye) + '<span class="ac-cta-tx"><b>Open read-only</b><i>Not assigned to manage this team</i></span></span>';
-  return '<' + (can ? 'button' : 'div') + ' class="ac-tcard' + (can ? '' : ' is-locked') + '"' + (can ? ' data-ac-open="' + s.id + '" type="button"' : '') + ' style="--acc:' + s.accent + '">'
+  return '<' + (can ? 'button' : 'div') + ' class="ac-tcard' + (can ? '' : ' is-locked') + '"' + (can ? ' data-ac-open="' + _viEscSafe(id) + '" type="button"' : '') + ' style="--acc:' + s.accent + '">'
     + '<div class="ac-tcard-hero">'
-      + '<span class="ac-tcard-badge">' + _viEscSafe(crest) + '</span>'
-      + '<div class="ac-tcard-hero-txt"><b>' + _viEscSafe(s.label) + '</b><i>' + _viEscSafe(s.name) + ' Stage</i></div>'
-      + '<span class="ac-tcard-status ac-tcard-status--' + status.tone + '"><i>' + status.icon + '</i>' + _viEscSafe(status.label) + '</span>'
+      + '<span class="ac-tcard-badge" data-no-i18n>' + _viEscSafe(c.age) + '</span>'
+      + '<div class="ac-tcard-hero-txt"><b data-user-content>' + _viEscSafe(c.label) + '</b><i>' + _viEscSafe(s.name) + ' Stage</i></div>'
+      + (status ? '<span class="ac-tcard-status ac-tcard-status--' + status.tone + '"><i aria-hidden="true">' + status.icon + '</i><span>' + status.label + '</span></span>' : '')
     + '</div>'
     + '<div class="ac-tcard-kpis">'
-      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.players) + '<b>' + pl + '</b><span>Players</span></div>'
-      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.coach) + '<b>' + s.coachN + '</b><span>Coaches</span></div>'
-      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.trend) + '<b>' + (avg || '—') + '</b><span>Dev Score</span></div>'
+      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.players) + '<b>' + _acNum(roster && roster.length) + '</b><span>Players</span></div>'
+      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.coach) + '<b>' + _acNum(_acStaffCount(id)) + '</b><span>Technical staff</span></div>'
+      + '<div class="ac-tcard-kpi">' + _acKpiIc(AC_IC.cross) + '<b>' + _acNum(_acInjured(roster)) + '</b><span>Injured</span></div>'
     + '</div>'
-    + '<div class="ac-tcard-coach"><span class="ac-tcard-coach-av">' + _viEscSafe(_atInitials(resp)) + '</span><span class="ac-tcard-coach-txt"><b>' + _viEscSafe(resp) + '</b><i>Responsible Coach</i></span></div>'
+    + '<div class="ac-tcard-coach"><span class="ac-tcard-coach-av" aria-hidden="true">' + (resp === '—' ? _acSvg(AC_IC.coach, 'ac-tcard-kpi-ic') : _viEscSafe(_atInitials(resp))) + '</span><span class="ac-tcard-coach-txt"><b data-user-content>' + _viEscSafe(resp) + '</b><i>Responsible Coach</i></span></div>'
     + '<div class="ac-tcard-cta">' + cta + '</div>'
     + '</' + (can ? 'button' : 'div') + '>';
 }
-function _acFirstTeamCard() {
-  var can = _acCanOpen('firstteam');
-  var foot = can
-    ? '<span class="ac-tcard-open">Open First Team <b>→</b></span>'
-    : '<span class="ac-tcard-lock"><span class="ac-lockic">🔒</span><b>Locked</b><i>Not your responsibility</i></span>';
-  return '<' + (can ? 'button' : 'div') + ' class="ac-tcard ac-tcard--ft' + (can ? '' : ' is-locked') + '"' + (can ? ' data-ac-open="firstteam" type="button"' : '') + ' style="--acc:#4ade80">'
-    + '<div class="ac-tcard-top"><span class="ac-tcard-crest">1</span><div class="ac-tcard-id"><b>First Team</b><i>Professional</i></div></div>'
-    + '<div class="ac-tcard-stats"><div><b>' + (typeof SQ_DEMO_PLAYERS !== 'undefined' ? SQ_DEMO_PLAYERS.length : '—') + '</b><span>Players</span></div><div><b>—</b><span>Senior squad</span></div><div><b>—</b><span></span></div></div>'
-    + '<div class="ac-tcard-resp"><span>Responsible Coach</span><b>Head Coach</b></div>'
-    + '<div class="ac-tcard-foot">' + foot + '</div>'
-    + '</' + (can ? 'button' : 'div') + '>';
+// An age band the club has no team in: said quietly, with the way to add one for whoever may.
+function _acBandCard(s) {
+  return '<div class="ac-tcard ac-tcard--none" style="--acc:' + s.accent + '"><div class="ac-tcard-hero">'
+    + '<span class="ac-tcard-badge" data-no-i18n>' + 'U' + _atStageRange(s.id)[1] + '</span>'
+    + '<div class="ac-tcard-hero-txt"><b data-no-i18n>' + _viEscSafe(s.label) + '</b><i>' + _viEscSafe(s.name) + ' Stage</i></div></div>'
+    + '<p class="ac-none">No teams yet</p>'
+    + (_access('canManageClub') ? '<button class="at-btn ac-new" type="button" data-ac-new="' + s.id + '">+ Add Team</button>' : '') + '</div>';
+}
+// A new academy team through POST /teams, the route that guards it. What the server refuses is said and
+// the form comes back as it was typed.
+function _acNewTeam(stageId, was) {
+  var r = _atStageRange(stageId), v = was || { name: '', ageMin: r[0], ageMax: r[1] };
+  return _famForm({ title: 'Team', confirmLabel: '+ Add Team', fields: [
+    { name: 'name', label: 'Name', type: 'text', value: v.name, required: true },
+    { name: 'ageMin', label: 'Youngest age group (U)', type: 'number', value: v.ageMin, min: 3, max: 23, required: true },
+    { name: 'ageMax', label: 'Oldest age group (U)', type: 'number', value: v.ageMax, min: 3, max: 23, required: true }] }).then(function (x) {
+    if (!x) return;
+    return _thApi('POST', '/teams', { name: String(x.name).trim(), kind: _thAcademyKind(x.ageMax), ageMin: x.ageMin, ageMax: x.ageMax }).then(function () {
+      try { showToast(t('common.saved'), 'success'); } catch (_) {}
+      return Promise.all([_thRefresh().catch(function () {}), _taLoad(true), _acFacts(true)]).then(_acRepaint);
+    }, function (e) { try { showToast((e && (e.userMessage || e.message)) || 'Something went wrong. Please retry.', 'error'); } catch (_) {} return _acNewTeam(stageId, x); });
+  });
 }
 
-// Open a portal card. First Team is fully independent (its own workspace at
-// 'squad'). Each age group opens a DEDICATED Academy Team Workspace with its
-// own isolated data — it never touches First-Team state.
+// Open a portal card: the workspace of that one team. The First Team keeps its own page.
 function _acOpen(id) {
-  if (!_acCanOpen(id)) { try { showToast('Locked — not your responsibility', 'error'); } catch (e) {} return; }
-  if (id === 'firstteam') { navTo('squad'); return; }   // First Team = independent workspace
+  if (!_acCanOpen(id)) { try { showToast('You do not have access to that team', 'error'); } catch (e) {} return; }
   _atEnter(id);
 }
 window._acOpen = _acOpen;
 if (typeof document !== 'undefined' && !window._acPortalBound) {
   window._acPortalBound = true;
-  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('[data-ac-open]'); if (t) { e.preventDefault(); _acOpen(t.getAttribute('data-ac-open')); } });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-ac-open],[data-ac-new],[data-ac-retry]'); if (!t) return;
+    e.preventDefault();
+    if (t.hasAttribute('data-ac-retry')) _acRetry();
+    else if (t.hasAttribute('data-ac-new')) _acNewTeam(t.getAttribute('data-ac-new'));
+    else _acOpen(t.getAttribute('data-ac-open'));
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════
    ACADEMY TEAM WORKSPACE
-   A dedicated, self-contained management shell for ONE academy age group.
-   Strict isolation: every read/write is keyed by the age-group team id
-   (academyTeamId). No age group ever reads or writes First-Team state, and no
-   age group can see another age group's data. The First Team keeps its own
-   independent workspace ('squad') untouched.
+   One academy team: its players, staff, training and matches as the server
+   holds them for that team's id. What has no place on the server (lineup,
+   formation, tactics) is kept on this device per team and says so.
    ════════════════════════════════════════════════════════════════════════ */
 var AT_KEY = 'familista.academy.teams.v1';
 var AT = { active: null, section: 'dashboard' };
 var _AT_DB = null;
+var AT_BOARD_KEYS = ['id', 'formation', 'tactics', 'tactics2', 'tacticsSet', 'lineup', 'board'];
 
-// Per-team scoped store. teams[<academyTeamId>] holds everything that team
-// owns. Players are sourced from AC_DB filtered by stage (already isolated),
-// so a player belongs to exactly one age group and can never leak across teams.
+// Per-team scoped store on this device: teams[<team id>] holds that team's boards and nothing else.
+// Stores of players, staff and records that were invented in the browser are dropped here.
 function _atLoad() {
   if (_AT_DB) return _AT_DB;
   _AT_DB = { teams: {} };
-  try { var raw = window.localStorage.getItem(AT_KEY); if (raw) { var o = JSON.parse(raw); if (o && o.teams) _AT_DB = o; } } catch (e) {}
-  // Teams belonging to a removed age group are dropped rather than left
-  // dormant in storage.
   try {
-    var liveT = {}; AC_STAGES.forEach(function (x) { liveT[x.id] = 1; });
-    var dropped = false;
-    Object.keys(_AT_DB.teams || {}).forEach(function (k) { if (!liveT[k]) { delete _AT_DB.teams[k]; dropped = true; } });
-    if (dropped) window.localStorage.setItem(AT_KEY, JSON.stringify(_AT_DB));
+    var L = window.localStorage, i, k, gone = [];
+    for (i = 0; i < L.length; i++) { k = L.key(i); if (/^familista\.academy\.(v1|playerhistory\.v1)$/.test(k) || (/::academy:(discovery|development|performance|elite|propath)$/.test(k) && k.indexOf('.templates.') < 0)) gone.push(k); }
+    gone.forEach(function (x) { L.removeItem(x); });
+    var raw = L.getItem(AT_KEY); if (raw) { var o = JSON.parse(raw); if (o && o.teams) _AT_DB = o; }
+    Object.keys(_AT_DB.teams).forEach(function (x) { Object.keys(_AT_DB.teams[x]).forEach(function (f) { if (AT_BOARD_KEYS.indexOf(f) < 0) delete _AT_DB.teams[x][f]; }); });
+    if (raw) L.setItem(AT_KEY, JSON.stringify(_AT_DB));
   } catch (e) {}
   return _AT_DB;
 }
 function _atSave() { try { window.localStorage.setItem(AT_KEY, JSON.stringify(_atLoad())); } catch (e) {} }
-// Get (creating if needed) the isolated data bucket for one academy team.
+if (typeof window !== 'undefined') _atLoad();
+// Get (creating if needed) the boards of one team.
 function _atTeam(id) {
   var db = _atLoad();
   if (!db.teams[id]) {
-    var st = _acStage(id);
-    db.teams[id] = {
-      id: id,
-      formation: { name: _atDefaultFormation(id) },
-      tactics: _atDefaultTactics(id),
-      lineup: { starters: [], subs: [], captain: null, gk: null, history: [] },
-      training: { sessions: [] },
-      attendance: {},                    // { sessionId: { playerId: 'present'|'absent'|'late' } }
-      medical: [],
-      assessments: [],
-      matches: [],
-      reports: [],
-      staff: _atDefaultStaff(id),
-      settings: { focus: (st.objectives && st.objectives[0]) || '' }
-    };
+    // Boards used to be filed under the age band. The team that carries the band's name keeps them.
+    var st = _acStage(id), tm = _acTeam(id), was = tm && tm.name === st.label ? db.teams[st.id] : null;
+    if (was) delete db.teams[st.id];
+    db.teams[id] = Object.assign({ formation: { name: _atDefaultFormation(id) }, tactics: _atDefaultTactics(id),
+      lineup: { starters: [], subs: [], captain: null, gk: null } }, was, { id: id });
     _atSave();
   }
   return db.teams[id];
@@ -52615,40 +52780,8 @@ function _atFormatLabel(id) {
   return n + 'v' + n;
 }
 
-/* ── Player model ──────────────────────────────────────────────────────────
-   The isolated roster comes from AC_DB (players tagged by stage). We ENRICH
-   each player deterministically (from a hash of its id) with the extra fields
-   a professional list/profile needs — no reseed, no storage migration, and no
-   leakage between groups (a player's stage decides its team). */
-function _atHash(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h; }
-var AT_OUTFIELD = ['CB', 'RB', 'LB', 'CB', 'CDM', 'CM', 'CAM', 'CM', 'RW', 'ST', 'LW', 'ST'];
-// Age range parsed from the age-group label — the source of realistic ages
-// (fixes the old 56/58 bug that came from the seed).
 function _atStageRange(id) { var m = String(_acStage(id).label).match(/\d+/g) || ['0', '0']; return [parseInt(m[0], 10), parseInt(m[1] || m[0], 10)]; }
-function _atAgeFromDob(dob) { try { var d = new Date(dob), n = new Date('2026-07-30'); var a = n.getFullYear() - d.getFullYear(); var m = n.getMonth() - d.getMonth(); if (m < 0 || (m === 0 && n.getDate() < d.getDate())) a--; return (a >= 0 && a < 40) ? a : null; } catch (e) { return null; } }
-function _atPad2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
-// The outfield roles this age group needs, in the order the formation lists
-// them. Roster positions follow the shape rather than a fixed cycle, and the
-// list repeats when the squad is deeper than the starting eleven.
-function _atSquadRoles(id, size) {
-  // Depth first, then breadth. The cycle covers a full back line, a full
-  // midfield and a full front line before it repeats, so every formation the
-  // format offers finds cover on every line and every substitution has someone
-  // who can genuinely take the slot. Ordered so a short roster still reaches a
-  // right-back and a winger.
-  var slots = (typeof _sqSlotsFor === 'function') ? (_sqSlotsFor(_atDefaultFormation(id)) || []) : [];
-  var onPitch = slots.length || 11;
-  var n = Math.max(onPitch - 1, (size || (onPitch + 6)) - 2);      // outfield places; two keepers
-  // Cover arrives early: a second striker and a second centre-back are in the
-  // first eleven names, so a bench always has someone for every line.
-  var CYCLE = ['CB', 'LB', 'RB', 'CM', 'ST',            // the spine and both flanks
-               'CB', 'CDM', 'LW', 'RW', 'ST',           // second centre-back, both wings, second striker
-               'LM', 'RM', 'CM', 'LB', 'RB',            // width and depth through the middle
-               'CB', 'CAM', 'CF', 'LCM', 'RCM', 'CDM'];
-  var out = [];
-  for (var i = 0; i < n; i++) out.push(CYCLE[i % CYCLE.length]);
-  return out.length ? out : AT_OUTFIELD;
-}
+function _atAgeFromDob(dob) { var d = new Date(dob || NaN), n = new Date(); if (isNaN(d)) return null; var a = n.getFullYear() - d.getFullYear(), m = n.getMonth() - d.getMonth(); if (m < 0 || (m === 0 && n.getDate() < d.getDate())) a--; return a >= 0 && a < 60 ? a : null; }
 // What else a player can credibly do. One primary, then two to four related
 // roles with the side kept honest: a left-back covers the left wing-back and
 // left centre-back berths, never the right ones. This is what lets a formation
@@ -52681,50 +52814,6 @@ function _atAltPos(pos) {
   var base = k.replace(/^[LR](?=[A-Z]{2})/, '');
   return (AT_ALT_POS[base] || []).slice();
 }
-function _atEnrich(p, i, idx, id) {
-  var r = _acRng(_atHash(p.id) + 1);
-  // Position comes from the shape this age group actually plays, so the squad
-  // contains the lines the formation asks for. The old fixed cycle listed the
-  // forwards last, and a roster of eight or ten never reached them — every side
-  // ended up with four defenders and no strikers, which is why forward slots were
-  // filled by defenders and correctly flagged as out of position.
-  // Two keepers, then the outfield cycle — a squad always has cover in goal.
-  var line = _atSquadRoles(id, (typeof _acInStage === 'function') ? _acInStage(id).length : 0);
-  var pos = (i < 2) ? 'GK' : line[(i - 2) % line.length];
-  var sec = _atAltPos(pos).join(',') || 'SW';
-  var foot = ['Right', 'Right', 'Right', 'Left', 'Both'][Math.floor(r() * 5)];
-  var avail = (p.attention && r() < 0.45) ? 'Injured' : (r() < 0.14 ? 'Doubtful' : 'Available');
-  var fitness = avail === 'Injured' ? 38 + Math.floor(r() * 26) : 80 + Math.floor(r() * 20);
-  var morale = ['Excellent', 'Good', 'Good', 'Okay', 'Low'][Math.floor(r() * 5)];
-  var form = 4 + Math.floor(r() * 7);                                  // /10
-  var injury = avail === 'Injured' ? ['Ankle sprain', 'Minor knock', 'Hamstring strain', 'Growth-plate rest'][Math.floor(r() * 4)] : 'None';
-  var number = 1 + (_atHash(p.id + 'n') % 33);
-  var promotion = Math.max(15, Math.min(99, p.overall + Math.round((r() - 0.45) * 22) + (idx - 3) * 4));
-  var devStatus = p.attention ? 'Needs attention' : (p.overall >= 72 ? 'Ahead of stage' : 'On track');
-  // realistic age strictly inside the age-group range
-  var rng = _atStageRange(id), lo = rng[0], hi = rng[1], span = Math.max(1, hi - lo + 1);
-  var age = lo + (_atHash(p.id + 'a') % span);
-  var byr = 2026 - age;
-  var dob = byr + '-' + _atPad2(1 + (_atHash(p.id + 'mo') % 12)) + '-' + _atPad2(1 + (_atHash(p.id + 'dy') % 27));
-  var hR = idx < 1 ? [104, 124] : idx < 2 ? [120, 142] : idx < 3 ? [135, 162] : idx < 4 ? [152, 178] : idx < 5 ? [166, 187] : [172, 192];
-  var height = hR[0] + (_atHash(p.id + 'h') % (hR[1] - hR[0]));
-  var weight = Math.round(height * 0.30 + (_atHash(p.id + 'w') % 9) + idx);
-  var NAT = ['Portugal', 'Spain', 'France', 'Morocco', 'Brazil', 'Germany', 'Italy', 'Senegal', 'Belgium', 'Netherlands', 'England', 'Argentina'];
-  var SY = ['Reception', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7', 'Year 8', 'Year 9', 'Year 10', 'Year 11', 'Year 12', 'Year 13', 'College', 'University'];
-  return {
-    id: p.id, name: p.name, stage: p.stage, dims: p.dims, overall: p.overall,
-    attendance: p.attendance, attention: p.attention, entryYear: p.entryYear,
-    number: number, pos: pos, secondary: sec, foot: foot, availability: avail,
-    fitness: fitness, morale: morale, form: form, injury: injury,
-    devScore: p.overall, promotion: promotion, devStatus: devStatus,
-    age: age, dob: dob, height: height, weight: weight,
-    nationality: NAT[_atHash(p.id + 'nt') % NAT.length], joining: (byr + 5 + (_atHash(p.id + 'jn') % 4)) + '-09-01',
-    schoolYear: SY[Math.max(0, Math.min(SY.length - 1, age - 4))], guardian: '', emergency: '',
-    medicalRestrictions: 'None', medical: injury === 'None' ? 'Fit' : 'Monitoring', photo: null,
-    notes: [], assessments: []
-  };
-}
-// Per-team editable overlay (isolated in the team store, keyed by player id).
 /**
  * Send an academy player's new photo to the record that outlives this browser.
  *
@@ -52783,57 +52872,58 @@ function _atPersistPhoto(playerId, dataUrl) {
 }
 
 function _atOverlay(id) { var t = _atTeam(id); if (!t.players || typeof t.players !== 'object') t.players = {}; return t.players; }
-function _atApplyOverlay(base, o) {
-  if (!o) return base;
-  var p = {}; for (var k in base) p[k] = base[k];
-  if (o.info) { for (var f in o.info) { if (o.info[f] !== undefined && o.info[f] !== '') p[f] = o.info[f]; } if (o.info.dob) { var a = _atAgeFromDob(o.info.dob); if (a != null) p.age = a; } }
-  ['availability', 'morale', 'medical', 'medicalRestrictions', 'devStatus', 'photo'].forEach(function (kk) { if (o[kk] !== undefined && o[kk] !== null) p[kk] = o[kk]; });
-  if (typeof o.attendance === 'number') p.attendance = o.attendance;
-  p.notes = (o.notes || []).slice(); p.assessments = (o.assessments || []).slice();
-  p.archived = !!o.archived; p.promoted = !!o.promoted;
-  if (p.availability === 'Injured' && p.injury === 'None') p.injury = 'Under review';
-  if (p.availability !== 'Injured' && o.availability) p.injury = 'None';
-  return p;
-}
-function _atNewBase(pid, o, idx, id) {
-  var rng = _atStageRange(id), mid = Math.round((rng[0] + rng[1]) / 2), byr = 2026 - mid;
-  var base = {
-    id: pid, name: 'New Player', stage: id, dims: {}, overall: 55, attendance: 92, attention: false, entryYear: 2026,
-    number: 1 + (_atHash(pid + 'n') % 33), pos: 'CM', secondary: 'CAM', foot: 'Right', availability: 'Available',
-    fitness: 92, morale: 'Good', form: 6, injury: 'None', devScore: 55, promotion: 50, devStatus: 'On track',
-    age: mid, dob: byr + '-01-15', height: rng[0] * 6 + 90, weight: 40 + mid, nationality: '—', joining: '2026-09-01',
-    schoolYear: '—', guardian: '', emergency: '', medicalRestrictions: 'None', medical: 'Fit', photo: null, notes: [], assessments: []
-  };
-  AC_DIMS.forEach(function (d) { base.dims[d[0]] = 48 + (_atHash(pid + d[0]) % 20); });
-  return _atApplyOverlay(base, o);
-}
-// Enriched, isolated roster (base seeded players + coach-added, minus archived).
+// ── the squad of one team ───────────────────────────────────────────────────
+// The players the server files under this team, and nobody else's. Before the roster of this club has
+// been read there is no squad to show, and nothing stands in for one.
+function _atRosterReady() { return _thIsHydrated() && !!_TH.clubId && _thRosterIsCurrent(); }
 function _atRoster(id) {
-  // Hydrated: this age group is the players the server files under this age
-  // group's team, and nobody else's. Isolation is the team row itself.
-  if (typeof _thRosterFor === 'function') {
-    var own = _thRosterFor(_acStage(id).label);
-    if (own) return own.map(function (p) { return _atFromServer(p, id); });
-  }
-  var idx = _atStageCfg(id).tier, ov = _atOverlay(id);
-  var list = _acInStage(id).map(function (p, i) { return _atApplyOverlay(_atEnrich(p, i, idx, id), ov[p.id]); });
-  Object.keys(ov).forEach(function (pid) { if (ov[pid] && ov[pid].__new) list.push(_atNewBase(pid, ov[pid], idx, id)); });
-  return list.filter(function (p) { return !p.archived; });
+  if (!_atRosterReady() || !window.State || !Array.isArray(State.players)) return [];
+  var ov = (_atTeam(id).players) || {};
+  return State.players.filter(function (p) { return p && p.teamId === id && p.isActive !== false; }).map(function (p) {
+    var out = _atFromServer(p, id);
+    if (ov[p.id] && ov[p.id].photo) out.photo = ov[p.id].photo;       // a photo on its way to the server
+    return out;
+  });
 }
+// A server player, in the shape an age group's screens read. A field nobody filled in is null, and so is
+// a column still at the value the database gives every new player (overall and potential 70, condition 100).
+function _atFromServer(p, id) {
+  var hidden = Array.isArray(p.restricted) ? p.restricted : [], noMed = hidden.indexOf('injuries') >= 0;
+  var pos = SQ_POSREV[p.position] || p.position || '—', num = typeof p.number === 'number' ? p.number : null;
+  var med = p.isInjured ? 'INJURED' : (p.medicalStatus || 'HEALTHY'), given = function (v) { return typeof v === 'number' && v > 0 ? v : null; };
+  var other = Array.isArray(p.trainedPositions) ? p.trainedPositions.map(function (x) { return SQ_POSREV[x] || x; }).join(',') : (p.trainedPositions || p.roles || '');
+  return {
+    id: p.id, teamId: p.teamId, stage: id, name: ((p.firstName || '') + ' ' + (p.lastName || '')).trim() || '—', raw: p, restricted: p.restricted,
+    number: num, num: num, pos: pos, cat: SQ_CATOF[pos] || 'mf', secondary: other === pos ? '' : other,
+    foot: { LEFT: 'Left', RIGHT: 'Right', BOTH: 'Both' }[p.preferredFoot] || null,
+    dob: p.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : null, age: _atAgeFromDob(p.dateOfBirth),
+    height: given(p.height), weight: given(p.weight), nationality: p.nationality && p.nationality !== '—' ? p.nationality : null,
+    nat: p.flag && !/^[A-Z]{2,3}$/.test(p.flag) ? p.flag : _sqFlag(p.nationality), joined: p.joinedAt ? String(p.joinedAt).slice(0, 10) : null,
+    photo: p.avatar || null, form: given(p.form), morale: p.morale || null,
+    overall: p.overallRating === 70 && p.potential === 70 ? null : given(p.overallRating),
+    condition: p.condition === 100 ? null : given(p.condition),
+    medical: noMed ? null : med, availability: noMed ? null : AT_MEDICAL[med] || null,
+    notes: p.notes || '', captain: !!p.isCaptain, vice: !!p.isViceCaptain
+  };
+}
+var AT_MEDICAL = { HEALTHY: 'Available', INJURED: 'Injured', RECOVERING: 'Recovering', SUSPENDED: 'Suspended', UNAVAILABLE: 'Unavailable' };
 function _atFindPlayer(id, pid) { var r = _atRoster(id); for (var i = 0; i < r.length; i++) if (r[i].id === pid) return r[i]; return null; }
-// dev-status → tone (colour coding)
-function _atDevTone(s) { return s === 'Needs attention' ? 'warn' : (s === 'Medical Monitoring' || s === 'Return to Training' ? 'danger' : (s === 'Recently Promoted' ? 'accent' : (s === 'Ahead of stage' ? 'cyan' : 'ok'))); }
 function _atInitials(name) { return String(name || '').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); }
-// Presentational status chip for a player card — derived purely from EXISTING
-// fields (availability/promotion/devStatus/devScore); does not alter them.
 
-// Categorical morale mapped to a bar-fill percentage for display only (the
-// stored value + label shown remain the original word, e.g. "Good").
-function _atMoraleVal(m) { return { Excellent: 96, Good: 74, Okay: 50, Low: 26 }[m] || 50; }
+// One write, then the club's roster read again: what is on screen is what the server holds.
+function _atSaid(e) { try { showToast((e && (e.userMessage || e.message)) || 'Something went wrong. Please retry.', 'error'); } catch (_) {} }
+function _atWrite(run) {
+  return Promise.resolve().then(run).then(function () {
+    return _thRefresh().catch(function () {}).then(function () {
+      _ATP.pid = null; _tfDropCtx();
+      try { showToast(t('common.saved'), 'success'); } catch (_) {}
+      if (AT.section === 'training') { _acRepaint(); _trnRender(); _atRenderPlayerModal(); } else if (AT.active && document.getElementById('at-shell')) renderAcademyTeamPage();
+      return true;
+    });
+  }, function (e) { _atSaid(e); return false; });
+}
 
-
-// Normalised, auto-seeded lineup for a team (starters default to best-available
-// by position for the current format). Persisted per team → fully isolated.
+// The coach's lineup for one team, kept on this device. Empty until somebody chooses it.
 function _atLineup(id) {
   var t = _atTeam(id);
   if (!t.lineup || Array.isArray(t.lineup) || typeof t.lineup !== 'object') t.lineup = {};
@@ -52842,44 +52932,15 @@ function _atLineup(id) {
   if (!Array.isArray(lu.subs)) lu.subs = [];
   if (!('captain' in lu)) lu.captain = null;
   if (!('gk' in lu)) lu.gk = null;
-  if (!Array.isArray(lu.history)) lu.history = [];
-  var roster = _atRoster(id), ids = roster.map(function (p) { return p.id; });
-  // drop any stale ids (roster is stable but be safe)
-  lu.starters = lu.starters.filter(function (x) { return ids.indexOf(x) >= 0; });
-  lu.subs = lu.subs.filter(function (x) { return ids.indexOf(x) >= 0 && lu.starters.indexOf(x) < 0; });
-  var need = _atStarterCount(t.formation.name);
-  if (!lu.starters.length) {
-    // seed: GK first, then next available outfield up to the format size
-    var gk = roster.filter(function (p) { return p.pos === 'GK' && p.availability !== 'Injured'; })[0] || roster.filter(function (p) { return p.pos === 'GK'; })[0];
-    // Seed the group the shape actually asks for: fill each outfield slot with an
-    // available player of that line before falling back. Taking the first N in
-    // roster order seated defenders in forward slots, which the position check
-    // then correctly flagged.
-    var picked = [], used = {};
-    if (gk) { picked.push(gk.id); used[gk.id] = 1; }
-    var slots = (typeof _sqSlotsFor === 'function') ? (_sqSlotsFor(t.formation.name) || []) : [];
-    var fit = function (p, cat, allowInjured) {
-      if (used[p.id] || p.pos === 'GK') return false;
-      if (!allowInjured && p.availability === 'Injured') return false;
-      var g = _atPosGroup(p.pos), c = g === 'GK' ? 'gk' : g === 'DEF' ? 'df' : g === 'MID' ? 'mf' : 'fw';
-      return c === cat;
-    };
-    slots.forEach(function (s) {
-      if (s.c === 'gk' || picked.length >= need) return;
-      var m = roster.filter(function (p) { return fit(p, s.c, false); })[0]
-           || roster.filter(function (p) { return fit(p, s.c, true); })[0];
-      if (m) { picked.push(m.id); used[m.id] = 1; }
-    });
-    roster.forEach(function (p) { if (picked.length < need && !used[p.id] && p.availability !== 'Injured') { picked.push(p.id); used[p.id] = 1; } });
-    roster.forEach(function (p) { if (picked.length < need && !used[p.id]) { picked.push(p.id); used[p.id] = 1; } });
-    lu.starters = picked;
-    if (gk) lu.gk = gk.id;
-    if (!lu.captain) { var cap = roster.filter(function (p) { return picked.indexOf(p.id) >= 0 && p.pos !== 'GK'; }).sort(function (a, b) { return b.overall - a.overall; })[0]; if (cap) lu.captain = cap.id; }
-    var rest = roster.filter(function (p) { return picked.indexOf(p.id) < 0; }).slice(0, Math.max(3, Math.round(need / 2)));
-    lu.subs = rest.map(function (p) { return p.id; });
-    _atSave();
+  if (_atRosterReady()) {
+    var ids = _atRoster(id).map(function (p) { return p.id; });
+    lu.starters = lu.starters.filter(function (x) { return ids.indexOf(x) >= 0; });
+    lu.subs = lu.subs.filter(function (x) { return ids.indexOf(x) >= 0 && lu.starters.indexOf(x) < 0; });
+    if (ids.indexOf(lu.captain) < 0) lu.captain = null;
+    if (ids.indexOf(lu.gk) < 0) lu.gk = null;
   }
   // keep starters within format size if formation shrank
+  var need = _atStarterCount(t.formation.name);
   if (lu.starters.length > need) { lu.subs = lu.starters.slice(need).concat(lu.subs); lu.starters = lu.starters.slice(0, need); }
   return lu;
 }
@@ -52890,24 +52951,12 @@ function _atDefaultTactics(id) {
   for (var k in t) out[k] = t[k];
   return out;
 }
-function _atDefaultStaff(id) {
-  var head = _acResponsible(id);
-  var st = _acStage(id), n = st.coachN || 3;
-  var roles = ['Head Coach', 'Assistant Coach', 'Goalkeeping Coach', 'Fitness Coach', 'Welfare Officer'];
-  var pool = ['Miguel Santos', 'Sofia Almeida', 'Ahmed Hassan', 'Lucas Meyer', 'David Silva', 'Marco Rossi', 'Nadia Cheb', 'Paulo Reis', 'Karim B.', 'Ines Costa'];
-  var staff = [{ name: head, role: 'Head Coach', responsible: true }];
-  for (var k = 1; k < n; k++) staff.push({ name: pool[(_atStageCfg(id).tier * 2 + k) % pool.length], role: roles[k % roles.length], responsible: false });
-  return staff;
-}
 
-// Age-group context object used everywhere in the workspace.
+// One team, as every part of its workspace names it: its own name, its age and the stage it plays at.
 function _atCtx(id) {
-  var st = _acStage(id);
-  return { id: id, label: st.label, name: st.name, accent: st.accent, stage: st, idx: _atStageCfg(id).tier };
+  var st = _acStage(id), tm = _acTeam(id), a = _acAges(id);
+  return { id: id, label: tm ? tm.name : st.label, age: a ? a.label : st.label, name: st.name, accent: st.accent, stage: st, idx: _atStageCfg(id).tier };
 }
-// KPIs shown adapt by stage: youngest groups don't show professional metrics.
-function _atShowProKpis(id) { return !!_atStageCfg(id).proKpis; }
-function _atShowPromotion(id) { return !!_atStageCfg(id).promotion; }
 
 // The age-group workspace navigates like the First Team: a dashboard, the squad
 // (which opens the Lineup / Formation / Tactics module hub) and Training (which
@@ -52935,14 +52984,13 @@ var AT_REDIRECT = {
 
 // ── Enter / leave ──
 function _atEnter(id) {
-  if (!_acCanOpen(id)) { try { showToast('You do not have access to that team', 'error'); } catch (e) {} return; }
-  _atTeam(id);                 // ensure isolated store exists
-  AT.active = id; AT.section = 'dashboard';
-  AT.openPlayer = null; AT.profileTab = 'overview'; AT.q = ''; AT.posF = 'ALL'; AT.availF = 'ALL'; AT.staffEdit = null; AT.luSel = null; AT.luView = null;
+  if (!_acTeam(id) || !_acCanOpen(id)) { try { showToast('You do not have access to that team', 'error'); } catch (e) {} return; }
+  AT.active = id; AT.section = 'dashboard'; AT.openPlayer = null; AT.profileTab = 'overview'; AT.luView = null;
+  _TR_PULLS['academy:' + id] = false; _ACF.people[id] = null;       // read again on every visit
   navTo('academy-team');
 }
-function _atBack() { AT.active = null; AT.openPlayer = null; AT.staffEdit = null; navTo('academy'); }
-function _atGo(section) { AT.section = section; AT.openPlayer = null; AT.q = ''; AT.posF = 'ALL'; AT.availF = 'ALL'; AT.staffEdit = null; AT.luSel = null; AT.luView = null; renderAcademyTeamPage(); }
+function _atBack() { AT.active = null; AT.openPlayer = null; navTo('academy'); }
+function _atGo(section) { AT.section = section; AT.openPlayer = null; AT.luView = null; renderAcademyTeamPage(); }
 window._atEnter = _atEnter; window._atBack = _atBack; window._atGo = _atGo;
 
 // ── Shell ──
@@ -52957,44 +53005,19 @@ function renderAcademyTeamPage() {
   var el = document.getElementById('at-shell'); if (!el) return;
   var id = AT.active;
   // Guard: no team selected, or the current user is not allowed → bounce out.
-  if (!id || !_acStage(id) || !_acCanOpen(id)) { _atBack(); return; }
+  if (!id || !_acTeam(id) || !_acCanOpen(id)) { _atBack(); return; }
   _atResolveSection();          // settle a retired/unknown section before the nav is built
-  var c = _atCtx(id);
   // Being in the club opens the team's shell. Working on the team opens what is
   // inside it. When the server says this reader is not on this team, the
   // workspace is not drawn and then disabled — it is not drawn: the private
   // modules are never rendered, never requested and never in the document.
   var locked = !_acCanSeeInside(id);
-  el.innerHTML =
-    '<div class="at-head" style="--acc:' + c.accent + '">'
-      + '<button class="at-back" type="button" data-at-back>' + _dirArrow() + ' ' + t('academy.backToAcademy') + '</button>'
-      + '<div class="at-head-id">'
-        + '<span class="at-head-crest">' + _viEscSafe(c.label.replace(/U/g, '').split('–')[0]) + '</span>'
-        + '<div class="at-head-txt"><span class="at-head-kicker">' + _teamClubBadgeHtml() + 'ACADEMY</span>'
-        + '<b>' + _viEscSafe(c.label) + '</b>'
-        + '<i>' + _viEscSafe(c.name) + ' Stage · Responsible Coach: ' + _viEscSafe(_acResponsible(id)) + '</i></div>'
-      + '</div>'
-      + (_acCanManage(id) ? '' : '<div class="at-ro">'
-          + '<span class="at-ro-ic" aria-hidden="true">' + _lgIcon('lock') + '</span>'
-          + '<span class="at-ro-t">You are not assigned to manage this team</span>'
-          + '<span class="at-ro-s">Read-only access. Contact a club admin for team access.</span>'
-          + '</div>')
-      // A squad size, a development average, a formation and the next session
-      // are the team's own numbers. They belong to the people who work on it,
-      // so a locked header carries the identity and not the operation.
-      + (locked ? '' : '<div class="at-head-meta">'
-        + '<span>' + _acInStage(id).length + ' players</span>'
-        + '<span>' + (c.stage.coachN || 0) + ' coaches</span>'
-        + '<span>Dev ' + (_acStageAvg(id) || '—') + '</span>'
-        + '<span>' + _viEscSafe(_atTeam(id).formation.name) + ' · ' + _atFormatLabel(id) + '</span>'
-        + '<span>Next: ' + _viEscSafe(_atNextEvent(id)) + '</span>'
-      + '</div>')
-    + '</div>'
+  el.innerHTML = _famInlineToData(_atHeadHtml(id, locked)
     + (locked
       ? _atLockedBodyHtml(id)
       : '<div class="at-body">'
-      + '<nav class="at-nav">' + AT_SECTIONS.map(function (s) {
-          return '<button class="at-nav-item' + (AT.section === s[0] ? ' is-on' : '') + '" type="button" data-at-go="' + s[0] + '"><span class="at-nav-ic">' + s[2] + '</span>' + s[1] + '</button>';
+      + '<nav class="at-nav" aria-label="Academy">' + AT_SECTIONS.map(function (s) {
+          return '<button class="at-nav-item' + (AT.section === s[0] ? ' is-on" aria-current="page' : '') + '" type="button" data-at-go="' + s[0] + '"><span class="at-nav-ic" aria-hidden="true">' + s[2] + '</span>' + s[1] + '</button>';
         }).join('') + '</nav>'
       + '<div class="at-content' + (AT.section === 'training' ? ' at-content--full' : '')
         + (AT.section === 'matchCenter' || AT.section === 'familistaLeague' ? ' at-content--mc' : '') + '" id="at-content">'
@@ -53007,8 +53030,9 @@ function renderAcademyTeamPage() {
     // down and re-created, on every one of those interactions. The First Team
     // never did that: it writes the dialog and leaves the page alone. Same
     // lifecycle here now.
-    + '<div id="at-modal-host"></div>';
+    + '<div id="at-modal-host"></div>');
   _atRenderPlayerModal();
+  _acEnsure();
   // Each module draws itself into the host its section just made, scoped to
   // THIS age group's own team. They are the same modules the First Team uses —
   // the same table, the same calendar, the same match workspace — reading a
@@ -53016,6 +53040,31 @@ function renderAcademyTeamPage() {
   if (locked) return;
   _atPaintLeague(id);
   _atPaintMatchCenter(id);
+  _acPeople(id);
+}
+function _atHeadHtml(id, locked) {
+  var c = _atCtx(id), roster = _atRosterReady() ? _atRoster(id) : null, next = (_acAhead(id) || [])[0];
+  return '<div class="at-head" style="--acc:' + c.accent + '">'
+      + '<button class="at-back" type="button" data-at-back>' + _dirArrow() + ' ' + t('academy.backToAcademy') + '</button>'
+      + '<div class="at-head-id">'
+        + '<span class="at-head-crest" data-no-i18n>' + _viEscSafe(c.age) + '</span>'
+        + '<div class="at-head-txt"><span class="at-head-kicker">' + _teamClubBadgeHtml() + 'ACADEMY</span>'
+        + '<b data-user-content>' + _viEscSafe(c.label) + '</b>'
+        + '<span class="at-head-sub"><span>' + _viEscSafe(c.name) + ' Stage</span> · <span>Responsible Coach</span>: <span data-user-content>' + _viEscSafe(_acResponsible(id)) + '</span></span></div>'
+      + '</div>'
+      + (_acCanManage(id) ? '' : '<div class="at-ro">'
+          + '<span class="at-ro-ic" aria-hidden="true">' + _lgIcon('lock') + '</span>'
+          + '<span class="at-ro-t">You are not assigned to manage this team</span>'
+          + '<span class="at-ro-s">Read-only access. Contact a club admin for team access.</span>'
+          + '</div>')
+      // The squad, the staff and the next session are the team's own. They belong to
+      // the people who work on it, so a locked header carries the identity and not the operation.
+      + (locked ? '' : '<div class="at-head-meta">'
+        + '<span><span>Players</span> <b>' + _acNum(roster && roster.length) + '</b></span>'
+        + '<span><span>Technical staff</span> <b>' + _acNum(_acStaffCount(id)) + '</b></span>'
+        + (next ? '<span><span>Next session</span> <b data-user-content>' + _viEscSafe(_acWhen(next.scheduledAt)) + '</b></span>' : _acAhead(id) ? '<span>Next: No session scheduled</span>' : '')
+      + '</div>')
+    + '</div>';
 }
 
 // The locked workspace.
@@ -53046,7 +53095,7 @@ function _atLockedBodyHtml(id) {
         + '<div class="at-lk-head">'
         + _lgIdent({ clubId: _famActiveClubId(), name: c.label, sub: _clubNameOf(_famActiveClubId(), '') || '', size: 34 })
         + '<div class="at-lk-facts">'
-        + '<div class="at-lk-fact"><span data-no-i18n>' + t('academy.ageGroup') + '</span><b data-user-content>' + _viEscSafe(c.label) + '</b></div>'
+        + '<div class="at-lk-fact"><span data-no-i18n>' + t('academy.ageGroup') + '</span><b data-no-i18n>' + _viEscSafe(c.age) + '</b></div>'
         + '<div class="at-lk-fact"><span>Responsible coach</span><b data-user-content>' + _viEscSafe(_acResponsible(id)) + '</b></div>'
         + '</div></div>'
         + _lgEmpty('You are not assigned to manage this team',
@@ -53088,44 +53137,10 @@ function _atPaintLeague(id) {
 
 // ── this age group's Match Center ───────────────────────────────────────────
 //
-// The team a card stands for is a real Team row, and its id is what scopes the
-// calendar. Until the session has hydrated its teams there is no id to scope
-// with, and the section says so rather than showing the First Team's fixtures —
-// which is what an unscoped call would have returned.
-function _atServerTeamId(id) {
-  try {
-    var stage = _acStage(id);
-    if (!stage) return null;
-    // The name the bootstrap wrote, when this club was set up through it.
-    if (typeof _thTeamIdFor === 'function'
-        && (typeof _thIsHydrated !== 'function' || _thIsHydrated())) {
-      var byName = _thTeamIdFor(stage.label);
-      if (byName) return byName;
-    }
-    // A club that existed before that bootstrap names its age groups whatever
-    // it names them — "FC Familista — U17" rather than "U17–U19" — and files
-    // them under whichever ACADEMY_U* kind it chose. The AGE is the fact both
-    // sides agree on, so the team whose kind names an age inside this stage's
-    // band is this stage's team. Without this the section would fall back to an
-    // unscoped call, which is the First Team's calendar — the leak this exists
-    // to prevent.
-    if (_TA.state === 'ready' && typeof _atStageRange === 'function') {
-      var band = _atStageRange(id);
-      var best = null;
-      for (var i = 0; i < _TA.teams.length; i++) {
-        var tm = _TA.teams[i];
-        if (!tm.isAcademy) continue;
-        var age = parseInt(String(tm.kind).replace(/\D+/g, ''), 10);
-        if (isNaN(age) || age < band[0] || age > band[1]) continue;
-        // The oldest age the band covers is the one it is named for, so the
-        // nearest to the top of the band wins when a band spans several kinds.
-        if (!best || age > best.age) best = { age: age, teamId: tm.teamId };
-      }
-      if (best) return best.teamId;
-    }
-    return null;
-  } catch (_) { return null; }
-}
+// The workspace is opened by a real Team row, so its id is what scopes the
+// calendar and the table. An id that is no team of this club scopes nothing,
+// and the section says so rather than showing the First Team's fixtures.
+function _atServerTeamId(id) { return _acTeam(id) ? id : null; }
 
 function _atSecMatchCenter(id) {
   var teamId = _atServerTeamId(id);
@@ -53157,14 +53172,14 @@ function _atPaintMatchCenter(id) {
 function _atRenderPlayerModal() {
   var host = document.getElementById('at-modal-host');
   if (!host) return;
-  host.innerHTML = _atPlayerModal(AT.active);
-}
-// Next scheduled session/match label for the header.
-function _atNextEvent(id) {
-  var t = _atTeam(id);
-  if (t.training && t.training.sessions.length) { var s = t.training.sessions[t.training.sessions.length - 1]; return s.title + ' (' + s.date + ')'; }
-  if (t.matches && t.matches.length) { var m = t.matches[t.matches.length - 1]; return 'vs ' + m.opp + ' (' + m.date + ')'; }
-  return 'No session scheduled';
+  var had = !!host.firstChild, was = host.contains(document.activeElement) ? document.activeElement : null;
+  var back = !had ? '.sq-plm-close' : !was ? '' : was.hasAttribute('data-at-ptab') ? '[data-at-ptab="' + AT.profileTab + '"]' : was.hasAttribute('data-at-do') ? '[data-at-do="' + was.getAttribute('data-at-do') + '"]' : '.sq-plm-close';
+  host.innerHTML = _famInlineToData(_atPlayerModal(AT.active));
+  if (!host.firstChild) { if (had && _ATP.from && document.contains(_ATP.from)) _ATP.from.focus(); _ATP.from = null; return; }
+  if (!had) _ATP.from = document.activeElement;
+  host.querySelector('.sq-plm-content').tabIndex = 0;               // it scrolls, so the keyboard reaches it
+  var on = back && host.querySelector(back); if (on) on.focus();
+  _atReadPlayer(AT.active, AT.openPlayer);
 }
 
 // ── Section router ──
@@ -53196,205 +53211,11 @@ function _atSection(id, sec) {
 function _atCard(title, body, sub) {
   return '<div class="at-card"><div class="at-card-h">' + _viEscSafe(title) + (sub ? '<span>' + _viEscSafe(sub) + '</span>' : '') + '</div><div class="at-card-b">' + body + '</div></div>';
 }
-function _atSecHead(id, title, desc) {
-  var c = _atCtx(id);
-  return '<div class="at-sec-head"><h2>' + _viEscSafe(title) + '</h2><p>' + _viEscSafe(desc) + '</p><span class="at-sec-tag" style="background:' + c.accent + '22;color:' + c.accent + ';border-color:' + c.accent + '55">' + _viEscSafe(c.label + ' · ' + c.name) + '</span></div>';
-}
-
 // ── Sections ──
 function _atSecDashboard(id) {
   return _dashRender(_dashAcademyCtx(id));
 }
-/* ── Age-adaptive player profile config ─────────────────────────────────── */
-var AT_TABS_MASTER = [
-  ['overview', 'Overview', 0], ['development', 'Development', 0], ['skills', 'Skills', 0],
-  ['physical', 'Physical', 0], ['tactical', 'Tactical', 1], ['psychological', 'Psychological', 1],
-  ['social', 'Social', 0], ['medical', 'Medical', 2], ['attendance', 'Attendance', 0],
-  ['assessments', 'Assessments', 1], ['goals', 'Goals', 0], ['match', 'Match Stats', 2],
-  ['readiness', 'Readiness', 2], ['promotion', 'Promotion', 2], ['video', 'Video', 3],
-  ['contract', 'Contract', 3], ['reports', 'Reports', 1]
-];
-function _atProfileTabs(idx) { return AT_TABS_MASTER.filter(function (m) { return idx >= m[2]; }); }
 function _atPosGroup(pos) { if (pos === 'GK') return 'GK'; if (/^(CB|RB|LB|RWB|LWB|SW)$/.test(pos)) return 'DEF'; if (/^(CDM|CM|CAM|RM|LM|DM|AM)$/.test(pos)) return 'MID'; return 'FWD'; }
-function _atAttr(p, key) { var base = (p.dims && p.dims[key] != null) ? p.dims[key] : p.overall; var r = _acRng(_atHash(p.id + key)); return Math.max(18, Math.min(99, Math.round(base + (r() - 0.5) * 10))); }
-// Skills shown per stage — youth-appropriate labels, mapped to a dimension.
-function _atSkillSet(idx) {
-  if (idx <= 0) return [['Ball control', 'technical'], ['Dribbling', 'technical'], ['Passing', 'technical'], ['First touch', 'technical'], ['Coordination', 'physical'], ['Agility', 'physical'], ['Creativity', 'tactical'], ['Confidence', 'psychological'], ['Decision-making', 'decision']];
-  if (idx === 1) return [['First touch', 'technical'], ['Passing', 'technical'], ['Dribbling', 'technical'], ['Shooting', 'technical'], ['Positioning', 'tactical'], ['Scanning', 'tactical'], ['Decision-making', 'decision'], ['Game intelligence', 'tactical'], ['Speed', 'physical'], ['Agility', 'physical'], ['Communication', 'social']];
-  if (idx === 2) return [['Technical quality', 'technical'], ['Tactical understanding', 'tactical'], ['Strength', 'physical'], ['Speed', 'physical'], ['Decision-making', 'decision'], ['Match performance', 'tactical'], ['Discipline', 'educational'], ['Psychological readiness', 'psychological']];
-  return [['Technical performance', 'technical'], ['Tactical execution', 'tactical'], ['Physical readiness', 'physical'], ['Consistency', 'psychological'], ['Mentality', 'psychological'], ['Leadership', 'social'], ['First-team readiness', 'decision']];
-}
-function _atBars(p, pairs) {
-  return '<div class="at-bars">' + pairs.map(function (pr) {
-    var v = _atAttr(p, pr[1]);
-    return '<div class="at-bar"><span class="at-bar-l">' + _viEscSafe(pr[0]) + '</span><span class="at-bar-t"><i style="width:' + v + '%"></i></span><b>' + v + '</b></div>';
-  }).join('') + '</div>';
-}
-function _atAvailTone(a) { return a === 'Injured' ? 'danger' : (a === 'Doubtful' ? 'warn' : 'ok'); }
-function _atChip(label, val, tone) { return '<span class="at-plchip' + (tone ? ' at-plchip--' + tone : '') + '"><span>' + _viEscSafe(label) + '</span><b>' + _viEscSafe(String(val)) + '</b></span>'; }
-
-/* ── Academy Lineup · matchday selection room ──────────────────────────────
-   Presentation only. Every player comes from _atRoster(id) (the same source
-   the Academy Players/Squad page uses), every mutation goes through the
-   existing data-at-start / -bench / -captain / -gk / -formation /
-   -save-lineup / -reset-lineup handlers. No new data, route or backend. */
-
-// Avatar face: real photo when the roster has one, polished initials plate otherwise.
-
-// One obvious status per player — never several competing labels.
-
-// Named, unambiguous controls — no bare letters. Same handlers as before.
-
-// Selection-board card. Keeps every value the roster carries.
-
-
-
-
-// Age-group summary tiles (all values from THIS group only).
-
-// Age-group identity header for the squad page.
-function _atIdentityStrip(id) {
-  var c = _atCtx(id), st = c.stage, t = _atTeam(id);
-  var chips = [
-    ['Development stage', st.name], ['Responsible coach', _acResponsible(id)], ['Players', _atRoster(id).length],
-    ['Coaches', st.coachN], ['Formation', t.formation.name + ' · ' + _atFormatLabel(id)],
-    ['Current objective', (t.settings && t.settings.focus) || (st.objectives || ['—'])[0]], ['Next session', _atNextEvent(id)]
-  ];
-  return '<div class="at-ident" style="--acc:' + c.accent + '">'
-    + '<div class="at-ident-top"><span class="at-ident-crest">' + _viEscSafe(c.label.replace(/U/g, '').split('–')[0]) + '</span>'
-      + '<div class="at-ident-h"><span class="at-ident-kicker">' + _teamClubBadgeHtml() + 'ACADEMY AGE GROUP</span><b>' + _viEscSafe(c.label) + ' · ' + _viEscSafe(st.name) + '</b></div></div>'
-    + '<div class="at-ident-chips">' + chips.map(function (k) { return '<div class="at-ident-chip"><span>' + _viEscSafe(k[0]) + '</span><b>' + _viEscSafe(String(k[1])) + '</b></div>'; }).join('') + '</div>'
-  + '</div>';
-}
-// Premium roster card (development-focused, no adult transfer-market fields).
-// Every field previously shown here is still shown; only presentation changed.
-
-
-/* ── Coaching Staff — premium redesign (visual + frontend-computed only) ──
-   The stored staff record is exactly { name, role, responsible }. Every other
-   attribute shown below (department, accent, description, coverage state) is
-   derived from that existing role string via static lookup tables — nothing
-   is invented, saved, or added to the data model. No photo/qualification/
-   nationality field exists, so cards always use an initials avatar and omit
-   those fields entirely, per the source data. */
-var AT_STAFF_DEPTS = ['Technical Coaching', 'Goalkeeping', 'Athletic Performance', 'Match Analysis', 'Medical Support', 'Player Welfare', 'Team Operations'];
-var AT_ROLE_META = {
-  'Head Coach': { dept: 'Technical Coaching', tone: 'gold', desc: 'Owns the football methodology, team development and match preparation.' },
-  'Assistant Coach': { dept: 'Technical Coaching', tone: 'blue', desc: 'Supports session delivery, unit coaching and individual player development.' },
-  'Goalkeeping Coach': { dept: 'Goalkeeping', tone: 'teal', desc: 'Leads goalkeeper-specific technical and tactical development.' },
-  'Fitness Coach': { dept: 'Athletic Performance', tone: 'orange', desc: 'Manages physical preparation, load, speed, strength and recovery.' },
-  'Welfare Officer': { dept: 'Player Welfare', tone: 'cyan', desc: 'Supports player wellbeing, safeguarding and day-to-day welfare needs.' }
-};
-function _atRoleMeta(role) { return AT_ROLE_META[role] || { dept: 'Team Operations', tone: 'silver', desc: "Supports the age group's day-to-day football operations." }; }
-// Recommended core/support structure per development stage — Familista
-// guidance only (never auto-created); indexed to match AC_STAGES order.
-var AT_STAFF_TIERS = [
-  { core: [['Head Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching']],
-    support: [['Player Welfare Contact', 'Player Welfare'], ['Team Coordinator', 'Team Operations']] },
-  { core: [['Head Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching']],
-    support: [['Goalkeeping Coach', 'Goalkeeping'], ['Team Coordinator', 'Team Operations'], ['Player Welfare Contact', 'Player Welfare']] },
-  { core: [['Head Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Goalkeeping Coach', 'Goalkeeping']],
-    support: [['Athletic / Movement Coach', 'Athletic Performance'], ['Physiotherapy / First-Aid Support', 'Medical Support'], ['Team Manager', 'Team Operations'], ['Player Welfare Contact', 'Player Welfare']] },
-  { core: [['Head Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Goalkeeping Coach', 'Goalkeeping'], ['Athletic Performance Coach', 'Athletic Performance']],
-    support: [['Performance Analyst', 'Match Analysis'], ['Physiotherapist', 'Medical Support'], ['Team Manager', 'Team Operations'], ['Sport Psychologist', 'Player Welfare'], ['Safeguarding Contact', 'Player Welfare']] },
-  { core: [['Head Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Goalkeeping Coach', 'Goalkeeping'], ['Strength & Conditioning Coach', 'Athletic Performance'], ['Performance Analyst', 'Match Analysis']],
-    support: [['Physiotherapist', 'Medical Support'], ['Team Manager', 'Team Operations'], ['Sport Psychologist', 'Player Welfare'], ['Nutrition Specialist', 'Medical Support'], ['Club Doctor', 'Medical Support']] },
-  { core: [['Head Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Assistant Coach', 'Technical Coaching'], ['Individual Development Coach', 'Technical Coaching'], ['Goalkeeping Coach', 'Goalkeeping'], ['Strength & Conditioning Coach', 'Athletic Performance'], ['Performance Analyst', 'Match Analysis'], ['Physiotherapist', 'Medical Support'], ['Team Manager', 'Team Operations']],
-    support: [['Club Doctor', 'Medical Support'], ['Sport Psychologist', 'Player Welfare'], ['Nutrition Specialist', 'Medical Support'], ['Rehabilitation Specialist', 'Medical Support']] }
-];
-// Match actual staff (by department, greedily) against the recommended slots
-// for this stage. Real staff are never hidden or fabricated — this only
-// decides which recommended slot each existing person visually fills.
-
-
-// Every staff record gets a stable id lazily (bookkeeping only — never shown,
-// same convention already used for sessions/matches ids elsewhere in this file).
-function _atStaffEnsureIds(id) {
-  var t = _atTeam(id), changed = false;
-  t.staff.forEach(function (s) { if (!s.id) { s.id = 'stf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); changed = true; } });
-  if (changed) _atSave();
-  return t.staff;
-}
-function _atStaffFind(id, sid) { var staff = _atStaffEnsureIds(id); for (var i = 0; i < staff.length; i++) if (staff[i].id === sid) return staff[i]; return null; }
-var AT_STAFF_ROLES = ['Assistant Coach', 'Goalkeeping Coach', 'Fitness Coach', 'Welfare Officer'];
-
-// Large, name-first staff card — the dominant content on the page.
-function _atStaffCard(s, accent) {
-  var meta = _atRoleMeta(s.role);
-  var av = s.photo ? '<span class="acs-card-av" style="background-image:url(' + s.photo + ')"></span>' : '<span class="acs-card-av">' + _viEscSafe(_atInitials(s.name)) + '</span>';
-  return '<div class="acs-card acs-card--' + meta.tone + '" style="--acc:' + accent + '">'
-    + av
-    + '<div class="acs-card-body">'
-      + '<b class="acs-card-name">' + _viEscSafe(s.name) + '</b>'
-      + '<span class="acs-card-role">' + _viEscSafe(s.role) + '</span>'
-      + '<span class="acs-dept">' + _viEscSafe(meta.dept) + '</span>'
-      + '<p class="acs-desc">' + _viEscSafe(meta.desc) + '</p>'
-    + '</div>'
-    + '<button class="acs-edit-btn" type="button" data-at-staff-edit="' + s.id + '">Edit</button>'
-  + '</div>';
-}
-// Dominant, large-portrait Head Coach feature.
-function _atStaffFeature(head, id, accent) {
-  if (!head) return '<div class="acs-feature acs-feature--empty"><p>No Head Coach assigned yet for this age group.</p><button class="at-btn" type="button" data-at-add-staff>+ Add Staff Member</button></div>';
-  var meta = _atRoleMeta(head.role);
-  var av = head.photo ? '<span class="acs-feature-av" style="background-image:url(' + head.photo + ')"></span>' : '<span class="acs-feature-av" style="background:' + accent + '">' + _viEscSafe(_atInitials(head.name)) + '</span>';
-  return '<div class="acs-feature" style="--acc:' + accent + '">'
-    + av
-    + '<div class="acs-feature-body">'
-      + '<span class="acs-feature-kicker">Head Coach</span>'
-      + '<b class="acs-feature-name">' + _viEscSafe(head.name) + '</b>'
-      + '<span class="acs-feature-role">' + _viEscSafe(head.role) + ' · ' + _viEscSafe(meta.dept) + '</span>'
-      + '<p class="acs-feature-desc">' + _viEscSafe(meta.desc) + '</p>'
-      + '<button class="at-btn" type="button" data-at-staff-edit="' + head.id + '">Edit Profile</button>'
-    + '</div>'
-  + '</div>';
-}
-
-function _atStaffPanel(id) {
-  var sid = AT.staffEdit; if (!sid) return '';
-  var isNew = sid === '__new__';
-  var s = isNew ? { id: '__new__', name: '', role: 'Assistant Coach', responsible: false } : _atStaffFind(id, sid);
-  if (!s) return '';
-  var c = _atCtx(id), meta = _atRoleMeta(s.role), isHead = !!s.responsible && !isNew;
-  var av = s.photo ? '<span class="acs-panel-av" style="background-image:url(' + s.photo + ')"></span>' : '<span class="acs-panel-av" style="background:' + c.accent + '">' + _viEscSafe(_atInitials(s.name || '?')) + '</span>';
-  var roleField = isHead
-    ? '<div class="acs-panel-static"><span>Role</span><b>Head Coach</b></div>'
-    : '<label class="acs-pfield"><span>Role</span><select data-field="role">' + AT_STAFF_ROLES.map(function (r) { return '<option' + (s.role === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>';
-  return '<div class="acs-panel-back">'
-    + '<div class="acs-panel" style="--acc:' + c.accent + '">'
-      + '<div class="acs-panel-head">' + av
-        + '<div class="acs-panel-id"><b>' + (isNew ? 'New Staff Member' : _viEscSafe(s.name)) + '</b><i>' + _viEscSafe(s.role) + ' · ' + _viEscSafe(meta.dept) + '</i></div>'
-        + '<button class="acs-panel-x" type="button">✕</button>'
-      + '</div>'
-      + '<div class="acs-panel-body">'
-        + '<label class="acs-pfield"><span>Full name</span><input class="at-input" data-field="name" value="' + _viEscSafe(s.name) + '" placeholder="Coach name"></label>'
-        + roleField
-        + '<div class="acs-panel-static"><span>Department</span><b>' + _viEscSafe(meta.dept) + '</b></div>'
-        + '<div class="acs-panel-static"><span>Responsibility</span><b>' + _viEscSafe(meta.desc) + '</b></div>'
-        + '<div class="acs-panel-static"><span>Current age group</span><b>' + _viEscSafe(c.label) + ' · ' + _viEscSafe(c.name) + ' Stage</b></div>'
-        + (isNew ? '' : '<label class="acs-photo-row">Photo<span class="at-btn at-btn--ghost">Change photo<input type="file" accept="image/*" data-acs-photo="' + s.id + '" hidden></span></label>')
-      + '</div>'
-      + '<div class="acs-panel-actions">'
-        + '<button class="at-btn" type="button" data-acs-save="' + s.id + '">' + (isNew ? 'Add staff member' : 'Save changes') + '</button>'
-        + '<button class="at-btn at-btn--ghost" type="button" data-acs-cancel>Cancel</button>'
-        + (isNew || isHead ? '' : '<button class="acs-remove-btn" type="button" data-acs-remove="' + s.id + '">Remove</button>')
-      + '</div>'
-    + '</div>'
-  + '</div>';
-}
-
-// Lineup pitch — starters placed into the age-group formation (GK + rows).
-// Dedicated Lineup-page pitch (own classnames — the standalone Formation
-// page keeps its separate .at-pitch/.at-dot markup untouched).
-// Tactical slot coordinates (% of pitch) derived from the SAME formation
-// string the existing logic stores. Values are clamped well inside the
-// touchlines so a token can never sit on or past the boundary.
-
-
-
-// Substitutes strip — reads lu.subs only; never invents a player.
-
-// Inspector for the player the coach is looking at — existing fields only.
 
 /* ── Academy Lineup module hub ─────────────────────────────────────────────
    Same structure the First Team Squad hub uses (.sqf-cards / .sqf-card /
@@ -53447,11 +53268,14 @@ function _atHubPitch(id, mode) {
   return '<svg viewBox="0 0 412 158" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' + turf + overlay + dots + '</svg>';
 }
 function _atSecSquadHub(id) {
-  if (AT.luView === 'lineup') return _atLuBackBar('lineup') + _atSecLineup(id);
-  if (AT.luView === 'formation') return _atLuBackBar('formation') + _atSecFormation(id);
-  if (AT.luView === 'tactics') return _atLuBackBar('tactics') + _atSecTactics(id);
+  if (AT.luView === 'lineup') return _atLuBackBar('lineup') + _atDeviceNote() + _atSecLineup(id);
+  if (AT.luView === 'formation') return _atLuBackBar('formation') + _atDeviceNote(_atRoster(id).length && !_atLineup(id).starters.length ? 'Players stand by their position until a lineup is chosen.' : '') + _atSecFormation(id);
+  if (AT.luView === 'tactics') return _atLuBackBar('tactics') + _atDeviceNote() + _atSecTactics(id);
 
-  var c = _atCtx(id), t = _atTeam(id), lu = _atLineup(id), tc = t.tactics;
+  if (!_atRosterReady()) return _atNoPlayers(id);
+  var c = _atCtx(id), t = _atTeam(id), lu = _atLineup(id), squad = _atRoster(id);
+  // The board opens in the shape this age plays; a choice is shown as one only after a coach made it.
+  var tc = t.tacticsSet ? t.tactics : {}, said = function (v) { return v ? _viEscSafe(v) : '—'; };
   var need = _atStarterCount(t.formation.name), fmt = _atFormatLabel(id);
   var capP = lu.captain ? _atFindPlayer(id, lu.captain) : null;
   var I = AT_HUB_ICONS;
@@ -53460,22 +53284,24 @@ function _atSecSquadHub(id) {
     { id: 'lineup', label: 'Lineup', sub: 'Match-day squad selection', pill: fmt,
       plabel: 'Match-day squad · ' + fmt, ac: '245,158,11', ac2: '251,191,36',
       icon: I.ball, btnIcon: I.users, btnLabel: 'Manage lineup', prev: _atHubPitch(id, 'lineup'),
-      stats: [{ l: 'Starters', v: lu.starters.length + '<small> / ' + need + '</small>' }, { l: 'Subs', v: String(lu.subs.length) }, { l: 'Captain', v: capP ? '#' + capP.number : '—' }] },
+      stats: [{ l: 'Starters', v: lu.starters.length + '<small> / ' + need + '</small>' }, { l: 'Subs', v: String(lu.subs.length) }, { l: 'Captain', v: capP && capP.number != null ? '#' + capP.number : '—' }] },
     { id: 'formation', label: 'Formation', sub: 'Team shape &amp; structure', pill: t.formation.name,
       plabel: 'Team shape · ' + fmt, ac: '139,92,246', ac2: '196,181,253',
       icon: I.grid, btnIcon: I.sliders, btnLabel: 'Edit formation', prev: _atHubPitch(id, 'formation'),
-      stats: [{ l: 'Shape', v: _viEscSafe(t.formation.name) }, { l: 'Def line', v: _viEscSafe(tc.line) }, { l: 'Width', v: _viEscSafe(tc.width) }] },
-    { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: _viEscSafe(tc.pressing) + ' press',
+      stats: [{ l: 'Shape', v: _viEscSafe(t.formation.name) }, { l: 'Def line', v: said(tc.line) }, { l: 'Width', v: said(tc.width) }] },
+    { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: _viEscSafe(t.formation.name),
       plabel: 'Press map · build-up', ac: '249,115,22', ac2: '251,146,60',
       icon: I.target, btnIcon: I.cross, btnLabel: 'Set tactics', prev: _atHubPitch(id, 'tactics'),
-      stats: [{ l: 'Pressing', v: _viEscSafe(tc.pressing) }, { l: 'Tempo', v: _viEscSafe(tc.tempo) }, { l: 'Build-up', v: _viEscSafe(tc.build) }] }
+      stats: [{ l: 'Pressing', v: said(tc.pressing) }, { l: 'Tempo', v: said(tc.tempo) }, { l: 'Build-up', v: said(tc.build) }] }
   ];
+  if (!_acCanManage(id)) cards.forEach(function (x) { x.btnLabel = 'Open read-only'; });
 
   var cardHtml = _sqHubCards(cards, { openAttr: 'data-at-lumod', expand: I.expand, arrow: I.arrow });
 
   return '<div id="at-lu-home">'
-    + '<div style="padding:6px 4px 22px"><h1 style="margin:0;font-size:24px;font-weight:800;color:var(--tx-1,#f1f5f9);letter-spacing:-.5px">Players / Squad</h1>'
-    +   '<p style="margin:6px 0 0;font-size:13.5px;color:var(--tx-3,#64748b)">' + _viEscSafe(c.label) + ' · ' + _viEscSafe(c.name) + ' · ' + _viEscSafe(fmt) + ' — select a module to manage this age group</p></div>'
+    + '<div class="at-hub-h"><h1>Players / Squad</h1><p><span data-user-content>' + _viEscSafe(c.label) + '</span> · <span>' + _viEscSafe(c.name) + ' Stage</span> · <span data-no-i18n>' + _viEscSafe(fmt) + '</span></p></div>'
+    + (squad.length ? '' : _atNoPlayers(id))
+    + _atDeviceNote()
     + '<div class="sqf-cards">' + cardHtml + '</div>'
   + '</div>';
 }
@@ -53498,184 +53324,173 @@ function _atLuBackBar(active) {
     + '<div class="sql-tabs">' + tabs + '</div>'
   + '</div>';
 }
-/* ── Age-appropriate player profile card (modal overlay) ─────────────────── */
-/* ── Academy player profile — premium modal, 12 tabs, editable & persisted ── */
-function _atOpenPlayer(id, pid) { AT.openPlayer = pid; AT.profileTab = 'overview'; AT.editing = false; _atRenderPlayerModal(); }
-function _atClosePlayer() { AT.openPlayer = null; AT.editing = false; _atRenderPlayerModal(); }
+/* ── Academy player profile — the First Team's panel, on this team's records ── */
+function _atOpenPlayer(id, pid) { AT.openPlayer = pid; AT.profileTab = 'overview'; _atRenderPlayerModal(); }
+function _atClosePlayer() { AT.openPlayer = null; _atRenderPlayerModal(); }
 window._atOpenPlayer = _atOpenPlayer; window._atClosePlayer = _atClosePlayer;
 
-var AT_ACAD_TABS = [
-  ['overview', 'Overview'], ['development', 'Development'], ['technical', 'Technical'], ['tactical', 'Tactical'],
-  ['physical', 'Physical'], ['psychological', 'Psychological'], ['social', 'Social & Behaviour'], ['attendance', 'Attendance'],
-  ['medical', 'Medical'], ['goals', 'Goals'], ['notes', 'Coach Notes'], ['history', 'History']
-];
-function _atTabPriority(idx) {
-  return [
-    ['overview', 'development', 'social', 'attendance', 'physical'],
-    ['technical', 'development', 'social', 'attendance'],
-    ['technical', 'tactical', 'development', 'psychological'],
-    ['tactical', 'physical', 'technical', 'development'],
-    ['tactical', 'physical', 'development', 'psychological'],
-    ['tactical', 'physical', 'development', 'medical']
-  ][idx] || [];
-}
-function _atFact(label, val) { return '<div class="at-fact"><span>' + _viEscSafe(label) + '</span><b>' + _viEscSafe(String(val)) + '</b></div>'; }
-function _atTabAttrs(tab, idx) {
-  var T = {
-    technical: idx < 1 ? [['Ball familiarity', 'technical'], ['Running with ball', 'technical'], ['Both feet', 'technical']]
-      : idx < 2 ? [['Ball control', 'technical'], ['Dribbling', 'technical'], ['Passing basics', 'technical'], ['First touch', 'technical']]
-        : idx < 3 ? [['First touch', 'technical'], ['Passing', 'technical'], ['Dribbling', 'technical'], ['Shooting', 'technical'], ['Receiving', 'technical']]
-          : [['Technique', 'technical'], ['Passing range', 'technical'], ['Finishing', 'technical'], ['First touch', 'technical'], ['Weak foot', 'technical']],
-    tactical: idx < 2 ? [['Find space', 'tactical'], ['Awareness', 'tactical'], ['Simple decisions', 'decision']]
-      : idx < 3 ? [['Positioning', 'tactical'], ['Scanning', 'tactical'], ['Game understanding', 'tactical'], ['Decision-making', 'decision']]
-        : [['Positioning', 'tactical'], ['Game intelligence', 'tactical'], ['Transitions', 'tactical'], ['Decision-making', 'decision'], ['Role execution', 'tactical']],
-    physical: idx < 1 ? [['Coordination', 'physical'], ['Balance', 'physical'], ['Running', 'physical'], ['Agility', 'physical']]
-      : idx < 4 ? [['Speed', 'physical'], ['Agility', 'physical'], ['Strength', 'physical'], ['Stamina', 'physical']]
-        : [['Speed', 'physical'], ['Power', 'physical'], ['Strength', 'physical'], ['Stamina', 'physical'], ['Load tolerance', 'medical']],
-    psychological: [['Confidence', 'psychological'], ['Focus', 'psychological'], ['Resilience', 'psychological'], ['Coachability', 'social']],
-    social: [['Teamwork', 'social'], ['Communication', 'social'], ['Listening', 'social'], ['Respect', 'educational']]
+// What the open player's own reads answered: his attribute assessments, and the log of his record.
+var _ATP = { pid: null, attrs: null, log: null, from: null };
+function _atReadPlayer(id, pid) {
+  if (!pid || _ATP.pid === pid) return;
+  _ATP.pid = pid; _ATP.attrs = _ATP.log = { state: 'loading', list: [] };
+  var read = function (key, path) {
+    _thApi('GET', '/players/' + encodeURIComponent(pid) + path).then(_thUnwrap).then(function (r) { return { state: 'ready', list: Array.isArray(r) ? r : (r && (r.items || r.history)) || [] }; }, function () { return { state: 'failed', list: [] }; })
+      .then(function (got) { if (_ATP.pid !== pid) return; _ATP[key] = got; if (AT.openPlayer === pid) _atRenderPlayerModal(); });
   };
-  return T[tab] || [];
+  read('attrs', '/attributes');
+  if (_acCanWrite(id)) read('log', '/audit');                        // the route answers the roles that may write
 }
-function _atDevDims(idx) {
-  if (idx <= 0) return [['Technical', 'technical'], ['Coordination', 'physical'], ['Decision', 'decision'], ['Teamwork', 'social'], ['Confidence', 'psychological'], ['Creativity', 'tactical']];
-  if (idx === 1) return [['Technical', 'technical'], ['Tactical', 'tactical'], ['Physical', 'physical'], ['Decision', 'decision'], ['Mentality', 'psychological'], ['Social', 'social']];
-  if (idx === 2) return [['Technical', 'technical'], ['Tactical', 'tactical'], ['Physical', 'physical'], ['Decision', 'decision'], ['Discipline', 'educational'], ['Mentality', 'psychological']];
-  return [['Technical', 'technical'], ['Tactical', 'tactical'], ['Physical', 'physical'], ['Decision', 'decision'], ['Leadership', 'social'], ['Mentality', 'psychological']];
-}
-function _atRadar(items, accent) {
-  var n = items.length, cx = 120, cy = 120, R = 82;
-  function pt(i, r) { var a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-  var grid = '';
-  [0.25, 0.5, 0.75, 1].forEach(function (f) { grid += '<polygon points="' + items.map(function (_x, i) { var q = pt(i, R * f); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" fill="none" stroke="rgba(255,255,255,.08)"/>'; });
-  var axes = '', labels = '', poly = items.map(function (it, i) { var q = pt(i, R * Math.max(0.06, Math.min(1, it.val / 100))); return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
-  items.forEach(function (it, i) { var e = pt(i, R); axes += '<line x1="' + cx + '" y1="' + cy + '" x2="' + e[0].toFixed(1) + '" y2="' + e[1].toFixed(1) + '" stroke="rgba(255,255,255,.08)"/>'; var lp = pt(i, R + 16); labels += '<text x="' + lp[0].toFixed(1) + '" y="' + lp[1].toFixed(1) + '" fill="#9aa0ad" font-size="9" font-family="Inter" text-anchor="middle" dominant-baseline="middle">' + _viEscSafe(it.label) + '</text>'; });
-  return '<svg class="at-radar" viewBox="0 0 240 240">' + grid + axes + '<polygon points="' + poly + '" fill="' + accent + '33" stroke="' + accent + '" stroke-width="2"/>' + labels + '</svg>';
-}
+var AT_ACAD_TABS = [
+  ['overview', 'Overview'], ['development', 'Development'], ['attendance', 'Attendance'],
+  ['medical', 'Medical'], ['goals', ''], ['notes', 'Coach notes'], ['history', 'History']
+];
+// What POST /players/:id/attributes records, 1 to 130.
+var AT_ATTRS = [['speed', 'Speed'], ['agility', 'Agility'], ['stamina', 'Stamina'], ['strength', 'Strength'], ['balance', 'Balance'],
+  ['reaction', 'Reaction'], ['technique', 'Technique'], ['passing', 'Passing'], ['shooting', 'Shooting'], ['defending', 'Defending']];
+var AT_FEET = { Right: 'Right foot', Left: 'Left foot', Both: 'Both feet' };
+function _atFact(label, val, own) { return '<div class="at-fact"><span' + (label === t('common.position') ? ' data-no-i18n' : '') + '>' + label + '</span><b' + (own ? ' data-user-content' : '') + '>' + (val == null || val === '' ? '—' : _viEscSafe(String(val))) + '</b></div>'; }
+function _atDay(d) { try { return new Date(d).toLocaleDateString(_mcLocale(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return '—'; } }
 function _atModalActions(p) {
-  return '<div class="at-modal-actions">'
-    + '<button class="at-act" type="button" data-at-edit>✎ Edit</button>'
-    + '<button class="at-act" type="button" data-at-cycle-avail>◑ Availability</button>'
-    + '<button class="at-act" type="button" data-at-add-assess>＋ Assessment</button>'
-    + '<button class="at-act" type="button" data-at-jump-notes>✎ Coach note</button>'
-    + '<button class="at-act at-act--go" type="button" data-at-promote>▲ Promote</button>'
+  if (!_acCanWrite(AT.active)) return '';
+  var b = function (what, label, cls) { return '<button class="at-act' + (cls || '') + '" type="button" data-at-do="' + what + '">' + label + '</button>'; };
+  return '<div class="at-modal-actions">' + b('edit', 'Edit') + (p.medical == null ? '' : b('medical', 'Medical status')) + b('assess', 'Assessment') + b('note', 'Add a note')
+    + '<label class="at-act at-act--file">Change photo<input class="fam-sr-only" type="file" accept="image/*" data-at-photo></label>'
+    + (_atOtherTeams().length ? b('move', 'Move to another team') : '')
     + ((typeof _tfSellButton === 'function' && AT.active) ? _tfSellButton('academy:' + AT.active, p, 'at-act') : '')
-    + '<button class="at-act at-act--warn" type="button" data-at-archive>⛃ Archive</button>'
-  + '</div>';
+    + b('archive', 'Archive', ' at-act--warn') + '</div>';
 }
 function _atPlayerModal(id) {
   if (!AT.openPlayer) return '';
   var p = _atFindPlayer(id, AT.openPlayer); if (!p) return '';
-  var c = _atCtx(id), idx = c.idx, pri = _atTabPriority(idx);
-  var tab = AT_ACAD_TABS.map(function (t) { return t[0]; }).indexOf(AT.profileTab) >= 0 ? AT.profileTab : 'overview';
-  var av = p.photo ? '<span class="at-modal-av" style="background-image:url(' + p.photo + ')"></span>'
-    : '<span class="at-modal-av" style="background:' + c.accent + '">' + _atInitials(p.name) + '</span>';
+  var c = _atCtx(id);
+  var tab = AT_ACAD_TABS.map(function (x) { return x[0]; }).indexOf(AT.profileTab) >= 0 ? AT.profileTab : 'overview';
+  var av = p.photo ? '<span class="at-modal-av"><img src="' + _viEscSafe(p.photo) + '" alt=""></span>'
+    : '<span class="at-modal-av" style="background:' + c.accent + '">' + _viEscSafe(_atInitials(p.name)) + '</span>';
   // The academy panel only exists in the document while it is open, so it is
   // born open — the same flag the First Team's overlay is given when shown.
   return '<div class="sq-plm at-plm is-open" style="--acc:' + c.accent + '">'
     + '<div class="sq-plm-backdrop" data-at-close-player></div>'
-    + '<div class="sq-plm-dialog" role="dialog">'
+    + '<div class="sq-plm-dialog" role="dialog" aria-modal="true" aria-label="' + _viEscSafe(p.name) + '">'
       + _sqProfileInner({
-          tabs: AT_ACAD_TABS.map(function (t) { return [t[0], t[1], pri.indexOf(t[0]) >= 0 ? 'sq-plm-tab--pri' : '']; }),
+          tabs: AT_ACAD_TABS.map(function (x) { return x[0] === 'goals' ? ['goals', t('academy.stageObjectives')] : x; }),
           tab: tab,
-          tabAttr: function (k) { return 'data-at-ptab="' + k + '"'; },
+          tabAttr: function (k) { return 'data-at-ptab="' + k + '"' + (k === tab ? ' aria-current="true"' : ''); },
           closeAttr: 'data-at-close-player',
           avatar: av,
-          name: '#' + p.number + ' ' + _viEscSafe(p.name),
-          meta: ['<span class="at-modal-kicker">ACADEMY · ' + _viEscSafe(c.label) + ' · ' + _viEscSafe(c.name) + ' Stage</span>',
-            '<span>' + _viEscSafe(p.pos) + '</span>', '<span>Age ' + p.age + '</span>',
-            '<span class="at-plbadge--' + _atDevTone(p.devStatus) + '" style="padding:1px 7px;border-radius:6px">' + _viEscSafe(p.devStatus) + '</span>'],
-          badge: { n: p.devScore, l: 'Development' },
-          toolbar: AT.editing ? '' : _atModalActions(p),
-          body: _atProfileBody(id, p, tab, idx),
+          name: (p.number == null ? '' : '<span data-no-i18n>#' + p.number + '</span> ') + '<span data-user-content>' + _viEscSafe(p.name) + '</span>',
+          meta: ['<span class="at-modal-kicker"><span>ACADEMY</span> · <span data-user-content>' + _viEscSafe(c.label) + '</span> · <span>' + _viEscSafe(c.name) + ' Stage</span></span>',
+            '<span data-no-i18n>' + _viEscSafe(p.pos) + '</span>', '<span><span>Age</span> ' + _acNum(p.age) + '</span>',
+            p.availability ? '<span class="at-plbadge at-plbadge--' + (p.availability === 'Available' ? 'ok' : p.availability === 'Injured' ? 'danger' : 'warn') + '">' + p.availability + '</span>' : ''],
+          badge: { n: _acNum(p.overall), l: 'Overall rating' },
+          toolbar: _atModalActions(p),
+          body: _atProfileBody(id, p, tab),
         })
     + '</div>'
   + '</div>';
 }
-function _atEditForm(id, p) {
-  function fld(label, key, val, type) { return '<label class="at-efield"><span>' + _viEscSafe(label) + '</span><input class="at-input" data-field="' + key + '"' + (type ? ' type="' + type + '"' : '') + ' value="' + _viEscSafe(val == null ? '' : String(val)) + '"></label>'; }
-  function selFld(label, key, val, opts) { return '<label class="at-efield"><span>' + _viEscSafe(label) + '</span><select class="at-input" data-field="' + key + '">' + opts.map(function (o) { return '<option' + (val === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></label>'; }
-  var av = p.photo ? '<span class="at-modal-av" style="background-image:url(' + p.photo + ')"></span>' : '<span class="at-modal-av" style="background:' + _atCtx(id).accent + '">' + _atInitials(p.name) + '</span>';
-  return '<div class="at-editwrap">'
-    + '<div class="at-photo-row">' + av + '<label class="at-btn at-btn--ghost">＋ Add / change photo<input type="file" accept="image/*" data-at-photo hidden></label></div>'
-    + '<div class="at-eform">'
-      + fld('Full name', 'name', p.name) + fld('Date of birth', 'dob', p.dob, 'date') + fld('Shirt number', 'number', p.number, 'number')
-      + fld('Height (cm)', 'height', p.height, 'number') + fld('Weight (kg)', 'weight', p.weight, 'number')
-      + selFld('Preferred foot', 'foot', p.foot, ['Right', 'Left', 'Both'])
-      + selFld('Primary position', 'pos', p.pos, ['GK', 'CB', 'RB', 'LB', 'CDM', 'CM', 'CAM', 'RM', 'LM', 'RW', 'LW', 'ST'])
-      + fld('Secondary positions', 'secondary', p.secondary) + fld('Nationality', 'nationality', p.nationality)
-      + fld('Joining date', 'joining', p.joining, 'date') + fld('School year', 'schoolYear', p.schoolYear)
-      + fld('Parent/guardian contact', 'guardian', p.guardian) + fld('Emergency contact', 'emergency', p.emergency)
-      + fld('Medical restrictions', 'medicalRestrictions', p.medicalRestrictions)
-    + '</div>'
-    + '<div class="at-lineup-actions"><button class="at-btn" type="button" data-at-save-player>Save changes</button><button class="at-btn at-btn--ghost" type="button" data-at-cancel-edit>Cancel</button><span class="at-note-hint">Age is calculated from date of birth and stays within the age group.</span></div>'
-  + '</div>';
+function _atWaiting(got) {
+  return got.state === 'failed' ? _lgEmpty('Something went wrong. Please retry.', '') + '<div class="ac-again"><button class="at-btn" type="button" data-at-do="reread">Try again</button></div>'
+    : '<div class="at-wait" aria-busy="true"><i class="ac-sk ac-sk--line"></i><i class="ac-sk ac-sk--line"></i><i class="ac-sk ac-sk--line"></i></div>';
 }
-function _atProfileBody(id, p, tab, idx) {
-  var st = _acStage(id);
+function _atNotes(p) { return String(p.notes || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+function _atProfileBody(id, p, tab) {
+  var st = _acStage(id), closed = function (part) { return (p.restricted || []).indexOf(part) >= 0; };
+  var noteList = function (list) { return '<div class="at-notelist">' + list.map(function (n) { return '<div class="at-noteitem"><p data-user-content>' + _viEscSafe(n) + '</p></div>'; }).join('') + '</div>'; };
   if (tab === 'overview') {
-    if (AT.editing) return _atEditForm(id, p);
-    var facts = _atFact('Position', p.pos) + _atFact('Secondary', p.secondary) + _atFact('Preferred foot', p.foot) + _atFact('Age', p.age + ' yrs')
-      + _atFact('Height', p.height + ' cm') + _atFact('Weight', p.weight + ' kg') + _atFact('Nationality', p.nationality) + _atFact('School year', p.schoolYear)
-      + _atFact('Availability', p.availability) + _atFact('Fitness', p.fitness + '%') + _atFact('Morale', p.morale) + _atFact('Joined', p.joining);
-    return '<div class="at-ov"><div class="at-ov-ring" style="--v:' + Math.min(100, p.devScore) + ';--acc:' + _atCtx(id).accent + '"><b>' + p.devScore + '</b><span>Dev score</span></div>'
-      + '<div class="at-ov-facts"><div class="at-facts">' + facts + '</div></div></div>'
-      + _atCard('Coach note', '<p class="at-p">' + (p.notes.length ? _viEscSafe(p.notes[p.notes.length - 1].text) : (_viEscSafe(p.name.split(' ')[0]) + ' is at the ' + _viEscSafe(st.name) + ' stage — ' + _viEscSafe((st.summary || '').toLowerCase()))) + '</p>');
+    var last = _atNotes(p).slice(-1);
+    return '<div class="at-facts">' + _atFact(t('common.position'), p.pos) + _atFact('Preferred foot', AT_FEET[p.foot]) + _atFact('Date of birth', p.dob && _atDay(p.dob), true) + _atFact('Age', p.age)
+      + _atFact('Height (cm)', p.height) + _atFact('Weight (kg)', p.weight) + _atFact('Nationality', p.nationality) + _atFact('Joined', p.joined && _atDay(p.joined), true)
+      + _atFact('Availability', p.availability) + _atFact('Condition', p.condition == null ? null : p.condition + '%') + _atFact('Morale', p.morale) + _atFact('Form', p.form) + '</div>'
+      + (last.length ? _atCard('Coach notes', noteList(last)) : '');
   }
   if (tab === 'development') {
-    var dd = _atDevDims(idx).map(function (d) { return { label: d[0], val: _atAttr(p, d[1]), key: d[1] }; });
-    var bench = _acStageAvg(id) || 60;
-    var sorted = dd.slice().sort(function (a, b) { return b.val - a.val; });
-    var strengths = sorted.slice(0, 2).map(function (x) { return x.label; }).join(', ');
-    var areas = sorted.slice(-2).map(function (x) { return x.label; }).join(', ');
-    var prevRows = dd.map(function (d) { var prev = Math.max(15, d.val - (p.form >= 7 ? 5 : (p.form <= 4 ? -2 : 2))); var delta = d.val - prev; return '<div class="at-cmp"><span>' + _viEscSafe(d.label) + '</span><b>' + prev + ' → ' + d.val + '</b><i class="at-delta at-delta--' + (delta >= 0 ? 'up' : 'down') + '">' + (delta >= 0 ? '▲ +' + delta : '▼ ' + delta) + '</i></div>'; }).join('');
-    var trend = p.form >= 7 ? 'Improving' : (p.form <= 4 ? 'Needs a lift' : 'Steady');
-    var priority = sorted[sorted.length - 1].label;
-    return '<div class="at-devwrap">'
-      + '<div class="at-devcol">' + _atRadar(dd, _atCtx(id).accent) + '</div>'
-      + '<div class="at-devcol">'
-        + '<div class="at-facts">' + _atFact('Development score', p.devScore) + _atFact('Stage benchmark', bench) + _atFact('Trend', trend) + _atFact('Promotion readiness', p.promotion + '%') + '</div>'
-        + _atCard('Progress by category', _atBars(p, _atDevDims(idx)))
-      + '</div>'
-    + '</div>'
-    + '<div class="at-grid2">'
-      + _atCard('Story', '<p class="at-p"><b>Strengths:</b> ' + _viEscSafe(strengths) + '<br><b>Areas to improve:</b> ' + _viEscSafe(areas) + '<br><b>Coach priority next cycle:</b> ' + _viEscSafe(priority) + '<br><b>Ready for next stage:</b> ' + (p.promotion >= 78 ? 'Yes — ready' : (p.promotion >= 60 ? 'Approaching' : 'Keep developing')) + '</p>')
-      + _atCard('Previous vs current', '<div class="at-cmplist">' + prevRows + '</div>')
-    + '</div>';
-  }
-  if (tab === 'technical' || tab === 'tactical' || tab === 'physical' || tab === 'psychological' || tab === 'social') {
-    var titleMap = { technical: 'Technical', tactical: 'Tactical', physical: 'Physical', psychological: 'Psychological', social: 'Social & Behaviour' };
-    var extra = '';
-    if (tab === 'physical') extra = '<div class="at-facts">' + _atFact('Fitness', p.fitness + '%') + _atFact('Availability', p.availability) + '</div>';
-    if (tab === 'tactical') extra = _atCard('Stage principles', '<ul class="at-list">' + (st.tac || []).map(function (x) { return '<li>' + _viEscSafe(x) + '</li>'; }).join('') + '</ul>');
-    return extra + _atCard(titleMap[tab] + ' — ' + st.label + ' focus', _atBars(p, _atTabAttrs(tab, idx)));
+    if (_ATP.attrs.state !== 'ready') return _atWaiting(_ATP.attrs);
+    var seen = _ATP.attrs.list;
+    if (!seen.length) return _lgEmpty('No assessment recorded yet', 'Each assessment a coach records is kept here with its date.');
+    var now = seen[0], before = seen[1] || {};
+    return _atCard('Assessment', '<div class="at-bars">' + AT_ATTRS.map(function (a) {
+      var v = now[a[0]], was = before[a[0]], d = v != null && was != null ? v - was : 0;
+      return '<div class="at-bar"><span class="at-bar-l">' + a[1] + '</span><span class="at-bar-t"><i style="width:' + (v == null ? 0 : Math.round(v / 130 * 100)) + '%"></i></span><b>' + _acNum(v) + '</b>'
+        + '<i class="at-delta at-delta--' + (d < 0 ? 'down' : 'up') + '">' + (d ? (d > 0 ? '+' : '−') + Math.abs(d) : '') + '</i></div>';
+    }).join('') + '</div>', _atDay(now.recordedAt || now.createdAt))
+      + (seen.length > 1 ? _atCard('History', noteList(seen.slice(1).map(function (x) { return _atDay(x.recordedAt || x.createdAt); }))) : '');
   }
   if (tab === 'attendance') {
-    return '<div class="at-facts">' + _atFact('Attendance', p.attendance + '%') + _atFact('Rating', p.attendance >= 90 ? 'Excellent' : (p.attendance >= 80 ? 'Good' : 'Needs improvement')) + '</div>'
-      + _atCard('Season attendance', '<div class="at-bars"><div class="at-bar"><span class="at-bar-l">Attendance</span><span class="at-bar-t"><i style="width:' + p.attendance + '%"></i></span><b>' + p.attendance + '%</b></div></div>')
-      + _atCard('Update attendance', '<div class="at-inline"><input class="at-input" type="number" min="0" max="100" value="' + p.attendance + '" data-at-attendance-input><button class="at-btn" type="button" data-at-save-attendance>Update</button></div>');
+    var box = _TR_DBS['academy:' + id], ui = _TRN_UI['academy:' + id];
+    if (!_TR_PULLS['academy:' + id]) { if (!(ui && ui.unread)) { _trUseCtx(_atTrainingCtx(id)); _trPullTeam(function () { if (AT.openPlayer) _atRenderPlayerModal(); }); } return _atWaiting({ state: ui && ui.unread ? 'failed' : 'loading' }); }
+    var marked = ((box && box.sessions) || []).filter(function (s) { return s.attendance && s.attendance[p.id]; }), a = _trPlayerAgg(p.id, marked);
+    if (!marked.length) return _lgEmpty('No attendance recorded yet', 'Attendance marked at this team\'s training sessions appears here.');
+    return '<div class="at-facts">' + _atFact('Sessions', marked.length) + _atFact('Attendance', a.attendancePct == null ? null : a.attendancePct + '%') + _atFact('Present', a.present) + _atFact('Late', a.late) + _atFact('Absent', a.absent) + _atFact('Excused', a.excused) + '</div>'
+      + _atCard('Sessions', '<div class="at-notelist">' + marked.map(function (s) { return '<div class="at-noteitem at-noteitem--row"><i data-user-content>' + _atDay(s.date) + '</i><p data-user-content>' + _viEscSafe(s.objective || '—') + '</p>' + _trAttChip(s.attendance[p.id]) + '</div>'; }).join('') + '</div>');
   }
   if (tab === 'medical') {
-    var statuses = ['Fit', 'Monitoring', 'Return to Training', 'Medical Monitoring', 'Injured'];
-    return '<div class="at-facts">' + _atFact('Status', p.medical) + _atFact('Availability', p.availability) + _atFact('Injury', p.injury) + _atFact('Fitness', p.fitness + '%') + '</div>'
-      + _atCard('Medical restrictions', '<p class="at-p">' + _viEscSafe(p.medicalRestrictions || 'None') + '</p>')
-      + _atCard('Update medical status', '<div class="at-inline"><select class="at-input" data-at-medical-input>' + statuses.map(function (s) { return '<option' + (p.medical === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select><button class="at-btn" type="button" data-at-save-medical>Update</button></div>');
+    if (p.medical == null) return _restrictedNote(_RESTRICTED_MEDICAL);
+    return '<div class="at-facts">' + _atFact('Medical status', p.medical === 'HEALTHY' ? 'Healthy' : p.availability) + _atFact('Condition', p.condition == null ? null : p.condition + '%') + '</div>';
   }
-  if (tab === 'goals') {
-    return _atCard('Development goals · ' + st.label, '<ul class="at-checklist">' + (st.objectives || []).map(function (o) { return '<li>' + _viEscSafe(o) + '</li>'; }).join('') + '</ul>')
-      + _atCard('Individual focus', '<p class="at-p">Priority for ' + _viEscSafe(p.name.split(' ')[0]) + ': ' + _viEscSafe((st.tech || ['—'])[0]) + ' &amp; ' + _viEscSafe((st.tac || ['—'])[0]) + '.</p>');
-  }
+  if (tab === 'goals') return _atCard(t('academy.stageObjectives'), '<ul class="at-checklist">' + (st.objectives || []).map(function (o) { return '<li>' + _viEscSafe(o) + '</li>'; }).join('') + '</ul>');
   if (tab === 'notes') {
-    var list = p.notes.length ? p.notes.slice().reverse().map(function (n) { return '<div class="at-noteitem"><i>' + _viEscSafe(n.date) + '</i><p>' + _viEscSafe(n.text) + '</p></div>'; }).join('') : '<div class="at-empty">No coach notes yet.</div>';
-    return _atCard('Add coach note', '<div class="at-inline"><input class="at-input at-input--grow" type="text" placeholder="Write a development note…" data-at-note-input><button class="at-btn" type="button" data-at-save-note>Add note</button></div>')
-      + '<div class="at-notelist">' + list + '</div>';
+    if (closed('contact')) return _restrictedNote(_RESTRICTED_VIEW);
+    var notes = _atNotes(p).reverse();
+    return notes.length ? noteList(notes) : _lgEmpty('No coach notes yet', 'Notes coaches write about this player are kept here.');
   }
-  if (tab === 'history') {
-    var asx = p.assessments.length ? p.assessments.slice().reverse().map(function (a) { return '<div class="at-noteitem"><i>' + _viEscSafe(a.date) + '</i><p>Assessment · avg ' + a.avg + (a.note ? ' — ' + _viEscSafe(a.note) : '') + '</p></div>'; }).join('') : '<div class="at-empty">No assessments recorded yet — use ＋ Assessment.</div>';
-    return _atCard('Player history', '<div class="at-facts">' + _atFact('Joined', p.joining) + _atFact('In academy since', p.entryYear) + _atFact('Stage', st.label) + _atFact('Status', p.devStatus) + '</div>')
-      + _atCard('Assessment history', '<div class="at-notelist">' + asx + '</div>');
-  }
-  return '';
+  var log = _ATP.log;
+  return '<div class="at-facts">' + _atFact('Joined', p.joined && _atDay(p.joined), true) + _atFact('Team', _atCtx(id).label, true) + '</div>'
+    + (!_acCanWrite(id) ? '' : log.state !== 'ready' ? _atWaiting(log) : log.list.length ? _atCard('History', '<div class="at-notelist">' + log.list.map(function (x) {
+      return '<div class="at-noteitem at-noteitem--row"><i data-user-content>' + _atDay(x.createdAt) + '</i><p>' + _atLogText(x) + '</p></div>'; }).join('') + '</div>') : _lgEmpty('Nothing recorded yet', ''));
+}
+// The log keeps the record before and after; what moved is said with the words the forms use.
+var AT_LOG_WORDS = { teamId: 'Team', number: 'Shirt number', position: 'Position', dateOfBirth: 'Date of birth', height: 'Height (cm)', weight: 'Weight (kg)', nationality: 'Nationality', preferredFoot: 'Preferred foot',
+  medicalStatus: 'Medical status', isInjured: 'Medical status', condition: 'Condition', overallRating: 'Overall rating', notes: 'Coach notes', firstName: 'Name', lastName: 'Name', avatar: 'Change photo' };
+function _atLogText(x) {
+  if (x.action === 'CREATE') return '<span>Add player</span>';
+  if (x.action === 'DEACTIVATE' || x.action === 'DELETE') return '<span>Archived</span>';
+  var a = x.before || {}, b = x.after || {}, out = [];
+  Object.keys(AT_LOG_WORDS).forEach(function (k) { if (k in b && JSON.stringify(a[k]) !== JSON.stringify(b[k]) && out.indexOf(AT_LOG_WORDS[k]) < 0) out.push(AT_LOG_WORDS[k]); });
+  return (out.length ? out : ['Edit']).map(function (w) { return '<span>' + w + '</span>'; }).join(' · ');
+}
+
+// ── the forms: one shared dialog each, one existing route each ──────────────
+function _atOtherTeams() {
+  return (_TA.teams || []).filter(function (x) { return x.teamId !== AT.active && x.isActive !== false && x.access && x.access.canManage; }).map(function (x) { return [x.teamId, x.name, true]; });
+}
+function _atPlayerForm(id, p, was) {
+  var v = was || (p ? { firstName: p.raw.firstName, lastName: p.raw.lastName, number: p.number, position: p.raw.position, nationality: p.nationality || '', dateOfBirth: p.dob, height: p.height, weight: p.weight, preferredFoot: p.raw.preferredFoot }
+    : { position: 'MC', preferredFoot: 'RIGHT', dateOfBirth: '' });
+  var f = function (name, label, type, o) { return Object.assign({ name: name, label: label, type: type || 'text', value: v[name] == null ? '' : v[name], required: true }, o); };
+  return _famForm({ title: p ? 'Edit' : 'Add player', subject: p ? p.name : _atCtx(id).label, confirmLabel: p ? 'Save changes' : 'Add player', fields: [
+    f('firstName', 'First name'), f('lastName', 'Last name'), f('number', 'Shirt number', 'number', { min: 1, max: 99 }),
+    f('position', t('common.position'), 'select', { options: Object.keys(SQ_POSREV).map(function (k) { return [k, SQ_POSREV[k], true]; }) }),
+    f('dateOfBirth', 'Date of birth', 'date'), f('nationality', 'Nationality'), f('height', 'Height (cm)', 'number', { min: 120, max: 220 }), f('weight', 'Weight (kg)', 'number', { min: 30, max: 140 }),
+    f('preferredFoot', 'Preferred foot', 'select', { options: [['RIGHT', AT_FEET.Right], ['LEFT', AT_FEET.Left], ['BOTH', AT_FEET.Both]] })] }).then(function (x) {
+    if (!x) return;
+    var body = Object.assign({}, x, { dateOfBirth: new Date(x.dateOfBirth + 'T00:00:00Z').toISOString(), flag: _sqFlag(x.nationality) });
+    if (!p) body.teamId = id;
+    return _atWrite(function () { return p ? _thApi('PATCH', '/players/' + encodeURIComponent(p.id), body) : _thApi('POST', '/players', body); })
+      .then(function (ok) { return ok || _atPlayerForm(id, p, x); });
+  });
+}
+function _atDo(id, what) {
+  var p = _atFindPlayer(id, AT.openPlayer); if (!p) return;
+  if (what === 'reread') { _ATP.pid = null; var ui = _TRN_UI['academy:' + id]; if (ui) ui.unread = false; _atRenderPlayerModal(); return; }
+  if (!_acCanWrite(id)) return;
+  var url = '/players/' + encodeURIComponent(p.id), ask = function (title, label, fields) { return _famForm({ title: title, subject: p.name, confirmLabel: label, fields: fields }); };
+  if (what === 'edit') return _atPlayerForm(id, p);
+  if (what === 'medical' && p.medical != null) return ask('Medical status', 'Save changes', [{ name: 'medicalStatus', label: 'Medical status', type: 'select', value: p.medical, options: Object.keys(AT_MEDICAL).map(function (k) { return [k, k === 'HEALTHY' ? 'Healthy' : AT_MEDICAL[k]]; }) }])
+    .then(function (x) { return x && _atWrite(function () { return _thApi('PATCH', url, { medicalStatus: x.medicalStatus, isInjured: x.medicalStatus === 'INJURED' }); }); });
+  if (what === 'assess') return ask('Assessment', 'Save changes', AT_ATTRS.map(function (a) { return { name: a[0], label: a[1], type: 'number', value: '', min: 1, max: 130 }; })).then(function (x) {
+    var body = {}; Object.keys(x || {}).forEach(function (k) { if (x[k] !== '' && x[k] != null) body[k] = x[k]; });
+    return Object.keys(body).length ? _atWrite(function () { return _thApi('POST', url + '/attributes', body).then(function () { AT.profileTab = 'development'; }); }) : null;
+  });
+  if (what === 'note') return ask('Add a note', 'Add a note', [{ name: 'text', label: 'Note', type: 'textarea', value: '', required: true, max: 500 }]).then(function (x) {
+    if (!x) return;
+    var d = new Date(), line = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' · ' + String(x.text).trim().replace(/\s*\n\s*/g, ' ');
+    return _atWrite(function () { return _thApi('PATCH', url, { notes: _atNotes(p).concat(line).join('\n') }).then(function () { AT.profileTab = 'notes'; }); });
+  });
+  if (what === 'move') return ask('Move to another team', 'Move', [{ name: 'teamId', label: 'Team', type: 'select', value: '', required: true, options: _atOtherTeams() }])
+    .then(function (x) { return x && x.teamId && _atWrite(function () { return _thApi('PATCH', url, { teamId: x.teamId }).then(function () { AT.openPlayer = null; }); }); });
+  if (what === 'archive') return _famConfirm({ title: 'Archive', subject: p.name, confirmLabel: 'Archive', danger: true })
+    .then(function (ok) { return ok && _atWrite(function () { return _thApi('DELETE', url).then(function () { AT.openPlayer = null; }); }); });
 }
 /* Build the explicit team context for an Academy age group. Everything comes
    from this group's own store — roster, lineup, formation, tactics, format and
@@ -53740,8 +53555,9 @@ function _atValidateSlots(owner, slots, byId, benchedSet) {
   return n === slots.length;
 }
 function _atTeamCfg(id) {
-  var st = _atStageCfg(id), c = _atCtx(id), name = c.label + ' \u00b7 ' + c.name;
+  var st = _atStageCfg(id), name = _atCtx(id).label;
   return {
+    recordedOnly: true,            // figures nobody recorded are not computed in their place
     strictSlotFit: true,           // leave a slot open rather than misuse a player
     roleFollowsSlot: true,         // the role shown is the berth he is filling
     secondaryPositions: true,      // this squad records secondary positions
@@ -53751,46 +53567,11 @@ function _atTeamCfg(id) {
     youthBadgeAge: 0,              // every player here is a youth player
     hasOppRatings: false,          // a configured opponent shape, not a scouted squad
     hasOppSquad: false,
-    // Recruitment, declared exactly as the First Team declares it. The ages are
-    // this stage's own range, and a signing is written into this age group's
-    // isolated player store — never into another group's, never into a global.
-    signingAgeRange: _atStageRange(id),
-    signPlayer: function (p) {
-      // A transfer hands over the player himself, so he keeps his id; only a
-      // brand-new signing from the generated market needs one minted.
-      var pid = (p && p.id) ? String(p.id) : ('atp' + Date.now() + Math.floor(Math.random() * 1000));
-      _atOverlay(id)[pid] = { __new: true, info: {
-        name: p.name, pos: p.pos, secondary: p.secondary, foot: p.foot, age: p.age,
-        nationality: p.nationality || p.natName, number: p.num,
-        height: p.heightCm || undefined, weight: p.weight || undefined,
-        overall: p.qual, devScore: p.qual, form: p.form, morale: p.morale
-      } };
-      _atSave();
-      return pid;
-    },
+    // Recruitment, declared exactly as the First Team declares it. A signing and a
+    // sale are settled by the server, which moves the player between teams.
+    signingAgeRange: (function () { var a = _acAges(id) || {}, r = _atStageRange(id); return [Math.min(a.min || r[0], r[0]), a.max || r[1]]; })(),
     get clubId() { return (typeof _tfHomeClubId === 'function') ? _tfHomeClubId() : 'home-club'; },
     get clubName() { return (typeof _sqClubName === 'function') ? _sqClubName() : 'FC Familista'; },
-    // A sold youth player leaves this group's own store and nobody else's. The
-    // lineup heals itself on the next read (_atLineup filters to real ids), so
-    // this only has to clear what the group holds directly.
-    removePlayer: function (pid) {
-      var gone = _atFindPlayer(id, pid); if (!gone) return null;
-      var ov = _atOverlay(id);
-      if (ov[pid] && ov[pid].__new) delete ov[pid];
-      else { ov[pid] = ov[pid] || {}; ov[pid].archived = true; ov[pid].transferredOut = true; }
-      var t = _atTeam(id), lu = t.lineup || {};
-      if (Array.isArray(lu.starters)) lu.starters = lu.starters.filter(function (x) { return x !== pid; });
-      if (Array.isArray(lu.subs)) lu.subs = lu.subs.filter(function (x) { return x !== pid; });
-      if (lu.captain === pid) lu.captain = null;
-      if (lu.gk === pid) lu.gk = null;
-      var b = t.board;
-      if (b && b.slotOwner) { for (var sk in b.slotOwner) if (b.slotOwner[sk] === pid) delete b.slotOwner[sk]; }
-      if (b && b.posMy) delete b.posMy[pid];
-      if (b && b.sel === pid) b.sel = null;
-      if (typeof AT !== 'undefined' && AT.openPlayer === pid) AT.openPlayer = null;
-      _atSave();
-      return gone;
-    },
     refreshRoster: function () {
       try { if (AT.active === id && typeof renderAcademyTeamPage === 'function') renderAcademyTeamPage(); } catch (e) {}
     },
@@ -53812,13 +53593,13 @@ function _atFormationCtx(id) {
   var t = _atTeam(id), lu = _atLineup(id), c = _atCtx(id);
   var roster = _atRoster(id);
   var slots = _sqSlotsFor(t.formation.name) || [];
-  // Map the Academy player shape onto the fields the shared renderers read.
-  // Only real values are carried over; nothing is fabricated.
+  // The fields the shared renderers read; what is not recorded stays null.
   var CAT = function (pos) { var g = _atPosGroup(pos); return g === 'GK' ? 'gk' : g === 'DEF' ? 'df' : g === 'MID' ? 'mf' : 'fw'; };
+  var cap = lu.captain || (roster.filter(function (p) { return p.captain; })[0] || {}).id;
   var mapped = roster.map(function (p) {
-    return { id: p.id, name: p.name, num: p.number, n: p.number, pos: p.pos, cat: CAT(p.pos),
-      qual: p.devScore, cond: p.fitness, photo: p.photo || null, captain: lu.captain === p.id,
-      roles: p.secondary || '', secondary: p.secondary, foot: p.foot, age: p.age,
+    return { id: p.id, name: p.name, num: p.number == null ? '—' : p.number, n: p.number == null ? '—' : p.number, pos: p.pos, cat: CAT(p.pos),
+      qual: p.overall, cond: p.condition, photo: p.photo || null, captain: cap === p.id, vice: p.vice,
+      roles: p.secondary, secondary: p.secondary, foot: p.foot, age: p.age, nat: p.nat, natName: p.nationality,
       availability: p.availability, morale: p.morale, form: p.form };
   });
   var byId = {}; mapped.forEach(function (p) { byId[p.id] = p; });
@@ -53848,7 +53629,8 @@ function _atFormationCtx(id) {
   // coach actually makes is recorded in the slot map, which is what survives; the
   // bench is the result of the assignment, not an input to it.
   // The coach's own picks carry a small edge, never enough to seat a keeper in attack.
-  var scored = mapped.map(function (pl) {
+  // Nobody who is injured is put on the pitch by the board itself.
+  var scored = mapped.filter(function (pl) { return prefSet[pl.id] || pl.availability !== 'Injured'; }).map(function (pl) {
     var q = {}; for (var k in pl) q[k] = pl[k];
     q.qual = (pl.qual || 0) + (prefSet[pl.id] ? 12 : 0);
     q.__id = pl.id;
@@ -53872,7 +53654,7 @@ function _atFormationCtx(id) {
     ordered.forEach(function (pid) { var b = board.posMy[pid]; if (b) posMy[pid] = { x: b.x, y: b.y }; });
   }
   return _atWithCfg(id, {
-    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: c.label + ' · ' + c.name,
+    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: c.label,
     roster: mapped, reserve: [],
     // Transfers asks the context for a player by id — it is how the sell panel
     // finds the footballer behind the button. Without it the age group rendered
@@ -53906,11 +53688,11 @@ function _atFormationCtx(id) {
     get posOpp2() { return _atOppShape(id).pos; },
     selected: board.sel || null,
     instr: board.instr || {},
-    setInstr: function (pid, key) { if (!_acCanOpen(id)) return; var b = _atBoard(id); b.instr[pid] = key; _atSave(); renderAcademyTeamPage(); },
-    permissions: { canEdit: _acCanOpen(id) },
+    setInstr: function (pid, key) { if (!_acCanManage(id)) return; var b = _atBoard(id); b.instr[pid] = key; _atSave(); renderAcademyTeamPage(); },
+    permissions: { canEdit: _acCanManage(id) },
     // Dropping a player writes straight into this age group's own board.
     movePlayer: function (side, pid, x, y) {
-      if (!_acCanOpen(id)) return;
+      if (!_acCanManage(id)) return;
       var b = _atBoard(id);
       if (side === 'opp') { _atOppSetup(id).pos[pid] = { x: x, y: y }; _atSave(); return; }
       b.formation = _atTeam(id).formation.name;
@@ -53920,7 +53702,7 @@ function _atFormationCtx(id) {
     // Swapping, for this age group only. A starter and a substitute exchange
     // places in the saved lineup, so the change persists here and nowhere else.
     swapPlayers: function (side, inId, outId) {
-      if (!inId || !outId || inId === outId || !_acCanOpen(id)) return;
+      if (!inId || !outId || inId === outId || !_acCanManage(id)) return;
       if (side === 'opp') {
         var o = _atOppSetup(id);
         o.benchSwap = o.benchSwap || {};
@@ -53956,16 +53738,13 @@ function _atFormationCtx(id) {
         }
       }
       delete b.posMy[outId]; delete b.posMy[inId];
-      _atPlayerHistory(id, inId, 'selected', { formation: _atTeam(id).formation.name });
-      _atPlayerHistory(id, outId, 'benched', { formation: _atTeam(id).formation.name });
       _atSave(); renderAcademyTeamPage();
     },
     benchPlayer: function (pid) {
-      if (!_acCanOpen(id)) return;
+      if (!_acCanManage(id)) return;
       var lu = _atLineup(id);
       lu.starters = (lu.starters || []).filter(function (x) { return x !== pid; });
       if ((lu.subs || []).indexOf(pid) < 0) lu.subs.push(pid);
-      _atPlayerHistory(id, pid, 'benched', { formation: _atTeam(id).formation.name });
       _atSave(); renderAcademyTeamPage();
     },
     get oppBench() { return _atOppBench(id); },
@@ -54000,159 +53779,63 @@ function _atBoardSel(pid, teamId) {
 function _atSecFormation(id) {
   // The same Formation board the First Team mounts, given this age group's
   // context. The host marks which workspace is showing it and nothing more.
+  if (!_atRoster(id).length) return _atNoPlayers(id);
   return '<div class="at-formation-cmd" data-team-ctx="' + id + '">' + _sqFormationBody(_atFormationCtx(id)) + '</div>';
 }
-function _atPitch(name, accent) {
-  var rows = String(name).split('-').map(function (n) { return parseInt(n, 10) || 0; });
-  var lines = 1 + rows.length;                 // GK + outfield lines
-  var html = '<div class="at-pitch"><div class="at-pitch-line at-pitch-gk"><span class="at-dot" style="background:' + accent + '">GK</span></div>';
-  rows.forEach(function (n) {
-    var dots = '';
-    for (var i = 0; i < n; i++) dots += '<span class="at-dot" style="background:' + accent + '"></span>';
-    html += '<div class="at-pitch-line">' + dots + '</div>';
-  });
-  html += '</div>';
-  return html;
-}
-/* ── Academy Tactics ───────────────────────────────────────────────────────
-   The real First Team Tactics system rendered with this age group's own record:
-   the same six sections, the same .sqtac-* summary, segmented controls, team
-   instruction chips and per-position player instructions. Writes go to
-   teams[<ageGroupId>].tactics2 through _atTacSet / _atTacToggle / _atTacPlayer —
-   SQ_TACTICS is never read or written from here, so no First Team value can
-   appear in an Academy age group or vice versa. */
-// This group's full tactics record, seeded once from its existing simple
-// settings (mentality / tempo / width / pressing / line / build) so nothing the
-// coach already chose is lost and nothing is invented.
-function _atTactics(id) {
-  var t = _atTeam(id);
-  if (!t.tactics2 || typeof t.tactics2 !== 'object') {
-    var o = t.tactics || {}, i = _atStageCfg(id).tier;
-    t.tactics2 = {
-      mentality: o.mentality === 'Encourage' ? 'Balanced' : (o.mentality === 'Cautious' ? 'Defensive' : (o.mentality || 'Balanced')),
-      style: i < 1 ? 'Possession' : 'Balanced',
-      width: o.width || 'Balanced',
-      tempo: o.tempo === 'Relaxed' ? 'Slow' : (o.tempo === 'High' ? 'Fast' : 'Normal'),
-      buildUp: o.build === 'Play out from the back' ? 'Short Passing' : (o.build === 'Direct fun' ? 'Direct' : 'Mixed'),
-      finalThird: 'Mixed', crossing: 'Mixed',
-      defLine: o.line === 'Deep' ? 'Deep' : (o.line === 'High' ? 'High' : 'Standard'),
-      pressLine: o.pressing || 'Medium',
-      compactness: 'Balanced', offsideTrap: false,
-      transWon: 'Counter Attack', transLost: i < 2 ? 'Regroup' : 'Counter Press',
-      gkDist: i < 2 ? 'Short' : 'Mixed',
-      team: {}, players: {}
-    };
-    _atSave();
-  }
-  if (!_atTacticsRec(id).team) _atTacticsRec(id).team = {};
-  if (!_atTacticsRec(id).players) _atTacticsRec(id).players = {};
-  return t.tactics2;
-}
-function _atTacticsRec(id) { return _atTeam(id).tactics2; }
-// Younger groups configure fewer sections — the options they don't use are not
-// shown rather than shown empty. Player instructions arrive with the age at
-// which individual roles start being coached.
-function _atTacSections(id) {
-  var players = !!_atStageCfg(id).playerTactics;
-  return _SQ_TAC_SECS.filter(function (s) {
-    if (!players && s.id === 'players') return false;
-    return true;
-  });
-}
-function _atTacWrite(id, fn) {
-  if (!id || !_acCanOpen(id)) return;
-  _atTactics(id); fn(_atTacticsRec(id));
-  // Keep the simple record the dashboard, hub cards and Formation summary read.
-  var T = _atTacticsRec(id), s = _atTeam(id).tactics;
-  s.pressing = T.pressLine; s.tempo = T.tempo === 'Slow' ? 'Relaxed' : (T.tempo === 'Fast' ? 'High' : 'Medium');
-  s.width = T.width; s.line = T.defLine === 'Standard' ? 'Medium' : T.defLine;
-  s.build = T.buildUp === 'Short Passing' ? 'Play out from the back' : (T.buildUp === 'Direct' ? 'Direct fun' : 'Mixed');
-  s.mentality = T.mentality;
-  _atSave(); renderAcademyTeamPage();
-}
-function _atTacSet(grp, val) { if (!grp || val == null) return; _atTacWrite(AT.active, function (T) { T[grp] = val; }); }
-function _atTacToggle(scope, key) { _atTacWrite(AT.active, function (T) { if (scope === 'team') { T.team = T.team || {}; T.team[key] = !T.team[key]; } else { T[key] = !T[key]; } }); }
-function _atTacPlayer(pkey, val) { _atTacWrite(AT.active, function (T) { T.players = T.players || {}; T.players[pkey] = val; }); }
 /* ── Academy Lineup ──────────────────────────────────────────────────────
-   This is the First Team Lineup page, rendered with the age group's context —
-   the same _sqLineupHtml markup, the same summary strip, the same toolbar and
-   the same table, with identical interactions. Two columns say something a
-   child does not have: nationality and market value. The context replaces
-   those with what an academy actually records, preferred foot and match-day
-   selection, and nothing is invented to fill them. */
-function _atLuAvailOf(p) { return p.availability === 'Injured' ? 'injured' : (p.availability === 'Doubtful' ? 'suspended' : 'available'); }
+   This is the First Team Lineup page, rendered with the team's context — the
+   same _sqLineupHtml markup, the same toolbar and the same table, with
+   identical interactions. The squad is the server's; the selection is the
+   coach's own and is kept on this device. */
+function _atLuAvailOf(p) { return p.availability === 'Injured' ? 'injured' : p.availability === 'Suspended' ? 'suspended' : p.availability && p.availability !== 'Available' ? 'unavailable' : 'available'; }
 // 'Starting XI' only when eleven really take the field.
 function _atXiLabel(id) { var n = _atStarterCount(_atTeam(id).formation.name); return n === 11 ? 'Starting XI' : 'Starting ' + n; }
 var AT_LU_QF = {
-  ahead:     function (p) { return p.devScore >= 70; },
-  fit:       function (p) { return p.cond >= 90; },
-  morale:    function (p) { return p.morale === 'Excellent' || p.morale === 'Good'; },
-  attend:    function (p) { return (p.attendance || 0) >= 90; },
   left:      function (p) { return p.foot === 'Left'; },
   starter:   function (p) { return !!p.__starter; },
   sub:       function (p) { return !!p.__sub; },
-  available: function (p) { return _atLuAvailOf(p) === 'available'; },
-  injured:   function (p) { return _atLuAvailOf(p) === 'injured'; },
-  suspended: function (p) { return _atLuAvailOf(p) === 'suspended'; }
+  available: function (p) { return p.availability === 'Available'; },
+  injured:   function (p) { return p.availability === 'Injured'; },
+  suspended: function (p) { return p.availability === 'Suspended'; }
 };
-// Selection cell: reads the age group's saved lineup and drives it with the
+// Selection cell: reads the team's saved lineup and drives it with the
 // same handlers the workspace already uses.
-function _atLuSelCell(p) {
+function _atLuSelCell(p, may) {
   var lu = _atLineup(AT.active);
-  var st = p.__starter ? ['starter', 'Starter'] : p.__sub ? ['sub', 'Substitute']
-    : p.availability === 'Injured' ? ['injured', 'Injured']
-    : p.availability === 'Doubtful' ? ['doubtful', 'Doubtful'] : ['free', 'Not selected'];
-  var toggle = p.__starter
-    ? '<button class="atlu-act" type="button" data-at-bench="' + p.id + '">Bench</button>'
-    : '<button class="atlu-act atlu-act--go" type="button" data-at-start="' + p.id + '">Start</button>';
-  var cap = '<button class="atlu-act' + (lu.captain === p.id ? ' is-on' : '') + '" type="button" data-at-captain="' + p.id + '">Captain</button>';
-  var gk = p.pos === 'GK' ? '<button class="atlu-act' + (lu.gk === p.id ? ' is-on' : '') + '" type="button" data-at-gk="' + p.id + '">GK</button>' : '';
+  var st = p.__starter ? ['starter', 'Starter'] : p.__sub ? ['sub', 'Substitute'] : p.availability && p.availability !== 'Available' ? [p.availability === 'Injured' ? 'injured' : 'doubtful', p.availability] : ['free', 'Not selected'];
+  var act = function (attr, label, on, go) { return '<button class="atlu-act' + (go ? ' atlu-act--go' : '') + (on ? ' is-on' : '') + '" type="button"' + (on == null ? '' : ' aria-pressed="' + on + '"') + ' ' + attr + '="' + p.id + '">' + label + '</button>'; };
   return '<span class="atlu-status atlu-status--' + st[0] + '">' + st[1] + '</span>'
-    + '<div class="atlu-acts">' + toggle + cap + gk + '</div>';
+    + (!may ? '' : '<div class="atlu-acts">' + (p.__starter ? act('data-at-bench', 'Bench') : act('data-at-start', 'Start', null, true))
+      + act('data-at-captain', 'Captain', lu.captain === p.id) + (p.pos === 'GK' ? act('data-at-gk', 'GK', lu.gk === p.id) : '') + '</div>');
 }
 function _atLineupCtx(id) {
-  var fc = _atFormationCtx(id), lu = _atLineup(id), c = _atCtx(id);
+  var fc = _atFormationCtx(id), lu = _atLineup(id), may = _acCanManage(id), write = _acCanWrite(id);
   var starters = {}, subs = {};
   (lu.starters || []).forEach(function (x) { starters[x] = 1; });
   (lu.subs || []).forEach(function (x) { subs[x] = 1; });
-  var src = _atRoster(id), byId = {};
-  src.forEach(function (p) { byId[p.id] = p; });
-  var roster = fc.roster.map(function (p) {
-    var o = byId[p.id] || {}, r = {};
-    for (var k in p) r[k] = p[k];
-    r.roles = o.secondary || '';
-    r.devScore = o.devScore; r.attendance = o.attendance; r.availability = o.availability;
-    r.foot = o.foot; r.injury = o.injury; r.promotion = o.promotion; r.devStatus = o.devStatus;
-    r.__starter = !!starters[p.id]; r.__sub = !!subs[p.id];
-    return r;
-  });
+  var roster = fc.roster.map(function (p) { return Object.assign({}, p, { __starter: !!starters[p.id], __sub: !!subs[p.id] }); });
   return _atWithCfg(id, {
-    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: c.label + ' · ' + c.name,
+    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: _atCtx(id).label,
     roster: roster,
-    balance: fc.starterIds.length && _atStarterCount(_atTeam(id).formation.name)
-      ? Math.round(fc.starterIds.length / _atStarterCount(_atTeam(id).formation.name) * 100) : 0,
     avail: _atLuAvailOf,
-    statusLabel: function (p) { return p.devStatus || 'On track'; },
-    // The First Team's own headers stay; an age group simply has different
-    // things to put in them. Nothing is removed because a child has no passport
-    // on file or no transfer fee.
-    columns: {},
-    dashLabels: { ovr: 'Average development' },
-    // Nationality is not recorded for an academy player; the column keeps its
-    // shape and shows the preferred foot, which is.
-    natCell: function (p) { return '<span class="sqlu-nat"><span class="sqlu-flag">&#9917;</span><span class="sqlu-natc">' + _viEscSafe((p.foot || '—').slice(0, 3).toUpperCase()) + '</span></span>'; },
-    // Market value has no meaning for a child; the column shows the development
-    // value the academy does keep, with match-day selection beneath it.
-    valCell: function (p) { return '<span class="sqlu-val">Dev ' + (p.devScore == null ? '—' : p.devScore) + '</span>' + _atLuSelCell(p); },
+    statusLabel: function (p) { return p.availability || ''; },
+    columns: { val: 'Status' },
+    dashCards: function () {
+      var told = roster.every(function (p) { return p.availability != null; }), n = function (a) { return told ? roster.filter(function (p) { return p.availability === a; }).length : '—'; };
+      return [['Total players', roster.length], ['Available', n('Available')], ['Injured', n('Injured')], ['Suspended', n('Suspended')]];
+    },
+    natCell: function (p) { return '<span class="sqlu-nat" title="' + _viEscSafe(p.natName || '—') + '"><span class="sqlu-flag" aria-hidden="true">' + (p.natName ? _viEscSafe(p.nat) : '') + '</span><span class="sqlu-natc" data-user-content>' + (p.natName ? _viEscSafe(SQ_NAT[p.natName] || p.natName.slice(0, 3).toUpperCase()) : '—') + '</span></span>'; },
+    valCell: function (p) { return _atLuSelCell(p, may); },
     quickFilters: AT_LU_QF,
-    quickPills: [['ahead', 'Ahead of stage'], ['fit', 'Fitness 90%+'], ['morale', 'Morale ↑'], ['attend', 'Attendance 90%+'], ['left', 'Left foot'], ['starter', 'Starting'], ['sub', 'Substitute'], ['available', 'Available'], ['injured', 'Injured'], ['suspended', 'Doubtful']],
+    quickPills: [['left', 'Left foot'], ['starter', 'Starters'], ['sub', 'Substitute'], ['available', 'Available'], ['injured', 'Injured'], ['suspended', 'Suspended']],
     searchHint: 'Search name, position, squad number, foot…',
     openAction: 'atLuOpenPlayer', rowAction: 'atLuAct', addAction: 'atLuAddPlayer',
+    emptyRoster: function () { return _atNoPlayers(id); },
     // the workspace already shows the module tabs above, so the shared page
     // mounts its body without its own sub-header
     bodyOnly: true,
-    rowActions: [['edit', 'Edit'], ['details', 'Profile'], ['medical', 'Medical'], ['training', 'Attendance'], ['role', 'Assessment']],
-    permissions: { canEdit: _acCanOpen(id) }
+    rowActions: (write ? [['edit', 'Edit']] : []).concat([['details', 'Overview'], ['medical', 'Medical'], ['training', 'Attendance']]),
+    permissions: { canEdit: write }
   });
 }
 // The Lineup row actions open the age group's own player profile at the tab the
@@ -54160,16 +53843,23 @@ function _atLineupCtx(id) {
 function atLuOpenPlayer(pid) { if (AT.active && pid) _atOpenPlayer(AT.active, pid); }
 function atLuAct(pid, which) {
   if (!AT.active || !pid) return;
-  var tab = { edit: 'overview', details: 'overview', medical: 'medical', training: 'attendance', role: 'development' }[which] || 'overview';
-  _atOpenPlayer(AT.active, pid); AT.profileTab = tab; AT.editing = (which === 'edit'); _atRenderPlayerModal();
+  _atOpenPlayer(AT.active, pid); AT.profileTab = { medical: 'medical', training: 'attendance' }[which] || 'overview'; _atRenderPlayerModal();
+  if (which === 'edit') _atDo(AT.active, 'edit');
 }
-function atLuAddPlayer() { var b = document.querySelector('[data-at-add-player]'); if (b) b.click(); }
+function atLuAddPlayer() { if (AT.active && _acCanWrite(AT.active)) _atPlayerForm(AT.active, null); }
 window.atLuOpenPlayer = atLuOpenPlayer; window.atLuAct = atLuAct; window.atLuAddPlayer = atLuAddPlayer;
 
+// Lineup, formation and tactics have no record on the server yet, and the page says where they are.
+function _atDeviceNote(text) { return '<p class="at-device" role="note"><span>Saved on this device</span>' + (text ? ' · <span>' + text + '</span>' : '') + '</p>'; }
+// A team whose squad is not on screen: still being read, not readable, or without a player yet.
+function _atNoPlayers(id) {
+  if (!_atRosterReady()) return _atWaiting({ state: _TH.state === 'failed' ? 'failed' : 'loading' }).replace('data-at-do="reread"', 'data-ac-retry');
+  return _lgPanel('Players', '', _lgEmpty('No players in this team yet', 'Players added to this team, or moved to it, appear here.')
+    + (_acCanWrite(id) ? '<div class="ac-again"><button class="at-btn" type="button" data-at-add-player>Add player</button></div>' : ''));
+}
 function _atSecLineup(id) {
-  // The same Lineup page the First Team mounts, given this age group's context.
-  // The formation selector lives in Formation for both teams, so there is no
-  // Academy-only chrome here any more.
+  if (!_atRoster(id).length) return _atNoPlayers(id);
+  // The same Lineup page the First Team mounts, given this team's context.
   return '<div class="atlu-host">' + _sqLineupHtml(_atLineupCtx(id)) + '</div>';
 }
 
@@ -54219,8 +53909,8 @@ function _atTacSections(id) {
   });
 }
 function _atTacWrite(id, fn) {
-  if (!id || !_acCanOpen(id)) return;
-  _atTactics(id); fn(_atTacticsRec(id));
+  if (!id || !_acCanManage(id)) return;
+  _atTactics(id); fn(_atTacticsRec(id)); _atTeam(id).tacticsSet = true;
   // Keep the simple record the dashboard, hub cards and Formation summary read.
   var T = _atTacticsRec(id), s = _atTeam(id).tactics;
   s.pressing = T.pressLine; s.tempo = T.tempo === 'Slow' ? 'Relaxed' : (T.tempo === 'Fast' ? 'High' : 'Medium');
@@ -54266,57 +53956,11 @@ function _atOppBench(id) {
   for (var i = 0; i < n; i++) {
     var pid = 'atoppsub-' + id + '-' + i;
     var role = (i === 0) ? 'GK' : (lines[(i - 1) % (lines.length || 1)] || 'CM');
-    var sc = _atOppScout(id, pid, i);
     out.push({ id: pid, n: slots.length + i + 1, pos: role,
       cat: (i === 0) ? 'gk' : (_sqSlotsFor(o.formation) || []).filter(function (s3) { return s3.r === role; }).map(function (s3) { return s3.c; })[0] || 'mf',
-      name: 'Rival', secondary: _atAltPos(role).join(','),
-      qual: sc.qual, cond: sc.cond, morale: sc.morale, form: sc.form, scouted: true });
+      name: role, secondary: _atAltPos(role).join(','), qual: null, cond: null, morale: null, form: null });
   }
   return out;
-}
-// ── Player development history ─────────────────────────────────────────────
-// A player keeps one identity for their whole time at the club. Every notable
-// moment is appended under that id, tagged with the age group it happened in,
-// so moving up a stage adds to the record rather than replacing it. Nothing is
-// ever removed here; promotion and archiving append too.
-var AT_HISTORY_KEY = 'familista.academy.playerhistory.v1';
-var _AT_HIST = null;
-function _atHistLoad() {
-  if (_AT_HIST) return _AT_HIST;
-  _AT_HIST = { players: {} };
-  try { var raw = window.localStorage.getItem(AT_HISTORY_KEY); if (raw) { var o = JSON.parse(raw); if (o && o.players) _AT_HIST = o; } } catch (e) {}
-  return _AT_HIST;
-}
-function _atHistSave() { try { window.localStorage.setItem(AT_HISTORY_KEY, JSON.stringify(_atHistLoad())); } catch (e) {} }
-function _atPlayerHistory(teamId, playerId, event, detail) {
-  if (!playerId || !event) return;
-  var db = _atHistLoad();
-  var rec = db.players[playerId] || (db.players[playerId] = { id: playerId, entries: [] });
-  var last = rec.entries[rec.entries.length - 1];
-  // don't record the same thing twice in a row for the same team
-  if (last && last.event === event && last.teamId === teamId && last.formation === (detail && detail.formation)) return;
-  var e = { ts: Date.now(), teamId: teamId, event: event };
-  if (detail) for (var k in detail) e[k] = detail[k];
-  rec.entries.push(e);
-  if (rec.entries.length > 400) rec.entries.splice(0, rec.entries.length - 400);
-  _atHistSave();
-}
-// Everything recorded for one player, across every age group they have been in.
-function _atPlayerCareer(playerId) {
-  var rec = _atHistLoad().players[playerId];
-  return rec ? rec.entries.slice() : [];
-}
-// A scouting estimate for an opponent marker. Deterministic from the player's
-// own id and the age group's level, so the same opponent reads the same way on
-// every render — these are estimates for a coaching board, not invented records,
-// and they are labelled as scouted wherever they are shown.
-function _atOppScout(id, pid, i) {
-  var r = _acRng(_atHash(pid) + 17), idx = _atStageCfg(id).tier;
-  var base = 48 + idx * 4 + Math.round(r() * 22);
-  return { qual: Math.max(30, Math.min(92, base)),
-           cond: 74 + Math.floor(r() * 26),
-           morale: ['Excellent', 'Good', 'Good', 'Okay'][Math.floor(r() * 4)],
-           form: 4 + Math.floor(r() * 7) };
 }
 // The opponent's eleven. Same shape resolver, same canonical slots, same slot
 // ownership as our own side — only the dataset differs.
@@ -54332,10 +53976,7 @@ function _atOppShape(id) {
     var sid = _atSlotId(s2, i);
     var pid = o.slotOwner[sid] || ('atopp-' + id + '-' + i);
     var role = s2.r || String(s2.c).toUpperCase();
-    var sc = _atOppScout(id, pid, i);
-    players.push({ id: pid, n: i + 1, pos: role, cat: s2.c, name: 'Rival',
-      secondary: _atAltPos(role).join(','),
-      qual: sc.qual, cond: sc.cond, morale: sc.morale, form: sc.form, scouted: true });
+    players.push({ id: pid, n: i + 1, pos: role, cat: s2.c, name: role, secondary: _atAltPos(role).join(','), qual: null, cond: null, morale: null, form: null });
     pos[pid] = o.pos[pid] ? { x: o.pos[pid].x, y: o.pos[pid].y } : { x: s2.x, y: s2.y };
     slotMap[pid] = s2;
   });
@@ -54346,7 +53987,7 @@ function _atOppShape(id) {
 function _atTacticsCtx(id) {
   var t = _atTeam(id), c = _atCtx(id), fc = _atFormationCtx(id), shape = _atOppShape(id), o = _atOppSetup(id);
   return _atWithCfg(id, {
-    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: c.label + ' · ' + c.name,
+    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: c.label,
     formation: t.formation.name,
     formationOptions: _atFormationsFor(id),
     tacticsRecord: _atTactics(id),
@@ -54359,392 +54000,118 @@ function _atTacticsCtx(id) {
     roster: fc.roster, starterIds: fc.starterIds, posMy: fc.posMy, slotMy: fc.slotMy,
     oppFormation: o.formation, oppActive: shape.players, posOpp: shape.pos, posOpp2: shape.pos, oppSlot: shape.slot,
     hasOpponent: false,
-    tacticsNote: 'Set up ' + _viEscSafe(c.label) + ' <b>before</b> the match. Every choice is saved to this age group only — no other team reads or writes it.',
-    permissions: { canEdit: _acCanOpen(id) },
+    tacticsNote: 'Saved on this device',
+    permissions: { canEdit: _acCanManage(id) },
     // opponent setup writes stay inside this age group
-    setOppFormation: function (name) { if (!_acCanOpen(id)) return; _atOppSetup(id).formation = name; _atOppSetup(id).pos = {}; _atSave(); }
+    setOppFormation: function (name) { if (!_acCanManage(id)) return; _atOppSetup(id).formation = name; _atOppSetup(id).pos = {}; _atSave(); }
   });
 }
 function _atSecTactics(id) {
   // The same Tactics page the First Team mounts, given this age group's context.
+  if (!_atRoster(id).length) return _atNoPlayers(id);
   return _sqTacticsMount(_atTacticsCtx(id), 'attac-wrap', 'attac-board');
 }
 /* ── Academy Training ──────────────────────────────────────────────────────
-   The real First Team Training Centre, mounted with this age group's explicit
-   team context: its own roster, formation, match format, tactics and — through
-   the teamId stamped on every record — its own sessions, attendance, ratings
-   and reports. Sessions and attendance now live here rather than in a separate
-   sidebar page. Academy records stay on the client store (backend:false), so no
-   backend, schema, API or permission is touched. */
-// The age group's session/attendance records, moved into the shared training
-// store once so the unified workspace can work with them. The originals stay in
-// the Academy store; only real stored values are carried across, and a session
-// with no recorded marks stays 'planned' so it never counts as attendance.
-function _atTrainingImport(id) {
-  var t = _atTeam(id);
-  if (!t.training || !Array.isArray(t.training.sessions) || !t.training.sessions.length) return;
-  if (!t.training.imported || typeof t.training.imported !== 'object') t.training.imported = {};
-  var db = _trLoadDB(); db.sessions = db.sessions || [];
-  var club = (typeof _sqClubName === 'function') ? _sqClubName() : 'FC Familista';
-  var ids = _atRoster(id).map(function (p) { return p.id; });
-  var changed = false;
-  t.training.sessions.forEach(function (s) {
-    if (t.training.imported[s.id]) return;
-    var att = (t.attendance && t.attendance[s.id]) || {}, marks = {};
-    Object.keys(att).forEach(function (pid) { if (att[pid]) marks[pid] = att[pid]; });
-    var has = Object.keys(marks).length > 0;
-    db.sessions.push({
-      id: 'trs-ac-' + id + '-' + s.id, createdAt: Date.now(), club: club, team: _acStage(id).label, teamId: id, season: '2025/26',
-      date: s.date, startTime: '', duration: 0, type: 'technical', objective: s.title || '', location: '',
-      players: ids.slice(), formation: t.formation.name, tacticalFocus: s.focus || '', drills: [],
-      intensity: '', pitch: '', weather: '', temperature: '', equipment: '', coach: _acResponsible(id),
-      status: has ? 'in_progress' : 'planned', attendance: marks, attendanceNotes: '', performance: {},
-      sessionRating: null, bestPlayer: null, coachNote: '', completedAt: null
-    });
-    t.training.imported[s.id] = 1; changed = true;
-  });
-  if (changed) { _trSaveDB(); _atSave(); }
-}
-// Explicit team context handed to the shared Training system.
+   The Training Centre the First Team uses, on this team's own sessions: read
+   and written through the training routes with this team's id, nothing kept in
+   the browser, and only the sections those records can fill. */
 function _atTrainingCtx(id) {
-  var fc = _atFormationCtx(id), st = _acStage(id), i = _atStageCfg(id).tier;
+  var fc = _atFormationCtx(id), i = _atStageCfg(id).tier;
   return _atWithCfg(id, {
-    type: 'academy', teamId: id, ctxId: 'academy:' + id, label: fc.label,
+    type: 'academy', teamId: id, ctxId: 'academy:' + id, serverTeamId: id, label: fc.label,
     roster: fc.roster,
-    xi: (fc.starterIds || []).slice(),
+    // everybody who can train is called up to a new session; the coach takes out who is not
+    xi: fc.roster.filter(function (p) { return _atLuAvailOf(p) === 'available'; }).map(function (p) { return p.id; }),
     formation: fc.formation,
     formationOptions: fc.formationOptions,
     tactics: _atTactics(id),
-    // Real recorded availability, not a derived senior-squad guess.
-    avail: function (p) { return p.availability === 'Injured' ? 'injured' : (p.availability === 'Doubtful' ? 'suspended' : 'available'); },
+    avail: _atLuAvailOf,
+    sections: ['calendar', 'sessions', 'attendance', 'drills', 'reports'],
     // Younger groups train in fewer categories; nothing is added that the stage does not use.
     types: i < 2 ? [['technical', 'Technical'], ['physical', 'Physical'], ['mental', 'Mental'], ['match', 'Match Prep']] : TR_TYPES,
     xiLabel: _atXiLabel(id),
-    stage: st.name, backend: false, canEdit: _acCanOpen(id)
+    backend: true, canEdit: _acCanWrite(id), canDelete: _acCanWrite(id) && _acRole() !== 'HEAD_COACH',
+    openPlayer: function (pid) { _atOpenPlayer(id, pid); },
+    changed: function () { _acFacts(true); }
   });
 }
 function _atSecTraining(id) {
-  _trLoadDB(); _atTrainingImport(id);
+  if (!_atRosterReady()) return _atNoPlayers(id);
   // The same Training Centre the First Team mounts, given this age group's
   // context. The host is a plain pass-through: it contributes no sizing, no
   // padding and no scrolling of its own.
   return '<div class="at-trn-host">' + _trnMount(_atTrainingCtx(id)) + '</div>';
 }
-
-
-
-
-
-
-
-
-
-
-// ── Workspace interactions (all writes keyed by AT.active — never First Team) ──
+// ── Workspace interactions, all for the open team ──
+// Reading is open to whoever sees inside. A board is changed by whoever works with the team, and a
+// record by whoever the player routes let write it.
 if (typeof document !== 'undefined' && !window._atBound) {
   window._atBound = true;
   document.addEventListener('click', function (e) {
-    var id = AT.active; if (!id) return;
-    var t = e.target;
-    var back = t.closest && t.closest('[data-at-back]');
-    if (back) { e.preventDefault(); _atBack(); return; }
-    if (!_acCanOpen(id)) return;                         // hard permission gate on every write
-    var go = t.closest && t.closest('[data-at-go]');
-    if (go) { e.preventDefault(); _atGo(go.getAttribute('data-at-go')); return; }
-    var fm = t.closest && t.closest('[data-at-formation]');
-    if (fm) { e.preventDefault(); var team = _atTeam(id); team.formation.name = fm.getAttribute('data-at-formation'); _atSave(); renderAcademyTeamPage(); return; }
-    var addS = t.closest && t.closest('[data-at-add-session]');
-    if (addS) {
-      e.preventDefault();
-      var title = addS.getAttribute('data-at-add-session');
-      var team2 = _atTeam(id);
-      team2.training.sessions.push({ id: 'ses' + Date.now(), title: title, focus: _acStage(id).name, date: new Date().toISOString().slice(0, 10) });
-      _atSave(); renderAcademyTeamPage();
-      try { showToast('Session added to ' + _atCtx(id).label, 'success'); } catch (_) {}
-      return;
-    }
-    var delS = t.closest && t.closest('[data-at-del-session]');
-    if (delS) {
-      e.preventDefault();
-      var sid = delS.getAttribute('data-at-del-session'), team3 = _atTeam(id);
-      team3.training.sessions = team3.training.sessions.filter(function (s) { return s.id !== sid; });
-      delete team3.attendance[sid]; _atSave(); renderAcademyTeamPage(); return;
-    }
-    var addM = t.closest && t.closest('[data-at-add-match]');
-    if (addM) {
-      e.preventDefault();
-      var team4 = _atTeam(id);
-      team4.matches.push({ date: new Date().toISOString().slice(0, 10), opp: 'Rivals ' + _atCtx(id).label, result: '' });
-      _atSave(); renderAcademyTeamPage(); return;
-    }
-    // ── Player profile modal ──
-    if (t.classList && t.classList.contains('at-modal-back')) { e.preventDefault(); _atClosePlayer(); return; }
-    if (t.closest && t.closest('[data-at-close-player]')) { e.preventDefault(); _atClosePlayer(); return; }
-    if (t.closest && t.closest('.at-modal-x')) { e.preventDefault(); _atClosePlayer(); return; }
-    // Card quick-actions (hover-revealed) — jump straight into the existing
-    // profile modal at the relevant tab/mode. Reuses _atOpenPlayer/AT.editing;
-    // no new data, permission, or route — same modal, same tabs, as clicking
-    // the card then navigating manually.
-    var qa = t.closest && t.closest('[data-at-quick]');
-    if (qa) {
-      e.preventDefault(); e.stopPropagation();
-      var qpid = qa.getAttribute('data-at-quick-player'), qkind = qa.getAttribute('data-at-quick');
-      _atOpenPlayer(id, qpid);
-      var qtab = { view: 'overview', assess: 'overview', attendance: 'attendance', medical: 'medical', notes: 'notes', edit: 'overview' }[qkind] || 'overview';
-      AT.profileTab = qtab; AT.editing = (qkind === 'edit'); _atRenderPlayerModal();
-      return;
-    }
-    var openP = t.closest && t.closest('[data-at-player]');
-    if (openP) { e.preventDefault(); _atOpenPlayer(id, openP.getAttribute('data-at-player')); return; }
-    var ptab = t.closest && t.closest('[data-at-ptab]');
+    var id = AT.active, t = e.target; if (!id || !t.closest) return;
+    var hit = function (a) { var el = t.closest('[' + a + ']'); if (el) e.preventDefault(); return el; }, el;
+    if (hit('data-at-back')) return _atBack();
+    if (!_acCanOpen(id) || !_acCanSeeInside(id)) return;
+    if ((el = hit('data-at-go'))) return _atGo(el.getAttribute('data-at-go'));
+    if (hit('data-at-close-player')) return _atClosePlayer();
+    var ptab = t.closest('[data-at-ptab]');
     if (ptab) { e.preventDefault(); AT.profileTab = ptab.getAttribute('data-at-ptab'); _atRenderPlayerModal(); return; }
-    // ── Lineup management (all scoped to AT.active) ──
-    var startB = t.closest && t.closest('[data-at-start]');
-    if (startB) {
-      e.preventDefault();
-      var pid = startB.getAttribute('data-at-start'), lu = _atLineup(id), need = _atStarterCount(_atTeam(id).formation.name);
+    if ((el = hit('data-at-do'))) return void _atDo(id, el.getAttribute('data-at-do'));
+    if (hit('data-at-add-player')) return atLuAddPlayer();
+    // Lineup module hub → open the tool, for the same team.
+    if ((el = hit('data-at-lumod'))) { AT.luView = el.getAttribute('data-at-lumod'); renderAcademyTeamPage(); return; }
+    if (hit('data-at-lumod-back')) { AT.luView = null; renderAcademyTeamPage(); return; }
+    // ── the lineup ──
+    if (!_acCanManage(id)) return;
+    var pid, lu;
+    if ((el = hit('data-at-start'))) {
+      pid = el.getAttribute('data-at-start'); lu = _atLineup(id);
       lu.subs = lu.subs.filter(function (x) { return x !== pid; });
       if (lu.starters.indexOf(pid) < 0) {
-        if (lu.starters.length >= need) { var moved = lu.starters.pop(); if (moved && lu.subs.indexOf(moved) < 0) lu.subs.unshift(moved); }
+        if (lu.starters.length >= _atStarterCount(_atTeam(id).formation.name)) { var moved = lu.starters.pop(); if (moved && lu.subs.indexOf(moved) < 0) lu.subs.unshift(moved); }
         lu.starters.push(pid);
       }
-      _atSave(); renderAcademyTeamPage(); return;
-    }
-    var benchB = t.closest && t.closest('[data-at-bench]');
-    if (benchB) {
-      e.preventDefault();
-      var pid2 = benchB.getAttribute('data-at-bench'), lu2 = _atLineup(id);
-      lu2.starters = lu2.starters.filter(function (x) { return x !== pid2; });
-      if (lu2.subs.indexOf(pid2) < 0) lu2.subs.push(pid2);
-      if (lu2.captain === pid2) lu2.captain = null;
-      if (lu2.gk === pid2) lu2.gk = null;
-      _atSave(); renderAcademyTeamPage(); return;
-    }
-    var capB = t.closest && t.closest('[data-at-captain]');
-    if (capB) { e.preventDefault(); var pid3 = capB.getAttribute('data-at-captain'), lu3 = _atLineup(id); lu3.captain = (lu3.captain === pid3) ? null : pid3; _atSave(); renderAcademyTeamPage(); return; }
-    var gkB = t.closest && t.closest('[data-at-gk]');
-    if (gkB) {
-      e.preventDefault();
-      var pid4 = gkB.getAttribute('data-at-gk'), lu4 = _atLineup(id);
-      lu4.gk = (lu4.gk === pid4) ? null : pid4;
-      if (lu4.gk && lu4.starters.indexOf(pid4) < 0) { lu4.subs = lu4.subs.filter(function (x) { return x !== pid4; }); lu4.starters.unshift(pid4); }
-      _atSave(); renderAcademyTeamPage(); return;
-    }
-    // Lineup module hub → open the existing Academy tool (same age group).
-    var luMod = t.closest && t.closest('[data-at-lumod]');
-    if (luMod) { e.preventDefault(); AT.luView = luMod.getAttribute('data-at-lumod'); AT.luSel = null; renderAcademyTeamPage(); return; }
-    if (t.closest && t.closest('[data-at-lumod-back]')) { e.preventDefault(); AT.luView = null; AT.luSel = null; renderAcademyTeamPage(); return; }
-    // Inspector focus — pure UI state (no data/permission change). Checked
-    // after the action buttons above so a click on those is never swallowed.
-    var luSel = t.closest && t.closest('[data-at-luselect]');
-    if (luSel) {
-      e.preventDefault();
-      var lsid = luSel.getAttribute('data-at-luselect');
-      AT.luSel = (AT.luSel === lsid) ? null : lsid;
-      renderAcademyTeamPage(); return;
-    }
-    var saveL = t.closest && t.closest('[data-at-save-lineup]');
-    if (saveL) {
-      e.preventDefault();
-      var lu5 = _atLineup(id);
-      lu5.history.push({ formation: _atTeam(id).formation.name, starters: lu5.starters.length, at: new Date().toLocaleString() });
-      if (lu5.history.length > 20) lu5.history = lu5.history.slice(-20);
-      _atSave(); renderAcademyTeamPage();
-      try { showToast('Lineup saved for ' + _atCtx(id).label, 'success'); } catch (_) {}
-      return;
-    }
-    var resetL = t.closest && t.closest('[data-at-reset-lineup]');
-    if (resetL) {
-      e.preventDefault();
-      var team5 = _atTeam(id); var keepHist = (team5.lineup && team5.lineup.history) || [];
-      team5.lineup = { starters: [], subs: [], captain: null, gk: null, history: keepHist };
-      _atLineup(id); _atSave(); renderAcademyTeamPage();
-      try { showToast('Lineup reset', 'info'); } catch (_) {}
-      return;
-    }
-    var pf = t.closest && t.closest('[data-at-posfilter]');
-    if (pf) { e.preventDefault(); AT.posF = pf.getAttribute('data-at-posfilter'); renderAcademyTeamPage(); return; }
-    var af = t.closest && t.closest('[data-at-availfilter]');
-    if (af) { e.preventDefault(); AT.availF = af.getAttribute('data-at-availfilter'); renderAcademyTeamPage(); return; }
-    // ── Coaching Staff (all scoped + persisted to AT.active via the same
-    // _atTeam/_atSave local store already used for lineup/tactics/notes) ──
-    if (t.closest && t.closest('[data-at-add-staff]')) { e.preventDefault(); AT.staffEdit = '__new__'; renderAcademyTeamPage(); return; }
-    var stEdit = t.closest && t.closest('[data-at-staff-edit]');
-    if (stEdit) { e.preventDefault(); AT.staffEdit = stEdit.getAttribute('data-at-staff-edit'); renderAcademyTeamPage(); return; }
-    if (t.classList && t.classList.contains('acs-panel-back')) { e.preventDefault(); AT.staffEdit = null; renderAcademyTeamPage(); return; }
-    if (t.closest && (t.closest('.acs-panel-x') || t.closest('[data-acs-cancel]'))) { e.preventDefault(); AT.staffEdit = null; renderAcademyTeamPage(); return; }
-    var stSave = t.closest && t.closest('[data-acs-save]');
-    if (stSave) {
-      e.preventDefault();
-      var panel = document.querySelector('.acs-panel');
-      var nameI = panel.querySelector('[data-field="name"]'), roleI = panel.querySelector('[data-field="role"]');
-      var name = (nameI ? nameI.value : '').trim();
-      if (!name) { try { showToast('Enter a name first', 'error'); } catch (_) {} return; }
-      if (AT.staffEdit === '__new__') {
-        var staffList = _atStaffEnsureIds(id);
-        staffList.push({ id: 'stf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name, role: roleI ? roleI.value : 'Assistant Coach', responsible: false });
-        _atSave();
-        try { showToast('Staff member added', 'success'); } catch (_) {}
-      } else {
-        var person = _atStaffFind(id, stSave.getAttribute('data-acs-save'));
-        if (person) { person.name = name; if (roleI) person.role = roleI.value; _atSave(); try { showToast('Staff member saved', 'success'); } catch (_) {} }
-      }
-      AT.staffEdit = null; renderAcademyTeamPage(); return;
-    }
-    var stRemove = t.closest && t.closest('[data-acs-remove]');
-    if (stRemove) {
-      e.preventDefault();
-      var rid = stRemove.getAttribute('data-acs-remove'), team6 = _atTeam(id);
-      team6.staff = team6.staff.filter(function (s) { return s.id !== rid; });
-      _atSave(); AT.staffEdit = null; renderAcademyTeamPage();
-      try { showToast('Staff member removed', 'info'); } catch (_) {}
-      return;
-    }
-    if (t.closest && t.closest('[data-acs-rec-toggle]')) { e.preventDefault(); AT.staffRecOpen = !AT.staffRecOpen; renderAcademyTeamPage(); return; }
-    // ── Squad / profile management (all scoped + persisted to AT.active) ──
-    function pov(pid) { var ov = _atOverlay(id); if (!ov[pid]) ov[pid] = {}; return ov[pid]; }
-    if (t.closest && t.closest('[data-at-add-player]')) {
-      e.preventDefault();
-      var npid = 'atp' + Date.now(); var ov = _atOverlay(id); ov[npid] = { __new: true, info: { name: 'New Player' } };
-      _atSave(); AT.openPlayer = npid; AT.profileTab = 'overview'; AT.editing = true; renderAcademyTeamPage();
-      try { showToast('New player added to ' + _atCtx(id).label + ' — edit details', 'success'); } catch (_) {}
-      return;
-    }
-    if (t.closest && t.closest('[data-at-edit]')) { e.preventDefault(); AT.editing = true; renderAcademyTeamPage(); return; }
-    if (t.closest && t.closest('[data-at-cancel-edit]')) { e.preventDefault(); AT.editing = false; renderAcademyTeamPage(); return; }
-    if (t.closest && t.closest('[data-at-save-player]')) {
-      e.preventDefault();
-      var o = pov(AT.openPlayer); o.info = o.info || {};
-      var modal = document.querySelector('.at-modal'); if (modal) modal.querySelectorAll('[data-field]').forEach(function (el) { var v = el.value; if (el.getAttribute('data-field') === 'number' || el.getAttribute('data-field') === 'height' || el.getAttribute('data-field') === 'weight') v = parseInt(v, 10) || 0; o.info[el.getAttribute('data-field')] = v; });
-      _atSave(); AT.editing = false; renderAcademyTeamPage();
-      try { showToast('Player saved', 'success'); } catch (_) {}
-      return;
-    }
-    if (t.closest && t.closest('[data-at-cycle-avail]')) {
-      e.preventDefault();
-      var cur = (_atFindPlayer(id, AT.openPlayer) || {}).availability || 'Available';
-      var ord = ['Available', 'Doubtful', 'Injured']; var o2 = pov(AT.openPlayer); o2.availability = ord[(ord.indexOf(cur) + 1) % 3];
-      o2.medical = o2.availability === 'Injured' ? 'Injured' : 'Fit';
-      _atSave(); renderAcademyTeamPage();
-      try { showToast('Availability: ' + o2.availability, 'info'); } catch (_) {}
-      return;
-    }
-    if (t.closest && t.closest('[data-at-jump-notes]')) { e.preventDefault(); AT.profileTab = 'notes'; renderAcademyTeamPage(); return; }
-    if (t.closest && t.closest('[data-at-add-assess]')) {
-      e.preventDefault();
-      var pl = _atFindPlayer(id, AT.openPlayer); var dims = _atDevDims(_atStageCfg(id).tier);
-      var vals = dims.map(function (d) { return _atAttr(pl, d[1]); }); var avg = Math.round(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length);
-      var o3 = pov(AT.openPlayer); o3.assessments = o3.assessments || []; o3.assessments.push({ date: new Date().toISOString().slice(0, 10), avg: avg, note: 'Coach assessment' });
-      _atSave(); AT.profileTab = 'history'; renderAcademyTeamPage();
-      try { showToast('Assessment recorded', 'success'); } catch (_) {}
-      return;
-    }
-    if (t.closest && t.closest('[data-at-save-attendance]')) {
-      e.preventDefault();
-      var ai = document.querySelector('[data-at-attendance-input]'); if (ai) { var o4 = pov(AT.openPlayer); o4.attendance = Math.max(0, Math.min(100, parseInt(ai.value, 10) || 0)); _atSave(); renderAcademyTeamPage(); try { showToast('Attendance updated', 'success'); } catch (_) {} }
-      return;
-    }
-    if (t.closest && t.closest('[data-at-save-medical]')) {
-      e.preventDefault();
-      var mi = document.querySelector('[data-at-medical-input]'); if (mi) { var o5 = pov(AT.openPlayer); o5.medical = mi.value; if (mi.value === 'Injured') o5.availability = 'Injured'; else if (o5.availability === 'Injured') o5.availability = 'Available'; _atSave(); renderAcademyTeamPage(); try { showToast('Medical status updated', 'success'); } catch (_) {} }
-      return;
-    }
-    if (t.closest && t.closest('[data-at-save-note]')) {
-      e.preventDefault();
-      var ni = document.querySelector('[data-at-note-input]'); var txt = ni ? ni.value.trim() : '';
-      if (!txt) { try { showToast('Write a note first', 'error'); } catch (_) {} return; }
-      var o6 = pov(AT.openPlayer); o6.notes = o6.notes || []; o6.notes.push({ date: new Date().toISOString().slice(0, 10), text: txt });
-      _atSave(); renderAcademyTeamPage();
-      try { showToast('Note added', 'success'); } catch (_) {}
-      return;
-    }
-    if (t.closest && t.closest('[data-at-promote]')) {
-      e.preventDefault();
-      var pid = AT.openPlayer, idx0 = _acStageIdx(id), last = AC_STAGES.length - 1;
-      if (idx0 < last) {
-        var nextId = AC_STAGES[idx0 + 1].id, ovc = _atOverlay(id);
-        if (pid.indexOf('atp') === 0) { _atOverlay(nextId)[pid] = ovc[pid]; delete ovc[pid]; }
-        else { _acLoad(); AC_DB.players.forEach(function (pp) { if (pp.id === pid) pp.stage = nextId; }); _acSave(); delete ovc[pid]; }
-        // the player keeps one identity; moving up a stage is another entry in
-        // their record, not a new player
-        _atPlayerHistory(id, pid, 'promoted', { to: nextId, from: id, stage: AC_STAGES[idx0 + 1].label });
-        _atSave(); AT.openPlayer = null; renderAcademyTeamPage();
-        try { showToast('Promoted to ' + AC_STAGES[idx0 + 1].label, 'success'); } catch (_) {}
-      } else {
-        var o7 = pov(pid); o7.promoted = true; o7.devStatus = 'Recently Promoted';
-        _atPlayerHistory(id, pid, 'flagged-for-first-team', { stage: AC_STAGES[idx0].label });
-        _atSave(); renderAcademyTeamPage();
-        try { showToast('Flagged for First Team review', 'success'); } catch (_) {}
-      }
-      return;
-    }
-    if (t.closest && t.closest('[data-at-archive]')) {
-      e.preventDefault();
-      var o8 = pov(AT.openPlayer); o8.archived = true; _atSave(); AT.openPlayer = null; renderAcademyTeamPage();
-      try { showToast('Player archived', 'info'); } catch (_) {}
-      return;
-    }
+    } else if ((el = hit('data-at-bench'))) {
+      pid = el.getAttribute('data-at-bench'); lu = _atLineup(id);
+      lu.starters = lu.starters.filter(function (x) { return x !== pid; });
+      if (lu.subs.indexOf(pid) < 0) lu.subs.push(pid);
+      if (lu.captain === pid) lu.captain = null;
+      if (lu.gk === pid) lu.gk = null;
+    } else if ((el = hit('data-at-captain'))) {
+      pid = el.getAttribute('data-at-captain'); lu = _atLineup(id); lu.captain = lu.captain === pid ? null : pid;
+    } else if ((el = hit('data-at-gk'))) {
+      pid = el.getAttribute('data-at-gk'); lu = _atLineup(id); lu.gk = lu.gk === pid ? null : pid;
+      if (lu.gk && lu.starters.indexOf(pid) < 0) { lu.subs = lu.subs.filter(function (x) { return x !== pid; }); lu.starters.unshift(pid); }
+    } else return;
+    _atSave(); renderAcademyTeamPage();
+  });
+  document.addEventListener('keydown', function (e) {
+    var dlg = document.getElementById('fam-dialog-host'), host = document.getElementById('at-modal-host');
+    if (!AT.active || !AT.openPlayer || !host || !host.firstChild || (dlg && dlg.firstChild)) return;
+    if (e.key === 'Escape') { e.preventDefault(); _atClosePlayer(); }
+    if (e.key !== 'Tab') return;
+    // Tab stays inside the open panel
+    var all = host.querySelectorAll('button:not([disabled]),input,a[href],[tabindex="0"]'), first = all[0], last = all[all.length - 1], at = document.activeElement;
+    if (!host.contains(at) || at === (e.shiftKey ? first : last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
   });
   document.addEventListener('change', function (e) {
-    var id = AT.active; if (!id || !_acCanOpen(id)) return;
-    var tac = e.target.closest && e.target.closest('[data-at-tactic]');
-    if (tac) { var team = _atTeam(id); team.tactics[tac.getAttribute('data-at-tactic')] = tac.value; _atSave(); return; }
-    var att = e.target.getAttribute && e.target.getAttribute('data-at-att');
-    if (att && e.target.checked) { var parts = att.split('|'); var team2 = _atTeam(id); (team2.attendance[parts[0]] = team2.attendance[parts[0]] || {})[parts[1]] = parts[2]; _atSave(); return; }
-    // Player photo upload.
-    //
-    // It used to end at `_atSave()`, which is localStorage — so the photo was
-    // on the browser that uploaded it and nowhere else: gone on another device,
-    // gone after clearing site data, and never visible to anybody else in the
-    // club. It looked like it had saved, because the overlay repainted.
-    //
-    // The overlay write stays, because it is what puts the picture on screen
-    // immediately. What follows it is the same PATCH the Squad editor and the
-    // Player Center already use — one field, `avatar`, on the player's own
-    // record — so all three photo paths persist to the same column through the
-    // same route, and that route's existing authorization is what decides.
+    var id = AT.active; if (!id || !_acCanWrite(id)) return;
+    // Player photo upload. The same PATCH the Squad editor and the Player Center
+    // use — one field, `avatar`, on the player's own record. The picture is on
+    // screen at once and the copy that put it there goes when the server answers.
     if (e.target.getAttribute && e.target.getAttribute('data-at-photo') !== null && e.target.files && e.target.files[0] && AT.openPlayer) {
       var file = e.target.files[0];
       var _pid = AT.openPlayer;
-      // This read the file exactly as it stood and refused anything over
-      // 220 KB — which is every photograph a phone takes. It prepares the
-      // picture now, like every other place a player's photo is picked.
       _famPreparePhoto(file).then(function (url) {
         var ov = _atOverlay(id); (ov[_pid] = ov[_pid] || {}).photo = url; _atSave(); renderAcademyTeamPage();
-        _atPersistPhoto(_pid, url);
+        var saved = _atPersistPhoto(_pid, url);
+        Promise.resolve(saved).then(function () { delete ov[_pid]; _atSave(); renderAcademyTeamPage(); });
       }).catch(function (err) {
         try { showToast(_famPhotoMessage(err), 'error'); } catch (_) {}
       });
       return;
     }
-    // Coaching-staff photo upload — same data-URL-into-local-store pattern as
-    // the player photo above; no new backend, same _atSave() persistence.
-    var stPhotoId = e.target.getAttribute && e.target.getAttribute('data-acs-photo');
-    if (stPhotoId && e.target.files && e.target.files[0]) {
-      var sfile = e.target.files[0];
-      var sreader = new FileReader();
-      sreader.onload = function () {
-        var surl = String(sreader.result || '');
-        if (surl.length > 220000) { try { showToast('Image too large — use a smaller photo', 'error'); } catch (_) {} return; }
-        var person = _atStaffFind(id, stPhotoId);
-        if (person) { person.photo = surl; _atSave(); renderAcademyTeamPage(); try { showToast('Photo updated', 'success'); } catch (_) {} }
-      };
-      sreader.readAsDataURL(sfile);
-      return;
-    }
-  });
-  document.addEventListener('input', function (e) {
-    var id = AT.active; if (!id || !_acCanOpen(id)) return;
-    var setg = e.target.getAttribute && e.target.getAttribute('data-at-setting');
-    if (setg) { var team = _atTeam(id); team.settings[setg] = e.target.value; _atSave(); return; }
-    // Player search — filter rows in place so the input keeps focus (no re-render).
-    if (e.target.getAttribute && e.target.getAttribute('data-at-search') !== null && e.target.classList.contains('at-search')) {
-      AT.q = e.target.value || '';
-      var q = AT.q.toLowerCase();
-      var rows = document.querySelectorAll('#at-pllist .sqlu-row, #at-pllist .lux-card, #at-pllist .at-sc');
-      for (var i = 0; i < rows.length; i++) { var nm = rows[i].getAttribute('data-name') || ''; rows[i].style.display = (!q || nm.indexOf(q) >= 0) ? '' : 'none'; }
-      return;
-    }
+    // Coaching-staff photo upload lives with the person, in the Coaches module.
   });
 }
 
@@ -54990,12 +54357,11 @@ function _tfTeamRegistry() {
   } catch (_) {}
   try {
     if (typeof AC_STAGES !== 'undefined' && typeof _atFormationCtx === 'function') {
+      // In the order the ages are played; each entry is one of the club's real teams.
       AC_STAGES.forEach(function (st) {
-        if (typeof _acCanOpen === 'function' && !_acCanOpen(st.id)) return;
-        out.push({
-          id: 'academy:' + st.id,
-          label: st.label + ' · ' + st.name,
-          make: (function (sid) { return function () { return _atFormationCtx(sid); }; })(st.id)
+        _acTeams().forEach(function (tm) {
+          if (_acStage(tm.teamId) !== st || !_acCanOpen(tm.teamId) || !_acCanSeeInside(tm.teamId)) return;
+          out.push({ id: 'academy:' + tm.teamId, label: tm.name, make: function () { return _atFormationCtx(tm.teamId); } });
         });
       });
     }
@@ -68451,6 +67817,7 @@ function _famClearClubScopedState() {
     S.performanceTrend = null;
   }
   _thResetRoster();
+  if (typeof _acResetClubScoped === 'function') _acResetClubScoped();
   // Every page drawn from the club being left is that club's, and a page marked
   // current for this data version would otherwise be left standing rather than
   // redrawn when it is next opened. Invalidating the versions is what stops one
@@ -68535,6 +67902,44 @@ function _thRosterIsCurrent() {
 function _thIsGeneratedPlayer(p) {
   return !!(p && typeof p.id === 'string' && /^sg-/.test(p.id));
 }
+// ══════════ SAMPLE SQUAD OF A BRAND-NEW CLUB · academy half ══════════
+// Read by _thBootstrapPayload and by nothing else: no screen, no store. Whether a new club starts with
+// a sample squad is the Owner's decision; to end it, remove this block with the loop that calls it.
+var _thSampleAcademy = (function () {
+  var FN = ['Liam', 'Noah', 'Adam', 'Yanis', 'Omar', 'Leo', 'Rayan', 'Tomas', 'Mika', 'Elias', 'Aaron', 'Samir', 'Nael', 'Ilyas', 'Enzo', 'Malik', 'Timo', 'Youssef', 'Diego', 'Kai'];
+  var LN = ['Diaz', 'Bakri', 'Nowak', 'Silva', 'Haddad', 'Meyer', 'Kone', 'Rossi', 'Petit', 'Ferreira', 'Ahmed', 'Novak', 'Traore', 'Weber', 'Costa', 'Sow', 'Berg', 'Reyes', 'Hassan', 'Lang'];
+  var NAT = ['Portugal', 'Spain', 'France', 'Morocco', 'Brazil', 'Germany', 'Italy', 'Senegal', 'Belgium', 'Netherlands', 'England', 'Argentina'];
+  var CYCLE = ['CB', 'LB', 'RB', 'CM', 'ST', 'CB', 'CDM', 'LW', 'RW', 'ST', 'LM', 'RM', 'CM', 'LB', 'RB', 'CB', 'CAM', 'CF', 'LCM', 'RCM', 'CDM'];
+  var DIMS = 9;
+  function rngOf(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+  function hash(s) { var h = 5381; s = String(s); for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h; }
+  function seed() {
+    var out = [], gid = 1;
+    AC_STAGES.forEach(function (st, si) {
+      var n = _atStarterCount(_atDefaultFormation(st.id)) + 6, rng = rngOf(1000 * (si + 7) + 13);
+      for (var k = 0; k < n; k++) {
+        var base = 46 + Math.round(rng() * 30) + si * 3, sum = 0;
+        for (var d = 0; d < DIMS; d++) sum += Math.max(30, Math.min(96, base + Math.round((rng() - 0.5) * 26)));
+        var overall = Math.round(sum / DIMS), attend = 78 + Math.round(rng() * 21);
+        rng(); rng();
+        out.push({ id: 'ac' + (gid++), name: FN[(si * 5 + k) % FN.length] + ' ' + LN[(si * 3 + k) % LN.length], stage: st.id, overall: overall, attention: overall < 52 || attend < 82 });
+      }
+    });
+    return out;
+  }
+  return function (stageId) {
+    var tier = _atStageCfg(stageId).tier, band = _atStageRange(stageId), span = Math.max(1, band[1] - band[0] + 1);
+    var hR = tier < 1 ? [104, 124] : tier < 2 ? [120, 142] : tier < 3 ? [135, 162] : tier < 4 ? [152, 178] : tier < 5 ? [166, 187] : [172, 192];
+    return seed().filter(function (p) { return p.stage === stageId; }).map(function (p, i) {
+      var r = rngOf(hash(p.id) + 1), pos = i < 2 ? 'GK' : CYCLE[(i - 2) % CYCLE.length], foot = ['Right', 'Right', 'Right', 'Left', 'Both'][Math.floor(r() * 5)];
+      var avail = (p.attention && r() < 0.45) ? 'Injured' : (r() < 0.14 ? 'Doubtful' : 'Available');
+      var fitness = avail === 'Injured' ? 38 + Math.floor(r() * 26) : 80 + Math.floor(r() * 20);
+      var morale = ['Excellent', 'Good', 'Good', 'Okay', 'Low'][Math.floor(r() * 5)], height = hR[0] + (hash(p.id + 'h') % (hR[1] - hR[0]));
+      return { id: p.id, name: p.name, number: 1 + (hash(p.id + 'n') % 33), pos: pos, secondary: _atAltPos(pos).join(',') || 'SW', foot: foot, availability: avail, fitness: fitness, morale: morale,
+        form: 4 + Math.floor(r() * 7), overall: p.overall, age: band[0] + (hash(p.id + 'a') % span), height: height, weight: Math.round(height * 0.30 + (hash(p.id + 'w') % 9) + tier), nationality: NAT[hash(p.id + 'nt') % NAT.length] };
+    });
+  };
+})();
 function _thBootstrapPayload() {
   var teams = [];
   try {
@@ -68549,7 +67954,7 @@ function _thBootstrapPayload() {
     (AC_STAGES || []).forEach(function (st) {
       var rng = _atStageRange(st.id);
       var t = { name: st.label, kind: _thAcademyKind(rng[1]), ageMin: rng[0], ageMax: rng[1], players: [] };
-      (_atRoster(st.id) || []).forEach(function (p) {
+      _thSampleAcademy(st.id).forEach(function (p) {
         if (_thIsGeneratedPlayer(p)) return;
         t.players.push(_thPlayerPayload(p));
       });
@@ -68780,27 +68185,6 @@ window._thRefresh = _thRefresh;
 window._thIsHydrated = _thIsHydrated;
 window._thRosterFor = _thRosterFor;
 window._thResolveLegacy = _thResolveLegacy;
-
-// A server player, in the shape an age group's screens read. Same record, same
-// identity — only the field names an academy screen happens to use.
-function _atFromServer(p, stageId) {
-  var out = {};
-  for (var k in p) out[k] = p[k];
-  out.stage = stageId;
-  out.overall = p.qual;
-  out.devScore = p.qual;
-  out.fitness = p.cond;
-  out.nationality = p.natName;
-  out.number = p.num;
-  out.secondary = p.secondary || p.roles || p.pos;
-  out.availability = p.availability || 'Available';
-  out.injury = out.availability === 'Injured' ? 'Under review' : 'None';
-  out.dims = out.dims || {};
-  out.notes = out.notes || [];
-  out.assessments = out.assessments || [];
-  out.archived = false;
-  return out;
-}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TRANSFERS ON THE REAL MARKET
@@ -69539,7 +68923,7 @@ function _flTeamName() {
   }
   // Before the table has landed, the workspace around it already knows.
   try {
-    if (typeof AT !== 'undefined' && AT.active && typeof _acStage === 'function') return _acStage(AT.active).label;
+    if (typeof AT !== 'undefined' && AT.active && typeof _atCtx === 'function') return _atCtx(AT.active).label;
   } catch (_) {}
   return '';
 }

@@ -9256,7 +9256,7 @@ button.ac-tcard:hover{ border-color:var(--acc,#a78bfa); box-shadow:0 14px 40px -
 .at-head-txt{ display:flex; flex-direction:column; gap:1px; }
 .at-head-kicker{ font:800 10px Inter; letter-spacing:2px; color:var(--acc,#a78bfa); }
 .at-head-txt b{ font:800 20px Inter; color:#fff; line-height:1.05; }
-.at-head-txt i{ font:600 11.5px Inter; color:var(--tx-3); font-style:normal; }
+.at-head-sub{ font:600 11.5px Inter; color:var(--tx-3); }
 .at-head-meta{ margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
 .at-head-meta span{ font:700 11px Inter; color:var(--tx-2); background:var(--bg-3); border:1px solid var(--bd); border-radius:20px; padding:5px 12px; white-space:nowrap; }
 /* body: nav + content */
@@ -9419,7 +9419,7 @@ button.ac-tcard:hover{ border-color:var(--acc,#a78bfa); box-shadow:0 14px 40px -
 .at-fact span{ font:700 9px Inter; letter-spacing:.4px; text-transform:uppercase; color:var(--tx-3); display:block; }
 .at-fact b{ font:800 14px Inter; color:#fff; }
 .at-bars{ display:flex; flex-direction:column; gap:9px; }
-.at-bar{ display:grid; grid-template-columns:130px 1fr 34px; align-items:center; gap:11px; }
+.at-bar{ display:grid; grid-template-columns:130px 1fr 34px 28px; align-items:center; gap:11px; }
 .at-bar-l{ font:600 11.5px Inter; color:var(--tx-2); }
 .at-bar-t{ height:7px; border-radius:6px; background:var(--bg-3); overflow:hidden; }
 .at-bar-t i{ display:block; height:100%; border-radius:6px; background:var(--acc,#a78bfa); }
@@ -9428,7 +9428,7 @@ button.ac-tcard:hover{ border-color:var(--acc,#a78bfa); box-shadow:0 14px 40px -
 .at-checklist li{ font:600 12px Inter; color:var(--tx-2); padding-left:24px; position:relative; }
 .at-checklist li::before{ content:"○"; position:absolute; left:6px; color:var(--acc,#a78bfa); }
 @media(max-width:1000px){ .at-lineup{ grid-template-columns:1fr; } }
-@media(max-width:720px){ .at-plstats{ display:none; } .at-bar{ grid-template-columns:110px 1fr 30px; } }
+@media(max-width:720px){ .at-plstats{ display:none; } .at-bar{ grid-template-columns:110px 1fr 30px 28px; } }
 
 /* ══════════ ACADEMY · Players/Squad redesign + premium profile ══════════ */
 /* summary tiles */
@@ -10183,7 +10183,13 @@ button.ac-tcard:hover .ac-tcard-cta-btn--ro{ filter:none; border-color:color-mix
 /* Academy player profile — the shared .sq-plm frame carrying the age-group accent. */
 .at-plm .sq-plm-avatar{ padding:0; }
 .at-plm .sq-plm-avatar .at-modal-av{ width:100%; height:100%; border-radius:inherit; font-size:24px; background-size:cover; background-position:center; }
+.at-plm .at-modal-av img{ width:100%; height:100%; object-fit:cover; border-radius:inherit; display:block; }
 .at-plm .sq-plm-sub{ gap:8px; }
+@media (max-width:640px){
+  .at-plm .sq-plm-head{ flex-wrap:wrap; gap:12px 14px; padding:18px 16px; }
+  .at-plm .sq-plm-id{ flex:1 1 170px; padding-inline-end:36px; }
+  .at-plm .sq-plm-qual{ flex:1 1 100%; flex-direction:row; justify-content:center; gap:10px; padding:6px 12px; } .at-plm .sq-plm-qual-n{ font-size:18px; } .at-plm .sq-plm-qual-l{ margin-top:0; }
+}
 .sq-plm-tab--pri{ position:relative; }
 .sq-plm-tab--pri::after{ content:"•"; margin-left:4px; color:var(--acc,#a78bfa); }
 .sq-plm-tab--pri.is-active::after{ color:#06101a; }
@@ -18600,7 +18606,7 @@ body.club-theme #login-screen .set-mfa-form{ max-width:100%; }
    and keeps everything that is about the matches. */
 .at-content--mc{ display:flex; flex-direction:column; min-height:0; padding:0; }
 .at-mc{ display:flex; flex-direction:column; flex:1 1 auto; min-height:min(720px, 68vh); min-width:0; position:relative; }
-.at-mc > .mcc{ padding:0; gap:10px; }
+.at-mc > .mcc{ padding:14px 18px 0; gap:10px; }
 .at-mc .mcc-head-top{ gap:10px; }
 .at-mc .mcc-h1{ font-size:18px; }
 .at-mc-none{ padding:22px; }
@@ -18618,6 +18624,60 @@ body.club-theme #login-screen .set-mfa-form{ max-width:100%; }
 .mcc-ro-t, .at-ro-t{ font-size:11.5px; font-weight:800; color:var(--lg-accent); }
 .mcc-ro-s, .at-ro-s{ font-size:10.5px; color:var(--tx-3,#8b93a7); }
 .at-ro{ grid-column:1 / -1; margin-top:8px; }
+
+/* ══════════ ACADEMY · the club's own teams ══════════
+   A skeleton the size of the card it stands for, the quiet card of an age band without a team, and
+   the small notes that say where something is kept. */
+.ac-sk{ display:block; border-radius:10px; background:color-mix(in srgb, var(--tx-3) 14%, transparent); animation:ac-sk 1.4s ease-in-out infinite; }
+@keyframes ac-sk{ 50%{ opacity:.45; } }
+.ac-sk--hero{ height:52px; } .ac-sk--kpis{ height:84px; } .ac-sk--line{ height:32px; } .ac-sk--cta{ height:43px; }
+@media (prefers-reduced-motion:reduce){ .ac-sk{ animation:none; } }
+.ac-tcard--sk, .ac-tcard--none{ cursor:default; }
+.ac-tcard--none{ background:none; border:1px dashed var(--bd-2); box-shadow:none; }
+.ac-tcard--none::before, .ac-tcard--none::after{ content:none; }
+.ac-tcard--none .ac-tcard-badge{ background:var(--bg-3); color:var(--tx-2); box-shadow:none; }
+.ac-tcard--none .ac-tcard-hero-txt b{ color:var(--tx-2); }
+.ac-none{ flex:1; margin:0; display:grid; place-items:center; font:600 13px Inter; color:var(--tx-3); }
+.ac-new{ width:100%; padding:12px 15px; color:var(--tx); background:var(--bg-3); border:1px solid var(--bd-2); }
+.ac-new:hover{ border-color:var(--acc, currentColor); }
+.ac-note{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; padding:10px 14px; border:1px solid var(--bd-2); border-radius:12px; font:600 12.5px Inter; color:var(--tx-2); }
+.ac-again{ display:flex; justify-content:center; margin-top:12px; }
+.ac-tcard-hero-txt b, .at-head-txt b{ overflow-wrap:anywhere; }
+.ac-tcard:focus-visible, .at-btn:focus-visible, .at-act:focus-visible, .at-back:focus-visible, .at-nav-item:focus-visible, .at-act--file:focus-within{ outline:2px solid var(--acc, currentColor); outline-offset:2px; }
+.at-head-meta span span{ font:inherit; background:none; border:0; border-radius:0; padding:0; }
+.at-head-meta b{ color:var(--tx); }
+.at-hub-h{ margin-bottom:12px; } .at-hub-h h1{ margin:0 0 4px; font:800 20px Inter; color:var(--tx); } .at-hub-h p{ margin:0; font:600 12px Inter; color:var(--tx-3); }
+.at-device{ margin:0 0 12px; font:600 11.5px Inter; color:var(--tx-3); }
+.at-lumod-header + .at-device{ margin:14px 0 12px; padding-inline:32px; }
+.atlu-host .sqlu-dash{ grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.atlu-host .sqlu-c-val{ min-width:176px; }
+.at-act--file{ position:relative; }
+.at-wait{ display:grid; gap:10px; }
+.at-noteitem p{ margin:0; overflow-wrap:anywhere; }
+.at-noteitem--row{ display:flex; align-items:center; gap:12px; } .at-noteitem--row i{ flex:none; min-width:84px; } .at-noteitem--row p{ flex:1; min-width:0; }
+.at-delta{ min-width:28px; text-align:end; }
+.acd-people{ list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.acd-people li{ display:grid; grid-template-columns:32px minmax(0,1fr) auto; align-items:center; gap:10px; font:600 12px Inter; color:var(--tx-3); }
+.acd-people b{ color:var(--tx); font-weight:700; overflow-wrap:anywhere; }
+.acd-people-av{ width:32px; height:32px; border-radius:10px; overflow:hidden; display:grid; place-items:center; font:800 11px Inter; color:var(--tx); background:var(--bg-3); border:1px solid var(--bd-2); }
+.acd-people-av img{ width:100%; height:100%; object-fit:cover; }
+body.club-theme .dash-v2--academy .acd-kpi-v--when{ font-size:14px; line-height:1.35; letter-spacing:0; }
+.sqlu-none{ color:var(--tx-3); }
+.atlu-act[aria-pressed="true"]{ font-weight:800; }
+@media (max-width:980px), (max-height:620px){
+  #pg-academy-team{ height:auto; overflow:visible; }
+  #at-shell{ height:auto; }
+  .at-content{ overflow:visible; }
+}
+@media (max-width:640px){
+  .ac-portal{ padding:46px 14px 28px; }
+  .at-head{ padding:12px 14px; gap:12px; } .at-head-meta{ margin-inline-start:0; }
+  .at-noteitem--row{ flex-wrap:wrap; }
+}
+@media (pointer:coarse){
+  .at-btn, .at-act, .at-back, .at-nav-item, .atlu-act{ min-height:44px; min-width:44px; }
+  .at-act--file{ display:inline-flex; align-items:center; }
+}
 
 /* ── the locked workspace ──
    Not a disabled version of the team's own screens: a different screen, drawn
