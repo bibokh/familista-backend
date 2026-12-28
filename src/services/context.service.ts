@@ -345,6 +345,8 @@ export async function getContext(userId: string) {
       canReadMedicalRecords: holdsClubRole(holder, MEDICAL_ROLES),
       /** Contracts, wages and payments. Mirrors FINANCE_ROLES. */
       canReadContracts: holdsClubRole(holder, FINANCE_ROLES),
+      /** What the club gives itself to spend on players. Mirrors FINANCE_ROLES on PUT /transfer-market/budget. */
+      canSetTransferBudget: holdsClubRole(holder, FINANCE_ROLES),
       /** The club's transfer desk: its balance, its offers, its shortlist. Mirrors CLUB_STAFF on the transfer routes. */
       canUseTransferDesk: holdsClubRole(holder, CLUB_STAFF),
       /**

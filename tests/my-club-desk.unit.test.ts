@@ -43,6 +43,7 @@ jest.mock('../src/config/database', () => ({
 jest.mock('../src/security/audit-chain.service', () => ({ appendAuditEventAsync: jest.fn() }));
 jest.mock('../src/transfer-market/transfer-market.service', () => ({
   getBalance: jest.fn().mockResolvedValue({ availableEur: 50_000_000 }),
+  budgetEntered: jest.fn().mockResolvedValue(true),
 }));
 jest.mock('../src/transfer-market/transfer-auction.service', () => ({
   settleDueAuctions: jest.fn().mockResolvedValue([]),

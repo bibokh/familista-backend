@@ -264,7 +264,10 @@ describe('one player profile, one opener', () => {
     const b = fnBody('_tfPPBodyHtml');
     // a rival's wage bill is not on the public projection, so it is not
     // asserted as a number this club does not have
-    expect(b).toContain("own && own.p.wage ? _tfMoney(own.p.wage) + ' p/w' : 'Not disclosed'");
+    expect(b).toContain("own ? _tfWageText(_tfWageOf(own.p)) : 'Not disclosed'");
+    // and one of ours without a recorded wage is a dash, not an amount
+    expect(fnBody('_tfWageOf')).toContain('return null;');
+    expect(fnBody('_tfWageText')).toContain("'—'");
     expect(fnBody('_tfPPOwnPlayer')).toContain('_tfTeamRegistry()');
   });
 

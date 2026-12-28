@@ -4091,13 +4091,28 @@ function riskColor(r) {
   return 'var(--green-l)';
 }
 
+// A player's condition as his record holds it: null when nobody entered one, and a dash on screen.
+// An average is taken over the players it was entered for.
+function _cndOf(p) { return p && typeof p.condition === 'number' ? p.condition : null; }
+function _cndText(c) { return c == null ? '—' : Math.round(c) + '%'; }
+function _cndAvg(ps) {
+  var v = ps.map(_cndOf).filter(function (c) { return c != null; });
+  return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null;
+}
+// A score made of weighted parts, over the parts that are recorded: [[value, weight], …].
+function _cndScore(parts) {
+  var known = parts.filter(function (x) { return x[0] != null; }), w = known.reduce(function (a, x) { return a + x[1]; }, 0);
+  return w ? known.reduce(function (a, x) { return a + x[0] * x[1]; }, 0) / w : 0;
+}
 function condColor(c) {
+  if (c == null) return 'var(--tx-3)';
   if (c >= 85) return 'var(--green-l)';
   if (c >= 65) return 'var(--amber)';
   return 'var(--red)';
 }
 
 function condBarBg(c) {
+  if (c == null) return 'none';
   if (c >= 85) return 'linear-gradient(90deg,#15803D,var(--green-l))';
   if (c >= 65) return 'linear-gradient(90deg,#B45309,var(--amber))';
   return 'linear-gradient(90deg,#B91C1C,var(--red))';
@@ -5836,6 +5851,70 @@ function _sqHubCards(cards, opt) {
       + '</div>';
   }).join('');
 }
+// A figure on a hub card: a dash until the record behind it has been read. The
+// place it is drawn in never changes size, so filling it moves nothing.
+function _sqHubV(key, empty) { return '<span data-sqhub="' + key + '">' + (empty || '—') + '</span>'; }
+// The lineup the hub speaks for: the one saved for this team's nearest match
+// ahead, or for the latest one played.
+var _SQ_HUB = { key: '', lineup: null, match: null };
+function _sqHubKey() { return _famActiveClubId() + '|' + ((typeof _thIsHydrated === 'function' && _thIsHydrated() && _thTeamIdFor('First Team')) || ''); }
+function _sqHubLoad() {
+  var key = _sqHubKey(), team = key.split('|')[1];
+  if (!team) return Promise.resolve();
+  if (_SQ_HUB.key === key && _SQ_HUB.busy) return _SQ_HUB.busy;
+  if (_SQ_HUB.key !== key) _SQ_HUB = { key: key, lineup: null, match: null };
+  var hub = _SQ_HUB;
+  hub.busy = MatchAPI.list('teamId=' + encodeURIComponent(team) + '&limit=50').then(function (r) {
+    var now = Date.now(), at = function (m) { return new Date(m.scheduledAt).getTime(); };
+    var saved = ((r && r.data) || []).filter(function (m) { return m && m._count && m._count.lineups; });
+    var ahead = saved.filter(function (m) { return at(m) >= now; }).sort(function (a, b) { return at(a) - at(b); });
+    var past = saved.filter(function (m) { return at(m) < now; }).sort(function (a, b) { return at(b) - at(a); });
+    var m = ahead[0] || past[0];
+    if (!m) return { m: null, l: null };
+    return MatchAPI.getLineups(m.id).then(function (q) {
+      var side = m.isHome === false ? 'AWAY' : 'HOME';
+      return { m: m, l: ((q && q.data) || []).filter(function (x) { return x.side === side; })[0] || null };
+    });
+  }).then(function (got) {
+    hub.match = got.l ? got.m : null; hub.lineup = got.l;
+  }).catch(function () {}).then(function () { hub.busy = null; if (_SQ_HUB === hub) _sqHubPaint(); });
+  return hub.busy;
+}
+// Tactics are kept in this browser. They are shown for the club they were saved
+// in and for no other.
+function _sqSavedTactics() {
+  var t = null;
+  try { t = JSON.parse(window.localStorage.getItem(SQ_TACTICS_KEY) || 'null'); } catch (e) {}
+  return t && t.clubId && t.clubId === _famActiveClubId() ? t : {};
+}
+function _sqHubPaint() {
+  var home = typeof document !== 'undefined' && document.getElementById('sq-home'); if (!home) return;
+  function set(key, value, data) {
+    var el = home.querySelector('[data-sqhub="' + key + '"]'); if (!el) return;
+    if (data) el.setAttribute('data-user-content', ''); else el.removeAttribute('data-user-content');
+    if (el.getAttribute('data-v') !== String(value)) { el.setAttribute('data-v', value); el.textContent = value; }
+  }
+  var l = _SQ_HUB.key === _sqHubKey() ? _SQ_HUB.lineup : null, m = l ? _SQ_HUB.match : null;
+  var pos = l && Array.isArray(l.positions) ? l.positions : [];
+  var starters = pos.filter(function (p) { return p.isStarter; }), band = pos.filter(function (p) { return p.captainBand; })[0];
+  var cap = band ? _sqFind(band.playerId) : (SQ_DEMO_PLAYERS.filter(function (p) { return p.captain; })[0] || null);
+  var num = (band && band.jerseyNumber) || (cap && cap.num) || null;
+  var tie = m ? (m.isHome === false ? m.homeTeam : m.awayTeam) + ' · ' + _sqDate(m.scheduledAt) : 'No lineup yet';
+  set('match', tie, !!m); set('match2', tie, !!m);
+  set('starters', l ? starters.length + ' / 11' : '—');
+  set('subs', l ? pos.length - starters.length : '—');
+  set('captain', num ? '#' + num : '—');
+  set('shape', (l && l.formation) || '—'); set('shape2', (l && l.formation) || '—');
+  var t = _sqSavedTactics();
+  ['defLine', 'width', 'pressLine', 'tempo', 'buildUp'].forEach(function (k) { set(k, t[k] || '—'); });
+  set('style', t.style || 'Not recorded');
+}
+function _sqHubRefresh() { _sqHubPaint(); _sqHubLoad(); }
+// `utc` for a calendar date (a contract's end), which has no time zone of its own.
+function _sqDate(v, utc) {
+  if (!v) return null;
+  try { return new Date(v).toLocaleDateString((window.I18N && I18N.locale && I18N.locale()) || undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: utc ? 'UTC' : undefined }); } catch (e) { return null; }
+}
 function renderSquadHTML() {
   // ---- Lineup preview: top-down green pitch, 4-3-3, glossy 3D player discs, captain armband, match ball
   var iLu = '<svg viewBox="0 0 412 158" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">'
@@ -5933,19 +6012,19 @@ function renderSquadHTML() {
 
   var cards = [
     { id: 'lineup', label: 'Lineup', sub: 'Match-day squad selection', pill: 'Starting XI',
-      plabel: 'Starting XI · 4-3-3', ac: '245,158,11', ac2: '251,191,36',
+      plabel: _sqHubV('match', 'No lineup yet'), ac: '245,158,11', ac2: '251,191,36',
       icon: icBall, btnIcon: icUsers, btnLabel: 'Manage lineup',
-      stats: [{ l: 'Starters', v: '11<small> / 11</small>' }, { l: 'Subs', v: '7' }, { l: 'Captain', v: '#8' }],
+      stats: [{ l: 'Starters', v: _sqHubV('starters') }, { l: 'Subs', v: _sqHubV('subs') }, { l: 'Captain', v: _sqHubV('captain') }],
       iconColor: '#f59e0b', iconPath: 'M9 2a1 1 0 000 2h2a1 1 0 100-2H9z M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5z', illus: iLu },
-    { id: 'formation', label: 'Formation', sub: 'Team shape &amp; structure', pill: '4-3-3',
-      plabel: 'Team shape · compactness', ac: '139,92,246', ac2: '196,181,253',
+    { id: 'formation', label: 'Formation', sub: 'Team shape &amp; structure', pill: _sqHubV('shape'),
+      plabel: _sqHubV('match2', 'No lineup yet'), ac: '139,92,246', ac2: '196,181,253',
       icon: icGrid, btnIcon: icSliders, btnLabel: 'Edit formation',
-      stats: [{ l: 'Shape', v: '4-3-3' }, { l: 'Def line', v: 'High' }, { l: 'Width', v: 'Bal.' }],
+      stats: [{ l: 'Shape', v: _sqHubV('shape2') }, { l: 'Def line', v: _sqHubV('defLine') }, { l: 'Width', v: _sqHubV('width') }],
       iconColor: '#a78bfa', iconPath: 'M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM14 11a1 1 0 011 1v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1a1 1 0 011-1z', illus: iFm },
-    { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: 'High press',
-      plabel: 'Press map · attacking runs', ac: '249,115,22', ac2: '251,146,60',
+    { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: _sqHubV('style'),
+      plabel: 'Tactics', ac: '249,115,22', ac2: '251,146,60',
       icon: icTarget, btnIcon: icCross, btnLabel: 'Set tactics',
-      stats: [{ l: 'Pressing', v: 'High' }, { l: 'Tempo', v: 'Fast' }, { l: 'Build-up', v: 'Direct' }],
+      stats: [{ l: 'Pressing', v: _sqHubV('pressLine') }, { l: 'Tempo', v: _sqHubV('tempo') }, { l: 'Build-up', v: _sqHubV('buildUp') }],
       iconColor: '#fb923c', iconPath: 'M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z', illus: iTc },
   ];
 
@@ -5988,24 +6067,64 @@ function resetSquadView() {
 // ══════════════════════════════════════════════════════════════════════════════
 var SQ_UI = { playerId: null, tab: 'overview' };
 
+// A signed-in session shows what its club recorded. The built-in squad belongs
+// to the signed-out demo and to nothing else.
+function _sqSignedIn() { try { return !!(window.State && window.State.user); } catch (e) { return false; } }
+// A figure nobody recorded is a dash; a recorded zero stays a zero.
+function _sqHas(v) { return typeof v === 'number' && isFinite(v); }
+function _sqOr(v, suffix) { return (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) ? '—' : v + (suffix || ''); }
+function _sqAvg(list) { return list.length ? Math.round(list.reduce(function (a, b) { return a + b; }, 0) / list.length) : null; }
 function _sqSeed(s) {
   var h = 0; s = String(s);
   for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; }
   return h;
 }
 function _sqRng(p, key) { return (_sqSeed(p.id + ':' + key) % 1000) / 1000; }
-function _sqVar(p, key, base, spread) {
-  var v = Math.round(base + (_sqRng(p, key) * 2 - 1) * spread);
-  return Math.max(24, Math.min(99, v));
-}
-function _sqStat(p, key, base, spread, min, max) {
-  var v = Math.round(base + (_sqRng(p, key) * 2 - 1) * spread);
-  return Math.max(min, Math.min(max, v));
-}
 
 var SQ_NAT = { Argentina:'ARG', Germany:'GER', Portugal:'POR', Italy:'ITA', Senegal:'SEN',
   France:'FRA', Spain:'ESP', Japan:'JPN', Brazil:'BRA', Morocco:'MAR', Denmark:'DEN',
-  England:'ENG', 'South Africa':'RSA', Serbia:'SRB', Finland:'FIN' };
+  England:'ENG', 'South Africa':'RSA', Serbia:'SRB', Finland:'FIN',
+  Scotland:'SCO', Wales:'WAL', 'Northern Ireland':'NIR', 'United Kingdom':'GBR' };
+// ISO 3166 letters to the three-letter code football prints.
+var SQ_ISO3 = { AR:'ARG', DE:'GER', PT:'POR', IT:'ITA', SN:'SEN', FR:'FRA', ES:'ESP', JP:'JPN', BR:'BRA', MA:'MAR', DK:'DEN',
+  GB:'GBR', ZA:'RSA', RS:'SRB', FI:'FIN', SE:'SWE', NO:'NOR', IS:'ISL', IE:'IRL', NL:'NED', BE:'BEL', LU:'LUX', CH:'SUI', AT:'AUT',
+  PL:'POL', CZ:'CZE', SK:'SVK', HU:'HUN', RO:'ROU', BG:'BUL', GR:'GRE', CY:'CYP', MT:'MLT', TR:'TUR', UA:'UKR', RU:'RUS', BY:'BLR',
+  MD:'MDA', LT:'LTU', LV:'LVA', EE:'EST', HR:'CRO', SI:'SVN', BA:'BIH', ME:'MNE', MK:'MKD', AL:'ALB', XK:'KOS', GE:'GEO', AM:'ARM',
+  AZ:'AZE', KZ:'KAZ', IL:'ISR', US:'USA', CA:'CAN', MX:'MEX', CO:'COL', UY:'URU', CL:'CHI', PE:'PER', EC:'ECU', PY:'PAR', VE:'VEN',
+  BO:'BOL', CR:'CRC', HN:'HON', JM:'JAM', NG:'NGA', GH:'GHA', CI:'CIV', CM:'CMR', ML:'MLI', BF:'BFA', GN:'GUI', GM:'GAM', CV:'CPV',
+  CD:'COD', CG:'CGO', AO:'ANG', EG:'EGY', TN:'TUN', DZ:'ALG', KE:'KEN', ET:'ETH', ER:'ERI', SO:'SOM', TG:'TOG', BJ:'BEN', GA:'GAB',
+  ZM:'ZAM', ZW:'ZIM', KR:'KOR', KP:'PRK', CN:'CHN', AU:'AUS', NZ:'NZL', IR:'IRN', IQ:'IRQ', SY:'SYR', LB:'LBN', JO:'JOR', SA:'KSA',
+  AE:'UAE', QA:'QAT', AF:'AFG', PK:'PAK', IN:'IND', VN:'VIE', TH:'THA', ID:'IDN', MY:'MAS', PH:'PHI' };
+var _SQ_NAME_ISO = null;
+// Which country a record means: the letters it stores ("se"), the flag it
+// stores, or its name. '' when none of them says.
+function _sqIso(flag, name) {
+  var s = String(flag || '').trim();
+  if (/^[a-z]{2}$/i.test(s)) return s.toUpperCase();
+  var cp = Array.from(s).map(function (ch) { return ch.codePointAt(0); });
+  if (cp.length === 2 && cp.every(function (c) { return c >= 0x1F1E6 && c <= 0x1F1FF; })) {
+    return cp.map(function (c) { return String.fromCharCode(c - 0x1F1E6 + 65); }).join('');
+  }
+  if (!_SQ_NAME_ISO) {
+    _SQ_NAME_ISO = {};
+    try {
+      var dn = new Intl.DisplayNames(['en'], { type: 'region' });
+      Object.keys(SQ_ISO3).forEach(function (iso) { _SQ_NAME_ISO[String(dn.of(iso)).toLowerCase()] = iso; });
+    } catch (e) {}
+  }
+  var n = String(name || '').trim().toLowerCase();
+  return _SQ_NAME_ISO[n] || (/^[a-z]{2}$/.test(n) ? n.toUpperCase() : '');
+}
+// The flag for a record, or '' when it names no country we can draw.
+function _sqFlagOf(flag, name) {
+  if (name && SQ_FLAG[name]) return SQ_FLAG[name];
+  var iso = _sqIso(flag, name);
+  return iso ? String.fromCodePoint(0x1F1E6 + iso.charCodeAt(0) - 65, 0x1F1E6 + iso.charCodeAt(1) - 65) : '';
+}
+function _sqNatCode(name, flag) {
+  var iso = _sqIso(flag, name);
+  return SQ_NAT[name] || SQ_ISO3[iso] || iso || (name && name !== '—' ? String(name) : '—');
+}
 
 var SQ_DEMO_PLAYERS = [
   { id:'sq-1',  pos:'GK', cat:'gk', num:1,  name:'Diego Marán',     roles:'SK · GK',  nat:'🇦🇷', natName:'Argentina',   age:30, value:'€7.4M',  form:6, cond:94, morale:'Good',      qual:84, foot:'Right', height:'1.91m' },
@@ -6028,18 +6147,22 @@ var SQ_DEMO_PLAYERS = [
 
 function _sqEsc(s) { return (typeof _esc === 'function') ? _esc(s) : String(s == null ? '' : s); }
 function _sqFind(id) { return SQ_DEMO_PLAYERS.filter(function (x) { return x.id === id; })[0] || null; }
-function _sqMoralePct(m) { return ({ Excellent: 92, Good: 76, Content: 58, Poor: 32 })[m] || 60; }
+var SQ_MORALE = { Excellent: 92, Good: 76, Content: 58, Poor: 32 };
+function _sqMoralePct(m) { return SQ_MORALE[m] || 60; }
+function _sqMoraleKnown(m) { return !!SQ_MORALE[m]; }
 function _sqBarTone(v) { return v >= 85 ? 'is-hi' : v >= 70 ? 'is-mid' : 'is-lo'; }
 
 function _sqBar(v) {
   return '<div class="sql-bar"><div class="sql-bar-fill ' + _sqBarTone(v) + '" style="width:' + Math.min(100, v) + '%"></div></div>';
 }
 function _sqFormChip(f) {
+  if (!_sqHas(f)) return '<span class="sql-form">—</span>';
   var t = f >= 7 ? 'up' : f >= 5 ? 'mid' : 'down';
   var g = f >= 7 ? '▲' : f >= 5 ? '▬' : '▼';
   return '<span class="sql-form sql-form--' + t + '">' + g + ' ' + f + '</span>';
 }
 function _sqMorale(m) {
+  if (!m || m === '—') return '<span class="sql-mor">—</span>';
   var t = m === 'Excellent' ? 'exc' : m === 'Good' ? 'good' : m === 'Content' ? 'ok' : 'low';
   return '<span class="sql-mor sql-mor--' + t + '"><i></i>' + m + '</span>';
 }
@@ -6067,32 +6190,32 @@ function _sqLuUseCtx(c) { _SQ_LU_ACTIVE = c || null; }
 function _sqLuCtx() { if (typeof _trPageCtx === 'function' && _trPageCtx('pg-squad')) return _sqFirstCtx(); return _SQ_LU_ACTIVE || _sqFirstCtx(); }
 try { Object.defineProperty(typeof globalThis !== 'undefined' ? globalThis : window, 'SQ_LU', { get: function () { return _sqLuState(_sqLuCtx()); }, set: function () {}, configurable: true }); } catch (e) {}
 var _SQ_LU_BOUND = false;
-// Derived match availability (presentation only — never written back to the player).
-// Consistent with the app's deterministic-mock pattern (_sqStat / contract / stats).
+// Match availability, as the player's own record states it.
 function _sqLuAvail(p) {
   if (!p) return 'available';
-  if (p.cond >= 92) return 'available';                       // clearly fresh → always available
-  var s = _sqSeed(p.id + ':av') % 100;
-  if (p.cond < 86 && s < 42) return 'injured';                // carrying a knock (biased to lower condition)
-  if (p.qual < 80 && s >= 42 && s < 62) return 'suspended';   // squad player serving a ban
-  return 'available';
+  var m = p.medicalStatus;
+  if (p.availability === 'Injured' || m === 'INJURED' || m === 'RECOVERING') return 'injured';
+  if (m === 'SUSPENDED') return 'suspended';
+  return m === 'UNAVAILABLE' ? 'unavailable' : 'available';
 }
-// Squad status — same tiers already used by the contract panel (qual-based).
-function _sqLuStatusLabel(p, ctx) { var C = _sqCtx(ctx); if (typeof C.statusLabel === 'function') return C.statusLabel(p); return p.qual >= 85 ? 'Key player' : p.qual >= 80 ? 'First team' : p.qual >= 76 ? 'Rotation' : 'Squad player'; }
-// Vice-captain = highest-quality non-captain (same derivation Formation uses for its VC badge).
+// Squad status, for a team that records one.
+function _sqLuStatusLabel(p, ctx) { var C = _sqCtx(ctx); return (typeof C.statusLabel === 'function') ? C.statusLabel(p) : ''; }
+// Vice-captain: the one named on the First Team's records; an age group keeps its own derivation.
 function _sqLuViceId(ctx) {
-  var best = null;
-  if (_sqCtx(ctx).recordedOnly) { best = (_sqCtx(ctx).roster || []).filter(function (p) { return p.vice; })[0]; return best ? best.id : null; }
-  (_sqCtx(ctx).roster || []).forEach(function (p) { if (p.captain) return; if (!best || p.qual > best.qual) best = p; });
+  var C = _sqCtx(ctx), best = null;
+  if (C.type === 'first' || C.recordedOnly) {
+    var named = (C.roster || []).filter(function (p) { return p.vice; })[0];
+    return named ? named.id : null;
+  }
+  (C.roster || []).forEach(function (p) { if (p.captain) return; if (!best || p.qual > best.qual) best = p; });
   return best ? best.id : null;
 }
 var LU_QF = {
   elite:     function (p) { return p.qual >= 85; },
   fit:       function (p) { return p.cond >= 90; },
-  morale:    function (p) { return _sqMoralePct(p.morale) >= 76; },
+  morale:    function (p) { return _sqMoraleKnown(p.morale) && _sqMoralePct(p.morale) >= 76; },
   youth:     function (p) { return p.age <= 21; },
   left:      function (p) { return p.foot === 'Left'; },
-  key:       function (p) { return p.qual >= 85; },
   available: function (p) { return _sqLuAvail(p) === 'available'; },
   injured:   function (p) { return _sqLuAvail(p) === 'injured'; },
   suspended: function (p) { return _sqLuAvail(p) === 'suspended'; }
@@ -6112,22 +6235,28 @@ function _sqLineupFiltered(ctx) {
 }
 // ── aggregate dashboard stats (whole squad; reuse existing formulas) ──
 function _sqLineupStats(ctx) {
-  var C = _sqCtx(ctx), ps = C.roster || [], n = ps.length || 1;
-  var sum = function (f) { var s = 0; ps.forEach(function (p) { s += f(p); }); return s; };
-  var avgOvr = Math.round(sum(function (p) { return p.qual; }) / n);
-  var avgFit = Math.round(sum(function (p) { return p.cond; }) / n);
-  var avgMor = Math.round(sum(function (p) { return _sqMoralePct(p.morale); }) / n);
-  var mc = sum(function (p) { return p.cond; }) / n;
-  var varc = sum(function (p) { return (p.cond - mc) * (p.cond - mc); }) / n;
-  var chem = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(varc) * 2.5)));  // same chemistry formula used elsewhere
-  var balance = 0;
+  var C = _sqCtx(ctx), ps = C.roster || [];
+  // An average is taken over the players it was recorded for, and is absent
+  // when it was recorded for nobody.
+  var conds = ps.map(function (p) { return p.cond; }).filter(_sqHas);
+  var fit = _sqAvg(conds), chem = null;
+  if (conds.length > 1) {
+    var mc = conds.reduce(function (a, b) { return a + b; }, 0) / conds.length;
+    var varc = conds.reduce(function (a, v) { return a + (v - mc) * (v - mc); }, 0) / conds.length;
+    chem = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(varc) * 2.5)));  // same formula used elsewhere
+  }
+  var balance = null;
   try {
     if (C.ensureBoard) C.ensureBoard();
-    balance = (typeof C.balance === 'number') ? C.balance : 0;
-  } catch (e) { balance = 0; }
+    balance = (ps.length && typeof C.balance === 'number') ? C.balance : null;
+  } catch (e) { balance = null; }
   var inj = 0, susp = 0, avail = 0;
-  ps.forEach(function (p) { var a = _sqLuAvailOf(p, C); if (a === 'injured') inj++; else if (a === 'suspended') susp++; else avail++; });
-  return { total: ps.length, ovr: avgOvr, balance: balance, fit: avgFit, morale: avgMor, chem: chem, injured: inj, suspended: susp, available: avail };
+  ps.forEach(function (p) { var a = _sqLuAvailOf(p, C); if (a === 'injured') inj++; else if (a === 'suspended') susp++; else if (a === 'available') avail++; });
+  return {
+    total: ps.length, ovr: _sqAvg(ps.map(function (p) { return p.qual; }).filter(_sqHas)), balance: balance, fit: fit,
+    morale: _sqAvg(ps.filter(function (p) { return _sqMoraleKnown(p.morale); }).map(function (p) { return _sqMoralePct(p.morale); })),
+    chem: chem, injured: inj, suspended: susp, available: avail
+  };
 }
 // Availability for a player in a given team: the First Team derives it, an age
 // group has it recorded, so the context answers when it knows.
@@ -6136,7 +6265,7 @@ function _sqLuDash(ctx) {
   var C = _sqCtx(ctx), s = _sqLineupStats(C);
   function card(key, label, val, sub, tone) {
     return '<div class="sqlu-stat sqlu-stat--' + (tone || 'n') + '"><span class="sqlu-stat-l">' + label + '</span>'
-      + '<span class="sqlu-stat-v">' + val + (sub ? '<i>' + sub + '</i>' : '') + '</span></div>';
+      + '<span class="sqlu-stat-v">' + (val == null ? '—' : val + (sub ? '<i>' + sub + '</i>' : '')) + '</span></div>';
   }
   var L = C.dashLabels || {};
   // Counts of what is recorded, for a team that has no ratings to average.
@@ -6158,42 +6287,43 @@ var _SQLU_ICON_SEARCH = '<svg class="sqlu-search-ic" fill="none" stroke="current
 function _sqLuToolbar(ctx) {
   var C = _sqCtx(ctx), st = _sqLuState(C);
   var f = _sqLineupFiltered(C).length, t = (C.roster || []).length;
+  // An empty team offers its one control in the empty state below, not twice.
+  var first = C.type === 'first', mayAdd = !first || (t > 0 && (!_sqSignedIn() || canManagePlayers()));
   var seg = [['all', 'All'], ['gk', 'GK'], ['df', 'DEF'], ['mf', 'MID'], ['fw', 'FWD']].map(function (o) {
     return '<button class="sqlu-seg' + (st.pos === o[0] ? ' is-active' : '') + '" data-action="sqLuFilterPos" data-pos="' + o[0] + '" type="button">' + o[1] + '</button>';
   }).join('');
-  var pills = (C.quickPills || [['elite', 'OVR 85+'], ['fit', 'Fitness 90%+'], ['morale', 'Morale ↑'], ['youth', 'Youth U21'], ['left', 'Left foot'], ['key', 'Key player'], ['available', 'Available'], ['injured', 'Injured'], ['suspended', 'Suspended']]).map(function (o) {
+  var pills = (C.quickPills || [['elite', 'OVR 85+'], ['fit', 'Fitness 90%+'], ['morale', 'Morale ↑'], ['youth', 'Youth U21'], ['left', 'Left foot'], ['available', 'Available'], ['injured', 'Injured'], ['suspended', 'Suspended']]).map(function (o) {
     return '<button class="sqlu-pill' + (st.quick[o[0]] ? ' is-active' : '') + '" data-action="sqLuQuick" data-qf="' + o[0] + '" type="button">' + o[1] + '</button>';
   }).join('');
   return '<div class="sqlu-meta">'
     + '<div class="sqlu-meta-l"><span class="sqlu-meta-title">Squad</span><span class="sqlu-meta-count" id="sq-lineup-count">' + (f === t ? t + ' players' : f + ' of ' + t + ' players') + '</span></div>'
-    + (C.permissions && C.permissions.canEdit === false ? '' : '<button class="sq-mbtn sq-mbtn--add" data-action="' + (C.addAction || 'sqAddPlayer') + '" type="button"><svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add player</button>')
+    + (mayAdd ? '<button class="sq-mbtn sq-mbtn--add" data-action="' + (C.addAction || 'sqAddPlayer') + '" type="button"><svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add player</button>' : '')
     + '</div>'
-    + '<div class="sqlu-filters">'
+    + (first && !t ? '' : '<div class="sqlu-filters">'
     +   '<div class="sqlu-search">' + _SQLU_ICON_SEARCH + '<input class="sqlu-search-input" type="text" placeholder="' + (C.searchHint || 'Search name, position, role, nationality…') + '" value="' + _sqEsc(st.q) + '" aria-label="Search players"></div>'
     +   '<div class="sqlu-seg-group">' + seg + '</div>'
     +   '<div class="sqlu-pill-group">' + pills + '</div>'
-    + '</div>';
+    + '</div>');
 }
 // ── premium cell renderers ──
 function _sqLuPos(p) { return '<span class="sqlu-pos sqlu-pos--cat-' + p.cat + ' sqlu-pos--' + p.pos + '">' + p.pos + '</span>'; }
-function _sqLuNone() { return '<span class="sqlu-none">—</span>'; }   // nothing recorded
 function _sqLuQual(q) {
-  if (q == null) return _sqLuNone();
+  if (!_sqHas(q)) return '<span class="sqlu-none">—</span>';
   var t = q >= 87 ? ['elite', 'Elite'] : q >= 82 ? ['excellent', 'Excellent'] : q >= 78 ? ['good', 'Good'] : ['avg', 'Average'];
   return '<span class="sqlu-qual sqlu-qual--' + t[0] + '"><b>' + q + '</b><i>' + t[1] + '</i></span>';
 }
 function _sqLuCond(v) {
-  if (v == null) return _sqLuNone();
+  if (!_sqHas(v)) return '<span class="sqlu-none">—</span>';
   var tone = v >= 85 ? 'is-hi' : v >= 70 ? 'is-mid' : 'is-lo';
   return '<div class="sqlu-cond"><div class="sqlu-cond-fill ' + tone + '" style="width:' + Math.min(100, v) + '%"></div><span class="sqlu-cond-v">' + v + '%</span></div>';
 }
 function _sqLuMorale(m) {
-  if (m == null) return _sqLuNone();
+  if (!m || m === '—') return '<span class="sqlu-none">—</span>';
   var t = m === 'Excellent' ? 'exc' : m === 'Good' ? 'good' : (m === 'Content' || m === 'Okay') ? 'ok' : 'low';
   return '<span class="sqlu-mor sqlu-mor--' + t + '"><i></i>' + m + '</span>';
 }
 function _sqLuForm(f) {
-  if (f == null) return _sqLuNone();
+  if (!_sqHas(f)) return '<span class="sqlu-none">—</span>';
   var t = f >= 7 ? 'up' : f >= 5 ? 'mid' : 'down', g = f >= 7 ? '▲' : f >= 5 ? '▬' : '▼';
   return '<span class="sqlu-form sqlu-form--' + t + '">' + g + ' ' + f + '</span>';
 }
@@ -6323,27 +6453,19 @@ function _sqPlayerModalShell() {
     + '</div>';
 }
 
-// ── attribute model (deterministic mock) ─────────────────────────────────────
-function _sqSkillGroups(p) {
-  if (p.cat === 'gk') {
-    return [
-      ['Shot stopping', ['Reflexes', 'One-on-one', 'Handling', 'Aerial reach', 'Positioning', 'Concentration']],
-      ['Distribution',  ['Kicking', 'Throwing', 'Passing', 'First touch', 'Vision', 'Composure']],
-      ['Physical',      ['Agility', 'Jumping', 'Strength', 'Stamina', 'Pace', 'Balance']],
-    ];
-  }
-  return [
-    ['Technical', ['Finishing', 'Dribbling', 'Passing', 'First touch', 'Crossing', 'Technique']],
-    ['Mental',    ['Vision', 'Composure', 'Decisions', 'Positioning', 'Work rate', 'Teamwork']],
-    ['Physical',  ['Pace', 'Acceleration', 'Stamina', 'Strength', 'Agility', 'Jumping']],
-  ];
-}
-function _sqSkillVal(p, name) {
-  var bias = 0;
-  if (p.cat === 'fw' && (name === 'Finishing' || name === 'Pace' || name === 'Acceleration')) bias = 6;
-  if (p.cat === 'df' && (name === 'Strength' || name === 'Positioning' || name === 'Jumping')) bias = 6;
-  if (p.cat === 'mf' && (name === 'Passing' || name === 'Vision' || name === 'Stamina')) bias = 6;
-  return _sqVar(p, name, p.qual + bias - 3, 11);
+// ── attributes, as recorded ──────────────────────────────────────────────────
+var SQ_ATTRS = [
+  ['Goalkeeping', [['Reflexes', 'reflexes'], ['Positioning', 'gkPositioning'], ['Handling', 'handling'], ['Kicking', 'kicking']]],
+  ['Defending', [['Tackling', 'tackling'], ['Marking', 'marking'], ['Heading', 'heading'], ['Positioning', 'defPositioning'], ['Interceptions', 'interceptions']]],
+  ['Technical', [['Shooting', 'shooting'], ['Passing', 'passing'], ['Dribbling', 'dribbling'], ['Crossing', 'crossing']]],
+  ['Physical', [['Pace', 'pace'], ['Strength', 'strength'], ['Stamina', 'stamina'], ['Agility', 'agility'], ['Balance', 'balance']]]
+];
+// The groups with at least one recorded value, each holding only those values.
+function _sqAttrGroups(p) {
+  var a = p.attributes || {};
+  return SQ_ATTRS.map(function (g) {
+    return [g[0], g[1].map(function (n) { return [n[0], a[n[1]]]; }).filter(function (n) { return _sqHas(n[1]); })];
+  }).filter(function (g) { return g[1].length; });
 }
 function _sqBarsList(items) {
   return items.map(function (it) {
@@ -6352,148 +6474,91 @@ function _sqBarsList(items) {
   }).join('');
 }
 function _sqTopAttrs(p) {
-  var g = _sqSkillGroups(p);
-  var picks = [];
-  g.forEach(function (grp) { picks.push(grp[1][0]); picks.push(grp[1][1]); });
-  var items = picks.map(function (n) { return [n, _sqSkillVal(p, n)]; });
+  var items = _sqAttrGroups(p).reduce(function (all, g) { return all.concat(g[1]); }, []);
   items.sort(function (a, b) { return b[1] - a[1]; });
   return _sqBarsList(items.slice(0, 6));
+}
+function _sqNote(text) { return '<div class="sq-note">' + text + '</div>'; }
+function _sqKv(rows) {
+  return '<div class="sq-kv-grid">' + rows.map(function (i) {
+    return '<div class="sq-kv"><span class="sq-kv-l">' + i[0] + '</span><span class="sq-kv-v">' + _sqEsc(_sqOr(i[1])) + '</span></div>';
+  }).join('') + '</div>';
+}
+// What the club recorded about one player beyond his roster row: his match
+// figures and his training attendance. Read when his profile opens.
+var _SQ_REC = {};
+function _sqRecLoad(id) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(id || ''))) return;
+  var rec = _SQ_REC[id] = _SQ_REC[id] || {}, base = '/players/' + encodeURIComponent(id);
+  ['stats', 'attendance'].forEach(function (k) {
+    _thApi('GET', base + '/' + k).then(function (r) { rec[k] = _thUnwrap(r) || {}; }, function () { rec[k] = rec[k] || {}; })
+      .then(function () { if (SQ_UI.playerId === id && (SQ_UI.tab === 'stats' || SQ_UI.tab === 'trainer')) _sqRenderPlayerModal(); });
+  });
 }
 
 // ── panels ───────────────────────────────────────────────────────────────────
 function _sqPanelOverview(p) {
-  var info = [
-    ['Position', p.pos], ['Roles', p.roles], ['Age', p.age + ' yrs'], ['Nationality', p.natName],
-    ['Height', p.height], ['Preferred foot', p.foot], ['Market value', p.value], ['Squad number', '#' + p.num],
-  ];
-  var infoHtml = info.map(function (i) {
-    return '<div class="sq-kv"><span class="sq-kv-l">' + i[0] + '</span><span class="sq-kv-v">' + _sqEsc(i[1]) + '</span></div>';
-  }).join('');
   var meters = [
-    ['Condition', p.cond, p.cond + '%'],
-    ['Form', p.form * 10, p.form + ' / 10'],
-    ['Morale', _sqMoralePct(p.morale), p.morale],
-    ['Quality', p.qual, String(p.qual)],
+    ['Condition', p.cond, _sqOr(p.cond, '%')],
+    ['Form', _sqHas(p.form) ? p.form * 10 : null, _sqHas(p.form) ? p.form + ' / 10' : '—'],
+    ['Morale', _sqMoraleKnown(p.morale) ? _sqMoralePct(p.morale) : null, _sqOr(p.morale)],
+    ['Quality', p.qual, _sqOr(p.qual)],
   ];
   var meterHtml = meters.map(function (m) {
     return '<div class="sq-meter"><div class="sq-meter-top"><span>' + m[0] + '</span><span>' + m[2] + '</span></div>'
-      + _sqBar(m[1]) + '</div>';
+      + _sqBar(m[1] || 0) + '</div>';
   }).join('');
+  var top = _sqTopAttrs(p);
   return '<div class="sq-panel">'
     + '<div class="sq-sec-title">Player overview</div>'
-    + '<div class="sq-kv-grid">' + infoHtml + '</div>'
+    + _sqKv([['Position', p.pos], ['Roles', p.roles], ['Age', _sqOr(p.age, ' yrs')], ['Nationality', p.natName],
+      ['Height', p.height], ['Preferred foot', p.foot], ['Market value', p.value], ['Squad number', p.num ? '#' + p.num : null]])
     + '<div class="sq-sec-title">Current status</div>'
     + '<div class="sq-meters">' + meterHtml + '</div>'
     + '<div class="sq-sec-title">Key attributes</div>'
-    + '<div class="sq-attrs">' + _sqTopAttrs(p) + '</div>'
+    + (top ? '<div class="sq-attrs">' + top + '</div>' : _sqNote('No attributes recorded for this player yet.'))
     + '</div>';
 }
 function _sqPanelSkills(p) {
-  var groups = _sqSkillGroups(p).map(function (grp) {
-    var items = grp[1].map(function (n) { return [n, _sqSkillVal(p, n)]; });
-    var avg = Math.round(items.reduce(function (s, x) { return s + x[1]; }, 0) / items.length);
+  var groups = _sqAttrGroups(p).map(function (grp) {
+    var avg = _sqAvg(grp[1].map(function (x) { return x[1]; }));
     return '<div class="sq-skillgrp">'
       + '<div class="sq-skillgrp-hd"><span>' + grp[0] + '</span><span class="sq-skillgrp-avg">' + avg + '</span></div>'
-      + '<div class="sq-attrs">' + _sqBarsList(items) + '</div>'
+      + '<div class="sq-attrs">' + _sqBarsList(grp[1]) + '</div>'
       + '</div>';
   }).join('');
-  return '<div class="sq-panel"><div class="sq-sec-title">Attributes</div>' + groups + '</div>';
+  return '<div class="sq-panel"><div class="sq-sec-title">Attributes</div>' + (groups || _sqNote('No attributes recorded for this player yet.')) + '</div>';
 }
 function _sqPanelPlaystyle(p) {
-  var poolFw = ['Runs in behind', 'Shoots with power', 'Gets into the box', 'Holds up the ball', 'Tries first-time shots'];
-  var poolMf = ['Dictates tempo', 'Switches play', 'Late runs into box', 'Plays through balls', 'Presses high'];
-  var poolDf = ['Steps out with the ball', 'Times tackles well', 'Marks tightly', 'Wins aerial duels', 'Stays back at all times'];
-  var poolGk = ['Sweeps behind line', 'Distributes quickly', 'Stays on line', 'Commands the area'];
-  var pool = p.cat === 'fw' ? poolFw : p.cat === 'mf' ? poolMf : p.cat === 'df' ? poolDf : poolGk;
-  var traits = pool.slice(0, 3 + (_sqSeed(p.id) % 2)).map(function (t) { return '<span class="sq-trait">' + t + '</span>'; }).join('');
-  var wrA = p.cat === 'fw' ? 'High' : p.cat === 'mf' ? 'High' : p.cat === 'df' ? 'Medium' : 'Low';
-  var wrD = p.cat === 'df' ? 'High' : p.cat === 'mf' ? 'Medium' : p.cat === 'gk' ? 'High' : 'Low';
-  var kv = [
-    ['Preferred role', p.roles], ['Preferred foot', p.foot],
-    ['Attacking work rate', wrA], ['Defensive work rate', wrD],
-    ['Best position', p.pos], ['Tempo', p.cat === 'mf' ? 'Controls' : 'Adapts'],
-  ];
-  var kvHtml = kv.map(function (i) {
-    return '<div class="sq-kv"><span class="sq-kv-l">' + i[0] + '</span><span class="sq-kv-v">' + _sqEsc(i[1]) + '</span></div>';
-  }).join('');
+  var trained = Array.isArray(p.trainedPositions) ? p.trainedPositions.join(' · ') : p.trainedPositions;
   return '<div class="sq-panel">'
     + '<div class="sq-sec-title">Playing style</div>'
-    + '<div class="sq-kv-grid">' + kvHtml + '</div>'
-    + '<div class="sq-sec-title">Player traits</div>'
-    + '<div class="sq-traits">' + traits + '</div>'
+    + _sqKv([['Preferred role', p.roles], ['Preferred foot', p.foot], ['Best position', p.pos], ['Trained positions', trained]])
     + '</div>';
 }
 function _sqPanelStats(p) {
-  var apps = _sqStat(p, 'apps', 26, 6, 10, 38);
-  var gb = p.cat === 'fw' ? 15 : p.cat === 'mf' ? 6 : p.cat === 'df' ? 2 : 0;
-  var ab = p.cat === 'fw' ? 5 : p.cat === 'mf' ? 8 : p.cat === 'df' ? 3 : 1;
-  var goals = _sqStat(p, 'goals', gb, 4, 0, gb + 6);
-  var assists = _sqStat(p, 'assists', ab, 3, 0, ab + 5);
-  var mpg = _sqStat(p, 'mpg', 80, 8, 58, 90);
-  var rating = (6.3 + (p.qual - 75) * 0.045 + p.form * 0.03);
-  var rows = [
-    ['Domestic League', Math.round(apps * 0.66)],
-    ['Domestic Cup', Math.round(apps * 0.16)],
-    ['Continental', Math.round(apps * 0.18)],
-  ];
-  var tot = { a: 0, g: 0, as: 0, m: 0 };
-  var body = rows.map(function (r) {
-    var a = Math.max(1, r[1]);
-    var g = Math.round(goals * a / apps);
-    var as = Math.round(assists * a / apps);
-    var m = a * mpg;
-    tot.a += a; tot.g += g; tot.as += as; tot.m += m;
-    var rr = (rating + (_sqRng(p, r[0]) - 0.5) * 0.3).toFixed(2);
-    return '<tr><td class="sq-st-comp">' + r[0] + '</td><td>' + a + '</td><td>' + g + '</td><td>' + as + '</td><td>' + m.toLocaleString() + "'</td><td><span class=\"sq-rate\">" + rr + '</span></td></tr>';
-  }).join('');
-  var totRow = '<tr class="sq-st-tot"><td class="sq-st-comp">Total · 2025/26</td><td>' + tot.a + '</td><td>' + tot.g + '</td><td>' + tot.as + '</td><td>' + tot.m.toLocaleString() + "'</td><td><span class=\"sq-rate\">" + rating.toFixed(2) + '</span></td></tr>';
-  return '<div class="sq-panel">'
-    + '<div class="sq-sec-title">Season statistics</div>'
-    + '<table class="sq-st-table"><thead><tr><th>Competition</th><th>Apps</th><th>Gls</th><th>Ast</th><th>Mins</th><th>Avg</th></tr></thead>'
-    + '<tbody>' + body + totRow + '</tbody></table>'
-    + '</div>';
+  var got = (_SQ_REC[p.id] || {}).stats, m = (got && got.matchStats) || {}, sum = m._sum || {}, avg = m._avg || {};
+  var apps = (m._count && m._count.id) || 0;
+  var body = !got && p._backend ? _sqNote('Loading…')
+    : !apps ? _sqNote('No match statistics recorded for this player yet.')
+    : _sqKv([['Appearances', apps], ['Minutes', sum.minutesPlayed], ['Goals', sum.goals], ['Assists', sum.assists],
+        ['Shots', sum.shots], ['Passes', sum.passes], ['Tackles', sum.tackles],
+        ['Average rating', _sqHas(avg.rating) ? avg.rating.toFixed(1) : null]]);
+  return '<div class="sq-panel"><div class="sq-sec-title">Match statistics</div>' + body + '</div>';
 }
 function _sqPanelTrainer(p) {
-  var coaches = ['Marcus Reid', 'Paolo Greco', 'Henrik Vogt', 'Daniel Soto'];
-  var coach = coaches[_sqSeed(p.id) % coaches.length];
-  var focus = p.cat === 'fw' ? 'Finishing & movement' : p.cat === 'mf' ? 'Passing & vision' : p.cat === 'df' ? 'Positioning & marking' : 'Shot stopping & distribution';
-  var intensity = p.cond >= 90 ? 'High' : p.cond >= 80 ? 'Medium' : 'Light';
-  var bars = [
-    ['Focus progress', _sqStat(p, 'tf', 64, 18, 20, 96)],
-    ['Fitness', p.cond],
-    ['Development', _sqStat(p, 'dev', 100 - p.age * 1.8, 12, 18, 92)],
-    ['Sharpness', _sqStat(p, 'sharp', 70, 16, 30, 96)],
-  ];
-  var barHtml = bars.map(function (b) {
-    return '<div class="sq-meter"><div class="sq-meter-top"><span>' + b[0] + '</span><span>' + Math.round(b[1]) + '%</span></div>' + _sqBar(b[1]) + '</div>';
-  }).join('');
-  var kv = [['Assigned coach', coach], ['Training focus', focus], ['Intensity', intensity], ['Weekly sessions', String(3 + (_sqSeed(p.id) % 3))]];
-  var kvHtml = kv.map(function (i) {
-    return '<div class="sq-kv"><span class="sq-kv-l">' + i[0] + '</span><span class="sq-kv-v">' + _sqEsc(i[1]) + '</span></div>';
-  }).join('');
-  return '<div class="sq-panel">'
-    + '<div class="sq-sec-title">Personal trainer</div>'
-    + '<div class="sq-kv-grid">' + kvHtml + '</div>'
-    + '<div class="sq-sec-title">Programme</div>'
-    + '<div class="sq-meters">' + barHtml + '</div>'
-    + '</div>';
+  var got = (_SQ_REC[p.id] || {}).attendance, list = (got && got.recent) || [], agg = (got && got.aggregate) || {};
+  var body = !got && p._backend ? _sqNote('Loading…')
+    : !list.length ? _sqNote('No training sessions recorded for this player yet.')
+    : _sqKv([['Sessions', agg.sessions], ['Average rating', _sqHas(agg.avgRating) ? agg.avgRating.toFixed(1) : null]])
+      + '<table class="sq-st-table"><thead><tr><th>Session</th><th>Date</th><th>Attendance</th><th>Rating</th></tr></thead><tbody>'
+      + list.map(function (s) {
+        return '<tr><td class="sq-st-comp" data-user-content>' + _sqEsc(s.title) + '</td><td>' + _sqEsc(_sqOr(_sqDate(s.scheduledAt))) + '</td>'
+          + '<td>' + (s.attended ? 'Present' : 'Absent') + '</td><td>' + (_sqHas(s.rating) ? '<span class="sq-rate">' + s.rating.toFixed(1) + '</span>' : '—') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  return '<div class="sq-panel"><div class="sq-sec-title">Training</div>' + body + '</div>';
 }
 function _sqPanelContract(p) {
-  var wage = '€' + _sqStat(p, 'wage', Math.round((p.qual - 58) * 3), 8, 8, 280) + 'K / week';
-  var expiry = 'Jun 30, ' + (2026 + (_sqSeed(p.id + 'x') % 4));
-  var signed = 'Jul ' + (2019 + (_sqSeed(p.id + 's') % 5));
-  var agents = ['Stellar Group', 'Base Soccer', 'Gestifute', 'ROGON', 'Unique Sports'];
-  var agent = agents[_sqSeed(p.id + 'a') % agents.length];
-  var status = p.qual >= 85 ? 'Key player' : p.qual >= 80 ? 'First team' : p.qual >= 76 ? 'Rotation' : 'Squad player';
-  var clause = '€' + (Math.round(parseFloat(String(p.value).replace(/[^0-9.]/g, '')) * 1.8 * 10) / 10) + 'M';
-  var kv = [
-    ['Weekly wage', wage], ['Contract expires', expiry], ['Signed', signed],
-    ['Release clause', clause], ['Agent', agent], ['Squad status', status],
-    ['Shirt number', '#' + p.num], ['Bonus', 'Appearance + goal'],
-  ];
-  var kvHtml = kv.map(function (i) {
-    return '<div class="sq-kv"><span class="sq-kv-l">' + i[0] + '</span><span class="sq-kv-v">' + _sqEsc(i[1]) + '</span></div>';
-  }).join('');
   // Selling a player belongs where the player is — his own profile. The
   // marketplace component is mounted here; the Transfers page only shortcuts
   // to the same one.
@@ -6501,10 +6566,12 @@ function _sqPanelContract(p) {
     ? '<div class="sq-sec-title">Contract / Transfer</div>'
       + '<div class="tf-scope">' + _tfContractMount('first-team', p) + '</div>'
     : '';
+  // A wage the server withholds from this reader is a dash, like one never set.
   return '<div class="sq-panel">'
     + transfer
     + '<div class="sq-sec-title">Contract details</div>'
-    + '<div class="sq-kv-grid">' + kvHtml + '</div>'
+    + _sqKv([['Weekly wage', _sqHas(p.wageWeekly) ? _sqFmtValue(p.wageWeekly) : null], ['Contract expires', _sqDate(p.contractUntil, true)],
+      ['Market value', p.value], ['Shirt number', p.num ? '#' + p.num : null]])
     + '<div class="sq-note">Read-only — contract management is not enabled in this view.</div>'
     + '</div>';
 }
@@ -6552,16 +6619,16 @@ function _sqRenderPlayerModal() {
   var dlg = document.getElementById('sq-plm-dialog');
   if (!p || !dlg) return;
   dlg.innerHTML = _sqProfileInner({
-    tabs: [['overview', 'Overview'], ['skills', 'Skills'], ['playstyle', 'Playstyle'], ['stats', 'Stats'], ['trainer', 'Personal trainer'], ['contract', 'Contract']],
+    tabs: [['overview', 'Overview'], ['skills', 'Skills'], ['playstyle', 'Playstyle'], ['stats', 'Stats'], ['trainer', 'Training'], ['contract', 'Contract']],
     tab: SQ_UI.tab,
     avatarCls: 'sql-pos--' + p.cat,
     avatar: _sqAvatar(p),
     name: _sqEsc(p.name) + (p.captain ? '<span class="sql-capt">C</span>' : ''),
-    meta: ['<span class="sql-pos sql-pos--' + p.cat + '">' + p.pos + '</span>', '<span>#' + p.num + '</span>', '<span>' + p.nat + ' ' + p.natName + '</span>', '<span>' + p.age + ' yrs</span>']
+    meta: ['<span class="sql-pos sql-pos--' + p.cat + '">' + p.pos + '</span>', '<span>' + (p.num ? '#' + p.num : '—') + '</span>', '<span>' + _sqEsc((_sqFlagOf(p.nat, p.natName) + ' ' + p.natName).trim()) + '</span>', '<span>' + _sqOr(p.age, ' yrs') + '</span>']
       // On the market? Say so on his own profile, and stop saying it the moment
       // the listing is cancelled or runs out.
       .concat((typeof _tfAucChip === 'function' && _tfAucChip(p.id, { small: true })) ? ['<span class="tf-scope">' + _tfAucChip(p.id, { small: true }) + '</span>'] : []),
-    badge: { n: p.qual, l: 'Quality' },
+    badge: { n: _sqOr(p.qual), l: 'Quality' },
     toolbar: '<button class="sq-mbtn" data-action="sqEditPlayer" data-player-id="' + p.id + '" type="button">' + ICON_EDIT + 'Edit player</button>'
       + ((typeof _tfSellButton === 'function') ? _tfSellButton('first-team', p, 'sq-mbtn') : '')
       + '<button class="sq-mbtn sq-mbtn--danger" data-action="sqDeletePlayer" data-player-id="' + p.id + '" type="button">' + ICON_TRASH + 'Delete</button>',
@@ -6572,6 +6639,7 @@ function sqOpenPlayer(id) {
   if (!_sqFind(id)) return;
   SQ_UI.playerId = id; SQ_UI.tab = 'overview';
   _sqRenderPlayerModal();
+  _sqRecLoad(id);
   var m = document.getElementById('sq-pl-modal');
   // This overlay stays in the document and is shown by display alone, so
   // "open" is not something CSS can otherwise ask about. The stability layer
@@ -6595,7 +6663,7 @@ var SQ_FLAG = { Argentina:'🇦🇷', Germany:'🇩🇪', Portugal:'🇵🇹', I
   Spain:'🇪🇸', Japan:'🇯🇵', Brazil:'🇧🇷', Morocco:'🇲🇦', Denmark:'🇩🇰', England:'🇬🇧', 'South Africa':'🇿🇦',
   Serbia:'🇷🇸', Finland:'🇫🇮', Netherlands:'🇳🇱', Belgium:'🇧🇪', Croatia:'🇭🇷', Nigeria:'🇳🇬', Mexico:'🇲🇽',
   Colombia:'🇨🇴', Norway:'🇳🇴', Sweden:'🇸🇪', Poland:'🇵🇱', Uruguay:'🇺🇾', Ghana:'🇬🇭', Egypt:'🇪🇬' };
-function _sqFlag(n) { return SQ_FLAG[n] || '🏳️'; }
+function _sqFlag(n) { return _sqFlagOf('', n) || '🏳️'; }
 function _sqCatFromPos(pos) { for (var i = 0; i < SQ_POS.length; i++) { if (SQ_POS[i].v === pos) return SQ_POS[i].cat; } return 'mf'; }
 
 var ICON_EDIT  = '<svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
@@ -6622,7 +6690,7 @@ function _sqSave() {
 var SQ_POSREV = { GK: 'GK', DC: 'CB', DL: 'LB', DR: 'RB', DMC: 'DM', MC: 'CM', ML: 'LM', MR: 'RM', AMC: 'AM', AML: 'LW', AMR: 'RW', ST: 'ST' };
 var SQ_CATOF = { GK: 'gk', CB: 'df', LB: 'df', RB: 'df', LWB: 'df', RWB: 'df', DM: 'mf', CM: 'mf', AM: 'mf', LM: 'mf', RM: 'mf', LW: 'mf', RW: 'mf', ST: 'fw', CF: 'fw' };
 function _sqFmtValue(v) { v = +v || 0; if (v >= 1e6) return '€' + (Math.round(v / 1e5) / 10) + 'M'; if (v >= 1e3) return '€' + Math.round(v / 1e3) + 'K'; return '€' + v; }
-function _sqAgeFromDob(dob) { try { var d = new Date(dob), n = new Date(); var a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return (a > 0 && a < 60) ? a : 24; } catch (e) { return 24; } }
+function _sqAgeFromDob(dob) { try { var d = new Date(dob), n = new Date(); var a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return (a > 0 && a < 60) ? a : null; } catch (e) { return null; } }
 function _sqAdaptBackendPlayer(bp) {
   var pos = SQ_POSREV[bp.position] || 'CM';
   var name = ((bp.firstName || '') + ' ' + (bp.lastName || '')).trim() || bp.name || 'Player';
@@ -6630,31 +6698,36 @@ function _sqAdaptBackendPlayer(bp) {
     id: bp.id, pos: pos, cat: SQ_CATOF[pos] || 'mf', num: bp.number || 0, name: name,
     firstName: bp.firstName || '', lastName: bp.lastName || '', dob: bp.dateOfBirth || null,
     valueEur: (typeof bp.marketValue === 'number' && bp.marketValue > 0) ? bp.marketValue : null,
-    roles: bp.roles || pos, nat: bp.flag || '🏳️', natName: bp.nationality || '—',
+    roles: bp.roles || pos, nat: _sqFlagOf(bp.flag, bp.nationality), natName: bp.nationality || '—',
     // The public projection sends age and withholds the birth date; our own
     // squad sends the date. Either answers the question.
     age: (typeof bp.age === 'number') ? bp.age : _sqAgeFromDob(bp.dateOfBirth),
     value: _sqFmtValue(bp.marketValue),
-    form: (typeof bp.form === 'number') ? bp.form : 6,
+    // What the record leaves out stays out: no form, no condition and no
+    // height is a dash on every screen, never a middling number.
+    form: (typeof bp.form === 'number') ? bp.form : undefined,
+    mv: +bp.marketValue || 0,
     weight: (typeof bp.weight === 'number') ? bp.weight : undefined,
-    cond: (typeof bp.condition === 'number') ? bp.condition : 85, morale: bp.morale || 'Good',
-    availability: bp.isInjured ? 'Injured' : 'Available',
+    cond: (typeof bp.condition === 'number') ? bp.condition : undefined, morale: bp.morale || '—',
+    availability: bp.isInjured ? 'Injured' : 'Available', medicalStatus: bp.medicalStatus || null,
     secondary: bp.roles || null, trainedPositions: bp.trainedPositions || null,
     // `sq-15` is a label now, never the footballer's identity
     legacyId: bp.legacyId || null, teamId: bp.teamId || null,
     // His contract as the server actually holds it. Absent until somebody sets
     // it, and the panels fall back to what they derived before — so nothing
     // that was already on screen changes until a renewal is really saved.
-    wageWeekly: (typeof bp.weeklyWage === 'number') ? bp.weeklyWage : null,
+    wageWeekly: (typeof bp.weeklyWage === 'number' && bp.weeklyWage > 0) ? bp.weeklyWage : null,
     contractUntil: bp.contractUntil || null,
-    qual: bp.overallRating || 70, foot: bp.preferredFoot === 'LEFT' ? 'Left' : bp.preferredFoot === 'BOTH' ? 'Both' : 'Right',
-    height: bp.height ? (Math.round(bp.height) / 100).toFixed(2) + 'm' : '1.80m',
+    qual: bp.overallRating || undefined, foot: { LEFT: 'Left', RIGHT: 'Right', BOTH: 'Both' }[bp.preferredFoot],
+    height: bp.height ? (Math.round(bp.height) / 100).toFixed(2) + 'm' : undefined,
+    attributes: Array.isArray(bp.attributes) ? (bp.attributes[0] || null) : (bp.attributes || null),
+    joinedAt: bp.joinedAt || null, restricted: bp.restricted || null,
     // The footballer's photograph, which the server has always had a column
     // for and every screen here reads as `photo`. This mapping was missing, so
     // hydration handed back a player with no photo whatever was stored against
     // him, and the picture disappeared on the next refresh.
     photo: bp.avatar || undefined,
-    captain: !!bp.isCaptain, _backend: true
+    captain: !!bp.isCaptain, vice: !!bp.isViceCaptain, _backend: true
   };
 }
 function _sqBackendSquad() {
@@ -6664,6 +6737,9 @@ function _sqBackendSquad() {
     if (typeof _thRosterFor === 'function') {
       var own = _thRosterFor('First Team');
       if (own) return own;
+      // Hydrated without a First Team: the club has no such squad, and the
+      // players of its other teams are not it.
+      if (_thIsHydrated() && _thRosterIsCurrent()) return [];
     }
     var ps = (typeof window !== 'undefined' && window.State && Array.isArray(window.State.players)) ? window.State.players : null;
     if (!ps || !ps.length) return null;
@@ -6691,12 +6767,23 @@ function _sqSurfaceFollowStore() {
     if (C && typeof C.refreshRoster === 'function') C.refreshRoster();
   } catch (e) {}
 }
+// The club's players are still on their way.
+function _sqLoading() {
+  return _sqSignedIn() && !(typeof _thIsHydrated === 'function' && _thIsHydrated())
+    && !(typeof _TH !== 'undefined' && _TH && _TH.state === 'failed');
+}
 function _sqLoad() {
   try {
     // 1) Real backend Squad (authoritative, real Player UUIDs) — the whole workspace follows it.
+    //    A signed-in session stops here even when the team is empty: an empty
+    //    team is shown as empty, never filled from the browser or the demo.
     var backend = _sqBackendSquad();
-    if (backend && backend.length) {
+    if ((backend && backend.length) || _sqSignedIn()) {
+      backend = backend || [];
+      // The column starts at 100, so a squad that is 100 throughout was never assessed.
+      if (backend.every(function (p) { return p.cond === 100; })) backend = backend.map(function (p) { return Object.assign({}, p, { cond: undefined }); });
       SQ_DEMO_PLAYERS.length = 0; for (var b = 0; b < backend.length; b++) SQ_DEMO_PLAYERS.push(backend[b]);
+      if (typeof SQ_RESERVE !== 'undefined' && SQ_RESERVE) SQ_RESERVE.length = 0;
       _sqSurfaceFollowStore();
       return;
     }
@@ -6721,25 +6808,42 @@ function _sqAvatar(p) {
   return _sqDefaultPlayerSvg();
 }
 
+// What a team without players shows: what is missing, and the way to fill it —
+// a control for somebody who may use it, a name for everybody else.
+function _sqEmptyTeam() {
+  if (_sqLoading()) return '<div class="sqlu-empty">Loading the squad…</div>';
+  var role = (window.State && State.user && State.user.role) || '';
+  var noTeam = typeof _thIsHydrated === 'function' && _thIsHydrated() && !(_TH.teams || []).length;
+  var may = noTeam ? (role === 'CLUB_ADMIN' || role === 'SUPER_ADMIN') : (!_sqSignedIn() || canManagePlayers());
+  return '<div class="sqlu-empty sqlu-empty--team">'
+    + '<b>' + (noTeam ? 'This club has no team yet.' : 'No players in this team yet.') + '</b>'
+    + (may ? '<button class="sq-mbtn sq-mbtn--add" data-action="' + (noTeam ? 'tmTeamForm' : 'sqAddPlayer') + '" type="button">' + (noTeam ? 'Create team' : 'Add player') + '</button>'
+      : '<span>' + (noTeam ? 'A club administrator can create it.' : 'A club administrator or the team’s head coach can add them.') + '</span>')
+    + '</div>';
+}
 function _sqLineupRows(ctx) {
   var C = _sqCtx(ctx), list = _sqLineupFiltered(C);
-  if (!list.length && !(C.roster || []).length && C.emptyRoster) return '<tr class="sqlu-empty-row"><td colspan="11">' + C.emptyRoster() + '</td></tr>';
-  if (!list.length) return '<tr class="sqlu-empty-row"><td colspan="11"><div class="sqlu-empty">No players match the current search or filters.</div></td></tr>';
+  if (!list.length) {
+    var bare = !(C.roster || []).length;
+    var none = bare && C.emptyRoster ? C.emptyRoster() : bare && C.type === 'first' ? _sqEmptyTeam()
+      : '<div class="sqlu-empty">No players match the current search or filters.</div>';
+    return '<tr class="sqlu-empty-row"><td colspan="11">' + none + '</td></tr>';
+  }
   var viceId = _sqLuViceId(C);
   return list.map(function (p) {
-    var code = SQ_NAT[p.natName] || (p.natName || '').slice(0, 3).toUpperCase();
+    var code = _sqEsc(_sqNatCode(p.natName, p.nat));
     // The two columns that describe a professional career read differently for a
     // child; the context supplies what it actually records instead.
     var natCell = (typeof C.natCell === 'function') ? C.natCell(p)
-      : '<span class="sqlu-nat"><span class="sqlu-flag">' + (p.nat || '🏳️') + '</span><span class="sqlu-natc">' + code + '</span></span>';
+      : '<span class="sqlu-nat" title="' + _sqEsc(p.natName || '') + '"><span class="sqlu-flag" aria-hidden="true">' + _sqEsc(_sqFlagOf(p.nat, p.natName)) + '</span><span class="sqlu-natc">' + code + '</span></span>';
     var valCell = (typeof C.valCell === 'function') ? C.valCell(p) : '<span class="sqlu-val">' + _sqEsc(p.value) + '</span>';
     return '<tr class="sqlu-row sqlu-row--' + p.cat + '" data-action="' + (C.openAction || 'sqOpenPlayer') + '" data-player-id="' + p.id + '">'
       + '<td class="sqlu-c-pos">' + _sqLuPos(p) + '</td>'
-      + '<td class="sqlu-c-num">' + p.num + '</td>'
+      + '<td class="sqlu-c-num">' + (p.num || '—') + '</td>'
       + '<td class="sqlu-c-name">' + _sqLuIdentity(p, viceId, C) + '</td>'
       + '<td class="sqlu-c-roles"><div class="sqlu-roles">' + _sqLuRoles(p.roles, p.cat) + '</div></td>'
       + '<td class="sqlu-c-nat">' + natCell + '</td>'
-      + '<td class="sqlu-c-age">' + (p.age == null ? '—' : p.age) + '</td>'
+      + '<td class="sqlu-c-age">' + _sqOr(p.age) + '</td>'
       + '<td class="sqlu-c-val">' + valCell + '</td>'
       + '<td class="sqlu-c-form">' + _sqLuForm(p.form) + '</td>'
       + '<td class="sqlu-c-cond">' + _sqLuCond(p.cond) + '</td>'
@@ -7244,7 +7348,7 @@ var SQ_TACTICS = {
   team: {},      // Section 5 — global team instructions (key → true)
   players: {}    // Section 6 — per-position player instructions (roleKey → instruction label)
 };
-function _sqTacticsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_TACTICS_KEY, JSON.stringify(SQ_TACTICS)); } catch (e) {} }
+function _sqTacticsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_TACTICS_KEY, JSON.stringify(Object.assign({}, SQ_TACTICS, { clubId: _famActiveClubId() }))); } catch (e) {} }
 function _sqTacticsLoad() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) { _sqTacSyncMentality(); return; }
@@ -7621,7 +7725,9 @@ function _sqExecFor(p) {
   var success = Math.round(score / 11);
   return { key: key, instr: instr, score: score, correct: correct, tacErr: tacErr, posErr: posErr, miss: miss, success: success };
 }
-function _sqTeamExec(ctx) { var C = _sqCtx(ctx); var ids = C.starterIds || [], s = 0, n = 0; ids.forEach(function (id) { var p = _sqCtxP(id, C); if (!p) return; n++; s += _sqExecFor(p).score; }); return n ? Math.round(s / n) : 0; }
+// How well a player carries out an instruction is not measured anywhere, so the
+// First Team reports no figure for it.
+function _sqTeamExec(ctx) { var C = _sqCtx(ctx); if (C.type === 'first') return null; var ids = C.starterIds || [], s = 0, n = 0; ids.forEach(function (id) { var p = _sqCtxP(id, C); if (!p) return; n++; s += _sqExecFor(p).score; }); return n ? Math.round(s / n) : 0; }
 function _sqTrainingFor(ex) {
   var arr = [['Positioning Training', ex.posErr], ['Movement Off The Ball', ex.miss], ['Tactical Awareness', ex.tacErr], ['Transition Training', Math.round((100 - ex.score) / 20)]];
   if (ex.instr.type === 'press') arr.push(['Pressing Training', Math.round((100 - ex.score) / 15)]);
@@ -7745,7 +7851,7 @@ function _sqBuildBoard() { _sqBuildMy(); _sqBuildOpp(); _sqTacBoardRefresh(); } 
 // throw away ten good positions to fix one.
 function _sqBoardStale() {
   var ids = SQ_MY_IDS || [];
-  if (!ids.length) return true;
+  if (!ids.length) return !SQ_MY_IDS || SQ_DEMO_PLAYERS.length > 0;   // an empty squad has an empty board, and that is current
   for (var i = 0; i < ids.length; i++) if (_sqP(ids[i])) return false;
   return true;
 }
@@ -7757,8 +7863,9 @@ function _sqMyStats(ctx) {
   var eff = 0;
   (C.starterIds || []).forEach(function (id) { var p = _sqCtxP(id, C); var pos = (C.posMy || {})[id]; if (!p || !pos) return; n++; var d = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p, C, (C.slotMy || {})[id]), C); sc += _sqPosScore(d); eff += _sqEffQual(p, d); });
   var posBal = n ? Math.round(sc / n) : 0, ovrRaw = n ? Math.round(eff / n) : 0, exec = _sqTeamExec(C);
-  var bal = Math.max(0, Math.min(100, Math.round(posBal * 0.7 + exec * 0.3)));
-  var ovr = Math.max(0, Math.min(99, ovrRaw + Math.round((bal - 80) / 10) + Math.round((exec - 75) / 14)));
+  if (!n && C.type === 'first') return { ovr: null, balance: null, compat: null, exec: null };
+  var bal = exec == null ? posBal : Math.max(0, Math.min(100, Math.round(posBal * 0.7 + exec * 0.3)));
+  var ovr = Math.max(0, Math.min(99, ovrRaw + Math.round((bal - 80) / 10) + (exec == null ? 0 : Math.round((exec - 75) / 14))));
   return { ovr: ovr, balance: bal, compat: _sqCompat(_sqSlotsFor(C.formation) || [], C.roster || []), exec: exec };
 }
 function _sqOppStats() {
@@ -7770,7 +7877,7 @@ function _sqOppStats() {
 
 // ── matchup engine ──
 function _sqEdge(a, b) { if (a + b <= 0) return 50; return Math.max(5, Math.min(95, Math.round(a / (a + b) * 100))); }
-function _sqMeanQual(arr) { if (!arr.length) return 0; var s = 0; arr.forEach(function (p) { s += p.qual; }); return s / arr.length; }
+function _sqMeanQual(arr) { return _sqAvg(arr.map(function (p) { return p.qual; }).filter(_sqHas)) || 0; }
 // Shapes and squads for whichever team's board this is. An age group compares
 // its own formation against the opponent shape it configured; where it records
 // no opponent ratings, the two sides are treated as evenly matched on quality
@@ -7900,6 +8007,7 @@ function _sqStatGrp(title, st, opp) {
 function _sqFormationBody(ctx) {
   var C = _sqCtx(ctx);
   if (C.ensureBoard) C.ensureBoard();
+  if (C.type === 'first' && !(C.roster || []).length) return '<div class="sqfp-board">' + _sqEmptyTeam() + '</div>';
   return '<div class="sqfp-board sqfp-board--cmd">' + _sqCmdPanelHtml(C) + '</div>';
 }
 
@@ -8171,7 +8279,7 @@ function _sqTacBoardEl() {
   return document.getElementById('sqtac-board');
 }
 function _sqTbOppPos2() { return _sqTbFirst() ? SQ_POS_OPP2 : (_sqTbCtx().posOpp2 || {}); }
-function _sqTbLabel() { return _sqTbFirst() ? ((typeof _sqClubName === 'function') ? _sqClubName() : 'FC Familista') : (_sqTbCtx().label || 'Team'); }
+function _sqTbLabel() { return _sqTbFirst() ? _sqClubName() : (_sqTbCtx().label || 'Team'); }
 function _sqTbCanEdit() { var pm = _sqTbCtx().permissions; return !pm || pm.canEdit !== false; }
 // Drawings, focus and the visualised side are per team: an age group's arrows
 // are its own, and never appear on another team's board.
@@ -8672,21 +8780,24 @@ function _sqTacDrawSvg() {
 // chemistry formula used elsewhere = 100 - stdev(condition)*2.5, avg condition = Fitness, avg morale).
 function _sqTacTeamMetrics(side) {
   if (side === 'opp') {
-    var os = (typeof _sqOppStats === 'function') ? _sqOppStats() : { ovr: 0, balance: 0 };
-    var seed = (typeof _sqSeed === 'function') ? _sqSeed(_sqTbOppForm() + ':' + ((_sqTbOppIds()).length)) : 7;
-    return { formation: _sqTbOppForm(), balance: os.balance || 0, chemistry: 58 + (seed % 32), fitness: 74 + (seed % 18), morale: Math.min(100, 60 + (seed % 30)), preset: _sqTbTacOpp().style, ovr: os.ovr || 0 };
+    // The opponent on this board is a shape, not a squad: how it stands is
+    // known, its chemistry, fitness and morale are not.
+    var os = (typeof _sqOppStats === 'function') ? _sqOppStats() : { balance: 0 };
+    return { formation: _sqTbOppForm(), balance: os.balance || 0, chemistry: null, fitness: null, morale: null, preset: _sqTbTacOpp().style };
   }
   var ms = (typeof _sqMyStats === 'function') ? _sqMyStats() : { ovr: 0, balance: 0 };
   var conds = [], mors = [];
-  _sqTbIds().forEach(function (id) { var p = _sqTbP(id); if (!p) return; conds.push(p.cond != null ? p.cond : 90); mors.push((typeof _sqMoralePct === 'function') ? _sqMoralePct(p.morale) : 70); });
-  var avg = function (a) { return a.length ? Math.round(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : 0; };
-  var c = avg(conds), varc = conds.length > 1 ? conds.reduce(function (a, x) { return a + (x - c) * (x - c); }, 0) / conds.length : 0;
-  var chem = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(varc) * 2.5)));
-  return { formation: _sqTbForm(), balance: ms.balance || 0, chemistry: chem, fitness: c, morale: avg(mors), preset: _sqTbTac().style, ovr: ms.ovr || 0 };
+  _sqTbIds().forEach(function (id) { var p = _sqTbP(id); if (!p) return; if (_sqHas(p.cond)) conds.push(p.cond); if (_sqMoraleKnown(p.morale)) mors.push(_sqMoralePct(p.morale)); });
+  var c = _sqAvg(conds), chem = null;
+  if (conds.length > 1) {
+    var varc = conds.reduce(function (a, x) { return a + (x - c) * (x - c); }, 0) / conds.length;
+    chem = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(varc) * 2.5)));
+  }
+  return { formation: _sqTbForm(), balance: ms.balance, chemistry: chem, fitness: c, morale: _sqAvg(mors), preset: _sqTbTac().style, ovr: ms.ovr };
 }
 function _sqTacBalanceHtml(side) {
   var m = _sqTacTeamMetrics(side), t = side === 'opp' ? 'opp' : 'my';
-  function stat(l, v, key) { return '<div class="sqtac-bal2' + (v < 70 ? ' is-low' : '') + '" data-bal="' + t + '" data-balkey="' + key + '"><div class="sqtac-bal2-top"><span>' + l + '</span><b class="sqtac-bal2-v">' + v + '%</b></div><div class="sqtac-bal2-track"><i style="width:' + v + '%"></i></div></div>'; }
+  function stat(l, v, key) { return '<div class="sqtac-bal2' + (v != null && v < 70 ? ' is-low' : '') + '" data-bal="' + t + '" data-balkey="' + key + '"><div class="sqtac-bal2-top"><span>' + l + '</span><b class="sqtac-bal2-v">' + _sqOr(v, '%') + '</b></div><div class="sqtac-bal2-track"><i style="width:' + (v || 0) + '%"></i></div></div>'; }
   return '<div class="sqtac-bal">'
     + '<div class="sqtac-bal-top"><span>' + _sqTacEsc(m.formation) + '</span><b>' + _sqTacEsc(m.preset) + '</b></div>'
     + '<div class="sqtac-bal-grid">' + stat('Balance', m.balance, 'balance') + stat('Chem', m.chemistry, 'chemistry') + stat('Fitness', m.fitness, 'fitness') + stat('Morale', m.morale, 'morale') + '</div>'
@@ -8702,8 +8813,8 @@ function _sqTacLiveBalance(team) {
     return { balance: n ? Math.round(sc / n) : 0, out: out, partial: partial };
   }
   _sqTbIds().forEach(function (id) { var el = board.querySelector('.sqtac-chp[data-tid="' + id + '"]'); var p = _sqTbP(id); if (!el || !p) return; var px = parseFloat(el.style.top) || 0, py = 100 - (parseFloat(el.style.left) || 0); n++; var d = _sqNearestAllowedDist(px, py, _sqAllowedZonesAny(p)); sc += _sqPosScore(d); if (d > 13) out++; else if (d > 8) partial++; });
-  var posBal = n ? sc / n : 0, exec = (typeof _sqTeamExec === 'function') ? _sqTeamExec() : 75;
-  return { balance: Math.max(0, Math.min(100, Math.round(posBal * 0.7 + exec * 0.3))), out: out, partial: partial };
+  var posBal = n ? sc / n : 0, exec = _sqTeamExec();
+  return { balance: Math.max(0, Math.min(100, Math.round(exec == null ? posBal : posBal * 0.7 + exec * 0.3))), out: out, partial: partial };
 }
 function _sqTacUpdateLiveBalance(team) {
   if (_sqTbCtx().recordedOnly) return;
@@ -9306,7 +9417,7 @@ function sqPlanningClose() { SQ_FORM.showPlan = false; _sqRenderFormationBody();
 var SQ_ARCH = { GK: { p: 2, t: 0, m: 4 }, CB: { p: 6, t: -3, m: 2 }, LB: { p: 4, t: 1, m: 0 }, RB: { p: 4, t: 1, m: 0 }, DM: { p: 3, t: 0, m: 4 }, CM: { p: 0, t: 3, m: 2 }, AM: { p: -2, t: 5, m: 1 }, LW: { p: 2, t: 5, m: -1 }, RW: { p: 2, t: 5, m: -1 }, ST: { p: 3, t: 3, m: 0 } };
 function _sqSubRatings(qual, pos, seed) { var a = SQ_ARCH[pos] || { p: 0, t: 0, m: 0 }; function v(b, k) { var r = (_sqSeed(seed + k) % 7) - 3; return Math.max(40, Math.min(99, qual + b + r)); } return { phys: v(a.p, 'p'), tech: v(a.t, 't'), ment: v(a.m, 'm') }; }
 function _sqMatchLabel(d) { return d >= 6 ? ['Strong advantage', 'vstrong'] : d >= 2 ? ['Slight advantage', 'adv'] : d >= -1 ? ['Balanced', 'bal'] : d >= -5 ? ['Slight disadvantage', 'dis'] : ['High-risk matchup', 'risk']; }
-function _sqMeanQ(arr) { if (!arr.length) return 0; var s = 0; arr.forEach(function (p) { s += p.qual; }); return Math.round(s / arr.length); }
+function _sqMeanQ(arr) { return Math.round(_sqMeanQual(arr)); }
 function _sqBenchMy(ctx) {
   var C = _sqCtx(ctx);
   var ids = (C.benchIds || []).concat((C.reserve || []).map(function (p) { return p.id; }));
@@ -9325,7 +9436,7 @@ function _sqOppReport(ctx) {
   var C = _sqCtx(ctx);
   var oXi = _sqCtxOppXi(C), oBench = C.oppBench || [];
   var oSlots = C.oppFormationSlots || _sqSlotsFor(C.oppFormation) || [];
-  if (!oXi.length) {
+  if (!oXi.length || C.oppUnrated) {
     // Nothing recorded to report on, so the chips read as placeholders rather
     // than as invented numbers.
     return { name: 'Opponent', formation: C.oppFormation || '', ovr: '\u2014', balance: '\u2014',
@@ -9364,6 +9475,13 @@ function _sqTeamReport(side, ctx) {
   if (side === 'opp') return _sqOppReport(C);
   if (side === 'my') {
     var my = _sqMyStats(C), formEff = _sqMetricsFor(C.formation, C.roster || [], C).efficiency, bench = _sqBenchMy(C);
+    if (C.type === 'first' && (my.ovr == null || !bench.n)) {
+      // Nobody on the pitch, or nobody on the bench: that part has no figure,
+      // and the team is judged by the part that exists.
+      var none = my.ovr == null;
+      return { name: C.reportName || C.label, formation: C.formation, ovr: _sqOr(my.ovr), balance: _sqOr(my.balance), xiOvr: _sqOr(my.ovr), xiBalance: _sqOr(my.balance),
+        benchOvr: bench.n ? bench.ovr : '—', benchBalance: bench.n ? bench.balance : '—', compat: _sqOr(my.compat), formEff: none ? '—' : formEff, exec: '—' };
+    }
     return { name: C.reportName || C.label, formation: C.formation, ovr: Math.round(my.ovr * 0.82 + bench.ovr * 0.18), balance: Math.round(my.balance * 0.85 + bench.balance * 0.15), xiOvr: my.ovr, xiBalance: my.balance, benchOvr: bench.ovr, benchBalance: bench.balance, compat: my.compat, formEff: formEff, exec: my.exec };
   }
 }
@@ -9375,7 +9493,7 @@ function _sqRoleMap(ctx) {
   function add(p, b) { if (!p) return; (map[p.id] = map[p.id] || []); if (map[p.id].indexOf(b) < 0) map[p.id].push(b); }
   var byQ = ps.slice().sort(function (a, b) { return b.qual - a.qual; });
   add(ps.filter(function (p) { return p.captain; })[0], 'C');
-  add(byQ.filter(function (p) { return !p.captain; })[0], 'VC');
+  add(C.type === 'first' ? ps.filter(function (p) { return p.vice; })[0] : byQ.filter(function (p) { return !p.captain; })[0], 'VC');
   add(ps.filter(function (p) { return p.cat === 'fw'; }).sort(function (a, b) { return b.qual - a.qual; })[0] || byQ[0], 'P');
   var mids = ps.filter(function (p) { return p.cat === 'mf'; }).sort(function (a, b) { return b.qual - a.qual; });
   add(mids.filter(function (p) { return /AP|DLP|MEZ/.test(p.roles || ''); })[0] || mids[0], 'FK');
@@ -9448,7 +9566,7 @@ function _sqMdCard(side, num, name, pos, ovr, badges, bad, photo, id, instrType,
   var attrs = id ? ' data-id="' + id + '" data-team="' + side + '"' : '';
   // opponent uses the same component; photo resolves by id (real PNG when present, else silhouette)
   return '<div class="sqmd-card sqmd-card--' + side + ' sqmd-line--' + (cat || 'mf') + (bad ? ' is-bad' : '') + (sel ? ' is-sel' : '') + '"' + attrs + (bad ? ' title="Out of position — reduced efficiency"' : '') + '>'
-    + '<span class="sqmd-portrait">' + _sqPlayerPortrait(photo, side === 'my' ? name : null, id, side, num, ovr) + meta + arr + '</span>'
+    + '<span class="sqmd-portrait">' + _sqPlayerPortrait(photo, side === 'my' ? name : null, id, side, num, ovr == null ? '—' : ovr) + meta + arr + '</span>'
     + '<span class="sqmd-label"><span class="sqmd-card-nm">' + _sqEsc(name) + '</span><span class="sqmd-card-pos">' + _sqEsc(pos) + '</span></span>'
     + '</div>';
 }
@@ -9633,6 +9751,7 @@ function _sqCtxStarters(ctx) {
 }
 function _sqCmdMatchups(ctx) {
   var C = _sqCtx(ctx);
+  if (C.oppUnrated) return [];                      // no opponent players, so no duels
   var myPs = (C.starterIds || []).map(function (id) { return _sqCtxP(id, C); }).filter(Boolean);
   var conf = [['ST', ['CB'], 0], ['LW', ['RB'], 0], ['RW', ['LB'], 0], ['CM', ['CM'], 0], ['DM', ['CM', 'AM'], 0], ['CB', ['ST'], 0], ['LB', ['RW'], 0], ['RB', ['LW'], 0]], rows = [];
   conf.forEach(function (c) {
@@ -9683,7 +9802,12 @@ function _sqFormMatch(ctx) {
   var press = mu.press >= 52 ? 'Win the ball higher up the pitch (' + mu.press + '%)' : 'Opponent press is harder to break (' + mu.press + '%)';
   return { eff: mu.matchup, adv: adv.length ? adv.slice(0, 3) : ['Balanced phases of play'], risk: risk.length ? risk.slice(0, 2) : ['Few structural risks'], counter: counter, space: space, press: press };
 }
-function _sqClubName() { try { return (typeof window !== 'undefined' && window.State && window.State.club && window.State.club.name) || 'FC Familista'; } catch (e) { return 'FC Familista'; } }
+// The open club's own name. The demo name belongs to a signed-out page only.
+function _sqClubName() {
+  var name = '';
+  try { name = _clubNameOf(_famActiveClubId(), '') || (window.State && window.State.club && window.State.club.name) || ''; } catch (e) {}
+  return name || (_sqSignedIn() ? 'My Team' : 'FC Familista');
+}
 function _sqTeamFeel(ctx) {
   var C = _sqCtx(ctx);
   var ids = (C.starterIds || []).map(function (id) { return _sqCtxP(id, C); }).filter(Boolean), att = 0, an = 0, def = 0, dn = 0, cond = 0, cn = 0, my = _sqMyStats(C);
@@ -9693,15 +9817,16 @@ function _sqTeamFeel(ctx) {
     if (p.cat === 'df' || p.cat === 'gk' || p.pos === 'DM') { def += q; dn++; }
     if (p.cond) { cond += p.cond; cn++; }
   });
-  var pm = (typeof _sqPlanMetrics === 'function') ? _sqPlanMetrics(C) : { depthScore: 70 };
-  return { tacticalBalance: my.balance, attacking: an ? Math.round(att / an) : my.ovr, defensive: dn ? Math.round(def / dn) : my.ovr, depth: pm.depthScore, condition: cn ? Math.round(cond / cn) : 85 };
+  var pm = _sqPlanMetrics(C);
+  if (C.type === 'first' && !(C.roster || []).length) return { tacticalBalance: null, attacking: null, defensive: null, depth: null, condition: null };
+  return { tacticalBalance: my.balance, attacking: an ? Math.round(att / an) : my.ovr, defensive: dn ? Math.round(def / dn) : my.ovr, depth: pm.depthScore, condition: cn ? Math.round(cond / cn) : (C.type === 'first' ? null : 85) };
 }
 function _sqTcHead(side, rep, ctx) {
   var C = _sqCtx(ctx);
   var name = (side === 'opp') ? 'Opponent' : _sqCtxName(C);
   var cur = (side === 'opp') ? (C.oppFormation || '') : (C.formation || '');   // one source, either side
   var ini = name.split(/\s+/).map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase() || 'FC';
-  function chip(l, v, s) { return '<span class="sqtc-chip"><i>' + l + '</i><b>' + v + (s || '') + '</b></span>'; }
+  function chip(l, v, s) { return '<span class="sqtc-chip"><i>' + l + '</i><b>' + (_sqHas(v) ? v + (s || '') : '—') + '</b></span>'; }
   // Only the formats this team is actually configured to play.
   var opts = C.formationOptions || [cur];
   if (side === 'opp' && cur && opts.indexOf(cur) < 0) opts = [cur].concat(opts);
@@ -9717,7 +9842,7 @@ function _sqTcHead(side, rep, ctx) {
 function _sqTcSummaryCards(ctx) {
   var C = _sqCtx(ctx);
   var f = _sqTeamFeel(C);
-  function card(l, v, s) { var pct = Math.max(4, Math.min(100, v)); return '<div class="sqtc-scard"><span class="sqtc-scard-l">' + l + '</span><b class="sqtc-scard-v">' + v + (s || '') + '</b><span class="sqtc-scard-bar"><i style="width:' + pct + '%"></i></span></div>'; }
+  function card(l, v, s) { var pct = _sqHas(v) ? Math.max(4, Math.min(100, v)) : 0; return '<div class="sqtc-scard"><span class="sqtc-scard-l">' + l + '</span><b class="sqtc-scard-v">' + _sqOr(v, s) + '</b><span class="sqtc-scard-bar"><i style="width:' + pct + '%"></i></span></div>'; }
   return '<div class="sqtc-summary">' + card('Tactical balance', f.tacticalBalance, '%') + card('Attacking strength', f.attacking, '') + card('Defensive strength', f.defensive, '') + card('Squad depth', f.depth, '%') + card('Team condition', f.condition, '%') + '</div>';
 }
 // Whether the opponent overlay is on, for whichever team's board this is.
@@ -9883,7 +10008,9 @@ function _sqHeatGrid(side, ctx) {
   if (side === 'my') {
     (C.starterIds || []).forEach(function (id) { var p = _sqCtxP(id, C), pos = C.posMy[id]; if (!p || !pos) return; var row = pos.y < 42 ? 0 : pos.y < 67 ? 1 : 2, col = pos.x < 37 ? 0 : pos.x < 63 ? 1 : 2, d = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p)); grid[row][col] += _sqEffQual(p, d); });
   } else {
-    _sqCtxOppAssign(C).forEach(function (a) { if (!a.player || !a.slot) return; var s = a.slot, row = s.y < 42 ? 0 : s.y < 67 ? 1 : 2, col = s.x < 37 ? 0 : s.x < 63 ? 1 : 2; grid[row][col] += a.player.qual; });
+    // An opponent known only by its shape counts as evenly matched, so the grid compares shapes.
+    var even = C.oppUnrated ? _sqMeanQual(_sqCtxStarters(C)) || 1 : null;
+    _sqCtxOppAssign(C).forEach(function (a) { if (!a.player || !a.slot) return; var s = a.slot, row = s.y < 42 ? 0 : s.y < 67 ? 1 : 2, col = s.x < 37 ? 0 : s.x < 63 ? 1 : 2; grid[row][col] += even == null ? a.player.qual : even; });
   }
   for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) max = Math.max(max, grid[r][c]);
   return { grid: grid, max: max };
@@ -10018,7 +10145,7 @@ function _sqCwMatchup(my, op, ctx) {
     +   '<div class="sqcw-mx-col"><h6 class="sqcw-h sqcw-h--risk">Risks</h6>' + tags(risks, 'w') + '</div>'
     + '</div>'
     + '<div class="sqcw-sub"><h6 class="sqcw-h">Phase comparison</h6><div class="sqcw-mx-bars">' + bars + '</div></div>'
-    + '<div class="sqcw-sub sqcw-grow"><h6 class="sqcw-h">Position battles</h6><div class="sqcw-mx-duels">' + battles + '</div></div>'
+    + '<div class="sqcw-sub sqcw-grow"><h6 class="sqcw-h">Position battles</h6><div class="sqcw-mx-duels">' + (battles || '<p class="sqcw-p">No opponent squad recorded</p>') + '</div></div>'
     + '<div class="sqcw-mx-foot">'
     +   '<div class="sqcw-fcol"><h6 class="sqcw-h sqcw-h--adv">Strong matchups</h6><p class="sqcw-p">' + (strong.length ? _sqEsc(strong.join(', ')) : 'None decisive') + '</p></div>'
     +   '<div class="sqcw-fcol"><h6 class="sqcw-h sqcw-h--risk">Weak matchups</h6><p class="sqcw-p">' + (weak.length ? _sqEsc(weak.join(', ')) : 'None exposed') + '</p></div>'
@@ -10062,13 +10189,14 @@ function _sqCwStats(my, op, ctx) {
     var mx = Math.max(mv == null ? 0 : mv, ov == null ? 0 : ov, 1);
     var mw = mv == null ? 0 : Math.round(mv / mx * 100), ow = ov == null ? 0 : Math.round(ov / mx * 100);
     var win = (mv != null && ov != null) ? (mv > ov ? 'my' : ov > mv ? 'op' : 'even') : 'even';
-    var lbl = function (v) { return v == null ? '<i class="sqcw-st-na">Not recorded</i>' : (v + r[3]); };
+    var lbl = function (v) { return v == null ? (C.oppUnrated ? '—' : '<i class="sqcw-st-na">Not recorded</i>') : (v + r[3]); };
     return '<div class="sqcw-st sqcw-st--' + win + '"><div class="sqcw-st-l">' + r[0] + '</div>'
       + '<div class="sqcw-st-row"><span class="sqcw-st-t sqcw-st-t--my"><i style="width:' + mw + '%"></i></span><b>' + lbl(mv) + '</b></div>'
       + '<div class="sqcw-st-row"><span class="sqcw-st-t sqcw-st-t--op"><i style="width:' + ow + '%"></i></span><b>' + lbl(ov) + '</b></div></div>';
   }).join('');
   var mine = _sqCtxName(C);
-  return '<div class="sqcw-stwrap"><div class="sqcw-st-hd"><span data-user-content>' + _sqEsc(mine) + '</span><span>Opponent</span></div><div class="sqcw-st-grid">' + cards + '</div></div>';
+  return '<div class="sqcw-stwrap"><div class="sqcw-st-hd"><span data-user-content>' + _sqEsc(mine) + '</span><span>Opponent</span></div><div class="sqcw-st-grid">' + cards + '</div>'
+    + (C.oppUnrated ? '<div class="sqcw-note">No opponent squad recorded</div>' : '') + '</div>';
 }
 function _sqCwZones(ctx) {
   var C = _sqCtx(ctx);
@@ -10118,7 +10246,8 @@ function _sqCwSetpieces(ctx) {
   var byQ = ps.slice().sort(function (a, b) { return b.qual - a.qual; });
   function byRole(bg) { for (var id in rm) { if (rm[id].indexOf(bg) >= 0) { var p = _sqCtxP(id, C); if (p) return p; } } return null; }
   function pick(poss, exclude) { return ps.filter(function (p) { return poss.indexOf(p.pos) >= 0 && !(exclude && exclude.indexOf(p.id) >= 0); }).sort(function (a, b) { return b.qual - a.qual; })[0] || null; }
-  var cap = byRole('C') || byQ[0], vice = byRole('VC') || byQ[1];
+  var first = C.type === 'first';                  // an armband is recorded or it is not
+  var cap = byRole('C') || (first ? null : byQ[0]), vice = byRole('VC') || (first ? null : byQ[1]);
   var pen = byRole('P') || pick(['ST', 'CF', 'RW', 'LW']) || byQ[0];
   var fk = byRole('FK') || pick(['AM', 'CM', 'LW', 'RW']) || byQ[0];
   var ifk = pick(['AM', 'CM', 'DM'], [fk ? fk.id : null]) || byQ[1];
@@ -10138,7 +10267,8 @@ function _sqCwSetpieces(ctx) {
     + card('Captain', cap, 'cap') + card('Vice-captain', vice, 'cap')
     + '<div class="sqcw-sp sqcw-sp--wide"><span class="sqcw-sp-l">Primary aerial targets</span><span class="sqcw-sp-txt" data-user-content>' + _sqEsc(aerLabel) + '</span></div>'
     + '<div class="sqcw-sp sqcw-sp--wide"><span class="sqcw-sp-l">Defensive set-piece roles</span><span class="sqcw-sp-txt"><span data-user-content>' + _sqEsc(defLabel) + '</span> &middot; <span>mark posts &amp; hold the zonal line</span></span></div>'
-    + '</div>';
+    + '</div>'
+    + (first ? '<div class="sqcw-note">Designated takers are derived from the lineup — captaincy, role profiles and quality.</div>' : '');
 }
 var SQ_POSROLE = { GK: 'Goalkeeper', CB: 'Centre-back', LB: 'Full-back', RB: 'Full-back', LWB: 'Wing-back', RWB: 'Wing-back', DM: 'Anchor', CM: 'Box-to-box', AM: 'Playmaker', LM: 'Wide mid', RM: 'Wide mid', LW: 'Winger', RW: 'Winger', ST: 'Striker', CF: 'Forward' };
 function _sqCwInstructions(ctx) {
@@ -10261,7 +10391,8 @@ function _sqReady(p, pos) {
   var fit = _sqRoleFit(p, pos), cond = p.cond || 85, mor = _sqMoralePctSafe(p.morale);
   var eff = Math.round(p.qual * (0.7 + fit / 100 * 0.3));
   var success = Math.max(20, Math.min(99, Math.round(0.55 * p.qual + 0.2 * cond + 0.12 * mor + 0.13 * fit)));
-  return { fit: fit, cond: cond, morale: p.morale || 'Content', eff: eff, success: success, qual: p.qual };
+  return { fit: fit, cond: cond, morale: p.morale || 'Content', eff: eff, success: success, qual: p.qual,
+    known: _sqHas(p.cond) && _sqMoraleKnown(p.morale) };
 }
 // Find a player on whichever side of the pitch they stand. Our own squad first,
 // then the opponent's shape — a marker is a player either way.
@@ -10306,7 +10437,7 @@ function _sqCmpData(id, ctx) {
     : (C.starterIds || []).map(function (x) { return _sqCtxP(x, C); }).filter(Boolean);
   var opp = facing.filter(function (o) { return o.pos === pos; })[0]
     || facing.filter(function (o) { return o.cat === p.cat; }).sort(function (a, b) { return (b.qual || 0) - (a.qual || 0); })[0] || null;
-  var oq = opp ? (opp.qual != null ? opp.qual : (_sqReady(opp, opp.pos || pos) || {}).eff) : null;
+  var oq = (opp && !(C.oppUnrated && side === 'my')) ? (opp.qual != null ? opp.qual : (_sqReady(opp, opp.pos || pos) || {}).eff) : null;
   var diff = (opp && oq != null) ? (me.eff - oq) : 0;
   var lab = (opp && oq != null) ? _sqMatchLabel(diff) : null;
   var betterSelf = alt ? (me.success >= alt.r.success) : true;
@@ -10331,7 +10462,12 @@ function _sqSlotPopup(id, ctx) {
 function _sqCmpPopup(id, ctx) {
   var C = _sqCtx(ctx);
   var c = _sqCmpData(id, C); if (!c) return '';
-  function row(label, a, b, suffix, awin) { return '<div class="sqcmp-r"><span class="sqcmp-l">' + label + '</span><b class="' + (awin ? 'sqcmp-win' : '') + '">' + a + (suffix || '') + '</b><b class="' + (!awin ? 'sqcmp-win' : '') + '">' + b + (suffix || '') + '</b></div>'; }
+  function row(label, a, b, suffix, awin) { return '<div class="sqcmp-r"><span class="sqcmp-l">' + label + '</span><b class="' + (awin ? 'sqcmp-win' : '') + '">' + _sqOr(a, a === '—' ? '' : suffix) + '</b><b class="' + (!awin ? 'sqcmp-win' : '') + '">' + _sqOr(b, b === '—' ? '' : suffix) + '</b></div>'; }
+  if (c.side === 'opp' && C.oppUnrated) {
+    // A marker of the opponent's shape: a number and a berth, no footballer.
+    return '<div class="sqcmp"><div class="sqcmp-hd"><span>Opponent</span><button class="sqcmp-x" data-action="sqCmdSelect" data-id="' + id + '" type="button" aria-label="Close">✕</button></div>'
+      + '<div class="sqcmp-sub">#' + c.p.n + ' · ' + c.pos + '</div><div class="sqcmp-only">No opponent squad recorded</div></div>';
+  }
   var posSel = (c.side === 'opp') ? ((C.posOpp2 || C.posOpp || {})[id]) : ((C.posMy || {})[id]);
   var oop = posSel ? (_sqNearestAllowedDist(posSel.x, posSel.y, _sqAllowedZonesAny(c.p, C, _sqLiveSlot(id, C)), C) > 16) : false;
   var curKey = _sqInstrOf(id, C);
@@ -10358,10 +10494,10 @@ function _sqCmpPopup(id, ctx) {
     html += '<div class="sqcmp-sec">Best ' + (c.side === 'opp' ? 'opponent' : 'starter') + ' at ' + c.pos + ' (same team)</div>'
       + '<div class="sqcmp-names"><span class="' + (c.betterSelf ? 'sqcmp-win' : '') + '">' + _sqEsc(_sqLastName(c.p.name)) + '</span><span class="' + (!c.betterSelf ? 'sqcmp-win' : '') + '">' + _sqEsc(_sqLastName(c.alt.p.name)) + '</span></div>'
       + row('OVR', a.eff, b.eff, '', a.eff >= b.eff)
-      + row('Condition', a.cond, b.cond, '%', a.cond >= b.cond)
+      + row('Condition', _sqOr(c.p.cond), _sqOr(c.alt.p.cond), '%', a.cond >= b.cond)
       + row('Morale', a.morale, b.morale, '', _sqMoralePctSafe(a.morale) >= _sqMoralePctSafe(b.morale))
       + row('Role fit', a.fit, b.fit, '%', a.fit >= b.fit)
-      + row('Success', a.success, b.success, '%', a.success >= b.success)
+      + row('Success', a.known ? a.success : '—', b.known ? b.success : '—', '%', a.success >= b.success)
       + '<div class="sqcmp-verdict">' + _sqEsc(c.betterSelf ? _sqLastName(c.p.name) : _sqLastName(c.alt.p.name)) + ' is more ready for ' + c.pos + '</div>';
   } else {
     // Every player opens the same panel. When nobody else in the squad plays
@@ -10373,7 +10509,7 @@ function _sqCmpPopup(id, ctx) {
   if (c.opp) {
     html += '<div class="sqcmp-sec">vs ' + (c.side === 'opp' ? _sqEsc(_sqCtxName(C)) : 'Opponent') + ' ' + (c.opp.pos || '') + (c.opp.n != null ? ' #' + c.opp.n : '') + '</div>'
       + '<div class="sqcmp-vs"><b>' + c.me.eff + '</b><em>OVR</em><b>' + (c.oppQual != null ? c.oppQual : '\u2014') + '</b></div>'
-      + '<div class="sqcmp-lab sqcmp-lab--' + c.lab[1] + '">' + c.lab[0] + '</div>';
+      + (c.lab ? '<div class="sqcmp-lab sqcmp-lab--' + c.lab[1] + '">' + c.lab[0] + '</div>' : '');
   }
   return html + '</div>';
 }
@@ -10486,7 +10622,7 @@ function _sqFirstCtx() {
     // Who owns this squad. A club is an identity, not a label — a transfer
     // needs to know which books the money moves between.
     get clubId() { return (typeof _tfHomeClubId === 'function') ? _tfHomeClubId() : 'home-club'; },
-    get clubName() { return (typeof _sqClubName === 'function') ? _sqClubName() : 'FC Familista'; },
+    get clubName() { return _sqClubName(); },
     // The mirror of signPlayer: a sold player leaves, and every reference the
     // engine holds to him goes with him. Returns the record so the buyer can
     // register the SAME player rather than a copy.
@@ -10518,25 +10654,38 @@ function _sqFirstCtx() {
         // starters through the roster, and against a replaced one they all
         // resolve to nothing and draw an empty pitch.
         if (_sqBoardStale() && typeof _sqBuildBoard === 'function') _sqBuildBoard();
+        var act = document.querySelector('.page.active'), seen = !!(act && act.id === 'pg-squad');
+        var bar = pg.querySelector('#sq-lu-toolbar');
+        if (bar && !bar.contains(document.activeElement)) bar.innerHTML = _famInlineToData(_sqLuToolbar(_sqFirstCtx()));
+        if (seen) _sqHubRefresh();
         var tb = pg.querySelector('#sq-lineup-tbody');
         if (tb) tb.innerHTML = _famInlineToData(_sqLineupRows(_sqFirstCtx()));
         var dash = pg.querySelector('#sq-lu-dash');
         if (dash) dash.innerHTML = _sqLuDash(_sqFirstCtx());
         // The formation board shows the same eleven players and was left
         // holding the pre-hydration ones — repaint it too, through the renderer
-        // that already owns it. Only while Squad is the page being looked at,
-        // so a First Team roster change can never repaint the Academy.
-        var act = document.querySelector('.page.active');
-        if (act && act.id === 'pg-squad' && pg.querySelector('#sqfp-body')
-            && typeof _sqRenderFormationBody === 'function') _sqRenderFormationBody();
+        // that already owns it while Squad is the page being looked at, and
+        // directly into the Squad page's own host otherwise, so a First Team
+        // roster change can never repaint the Academy.
+        var body = pg.querySelector('#sqfp-body');
+        if (seen) { if (body && typeof _sqRenderFormationBody === 'function') _sqRenderFormationBody(); }
+        else if (body && !SQ_FORM.cmdSim) body.innerHTML = _famInlineToData(_sqFormationBody(_sqFirstCtx()));
+        var tac = pg.querySelector('#sqtac-board-host'), kept = _SQ_TB_CTX;
+        if (tac) { _sqTbUse(null); try { tac.innerHTML = _famInlineToData(_sqTacBoardHtml()); } finally { _sqTbUse(kept); } }
       } catch (e) {}
     },
     reportName: 'My Team',
     benchLabel: 'My Team',
     formSelAttr: '',
     get formationOptions() { return SQ_FORM_NAMES || []; },
-    hasOppRatings: true,
-    hasOppSquad: true,             // a scouted opponent squad, not a configured shape
+    hasOppRatings: false,          // the opponent is the shape a coach picks here, not a scouted squad
+    hasOppSquad: false,
+    oppUnrated: true,              // its markers are numbers and berths; no figure is shown for them
+    get oppSlot() {
+      var m = {};
+      _sqAssignXI(_sqSlotsFor(SQ_FORM.oppFormation) || [], _sqOppXi()).forEach(function (a) { if (a.player) m[a.player.id] = a.slot; });
+      return m;
+    },
     sideOf: function (id) { return _sqSideOf(id); },
     oppFind: function (id) { return (typeof _sqOppFind === 'function') ? _sqOppFind(id) : null; },
     // Measured opponent positioning. A team that records it reports measured
@@ -14230,41 +14379,34 @@ var DE_CAT_MENTAL = {
 };
 function _deIntRow(icon, label, val, tone) { return '<div class="de-int-row' + (tone ? ' de-int-row--' + tone : '') + '"><span class="de-int-ic">' + icon + '</span><span class="de-int-tx"><span class="de-int-k">' + label + '</span><span class="de-int-v">' + val + '</span></span></div>'; }
 function _deIntegration(d) {
-  var form = (typeof SQ_FORM !== 'undefined' && SQ_FORM && SQ_FORM.myFormation) ? SQ_FORM.myFormation : '4-3-3';
-  var style = (typeof SQ_TACTICS !== 'undefined' && SQ_TACTICS && SQ_TACTICS.style) ? SQ_TACTICS.style : 'Balanced';
+  var form = _trSavedFormation(), style = _trSavedStyle(), L = _trLineup();
   var t = null; try { if (typeof _trnTeam === 'function') t = _trnTeam(); } catch (e) { t = null; }
   var profs = []; try { if (typeof _trnProfiles === 'function') profs = _trnProfiles() || []; } catch (e) { profs = []; }
-  var myIds = (typeof SQ_MY_IDS !== 'undefined' && SQ_MY_IDS) ? SQ_MY_IDS : [];
+  var myIds = L ? L.starters.map(function (p) { return p.id; }) : [];
   var lvl = _deNutLvl(d), N = (typeof _TRN_NUT !== 'undefined' && _TRN_NUT[lvl]) ? _TRN_NUT[lvl] : null;
   var durMin = parseInt(_deTrainDur(d), 10) || 18;
   var last = (typeof _trnLast === 'function') ? _trnLast : function (n) { return String(n || '').split(' ').pop(); };
   var formMatch = (d.systems || []).indexOf(form) >= 0;
-  var formVal = '<b>' + form + '</b> — ' + (formMatch ? '<span class="de-int-ok">matches this drill’s best systems</span>' : 'best systems: ' + (d.systems || []).join(', '));
+  var formVal = (form ? '<b>' + form + '</b> — ' : '') + (formMatch ? '<span class="de-int-ok">matches this drill’s best systems</span>' : 'best systems: ' + (d.systems || []).join(', '));
   function posMatch(pp) { pp = String(pp || ''); return (d.positions || []).some(function (dp) { return dp === pp || dp.indexOf(pp) >= 0 || pp.indexOf(dp) >= 0; }); }
   var cover = profs.filter(function (x) { return posMatch(x.p.pos); });
   var inj = cover.filter(function (x) { return x.avail === 'injured'; });
   var avail = cover.filter(function (x) { return x.avail !== 'injured'; });
   var inXI = cover.filter(function (x) { return myIds.indexOf(x.p.id) >= 0; });
-  var names = avail.slice(0, 3).map(function (x) { return _deEsc(last(x.p.name)); }).join(', ');
+  var names = avail.slice(0, 3).map(function (x) { return '<span data-user-content>' + _deEsc(last(x.p.name)) + '</span>'; }).join(', ');
   var squadVal = cover.length ? '<b>' + avail.length + '</b> available in these roles' + (inXI.length ? ' · <b>' + inXI.length + '</b> in your XI' : '') + (inj.length ? ' · <span class="de-int-warn">' + inj.length + ' injured</span>' : '') + (names ? ' <i>(' + names + ')</i>' : '') : 'Trains ' + (d.positions || []).join(', ');
-  var tacVal = 'Your style <b>' + _deEsc(style) + '</b> — well suited to ' + (DE_CAT_STYLE[d.cat] || 'this work');
-  var medVal, medTone = '';
-  if (t) {
-    var advice = lvl === 'high' ? ((t.fatigue >= 55 || t.risk === 'High') ? 'fatigue elevated — cap volume, rest the recovery group' : 'squad fresh enough — monitor high-risk players')
-      : lvl === 'low' ? 'low load — safe for recovery days &amp; returning players' : 'moderate load — fits most of the week';
-    medVal = 'Readiness <b>' + t.readiness + '%</b> · Fatigue <b>' + t.fatigue + '%</b> · Risk <b>' + t.risk + '</b> — ' + advice;
-    medTone = (lvl === 'high' && (t.fatigue >= 55 || t.risk === 'High')) ? 'warn' : 'ok';
-  } else medVal = 'Intensity <b>' + d.intensity + '</b> — align with squad readiness on the day';
+  var tacVal = (style ? 'Your style <b>' + _deEsc(style) + '</b> · ' : '') + 'Suits ' + (DE_CAT_STYLE[d.cat] || 'every system');
+  var medVal = '<span>Intensity</span> <b>' + (lvl === 'high' ? 'High' : lvl === 'low' ? 'Low' : 'Medium') + '</b>' + (t && t.fitness != null ? ' · <span>Condition</span> <b>' + t.fitness + '%</b>' : '') + (t && t.injured ? ' · <span>Injured</span> <b>' + t.injured + '</b>' : '');
   var nutVal = N ? '<b>' + N.carb + '</b> carbs · <b>' + N.prot + '</b> protein · hydration <b>' + Math.round(N.fhr * durMin / 60) + ' ml</b>' : 'Match fuelling to the ' + lvl + '-intensity load';
-  var psyVal = 'Develops ' + (DE_CAT_MENTAL[d.cat] || 'focus') + (t && t.rating != null ? ' · squad confidence tracked live' : '');
+  var psyVal = 'Develops ' + (DE_CAT_MENTAL[d.cat] || 'focus');
   var mdSlot = lvl === 'high' ? 'MD-4 / MD-3 (peak load)' : lvl === 'low' ? 'MD-1 / recovery' : 'MD-3 / MD-2';
   var ctx = null; try { if (typeof _trnSessionCtx === 'function') ctx = _trnSessionCtx(); } catch (e) { ctx = null; }
-  var matchVal = 'Programme at <b>' + mdSlot + '</b>' + (ctx && ctx.real ? ' · fits your ' + _deEsc(ctx.when) : '');
+  var matchVal = 'Programme at <b>' + mdSlot + '</b>' + (ctx && ctx.real ? ' · <span>' + ctx.when + '</span> ' + ctx.date : '');
   return '<div class="de-int">'
     + _deIntRow(_deIcon('grid'), 'Lineup &amp; Formation', formVal, formMatch ? 'ok' : '')
     + _deIntRow(_deIcon('users'), 'Squad availability', squadVal, inj.length ? 'warn' : '')
     + _deIntRow('&#9819;', 'Tactics', tacVal)
-    + _deIntRow('&#10010;', 'Medical · Load &amp; Fitness', medVal, medTone)
+    + _deIntRow('&#10010;', 'Medical · Load &amp; Fitness', medVal)
     + _deIntRow('&#127869;', 'Nutrition', nutVal)
     + _deIntRow('&#129504;', 'Psychology', psyVal)
     + _deIntRow('&#9917;', 'Match Preparation', matchVal)
@@ -14357,8 +14499,8 @@ function _deBind() {
 // TRAINING CENTRE — AI Training Management Center (premium rebuild).
 // Multi-section workspace synced live to the shared squad / formation / tactics
 // state (SQ_DEMO_PLAYERS, SQ_FORM, SQ_TACTICS). The existing Drill Encyclopedia
-// is preserved as the "Drills" section. All derived numbers reuse the app's
-// deterministic-mock conventions (_sqSeed) — no stored data is changed.
+// is preserved as the "Drills" section. Every figure is read from the player
+// profiles and the recorded sessions; what is not recorded is shown as a dash.
 // ════════════════════════════════════════════════════════════════════════════
 var _trnBound = false;
 // ══════════ Training · explicit team context ══════════
@@ -14376,7 +14518,8 @@ function _trFirstCtx() {
     get formation() { return (typeof SQ_FORM !== 'undefined' && SQ_FORM.myFormation) || '4-3-3'; },
     get formationOptions() { return (typeof SQ_FORM_NAMES !== 'undefined') ? SQ_FORM_NAMES : ['4-3-3', '4-4-2']; },
     get tactics() { return SQ_TACTICS || {}; },
-    types: TR_TYPES, backend: true, canEdit: true, showTeamChip: false, ownTacticsStore: false
+    get canEdit() { return !_sqSignedIn() || canManagePlayers(); },
+    types: TR_TYPES, backend: true, showTeamChip: false, ownTacticsStore: false
   };
 }
 // The mounted page decides the team. Pages stay in the DOM once visited, so
@@ -14390,10 +14533,10 @@ function _trCtx() { if (_trPageCtx('pg-training')) return _trFirstCtx(); return 
 function _trUseCtx(c) { _TR_CTX = c || null; }
 function _trRoster() { var r = _trCtx().roster; return r || []; }
 function _trAvail(p) { var c = _trCtx(); if (typeof c.avail === 'function') return c.avail(p); return (typeof _sqLuAvail === 'function') ? _sqLuAvail(p) : 'available'; }
+// A form offers a formation to start from; what the page shows is _trSavedFormation().
 function _trFormationName() { return _trCtx().formation || '4-3-3'; }
 function _trFormNames() { var o = _trCtx().formationOptions; return (o && o.length) ? o : ['4-3-3', '4-4-2']; }
 function _trTac() { return _trCtx().tactics || {}; }
-function _trFeel() { var c = _trCtx(); return (typeof c.feel === 'function') ? c.feel() : ((typeof _sqTeamFeel === 'function') ? _sqTeamFeel() : { attacking: 78, defensive: 78 }); }
 function _trTypes() { return _trCtx().types || TR_TYPES; }
 // A team that shows only what is recorded (recordedOnly): the sections its records can fill, and its
 // controls only for somebody the server lets write.
@@ -14430,7 +14573,9 @@ function _trWsState() { return _trBucket(_TR_WS, function () { return { win: {},
   }
   bind('_TRN', _trnUi);
   bind('TR_DB', _trDb);
-  bind('_TR_PULLED', function () { return !!_TR_PULLS[_trCtxId()]; }, function (v) { _TR_PULLS[_trCtxId()] = !!v; });
+  // Kept per club as well: another club's sessions are another pull.
+  var pullKey = function () { return _famActiveClubId() + '|' + _trCtxId(); };
+  bind('_TR_PULLED', function () { return !!_TR_PULLS[pullKey()]; }, function (v) { _TR_PULLS[pullKey()] = !!v; });
   bind('_TR_WIN', function () { return _trWsState().win; }, function (v) { _trWsState().win = v || {}; });
   bind('_trFocus', function () { return _trWsState().focus; }, function (v) { _trWsState().focus = v; });
   bind('_TR_Z', function () { return _trWsState().z; }, function (v) { _trWsState().z = v; });
@@ -14471,140 +14616,170 @@ var TRN_TYPE = {
   recovery:  { c: '45,212,191',  l: 'Recovery' },
   rest:      { c: '100,116,139', l: 'Rest' }
 };
-// weekly micro-cycle around a Saturday match day (MD)
-var TRN_WEEK = [
-  { d: 'Sun', type: 'rest',      title: 'Day Off',                 load: 0,   intensity: 'None',   focus: 'Full rest & family time',        dur: 0 },
-  { d: 'Mon', type: 'recovery',  title: 'Recovery & Regeneration', load: 210, intensity: 'Low',    focus: 'Pool, mobility, massage',        dur: 55 },
-  { d: 'Tue', type: 'technical', title: 'Technical & Possession',  load: 460, intensity: 'Medium', focus: 'Rondos, first touch, passing',   dur: 80 },
-  { d: 'Wed', type: 'tactical',  title: 'Tactical Shape · MD-3',   load: 620, intensity: 'High',   focus: 'Pressing traps & block shape',   dur: 90 },
-  { d: 'Thu', type: 'physical',  title: 'High-Intensity Physical', load: 680, intensity: 'High',   focus: 'Speed, power, small-sided games', dur: 85 },
-  { d: 'Fri', type: 'tactical',  title: 'Activation · MD-1',       load: 300, intensity: 'Low',    focus: 'Set pieces & match tempo',       dur: 60 },
-  { d: 'Sat', type: 'match',     title: 'Match Day',               load: 900, intensity: 'Max',    focus: 'Matchday vs opponent',           dur: 95 }
-];
-function _trnToday() { var i; try { i = new Date().getDay(); } catch (e) { i = 3; } return i; }
 function _trnLast(n) { return (typeof _sqLastName === 'function') ? _sqLastName(n) : String(n || '').split(' ').pop(); }
 function _trnClamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-// per-player training profile (deterministic, presentation-only)
-// Most-recent real attendance mark recorded for a player across sessions, else null.
-function _trnLastMark(pid, sessions) {
-  var best = null, bt = -1;
-  (sessions || []).forEach(function (s) { var a = (s.attendance || {})[pid]; if (a == null) return; var t = s.completedAt || (s.date ? Date.parse(s.date) : 0) || 0; if (t >= bt) { bt = t; best = a; } });
-  return best;
-}
 // Real coach-rating trend for a player (last completed rating − first), from stored records only.
 function _trnTrendDelta(agg) {
   if (!agg || !agg.seq || agg.seq.length < 2) return 0;
   var seq = agg.seq.slice().sort(function (a, b) { return (a.t || 0) - (b.t || 0); });
   return Math.round((seq[seq.length - 1].r - seq[0].r) * 10) / 10;
 }
-// Real training volume (minutes a player was present/late for) across the given sessions.
 function _trnPlayerLoad(pid, sessions) {
-  var mins = 0;
-  (sessions || []).forEach(function (s) { if ((s.players || []).indexOf(pid) < 0) return; var a = (s.attendance || {})[pid]; if (a === 'present' || a === 'late') mins += (parseInt(s.duration, 10) || 0); });
+  var mins = null;
+  (sessions || []).forEach(function (s) {
+    var a = (s.attendance || {})[pid], d = parseInt(s.duration, 10);
+    if (!a || !d || (s.players || []).indexOf(pid) < 0) return;
+    mins = (mins || 0) + (a === 'present' || a === 'late' ? d : 0);
+  });
   return mins;
 }
-// Per-player training profile — derived ONLY from real data: Player.condition
-// (fitness), real stored attendance/ratings via _trPlayerAgg, and real training
-// volume. No pseudo-random seeding. Metrics with no real source (fatigue/
-// readiness/sharpness) are transparent functions of these real inputs.
+// ── One rule for every figure in the Training Centre: it is recorded, or it is a
+//    dash. Averages, rates and loads answer null when nothing stands behind them. ──
+var _TR_DASH = 'A dash means nothing is recorded yet. Condition comes from the player profiles, attendance and ratings from your sessions.';
+var _TR_FILL = 'Attendance, ratings and reports build from the sessions you record here.';
+function _trMean(list) { return list.length ? list.reduce(function (a, b) { return a + b; }, 0) / list.length : null; }
+function _trRound(v) { return v == null ? null : Math.round(v); }
+function _trFix(v, n) { return v == null ? null : v.toFixed(n == null ? 1 : n); }
+function _trT(s) { return s.completedAt || Date.parse(s.date) || 0; }
+function _trByDate(list) { return list.slice().sort(function (a, b) { return _trT(a) - _trT(b); }); }
+function _trToday() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+function _trMarks(sessions) {
+  var m = { present: 0, late: 0, absent: 0, excused: 0, injured: 0, total: 0 };
+  sessions.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a && m[a] != null) { m[a]++; m.total++; } }); });
+  return m;
+}
+// Present and late over present, late and absent; excused and injured do not count against anybody.
+function _trAttRate(sessions) { var m = _trMarks(sessions), n = m.present + m.late, d = n + m.absent; return d ? Math.round(n / d * 100) : null; }
+function _trRatings(sessions) {
+  var out = [];
+  sessions.forEach(function (s) { (s.players || []).forEach(function (id) { var r = ((s.performance || {})[id] || {}).rating; if (typeof r === 'number' && r > 0) out.push(r); }); });
+  return out;
+}
+function _trAvgRating(sessions) { return _trMean(_trRatings(sessions)); }
+// Player minutes of a session: its length times the players marked present or late.
+function _trMinutes(s) { var d = parseInt(s.duration, 10), m = _trMarks([s]); return d && m.total ? d * (m.present + m.late) : null; }
+// A chart draws the sessions that recorded the figure and leaves the others out.
+function _trSeries(sessions, fn) {
+  return sessions.map(function (s) { return { label: _trFmtDate(s.date), v: fn(s) }; }).filter(function (x) { return x.v != null; });
+}
+function _trLast(series, unit) { return series.length ? series[series.length - 1].v + (unit || '') : '—'; }
+function _trJoin(parts) { return parts.filter(function (x) { return x != null && x !== ''; }).map(function (x) { return '<bdi>' + x + '</bdi>'; }).join(' &middot; '); }
+function _trMin(s) { var d = parseInt(s.duration, 10); return d ? d + ' min' : ''; }
+function _trTitle(s) { return s.objective ? '<span data-user-content>' + _sqEsc(s.objective) + '</span>' : _trTypeMeta(s.type).l; }
+function _trBadge(s) { var m = _trTypeMeta(s.type); return '<span class="trn-badge" style="--c:' + m.c + '">' + m.l + '</span>'; }
+function _trCount(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+function _trSessCount(n) { return _trCount(n, 'session', 'sessions'); }
+function _trNote(text) { return '<p class="trn-note">' + text + '</p>'; }
+var _TR_AVAIL = { available: 'Available', injured: 'Injured', suspended: 'Suspended', unavailable: 'Unavailable' };
+function _trAvailLabel(a) { return _TR_AVAIL[a] || _TR_AVAIL.unavailable; }
+function _trCard(p, detail, tone, act) {
+  return '<button class="trn-avcard trn-avcard--' + (tone || 'plain') + '" data-trn-act="' + (act || 'gotoplayer') + '" data-trn-id="' + p.id + '" type="button">' + _trnAvatar(p)
+    + '<span><b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + detail + '</i></span></button>';
+}
+function _trCards(list, empty) { return list.length ? '<div class="trn-avcards trn-avcards--row">' + list.join('') + '</div>' : _trNote(empty); }
+function _trPlayerOpt(p, on) { return '<option data-user-content value="' + p.id + '"' + (on ? ' selected' : '') + '>' + _sqEsc(_trnLast(p.name)) + '</option>'; }
+// Who may plan a session and record on it; the server asks the same question.
+function _trCreateBtn(cls, label) { return _trMayEdit() ? '<button class="' + cls + '" data-trn-act="create" type="button">' + label + '</button>' : ''; }
+// A team without players has nothing to train: the same empty state as its Squad page.
+function _trNoSquad() {
+  if (_trRoster().length) return '';
+  return _trCtx().type === 'first' ? '<div class="trn-panel trn-nosquad">' + _sqEmptyTeam() + '</div>' : _trEmpty('&#128101;', 'No players in this team yet.', '', false);
+}
+// The lineup this team saved: the First Team's for its next match, an age group's own selection.
+function _trLineup() {
+  var C = _trCtx();
+  if (C.type !== 'first') {
+    var own = (C.xi || []).map(_trP).filter(Boolean);
+    return own.length ? { formation: C.formation, starters: own, subs: [], match: null } : null;
+  }
+  var l = _SQ_HUB.key === _sqHubKey() ? _SQ_HUB.lineup : null; if (!l) return null;
+  var pos = Array.isArray(l.positions) ? l.positions : [];
+  var pick = function (on) { return pos.filter(function (x) { return !!x.isStarter === on; }).map(function (x) { return _trP(x.playerId); }).filter(Boolean); };
+  return { formation: l.formation || null, starters: pick(true), subs: pick(false), match: _SQ_HUB.match };
+}
+function _trSavedFormation() { var l = _trLineup(); return (l && l.formation) || null; }
+function _trSavedStyle() { return (_trCtx().type === 'first' ? _sqSavedTactics().style : _trTac().style) || null; }
+// Per-player training record: condition and attributes from his profile, attendance,
+// ratings and minutes from the sessions. Whatever is not recorded is null.
 function _trnProfiles() {
-  var recorded = (typeof _trRecorded === 'function') ? _trRecorded() : [];
-  var completed = (typeof _trCompleted === 'function') ? _trCompleted() : [];
+  var recorded = _trRecorded(), completed = _trCompleted();
   return _trRoster().map(function (p) {
-    var agg = (typeof _trPlayerAgg === 'function') ? _trPlayerAgg(p.id, recorded) : { attendancePct: null };
-    var cagg = (typeof _trPlayerAgg === 'function') ? _trPlayerAgg(p.id, completed) : { avgRating: null, seq: [] };
-    var avail = _trAvail(p);
-    var injured = avail === 'injured';
-    var fitness = (typeof p.cond === 'number') ? p.cond : 85;                 // REAL Player.condition
-    var attend = _trnLastMark(p.id, recorded);                               // REAL last mark, else null
-    var rating = (cagg.avgRating != null) ? cagg.avgRating : null;           // REAL avg rating (completed), else null
-    var attendancePct = agg.attendancePct;                                   // REAL, null when no sessions
-    var seasonPct = attendancePct;
-    var improve = _trnTrendDelta(cagg);                                       // REAL rating trend, 0 when <2 ratings
-    var load = _trnPlayerLoad(p.id, recorded);                               // REAL minutes trained
-    var fatigue = _trnClamp(Math.round(100 - fitness + (injured ? 15 : 0)), 2, 98);
-    var readiness = injured ? _trnClamp(Math.round(fitness * 0.4), 5, 55)
-      : _trnClamp(Math.round(fitness - fatigue * 0.25 + (rating != null ? (rating - 6.5) * 3 : 0)), 20, 99);
-    var sharpness = (rating != null) ? _trnClamp(Math.round(rating * 10), 30, 99) : _trnClamp(fitness, 30, 99);
-    var effort = (attendancePct != null) ? attendancePct : null;
-    var technical = _trnClamp(Math.round(p.qual + (p.cat === 'mf' || p.cat === 'fw' ? 2 : -2)), 40, 99);
-    var tactical = _trnClamp(Math.round(p.qual + (p.cat === 'df' || p.pos === 'DM' ? 2 : -2)), 40, 99);
-    var physical = _trnClamp(Math.round(p.qual + (p.cat === 'df' || p.cat === 'fw' ? 1 : -1)), 40, 99);
-    return { p: p, avail: avail, attend: attend, fitness: fitness, fatigue: fatigue, sharpness: sharpness, readiness: readiness, rating: rating, effort: effort, improve: improve, load: load, attendancePct: attendancePct, seasonPct: seasonPct, technical: technical, tactical: tactical, physical: physical };
+    var agg = _trPlayerAgg(p.id, recorded), cagg = _trPlayerAgg(p.id, completed), g = {};
+    _sqAttrGroups(p).forEach(function (x) { g[x[0]] = _sqAvg(x[1].map(function (a) { return a[1]; })); });
+    var attr = function (k) { return g[k] == null ? null : g[k]; };
+    return {
+      p: p, avail: _trAvail(p), fitness: _sqHas(p.cond) ? p.cond : null,
+      attendancePct: agg.attendancePct, rating: cagg.avgRating, improve: cagg.seq.length > 1 ? _trnTrendDelta(cagg) : null,
+      load: _trnPlayerLoad(p.id, recorded), sessions: agg.required,
+      technical: attr('Technical'), physical: attr('Physical'), defending: attr('Defending')
+    };
   });
 }
 function _trnTeam() {
-  var ps = _trnProfiles(), n = ps.length || 1, sum = function (f) { var t = 0; ps.forEach(function (x) { t += (f(x) || 0); }); return t; };
-  var fitness = Math.round(sum(function (x) { return x.fitness; }) / n);
-  var fatigue = Math.round(sum(function (x) { return x.fatigue; }) / n);
-  var sharpness = Math.round(sum(function (x) { return x.sharpness; }) / n);
-  var readiness = Math.round(sum(function (x) { return x.readiness; }) / n);
-  var rArr = ps.map(function (x) { return x.rating; }).filter(function (r) { return typeof r === 'number'; });
-  var rating = rArr.length ? (rArr.reduce(function (a, b) { return a + b; }, 0) / rArr.length) : null;   // REAL, null when none
-  var effArr = ps.map(function (x) { return x.effort; }).filter(function (e) { return typeof e === 'number'; });
-  var effort = effArr.length ? Math.round(effArr.reduce(function (a, b) { return a + b; }, 0) / effArr.length) : null;
-  // REAL attendance: only players with recorded sessions count toward the rate.
-  var withData = ps.filter(function (x) { return x.attendancePct != null; });
-  var present = withData.filter(function (x) { return x.attend === 'present' || x.attend === 'late'; }).length;
-  var attendance = withData.length ? Math.round(present / withData.length * 100) : null;
-  var injured = ps.filter(function (x) { return x.avail === 'injured'; }).length;
-  // REAL team training load from actual sessions: acute = last 7 days, chronic = 28-day weekly avg.
-  var recorded = (typeof _trRecorded === 'function') ? _trRecorded() : [];
-  var winMin = function (days) { var now = Date.now(), ms = days * 86400000, m = 0; recorded.forEach(function (s) { var d = s.completedAt || (s.date ? Date.parse(s.date) : 0) || 0; if (d && (now - d) <= ms) m += (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 1); }); return m; };
-  var acute = winMin(7), chronic = Math.round(winMin(28) / 4);
-  var acwr = chronic ? Math.round(acute / chronic * 100) / 100 : 0;
-  var risk = (injured >= 3 || fatigue >= 62) ? 'High' : (injured >= 1 || fatigue >= 48) ? 'Moderate' : 'Low';
-  var riskPct = _trnClamp(Math.round(fatigue * 0.7 + injured * 8 + (acwr > 1.3 ? 12 : 0)), 6, 96);
-  return { ps: ps, n: n, fitness: fitness, fatigue: fatigue, sharpness: sharpness, readiness: readiness, rating: rating, effort: effort, attendance: attendance, present: present, injured: injured, acute: acute, chronic: chronic, acwr: acwr, risk: risk, riskPct: riskPct, weeklyLoad: acute };
+  var ps = _trnProfiles(), day = 86400000, now = Date.now();
+  var load = _trRecorded().filter(function (s) { return _trMinutes(s) != null; });
+  var within = function (days) { return load.reduce(function (n, s) { var d = (now - _trT(s)) / day; return n + (d >= 0 && d <= days ? _trMinutes(s) : 0); }, 0); };
+  var first = load.length ? Math.min.apply(null, load.map(_trT)) : null;
+  // The weekly average needs four recorded weeks; before that there is nothing to compare a week with.
+  var chronic = first != null && now - first >= 28 * day ? Math.round(within(28) / 4) : null;
+  var acute = load.length ? within(7) : null;
+  var fit = ps.map(function (x) { return x.fitness; }).filter(function (v) { return v != null; });
+  return {
+    ps: ps, n: ps.length, fitness: _trRound(_trMean(fit)),
+    attendance: _trAttRate(_trRecorded()), rating: _trAvgRating(_trCompleted()),
+    injured: ps.filter(function (x) { return x.avail === 'injured'; }).length,
+    available: ps.filter(function (x) { return x.avail === 'available'; }).length,
+    acute: acute, chronic: chronic, acwr: chronic ? Math.round(acute / chronic * 100) / 100 : null
+  };
 }
-// ── small UI atoms ──
-function _trnTone(v) { return v >= 75 ? 'adv' : v >= 55 ? 'bal' : v >= 40 ? 'slt' : 'risk'; }
+function _trnTone(v) { return v == null ? 'none' : v >= 75 ? 'adv' : v >= 55 ? 'bal' : v >= 40 ? 'slt' : 'risk'; }
 function _trnStat(label, val, sub, tone) {
-  return '<div class="trn-stat trn-stat--' + (tone || 'n') + '"><span class="trn-stat-l">' + label + '</span>'
-    + '<span class="trn-stat-v">' + val + (sub ? '<i>' + sub + '</i>' : '') + '</span></div>';
+  var none = val == null || val === '—';
+  return '<div class="trn-stat trn-stat--' + (none ? 'n' : tone || 'n') + '"' + (none ? ' title="' + _TR_DASH + '"' : '') + '><span class="trn-stat-l">' + label + '</span>'
+    + '<span class="trn-stat-v">' + (none ? '—' : val + (sub ? '<i>' + sub + '</i>' : '')) + '</span></div>';
 }
 function _trnBar(label, pct, tone, right) {
-  var p = _trnClamp(Math.round(pct), 2, 100);
-  return '<div class="trn-mtr trn-mtr--' + (tone || _trnTone(pct)) + '"><span class="trn-mtr-l">' + label + '</span>'
+  var p = pct == null ? 0 : _trnClamp(Math.round(pct), 0, 100);
+  return '<div class="trn-mtr trn-mtr--' + (tone || _trnTone(pct)) + '"><span class="trn-mtr-l" data-user-content>' + label + '</span>'
     + '<span class="trn-mtr-track"><i style="width:' + p + '%"></i></span>'
-    + '<b class="trn-mtr-v">' + (right == null ? p + '%' : right) + '</b></div>';
+    + '<b class="trn-mtr-v">' + (pct == null ? '—' : right == null ? p + '%' : right) + '</b></div>';
 }
 function _trnRing(pct, label, unit, tone) {
-  var p = _trnClamp(Math.round(pct), 0, 100), r = 30, c = 2 * Math.PI * r, off = c * (1 - p / 100);
-  var col = tone === 'risk' ? '#fb7185' : tone === 'slt' ? '#fbbf24' : tone === 'bal' ? '#60a5fa' : '#4ade80';
-  return '<div class="trn-ring"><svg viewBox="0 0 76 76" width="76" height="76" aria-hidden="true"><circle cx="38" cy="38" r="' + r + '" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/>'
-    + '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 38 38)"/></svg>'
-    + '<span class="trn-ring-c"><b style="color:' + col + '">' + p + (unit || '') + '</b></span></div><span class="trn-ring-l">' + label + '</span>';
+  var none = pct == null, p = none ? 0 : _trnClamp(Math.round(pct), 0, 100), r = 30, c = 2 * Math.PI * r, off = c * (1 - p / 100);
+  var col = none ? '#8a94a6' : tone === 'risk' ? '#fb7185' : tone === 'slt' ? '#fbbf24' : tone === 'bal' ? '#60a5fa' : '#4ade80';
+  return '<div class="trn-ringw"><div class="trn-ring"><svg viewBox="0 0 76 76" width="76" height="76" aria-hidden="true"><circle cx="38" cy="38" r="' + r + '" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="6"/>'
+    + (none ? '' : '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 38 38)"/>') + '</svg>'
+    + '<span class="trn-ring-c"><b style="color:' + col + '">' + (none ? '—' : p + (unit || '')) + '</b></span></div><span class="trn-ring-l">' + label + '</span></div>';
 }
 function _trnPanel(title, tag, inner, cls) {
   return '<section class="trn-panel ' + (cls || '') + '"><div class="trn-panel-h"><h3>' + title + '</h3>' + (tag ? '<span class="trn-panel-tag">' + tag + '</span>' : '') + '</div><div class="trn-panel-b">' + inner + '</div></section>';
 }
-function _trnSpark(vals, col) {
-  var w = 240, h = 46, mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals), rg = (mx - mn) || 1;
-  var pts = vals.map(function (v, i) { return (i / (vals.length - 1) * w).toFixed(1) + ',' + (h - 4 - (v - mn) / rg * (h - 10)).toFixed(1); }).join(' ');
-  var area = '0,' + h + ' ' + pts + ' ' + w + ',' + h;
-  return '<svg class="trn-spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polygon points="' + area + '" fill="rgba(' + col + ',.14)"/><polyline points="' + pts + '" fill="none" stroke="rgb(' + col + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-}
 function _trnAvatar(p) {
   return '<span class="trn-av trn-av--' + p.cat + '">' + (p.photo ? '<img src="' + _sqEsc(p.photo) + '" alt="">' : _sqInitials(p.name)) + '</span>';
 }
-// ── AI recommendation engine (reads tactics + fitness + formation) ──
+// What the records call for. Each line names the recorded figure it rests on;
+// with nothing recorded there is nothing to recommend.
 function _trnAIRecs() {
-  var t = _trnTeam(), tac = _trTac(), feel = _trFeel();
-  var recs = [];
-  function rec(sev, icon, title, body) { recs.push({ sev: sev, icon: icon, title: title, body: body }); }
-  if (t.fatigue >= 55) rec('high', '&#128564;', 'Recovery needed', 'Squad fatigue is at ' + t.fatigue + '%. Insert an extra regeneration block and reduce Thursday intensity.');
-  if (t.injured >= 1) rec('high', '&#127973;', 'Rest key players', t.injured + ' player(s) flagged in the medical room — keep them on individual reconditioning, not full contact.');
-  if (feel.defensive < 74) rec('med', '&#128737;', 'Weak defending', 'Defensive rating is ' + feel.defensive + '. Add defensive-shape and pressing-trap drills this week.');
-  if ((tac.pressLine === 'High' || tac.mentality === 'Attacking' || tac.mentality === 'All Out Attack')) rec('med', '&#9889;', 'Prepare high press', 'Your press line is aggressive — train pressing triggers and rest-defence to cover the space in behind.');
-  if (feel.attacking < 78) rec('med', '&#127919;', 'Increase finishing', 'Sharpen the front line with finishing and small-sided games in the final third.');
-  rec('low', '&#128260;', 'Train transitions', 'Rehearse ' + (tac.transWon || 'counter-attack') + ' after winning it and ' + (tac.transLost || 'counter-press') + ' on loss to match your tactical plan.');
-  rec('low', '&#129309;', 'Improve chemistry', 'Team-bonding and positional-play sessions will lift chemistry across the ' + _trFormationName() + '.');
+  var t = _trnTeam(), recs = [], today = _trToday();
+  function rec(sev, icon, title, body, val, go) { recs.push({ sev: sev, icon: icon, title: title, body: body, val: val, go: go }); }
+  if (t.injured) rec('high', '&#127973;', 'Injured', 'Keep them out of full-contact work until the medical staff clear them.', t.injured, 'med');
+  if (t.acwr != null && t.acwr > 1.3) rec('high', '&#9889;', 'Load ratio', 'This week carries clearly more minutes than the four-week average.', t.acwr.toFixed(2) + '×', 'load');
+  var low = t.ps.filter(function (x) { return x.avail === 'available' && x.fitness != null && x.fitness < 65; });
+  if (low.length) rec('med', '&#128267;', 'Condition', 'Players whose recorded condition is below 65% need a lighter week.', low.length, 'load');
+  if (t.attendance != null && t.attendance < 80) rec('med', '&#9989;', 'Team attendance', 'Speak with the players who miss sessions; the register shows who they are.', t.attendance + '%', 'attendance');
+  if (t.rating != null && t.rating < 6.5) rec('med', '&#128201;', 'Average rating', 'Check whether the drills suit the group.', t.rating.toFixed(1), 'reports');
+  if (!_trAllSessions().some(function (s) { return s.status !== 'completed' && s.status !== 'cancelled' && (s.date || '') >= today; })) rec('low', '&#128197;', 'Next session', 'Create a session to fill your week.', null, 'sessions');
   return recs;
 }
-// formation → recommended drill categories
+function _trnRecList(recs) {
+  if (!recs.length) return _trNote('Nothing in the records calls for a change.');
+  return '<div class="trn-recs">' + recs.map(function (r) {
+    return '<div class="trn-rec trn-rec--' + r.sev + '"><span class="trn-rec-ic" aria-hidden="true">' + r.icon + '</span><div class="trn-rec-b"><b>' + r.title + '</b><p>' + r.body + '</p></div>' + (r.val == null ? '' : '<span class="trn-rec-sev">' + r.val + '</span>') + '</div>';
+  }).join('') + '</div>';
+}
+// saved formation → drill ideas from the coaching manual
 function _trnFormationFocus() {
-  var f = _trFormationName();
+  var f = _trSavedFormation(); if (!f) return null;
   var map = {
     '4-3-3': ['Wide overloads & inverted wingers', 'Midfield rondos (3v1 / 4v2)', 'High-press triggers'],
     '4-4-2': ['Strike-partnership combinations', 'Compact two banks of four', 'Direct transition play'],
@@ -14612,7 +14787,7 @@ function _trnFormationFocus() {
     '4-2-3-1': ['No.10 pockets of space', 'Double-pivot screening', 'Final-third creativity'],
     '5-3-2': ['Low-block compactness', 'Counter-attacking outlets', 'Wing-back recovery runs']
   };
-  return { f: f, items: map[f] || map['4-3-3'] };
+  return { f: f, items: map[f] || [] };
 }
 // ── section renderers ──
 // ════════════════════════════════════════════════════════════════════════════
@@ -14629,7 +14804,11 @@ var TR_TYPES = [['technical', 'Technical'], ['tactical', 'Tactical'], ['physical
 var TR_FOCI = ['Possession', 'Pressing', 'Transitions', 'Defensive Shape', 'Attacking Play', 'Set Pieces', 'Finishing', 'Build-up', 'Fitness', 'Team Shape'];
 var TR_LOCS = ['Main Pitch', 'Training Ground', 'Indoor Hall', 'Gym', 'Stadium', 'Recovery Centre'];
 var TR_STATUS = { draft: ['Draft', 'muted'], planned: ['Planned', 'blue'], in_progress: ['In Progress', 'amber'], completed: ['Completed', 'green'], cancelled: ['Cancelled', 'red'] };
-function _trScope() { var club = (typeof _sqClubName === 'function') ? _sqClubName() : 'FC Familista'; var c = _trCtx(); return { club: club, team: c.label || 'First Team', teamId: c.teamId || 'first-team', season: '2025/26' }; }
+function _trScope() {
+  // A season runs from July to June.
+  var d = new Date(), y = d.getFullYear() - (d.getMonth() < 6 ? 1 : 0), c = _trCtx();
+  return { club: _sqClubName(), team: c.label || 'First Team', teamId: c.teamId || 'first-team', season: y + '/' + String(y + 1).slice(2) };
+}
 function _trLoadDB() {
   var id = _trCtxId(), db = _trDb();
   if (_TR_DB_LOADED[id] || _trCtx().serverTeamId) return db;             // a server team's sessions live on the server only
@@ -14644,11 +14823,9 @@ function _trSession(id) { _trLoadDB(); var a = (TR_DB.sessions || []).filter(fun
 function _trP(id) { var r = _trRoster(); for (var i = 0; i < r.length; i++) if (r[i].id === id) return r[i]; return null; }
 function _trUid() { return 'trs-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e6).toString(36); }
 function _trDefaultDraft() {
-  var today; try { today = new Date().toISOString().slice(0, 10); } catch (e) { today = '2026-07-12'; }
+  var today = _trToday();
   var xi = (_trCtx().xi || []).slice();
-  var tc0 = _trTac(); var foc = (tc0.style && tc0.style !== 'Balanced') ? tc0.style : 'Possession';
-  if (_trRec()) foc = TR_FOCI[0];
-  var base = { date: today, startTime: '10:00', duration: 90, type: 'technical', objective: '', location: 'Main Pitch', players: xi, formation: _trFormationName(), tacticalFocus: foc, drills: [], intensity: 'Medium', pitch: 'Main Pitch', weather: '', temperature: '', equipment: '', coach: '' };
+  var base = { date: today, startTime: '10:00', duration: 90, type: 'technical', objective: '', location: '', players: xi, formation: _trSavedFormation() || '', tacticalFocus: '', drills: [], intensity: '', pitch: '', weather: '', temperature: '', equipment: '', coach: '' };
   // Prefill from a duplicated session or a saved template (real config, new date).
   if (_trRec()) base.pitch = '';
   if (_TRN.tpl) { var t = _TRN.tpl; ['startTime', 'duration', 'type', 'objective', 'location', 'formation', 'tacticalFocus', 'intensity', 'pitch', 'weather', 'temperature', 'equipment', 'coach'].forEach(function (k) { if (t[k] != null && t[k] !== '') base[k] = t[k]; }); if (Array.isArray(t.drills)) base.drills = t.drills.slice(); if (Array.isArray(t.players) && t.players.length) base.players = t.players.slice(); _TRN.tpl = null; }
@@ -14660,10 +14837,10 @@ function trCreateSession(data) {
   var s = {
     id: _trUid(), createdAt: Date.now(), club: sc.club, team: sc.team, teamId: sc.teamId, season: sc.season,
     date: data.date, startTime: data.startTime, duration: parseInt(data.duration, 10) || 90,
-    type: data.type || 'technical', objective: (data.objective || '').trim(), location: data.location || 'Main Pitch',
-    players: (data.players || []).slice(), formation: data.formation || _trFormationName(),
-    tacticalFocus: data.tacticalFocus || 'Possession', drills: (data.drills || []).slice(),
-    intensity: data.intensity || 'Medium', pitch: data.pitch || '', weather: data.weather || '', temperature: data.temperature || '', equipment: data.equipment || '', coach: data.coach || '',
+    type: data.type || 'technical', objective: (data.objective || '').trim(), location: data.location || '',
+    players: (data.players || []).slice(), formation: data.formation || '',
+    tacticalFocus: data.tacticalFocus || '', drills: (data.drills || []).slice(),
+    intensity: data.intensity || '', pitch: data.pitch || '', weather: data.weather || '', temperature: data.temperature || '', equipment: data.equipment || '', coach: data.coach || '',
     status: 'planned', attendance: {}, attendanceNotes: '', performance: {},
     sessionRating: null, bestPlayer: null, coachNote: '', completedAt: null
   };
@@ -14671,7 +14848,7 @@ function trCreateSession(data) {
 }
 function trUpdateSession(id, patch) { var s = _trSession(id); if (!s) return false; for (var k in patch) s[k] = patch[k]; _trSaveDB(); return true; }
 function trDeleteSession(id) { _trLoadDB(); var s = _trSession(id); var bid = s && s.backendId; TR_DB.sessions = (TR_DB.sessions || []).filter(function (s) { return s.id !== id; }); _trSaveDB(); _trSyncDelete(bid); return true; }
-function trSaveAttendance(id, map, notes) { var s = _trSession(id); if (!s) return false; s.attendance = {}; for (var k in map) if (map[k]) s.attendance[k] = map[k]; if (notes != null) s.attendanceNotes = notes; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trTrack(_trSyncAttendance(s)); return true; }
+function trSaveAttendance(id, map, notes) { var s = _trSession(id); if (!s) return false; s.attendance = {}; for (var k in map) if (map[k]) s.attendance[k] = map[k]; if (!(s.players || []).length) s.players = Object.keys(s.attendance); if (notes != null) s.attendanceNotes = notes; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trTrack(_trSyncAttendance(s)); return true; }
 function trSavePerformance(id, map) { var s = _trSession(id); if (!s) return false; s.performance = {}; for (var k in map) if (map[k]) s.performance[k] = map[k]; if (s.status === 'planned') s.status = 'in_progress'; _trSaveDB(); _trTrack(_trSyncPerformance(s)); return true; }
 function trCompleteSession(id, info) { var s = _trSession(id); if (!s) return false; s.status = 'completed'; s.completedAt = Date.now(); s.sessionRating = info.sessionRating || null; s.bestPlayer = info.bestPlayer || null; s.coachNote = info.coachNote || ''; _trSaveDB(); _trTrack(_trSyncComplete(s)); return true; }
 
@@ -14692,7 +14869,7 @@ function _trBackendOn() {
     if (_trCtx().serverTeamId) return typeof TrainingAPI !== 'undefined' && !!(window.State && window.State.user);
     if (typeof _sqBackendSquad !== 'function') return false;
     var b = _sqBackendSquad();
-    if (!b || !b.length) return false;                                   // demo squad → stay on localStorage
+    if (!b) return false;                                                // demo squad → stay on localStorage; an empty club team is still a club team
     if (typeof window === 'undefined' || !window.State || !window.State.user) return false;
     if (typeof TrainingAPI === 'undefined') return false;
     return true;
@@ -14707,7 +14884,8 @@ function _trSchedIso(s) {
 // it refused is said, and the sessions are read again.
 var _TR_WRITE = Promise.resolve(), _TR_REFUSED = null, _TR_CREATING = {};
 function _trTrack(p) { _TR_WRITE = Promise.all([_TR_WRITE, p]).catch(function () {}); return p; }
-function _trRefused(e) { if (_trCtx().serverTeamId) _TR_REFUSED = e || new Error(''); }
+// A write the server refused is said. A team read from the server says it once its writes are through (_trnSaved).
+function _trRefused(e) { if (_trCtx().serverTeamId) _TR_REFUSED = e || new Error(''); else showToast('Request failed — please try again.', 'error'); }
 function _trnSaved(msg) {
   if (!_trCtx().serverTeamId) { _trnToast(msg); return; }
   var C = _trCtx(), own = _trCtxId();
@@ -14752,7 +14930,7 @@ async function _trCreateRow(s) {
     });
     var row = resp && (resp.data || resp);
     if (row && row.id) { s.backendId = row.id; _trSaveDB(); return row.id; }
-  } catch (e) { _trRefused(e); /* best-effort: localStorage remains the store */ }
+  } catch (e) { _trRefused(e); }
   return null;
 }
 function _trSyncCreate(s) { if (_trBackendOn()) { _trTrack(_trEnsureBackend(s)); } }
@@ -14779,7 +14957,7 @@ function _trPerfMarks(s) {
     if (!_trIsUuid(pid)) continue;
     var p = perf[pid] || {};
     var m = { playerId: pid };
-    if (typeof p.rating === 'number' && (p.rating > 0 || !_trRec())) m.rating = p.rating;
+    if (p.rating > 0) m.rating = p.rating;
     if (p.participation === 'full' || p.participation === 'partial') m.participation = p.participation;
     if (m.rating !== undefined || m.participation !== undefined) marks.push(m);
   }
@@ -14797,13 +14975,11 @@ async function _trSyncComplete(s) {
     });
   } catch (e) { _trRefused(e); }
 }
-function _trSyncDelete(backendId) { if (_trBackendOn() && backendId && _trIsUuid(backendId)) { try { _trTrack(TrainingAPI.remove(backendId).catch(_trRefused)); } catch (e) {} } }
-// Backend-first read: replace this club's sessions with PostgreSQL rows (mapped
-// to the client shape) so a fresh login on any device sees the same sessions.
-// Best-effort and additive — on any failure the existing localStorage sessions
-// are kept untouched.
+function _trSyncDelete(backendId) { if (_trBackendOn() && backendId && _trIsUuid(backendId)) { _trTrack(TrainingAPI.remove(backendId).catch(_trRefused)); } }
 function _trBackendToClient(row, sc) {
-  var d = ''; try { d = new Date(row.scheduledAt).toISOString().slice(0, 10); } catch (e) {}
+  // Day and time as the staff's clock showed them; what the row leaves out stays empty.
+  var at = new Date(row.scheduledAt), z = function (n) { return (n < 10 ? '0' : '') + n; }, ok = !isNaN(at.getTime());
+  var had = (TR_DB.sessions || []).filter(function (x) { return x.backendId === row.id; })[0] || {};
   var players = (row.playerStats || []).map(function (st) { return st.playerId; });
   var perf = {};
   (row.playerStats || []).forEach(function (st) {
@@ -14812,11 +14988,13 @@ function _trBackendToClient(row, sc) {
   return {
     id: 'be-' + row.id, backendId: row.id, createdAt: Date.parse(row.createdAt) || Date.now(),
     club: sc.club, team: sc.team, season: sc.season,
-    date: d, startTime: row.startTime || '10:00', duration: row.duration || 90,
-    type: row.sessionType || 'technical', objective: row.objective || '', location: row.location || 'Main Pitch',
-    players: players, formation: row.formation || '4-3-3', tacticalFocus: row.tacticalFocus || 'Possession',
-    intensity: row.intensity || 'Medium', pitch: row.pitch || '', weather: row.weather || '', temperature: row.temperature || '', equipment: row.equipment || '', coach: row.coachName || '',
-    drills: [], status: row.status || 'planned', attendance: {}, attendanceNotes: '', performance: perf,
+    date: ok ? at.getFullYear() + '-' + z(at.getMonth() + 1) + '-' + z(at.getDate()) : '',
+    startTime: row.startTime || (ok ? z(at.getHours()) + ':' + z(at.getMinutes()) : ''), duration: row.duration || null,
+    type: row.sessionType || '', objective: row.objective || row.title || '', location: row.location || '',
+    players: players, formation: row.formation || '', tacticalFocus: row.tacticalFocus || '',
+    intensity: row.intensity || '', pitch: row.pitch || '', weather: row.weather || '', temperature: row.temperature || '', equipment: row.equipment || '', coach: row.coachName || '',
+    // The chosen drills are kept in the browser that chose them.
+    drills: had.drills || [], status: row.status || 'planned', attendance: {}, attendanceNotes: had.attendanceNotes || '', performance: perf,
     sessionRating: (typeof row.sessionRating === 'number' ? row.sessionRating : null),
     bestPlayer: row.bestPlayerId || null, coachNote: row.coachNote || '', completedAt: Date.parse(row.completedAt) || null,
     _needsAttendance: true,
@@ -14828,7 +15006,7 @@ function _trRowRecorded(row, sc) {
   var s = _trBackendToClient(row, sc), at = new Date(row.scheduledAt), two = function (n) { return (n < 10 ? '0' : '') + n; };
   s.teamId = sc.teamId;
   if (!isNaN(at)) { s.date = at.getFullYear() + '-' + two(at.getMonth() + 1) + '-' + two(at.getDate()); s.startTime = row.startTime || two(at.getHours()) + ':' + two(at.getMinutes()); }
-  s.duration = row.duration || '—'; s.location = row.location || '—'; s.formation = row.formation || '—'; s.tacticalFocus = row.tacticalFocus || '—'; s.intensity = row.intensity || '—';
+  s.duration = row.duration || null; s.location = row.location || ''; s.formation = row.formation || ''; s.tacticalFocus = row.tacticalFocus || ''; s.intensity = row.intensity || '';
   s.objective = row.objective || row.title || ''; s.type = row.sessionType || '';
   return s;
 }
@@ -14857,7 +15035,7 @@ async function _trPullBackend(cb) {
   try {
     var resp = await TrainingAPI.list('limit=200');
     var rows = (resp && (resp.data || resp)) || [];
-    if (!Array.isArray(rows)) return;
+    if (!Array.isArray(rows)) throw new Error('unexpected answer');
     _trLoadDB(); var sc = _trScope();
     var mapped = rows.map(function (r) { return _trBackendToClient(r, sc); });
     // Hydrate REAL attendance from PostgreSQL (TrainingAttendanceRecord) for the
@@ -14877,7 +15055,11 @@ async function _trPullBackend(cb) {
     TR_DB.sessions = (TR_DB.sessions || []).filter(function (x) { return x.club !== sc.club; }).concat(mapped);
     _trSaveDB(); _TR_PULLED = true;
     if (typeof cb === 'function') cb();
-  } catch (e) { /* keep localStorage sessions */ }
+  } catch (e) {
+    // The sessions this browser already holds stay on screen, and the reader is told.
+    _TR_PULLED = true; showToast('Sessions unavailable', 'error');
+    if (typeof cb === 'function') cb();
+  }
 }
 // ── automatic calculations (from stored records only) ──
 function _trCompleted() { return _trAllSessions().filter(function (s) { return s.status === 'completed'; }); }
@@ -14890,7 +15072,7 @@ function _trPlayerAgg(pid, sessions) {
     var a = s.attendance ? s.attendance[pid] : null;
     if (a && st[a] != null) st[a]++;
     var perf = s.performance ? s.performance[pid] : null;
-    if (s.status === 'completed') { st.completed++; if (perf && typeof perf.rating === 'number') { st.ratings.push(perf.rating); st.seq.push({ t: s.completedAt || 0, r: perf.rating }); } }
+    if (s.status === 'completed') { st.completed++; if (perf && perf.rating > 0) { st.ratings.push(perf.rating); st.seq.push({ t: s.completedAt || 0, r: perf.rating }); } }
   });
   var attended = st.present + st.late;
   var denom = attended + st.absent;                              // excused & injured excluded from attendance %
@@ -14901,19 +15083,23 @@ function _trPlayerAgg(pid, sessions) {
 }
 function _trFilterByRange(sessions, days) {
   if (!days) return sessions;
-  var now = Date.now(), ms = days * 86400000;
-  return sessions.filter(function (s) { var d = s.completedAt || (s.date ? Date.parse(s.date) : 0); return d && (now - d) <= ms; });
+  var now = Date.now(), day = 86400000;
+  return sessions.filter(function (s) { var d = _trT(s), ago = (now - d) / day; return d && ago <= days && ago > -1; });
+}
+// One name is given only when the records put one player ahead; a tie names nobody.
+function _trTop(rows) {
+  rows.sort(function (a, b) { for (var i = 0; i < a.by.length; i++) if (a.by[i] !== b.by[i]) return b.by[i] - a.by[i]; return 0; });
+  if (!rows.length || (rows[1] && rows[1].by.join() === rows[0].by.join())) return null;
+  return rows[0];
 }
 function _trBestPlayer(sessions) {
-  var best = null;
+  var rows = [];
   _trRoster().forEach(function (p) {
-    var a = _trPlayerAgg(p.id, sessions);
-    if (a.avgRating == null) return;
+    var a = _trPlayerAgg(p.id, sessions); if (a.avgRating == null) return;
     var mvp = sessions.filter(function (s) { return s.bestPlayer === p.id; }).length;
-    var score = a.avgRating * 10 + (a.attendancePct || 0) * 0.25 + mvp * 8 + a.completed * 1.5;
-    if (!best || score > best.score) best = { p: p, agg: a, mvp: mvp, score: score };
+    rows.push({ p: p, agg: a, mvp: mvp, by: [a.avgRating, mvp, a.attendancePct || 0, a.completed] });
   });
-  return best;
+  return _trTop(rows);
 }
 function _trMostImproved(sessions) {
   var best = null;
@@ -14931,108 +15117,104 @@ function _trMostImproved(sessions) {
   return best;
 }
 function _trHighestAttendance(sessions) {
-  var best = null;
-  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, sessions); if (a.attendancePct == null || a.required < 1) return; if (!best || a.attendancePct > best.agg.attendancePct || (a.attendancePct === best.agg.attendancePct && a.required > best.agg.required)) best = { p: p, agg: a }; });
-  return best;
+  var rows = [];
+  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, sessions); if (a.attendancePct != null) rows.push({ p: p, agg: a, by: [a.attendancePct, a.present + a.late] }); });
+  return _trTop(rows);
 }
 function _trBestDiscipline(sessions) {
-  var best = null;
-  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, sessions); if (a.required < 1) return; var demerit = a.late * 1 + a.absent * 3; if (!best || demerit < best.demerit || (demerit === best.demerit && a.required > best.agg.required)) best = { p: p, agg: a, demerit: demerit }; });
-  return best;
+  var rows = [];
+  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, sessions); if (a.attendancePct == null) return; var d = a.late + a.absent * 3; rows.push({ p: p, agg: a, demerit: d, by: [-d, a.present + a.late] }); });
+  return _trTop(rows);
 }
-// ── shared UI atoms for the training data engine ──
-function _trTypeMeta(ty) { return TRN_TYPE[ty] || { c: '148,163,184', l: ty || 'Training' }; }
+function _trTypeMeta(ty) { return TRN_TYPE[ty] || { c: '148,163,184', l: _sqEsc(ty) || 'Training' }; }
 function _trEmpty(icon, title, sub, cta) {
-  return '<div class="trn-empty"><div class="trn-empty-ic">' + icon + '</div><b>' + title + '</b><p>' + sub + '</p>' + (cta && _trMayEdit() ? '<button class="trn-btn trn-btn--go" data-trn-act="create" type="button">+ Create your first training session</button>' : '') + '</div>';
+  return '<div class="trn-empty"><div class="trn-empty-ic" aria-hidden="true">' + icon + '</div><b>' + title + '</b>' + (sub ? '<p>' + sub + '</p>' : '') + (cta ? _trCreateBtn('trn-btn trn-btn--go', '+ Create your first training session') : '') + '</div>';
 }
 function _trStatusBadge(s) { var m = TR_STATUS[s.status] || ['—', 'muted']; return '<span class="trn-sbadge trn-sbadge--' + m[1] + '">' + m[0] + '</span>'; }
 function _trAttChip(a) { var m = { present: ['Present', 'ok'], late: ['Late', 'late'], excused: ['Excused', 'exc'], absent: ['Absent', 'abs'], injured: ['Injured', 'inj'] }[a]; return m ? '<span class="trn-att-badge trn-att-badge--' + m[1] + '">' + m[0] + '</span>' : ''; }
-function _trFmtDate(d) { try { var dt = new Date(d + 'T00:00:00'); return dt.toLocaleDateString(typeof _mcLocale === 'function' ? _mcLocale() : undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d; } }
+function _trFmtDate(d) { try { var dt = new Date(d + 'T00:00:00'); if (isNaN(dt.getTime())) return '—'; return dt.toLocaleDateString((window.I18N && I18N.locale && I18N.locale()) || undefined, { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d; } }
 // ── Sessions manager (list + detail) ──
 var TR_TPL_KEY = 'familista.training.templates.v1';
 function _trTplLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var r = window.localStorage.getItem(_trNs(TR_TPL_KEY)); if (r) { var o = JSON.parse(r); if (Array.isArray(o)) return o; } } } catch (e) {} return []; }
 function _trTplSave(list) { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_trNs(TR_TPL_KEY), JSON.stringify(list || [])); } catch (e) {} }
-function _trnSessionConfig(s) { return { name: (s.objective || _trTypeMeta(s.type).l + ' session'), startTime: s.startTime, duration: s.duration, type: s.type, objective: s.objective, location: s.location, formation: s.formation, tacticalFocus: s.tacticalFocus, intensity: s.intensity, pitch: s.pitch, weather: s.weather, temperature: s.temperature, equipment: s.equipment, coach: s.coach, drills: (s.drills || []).slice(), players: (s.players || []).slice() }; }
+function _trnSessionConfig(s) { return { name: (s.objective || _trTypeMeta(s.type).l), startTime: s.startTime, duration: s.duration, type: s.type, objective: s.objective, location: s.location, formation: s.formation, tacticalFocus: s.tacticalFocus, intensity: s.intensity, pitch: s.pitch, weather: s.weather, temperature: s.temperature, equipment: s.equipment, coach: s.coach, drills: (s.drills || []).slice(), players: (s.players || []).slice() }; }
 function _trnCmpMetrics(s) {
-  var pr = 0, ab = 0, rs = []; (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') pr++; else if (a === 'absent') ab++; var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); });
-  return { att: (pr + ab) ? Math.round(pr / (pr + ab) * 100) : null, avg: rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : null, load: (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0), dur: s.duration, present: pr, absent: ab };
+  var m = _trMarks([s]);
+  return { att: _trAttRate([s]), avg: _trAvgRating([s]), load: _trMinutes(s), dur: _trMin(s) || '—', marked: m.total, present: m.present + m.late, absent: m.absent };
 }
 function _trnCompare(a, b) {
-  if (!a || !b) return '<p class="trn-note">Select two sessions to compare.</p>';
-  var ma = _trnCmpMetrics(a), mb = _trnCmpMetrics(b), row = function (l, va, vb) { return '<tr><td>' + l + '</td><td>' + va + '</td><td>' + vb + '</td></tr>'; };
+  if (!a || !b) return _trNote('Select two sessions to compare.');
+  var ma = _trnCmpMetrics(a), mb = _trnCmpMetrics(b), row = function (l, fn) { return '<tr><td>' + l + '</td><td>' + fn(a, ma) + '</td><td>' + fn(b, mb) + '</td></tr>'; };
   return '<div class="trn-att-wrap"><table class="trn-cmp-table"><thead><tr><th>Metric</th><th>' + _trFmtDate(a.date) + '</th><th>' + _trFmtDate(b.date) + '</th></tr></thead><tbody>'
-    + row('Category', _trTypeMeta(a.type).l, _trTypeMeta(b.type).l)
-    + row('Intensity', _sqEsc(a.intensity || '—'), _sqEsc(b.intensity || '—'))
-    + row('Attendance', ma.att == null ? '—' : ma.att + '%', mb.att == null ? '—' : mb.att + '%')
-    + row('Avg rating', ma.avg == null ? '—' : ma.avg.toFixed(2), mb.avg == null ? '—' : mb.avg.toFixed(2))
-    + row('Training load', ma.load + ' AU', mb.load + ' AU')
-    + row('Duration', ma.dur + ' min', mb.dur + ' min')
-    + row('Present / Absent', ma.present + ' / ' + ma.absent, mb.present + ' / ' + mb.absent)
+    + row('Category', function (s) { return _trTypeMeta(s.type).l; })
+    + row('Intensity', function (s) { return _sqEsc(s.intensity) || '—'; })
+    + row('Attendance', function (s, m) { return _sqOr(m.att, '%'); })
+    + row('Average rating', function (s, m) { return _sqOr(_trFix(m.avg, 2)); })
+    + row('Training minutes', function (s, m) { return _sqOr(m.load, ' min'); })
+    + row('Duration', function (s, m) { return m.dur; })
+    + row('Present / Absent', function (s, m) { return m.marked ? m.present + ' / ' + m.absent : '—'; })
     + '</tbody></table></div>';
 }
 function _trnSessionsReal() {
   if (_TRN.open) { var s = _trSession(_TRN.open); if (s) return _trnSessionDetail(s); _TRN.open = null; }
   var sessions = _trSessionsSorted();
-  var top = '<div class="trn-sess-top"><div class="trn-sess-topl"><b>Training sessions</b><span>' + sessions.length + ' session' + (sessions.length === 1 ? '' : 's') + ' &middot; ' + _trCompleted().length + ' completed</span></div>'
-    + (_trMayEdit() ? '<button class="trn-btn trn-btn--primary" data-trn-act="create" type="button">+ Create Session</button>' : '') + '</div>';
-  if (!sessions.length) return top + _trEmpty('&#128197;', 'No training sessions yet', 'Create your first training session — attendance, ratings and reports will build automatically from real data.', true);
+  var top = '<div class="trn-sess-top"><div class="trn-sess-topl"><b>Training sessions</b><span>' + _trSessCount(sessions.length) + '</span></div>'
+    + _trCreateBtn('trn-btn trn-btn--primary', '+ Create Session') + '</div>';
+  if (!sessions.length) return top + _trEmpty('&#128197;', 'No sessions yet', 'Attendance, ratings and reports build from the sessions you record here.', true);
   var cards = sessions.map(function (s) {
-    var tm = _trTypeMeta(s.type), p = _trP(s.bestPlayer);
-    var att = s.attendance || {}, present = 0, tot = (s.players || []).length;
-    (s.players || []).forEach(function (id) { if (att[id] === 'present' || att[id] === 'late') present++; });
-    var attTxt = Object.keys(att).length ? present + '/' + tot + ' in' : tot + ' selected';
+    var tm = _trTypeMeta(s.type), p = _trP(s.bestPlayer), m = _trMarks([s]), tot = (s.players || []).length;
+    var attTxt = m.total ? '<bdi>' + (m.present + m.late) + '/' + tot + '</bdi> <bdi>Present</bdi>' : '<bdi>' + _trCount(tot, 'player', 'players') + '</bdi>';
     return '<button class="trn-scard" style="--c:' + tm.c + '" data-trn-act="open" data-trn-id="' + s.id + '" type="button">'
-      + '<span class="trn-scard-l"><span class="trn-badge" style="--c:' + tm.c + '">' + tm.l + '</span>' + _trStatusBadge(s) + '</span>'
-      + '<span class="trn-scard-date">' + _trFmtDate(s.date) + ' &middot; ' + s.startTime + '</span>'
-      + '<b class="trn-scard-obj">' + (_sqEsc(s.objective) || tm.l + ' session') + '</b>'
-      + '<span class="trn-scard-meta"><span>&#9201; ' + s.duration + '\'</span><span>&#128205; ' + _sqEsc(s.location) + '</span><span>&#128101; ' + attTxt + '</span></span>'
-      + '<span class="trn-scard-foot"><span>' + s.formation + ' &middot; ' + _sqEsc(s.tacticalFocus) + '</span>' + (s.status === 'completed' && p ? '<span class="trn-scard-mvp">&#11088; ' + _sqEsc(_trnLast(p.name)) + (s.sessionRating ? ' &middot; ' + s.sessionRating + '/10' : '') + '</span>' : '<span class="trn-scard-open">Open &#8250;</span>') + '</span>'
+      + '<span class="trn-scard-l">' + _trBadge(s) + _trStatusBadge(s) + '</span>'
+      + '<span class="trn-scard-date">' + _trJoin([_trFmtDate(s.date), s.startTime]) + '</span>'
+      + '<b class="trn-scard-obj">' + _trTitle(s) + '</b>'
+      + '<span class="trn-scard-meta"><span>&#9201; <bdi>' + (_trMin(s) || '—') + '</bdi></span><span data-user-content>&#128205; ' + (_sqEsc(s.location) || '—') + '</span><span>&#128101; ' + attTxt + '</span></span>'
+      + '<span class="trn-scard-foot"><span>' + _trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) + '</span>' + (s.status === 'completed' && p ? '<span class="trn-scard-mvp" data-user-content>&#11088; ' + _sqEsc(_trnLast(p.name)) + (s.sessionRating ? ' &middot; ' + s.sessionRating + '/10' : '') + '</span>' : '<span class="trn-scard-open">Open</span>') + '</span>'
       + '</button>';
   }).join('');
   var tpls = _trTplLoad();
-  var tplStrip = tpls.length && _trMayEdit() ? _trnPanel('Session templates', _trRec() ? 'Saved on this device' : tpls.length + ' saved', '<div class="trn-tpls">' + tpls.map(function (t, i) { return '<div class="trn-tpl"><b>' + _sqEsc(t.name || _trTypeMeta(t.type).l) + '</b><span>' + _trTypeMeta(t.type).l + ' &middot; ' + t.duration + '\'</span><div class="trn-tpl-a"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="applytpl" data-trn-i="' + i + '" type="button">Use</button><button class="trn-btn trn-btn--sm" data-trn-act="deltpl" data-trn-i="' + i + '" type="button">Delete</button></div></div>'; }).join('') + '</div>') : '';
-  var cmp = (_TRN.cmp || []).filter(function (id) { return !!_trSession(id); });
-  var recent = sessions.slice(0, 10);
-  var cmpChips = recent.map(function (s2) { var on = cmp.indexOf(s2.id) >= 0; return '<button class="trn-cmpchip' + (on ? ' is-on' : '') + '" data-trn-act="cmptoggle" data-trn-id="' + s2.id + '" type="button">' + _trFmtDate(s2.date) + '</button>'; }).join('');
-  var cmpResult = cmp.length === 2 ? _trnCompare(_trSession(cmp[0]), _trSession(cmp[1])) : '<p class="trn-note">Select two sessions above to compare them side by side.</p>';
-  var cmpSection = _trnPanel('Session comparison', 'Pick two sessions', '<div class="trn-cmpchips">' + cmpChips + '</div>' + cmpResult);
-  if (_trRec() && sessions.length < 2) cmpSection = '';
-  return top + tplStrip + cmpSection + '<div class="trn-scards">' + cards + '</div>';
+  var tplStrip = tpls.length && _trMayEdit() ? _trnPanel('Session templates', 'Saved on this device', '<div class="trn-tpls">' + tpls.map(function (t, i) { return '<div class="trn-tpl"><b data-user-content>' + _sqEsc(t.name || _trTypeMeta(t.type).l) + '</b><span>' + _trJoin([_trTypeMeta(t.type).l, _trMin(t)]) + '</span><div class="trn-tpl-a"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="applytpl" data-trn-i="' + i + '" type="button">Use</button><button class="trn-btn trn-btn--sm" data-trn-act="deltpl" data-trn-i="' + i + '" type="button">Delete</button></div></div>'; }).join('') + '</div>') : '';
+  // Two recorded sessions are the least a comparison needs.
+  var recent = _trRecorded().sort(function (a, b) { return _trT(b) - _trT(a); }).slice(0, 10), cmpSection = '';
+  if (recent.length > 1) {
+    var cmp = (_TRN.cmp || []).filter(function (id) { return !!_trSession(id); });
+    var cmpChips = recent.map(function (s2) { var on = cmp.indexOf(s2.id) >= 0; return '<button class="trn-cmpchip' + (on ? ' is-on' : '') + '" data-trn-act="cmptoggle" data-trn-id="' + s2.id + '" type="button">' + _trFmtDate(s2.date) + '</button>'; }).join('');
+    cmpSection = _trnPanel('Session comparison', '', '<div class="trn-cmpchips">' + cmpChips + '</div>' + (cmp.length === 2 ? _trnCompare(_trSession(cmp[0]), _trSession(cmp[1])) : _trNote('Select two sessions to compare.')));
+  }
+  return top + '<div class="trn-scards">' + cards + '</div>' + cmpSection + tplStrip;
 }
-// Session timeline (duration breakdown) — phase minutes derived from the real total duration.
-function _trnTimeline(s) {
-  var dur = parseInt(s.duration, 10) || 90, isMatch = s.type === 'match';
-  var phases = isMatch
-    ? [['Warm-up', 0.17, '251,146,60'], ['Activation', 0.15, '52,211,153'], ['Match', 0.55, '244,63,94'], ['Cool-down', 0.13, '96,165,250']]
-    : [['Warm-up', 0.18, '251,146,60'], ['Main block', 0.5, '52,211,153'], ['Small-sided game', 0.2, '167,139,250'], ['Cool-down', 0.12, '96,165,250']];
-  var acc = 0, segs = phases.map(function (p, i) { var m = i === phases.length - 1 ? Math.max(1, dur - acc) : Math.round(dur * p[1]); acc += m; return { label: p[0], min: m, col: p[2] }; });
-  return '<div class="trn-timeline">' + segs.map(function (g) { return '<div class="trn-tl-seg" style="--c:' + g.col + ';flex:' + g.min + ' 1 0" title="' + g.label + ': ' + g.min + ' min"><b>' + g.label + '</b><span>' + g.min + '\'</span></div>'; }).join('') + '</div>';
+// The drills chosen for a session, by their names in the encyclopedia.
+function _trnSessionDrills(s) {
+  var names = (s.drills || []).map(function (id) { return DE_DRILLS.filter(function (d) { return d.id === id; })[0]; }).filter(Boolean);
+  if (!names.length) return _trNote('None');
+  return '<div class="trn-tac-chips">' + names.map(function (d) { return '<span class="trn-tac-chip"><i>' + d.cat + '</i><b>' + _sqEsc(d.name) + '</b></span>'; }).join('') + '</div>';
 }
 function _trnSessionContext(s) {
-  var tm = _trTypeMeta(s.type);
-  var rows = [['Category', tm.l], ['Intensity', s.intensity || '—'], ['Duration', s.duration + ' min'], ['Pitch', s.pitch || s.location || '—'], ['Coach', s.coach || '—'], ['Weather', s.weather || '—'], ['Temperature', s.temperature || '—'], ['Equipment', s.equipment || '—']];
-  return '<div class="trn-rmetrics">' + rows.map(function (r) { return _trnStat(r[0], _sqEsc(r[1] === '' ? '—' : r[1]), '', 'violet'); }).join('') + '</div>';
+  // What is entered now and then appears when it is entered.
+  var rows = [['Training type', _trTypeMeta(s.type).l], ['Intensity', s.intensity], ['Duration', _trMin(s)], ['Pitch', s.pitch || s.location, 1], ['Coach', s.coach, 1], ['Weather', s.weather, 1], ['Temperature', s.temperature, 1], ['Equipment', s.equipment, 1]].filter(function (r, i) { return i < 4 || r[1]; });
+  return '<div class="trn-rmetrics">' + rows.map(function (r) { return _trnStat(r[0], r[1] ? (r[2] ? '<span data-user-content>' + _sqEsc(r[1]) + '</span>' : _sqEsc(r[1])) : null, '', 'violet'); }).join('') + '</div>';
 }
 function _trnSessionDetail(s) {
-  var tm = _trTypeMeta(s.type);
-  var players = (s.players || []).map(_trP).filter(Boolean);
+  var players = _trSessIds(s).map(_trP).filter(Boolean), edit = _trMayEdit();
+  // A stored session is deleted by a club administrator; one that never left this browser, by its author.
+  var mayDelete = edit && s.status !== 'completed' && (!s.backendId || canManagePlayers({ deleteOnly: true }));
   var att = _TRN.att || {}, perf = _TRN.perf || {};
-  var head = '<div class="trn-det-head"><button class="trn-btn trn-btn--ghost" data-trn-act="back" type="button">&#8249; All sessions</button>'
-    + '<div class="trn-det-title"><span class="trn-badge" style="--c:' + tm.c + '">' + tm.l + '</span>' + _trStatusBadge(s) + '<b>' + (_sqEsc(s.objective) || tm.l + ' session') + '</b></div>'
-    + '<div class="trn-det-meta"><span>&#128197; ' + _trFmtDate(s.date) + '</span><span>&#9201; ' + s.startTime + ' · ' + s.duration + '\'</span><span>&#128205; ' + _sqEsc(s.location) + '</span><span>&#9917; ' + s.formation + ' · ' + _sqEsc(s.tacticalFocus) + '</span></div>'
-    + (s.status !== 'completed' && _trCtx().canDelete !== false ? '<button class="trn-btn trn-btn--danger-ghost" data-trn-act="delsession" data-trn-id="' + s.id + '" type="button">Delete</button>' : '') + '</div>';
-  var tools = '<div class="trn-stools"><button class="trn-btn trn-btn--sm" data-trn-act="dupsession" data-trn-id="' + s.id + '" type="button">&#128203; Duplicate</button><button class="trn-btn trn-btn--sm" data-trn-act="savetemplate" data-trn-id="' + s.id + '" type="button">&#11088; Save as template</button></div>';
-  if (!_trMayEdit()) tools = '';
-  // The phases of a session are not recorded, so a team that shows only records has no timeline.
-  var extras = _trRec() ? tools + _trnPanel('Session context', '', _trnSessionContext(s)) : tools
-    + '<div class="trn-grid2">' + _trnPanel('Session context', 'Real coach-entered data', _trnSessionContext(s)) + _trnPanel('Session timeline', 'Duration breakdown', _trnTimeline(s)) + '</div>';
-  if (s.status === 'completed' || !_trMayEdit()) return head + extras + _trnCompletedView(s);
+  var head = '<div class="trn-det-head"><button class="trn-btn trn-btn--ghost" data-trn-act="back" type="button">' + _dirArrow('&#8249;') + ' All sessions</button>'
+    + '<div class="trn-det-title">' + _trBadge(s) + _trStatusBadge(s) + '<b>' + _trTitle(s) + '</b></div>'
+    + '<div class="trn-det-meta"><span>&#128197; ' + _trFmtDate(s.date) + '</span><span>&#9201; ' + (_trJoin([s.startTime, _trMin(s)]) || '—') + '</span><span data-user-content>&#128205; ' + (_sqEsc(s.location) || '—') + '</span><span>&#9917; ' + (_trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) || '—') + '</span></div>'
+    + (mayDelete ? '<button class="trn-btn trn-btn--danger-ghost" data-trn-act="delsession" data-trn-id="' + s.id + '" type="button">Delete</button>' : '') + '</div>';
+  var tools = !edit ? '' : '<div class="trn-stools"><button class="trn-btn trn-btn--sm" data-trn-act="dupsession" data-trn-id="' + s.id + '" type="button">&#128203; Duplicate</button><button class="trn-btn trn-btn--sm" data-trn-act="savetemplate" data-trn-id="' + s.id + '" type="button">&#11088; Save as template</button></div>';
+  // The drills of a session are kept on the device, not in its record: a team read from the server has no drill list.
+  var extras = _trRec() ? tools + _trnPanel('Session', '', _trnSessionContext(s)) : tools
+    + '<div class="trn-grid2">' + _trnPanel('Session', '', _trnSessionContext(s)) + _trnPanel('Drills', (s.drills || []).length ? (s.drills || []).length + ' selected' : '', _trnSessionDrills(s)) + '</div>';
+  if (s.status === 'completed' || (!edit && _trMarks([s]).total)) return head + extras + _trnCompletedView(s);
+  if (!edit) return head + extras + _trnPanel('Players', players.length + ' selected', _trCards(players.map(function (p) { return _trCard(p, p.pos, _trAvail(p) === 'available' ? 'available' : 'injured'); }), 'None'));
   // attendance center
   var attStates = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused'], ['injured', 'Injured']];
   var attRows = players.map(function (p) {
     var cur = att[p.id] || '', avail = _trAvail(p);
     var btns = attStates.map(function (a) { return '<button class="trn-astate trn-astate--' + a[0] + (cur === a[0] ? ' is-on' : '') + '" data-trn-act="att" data-trn-id="' + p.id + '" data-trn-v="' + a[0] + '" type="button">' + a[1] + '</button>'; }).join('');
-    return '<div class="trn-arow"><span class="trn-arow-p">' + _trnAvatar(p) + '<span><b>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + p.pos + ' · #' + p.num + (avail !== 'available' ? ' · <em class="trn-unavail">' + avail + '</em>' : '') + '</i></span></span><span class="trn-astates">' + btns + '</span></div>';
+    return '<div class="trn-arow"><span class="trn-arow-p">' + _trnAvatar(p) + '<span><b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + p.pos + (p.num ? ' · #' + p.num : '') + (avail !== 'available' ? ' · <em class="trn-unavail">' + _trAvailLabel(avail) + '</em>' : '') + '</i></span></span><span class="trn-astates">' + btns + '</span></div>';
   }).join('');
   var attPanel = _trnPanel('Attendance', players.length + ' players', '<div class="trn-atools"><button class="trn-btn trn-btn--sm" data-trn-act="markall" type="button">Mark all present</button><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="saveatt" type="button">Save attendance</button></div>'
     + '<div class="trn-arows">' + attRows + '</div>'
@@ -15041,7 +15223,7 @@ function _trnSessionDetail(s) {
   var perfRows = players.map(function (p) {
     var pf = perf[p.id] || {}, part = pf.participation || (_trRec() ? '' : 'full'), rating = pf.rating || 0;
     var rbtns = ''; for (var r = 1; r <= 10; r++) rbtns += '<button class="trn-rbtn' + (rating === r ? ' is-on' : '') + '" data-trn-act="rate" data-trn-id="' + p.id + '" data-trn-v="' + r + '" type="button">' + r + '</button>';
-    return '<div class="trn-prow"><span class="trn-prow-p">' + _trnAvatar(p) + '<b>' + _sqEsc(_trnLast(p.name)) + '</b></span>'
+    return '<div class="trn-prow"><span class="trn-prow-p">' + _trnAvatar(p) + '<b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b></span>'
       + '<span class="trn-part"><button class="trn-partb' + (part === 'full' ? ' is-on' : '') + '" data-trn-act="part" data-trn-id="' + p.id + '" data-trn-v="full" type="button">Full</button><button class="trn-partb' + (part === 'partial' ? ' is-on' : '') + '" data-trn-act="part" data-trn-id="' + p.id + '" data-trn-v="partial" type="button">Partial</button></span>'
       + '<span class="trn-rbtns">' + rbtns + '</span></div>';
   }).join('');
@@ -15051,11 +15233,11 @@ function _trnSessionDetail(s) {
   var completeBar;
   if (_TRN.completing) {
     var att2 = _TRN.att || s.attendance || {}, perf2 = _TRN.perf || s.performance || {};
-    var c = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }; (s.players || []).forEach(function (id) { var a = att2[id]; if (a && c[a] != null) c[a]++; });
-    var rs = []; (s.players || []).forEach(function (id) { var pf = perf2[id]; if (pf && pf.rating) rs.push(pf.rating); });
+    var c = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }; _trSessIds(s).forEach(function (id) { var a = att2[id]; if (a && c[a] != null) c[a]++; });
+    var rs = []; _trSessIds(s).forEach(function (id) { var pf = perf2[id]; if (pf && pf.rating) rs.push(pf.rating); });
     var avg = rs.length ? (rs.reduce(function (x, y) { return x + y; }, 0) / rs.length).toFixed(2) : '—';
-    var sum = '<div class="trn-csum">' + _trnStat('Present', c.present, '', 'green') + _trnStat('Late', c.late, '', 'amber') + _trnStat('Absent', c.absent, '', c.absent ? 'red' : 'muted') + _trnStat('Injured', c.injured, '', c.injured ? 'red' : 'muted') + _trnStat('Avg rating', avg, '<i>/10</i>', 'blue') + _trnStat('Duration', s.duration, '<i>min</i>', 'violet') + (_trRec() ? '' : _trnStat('Drills', (s.drills || []).length, '', 'teal')) + '</div>';
-    var bestOpts = '<option value="">— none —</option>' + (s.players || []).map(_trP).filter(Boolean).map(function (p) { return '<option value="' + p.id + '">' + _sqEsc(_trnLast(p.name)) + '</option>'; }).join('');
+    var sum = '<div class="trn-csum">' + _trnStat('Present', c.present, '', 'green') + _trnStat('Late', c.late, '', 'amber') + _trnStat('Absent', c.absent, '', c.absent ? 'red' : 'muted') + _trnStat('Injured', c.injured, '', c.injured ? 'red' : 'muted') + _trnStat('Average rating', avg, '/10', 'blue') + _trnStat('Duration', s.duration || null, 'min', 'violet') + '</div>';
+    var bestOpts = '<option value="">— none —</option>' + players.map(function (p) { return _trPlayerOpt(p, false); }).join('');
     var srb = ''; for (var r2 = 1; r2 <= 10; r2++) srb += '<button class="trn-rbtn' + ((_TRN.sr || 0) === r2 ? ' is-on' : '') + '" data-trn-act="srate" data-trn-v="' + r2 + '" type="button">' + r2 + '</button>';
     completeBar = _trnPanel('Complete session', 'Confirm summary', sum
       + '<div class="trn-cfields"><div class="trn-afield"><label>Session rating (1–10)</label><div class="trn-rbtns">' + srb + '</div></div>'
@@ -15068,18 +15250,16 @@ function _trnSessionDetail(s) {
   return head + extras + attPanel + perfPanel + completeBar;
 }
 function _trnCompletedView(s) {
-  var players = (s.players || []).map(_trP).filter(Boolean);
-  var c = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }; (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a && c[a] != null) c[a]++; });
-  var rs = []; (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && pf.rating) rs.push(pf.rating); });
-  var avg = rs.length ? (rs.reduce(function (x, y) { return x + y; }, 0) / rs.length).toFixed(2) : '—';
+  var players = (s.players || []).map(_trP).filter(Boolean), m = _trMarks([s]), n = function (k) { return m.total ? m[k] : null; };
   var bp = _trP(s.bestPlayer);
-  var sum = '<div class="trn-csum">' + _trnStat('Present', c.present, '', 'green') + _trnStat('Late', c.late, '', 'amber') + _trnStat('Absent', c.absent, '', c.absent ? 'red' : 'muted') + _trnStat('Injured', c.injured, '', c.injured ? 'red' : 'muted') + _trnStat('Avg rating', avg, '<i>/10</i>', 'blue') + _trnStat('Session rating', (s.sessionRating || '—'), '<i>/10</i>', 'violet') + '</div>';
+  var sum = '<div class="trn-csum">' + _trnStat('Present', n('present'), '', 'green') + _trnStat('Late', n('late'), '', 'amber') + _trnStat('Absent', n('absent'), '', m.absent ? 'red' : 'n') + _trnStat('Injured', n('injured'), '', m.injured ? 'red' : 'n') + _trnStat('Average rating', _trFix(_trAvgRating([s]), 2), '/10', 'blue') + _trnStat('Session rating', s.sessionRating || null, '/10', 'violet') + '</div>';
   var rows = players.map(function (p) {
     var a = (s.attendance || {})[p.id], pf = (s.performance || {})[p.id] || {};
-    return '<tr class="trn-att-row"><td class="trn-att-p">' + _trnAvatar(p) + '<span><b>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + p.pos + '</i></span></td><td>' + (_trAttChip(a) || '<span class="trn-att-note">—</span>') + '</td><td class="trn-att-pct">' + (pf.participation ? (pf.participation === 'full' ? 'Full' : 'Partial') : '—') + '</td><td class="trn-att-pct"><b>' + (pf.rating ? pf.rating + '/10' : '—') + '</b></td></tr>';
+    return '<tr class="trn-att-row"><td class="trn-att-p">' + _trnAvatar(p) + '<span><b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + p.pos + '</i></span></td><td>' + (_trAttChip(a) || '—') + '</td><td class="trn-att-pct">' + (pf.participation ? (pf.participation === 'full' ? 'Full' : 'Partial') : '—') + '</td><td class="trn-att-pct"><b>' + (pf.rating ? pf.rating + '/10' : '—') + '</b></td></tr>';
   }).join('');
-  var mvp = bp ? '<div class="trn-mvpbox">&#11088; <b>Best player:</b> ' + _sqEsc(bp.name) + (s.sessionRating ? ' &middot; session rated ' + s.sessionRating + '/10' : '') + (s.coachNote ? '<span class="trn-mvp-note">“' + _sqEsc(s.coachNote) + '”</span>' : '') + '</div>' : (s.coachNote ? '<div class="trn-mvpbox"><span class="trn-mvp-note">“' + _sqEsc(s.coachNote) + '”</span></div>' : '');
-  if (_trRec() && s._attUnread) sum = '<p class="trn-note">Something went wrong. Please retry.</p>';
+  var note = s.coachNote ? '<span class="trn-mvp-note" data-user-content>“' + _sqEsc(s.coachNote) + '”</span>' : '';
+  var mvp = bp || note ? '<div class="trn-mvpbox">' + (bp ? '<span aria-hidden="true">&#11088;</span> <b>Best player</b> <span data-user-content>' + _sqEsc(bp.name) + '</span>' : '') + note + '</div>' : '';
+  if (s._attUnread) sum = _trNote('Something went wrong. Please retry.');
   return _trnPanel(s.status === 'completed' ? 'Completed session summary' : 'Attendance', _trFmtDate(s.date), sum + mvp + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Attendance</th><th>Participation</th><th>Rating</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
 }
 // ── create-session modal + best-player explanation modal ──
@@ -15088,7 +15268,7 @@ function _trnNotifHtml() {
   var body = notes.length
     ? '<div class="trn-notifs">' + notes.map(function (n) { var attr = ' data-trn-act="' + (n.act || 'closemodal') + '"' + (n.id ? ' data-trn-id="' + n.id + '"' : '') + (n.v ? ' data-trn-v="' + n.v + '"' : ''); return '<button class="trn-notif trn-notif--' + n.tone + '"' + attr + ' type="button"><span class="trn-notif-ic">' + n.ic + '</span><div class="trn-notif-b"><b>' + n.type + '</b><p>' + n.text + '</p></div><span class="trn-notif-go">&#8250;</span></button>'; }).join('') + '</div>'
     : _trEmpty('&#128276;', 'No notifications', 'Alerts appear here as training, attendance and fitness data update — all from real records.', false);
-  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card trn-modal-card--sm"><div class="trn-modal-h"><b>&#128276; Notifications</b><span class="trn-modal-step">' + notes.length + ' from real records</span><button class="trn-modal-x" data-trn-act="closemodal" type="button">&#10005;</button></div><div class="trn-modal-b">' + body + '</div></div>';
+  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card trn-modal-card--sm"><div class="trn-modal-h"><b>&#128276; Notifications</b><span class="trn-modal-step">' + notes.length + '</span><button class="trn-modal-x" data-trn-act="closemodal" type="button">&#10005;</button></div><div class="trn-modal-b">' + body + '</div></div>';
 }
 // Global search across real Training data: players, sessions, medical (availability), and section shortcuts.
 function _trnSearch(q) {
@@ -15101,10 +15281,10 @@ function _trnSearch(q) {
   var sessions = _trSessionsSorted().filter(function (s) {
     return String(s.objective || '').toLowerCase().indexOf(q) >= 0 || _trTypeMeta(s.type).l.toLowerCase().indexOf(q) >= 0 || String(s.date || '').indexOf(q) >= 0 || String(s.coach || '').toLowerCase().indexOf(q) >= 0 || String(s.location || '').toLowerCase().indexOf(q) >= 0;
   }).slice(0, 8);
+  var sections = [['reports', 'Reports'], ['attendance', 'Attendance'], ['load', 'Load & Fitness'], ['med', 'Medical'], ['ai', 'AI Coach'], ['individual', 'Player analytics'], ['calendar', 'Calendar'], ['sessions', 'Sessions'], ['drills', 'Drills']];
   var allowed = _trCtx().sections;
-  var sections = [['reports', 'Reports'], ['attendance', 'Attendance'], ['load', 'Load & Fitness'], ['ai', 'AI Coach'], ['individual', 'Player analytics'], ['calendar', 'Calendar'], ['sessions', 'Sessions'], ['drills', 'Drills']];
   if (allowed) sections = sections.filter(function (s) { return allowed.indexOf(s[0]) >= 0; });
-  var hints = sections.filter(function (s) { return s[1].toLowerCase().indexOf(q) >= 0 || (q === 'medical' && s[0] === 'load') || (q === 'ai notes' && s[0] === 'ai') || (q === 'training' && s[0] === 'sessions'); }).slice(0, 5);
+  var hints = sections.filter(function (s) { return s[1].toLowerCase().indexOf(q) >= 0 || (q === 'ai notes' && s[0] === 'ai') || (q === 'training' && s[0] === 'sessions'); }).slice(0, 5);
   return { players: players, sessions: sessions, hints: hints };
 }
 function _trnSearchResults() {
@@ -15113,8 +15293,8 @@ function _trnSearchResults() {
   var total = r.players.length + r.sessions.length + r.hints.length;
   if (!total) return _trEmpty('&#128269;', 'No matches', 'Try a player name, session objective, date or a section like “reports”.', false);
   var out = '';
-  if (r.players.length) out += '<div class="trn-src-grp"><h5>Players</h5>' + r.players.map(function (p) { var med = _trAvail(p); return '<button class="trn-src-item" data-trn-act="gotoplayer" data-trn-id="' + p.id + '" type="button">' + _trnAvatar(p) + '<span><b>' + _sqEsc(p.name) + '</b><i>' + p.pos + ' · #' + p.num + (med !== 'available' ? ' · ' + med : '') + '</i></span></button>'; }).join('') + '</div>';
-  if (r.sessions.length) out += '<div class="trn-src-grp"><h5>Sessions</h5>' + r.sessions.map(function (s) { var tm = _trTypeMeta(s.type); return '<button class="trn-src-item" data-trn-act="gotosession" data-trn-id="' + s.id + '" type="button"><span class="trn-badge" style="--c:' + tm.c + '">' + tm.l + '</span><span><b>' + (_sqEsc(s.objective) || tm.l + ' session') + '</b><i>' + _trFmtDate(s.date) + ' · ' + s.status + '</i></span></button>'; }).join('') + '</div>';
+  if (r.players.length) out += '<div class="trn-src-grp"><h5>Players</h5>' + r.players.map(function (p) { var med = _trAvail(p); return '<button class="trn-src-item" data-trn-act="gotoplayer" data-trn-id="' + p.id + '" type="button">' + _trnAvatar(p) + '<span><b data-user-content>' + _sqEsc(p.name) + '</b><i>' + p.pos + (p.num ? ' · #' + p.num : '') + (med !== 'available' ? ' · ' + _trAvailLabel(med) : '') + '</i></span></button>'; }).join('') + '</div>';
+  if (r.sessions.length) out += '<div class="trn-src-grp"><h5>Sessions</h5>' + r.sessions.map(function (s) { var tm = _trTypeMeta(s.type); return '<button class="trn-src-item" data-trn-act="gotosession" data-trn-id="' + s.id + '" type="button"><span class="trn-badge" style="--c:' + tm.c + '">' + tm.l + '</span><span><b>' + _trTitle(s) + '</b><i>' + _trFmtDate(s.date) + '</i></span>' + _trStatusBadge(s) + '</button>'; }).join('') + '</div>';
   if (r.hints.length) out += '<div class="trn-src-grp"><h5>Sections</h5>' + r.hints.map(function (h) { return '<button class="trn-src-item trn-src-item--sec" data-trn-act="gototab" data-trn-v="' + h[0] + '" type="button"><span class="trn-src-secic">&#8250;</span><b>Open ' + h[1] + '</b></button>'; }).join('') + '</div>';
   return out;
 }
@@ -15136,9 +15316,9 @@ function _trnModalHtml() {
       + '<div class="trn-afield"><label>Start time</label><input id="trn-f-time" class="trn-input" type="time" value="' + d.startTime + '"></div>'
       + '<div class="trn-afield"><label>Duration (min)</label><input id="trn-f-dur" class="trn-input" type="number" min="20" max="180" value="' + d.duration + '"></div></div>'
       + '<div class="trn-frow"><div class="trn-afield"><label>Training type</label><select id="trn-f-type" class="trn-input">' + _trTypes().map(function (t) { return '<option value="' + t[0] + '"' + (d.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>'
-      + '<div class="trn-afield"><label>Location</label><select id="trn-f-loc" class="trn-input">' + TR_LOCS.map(function (l) { return '<option' + (d.location === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div></div>'
+      + '<div class="trn-afield"><label>Location</label><select id="trn-f-loc" class="trn-input"><option value="">—</option>' + TR_LOCS.map(function (l) { return '<option' + (d.location === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div></div>'
       + '<div class="trn-afield"><label>Main objective</label><input id="trn-f-obj" class="trn-input" type="text" value="' + _sqEsc(d.objective) + '" placeholder="e.g. sharpen pressing triggers"></div>'
-      + '<div class="trn-frow"><div class="trn-afield"><label>Intensity</label><select id="trn-f-int" class="trn-input">' + ['Low', 'Medium', 'High', 'Max'].map(function (x) { return '<option' + (d.intensity === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>'
+      + '<div class="trn-frow"><div class="trn-afield"><label>Intensity</label><select id="trn-f-int" class="trn-input"><option value="">—</option>' + ['Low', 'Medium', 'High', 'Max'].map(function (x) { return '<option' + (d.intensity === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>'
       + '<div class="trn-afield"><label>Pitch</label><input id="trn-f-pitch" class="trn-input" type="text" value="' + _sqEsc(d.pitch || '') + '" placeholder="e.g. Main grass"></div>'
       + '<div class="trn-afield"><label>Coach</label><input id="trn-f-coach" class="trn-input" type="text" value="' + _sqEsc(d.coach || '') + '" placeholder="Session lead"></div></div>'
       + '<div class="trn-frow"><div class="trn-afield"><label>Weather</label><input id="trn-f-weather" class="trn-input" type="text" value="' + _sqEsc(d.weather || '') + '" placeholder="e.g. Clear"></div>'
@@ -15148,13 +15328,13 @@ function _trnModalHtml() {
   } else if (step === 2) {
     var rows = _trRoster().map(function (p) {
       var on = d.players.indexOf(p.id) >= 0, avail = _trAvail(p);
-      return '<button class="trn-psel' + (on ? ' is-on' : '') + (avail !== 'available' ? ' is-unavail' : '') + '" data-trn-act="togglep" data-trn-id="' + p.id + '" type="button">' + _trnAvatar(p) + '<span class="trn-psel-nm">' + _sqEsc(_trnLast(p.name)) + '</span><span class="trn-psel-pos">' + p.pos + '</span>' + (avail !== 'available' ? '<span class="trn-psel-flag">' + avail + '</span>' : '<span class="trn-psel-check">&#10003;</span>') + '</button>';
+      return '<button class="trn-psel' + (on ? ' is-on' : '') + (avail !== 'available' ? ' is-unavail' : '') + '" data-trn-act="togglep" data-trn-id="' + p.id + '" type="button">' + _trnAvatar(p) + '<span class="trn-psel-nm" data-user-content>' + _sqEsc(_trnLast(p.name)) + '</span><span class="trn-psel-pos">' + p.pos + '</span>' + (avail !== 'available' ? '<span class="trn-psel-flag">' + _trAvailLabel(avail) + '</span>' : '<span class="trn-psel-check">&#10003;</span>') + '</button>';
     }).join('');
     body = '<div class="trn-ptools"><span>' + d.players.length + ' of ' + _trRoster().length + ' selected</span><span class="trn-ptools-b"><button class="trn-btn trn-btn--sm" data-trn-act="selall" type="button">Select all</button><button class="trn-btn trn-btn--sm" data-trn-act="clrall" type="button">Clear all</button></span></div><div class="trn-pgrid">' + rows + '</div><p class="trn-note">Injured / unavailable players are flagged — you can still call them in for modified work.</p>';
   } else {
     var drills = (typeof DE_DRILLS !== 'undefined' ? DE_DRILLS : []).map(function (dr) { var on = d.drills.indexOf(dr.id) >= 0, ac = (typeof DE_CATS !== 'undefined' && DE_CATS[dr.cat]) ? DE_CATS[dr.cat] : '148,163,184'; return '<button class="trn-dsel' + (on ? ' is-on' : '') + '" style="--c:' + ac + '" data-trn-act="toggled" data-trn-id="' + dr.id + '" type="button"><b>' + _sqEsc(dr.name) + '</b><span>' + dr.cat + '</span></button>'; }).join('');
-    body = '<div class="trn-frow"><div class="trn-afield"><label>Formation (session override)</label><select id="trn-f-form" class="trn-input">' + (_trFormNames().length ? _trFormNames() : ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2']).map(function (f) { return '<option' + (d.formation === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div>'
-      + '<div class="trn-afield"><label>Tactical focus</label><select id="trn-f-foc" class="trn-input">' + TR_FOCI.map(function (f) { return '<option' + (d.tacticalFocus === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div></div>'
+    body = '<div class="trn-frow"><div class="trn-afield"><label>Formation (session override)</label><select id="trn-f-form" class="trn-input"><option value="">—</option>' + (_trFormNames().length ? _trFormNames() : ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2']).map(function (f) { return '<option' + (d.formation === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div>'
+      + '<div class="trn-afield"><label>Tactical focus</label><select id="trn-f-foc" class="trn-input"><option value="">—</option>' + TR_FOCI.map(function (f) { return '<option' + (d.tacticalFocus === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div></div>'
       + (_trRec() ? '' : '<div class="trn-afield"><label>Drills from the Encyclopedia (optional · ' + d.drills.length + ' selected)</label><div class="trn-dgrid">' + drills + '</div></div>')
       + '<p class="trn-note">Formation &amp; tactical focus default to the club setup and only apply to this session — they don\'t change your saved Formation / Tactics.</p>';
   }
@@ -15166,10 +15346,11 @@ function _trnModalHtml() {
   return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card"><div class="trn-modal-h"><b>New training session</b><span class="trn-modal-step">Step ' + step + ' of 3 · ' + titles[step - 1] + '</span><button class="trn-modal-x" data-trn-act="closemodal" type="button">&#10005;</button></div>' + dots + '<div class="trn-modal-b">' + body + '</div>' + foot + '</div>';
 }
 function _trnExplainHtml() {
-  var e = _TRN.explain || {}, p = _trP(e.pid);
-  if (!p) return '';
-  var body = '<div class="trn-explain"><div class="trn-explain-h">' + _trnAvatar(p) + '<div><b>' + _sqEsc(p.name) + '</b><span>' + (e.label || 'Best player') + '</span></div></div><p class="trn-explain-t">' + e.text + '</p></div>';
-  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card trn-modal-card--sm"><div class="trn-modal-h"><b>Why ' + _sqEsc(_trnLast(p.name)) + '?</b><button class="trn-modal-x" data-trn-act="closemodal" type="button">&#10005;</button></div><div class="trn-modal-b">' + body + '</div></div>';
+  var e = _TRN.explain || {}, p = _trP(e.pid), a = e.agg;
+  if (!p || !a) return '';
+  var body = '<div class="trn-explain"><div class="trn-explain-h">' + _trnAvatar(p) + '<div><b data-user-content>' + _sqEsc(p.name) + '</b><span>' + e.label + '</span></div></div><div class="trn-rmetrics">'
+    + _trnStat('Average rating', _trFix(a.avgRating, 2), '/10', 'blue') + _trnStat('Attendance', a.attendancePct, '%', 'green') + _trnStat('Completed sessions', a.completed, '', 'violet') + _trnStat('Late', a.late, '', 'amber') + _trnStat('Absent', a.absent, '', a.absent ? 'red' : 'n') + '</div></div>';
+  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card trn-modal-card--sm"><div class="trn-modal-h"><b>' + e.label + '</b><button class="trn-modal-x" data-trn-act="closemodal" type="button" aria-label="Close">&#10005;</button></div><div class="trn-modal-b">' + body + '</div></div>';
 }
 // ── Professional analytics charts (animated SVG, real records only) ──────────
 function _trnIsoWeek(d) {
@@ -15209,49 +15390,38 @@ function _trnChtBars(bars, col, unit) {
 function _trnChtCard(title, sub, last, chart) {
   return '<div class="trn-chtcard"><div class="trn-chtcard-h"><b>' + title + '</b><em>' + last + '</em></div>' + chart + '<span class="trn-chtcard-s">' + sub + '</span></div>';
 }
-// Builds every dashboard chart from REAL completed/recorded session records.
-// No pseudo-random values; empty state until real sessions exist.
-function _trnCharts() {
-  var comp = _trCompleted().slice().sort(function (a, b) { return (a.completedAt || Date.parse(a.date) || 0) - (b.completedAt || Date.parse(b.date) || 0); });
-  var all = (typeof _trSessionsSorted === 'function') ? _trSessionsSorted() : [];
-  if (!comp.length) {
-    return _trnPanel('Professional analytics', 'Real-time charts', _trEmpty('&#128202;', 'Analytics build automatically', 'Complete training sessions and attendance, load, fitness, rating and injury trends chart here — straight from real records.', true));
-  }
-  var att = [], load = [], rating = [], fit = [], ready = [], rec = [], inj = [], perf = [];
-  comp.forEach(function (s) {
-    var lbl = _trFmtDate(s.date);
-    var pr = 0, ab = 0, injn = 0; (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') pr++; else if (a === 'absent') ab++; if (a === 'injured') injn++; });
-    att.push({ label: lbl, v: (pr + ab) ? Math.round(pr / (pr + ab) * 100) : 0 });
-    load.push({ label: lbl, v: (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0) });
-    var rs = []; (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); });
-    var avgR = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : 0;
-    rating.push({ label: lbl, v: Math.round(avgR * 10) / 10 });
-    perf.push({ label: lbl, v: Math.round(avgR * 10) });                       // team performance index (rating×10)
-    var cds = []; (s.players || []).forEach(function (id) { var p = _trP(id); if (p && typeof p.cond === 'number') cds.push(p.cond); });
-    var f = cds.length ? Math.round(cds.reduce(function (x, y) { return x + y; }, 0) / cds.length) : 0;
-    fit.push({ label: lbl, v: f });
-    ready.push({ label: lbl, v: _trnClamp(Math.round(f - (100 - f) * 0.25), 0, 100) });
-    rec.push({ label: lbl, v: _trnClamp(f, 0, 100) });
-    inj.push({ label: lbl, v: injn });
+// Every chart is drawn from completed sessions, and only from those that recorded its figure.
+function _trChartCard(title, sub, series, unit, draw) {
+  return _trnChtCard(title, sub, _trLast(series, unit), series.length ? draw(series) : _trNote('Nothing recorded yet'));
+}
+// One point is no line: a single session is drawn as a bar with its date.
+function _trLine(col, unit) { return function (x) { return x.length > 1 ? _trnChtLine(x, col, unit) : _trnChtBars(x, col, unit); }; }
+function _trBars(col, unit) { return function (x) { return _trnChtBars(x.map(function (b, i) { return { label: b.label, short: b.short || String(i + 1), v: b.v }; }), col, unit); }; }
+function _trPerPeriod(sessions, fn) {
+  var wk = {}, mo = {};
+  sessions.forEach(function (s) {
+    if (!s.date) return; var d = new Date(s.date + 'T00:00:00'), v = fn(s); if (isNaN(d.getTime()) || v == null) return;
+    var w = _trnIsoWeek(d), m = s.date.slice(0, 7); wk[w] = (wk[w] || 0) + v; mo[m] = (mo[m] || 0) + v;
   });
-  var weekMap = {}, monMap = {};
-  all.forEach(function (s) { if (!s.date) return; var d; try { d = new Date(s.date + 'T00:00:00'); } catch (e) { return; } var wk = _trnIsoWeek(d); weekMap[wk] = (weekMap[wk] || 0) + 1; var mo = s.date.slice(0, 7); monMap[mo] = (monMap[mo] || 0) + 1; });
-  var weekBars = Object.keys(weekMap).sort().slice(-8).map(function (k) { return { label: k, short: 'W' + k.split('-W')[1], v: weekMap[k] }; });
-  var monBars = Object.keys(monMap).sort().slice(-6).map(function (k) { return { label: k, short: k.slice(5), v: monMap[k] }; });
-  var lv = function (a) { return a.length ? a[a.length - 1].v : 0; };
-  var cards = [
-    _trnChtCard('Attendance Trend', 'Per session', lv(att) + '%', _trnChtLine(att, '52,211,153', '%')),
-    _trnChtCard('Training Load Trend', 'Minutes / session', lv(load) + ' min', _trnChtLine(load, '96,165,250', ' min')),
-    _trnChtCard('Fitness Trend', 'Avg participant condition', lv(fit) + '%', _trnChtLine(fit, '74,222,128', '%')),
-    _trnChtCard('Readiness Trend', 'Derived from condition', lv(ready) + '%', _trnChtLine(ready, '45,212,191', '%')),
-    _trnChtCard('Recovery Trend', 'Regeneration index', lv(rec) + '%', _trnChtLine(rec, '125,211,252', '%')),
-    _trnChtCard('Injury Trend', 'Injured marks / session', lv(inj) + '', _trnChtBars(inj.map(function (x, i) { return { label: x.label, short: (i + 1) + '', v: x.v }; }), '251,113,133')),
-    _trnChtCard('Average Rating Trend', 'Coach ratings', (lv(rating)).toFixed(1), _trnChtLine(rating, '244,183,64')),
-    _trnChtCard('Team Performance Trend', 'Rating index', lv(perf) + '', _trnChtLine(perf, '167,139,250')),
-    _trnChtCard('Weekly Sessions', 'Sessions / week', lv(weekBars) + '', _trnChtBars(weekBars, '96,165,250')),
-    _trnChtCard('Monthly Sessions', 'Sessions / month', lv(monBars) + '', _trnChtBars(monBars, '167,139,250')),
-  ].join('');
-  return _trnPanel('Professional analytics', comp.length + ' completed session' + (comp.length === 1 ? '' : 's') + ' · live from records', '<div class="trn-chtgrid">' + cards + '</div>');
+  return {
+    week: Object.keys(wk).sort().slice(-8).map(function (k) { return { label: k, short: k.slice(5), v: wk[k] }; }),
+    month: Object.keys(mo).sort().slice(-6).map(function (k) { return { label: k, short: k.slice(5), v: mo[k] }; })
+  };
+}
+function _trTrendCards(comp) {
+  return _trChartCard('Attendance', 'Per session', _trSeries(comp, function (s) { return _trAttRate([s]); }), '%', _trLine('52,211,153', '%'))
+    + _trChartCard('Average rating', 'Per session', _trSeries(comp, function (s) { var r = _trAvgRating([s]); return r == null ? null : Math.round(r * 10) / 10; }), '', _trLine('244,183,64'))
+    + _trChartCard('Training minutes', 'Per session', _trSeries(comp, _trMinutes), ' min', _trLine('96,165,250', ' min'))
+    + _trChartCard('Injured', 'Per session', _trSeries(comp, function (s) { var m = _trMarks([s]); return m.total ? m.injured : null; }), '', _trBars('251,113,133'));
+}
+function _trnCharts() {
+  var comp = _trByDate(_trCompleted());
+  if (!comp.length) return _trnPanel('Training sessions', '', _trEmpty('&#128202;', 'No completed sessions yet', _TR_FILL, true));
+  var per = _trPerPeriod(comp, function () { return 1; });
+  return _trnPanel('Training sessions', 'From completed sessions', '<div class="trn-chtgrid">' + _trTrendCards(comp)
+    + _trChartCard('Sessions', 'Per week', per.week, '', _trBars('96,165,250'))
+    + _trChartCard('Sessions', 'Per month', per.month, '', _trBars('167,139,250'))
+    + '</div>');
 }
 // ── Phase 2 · Professional Analytics — radar/scatter/bubble from real records ──
 function _trnRadar(axes, seriesList) {
@@ -15279,719 +15449,293 @@ function _trnScatter(points, opts) {
 }
 function _trnAnData() {
   var an = _TRN.an || {}, view = an.view || 'weekly', days = view === 'weekly' ? 7 : view === 'monthly' ? 31 : null;
-  var filt = function (list) { return list.filter(function (s) { if (an.type && s.type !== an.type) return false; if (days) { var d = s.completedAt || Date.parse(s.date) || 0; if (!d || (Date.now() - d) > days * 86400000) return false; } return true; }); };
-  var comp = filt(_trCompleted()), rec = filt(_trRecorded()), profiles = _trnProfiles();
-  var rows = profiles.map(function (x) { var a = _trPlayerAgg(x.p.id, rec), ca = _trPlayerAgg(x.p.id, comp); return { p: x.p, prof: x, fitness: x.fitness, readiness: x.readiness, recovery: _trnClamp(100 - x.fatigue, 0, 100), attendance: a.attendancePct, rating: ca.avgRating, load: _trnPlayerLoad(x.p.id, rec), technical: x.technical, physical: x.physical, mental: x.tactical, riskScore: _trnClamp((100 - x.readiness) + (x.avail === 'injured' ? 40 : 0), 0, 140) }; });
-  var frows = rows.filter(function (x) { return (!an.pid || x.p.id === an.pid) && (!an.pos || x.p.cat === an.pos); });
-  return { view: view, days: days, comp: comp, rec: rec, rows: rows, frows: frows, an: an };
+  var filt = function (list) { return _trFilterByRange(list, days).filter(function (s) { return !an.type || s.type === an.type; }); };
+  var comp = filt(_trCompleted()), rec = filt(_trRecorded());
+  var rows = _trnProfiles().map(function (x) {
+    var a = _trPlayerAgg(x.p.id, rec), ca = _trPlayerAgg(x.p.id, comp);
+    return { p: x.p, prof: x, fitness: x.fitness, attendance: a.attendancePct, rating: ca.avgRating, load: _trnPlayerLoad(x.p.id, rec), technical: x.technical, physical: x.physical, defending: x.defending };
+  }).filter(function (x) { return (!an.pid || x.p.id === an.pid) && (!an.pos || x.p.cat === an.pos); });
+  return { view: view, comp: comp, rec: rec, rows: rows, an: an };
 }
-function _trnAnKpis(d) {
-  var t = _trnTeam(), comp = d.comp, rec = d.rec, rows = d.rows;
-  var n = 0, dn = 0; rec.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { n++; dn++; } else if (a === 'absent') dn++; }); });
-  var att = dn ? Math.round(n / dn * 100) : null;
-  var rs = []; comp.forEach(function (s) { (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); });
-  var avgR = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : null;
-  var perf = avgR != null ? Math.round(avgR * 10) : null;
-  var eff = (att != null && avgR != null) ? Math.round(att * (avgR / 10)) : null;
-  var inj = rows.filter(function (r) { return r.prof.avail === 'injured'; }).length;
-  var avail = rows.length ? Math.round((rows.length - inj) / rows.length * 100) : 100;
-  var trends = []; _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, comp); if (a.seq && a.seq.length >= 2) trends.push(_trnTrendDelta(a)); });
-  var dev = trends.length ? _trnClamp(Math.round(50 + (trends.reduce(function (x, y) { return x + y; }, 0) / trends.length) * 10), 0, 100) : null;
-  var loads = rows.map(function (r) { return r.load; }).filter(function (l) { return l > 0; });
-  var avgLoad = loads.length ? Math.round(loads.reduce(function (x, y) { return x + y; }, 0) / loads.length) : null;
-  return [
-    { k: 'Team Performance Index', v: perf, unit: '', tip: 'Average coach rating × 10 across completed sessions in the selected range.', empty: perf == null },
-    { k: 'Training Efficiency', v: eff, unit: '', tip: 'Attendance % × (average rating ÷ 10) — turning up AND performing.', empty: eff == null },
-    { k: 'Team Readiness', v: t.readiness, unit: '%', tip: 'Derived from real Player.condition, injury status and recent ratings.', empty: false },
-    { k: 'Average Fitness', v: t.fitness, unit: '%', tip: 'Mean of real Player.condition across the squad.', empty: false },
-    { k: 'Attendance Rate', v: att, unit: '%', tip: 'Present+Late ÷ (Present+Late+Absent) over recorded sessions in range.', empty: att == null },
-    { k: 'Medical Availability', v: avail, unit: '%', tip: 'Share of squad not flagged injured (real availability).', empty: false },
-    { k: 'Player Development Index', v: dev, unit: '', tip: '50 baseline ± average coach-rating trend across players (needs ≥2 rated sessions).', empty: dev == null },
-    { k: 'Average Training Load', v: avgLoad, unit: 'min', tip: 'Mean real training minutes per player (present/late × duration) in range.', empty: avgLoad == null }
-  ];
-}
+// Current period against the one before it.
 function _trnAnCompare() {
-  var rec = _trRecorded(), comp = _trCompleted(), now = Date.now();
-  var win = function (list, a0, a1, fn) { return fn(list.filter(function (s) { var d = s.completedAt || Date.parse(s.date) || 0, dd = (now - d) / 86400000; return d && dd >= a0 && dd < a1; })); };
-  var attFn = function (ss) { var n = 0, d = 0; ss.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { n++; d++; } else if (a === 'absent') d++; }); }); return d ? Math.round(n / d * 100) : null; };
-  var ratFn = function (ss) { var rs = []; ss.forEach(function (s) { (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); }); return rs.length ? +(rs.reduce(function (x, y) { return x + y; }, 0) / rs.length).toFixed(2) : null; };
-  var loadFn = function (ss) { var m = 0; ss.forEach(function (s) { m += (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0); }); return m; };
-  var out = [];
-  [['Week', 'Attendance', rec, 7, attFn, '%'], ['Week', 'Avg rating', comp, 7, ratFn, ''], ['Week', 'Load', comp, 7, loadFn, ' AU'], ['Month', 'Attendance', rec, 31, attFn, '%'], ['Month', 'Avg rating', comp, 31, ratFn, ''], ['Season', 'Avg rating', comp, 1000, ratFn, '']].forEach(function (c) { out.push({ period: c[0], metric: c[1], cur: win(c[2], 0, c[3], c[4]), prev: win(c[2], c[3], c[3] * 2, c[4]), unit: c[5] }); });
+  var rec = _trRecorded(), comp = _trCompleted(), now = Date.now(), out = [];
+  var win = function (list, a0, a1) { return list.filter(function (s) { var dd = (now - _trT(s)) / 86400000; return _trT(s) && dd > -1 && dd >= a0 && dd < a1; }); };
+  var att = function (l) { return _trAttRate(l); }, rat = function (l) { var r = _trAvgRating(l); return r == null ? null : +r.toFixed(2); };
+  var mins = function (l) { var v = l.map(_trMinutes).filter(function (x) { return x != null; }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) : null; };
+  [['Per week', 'Attendance', rec, 7, att, '%'], ['Per week', 'Average rating', comp, 7, rat, ''], ['Per week', 'Training minutes', rec, 7, mins, ' min'], ['Per month', 'Attendance', rec, 31, att, '%'], ['Per month', 'Average rating', comp, 31, rat, '']].forEach(function (c) {
+    out.push({ period: c[0], metric: c[1], cur: c[4](win(c[2], -1, c[3])), prev: c[4](win(c[2], c[3], c[3] * 2)), unit: c[5] });
+  });
   return out;
 }
+var _TR_LINES = [['gk', 'Goalkeepers'], ['df', 'Defenders'], ['mf', 'Midfielders'], ['fw', 'Attackers']];
 function _trnAnPositions(d) {
-  var groups = { gk: 'Goalkeepers', df: 'Defenders', mf: 'Midfielders', fw: 'Attackers' }, out = [];
-  Object.keys(groups).forEach(function (cat) {
-    var g = d.rows.filter(function (r) { return r.p.cat === cat; }); if (!g.length) return;
-    var avg = function (fn) { var v = g.map(fn).filter(function (x) { return typeof x === 'number'; }); return v.length ? Math.round(v.reduce(function (a, b) { return a + b; }, 0) / v.length) : null; };
-    var inj = g.filter(function (r) { return r.prof.avail === 'injured'; }).length;
-    var rv = g.map(function (r) { return r.rating; }).filter(function (x) { return typeof x === 'number'; });
-    out.push({ cat: cat, name: groups[cat], n: g.length, fitness: avg(function (r) { return r.fitness; }), readiness: avg(function (r) { return r.readiness; }), attendance: avg(function (r) { return r.attendance; }), load: avg(function (r) { return r.load; }), rating: rv.length ? +(rv.reduce(function (a, b) { return a + b; }, 0) / rv.length).toFixed(1) : null, avail: Math.round((g.length - inj) / g.length * 100) });
-  });
-  return out;
+  return _TR_LINES.map(function (l) {
+    var g = d.rows.filter(function (r) { return r.p.cat === l[0]; }); if (!g.length) return null;
+    var avg = function (k) { return _trMean(g.map(function (r) { return r[k]; }).filter(function (x) { return typeof x === 'number'; })); };
+    return { name: l[1], n: g.length, fitness: _trRound(avg('fitness')), attendance: _trRound(avg('attendance')), load: _trRound(avg('load')), rating: _trFix(avg('rating')), avail: g.filter(function (r) { return r.prof.avail === 'available'; }).length };
+  }).filter(Boolean);
 }
-function _trnAnInsights(d, cmp) {
-  var out = [];
-  var att = cmp.filter(function (c) { return c.period === 'Week' && c.metric === 'Attendance'; })[0];
-  if (att && att.cur != null && att.prev != null) { var diff = att.cur - att.prev; out.push((diff >= 0 ? 'Team attendance improved ' : 'Attendance dropped ') + Math.abs(diff) + '% vs last week (' + att.prev + '% → ' + att.cur + '%).'); }
-  var rat = cmp.filter(function (c) { return c.period === 'Month' && c.metric === 'Avg rating'; })[0];
-  if (rat && rat.cur != null && rat.prev != null) { var d2 = +(rat.cur - rat.prev).toFixed(2); out.push('Average rating this month ' + (d2 >= 0 ? 'up ' : 'down ') + Math.abs(d2) + ' vs last month.'); }
-  var pos = _trnAnPositions(d); if (pos.length > 1) { var byLoad = pos.slice().filter(function (p) { return p.load != null; }).sort(function (a, b) { return b.load - a.load; }); if (byLoad.length && byLoad[0].load) out.push(byLoad[0].name + ' carry the highest training load (' + byLoad[0].load + ' min avg).'); }
-  var risky = d.rows.filter(function (r) { return r.load > 0 && r.recovery < 60; }); if (risky.length) out.push(risky.length + ' player' + (risky.length === 1 ? '' : 's') + ' have high load and low recovery — monitor.');
-  var inj = d.rows.filter(function (r) { return r.prof.avail === 'injured'; }); if (inj.length) out.push(inj.length + ' player' + (inj.length === 1 ? '' : 's') + ' currently unavailable (medical).');
-  if (!out.length) out.push('Not enough completed sessions yet to surface trends — insights build automatically as you record training.');
-  return out;
-}
-function _trnAnColor(r) { return r.readiness >= 75 ? '74,222,128' : r.readiness >= 55 ? '96,165,250' : r.readiness >= 40 ? '251,191,36' : '251,113,133'; }
 function _trnAnalytics() {
+  var none = _trNoSquad(); if (none) return none;
   _TRN.an = _TRN.an || { view: 'weekly', type: '', pid: '', pos: '', pidA: '', pidB: '' };
-  var an = _TRN.an, d = _trnAnData();
-  var rangeLbl = an.view === 'weekly' ? 'Last 7 days' : an.view === 'monthly' ? 'Last 30 days' : 'Full season';
+  var an = _TRN.an, d = _trnAnData(), rows = d.rows, roster = _trRoster();
+  var rangeLbl = an.view === 'weekly' ? 'Last 7 days' : an.view === 'monthly' ? 'Last 30 days' : 'Season';
   var views = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['season', 'Season']].map(function (v) { return '<button class="trn-rtab' + (an.view === v[0] ? ' is-on' : '') + '" data-trn-act="anview" data-trn-v="' + v[0] + '" type="button">' + v[1] + '</button>'; }).join('');
-  var sel = function (key, opts) { return '<select class="trn-input trn-ansel" data-trn-anset="' + key + '">' + opts + '</select>'; };
-  var posO = '<option value="">All positions</option>' + [['gk', 'Goalkeepers'], ['df', 'Defenders'], ['mf', 'Midfielders'], ['fw', 'Attackers']].map(function (p) { return '<option value="' + p[0] + '"' + (an.pos === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('');
-  var typeO = '<option value="">All types</option>' + _trTypes().map(function (t) { return '<option value="' + t[0] + '"' + (an.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('');
-  var plO = function (curr) { return '<option value="">Player…</option>' + _trRoster().map(function (p) { return '<option value="' + p.id + '"' + (curr === p.id ? ' selected' : '') + '>' + _sqEsc(_trnLast(p.name)) + '</option>'; }).join(''); };
-  var filters = '<div class="trn-rctrl"><div class="trn-rtabs">' + views + '</div><div class="trn-anfilters">' + sel('pos', posO) + sel('type', typeO) + sel('pid', '<option value="">All players</option>' + _trRoster().map(function (p) { return '<option value="' + p.id + '"' + (an.pid === p.id ? ' selected' : '') + '>' + _sqEsc(_trnLast(p.name)) + '</option>'; }).join('')) + '</div></div>';
-  // KPIs
-  var kpis = _trnAnKpis(d);
-  var kpiHtml = '<div class="trn-rmetrics">' + kpis.map(function (k) { return '<div class="trn-stat trn-stat--violet" title="' + _sqEsc(k.tip) + '"><span class="trn-stat-l">' + k.k + '</span><span class="trn-stat-v">' + (k.empty ? '—' : k.v + (k.unit ? '<i>' + k.unit + '</i>' : '')) + '</span></div>'; }).join('') + '</div>';
-  // Player comparison radar
-  var pa = an.pidA || (d.rows[0] && d.rows[0].p.id), pb = an.pidB || (d.rows[1] && d.rows[1].p.id);
-  var rA = d.rows.filter(function (r) { return r.p.id === pa; })[0], rB = d.rows.filter(function (r) { return r.p.id === pb; })[0];
-  var axes = [{ label: 'Fitness' }, { label: 'Readiness' }, { label: 'Attend' }, { label: 'Rating' }, { label: 'Recovery' }, { label: 'Technical' }, { label: 'Physical' }, { label: 'Mental' }];
-  var toV = function (r) { return r ? [r.fitness, r.readiness, r.attendance || 0, (r.rating != null ? r.rating * 10 : 0), r.recovery, r.technical, r.physical, r.mental] : []; };
-  var cmpRadar = (rA && rB) ? _trnRadar(axes, [{ name: _trnLast(rA.p.name), color: '96,165,250', values: toV(rA) }, { name: _trnLast(rB.p.name), color: '244,183,64', values: toV(rB) }]) : _trEmpty('&#128101;', 'Select two players', 'Pick two players to compare their profiles.', false);
-  var cmpLegend = (rA && rB) ? '<div class="trn-anleg"><span class="trn-anleg-i"><i style="background:#60a5fa"></i>' + _sqEsc(_trnLast(rA.p.name)) + '</span><span class="trn-anleg-i"><i style="background:#f4b740"></i>' + _sqEsc(_trnLast(rB.p.name)) + '</span></div>' : '';
-  var cmpSel = '<div class="trn-anfilters">' + sel('pidA', plO(pa)) + '<span class="trn-anvs">vs</span>' + sel('pidB', plO(pb)) + '</div>';
-  var comparePanel = _trnPanel('Player comparison', 'Radar profile · real metrics', cmpSel + cmpRadar + cmpLegend + '<p class="trn-note">Rating is scaled ×10; Technical/Physical/Mental are derived from overall rating &amp; position. Fitness = real condition; attendance &amp; rating from real records.</p>');
-  // Team balance by department radar (avg per dept on the same axes)
+  var sel = function (key, label, opts) { return '<select class="trn-input trn-ansel" data-trn-anset="' + key + '" aria-label="' + label + '">' + opts + '</select>'; };
+  var opt = function (list, cur) { return list.map(function (p) { return '<option value="' + p[0] + '"' + (cur === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join(''); };
+  var filters = '<div class="trn-rctrl"><div class="trn-rtabs">' + views + '</div><div class="trn-anfilters">'
+    + sel('pos', 'Position', '<option value="">All positions</option>' + opt(_TR_LINES, an.pos)) + sel('type', 'Training', '<option value="">All types</option>' + opt(_trTypes(), an.type))
+    + sel('pid', 'Player', '<option value="">All players</option>' + roster.map(function (p) { return _trPlayerOpt(p, an.pid === p.id); }).join('')) + '</div></div>';
+  var ids = {}; rows.forEach(function (r) { ids[r.p.id] = 1; });
+  var only = function (list) { return an.pid || an.pos ? list.map(function (s) { return Object.assign({}, s, { players: (s.players || []).filter(function (id) { return ids[id]; }) }); }) : list; };
+  var loads = rows.map(function (r) { return r.load; }).filter(function (v) { return v != null; }), fits = rows.map(function (r) { return r.fitness; }).filter(function (v) { return v != null; });
+  var kpis = '<div class="trn-rmetrics">'
+    + _trnStat('Completed sessions', d.comp.length, '', 'violet')
+    + _trnStat('Attendance', _trAttRate(only(d.rec)), '%', 'green')
+    + _trnStat('Average rating', _trFix(_trAvgRating(only(d.comp)), 2), '/10', 'blue')
+    + _trnStat('Minutes per player', _trRound(_trMean(loads)), 'min', 'teal')
+    + _trnStat('Condition', _trRound(_trMean(fits)), '%', 'green')
+    + _trnStat('Available', rows.filter(function (r) { return r.prof.avail === 'available'; }).length + '/' + rows.length, '', 'violet') + '</div>';
+  // Two players on the figures recorded for both.
+  var pa = an.pidA || (rows[0] && rows[0].p.id), pb = an.pidB || (rows[1] && rows[1].p.id);
+  var find = function (id) { return rows.filter(function (r) { return r.p.id === id; })[0]; }, rA = find(pa), rB = find(pb);
+  var axes = [['Condition', 'fitness', 1, '%'], ['Attendance', 'attendance', 1, '%'], ['Rating', 'rating', 10, ''], ['Technical', 'technical', 1, ''], ['Physical', 'physical', 1, ''], ['Defending', 'defending', 1, '']].filter(function (x) { return rA && rB && rA[x[1]] != null && rB[x[1]] != null; });
+  var cols = ['96,165,250', '244,183,64'];
+  var val = function (r, x) { return x[1] === 'rating' ? r.rating.toFixed(1) : Math.round(r[x[1]]) + x[3]; };
+  var cmpBody = !(rA && rB) ? _trEmpty('&#128202;', 'Nothing comparable recorded yet', '', false)
+    : !axes.length ? _trEmpty('&#128202;', 'Nothing comparable recorded yet', _TR_DASH, false)
+    : '<div class="trn-grid2">' + (axes.length > 2 ? '<div>' + _trnRadar(axes.map(function (x) { return { label: x[0] }; }), [rA, rB].map(function (r, i) { return { color: cols[i], values: axes.map(function (x) { return r[x[1]] * x[2]; }) }; })) + '</div>' : '')
+      + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th></th>' + [rA, rB].map(function (r, i) { return '<th style="color:rgb(' + cols[i] + ')" data-user-content>' + _sqEsc(_trnLast(r.p.name)) + '</th>'; }).join('') + '</tr></thead><tbody>' + axes.map(function (x) { return '<tr><td>' + x[0] + '</td><td><b>' + val(rA, x) + '</b></td><td><b>' + val(rB, x) + '</b></td></tr>'; }).join('') + '</tbody></table></div></div>';
+  var plO = function (curr) { return '<option value="">—</option>' + roster.map(function (p) { return _trPlayerOpt(p, curr === p.id); }).join(''); };
+  var comparePanel = _trnPanel('Player comparison', rangeLbl, '<div class="trn-anfilters">' + sel('pidA', 'Player', plO(pa)) + '<span class="trn-anvs" aria-hidden="true">vs</span>' + sel('pidB', 'Compare with', plO(pb)) + '</div>' + cmpBody);
   var pos = _trnAnPositions(d);
-  var deptSeries = pos.slice(0, 4).map(function (p, i) { var cols = ['96,165,250', '52,211,153', '244,183,64', '167,139,250']; return { name: p.name, color: cols[i], values: [p.fitness || 0, p.readiness || 0, p.attendance || 0, (p.rating != null ? p.rating * 10 : 0), 0, 0, 0, 0] }; });
-  // department radar only needs the first 4 real axes
-  var deptAxes = [{ label: 'Fitness' }, { label: 'Readiness' }, { label: 'Attend' }, { label: 'Rating' }];
-  var deptSeries4 = pos.slice(0, 4).map(function (p, i) { var cols = ['96,165,250', '52,211,153', '244,183,64', '167,139,250']; return { name: p.name, color: cols[i], values: [p.fitness || 0, p.readiness || 0, p.attendance || 0, (p.rating != null ? p.rating * 10 : 0)] }; });
-  var deptRadar = pos.length ? _trnRadar(deptAxes, deptSeries4) : _trEmpty('&#9917;', 'No squad data', 'Department balance appears once players are loaded.', false);
-  var posTable = pos.length ? '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Department</th><th>Players</th><th>Fitness</th><th>Readiness</th><th>Attend</th><th>Load</th><th>Rating</th><th>Avail</th></tr></thead><tbody>' + pos.map(function (p) { return '<tr><td><b>' + p.name + '</b></td><td>' + p.n + '</td><td>' + (p.fitness == null ? '—' : p.fitness + '%') + '</td><td>' + (p.readiness == null ? '—' : p.readiness + '%') + '</td><td>' + (p.attendance == null ? '—' : p.attendance + '%') + '</td><td>' + (p.load == null ? '—' : p.load) + '</td><td>' + (p.rating == null ? '—' : p.rating) + '</td><td>' + p.avail + '%</td></tr>'; }).join('') + '</tbody></table></div>' : '';
-  var deptPanel = _trnPanel('Team &amp; position analytics', 'By department · ' + rangeLbl, '<div class="trn-grid2"><div>' + deptRadar + (pos.length ? '<div class="trn-anleg">' + deptSeries4.map(function (s) { return '<span class="trn-anleg-i"><i style="background:rgb(' + s.color + ')"></i>' + _sqEsc(s.name) + '</span>'; }).join('') + '</div>' : '') + '</div><div>' + posTable + '</div></div>');
-  // Time comparisons
-  var cmp = _trnAnCompare();
-  var cmpRows = cmp.map(function (c) { var has = c.cur != null && c.prev != null; var diff = has ? +(c.cur - c.prev).toFixed(2) : null; var pctv = (has && c.prev) ? Math.round((c.cur - c.prev) / Math.abs(c.prev) * 100) : null; var tone = diff == null ? 'muted' : diff >= 0 ? 'adv' : 'risk'; return '<tr><td>' + c.period + '</td><td>' + c.metric + '</td><td>' + (c.prev == null ? '—' : c.prev + c.unit) + '</td><td>' + (c.cur == null ? '—' : c.cur + c.unit) + '</td><td class="trn-an-' + tone + '">' + (diff == null ? '—' : (diff >= 0 ? '+' : '') + diff + c.unit) + '</td><td class="trn-an-' + tone + '">' + (pctv == null ? '—' : (pctv >= 0 ? '+' : '') + pctv + '%') + '</td></tr>'; }).join('');
-  var cmpTable = '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Period</th><th>Metric</th><th>Previous</th><th>Current</th><th>Change</th><th>%</th></tr></thead><tbody>' + cmpRows + '</tbody></table></div>';
-  var insights = _trnAnInsights(d, cmp);
-  var insightHtml = '<div class="trn-notifs">' + insights.map(function (x) { return '<div class="trn-notif trn-notif--bal" style="cursor:default"><span class="trn-notif-ic">&#128161;</span><div class="trn-notif-b"><p>' + _sqEsc(x) + '</p></div></div>'; }).join('') + '</div>';
-  var insightPanel = _trnPanel('What the coach should know', 'Deterministic — from real records, not ML', insightHtml + '<div style="margin-top:14px">' + cmpTable + '</div>');
-  // Advanced (scatter + bubble), collapsible
-  var withData = d.rows.filter(function (r) { return r.load > 0 || r.rating != null || r.attendance != null; });
-  var maxLoad = Math.max.apply(null, d.rows.map(function (r) { return r.load; }).concat([1]));
-  var sp = function (fx, fy, xl, yl, need) { var pts = d.rows.filter(function (r) { return fx(r) != null && fy(r) != null; }).map(function (r) { return { x: fx(r), y: fy(r), label: _trnLast(r.p.name) + ' · ' + xl + ' ' + fx(r) + ', ' + yl + ' ' + fy(r), id: r.p.id, color: _trnAnColor(r) }; }); return _trnScatter(pts, { xlabel: xl, ylabel: yl, need: need }); };
-  var scLoadPerf = sp(function (r) { return r.load > 0 ? r.load : null; }, function (r) { return r.rating != null ? +(r.rating * 10).toFixed(0) : null; }, 'Load (min)', 'Performance', 'Needs training load + ratings.');
-  var scFitReady = sp(function (r) { return r.fitness; }, function (r) { return r.readiness; }, 'Fitness', 'Readiness', 'Needs squad condition.');
-  var scAttRat = sp(function (r) { return r.attendance; }, function (r) { return r.rating != null ? +(r.rating * 10).toFixed(0) : null; }, 'Attendance %', 'Rating', 'Needs attendance + ratings.');
-  var scRecRisk = sp(function (r) { return r.recovery; }, function (r) { return r.riskScore; }, 'Recovery', 'Injury risk', 'Needs condition data.');
-  var bubblePts = d.rows.filter(function (r) { return r.load > 0 && r.rating != null; }).map(function (r) { return { x: r.load, y: +(r.rating * 10).toFixed(0), r: _trnClamp(4 + r.load / maxLoad * 12, 4, 18), label: _trnLast(r.p.name) + ' · load ' + r.load + 'min, rating ' + r.rating.toFixed(1) + ', readiness ' + r.readiness + '%', id: r.p.id, color: _trnAnColor(r) }; });
-  var bubble = bubblePts.length ? _trnScatter(bubblePts, { xlabel: 'Training load (min)', ylabel: 'Performance', need: '' }) : _trEmpty('&#128200;', 'No load + rating data yet', 'The bubble chart needs sessions with attendance and ratings.', false);
-  var advanced = '<details class="trn-adv"><summary>Advanced charts · scatter &amp; bubble (click a point to open the player)</summary>'
-    + '<div class="trn-grid2">' + _trnPanel('Load vs Performance', 'Each point = a player', scLoadPerf) + _trnPanel('Fitness vs Readiness', 'Each point = a player', scFitReady) + '</div>'
-    + '<div class="trn-grid2">' + _trnPanel('Attendance vs Rating', 'Each point = a player', scAttRat) + _trnPanel('Recovery vs Injury risk', 'Each point = a player', scRecRisk) + '</div>'
-    + _trnPanel('Load · Performance · Minutes (bubble)', 'X load · Y performance · size minutes · colour readiness', bubble + '<p class="trn-note">Bubble size = training minutes; colour = readiness (green→red). Click a bubble to open that player.</p>')
-    + '</details>';
-  return '<div class="trn-an">' + filters
-    + _trnPanel('Executive KPIs', rangeLbl + ' · hover a card for how it’s calculated', kpiHtml)
-    + comparePanel + deptPanel + insightPanel + advanced + '</div>';
+  var posPanel = _trnPanel('Position', rangeLbl, '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Position</th><th>Players</th><th>Available</th><th>Condition</th><th>Attendance</th><th>Training minutes</th><th>Rating</th></tr></thead><tbody>' + pos.map(function (p) { return '<tr><td><b>' + p.name + '</b></td><td>' + p.n + '</td><td>' + p.avail + '</td><td>' + _sqOr(p.fitness, '%') + '</td><td>' + _sqOr(p.attendance, '%') + '</td><td>' + _sqOr(p.load) + '</td><td>' + _sqOr(p.rating) + '</td></tr>'; }).join('') + '</tbody></table></div>' + _trNote(_TR_DASH));
+  var cmpRows = _trnAnCompare().map(function (c) {
+    var has = c.cur != null && c.prev != null, diff = has ? +(c.cur - c.prev).toFixed(2) : null, tone = !diff ? 'muted' : c.metric === 'Training minutes' ? 'muted' : diff > 0 ? 'adv' : 'risk';
+    return '<tr><td>' + c.period + '</td><td>' + c.metric + '</td><td>' + _sqOr(c.prev, c.unit) + '</td><td>' + _sqOr(c.cur, c.unit) + '</td><td class="trn-an-' + tone + '">' + (diff == null ? '—' : (diff > 0 ? '+' : '') + diff + c.unit) + '</td></tr>';
+  }).join('');
+  var cmpTable = _trnPanel('Trends', 'From completed sessions', '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th></th><th></th><th>Previous</th><th>Current</th><th>Change</th></tr></thead><tbody>' + cmpRows + '</tbody></table></div>');
+  var sp = function (fx, xl) { return _trnScatter(rows.filter(function (r) { return r[fx] != null && r.rating != null; }).map(function (r) { return { x: r[fx], y: +r.rating.toFixed(1), label: _trnLast(r.p.name) + ' · ' + r[fx] + ' · ' + r.rating.toFixed(1), id: r.p.id }; }), { xlabel: xl, ylabel: 'Rating', need: _TR_FILL }); };
+  var advanced = '<div class="trn-grid2">' + _trnPanel('Training minutes', 'Each point is a player', sp('load', 'Training minutes')) + _trnPanel('Attendance', 'Each point is a player', sp('attendance', 'Attendance')) + '</div>';
+  return '<div class="trn-an">' + filters + _trnPanel('Key figures', rangeLbl, kpis) + comparePanel + posPanel + cmpTable + advanced + '</div>';
 }
-// ── Phase 3 · Executive Dashboard (club management, real records only) ──
+// ── Executive view: the same records, summed for the club management ──
 function _trnExecData() {
-  var view = _TRN.exView || 'monthly', days = view === 'weekly' ? 7 : view === 'monthly' ? 31 : null;
-  var filt = function (list) { return days ? _trFilterByRange(list, days) : list.slice(); };
-  var comp = filt(_trCompleted()), rec = filt(_trRecorded()), t = _trnTeam(), profiles = _trnProfiles();
-  var n = 0, dn = 0; rec.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { n++; dn++; } else if (a === 'absent') dn++; }); });
-  var att = dn ? Math.round(n / dn * 100) : null;
-  var rs = []; comp.forEach(function (s) { (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); });
-  var avgR = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : null;
-  var perf = avgR != null ? Math.round(avgR * 10) : null;
-  var eff = (att != null && avgR != null) ? Math.round(att * (avgR / 10)) : null;
-  var inj = profiles.filter(function (x) { return x.avail === 'injured'; }).length;
-  var avail = profiles.length ? Math.round((profiles.length - inj) / profiles.length * 100) : 100;
-  var injRate = profiles.length ? Math.round(inj / profiles.length * 100) : 0;
-  var trends = []; _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, comp); if (a.seq && a.seq.length >= 2) trends.push(_trnTrendDelta(a)); });
-  var dev = trends.length ? _trnClamp(Math.round(50 + (trends.reduce(function (x, y) { return x + y; }, 0) / trends.length) * 10), 0, 100) : null;
-  var weeks = {}; _trCompleted().forEach(function (s) { if (s.date) { try { weeks[_trnIsoWeek(new Date(s.date + 'T00:00:00'))] = 1; } catch (e) {} } });
-  var wkKeys = Object.keys(weeks).length; var seasonProg = wkKeys ? _trnClamp(Math.round(wkKeys / 12 * 100), 0, 100) : null;
-  var allS = (typeof _trAllSessions === 'function') ? _trAllSessions() : _trSessionsSorted();
-  var totalPlanned = filt(allS).length; var completion = totalPlanned ? Math.round(comp.length / totalPlanned * 100) : null;
-  var comps = [{ k: 'Fitness', v: t.fitness }, { k: 'Attendance', v: att }, { k: 'Availability', v: avail }, { k: 'Development', v: dev }, { k: 'Readiness', v: t.readiness }, { k: 'Injury (inverse)', v: 100 - injRate }, { k: 'Training completion', v: completion }];
-  var present = comps.filter(function (c) { return typeof c.v === 'number'; });
-  var health = present.length ? Math.round(present.reduce(function (a, b) { return a + b.v; }, 0) / present.length) : null;
-  return { view: view, comp: comp, rec: rec, t: t, profiles: profiles, att: att, avgR: avgR, perf: perf, eff: eff, inj: inj, avail: avail, injRate: injRate, dev: dev, seasonProg: seasonProg, completion: completion, comps: comps, health: health };
-}
-function _trnExecSummary(d) {
-  var cmp = _trnAnCompare(), parts = [];
-  var att = cmp.filter(function (c) { return c.period === 'Week' && c.metric === 'Attendance'; })[0];
-  if (att && att.cur != null && att.prev != null) { var df = att.cur - att.prev; parts.push(Math.abs(df) < 2 ? 'attendance stable' : (df > 0 ? 'attendance up ' + df + '% this week' : 'attendance down ' + Math.abs(df) + '% this week')); }
-  var rat = cmp.filter(function (c) { return c.period === 'Month' && c.metric === 'Avg rating'; })[0];
-  if (rat && rat.cur != null && rat.prev != null) { var d2 = +(rat.cur - rat.prev).toFixed(1); parts.push(d2 >= 0.1 ? 'squad improving over the last month' : d2 <= -0.1 ? 'performance dipped this month' : 'performance steady this month'); }
-  if (d.t.injured > 0) parts.push('injury rate ' + d.injRate + '% (' + d.t.injured + ' out)');
-  if (d.t.acwr > 1.3) parts.push('readiness under pressure from recent workload');
-  if (d.dev != null) parts.push(d.dev >= 55 ? 'development progressing positively' : d.dev <= 45 ? 'development needs attention' : 'development steady');
-  if (!parts.length) return 'Not enough completed sessions yet — the executive summary builds automatically from real records as training is logged.';
-  var s = parts.join('; '); return s.charAt(0).toUpperCase() + s.slice(1) + '.';
-}
-function _trnExecDepts(d) {
-  var out = [];
-  var srs = d.comp.map(function (s) { return s.sessionRating; }).filter(function (x) { return typeof x === 'number'; });
-  var sq = srs.length ? +(srs.reduce(function (a, b) { return a + b; }, 0) / srs.length).toFixed(1) : null;
-  out.push({ name: 'Coaching', metric: (sq == null ? '—' : sq + '/10'), status: 'Session quality', trend: (sq != null && sq >= 7.5 ? 'Strong' : sq != null ? 'OK' : '—'), tone: (sq != null && sq >= 7.5 ? 'adv' : 'slt'), act: 'gototab', v: 'sessions', action: 'Sessions' });
-  out.push({ name: 'Medical', metric: d.avail + '%', status: d.inj + ' injured', trend: (d.injRate <= 5 ? 'Healthy' : d.injRate <= 15 ? 'Watch' : 'Concern'), tone: (d.injRate <= 5 ? 'adv' : d.injRate <= 15 ? 'slt' : 'risk'), act: 'gototab', v: 'load', action: 'Load & Fitness' });
-  out.push({ name: 'Performance', metric: (d.perf == null ? '—' : d.perf), status: 'Performance index', trend: (d.perf != null && d.perf >= 75 ? 'High' : d.perf != null ? 'Fair' : '—'), tone: (d.perf != null && d.perf >= 75 ? 'adv' : 'bal'), act: 'gototab', v: 'analytics', action: 'Analytics' });
-  out.push({ name: 'Attendance', metric: (d.att == null ? '—' : d.att + '%'), status: 'Attendance rate', trend: (d.att != null && d.att >= 90 ? 'Excellent' : d.att != null && d.att >= 75 ? 'Good' : d.att != null ? 'Low' : '—'), tone: (d.att != null && d.att >= 90 ? 'adv' : d.att != null && d.att >= 75 ? 'slt' : 'risk'), act: 'gototab', v: 'attendance', action: 'Attendance' });
-  out.push({ name: 'Player Development', metric: (d.dev == null ? '—' : d.dev), status: 'Development index', trend: (d.dev != null && d.dev >= 55 ? 'Rising' : d.dev != null && d.dev <= 45 ? 'Falling' : d.dev != null ? 'Steady' : '—'), tone: (d.dev != null && d.dev >= 55 ? 'adv' : d.dev != null && d.dev <= 45 ? 'risk' : 'slt'), act: 'gototab', v: 'individual', action: 'Individual' });
-  out.push({ name: 'Training', metric: (d.completion == null ? '—' : d.completion + '%'), status: 'Completion', trend: (d.completion != null && d.completion >= 80 ? 'On track' : d.completion != null ? 'Behind' : '—'), tone: (d.completion != null && d.completion >= 80 ? 'adv' : 'bal'), act: 'gototab', v: 'sessions', action: 'Sessions' });
-  out.push({ name: 'AI Recommendations', metric: 'View', status: 'Coach guidance', trend: 'Ready', tone: 'bal', act: 'gototab', v: 'ai', action: 'AI Coach' });
-  return out;
-}
-function _trnExecAlerts(d) {
-  var t = d.t, a = [];
-  if (t.injured > 0) a.push({ sev: 'Critical', t: 'Medical attention required', txt: t.injured + ' player(s) flagged injured', act: 'gototab', v: 'load' });
-  d.profiles.filter(function (x) { return x.avail !== 'injured' && x.readiness < 45; }).slice(0, 3).forEach(function (x) { a.push({ sev: 'High', t: 'High injury risk', txt: _trnLast(x.p.name) + ' readiness ' + x.readiness + '%', act: 'gotoplayer', id: x.p.id }); });
-  if (t.acwr > 1.3) a.push({ sev: 'High', t: 'High workload', txt: 'Team ACWR ' + t.acwr.toFixed(2) + ' — deload advised', act: 'gototab', v: 'load' });
-  if (d.att != null && d.att < 75) a.push({ sev: 'High', t: 'Low attendance', txt: 'Attendance ' + d.att + '% this period', act: 'gototab', v: 'attendance' });
-  d.profiles.filter(function (x) { return x.avail !== 'injured' && x.readiness >= 45 && x.readiness < 60; }).slice(0, 2).forEach(function (x) { a.push({ sev: 'Medium', t: 'Readiness warning', txt: _trnLast(x.p.name) + ' readiness ' + x.readiness + '%', act: 'gotoplayer', id: x.p.id }); });
-  if (!d.comp.length) a.push({ sev: 'Medium', t: 'Missing training sessions', txt: 'No completed sessions in the selected period', act: 'gototab', v: 'sessions' });
-  if (!a.length) a.push({ sev: 'Low', t: 'All clear', txt: 'No priority alerts — squad status is healthy.', act: 'gototab', v: 'dashboard' });
-  return a;
-}
-function _trnExecDecisions(d) {
-  var t = d.t, out = [];
-  if (t.acwr > 1.3) out.push({ txt: 'Reduce workload this week', why: 'ACWR ' + t.acwr.toFixed(2) + ' (>1.3)' });
-  if (t.fatigue >= 55 || t.readiness < 60) out.push({ txt: 'Schedule a recovery session', why: 'fatigue ' + t.fatigue + '%, readiness ' + t.readiness + '%' });
-  if (d.avgR != null && d.avgR < 6.5) out.push({ txt: 'Increase technical training quality', why: 'avg rating ' + d.avgR.toFixed(2) });
-  if (t.injured > 0) out.push({ txt: 'Monitor injured players', why: t.injured + ' unavailable' });
-  if (d.att != null && d.att < 80) out.push({ txt: 'Improve attendance', why: 'attendance ' + d.att + '%' });
-  if (!out.length) out.push({ txt: 'Maintain current programme', why: 'metrics within healthy ranges' });
-  return out;
-}
-function _trnExecTrends() {
-  var comp = _trCompleted().slice().sort(function (a, b) { return (a.completedAt || Date.parse(a.date) || 0) - (b.completedAt || Date.parse(b.date) || 0); });
-  if (!comp.length) return _trEmpty('&#128202;', 'No executive trends yet', 'Monthly performance, injury, attendance, readiness, fitness, load and availability trends build from completed sessions.', false);
-  var total = _trRoster().length || 1;
-  var perfS = [], attS = [], injS = [], loadS = [], fitS = [], readyS = [], availS = [], cum = [], run = 0;
-  comp.forEach(function (s) {
-    var lbl = _trFmtDate(s.date), pr = 0, ab = 0, injn = 0, rs = [], cds = [];
-    (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') pr++; else if (a === 'absent') ab++; if (a === 'injured') injn++; var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); var p = _trP(id); if (p && typeof p.cond === 'number') cds.push(p.cond); });
-    var avg = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : 0;
-    perfS.push({ label: lbl, v: Math.round(avg * 10) }); run += avg; cum.push({ label: lbl, v: Math.round(run) });
-    attS.push({ label: lbl, v: (pr + ab) ? Math.round(pr / (pr + ab) * 100) : 0 });
-    injS.push({ label: lbl, v: injn });
-    loadS.push({ label: lbl, v: (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0) });
-    var f = cds.length ? Math.round(cds.reduce(function (x, y) { return x + y; }, 0) / cds.length) : 0;
-    fitS.push({ label: lbl, v: f }); readyS.push({ label: lbl, v: _trnClamp(Math.round(f - (100 - f) * 0.25), 0, 100) });
-    availS.push({ label: lbl, v: Math.max(0, total - injn) });
-  });
-  var lv = function (a) { return a.length ? a[a.length - 1].v : 0; };
-  return '<div class="trn-chtgrid">'
-    + _trnChtCard('Monthly Performance', 'Rating index / session', lv(perfS) + '', _trnChtLine(perfS, '167,139,250'))
-    + _trnChtCard('Season Development', 'Cumulative rating', lv(cum) + '', _trnChtLine(cum, '52,211,153'))
-    + _trnChtCard('Injury Trend', 'Injured / session', lv(injS) + '', _trnChtBars(injS.map(function (x, i) { return { label: x.label, short: (i + 1) + '', v: x.v }; }), '251,113,133'))
-    + _trnChtCard('Attendance Trend', 'Per session', lv(attS) + '%', _trnChtLine(attS, '96,165,250', '%'))
-    + _trnChtCard('Readiness Trend', 'Per session', lv(readyS) + '%', _trnChtLine(readyS, '74,222,128', '%'))
-    + _trnChtCard('Fitness Trend', 'Per session', lv(fitS) + '%', _trnChtLine(fitS, '45,212,191', '%'))
-    + _trnChtCard('Training Load Trend', 'Minutes / session', lv(loadS) + '', _trnChtLine(loadS, '244,183,64'))
-    + _trnChtCard('Squad Availability', 'Available / session', lv(availS) + '', _trnChtLine(availS, '125,211,252'))
-    + '</div>';
-}
-function _trnExecStaff(d) {
-  var comp = d.comp;
-  if (!comp.length) return _trEmpty('&#128100;', 'No staff data yet', 'Training completion, session quality, coach ratings, frequency and consistency appear once sessions are completed.', false);
+  var view = _TRN.exView || 'monthly', days = view === 'weekly' ? 7 : view === 'monthly' ? 31 : null, today = _trToday();
+  var comp = _trFilterByRange(_trCompleted(), days), rec = _trFilterByRange(_trRecorded(), days), t = _trnTeam();
+  var due = _trFilterByRange(_trAllSessions(), days).filter(function (s) { return s.status !== 'cancelled' && s.status !== 'draft' && (s.date || '') <= today; }).length;
   var srs = comp.map(function (s) { return s.sessionRating; }).filter(function (x) { return typeof x === 'number'; });
-  var sq = srs.length ? +(srs.reduce(function (a, b) { return a + b; }, 0) / srs.length).toFixed(1) : null;
-  var weeks = {}; comp.forEach(function (s) { if (s.date) { try { weeks[_trnIsoWeek(new Date(s.date + 'T00:00:00'))] = 1; } catch (e) {} } });
-  var wk = Object.keys(weeks).length || 1, freq = +(comp.length / wk).toFixed(1);
-  var consistency = _trnClamp(Math.round(wk / 12 * 100), 0, 100);
-  return '<div class="trn-rmetrics">'
-    + _trnStat('Training completion', d.completion == null ? '—' : d.completion, d.completion == null ? '' : '<i>%</i>', 'green')
-    + _trnStat('Session quality', sq == null ? '—' : sq, sq == null ? '' : '<i>/10</i>', 'blue')
-    + _trnStat('Coach ratings', d.avgR == null ? '—' : d.avgR.toFixed(2), '', 'violet')
-    + _trnStat('Session frequency', freq, '<i>/wk</i>', 'teal')
-    + _trnStat('Consistency', consistency, '<i>%</i>', 'amber')
-    + '</div>';
+  return { view: view, comp: comp, rec: rec, t: t, att: _trAttRate(rec), avgR: _trAvgRating(comp), quality: _trMean(srs), due: due,
+    label: view === 'weekly' ? 'Last 7 days' : view === 'monthly' ? 'Last 30 days' : 'Season' };
 }
+function _trnExecKpis(d) {
+  return [['Completed sessions', d.comp.length + '/' + d.due, ''], ['Attendance', d.att, '%'], ['Average rating', _trFix(d.avgR, 2), '/10'], ['Session rating', _trFix(d.quality), '/10'], ['Available', d.t.n ? d.t.available + '/' + d.t.n : null, ''], ['Injured', d.t.n ? d.t.injured : null, ''], ['Team condition', d.t.fitness, '%']];
+}
+function _trPrint(title, sub, body) {
+  try {
+    var w = window.open('', '_blank'); if (!w) { _trnToast('Allow pop-ups to export'); return; }
+    w.document.write('<html><head><title>' + title + '</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:26px;color:#111}h1{font-size:22px;margin:0 0 4px}p.sub{color:#666;margin:0 0 18px}.m{display:inline-block;margin:6px 22px 10px 0}.m span{display:block;color:#666;font-size:11px}.m b{font-size:19px}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #d1d5db;padding:6px 9px;font-size:12px;text-align:left}th{background:#f3f4f6}</style></head><body><h1>' + title + '</h1><p class="sub">' + '<span>' + sub + '</span> · ' + new Date().toLocaleString() + '</p>' + body + '</body></html>');
+    w.document.close(); if (window.I18N_DOM) I18N_DOM.translateTree(w.document.body);
+    w.focus(); setTimeout(function () { try { w.print(); } catch (e) {} }, 350);
+  } catch (e) { _trnToast('Export failed'); }
+}
+function _trPrintStats(list) { return '<div>' + list.map(function (k) { return '<span class="m"><span>' + k[0] + '</span><b>' + _sqOr(k[1], k[2]) + '</b></span>'; }).join('') + '</div>'; }
+function _trPrintTable(head, rows) { return '<table><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (i ? '' : ' data-user-content') + '>' + _sqEsc(String(c)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'; }
 function _trnExecPrint() {
   if (typeof window === 'undefined') return;
-  var d = _trnExecData(), nm = function (v) { return v == null ? '—' : v; };
-  var K = [['Club Health', d.health], ['Overall Performance', d.perf], ['Readiness', d.t.readiness + '%'], ['Availability', d.avail + '%'], ['Injury Rate', d.injRate + '%'], ['Attendance', nm(d.att != null ? d.att + '%' : null)], ['Development', nm(d.dev)], ['Training Efficiency', nm(d.eff)]];
-  var h = '<html><head><title>Executive Report</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:26px;color:#111}h1{font-size:22px;margin:0 0 4px}p.sub{color:#666;margin:0 0 18px}.m{display:inline-block;margin:6px 22px 10px 0}.m span{display:block;color:#666;font-size:11px}.m b{font-size:19px}</style></head><body>';
-  h += '<h1>Executive Report</h1><p class="sub">' + (d.view === 'weekly' ? 'Last 7 days' : d.view === 'monthly' ? 'Last 30 days' : 'Full season') + ' · generated ' + new Date().toLocaleString() + '</p>';
-  h += '<div>' + K.map(function (k) { return '<span class="m"><span>' + k[0] + '</span><b>' + nm(k[1]) + '</b></span>'; }).join('') + '</div>';
-  h += '<h3>Executive summary</h3><p>' + _sqEsc(_trnExecSummary(d)) + '</p>';
-  h += '<h3>Priority alerts</h3><ul>' + _trnExecAlerts(d).map(function (a) { return '<li><b>[' + a.sev + ']</b> ' + a.t + ' — ' + _sqEsc(a.txt) + '</li>'; }).join('') + '</ul>';
-  h += '<h3>Recommended decisions</h3><ul>' + _trnExecDecisions(d).map(function (x) { return '<li>' + _sqEsc(x.txt) + ' <i>(' + _sqEsc(x.why) + ')</i></li>'; }).join('') + '</ul>';
-  h += '</body></html>';
-  try { var w = window.open('', '_blank'); if (!w) { _trnToast('Allow pop-ups to export'); return; } w.document.write(h); w.document.close(); w.focus(); setTimeout(function () { try { w.print(); } catch (e) {} }, 350); } catch (e) { _trnToast('Export failed'); }
+  var d = _trnExecData();
+  _trPrint('Executive', d.label, _trPrintStats(_trnExecKpis(d)) + '<h3>Recommendations</h3><ul>' + _trnAIRecs().map(function (r) { return '<li><b>' + r.title + '</b>' + (r.val == null ? '' : ' (' + r.val + ')') + ' — ' + r.body + '</li>'; }).join('') + '</ul>');
 }
 function _trnExec() {
+  var none = _trNoSquad(); if (none) return none;
   _TRN.exView = _TRN.exView || 'monthly';
-  var d = _trnExecData(), rangeLbl = d.view === 'weekly' ? 'Last 7 days' : d.view === 'monthly' ? 'Last 30 days' : 'Full season';
+  var d = _trnExecData(), t = d.t;
   var views = [['weekly', 'Weekly'], ['monthly', 'Monthly'], ['season', 'Season']].map(function (v) { return '<button class="trn-rtab' + (d.view === v[0] ? ' is-on' : '') + '" data-trn-act="exview" data-trn-v="' + v[0] + '" type="button">' + v[1] + '</button>'; }).join('');
-  var expo = '<div class="trn-rexports"><button class="trn-rbtn" data-trn-act="execpdf" type="button">&#8681; PDF</button><button class="trn-rbtn" data-trn-act="execpdf" type="button">&#128438; Print</button><button class="trn-rbtn" data-trn-act="exportcsv" type="button">&#8681; Excel</button></div>';
-  var controls = '<div class="trn-rctrl"><div class="trn-rtabs">' + views + '</div>' + expo + '</div>';
-  // Club Health Score + components
-  var health = d.health != null
-    ? '<div class="trn-health"><div class="trn-health-ring">' + _trnRing(d.health, 'Club Health', '', _trnTone(d.health)) + '</div><div class="trn-health-comp">' + d.comps.map(function (c) { var v = typeof c.v === 'number' ? c.v : null; return '<div class="trn-hcomp" title="' + _sqEsc(c.k) + ' — one component of the club health score (equal-weighted average of real metrics)"><span>' + c.k + '</span><span class="trn-hcomp-bar"><i class="trn-mini--' + _trnTone(v || 0) + '" style="width:' + (v || 0) + '%"></i></span><b>' + (v == null ? '—' : v) + '</b></div>'; }).join('') + '</div></div>'
-    : _trEmpty('&#127942;', 'Club Health Score building', 'Complete sessions and the composite score (fitness, attendance, availability, development, readiness, injury, completion) appears here.', false);
-  var kpis = [['Overall Club Performance', d.perf, '', 'Average coach rating × 10 across completed sessions in range.'], ['Team Readiness', d.t.readiness, '%', 'Derived from real condition, injury status and recent ratings.'], ['Squad Availability', d.avail, '%', 'Share of squad not flagged injured.'], ['Injury Rate', d.injRate, '%', 'Share of squad currently injured.'], ['Attendance Rate', d.att, '%', 'Present+Late ÷ (Present+Late+Absent) over recorded sessions in range.'], ['Player Development Index', d.dev, '', '50 baseline ± average coach-rating trend (needs ≥2 rated sessions).'], ['Training Efficiency', d.eff, '', 'Attendance % × (average rating ÷ 10).'], ['Season Progress', d.seasonProg, '%', 'Share of recent weeks (of 12) with at least one completed session.']];
-  var kpiHtml = '<div class="trn-rmetrics">' + kpis.map(function (k) { var e = (k[1] == null); return '<div class="trn-stat trn-stat--violet" title="' + _sqEsc(k[3]) + '"><span class="trn-stat-l">' + k[0] + '</span><span class="trn-stat-v">' + (e ? '—' : k[1] + (k[2] ? '<i>' + k[2] + '</i>' : '')) + '</span></div>'; }).join('') + '</div>';
-  var summaryHtml = '<div class="trn-aisum"><span class="trn-aisum-ic">&#128202;</span><p>' + _sqEsc(_trnExecSummary(d)) + '</p></div>';
-  var depts = _trnExecDepts(d);
-  var deptHtml = '<div class="trn-depts">' + depts.map(function (x) { return '<div class="trn-dept"><div class="trn-dept-h"><b>' + x.name + '</b><span class="trn-dept-trend trn-dept-trend--' + x.tone + '">' + x.trend + '</span></div><div class="trn-dept-m"><b>' + x.metric + '</b><span>' + x.status + '</span></div><button class="trn-btn trn-btn--sm" data-trn-act="' + x.act + '"' + (x.v ? ' data-trn-v="' + x.v + '"' : '') + ' type="button">' + x.action + '</button></div>'; }).join('') + '</div>';
-  // Squad overview
-  var avail = d.profiles.filter(function (x) { return x.avail === 'available'; }).length;
-  var injured = d.profiles.filter(function (x) { return x.avail === 'injured'; }).length;
-  var suspended = d.profiles.filter(function (x) { return x.avail === 'suspended'; }).length;
-  var recovering = d.profiles.filter(function (x) { return x.avail !== 'injured' && x.avail !== 'suspended' && x.readiness < 70; }).length;
-  var byLoad = d.profiles.map(function (x) { return { p: x.p, load: _trnPlayerLoad(x.p.id, d.rec) }; }).sort(function (a, b) { return b.load - a.load; })[0];
-  var lowReady = d.profiles.slice().sort(function (a, b) { return a.readiness - b.readiness; })[0];
-  var topP = null; d.profiles.forEach(function (x) { var a = _trPlayerAgg(x.p.id, d.comp); if (a.avgRating != null && (!topP || a.avgRating > topP.r)) topP = { p: x.p, r: a.avgRating }; });
-  var squadStats = '<div class="trn-rmetrics">' + _trnStat('Available', avail, '', 'green') + _trnStat('Injured', injured, '', injured ? 'red' : 'muted') + _trnStat('Recovering', recovering, '', recovering ? 'amber' : 'muted') + _trnStat('Suspended', suspended, '', suspended ? 'red' : 'muted') + '</div>';
-  var exp = function (lbl, p, val) { return p ? '<button class="trn-exp" data-trn-act="gotoplayer" data-trn-id="' + p.id + '" type="button"><span>' + lbl + '</span><b>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + val + '</i></button>' : ''; };
-  var squadTop = '<div class="trn-exsquad">' + (byLoad && byLoad.load > 0 ? exp('Highest workload', byLoad.p, byLoad.load + ' min') : '') + (lowReady ? exp('Lowest readiness', lowReady.p, lowReady.readiness + '%') : '') + (topP ? exp('Highest performer', topP.p, topP.r.toFixed(1)) : '') + '</div>';
-  var alerts = _trnExecAlerts(d);
-  var alertHtml = '<div class="trn-notifs">' + alerts.map(function (a) { var attr = ' data-trn-act="' + a.act + '"' + (a.id ? ' data-trn-id="' + a.id + '"' : '') + (a.v ? ' data-trn-v="' + a.v + '"' : ''); return '<button class="trn-notif trn-alert-' + a.sev.toLowerCase() + '"' + attr + ' type="button"><span class="trn-sevtag trn-sevtag--' + a.sev.toLowerCase() + '">' + a.sev + '</span><div class="trn-notif-b"><b>' + a.t + '</b><p>' + _sqEsc(a.txt) + '</p></div><span class="trn-notif-go">&#8250;</span></button>'; }).join('') + '</div>';
-  var decisions = _trnExecDecisions(d);
-  var decHtml = '<div class="trn-decs">' + decisions.map(function (x) { return '<div class="trn-dec"><span class="trn-dec-ic">&#9989;</span><div><b>' + _sqEsc(x.txt) + '</b><i>' + _sqEsc(x.why) + '</i></div></div>'; }).join('') + '</div>';
-  var advanced = '<details class="trn-adv"><summary>Executive trends &amp; staff performance</summary>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Executive trends</h3><span class="trn-panel-tag">From real sessions</span></div>' + _trnExecTrends() + '</div>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Staff performance</h3><span class="trn-panel-tag">Only if data exists</span></div>' + _trnExecStaff(d) + '</div>'
-    + '</details>';
-  return '<div class="trn-an">' + controls
-    + _trnPanel('Club health &amp; executive KPIs', rangeLbl + ' · hover a card for how it’s calculated', health + '<div style="margin-top:16px">' + kpiHtml + '</div>')
-    + _trnPanel('Executive summary', 'Deterministic — from real records, not ML', summaryHtml)
-    + _trnPanel('Departments', 'Status · trend · quick action', deptHtml)
-    + _trnPanel('Squad, alerts &amp; decisions', rangeLbl, squadStats + squadTop + '<div class="trn-grid2" style="margin-top:14px"><div><h4 class="trn-subh">Priority alerts</h4>' + alertHtml + '</div><div><h4 class="trn-subh">Recommended decisions</h4>' + decHtml + '</div></div>')
-    + advanced + '</div>';
+  var controls = '<div class="trn-rctrl"><div class="trn-rtabs">' + views + '</div><div class="trn-rexports"><button class="trn-rbtn" data-trn-act="execpdf" type="button"><span aria-hidden="true">&#128438;</span> <span>Print</span></button><button class="trn-rbtn" data-trn-act="exportcsv" type="button"><span aria-hidden="true">&#8681;</span> <span data-no-i18n>Excel</span></button></div></div>';
+  var tones = ['violet', 'green', 'blue', 'violet', 'green', t.injured ? 'red' : 'n', 'teal'];
+  var kpis = '<div class="trn-rmetrics">' + _trnExecKpis(d).map(function (k, i) { return _trnStat(k[0], k[1], k[2], tones[i]); }).join('') + '</div>' + _trNote(_TR_DASH);
+  var load = t.ps.map(function (x) { return { p: x.p, v: _trnPlayerLoad(x.p.id, d.rec) }; }).filter(function (x) { return x.v; }).sort(function (a, b) { return b.v - a.v; })[0], best = _trBestPlayer(d.comp);
+  var cards = []; if (load) cards.push(_trCard(load.p, _trJoin(['Training minutes', load.v]))); if (best) cards.push(_trCard(best.p, _trJoin(['Average rating', best.agg.avgRating.toFixed(1)])));
+  var comp = _trByDate(d.comp);
+  return '<div class="trn-an">' + controls + _trnPanel('Key figures', d.label, kpis)
+    + '<div class="trn-grid2">' + _trnPanel('Recommendations', 'From the club\'s own record', _trnRecList(_trnAIRecs()))
+    + _trnPanel('Best training players', d.label, _trCards(cards, _TR_FILL)) + '</div>'
+    + _trnPanel('Trends', 'From completed sessions', comp.length ? '<div class="trn-chtgrid">' + _trTrendCards(comp) + '</div>' : _trEmpty('&#128202;', 'No completed sessions yet', _TR_FILL, false)) + '</div>';
 }
-// ── Phase 4 · AI Match Preparation (real records only; deterministic) ──
 var MN_KEY = 'familista.training.matchnotes.v1';
 function _trMnLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var r = window.localStorage.getItem(_trNs(MN_KEY)); if (r) { var o = JSON.parse(r); if (Array.isArray(o)) return o; } } } catch (e) {} return []; }
 function _trMnSave(list) { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_trNs(MN_KEY), JSON.stringify(list || [])); } catch (e) {} }
-function _trnMatchData() {
-  var t = _trnTeam(), profiles = _trnProfiles(), comp = _trCompleted(), rec = _trRecorded();
-  var rows = profiles.map(function (x) {
-    var ca = _trPlayerAgg(x.p.id, comp), a = _trPlayerAgg(x.p.id, rec);
-    var rating = ca.avgRating, attendance = a.attendancePct, load = _trnPlayerLoad(x.p.id, rec);
-    var score = x.readiness * 0.35 + x.fitness * 0.3 + (rating != null ? rating * 10 : 60) * 0.2 + (attendance != null ? attendance : 80) * 0.15;
-    var riskScore = _trnClamp((100 - x.readiness) + (x.avail === 'injured' ? 40 : 0) + (x.fatigue > 60 ? 15 : 0), 0, 140);
-    return { p: x.p, prof: x, cat: x.p.cat, fitness: x.fitness, readiness: x.readiness, recovery: _trnClamp(100 - x.fatigue, 0, 100), attendance: attendance, rating: rating, load: load, avail: x.avail, riskScore: riskScore, score: x.avail === 'injured' ? -1 : Math.round(score) };
-  });
-  return { t: t, rows: rows, comp: comp, rec: rec, hasData: comp.length > 0 };
-}
-function _trnMatchXI(md) {
-  var fmt = _trFormationName();
-  var parts = fmt.split('-').map(function (x) { return parseInt(x, 10) || 0; });
-  var def = parts[0] || 4, fwd = parts[parts.length - 1] || 3, mid = parts.length >= 3 ? parts.slice(1, parts.length - 1).reduce(function (a, b) { return a + b; }, 0) : (parts[1] || 3);
-  var avail = md.rows.filter(function (r) { return r.avail !== 'injured' && r.avail !== 'suspended'; }).sort(function (a, b) { return b.score - a.score; });
-  var used = {}, pick = function (cat, k) { var out = []; avail.forEach(function (r) { if (out.length >= k || used[r.p.id]) return; if (r.cat === cat) { out.push(r); used[r.p.id] = 1; } }); return out; };
-  var gk = pick('gk', 1); if (!gk.length) avail.forEach(function (r) { if (!gk.length && !used[r.p.id]) { gk.push(r); used[r.p.id] = 1; } });
-  var d = pick('df', def), m = pick('mf', mid), f = pick('fw', fwd);
-  var need = 1 + def + mid + fwd, chosen = gk.concat(d, m, f);
-  avail.forEach(function (r) { if (chosen.length >= need || used[r.p.id]) return; chosen.push(r); used[r.p.id] = 1; });
-  return { formation: fmt, gk: gk, def: d, mid: m, fwd: f, xi: chosen.slice(0, need), avail: avail, used: used, need: need };
-}
-function _trnMatchReason(r) { var p = []; p.push('readiness ' + r.readiness + '%'); p.push('fitness ' + r.fitness + '%'); if (r.rating != null) p.push('rating ' + r.rating.toFixed(1)); if (r.attendance != null) p.push(r.attendance + '% attendance'); return p.join(' · '); }
-function _trnMatchBrief(md, xi) {
-  var t = md.t, out = [];
-  var low = md.rows.filter(function (r) { return r.avail !== 'injured'; }).sort(function (a, b) { return a.readiness - b.readiness; })[0];
-  if (low && low.readiness < 55) out.push('Rest or manage ' + _trnLast(low.p.name) + ' (readiness ' + low.readiness + '%).');
-  if (t.acwr > 1.3 || t.fatigue >= 55) out.push('Reduce pressing intensity — workload elevated (ACWR ' + t.acwr.toFixed(2) + ', fatigue ' + t.fatigue + '%).');
-  out.push(t.fitness >= 85 ? 'Team fitness is excellent (' + t.fitness + '%).' : t.fitness >= 70 ? 'Team fitness is solid (' + t.fitness + '%).' : 'Team fitness is below par (' + t.fitness + '%) — manage minutes.');
-  var mids = md.rows.filter(function (r) { return r.cat === 'mf'; }), midLoad = mids.length ? Math.round(mids.reduce(function (a, b) { return a + b.load; }, 0) / mids.length) : 0, allLoad = md.rows.length ? Math.round(md.rows.reduce(function (a, b) { return a + b.load; }, 0) / md.rows.length) : 0;
-  if (midLoad > allLoad * 1.2 && allLoad > 0) out.push('Midfield is carrying the highest load (' + midLoad + ' min avg) — consider rotation.');
-  var defInj = md.rows.filter(function (r) { return r.cat === 'df' && r.avail === 'injured'; }).length;
-  out.push(defInj === 0 ? 'Defensive unit is fully available.' : defInj + ' defender(s) unavailable — adjust the back line.');
-  if (!md.hasData) return ['No completed sessions yet — the match brief builds from real training records.'];
-  return out;
-}
-function _trnMatchConfidence(md) {
-  var t = md.t, comp = md.comp;
-  var n = 0, dn = 0; md.rec.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { n++; dn++; } else if (a === 'absent') dn++; }); });
-  var att = dn ? Math.round(n / dn * 100) : null;
-  var inj = md.rows.filter(function (r) { return r.avail === 'injured'; }).length;
-  var avail = md.rows.length ? Math.round((md.rows.length - inj) / md.rows.length * 100) : 100;
-  var allS = (typeof _trAllSessions === 'function') ? _trFilterByRange(_trAllSessions(), 7) : [], recent = _trFilterByRange(comp, 7);
-  var completion = allS.length ? Math.round(recent.length / allS.length * 100) : null;
-  var comps = [{ k: 'Readiness', v: t.readiness }, { k: 'Fitness', v: t.fitness }, { k: 'Availability', v: avail }, { k: 'Attendance', v: att }, { k: 'Injury (inverse)', v: 100 - (md.rows.length ? Math.round(inj / md.rows.length * 100) : 0) }, { k: 'Training completion', v: completion }];
-  var present = comps.filter(function (c) { return typeof c.v === 'number'; });
-  var score = present.length ? Math.round(present.reduce(function (a, b) { return a + b.v; }, 0) / present.length) : null;
-  return { score: score, comps: comps, att: att, avail: avail, completion: completion, inj: inj };
-}
+// ── Match preparation: the saved lineup, who is available, and the coach's own notes ──
 function _trnMatch() {
-  var md = _trnMatchData(), t = md.t, xi = _trnMatchXI(md), conf = _trnMatchConfidence(md);
-  // Availability buckets
-  var buckets = { Available: [], Limited: [], Recovery: [], Injured: [], Unavailable: [] };
-  md.rows.forEach(function (r) { if (r.avail === 'injured') buckets.Injured.push(r); else if (r.avail === 'suspended') buckets.Unavailable.push(r); else if (r.readiness < 50) buckets.Recovery.push(r); else if (r.readiness < 70 || r.fitness < 70) buckets.Limited.push(r); else buckets.Available.push(r); });
-  var tacticalReady = t.readiness >= 75 && conf.avail >= 85 ? 'Ready' : t.readiness >= 60 ? 'Caution' : 'Limited';
-  // 1) Top cards
-  var xiCount = xi.xi.length;
-  var kpis = [
-    ['Match Readiness', t.readiness, '%', 'Team readiness from real condition, injuries and recent ratings.', false],
-    ['Expected ' + _trXiLabel(), xiCount ? xiCount + '/' + xi.need : null, '', 'Best available XI generated from readiness, fitness, attendance, injury status, load and recent performance.', xiCount === 0],
-    ['Squad Availability', conf.avail, '%', 'Share of squad not injured.', false],
-    ['Injury Risk', t.risk, '', 'Team injury-risk band from real fatigue, load and availability.', false],
-    ['Tactical Readiness', tacticalReady, '', 'Derived from team readiness + squad availability.', false],
-    ['Training Status', md.hasData ? (md.comp.length + ' done') : null, '', 'Completed training sessions on record.', !md.hasData],
-    ['Recommended Formation', xi.formation, '', 'Your club formation setup (from Formation/Tactics).', false],
-    ['Overall Match Confidence', conf.score, '', 'Composite of readiness, fitness, availability, attendance, injury and training completion.', conf.score == null]
-  ];
-  var kpiHtml = '<div class="trn-rmetrics">' + kpis.map(function (k) { return '<div class="trn-stat trn-stat--violet" title="' + _sqEsc(k[3]) + '"><span class="trn-stat-l">' + k[0] + '</span><span class="trn-stat-v">' + (k[4] ? '—' : k[1] + (k[2] ? '<i>' + k[2] + '</i>' : '')) + '</span></div>'; }).join('') + '</div>';
-  var confHealth = conf.score != null
-    ? '<div class="trn-health"><div class="trn-health-ring">' + _trnRing(conf.score, 'Match Confidence', '', _trnTone(conf.score)) + '</div><div class="trn-health-comp">' + conf.comps.map(function (c) { var v = typeof c.v === 'number' ? c.v : null; return '<div class="trn-hcomp" title="' + _sqEsc(c.k) + ' component of match confidence"><span>' + c.k + '</span><span class="trn-hcomp-bar"><i class="trn-mini--' + _trnTone(v || 0) + '" style="width:' + (v || 0) + '%"></i></span><b>' + (v == null ? '—' : v) + '</b></div>'; }).join('') + '</div></div>'
-    : _trEmpty('&#9917;', 'Match confidence building', 'Complete sessions and the confidence score (readiness, fitness, availability, attendance, injury, completion) appears here.', false);
-  // 2) Starting XI + reasons
-  var xiRow = function (r, pos) { return '<button class="trn-xirow" data-trn-act="gotoplayer" data-trn-id="' + r.p.id + '" type="button"><span class="trn-xipos">' + pos + '</span>' + _trnAvatar(r.p) + '<span class="trn-xinm"><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><i>' + _trnMatchReason(r) + '</i></span><span class="trn-xiscore">' + r.score + '</span></button>'; };
-  var posOf = function (cat) { return cat === 'gk' ? 'GK' : cat === 'df' ? 'DEF' : cat === 'fw' ? 'FWD' : 'MID'; };
-  // Fill players (added to reach 11 when a line was short) — render them too so the full XI always shows.
-  var xiExtra = xi.xi.slice(xi.gk.length + xi.def.length + xi.mid.length + xi.fwd.length);
-  var xiHtml = xi.xi.length
-    ? '<div class="trn-xi">' + xi.gk.map(function (r) { return xiRow(r, 'GK'); }).join('') + xi.def.map(function (r) { return xiRow(r, 'DEF'); }).join('') + xi.mid.map(function (r) { return xiRow(r, 'MID'); }).join('') + xi.fwd.map(function (r) { return xiRow(r, 'FWD'); }).join('') + xiExtra.map(function (r) { return xiRow(r, posOf(r.cat)); }).join('') + '</div>'
-    : _trEmpty('&#128101;', 'Not enough available players', 'Load the real squad and the ' + _trXiLabel() + ' generates from readiness, fitness, attendance, injuries, load and form.', false);
-  // 3) Bench
-  var bench = xi.avail.filter(function (r) { return !xi.used[r.p.id]; }).slice(0, 7);
-  var benchHtml = bench.length
-    ? '<div class="trn-bench">' + bench.map(function (r, i) { return '<button class="trn-brow" data-trn-act="gotoplayer" data-trn-id="' + r.p.id + '" type="button"><span class="trn-bpri">' + (i + 1) + '</span>' + _trnAvatar(r.p) + '<span class="trn-xinm"><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><i>fit ' + r.fitness + '% · ready ' + r.readiness + '%' + (r.rating != null ? ' · form ' + r.rating.toFixed(1) : '') + '</i></span><span class="trn-xiscore">' + r.score + '</span></button>'; }).join('') + '</div>'
-    : '<p class="trn-note">No further available players for the bench.</p>';
-  // 4) Match risk
-  var risks = [];
-  md.rows.forEach(function (r) {
-    if (r.avail === 'injured') risks.push({ p: r.p, sev: 'Critical', txt: 'injured — unavailable' });
-    else if (r.readiness < 45) risks.push({ p: r.p, sev: 'High', txt: 'low readiness (' + r.readiness + '%)' });
-    else if (r.load > 0 && r.recovery < 55) risks.push({ p: r.p, sev: 'High', txt: 'poor recovery (' + r.recovery + '%) with load ' + r.load + ' min' });
-    else if (r.readiness < 60) risks.push({ p: r.p, sev: 'Medium', txt: 'readiness warning (' + r.readiness + '%)' });
-    else if (r.attendance != null && r.attendance < 70) risks.push({ p: r.p, sev: 'Medium', txt: 'attendance ' + r.attendance + '%' });
-  });
-  risks = risks.slice(0, 8);
-  var riskHtml = risks.length
-    ? '<div class="trn-notifs">' + risks.map(function (a) { return '<button class="trn-notif trn-alert-' + a.sev.toLowerCase() + '" data-trn-act="gotoplayer" data-trn-id="' + a.p.id + '" type="button"><span class="trn-sevtag trn-sevtag--' + a.sev.toLowerCase() + '">' + a.sev + '</span><div class="trn-notif-b"><b>' + _sqEsc(_trnLast(a.p.name)) + '</b><p>' + a.txt + '</p></div><span class="trn-notif-go">&#8250;</span></button>'; }).join('') + '</div>'
-    : '<p class="trn-note">No match risks flagged — squad is in good shape.</p>';
-  // 5) Tactical prep
-  var tac = _trTac(), defAvail = buckets.Available.concat(buckets.Limited).filter(function (r) { return r.cat === 'df'; }).length;
-  var tacCards = [
-    ['Formation', xi.formation, 'Club setup'],
-    ['Pressing', t.fitness >= 82 ? 'High press viable' : 'Medium block', 'fitness ' + t.fitness + '%'],
-    ['Defensive block', defAvail >= 3 ? 'Compact & set' : 'Reshuffle needed', defAvail + ' defenders available'],
-    ['Build-up', buckets.Available.filter(function (r) { return r.cat === 'mf'; }).length >= 2 ? 'Play through midfield' : 'Direct build-up', 'midfield availability'],
-    ['Transition', t.readiness >= 70 ? 'Quick transitions' : 'Controlled tempo', 'readiness ' + t.readiness + '%'],
-    ['Counter attack', t.fitness >= 80 ? 'Counter threat ready' : 'Limit sprints', 'fitness ' + t.fitness + '%'],
-    ['Set pieces', 'Rehearse routines', 'availability-based'],
-    ['Team compactness', t.readiness >= 65 ? 'Hold shape' : 'Stay compact, conserve', 'readiness ' + t.readiness + '%']
-  ];
-  var tacHtml = '<div class="trn-depts">' + tacCards.map(function (c) { return '<div class="trn-dept"><div class="trn-dept-h"><b>' + c[0] + '</b></div><div class="trn-dept-m"><b>' + _sqEsc(c[1]) + '</b></div><span class="trn-note" style="margin:0">' + _sqEsc(c[2]) + '</span></div>'; }).join('') + '</div><p class="trn-note">Recommendations use the squad’s real condition &amp; availability only — no opponent assumptions.</p>';
-  // 6) Brief
-  var brief = _trnMatchBrief(md, xi);
-  var briefHtml = '<div class="trn-decs">' + brief.map(function (b) { return '<div class="trn-dec"><span class="trn-dec-ic">&#9917;</span><div><b>' + _sqEsc(b) + '</b></div></div>'; }).join('') + '</div>';
-  // 7) Checklist (derived from real state)
-  var notes = _trMnLoad();
-  var recentComp = _trFilterByRange(md.comp, 7).length > 0, anyAtt = md.rec.some(function (s) { return Object.keys(s.attendance || {}).length > 0; });
-  var checks = [
-    ['Squad selected', md.rows.length > 0], [_trXiLabel(), xi.xi.length >= xi.need], ['Bench completed', bench.length >= 3],
-    ['Injuries reviewed', true], ['Attendance checked', anyAtt], ['Training completed', recentComp],
-    ['Tactical setup ready', !!_trFormationName()], ['Fitness acceptable', t.fitness >= 65], ['Readiness acceptable', t.readiness >= 60], ['Match notes prepared', notes.length > 0]
-  ];
-  var checkHtml = '<div class="trn-checks">' + checks.map(function (c) { return '<div class="trn-check trn-check--' + (c[1] ? 'ok' : 'pend') + '"><span>' + (c[1] ? '&#10003;' : '&#9675;') + '</span>' + c[0] + '</div>'; }).join('') + '</div>';
-  // 8) Availability
-  var availHtml = '<div class="trn-avwrap">' + Object.keys(buckets).map(function (k) { var g = buckets[k]; return '<div class="trn-avcol"><h4 class="trn-subh">' + k + ' (' + g.length + ')</h4>' + (g.length ? '<div class="trn-avcards">' + g.map(function (r) { return '<button class="trn-avcard trn-avcard--' + k.toLowerCase() + '" data-trn-act="gotoplayer" data-trn-id="' + r.p.id + '" type="button">' + _trnAvatar(r.p) + '<span><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><i>' + r.readiness + '% ready</i></span></button>'; }).join('') + '</div>' : '<p class="trn-note" style="margin:0">None</p>') + '</div>'; }).join('') + '</div>';
-  // 10) Coach notes (client-durable; edit/history)
-  var noteHist = notes.slice().reverse().slice(0, 8).map(function (n, i) { var idx = notes.length - 1 - i; return '<div class="trn-mnote"><span>' + (n.ts ? new Date(n.ts).toLocaleString() : '') + '</span><p>' + _sqEsc(n.text) + '</p><button class="trn-btn trn-btn--sm" data-trn-act="mnotedel" data-trn-i="' + idx + '" type="button">Delete</button></div>'; }).join('');
-  var notesHtml = '<div class="trn-mnotebox"><textarea id="trn-mnote" class="trn-input" rows="3" placeholder="Write match notes… (saved to your device; syncs to PostgreSQL when the club backend is connected)"></textarea><div class="trn-atools" style="margin-top:8px"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="mnotesave" type="button">Save note</button></div>' + (notes.length ? '<div class="trn-mnotes">' + noteHist + '</div>' : '<p class="trn-note">No match notes yet.</p>') + '</div>';
-  // 11) Timeline
-  var tl = [['Today', 'Review squad, attendance &amp; injuries', md.hasData], ['Today', 'Confirm ' + _trXiLabel() + ' &amp; bench', xi.xi.length >= xi.need], ['Tomorrow', 'Activation session &amp; set pieces (MD-1)', recentComp], ['Tomorrow', 'Finalise tactical setup', !!_trFormationName()], ['Match Day', 'Team talk &amp; warm-up', false], ['Match Day', 'Final fitness &amp; readiness check', false]];
-  var tlHtml = '<div class="trn-tl2">' + tl.map(function (x) { return '<div class="trn-tl2row"><span class="trn-tl2d">' + x[0] + '</span><b class="trn-tl2t">' + x[1] + '</b><span class="trn-tl2s trn-tl2s--' + (x[2] ? 'done' : 'pend') + '">' + (x[2] ? 'Done' : 'Pending') + '</span></div>'; }).join('') + '</div>';
-  var advanced = '<details class="trn-adv"><summary>Tactical preparation · availability · timeline · coach notes</summary>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Tactical preparation</h3><span class="trn-panel-tag">Squad condition only</span></div>' + tacHtml + '</div>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Player availability</h3><span class="trn-panel-tag">Click a player</span></div>' + availHtml + '</div>'
-    + '<div class="trn-grid2" style="margin:14px"><div class="trn-panel"><div class="trn-panel-h"><h3>Preparation timeline</h3></div>' + tlHtml + '</div><div class="trn-panel"><div class="trn-panel-h"><h3>Coach notes</h3></div>' + notesHtml + '</div></div>'
-    + '</details>';
-  return '<div class="trn-an">'
-    + _trnPanel('Match preparation · confidence &amp; KPIs', 'Everything before the match · hover for calculations', confHealth + '<div style="margin-top:16px">' + kpiHtml + '</div>')
-    + _trnPanel(_trXiLabel() + ' &amp; bench', xi.formation + ' · best available, with reasons', '<div class="trn-grid2"><div><h4 class="trn-subh">' + _trXiLabel() + '</h4>' + xiHtml + '</div><div><h4 class="trn-subh">Bench (priority order)</h4>' + benchHtml + '</div></div>')
-    + _trnPanel('Match risk analysis', 'Players to watch · real metrics', riskHtml)
-    + _trnPanel('AI match brief &amp; pre-match checklist', 'Deterministic — from real records', '<div class="trn-grid2"><div>' + briefHtml + '</div><div>' + checkHtml + '</div></div>')
-    + advanced + '</div>';
+  var none = _trNoSquad(); if (none) return none;
+  var t = _trnTeam(), by = {}, L = _trLineup(), notes = _trMnLoad(), edit = _trMayEdit(); t.ps.forEach(function (x) { by[x.p.id] = x; });
+  var m = L && L.match, week = _trFilterByRange(_trCompleted(), 7);
+  var kpis = '<div class="trn-rmetrics">'
+    + _trnStat('Formation', _trSavedFormation(), '', 'violet') + _trnStat('Available', t.available + '/' + t.n, '', 'green') + _trnStat('Injured', t.injured, '', t.injured ? 'red' : 'n')
+    + _trnStat('Team condition', t.fitness, '%', 'teal') + _trnStat('Team attendance', t.attendance, '%', 'blue') + _trnStat('Average rating', _trFix(t.rating, 2), '/10', 'blue') + '</div>' + _trNote(_TR_DASH);
+  var row = function (p) {
+    var x = by[p.id] || {}, facts = _trJoin([x.fitness == null ? '' : 'Condition ' + x.fitness + '%', x.attendancePct == null ? '' : 'Attendance ' + x.attendancePct + '%', x.rating == null ? '' : 'Rating ' + x.rating.toFixed(1)]);
+    return '<button class="trn-xirow" data-trn-act="gotoplayer" data-trn-id="' + p.id + '" type="button"><span class="trn-xipos">' + p.pos + '</span>' + _trnAvatar(p) + '<span class="trn-xinm"><b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + (facts || 'Nothing recorded yet') + '</i></span>'
+      + (x.avail && x.avail !== 'available' ? '<span class="trn-risk-badge trn-risk-badge--risk">' + _trAvailLabel(x.avail) + '</span>' : '') + '</button>';
+  };
+  var tie = m ? '<p class="trn-note"><span data-user-content>' + _sqEsc(m.isHome === false ? m.homeTeam : m.awayTeam) + '</span> &middot; ' + _sqDate(m.scheduledAt) + '</p>' : '';
+  var lineup = L && L.starters.length
+    ? tie + '<div class="trn-grid2"><div><h4 class="trn-subh">' + _trXiLabel() + '</h4><div class="trn-xi">' + L.starters.map(row).join('') + '</div></div><div><h4 class="trn-subh">Bench</h4>' + (L.subs.length ? '<div class="trn-bench">' + L.subs.map(row).join('') + '</div>' : _trNote('None')) + '</div></div>'
+    : _trEmpty('&#9917;', 'No lineup yet', 'A lineup appears here once it is recorded for this match.', false);
+  var out = t.ps.filter(function (x) { return x.avail !== 'available'; }).map(function (x) { return _trCard(x.p, _trAvailLabel(x.avail), 'injured', 'medprofile'); });
+  var bad = L ? L.starters.filter(function (p) { return by[p.id] && by[p.id].avail !== 'available'; }).length : 0;
+  var checks = [['Lineup', !!(L && L.starters.length)], ['Availability', !!(L && L.starters.length) && !bad], ['Bench', !!(L && L.subs.length)], ['Sessions this week', week.length > 0], ['Attendance', _trAttRate(week) != null], ['Notes', notes.length > 0]];
+  var checkHtml = '<div class="trn-checks">' + checks.map(function (c) { return '<div class="trn-check trn-check--' + (c[1] ? 'ok' : 'pend') + '"><span aria-hidden="true">' + (c[1] ? '&#10003;' : '&#9675;') + '</span>' + c[0] + '</div>'; }).join('') + '</div>';
+  var hist = notes.slice().reverse().slice(0, 8).map(function (n, i) { return '<div class="trn-mnote"><span>' + (n.ts ? new Date(n.ts).toLocaleString() : '') + '</span><p data-user-content>' + _sqEsc(n.text) + '</p>' + (edit ? '<button class="trn-btn trn-btn--sm" data-trn-act="mnotedel" data-trn-i="' + (notes.length - 1 - i) + '" type="button">Delete</button>' : '') + '</div>'; }).join('');
+  var notesHtml = '<div class="trn-mnotebox">' + (edit ? '<textarea id="trn-mnote" class="trn-input" rows="3" aria-label="Notes"></textarea><div class="trn-atools"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="mnotesave" type="button">Save note</button></div>' : '')
+    + (hist ? '<div class="trn-mnotes">' + hist + '</div>' : _trNote('Nothing recorded yet')) + _trNote('Notes stay in this browser.') + '</div>';
+  return '<div class="trn-an">' + _trnPanel('Match Prep', '', kpis) + _trnPanel('Lineup', L && L.formation ? L.formation : '', lineup)
+    + '<div class="trn-grid2">' + _trnPanel('Unavailable', '', _trCards(out, 'Every player is available.')) + _trnPanel('Before the match', '', checkHtml) + '</div>'
+    + _trnPanel('Notes', '', notesHtml) + '</div>';
 }
-// ── Phase 5 · Medical Intelligence Dashboard (real records; deterministic) ──
-function _trnMedData() {
-  var t = _trnTeam(), profiles = _trnProfiles(), ld = (typeof _trnLoadData === 'function') ? _trnLoadData() : { fatS: [], recS: [], reaS: [] }, rec = _trRecorded();
-  var rows = profiles.map(function (x) {
-    var riskScore = _trnClamp((100 - x.readiness) + (x.avail === 'injured' ? 40 : 0) + (x.fatigue > 60 ? 15 : 0), 0, 140);
-    var lvl = riskScore >= 70 ? 'High' : riskScore >= 45 ? 'Moderate' : 'Low';
-    return { p: x.p, prof: x, fitness: x.fitness, readiness: x.readiness, fatigue: x.fatigue, recovery: _trnClamp(100 - x.fatigue, 0, 100), avail: x.avail, riskScore: riskScore, lvl: lvl, load: _trnPlayerLoad(x.p.id, rec) };
-  });
-  var buckets = { Healthy: [], Limited: [], Recovery: [], Injured: [], RTP: [] };
-  rows.forEach(function (r) { if (r.avail === 'injured') { buckets.Injured.push(r); buckets.RTP.push(r); } else if (r.avail === 'suspended') { } else if (r.readiness < 50) buckets.Recovery.push(r); else if (r.readiness < 70 || r.fitness < 70) buckets.Limited.push(r); else buckets.Healthy.push(r); });
-  var total = rows.length, inj = buckets.Injured.length;
-  var avail = total ? Math.round((total - inj) / total * 100) : 100;
-  var recA = rows.map(function (r) { return r.recovery; }), avgRec = recA.length ? Math.round(recA.reduce(function (a, b) { return a + b; }, 0) / recA.length) : null;
-  var fatA = rows.map(function (r) { return r.fatigue; }), avgFat = fatA.length ? Math.round(fatA.reduce(function (a, b) { return a + b; }, 0) / fatA.length) : null;
-  var restricted = buckets.Limited.length + buckets.Recovery.length + inj;
-  var riskAvg = rows.length ? Math.round(rows.reduce(function (a, b) { return a + b.riskScore; }, 0) / rows.length) : null;
-  var clearance = total ? Math.round(buckets.Healthy.length / total * 100) : null;
-  return { t: t, rows: rows, buckets: buckets, ld: ld, avail: avail, avgRec: avgRec, avgFat: avgFat, restricted: restricted, riskAvg: riskAvg, clearance: clearance, injured: inj, hasSessions: _trCompleted().length > 0 };
-}
-function _trnMedRecs(md) {
-  var t = md.t, out = [];
-  var low = md.rows.filter(function (r) { return r.avail !== 'injured'; }).sort(function (a, b) { return a.readiness - b.readiness; })[0];
-  if (low && low.readiness < 45) out.push('Rest today: ' + _trnLast(low.p.name) + ' (readiness ' + low.readiness + '%).');
-  else if (low && low.readiness < 55) out.push('Individual training only for ' + _trnLast(low.p.name) + ' (readiness ' + low.readiness + '%).');
-  if (t.acwr > 1.3) out.push('Reduce workload — ACWR ' + t.acwr.toFixed(2) + ' (>1.3).');
-  if (t.fatigue >= 55) out.push('Recovery session recommended — team fatigue ' + t.fatigue + '%.');
-  md.rows.filter(function (r) { return r.avail !== 'injured' && r.recovery < 55; }).slice(0, 2).forEach(function (r) { out.push('Monitor ' + _trnLast(r.p.name) + ' — recovery ' + r.recovery + '%.'); });
-  if (md.injured > 0) out.push(md.injured + ' injured player(s) — individual rehab, reassess before team training.');
-  if (t.readiness >= 80 && t.fatigue < 45) out.push('Squad ready for full training — recovery balanced.');
-  if (!out.length) out.push('No medical actions required — squad recovery and readiness are healthy.');
-  return out;
-}
-function _trnMedAssistant(md) {
-  var parts = [];
-  var hi = md.rows.slice().sort(function (a, b) { return b.riskScore - a.riskScore; })[0];
-  if (hi && hi.lvl !== 'Low') parts.push('Highest medical priority: ' + _trnLast(hi.p.name) + ' (' + hi.lvl + ' risk).');
-  var recPri = md.rows.filter(function (r) { return r.avail !== 'injured' && r.recovery < 60; }).map(function (r) { return _trnLast(r.p.name); });
-  if (recPri.length) parts.push('Recovery priorities: ' + recPri.slice(0, 3).join(', ') + '.');
-  parts.push(md.injured > 0 ? 'Return-to-play: ' + md.injured + ' player(s).' : 'No players in return-to-play.');
-  var restr = md.buckets.Limited.length; if (restr) parts.push(restr + ' player(s) on limited training.');
-  parts.push('Squad medical status: ' + md.avail + '% available, avg recovery ' + (md.avgRec == null ? '—' : md.avgRec + '%') + '.');
-  return parts.join(' ');
-}
-// Deterministic medical action for a player (from real readiness/fitness/recovery/availability).
-function _trnMedAction(r) {
-  if (r.avail === 'injured') return 'Medical Review';
-  if (r.readiness < 40) return 'Rest';
-  if (r.readiness < 50 || r.recovery < 50) return 'Recovery';
-  if (r.readiness < 60) return 'Individual Training';
-  if (r.readiness < 70 || r.fitness < 70) return 'Partial Team Training';
-  if (r.readiness >= 80 && r.fitness >= 80) return 'Match Available';
-  return 'Full Training';
-}
-function _trnMedRestriction(r) {
-  var a = _trnMedAction(r);
-  return a === 'Medical Review' ? 'No team training — under medical assessment' : a === 'Rest' ? 'Full rest — no training' : a === 'Recovery' ? 'Recovery/regeneration only' : a === 'Individual Training' ? 'Individual training only' : a === 'Partial Team Training' ? 'Partial team training — modified load' : 'No restrictions';
-}
-// Player medical notes — client-durable (edit/history); PostgreSQL persistence needs an additive backend field.
+// ── Medical: availability, condition and injuries as the player records hold them ──
+// Notes written here are kept in this browser; the server has no field for them yet.
 var MEDN_KEY = 'familista.training.mednotes.v1';
 function _trMedNLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var r = window.localStorage.getItem(_trNs(MEDN_KEY)); if (r) { var o = JSON.parse(r); if (Array.isArray(o)) return o; } } } catch (e) {} return []; }
 function _trMedNSave(list) { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_trNs(MEDN_KEY), JSON.stringify(list || [])); } catch (e) {} }
+// The injuries on a player's record, read when his medical profile is opened.
+function _trInjuriesLoad(pid) {
+  var all = _TRN.inj = _TRN.inj || {};
+  if (all[pid] || !_trBackendOn() || !_trIsUuid(pid)) return;
+  all[pid] = { state: 'loading' };
+  SquadAPI.get(pid).then(function (r) {
+    var p = (r && r.data) || {};
+    all[pid] = (p.restricted || []).indexOf('injuries') >= 0 ? { state: 'restricted' } : { state: 'ready', list: Array.isArray(p.injuries) ? p.injuries : [] };
+  }).catch(function () { all[pid] = null; }).then(function () { if (_TRN.modal === 'medprofile' && _TRN.medPlayer === pid) _trnRenderModal(); });
+}
+function _trInjuriesHtml(pid) {
+  var h = (_TRN.inj || {})[pid];
+  if (h && h.state === 'loading') return _trNote('Loading…');
+  if (h && h.state === 'restricted') return _trNote('Injury details are restricted to medical staff and administrators.');
+  if (!h) return _trNote('The history could not be read just now.');
+  if (!h.list.length) return _trNote('Nothing recorded yet');
+  return '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Date</th><th>Injury</th><th>Severity</th><th>Expected return</th><th>Returned</th></tr></thead><tbody>' + h.list.map(function (i) {
+    var sev = String(i.severity || '');
+    return '<tr><td>' + _sqOr(_sqDate(i.injuredAt)) + '</td><td data-user-content>' + _sqEsc([i.injuryType, i.bodyPart].filter(Boolean).join(' · ')) + '</td><td>' + (sev ? sev.charAt(0) + sev.slice(1).toLowerCase() : '—') + '</td><td>' + _sqOr(_sqDate(i.expectedReturn)) + '</td><td>' + _sqOr(_sqDate(i.returnedAt)) + '</td></tr>';
+  }).join('') + '</tbody></table></div>';
+}
 function _trnMedProfileHtml() {
-  var md = _trnMedData(), pid = _TRN.medPlayer, r = md.rows.filter(function (x) { return x.p.id === pid; })[0];
-  if (!r) return '';
-  var p = r.p, injured = r.avail === 'injured', action = _trnMedAction(r), cleared = (r.avail !== 'injured' && r.readiness >= 70 && r.fitness >= 70);
-  var stat = injured ? 'Injured' : r.readiness < 50 ? 'Recovery' : r.readiness < 70 ? 'Limited' : 'Healthy';
-  var stats = '<div class="trn-rmetrics">'
-    + _trnStat('Availability', injured ? 'Out' : 'Available', '', injured ? 'red' : 'green')
-    + _trnStat('Clearance', cleared ? 'Cleared' : 'Restricted', '', cleared ? 'green' : 'amber')
-    + _trnStat('Recovery', r.recovery, '<i>%</i>', 'teal')
-    + _trnStat('Readiness', r.readiness, '<i>%</i>', _trnTone(r.readiness) === 'adv' ? 'green' : 'amber')
-    + _trnStat('Fatigue', r.fatigue, '<i>%</i>', r.fatigue >= 55 ? 'red' : 'amber')
-    + _trnStat('Workload', r.load, '<i>min</i>', 'violet')
-    + '</div>';
-  var rtp = injured ? 'Phase 1 · assessment' : 'N/A — available';
-  var curInj = injured ? 'Currently flagged injured — awaiting medical assessment. Detailed diagnosis requires stored medical records.' : 'No current injury.';
-  var notes = _trMedNLoad().filter(function (n) { return n.pid === pid; });
-  var noteHist = notes.slice().reverse().slice(0, 6).map(function (n) { var idx = _trMedNLoad().indexOf(n); return '<div class="trn-mnote"><span>' + (n.ts ? new Date(n.ts).toLocaleString() : '') + '</span><p>' + _sqEsc(n.text) + '</p><button class="trn-btn trn-btn--sm" data-trn-act="mednotedel" data-trn-i="' + idx + '" type="button">Delete</button></div>'; }).join('');
-  var rows = [['Current injury', curInj], ['RTP stage', rtp], ['Restrictions', _trnMedRestriction(r)], ['Recommended action', action], ['Position', p.pos + ' · #' + p.num]];
-  var info = '<div class="trn-medprof-rows">' + rows.map(function (x) { return '<div class="trn-medprof-row"><span>' + x[0] + '</span><b>' + _sqEsc(x[1]) + '</b></div>'; }).join('') + '</div>';
-  var body = '<div class="trn-medprof-head">' + _trnAvatar(p) + '<div><b>' + _sqEsc(p.name) + '</b><span>' + stat + ' · ' + r.lvl + ' risk</span></div><span class="trn-medact trn-medact--' + action.toLowerCase().replace(/[^a-z]/g, '') + '">' + action + '</span></div>'
-    + stats + info
-    + '<h4 class="trn-subh" style="margin-top:14px">Injury history</h4>' + _trEmpty('&#128203;', 'No injury history available', 'Injury dates and recovery progress appear once medical/physio records are stored — not fabricated.', false)
-    + '<h4 class="trn-subh" style="margin-top:14px">Medical notes</h4><div class="trn-mnotebox"><textarea id="trn-mednote" class="trn-input" rows="2" placeholder="Add a medical note for ' + _sqEsc(_trnLast(p.name)) + '… (saved to device; syncs to PostgreSQL when the medical backend field is connected)"></textarea><div class="trn-atools" style="margin-top:8px"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="mednotesave" type="button">Save note</button></div>' + (notes.length ? '<div class="trn-mnotes">' + noteHist + '</div>' : '<p class="trn-note">No medical notes yet.</p>') + '</div>';
-  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card"><div class="trn-modal-h"><b>&#127973; Medical profile — ' + _sqEsc(_trnLast(p.name)) + '</b><button class="trn-modal-x" data-trn-act="closemodal" type="button">&#10005;</button></div><div class="trn-modal-b">' + body + '</div></div>';
+  var pid = _TRN.medPlayer, x = _trnProfiles().filter(function (r) { return r.p.id === pid; })[0], edit = _trMayEdit();
+  if (!x) return '';
+  _trInjuriesLoad(pid);
+  var p = x.p, all = _trMedNLoad(), notes = all.filter(function (n) { return n.pid === pid; });
+  var stats = '<div class="trn-rmetrics">' + _trnStat('Availability', _trAvailLabel(x.avail), '', x.avail === 'available' ? 'green' : 'red') + _trnStat('Condition', x.fitness, '%', 'teal') + _trnStat('Attendance', x.attendancePct, '%', 'blue') + _trnStat('Training minutes', x.load, 'min', 'violet') + '</div>';
+  var hist = notes.slice().reverse().slice(0, 6).map(function (n) { return '<div class="trn-mnote"><span>' + (n.ts ? new Date(n.ts).toLocaleString() : '') + '</span><p data-user-content>' + _sqEsc(n.text) + '</p>' + (edit ? '<button class="trn-btn trn-btn--sm" data-trn-act="mednotedel" data-trn-i="' + all.indexOf(n) + '" type="button">Delete</button>' : '') + '</div>'; }).join('');
+  var body = '<div class="trn-medprof-head">' + _trnAvatar(p) + '<div><b data-user-content>' + _sqEsc(p.name) + '</b><span>' + p.pos + (p.num ? ' · #' + p.num : '') + '</span></div></div>' + stats
+    + '<h4 class="trn-subh">Injuries</h4>' + _trInjuriesHtml(pid)
+    + '<h4 class="trn-subh">Notes</h4><div class="trn-mnotebox">' + (edit ? '<textarea id="trn-mednote" class="trn-input" rows="2" aria-label="Notes"></textarea><div class="trn-atools"><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="mednotesave" type="button">Save note</button></div>' : '')
+    + (hist ? '<div class="trn-mnotes">' + hist + '</div>' : _trNote('Nothing recorded yet')) + _trNote('Notes stay in this browser.') + '</div>';
+  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card"><div class="trn-modal-h"><b>Medical</b><button class="trn-modal-x" data-trn-act="closemodal" type="button" aria-label="Close">&#10005;</button></div><div class="trn-modal-b">' + body + '</div></div>';
 }
 function _trnMedPrint() {
   if (typeof window === 'undefined') return;
-  var md = _trnMedData(), nm = function (v) { return v == null ? '—' : v; };
-  var K = [['Medical Availability', md.avail + '%'], ['Average Recovery', nm(md.avgRec != null ? md.avgRec + '%' : null)], ['Average Fatigue', nm(md.avgFat != null ? md.avgFat + '%' : null)], ['Players Restricted', md.restricted], ['Return-to-play', md.injured], ['Injury Risk Avg', nm(md.riskAvg != null ? Math.round(md.riskAvg / 1.4) : null)], ['Medical Clearance', nm(md.clearance != null ? md.clearance + '%' : null)]];
-  var h = '<html><head><title>Medical Report</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:26px;color:#111}h1{font-size:22px;margin:0 0 4px}p.sub{color:#666;margin:0 0 16px}.m{display:inline-block;margin:6px 22px 10px 0}.m span{display:block;color:#666;font-size:11px}.m b{font-size:19px}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #d1d5db;padding:6px 9px;font-size:12px;text-align:left}th{background:#f3f4f6}</style></head><body>';
-  h += '<h1>Medical Report</h1><p class="sub">Generated ' + new Date().toLocaleString() + '</p>';
-  h += '<div>' + K.map(function (k) { return '<span class="m"><span>' + k[0] + '</span><b>' + k[1] + '</b></span>'; }).join('') + '</div>';
-  h += '<h3>Medical recommendations</h3><ul>' + _trnMedRecs(md).map(function (x) { return '<li>' + _sqEsc(x) + '</li>'; }).join('') + '</ul>';
-  h += '<h3>Squad medical status</h3><table><thead><tr><th>Player</th><th>Availability</th><th>Recovery</th><th>Readiness</th><th>Risk</th></tr></thead><tbody>' + md.rows.map(function (r) { return '<tr><td>' + _sqEsc(_trnLast(r.p.name)) + '</td><td>' + (r.avail === 'injured' ? 'Injured' : r.readiness < 50 ? 'Recovery' : r.readiness < 70 ? 'Limited' : 'Healthy') + '</td><td>' + r.recovery + '%</td><td>' + r.readiness + '%</td><td>' + r.lvl + '</td></tr>'; }).join('') + '</tbody></table>';
-  h += '</body></html>';
-  try { var w = window.open('', '_blank'); if (!w) { _trnToast('Allow pop-ups to export'); return; } w.document.write(h); w.document.close(); w.focus(); setTimeout(function () { try { w.print(); } catch (e) {} }, 350); } catch (e) { _trnToast('Export failed'); }
+  var t = _trnTeam();
+  _trPrint('Medical', '<span data-user-content>' + _sqEsc(_sqClubName()) + '</span>', _trPrintStats([['Players', t.n], ['Available', t.available], ['Injured', t.injured], ['Team condition', t.fitness, '%']])
+    + _trPrintTable(['Player', 'Position', 'Availability', 'Condition', 'Training minutes'], t.ps.map(function (x) { return [_trnLast(x.p.name), x.p.pos, _trAvailLabel(x.avail), _sqOr(x.fitness, '%'), _sqOr(x.load)]; })));
 }
 function _trnMed() {
-  var md = _trnMedData(), t = md.t;
-  var expo = '<div class="trn-rexports"><button class="trn-rbtn" data-trn-act="medpdf" type="button">&#8681; PDF</button><button class="trn-rbtn" data-trn-act="medpdf" type="button">&#128438; Print</button><button class="trn-rbtn" data-trn-act="exportcsv" type="button">&#8681; Excel</button></div>';
-  var controls = '<div class="trn-rctrl"><div class="trn-rtabs"><span class="trn-rtab is-on">Squad medical</span></div>' + expo + '</div>';
-  // 13) Medical KPIs
-  var kpis = [
-    ['Medical Availability', md.avail, '%', 'Share of squad not injured.', false],
-    ['Average Recovery', md.avgRec, '%', 'Mean of (100 − fatigue) across the squad, from real condition & load.', md.avgRec == null],
-    ['Average Fatigue', md.avgFat, '%', 'Mean fatigue derived from real Player.condition (100 − condition, injury-adjusted).', md.avgFat == null],
-    ['Players Restricted', md.restricted, '', 'Injured + limited + recovery players.', false],
-    ['Return-to-play', md.injured, '', 'Players currently injured / in RTP.', false],
-    ['Injury Risk Average', md.riskAvg != null ? Math.round(md.riskAvg / 1.4) : null, '', 'Mean per-player risk index (readiness + injury + fatigue), normalised to 100.', md.riskAvg == null],
-    ['Medical Clearance', md.clearance, '%', 'Share of squad fully healthy (readiness ≥70% & fitness ≥70%).', md.clearance == null]
-  ];
-  var kpiHtml = '<div class="trn-rmetrics">' + kpis.map(function (k) { return '<div class="trn-stat trn-stat--teal" title="' + _sqEsc(k[3]) + '"><span class="trn-stat-l">' + k[0] + '</span><span class="trn-stat-v">' + (k[4] ? '—' : k[1] + (k[2] ? '<i>' + k[2] + '</i>' : '')) + '</span></div>'; }).join('') + '</div>';
-  // 2) Squad medical overview (buckets)
-  var order = ['Healthy', 'Limited', 'Recovery', 'Injured', 'RTP'];
-  var availHtml = '<div class="trn-avwrap">' + order.map(function (k) { var g = md.buckets[k]; return '<div class="trn-avcol"><h4 class="trn-subh">' + k + ' (' + g.length + ')</h4>' + (g.length ? '<div class="trn-avcards">' + g.map(function (r) { var cls = k === 'Healthy' ? 'available' : k === 'Limited' ? 'limited' : k === 'Recovery' ? 'recovery' : 'injured'; return '<button class="trn-avcard trn-avcard--' + cls + '" data-trn-act="medprofile" data-trn-id="' + r.p.id + '" type="button">' + _trnAvatar(r.p) + '<span><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><i>rec ' + r.recovery + '% · ' + r.lvl + '</i></span></button>'; }).join('') + '</div>' : '<p class="trn-note" style="margin:0">None</p>') + '</div>'; }).join('') + '</div>';
-  // Deterministic medical actions per player (Rest/Recovery/Individual/Partial/Full/Match Available/Medical Review).
-  var actGroups = {}; md.rows.forEach(function (r) { var a = _trnMedAction(r); (actGroups[a] = actGroups[a] || []).push(r); });
-  var actOrder = ['Medical Review', 'Rest', 'Recovery', 'Individual Training', 'Partial Team Training', 'Full Training', 'Match Available'];
-  var actionsHtml = '<div class="trn-medacts">' + actOrder.filter(function (a) { return actGroups[a]; }).map(function (a) { var g = actGroups[a]; return '<div class="trn-medactgrp"><div class="trn-medactgrp-h"><span class="trn-medact trn-medact--' + a.toLowerCase().replace(/[^a-z]/g, '') + '">' + a + '</span><b>' + g.length + '</b></div><div class="trn-medactnames">' + g.map(function (r) { return '<button class="trn-tag2" data-trn-act="medprofile" data-trn-id="' + r.p.id + '" type="button">' + _sqEsc(_trnLast(r.p.name)) + '</button>'; }).join('') + '</div></div>'; }).join('') + '</div>';
-  // 5+10) Recovery & fatigue
-  var rings = '<div class="trn-readrow">' + _trnRing(md.avgRec == null ? 0 : md.avgRec, 'Recovery', '%', _trnTone(md.avgRec || 0)) + _trnRing(md.avgFat == null ? 0 : md.avgFat, 'Fatigue', '%', md.avgFat >= 55 ? 'risk' : 'slt') + _trnRing(t.readiness, 'Readiness', '%', _trnTone(t.readiness)) + _trnRing(md.avail, 'Availability', '%', _trnTone(md.avail)) + '</div>';
-  var acwrTone = (t.acwr >= 0.8 && t.acwr <= 1.3) ? 'adv' : (t.acwr > 1.5 || t.acwr < 0.6) ? 'risk' : 'slt';
-  var loadGauges = '<div class="trn-gauges">' + '<div class="trn-gauge">' + _trnRing(_trnClamp(t.acute / 40, 0, 100), 'Acute fatigue', '', 'bal') + '<em>' + t.acute + ' AU</em></div>' + '<div class="trn-gauge">' + _trnRing(_trnClamp(t.chronic / 40, 0, 100), 'Chronic fatigue', '', 'bal') + '<em>' + t.chronic + ' AU</em></div>' + '<div class="trn-gauge">' + _trnRing(_trnClamp(t.acwr / 2 * 100, 0, 100), 'Recovery balance', '', acwrTone) + '<em>ACWR ' + t.acwr.toFixed(2) + '</em></div>' + '</div>';
-  var lv = function (a) { return a && a.length ? a[a.length - 1].v : 0; };
-  var recTrend = md.ld.recS && md.ld.recS.length ? _trnChtCard('Recovery Trend', 'Per session', lv(md.ld.recS) + '%', _trnChtLine(md.ld.recS, '45,212,191', '%')) : '';
-  var fatTrend = md.ld.fatS && md.ld.fatS.length ? _trnChtCard('Fatigue Trend', 'Per session', lv(md.ld.fatS) + '%', _trnChtLine(md.ld.fatS, '251,113,133', '%')) : '';
-  var recFatBody = (recTrend || fatTrend) ? '<div class="trn-chtgrid">' + recTrend + fatTrend + '</div>' : _trEmpty('&#128202;', 'No recovery/fatigue history yet', 'Recovery and fatigue trends build from completed sessions.', false);
-  // 6) Medical risk analysis
-  var risks = md.rows.filter(function (r) { return r.lvl !== 'Low' || r.avail === 'injured' || r.recovery < 55; }).sort(function (a, b) { return b.riskScore - a.riskScore; }).slice(0, 8);
-  var riskHtml = risks.length
-    ? '<div class="trn-notifs">' + risks.map(function (r) { var reasons = []; if (r.avail === 'injured') reasons.push('injured'); if (r.readiness < 50) reasons.push('low readiness ' + r.readiness + '%'); if (r.fatigue >= 60) reasons.push('fatigue ' + r.fatigue + '%'); if (r.recovery < 55) reasons.push('recovery ' + r.recovery + '%'); if (t.acwr > 1.3) reasons.push('team ACWR ' + t.acwr.toFixed(2)); var sev = r.avail === 'injured' ? 'critical' : r.lvl === 'High' ? 'high' : 'medium'; return '<button class="trn-notif trn-alert-' + sev + '" data-trn-act="gotoplayer" data-trn-id="' + r.p.id + '" type="button"><span class="trn-sevtag trn-sevtag--' + sev + '">' + (sev === 'critical' ? 'Critical' : sev === 'high' ? 'High' : 'Medium') + '</span><div class="trn-notif-b"><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><p>' + (reasons.length ? reasons.join(' · ') : 'monitor') + '</p></div><span class="trn-notif-go">&#8250;</span></button>'; }).join('') + '</div>'
-    : '<p class="trn-note">No medical risks flagged — squad is in good shape.</p>';
-  var recs = _trnMedRecs(md);
-  var recHtml = '<div class="trn-decs">' + recs.map(function (x) { return '<div class="trn-dec"><span class="trn-dec-ic">&#127973;</span><div><b>' + _sqEsc(x) + '</b></div></div>'; }).join('') + '</div>';
-  // 9) Medical alerts
-  var alerts = [];
-  if (md.injured > 0) alerts.push({ sev: 'critical', t: 'Unavailable', txt: md.injured + ' player(s) injured' });
-  md.rows.filter(function (r) { return r.avail !== 'injured' && r.readiness < 45; }).slice(0, 3).forEach(function (r) { alerts.push({ sev: 'high', t: 'High injury risk', txt: _trnLast(r.p.name) + ' readiness ' + r.readiness + '%', id: r.p.id }); });
-  md.rows.filter(function (r) { return r.avail !== 'injured' && r.recovery < 55 && r.readiness >= 45; }).slice(0, 2).forEach(function (r) { alerts.push({ sev: 'medium', t: 'Low recovery', txt: _trnLast(r.p.name) + ' recovery ' + r.recovery + '%', id: r.p.id }); });
-  if (md.buckets.Healthy.length) alerts.push({ sev: 'cleared', t: 'Cleared', txt: md.buckets.Healthy.length + ' player(s) cleared for full training' });
-  if (!alerts.length) alerts.push({ sev: 'low', t: 'All clear', txt: 'No medical alerts' });
-  var alertHtml = '<div class="trn-notifs">' + alerts.map(function (a) { var attr = a.id ? ' data-trn-act="gotoplayer" data-trn-id="' + a.id + '"' : ' data-trn-act="gototab" data-trn-v="load"'; return '<button class="trn-notif trn-alert-' + a.sev + '"' + attr + ' type="button"><span class="trn-sevtag trn-sevtag--' + a.sev + '">' + a.sev.charAt(0).toUpperCase() + a.sev.slice(1) + '</span><div class="trn-notif-b"><b>' + a.t + '</b><p>' + _sqEsc(a.txt) + '</p></div><span class="trn-notif-go">&#8250;</span></button>'; }).join('') + '</div>';
-  var assistantHtml = '<div class="trn-aisum"><span class="trn-aisum-ic">&#129658;</span><p>' + _sqEsc(_trnMedAssistant(md)) + '</p></div>';
-  // Advanced: RTP + injury timeline + medical timeline (honest empties where no data)
-  var rtpStages = ['Phase 1', 'Phase 2', 'Phase 3', 'Individual training', 'Partial team training', 'Full team training', 'Match available'];
-  var rtpHtml = md.injured > 0
-    ? '<div class="trn-rtp">' + rtpStages.map(function (s, i) { return '<div class="trn-rtp-stage' + (i === 0 ? ' is-on' : '') + '"><span>' + (i + 1) + '</span><b>' + s + '</b></div>'; }).join('') + '</div><div class="trn-rtpnames">' + md.buckets.Injured.map(function (r) { return '<button class="trn-avcard trn-avcard--injured" data-trn-act="gotoplayer" data-trn-id="' + r.p.id + '" type="button">' + _trnAvatar(r.p) + '<span><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><i>Phase 1 · assessment</i></span></button>'; }).join('') + '</div><p class="trn-note">Injured players enter at assessment. Stage-by-stage RTP progression requires stored physio/medical records (not yet integrated) — shown here as the standard workflow, not fabricated progress.</p>'
-    : _trEmpty('&#127973;', 'No players in return-to-play', 'RTP stages appear when a player is flagged injured. Detailed rehab tracking needs physio records.', false);
-  var injTimeline = _trEmpty('&#128203;', 'No injury history available', 'Injury dates, recovery progress and expected-return timelines appear once injury/physio records are stored. No data is fabricated.', false);
-  var medStages = ['Assessment', 'Recovery', 'Rehabilitation', 'Training', 'Return', 'Completed'];
-  var medTlHtml = '<div class="trn-rtp">' + medStages.map(function (s) { return '<div class="trn-rtp-stage"><span>&#8226;</span><b>' + s + '</b></div>'; }).join('') + '</div><p class="trn-note">Standard medical pathway. Per-player stage tracking requires stored medical records.</p>';
-  var syncNote = '<div class="trn-syncrow">' + ['Lineup', 'Formation', 'Tactics', 'Training', 'AI Coach', 'Match Prep', 'Executive', 'Notifications', 'Individual'].map(function (x) { return '<span class="trn-synctag">&#10003; ' + x + '</span>'; }).join('') + '</div><p class="trn-note">Injury &amp; availability status is the same real signal read by every module — flagging a player injured removes them from the generated lineup, match XI, executive availability and notifications automatically.</p>';
-  var advanced = '<details class="trn-adv"><summary>Medical actions · return-to-play · timelines · synchronisation</summary>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Medical actions</h3><span class="trn-panel-tag">Deterministic · per player</span></div>' + actionsHtml + '</div>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Return-to-play (RTP)</h3><span class="trn-panel-tag">Workflow</span></div>' + rtpHtml + '</div>'
-    + '<div class="trn-grid2" style="margin:14px"><div class="trn-panel"><div class="trn-panel-h"><h3>Injury timeline</h3></div>' + injTimeline + '</div><div class="trn-panel"><div class="trn-panel-h"><h3>Medical timeline</h3></div>' + medTlHtml + '</div></div>'
-    + '<div class="trn-panel" style="margin:14px"><div class="trn-panel-h"><h3>Synchronisation</h3><span class="trn-panel-tag">One shared status</span></div>' + syncNote + '</div>'
-    + '</details>';
-  return '<div class="trn-an">' + controls
-    + _trnPanel('Medical KPIs &amp; squad health', 'Hover for calculations', kpiHtml + '<div style="margin-top:14px">' + availHtml + '</div>')
-    + _trnPanel('Recovery &amp; fatigue monitoring', 'From real condition &amp; load', rings + '<div style="margin-top:14px">' + loadGauges + '</div><div style="margin-top:14px">' + recFatBody + '</div>')
-    + _trnPanel('Medical risk &amp; recommendations', 'Players to watch · deterministic', '<div class="trn-grid2"><div><h4 class="trn-subh">Risk analysis</h4>' + riskHtml + '</div><div><h4 class="trn-subh">Recommendations</h4>' + recHtml + '</div></div>')
-    + _trnPanel('AI medical assistant &amp; alerts', 'Deterministic — from real records, not ML', assistantHtml + '<div style="margin-top:14px">' + alertHtml + '</div>')
-    + advanced + '</div>';
+  var none = _trNoSquad(); if (none) return none;
+  var t = _trnTeam();
+  var controls = '<div class="trn-rctrl"><div class="trn-rexports"><button class="trn-rbtn" data-trn-act="medpdf" type="button"><span aria-hidden="true">&#128438;</span> <span>Print</span></button></div></div>';
+  var kpis = '<div class="trn-rmetrics">' + _trnStat('Players', t.n, '', 'violet') + _trnStat('Available', t.available, '', 'green') + _trnStat('Injured', t.injured, '', t.injured ? 'red' : 'n') + _trnStat('Team condition', t.fitness, '%', 'teal') + '</div>';
+  var cond = function (x) { return x.fitness == null ? _trAvailLabel(x.avail) : _trJoin([_trAvailLabel(x.avail), x.fitness + '%']); };
+  var out = t.ps.filter(function (x) { return x.avail !== 'available'; }).map(function (x) { return _trCard(x.p, cond(x), 'injured', 'medprofile'); });
+  var fit = t.ps.filter(function (x) { return x.avail === 'available'; }).sort(function (a, b) { return (a.fitness == null ? 101 : a.fitness) - (b.fitness == null ? 101 : b.fitness); });
+  return '<div class="trn-an">' + controls + _trnPanel('Squad availability', '', kpis + (t.fitness == null ? _trNote(_TR_DASH) : ''))
+    + _trnPanel('Unavailable', '', _trCards(out, 'Every player is available.'))
+    + _trnPanel('Available', t.fitness == null ? '' : 'Lowest first', _trCards(fit.map(function (x) { return _trCard(x.p, cond(x), 'available', 'medprofile'); }), 'None')) + '</div>';
 }
 function _trnDashboard() {
-  var t = _trnTeam();                                // squad-derived fitness/injury (real squad data)
-  var recs = _trnAIRecs(), topRec = recs[0];
-  var all = _trSessionsSorted(), completed = _trCompleted(), recorded = _trRecorded();
-  var todayStr; try { todayStr = new Date().toISOString().slice(0, 10); } catch (e) { todayStr = ''; }
-  var todaySess = all.filter(function (s) { return s.date === todayStr && s.status !== 'cancelled'; })[0];
-  var upcoming = all.filter(function (s) { return s.status !== 'completed' && s.status !== 'cancelled' && s.date >= todayStr; }).sort(function (a, b) { return (a.date + a.startTime) < (b.date + b.startTime) ? -1 : 1; });
-  var nextSess = upcoming.filter(function (s) { return !(todaySess && s.id === todaySess.id); })[0];
-  var weekSessions = _trFilterByRange(all, 7);
-  var attNum = 0, attDen = 0; recorded.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { attNum++; attDen++; } else if (a === 'absent') { attDen++; } }); });
-  var teamAtt = attDen ? Math.round(attNum / attDen * 100) : null;
-  var allR = []; completed.forEach(function (s) { (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && pf.rating) allR.push(pf.rating); }); });
-  var avgR = allR.length ? (allR.reduce(function (x, y) { return x + y; }, 0) / allR.length) : null;
+  var t = _trnTeam(), all = _trSessionsSorted(), completed = _trCompleted(), recorded = _trRecorded(), today = _trToday();
+  var todaySess = all.filter(function (s) { return s.date === today && s.status !== 'cancelled'; })[0];
+  var nextSess = all.filter(function (s) { return s.status !== 'completed' && s.status !== 'cancelled' && s.date >= today && !(todaySess && s.id === todaySess.id); }).sort(function (a, b) { return (a.date + a.startTime) < (b.date + b.startTime) ? -1 : 1; })[0];
+  var wk = _trnIsoWeek(new Date()), week = all.filter(function (s) { return s.date && _trnIsoWeek(new Date(s.date + 'T00:00:00')) === wk; });
   var wkBest = _trBestPlayer(_trFilterByRange(completed, 7)), disc = _trBestDiscipline(recorded);
-  var todayCard = todaySess ? '<span class="trn-badge" style="--c:' + _trTypeMeta(todaySess.type).c + '">' + _trTypeMeta(todaySess.type).l + '</span>' : '<span class="trn-dash-none">No session</span>';
-  var nextCard = nextSess ? _trFmtDate(nextSess.date) + ' · <span class="trn-badge" style="--c:' + _trTypeMeta(nextSess.type).c + '">' + _trTypeMeta(nextSess.type).l + '</span>' : '<span class="trn-dash-none">None planned</span>';
+  var nm = function (r) { return r ? '<span data-user-content>' + _sqEsc(_trnLast(r.p.name)) + '</span>' : null; };
   var cards = '<div class="trn-dash">'
-    + _trnStat('Today\'s session', todayCard, '', 'blue')
-    + _trnStat('Next session', nextCard, '', 'violet')
-    + _trnStat('Sessions this week', weekSessions.length, '', 'teal')
+    + _trnStat('Today\'s session', todaySess ? _trBadge(todaySess) : '<span class="trn-dash-none">No session</span>', '', 'blue')
+    + _trnStat('Next session', nextSess ? _trFmtDate(nextSess.date) + ' ' + _trBadge(nextSess) : '<span class="trn-dash-none">None planned</span>', '', 'violet')
+    + _trnStat('Sessions this week', week.length, '', 'teal')
     + _trnStat('Completed sessions', completed.length, '', 'green')
-    + _trnStat('Team attendance', teamAtt == null ? '—' : teamAtt, teamAtt == null ? '' : '<i>%</i>', 'blue')
-    + _trnStat('Average rating', avgR == null ? '—' : avgR.toFixed(2), avgR == null ? '' : '<i>/10</i>', 'green')
-    + _trnStat('Best player · week', wkBest ? _sqEsc(_trnLast(wkBest.p.name)) : '—', '', 'amber')
-    + _trnStat('Best discipline', disc ? _sqEsc(_trnLast(disc.p.name)) : '—', '', 'violet')
-    + _trnStat('Squad fitness', t.fitness, '<i>%</i>', 'green')
-    + _trnStat('Injury risk', t.risk, '<i>' + t.riskPct + '%</i>', t.risk === 'High' ? 'red' : t.risk === 'Moderate' ? 'amber' : 'green')
+    + _trnStat('Team attendance', t.attendance, '%', 'blue')
+    + _trnStat('Average rating', _trFix(t.rating, 2), '/10', 'green')
+    + _trnStat('Best player · week', nm(wkBest), '', 'amber')
+    + _trnStat('Best discipline', nm(disc), '', 'violet')
+    + _trnStat('Team condition', t.fitness, '%', 'green')
+    + _trnStat('Injured', t.n ? t.injured : null, '', t.injured ? 'red' : 'n')
     + '</div>';
-  var banner = !all.length
-    ? '<div class="trn-aibanner"><span class="trn-aibanner-ic">&#128197;</span><div><b>Start managing training</b><p>Create your first session — attendance, ratings, reports and best-player rankings all build automatically from real data.</p></div><button class="trn-aibanner-go" data-trn-act="create" type="button">+ Create Session</button></div>'
-    : '<div class="trn-aibanner"><span class="trn-aibanner-ic">' + topRec.icon + '</span><div><b>AI Coach · ' + topRec.title + '</b><p>' + topRec.body + '</p></div><button class="trn-aibanner-go" data-trn-tab="ai" type="button">Open AI Coach &#8250;</button></div>';
-  var weekList = weekSessions.length
-    ? '<div class="trn-wklist">' + weekSessions.slice(0, 6).map(function (s) { var m = _trTypeMeta(s.type); return '<button class="trn-wkrow" data-trn-act="opensession" data-trn-id="' + s.id + '" type="button"><span class="trn-wkrow-d">' + _trFmtDate(s.date) + '</span><span class="trn-badge" style="--c:' + m.c + '">' + m.l + '</span><span class="trn-wkrow-o">' + (_sqEsc(s.objective) || m.l + ' session') + '</span>' + _trStatusBadge(s) + '</button>'; }).join('') + '</div>'
-    : _trEmpty('&#128197;', 'No sessions this week', 'Create a session to fill your week.', true);
+  var top = _trnAIRecs()[0], banner = '';
+  if (!all.length) banner = '<div class="trn-aibanner"><span class="trn-aibanner-ic" aria-hidden="true">&#128197;</span><div><b>Start managing training</b><p>' + _TR_FILL + '</p></div>' + _trCreateBtn('trn-aibanner-go', '+ Create Session') + '</div>';
+  else if (top) banner = '<div class="trn-aibanner"><span class="trn-aibanner-ic" aria-hidden="true">' + top.icon + '</span><div><b>' + top.title + '</b><p>' + top.body + '</p></div><button class="trn-aibanner-go" data-trn-act="gototab" data-trn-v="' + (top.go || 'ai') + '" type="button">Open</button></div>';
+  var weekList = week.length
+    ? '<div class="trn-wklist">' + week.slice(0, 6).map(function (s) { return '<button class="trn-wkrow" data-trn-act="opensession" data-trn-id="' + s.id + '" type="button"><span class="trn-wkrow-d">' + _trFmtDate(s.date) + '</span>' + _trBadge(s) + '<span class="trn-wkrow-o">' + _trTitle(s) + '</span>' + _trStatusBadge(s) + '</button>'; }).join('') + '</div>'
+    : _trEmpty('&#128197;', 'No sessions this week', 'Create a session to fill your week.', _trMayEdit() && !!all.length);
   var bp = _trnBestPlayers();
   var podium = bp.podium.length
-    ? '<div class="trn-podium">' + bp.podium.map(function (b, i) { return '<button class="trn-pod trn-pod--' + (i + 1) + '" data-trn-act="explainp" data-trn-i="' + i + '" type="button"><span class="trn-medal">' + (i === 0 ? '&#129351;' : i === 1 ? '&#129352;' : '&#129353;') + '</span>' + _trnAvatar(b.p) + '<span class="trn-pod-nm">' + _sqEsc(_trnLast(b.p.name)) + '</span><span class="trn-pod-v">' + b.rating.toFixed(2) + '</span></button>'; }).join('') + '</div>'
-    : _trEmpty('&#127942;', 'No completed sessions yet', 'Best players appear once you complete a session.', false);
+    ? '<div class="trn-podium">' + bp.podium.map(function (b, i) { return '<button class="trn-pod trn-pod--' + (i + 1) + '" data-trn-act="explainp" data-trn-i="' + i + '" type="button"><span class="trn-medal" aria-hidden="true">' + (i === 0 ? '&#129351;' : i === 1 ? '&#129352;' : '&#129353;') + '</span>' + _trnAvatar(b.p) + '<span class="trn-pod-nm" data-user-content>' + _sqEsc(_trnLast(b.p.name)) + '</span><span class="trn-pod-v">' + b.rating.toFixed(2) + '</span></button>'; }).join('') + '</div>'
+    : _trEmpty('&#127942;', 'No player ratings recorded', 'Best players appear once you complete a session.', false);
   var awards = bp.awards.length
-    ? '<div class="trn-awards">' + bp.awards.map(function (a, i) { return '<button class="trn-award" data-trn-act="explaina" data-trn-i="' + i + '" type="button"><span class="trn-award-l">' + a.label + '</span><span class="trn-award-p">' + _trnAvatar(a.p) + '<b>' + _sqEsc(_trnLast(a.p.name)) + '</b></span><span class="trn-award-v">' + a.val + '</span></button>'; }).join('') + '</div>'
-    : _trEmpty('&#129351;', 'No award data yet', 'Rankings build from completed sessions.', false);
-  return banner + cards
-    + _trnCharts()
+    ? '<div class="trn-awards">' + bp.awards.map(function (a, i) { return '<button class="trn-award" data-trn-act="explaina" data-trn-i="' + i + '" type="button"><span class="trn-award-l">' + a.label + '</span><span class="trn-award-p">' + _trnAvatar(a.p) + '<b data-user-content>' + _sqEsc(_trnLast(a.p.name)) + '</b></span><span class="trn-award-v">' + a.val + '</span></button>'; }).join('') + '</div>'
+    : _trEmpty('&#129351;', 'Nothing recorded yet', 'Rankings build from completed sessions.', false);
+  var none = _trNoSquad();
+  return banner + none + cards
     + '<div class="trn-grid2">'
-    + _trnPanel('This week', weekSessions.length + ' session' + (weekSessions.length === 1 ? '' : 's'), weekList)
-    + _trnPanel('Squad readiness', t.readiness + '%', '<div class="trn-readrow">' + _trnRing(t.readiness, 'Readiness', '%', _trnTone(t.readiness)) + _trnRing(t.fitness, 'Fitness', '%', _trnTone(t.fitness)) + _trnRing(100 - t.fatigue, 'Freshness', '%', _trnTone(100 - t.fatigue)) + _trnRing(t.sharpness, 'Sharpness', '%', _trnTone(t.sharpness)) + '</div>')
-    + '</div>'
+    + _trnPanel('This week', _trSessCount(week.length), weekList)
+    + _trnPanel('Squad availability', '', '<div class="trn-readrow">' + _trnRing(t.n ? t.available / t.n * 100 : null, 'Available', '%') + _trnRing(t.fitness, 'Condition', '%', _trnTone(t.fitness)) + _trnRing(t.attendance, 'Attendance', '%', _trnTone(t.attendance)) + '</div>' + (t.fitness == null || t.attendance == null ? _trNote(_TR_DASH) : ''))
+    + '</div>' + _trnCharts()
     + '<div class="trn-grid2">'
     + _trnPanel('Best training players', 'From completed sessions', podium)
-    + _trnPanel('Session leaders', 'Tap to see why', awards)
+    + _trnPanel('Session leaders', 'From completed sessions', awards)
     + '</div>';
 }
 function _trnBestPlayers() {
   var completed = _trCompleted(), recorded = _trRecorded();
-  var day = _trFilterByRange(completed, 1), wk = _trFilterByRange(completed, 7), mo = _trFilterByRange(completed, 31);
-  var basis = wk.length ? wk : completed;
-  var ranked = [];
-  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, basis); if (a.avgRating == null) return; var mvp = basis.filter(function (s) { return s.bestPlayer === p.id; }).length; ranked.push({ p: p, rating: a.avgRating, agg: a, score: a.avgRating * 10 + (a.attendancePct || 0) * 0.25 + mvp * 8 }); });
-  ranked.sort(function (a, b) { return b.score - a.score; });
-  function ex(agg, extra) { var parts = []; if (agg.avgRating != null) parts.push('average rating ' + agg.avgRating.toFixed(1)); if (agg.attendancePct != null) parts.push(agg.attendancePct + '% attendance'); parts.push(agg.completed + ' session' + (agg.completed === 1 ? '' : 's') + ' completed'); return parts.join(', ') + (extra ? '. ' + extra : '.'); }
-  var awards = [];
-  var tb = _trBestPlayer(day), wb = _trBestPlayer(wk), mb = _trBestPlayer(mo), ha = _trHighestAttendance(recorded), mi = _trMostImproved(completed), bd = _trBestDiscipline(recorded);
-  if (tb) awards.push({ label: 'Best player today', p: tb.p, val: tb.agg.avgRating.toFixed(1), text: ex(tb.agg) });
-  if (wb) awards.push({ label: 'Best player this week', p: wb.p, val: wb.agg.avgRating.toFixed(1), text: ex(wb.agg) });
-  if (mb) awards.push({ label: 'Best player this month', p: mb.p, val: mb.agg.avgRating.toFixed(1), text: ex(mb.agg) });
-  if (ha) awards.push({ label: 'Highest attendance', p: ha.p, val: (ha.agg.attendancePct == null ? '—' : ha.agg.attendancePct + '%'), text: ex(ha.agg) });
-  if (mi) awards.push({ label: 'Most improved', p: mi.p, val: '+' + mi.delta.toFixed(1), text: 'Coach rating up ' + mi.delta.toFixed(1) + ' across recent sessions — ' + ex(mi.agg) });
-  if (bd) awards.push({ label: 'Best discipline', p: bd.p, val: (bd.demerit === 0 ? 'Perfect' : bd.agg.late + 'L/' + bd.agg.absent + 'A'), text: ex(bd.agg, bd.demerit === 0 ? 'No late arrivals or absences.' : '') });
+  var wk = _trFilterByRange(completed, 7), basis = wk.length ? wk : completed, ranked = [];
+  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, basis); if (a.avgRating != null) ranked.push({ p: p, rating: a.avgRating, agg: a }); });
+  ranked.sort(function (a, b) { return b.rating - a.rating || (b.agg.attendancePct || 0) - (a.agg.attendancePct || 0); });
+  var awards = [], add = function (label, r, val) { if (r) awards.push({ label: label, p: r.p, val: val(r), agg: r.agg }); };
+  var rate = function (r) { return r.agg.avgRating.toFixed(1); };
+  add('Best player today', _trBestPlayer(completed.filter(function (s) { return s.date === _trToday(); })), rate);
+  add('Best player this week', _trBestPlayer(wk), rate);
+  add('Best player this month', _trBestPlayer(_trFilterByRange(completed, 31)), rate);
+  add('Highest attendance', _trHighestAttendance(recorded), function (r) { return r.agg.attendancePct + '%'; });
+  add('Most improved', _trMostImproved(completed), function (r) { return '+' + r.delta.toFixed(1); });
+  add('Best discipline', _trBestDiscipline(recorded), function (r) { return r.agg.late + r.agg.absent; });
   return { podium: ranked.slice(0, 3), awards: awards };
 }
 function _trnCalendar() {
-  var all = _trSessionsSorted();
-  if (!all.length) return _trnPanel('Training calendar', 'No sessions', _trEmpty('&#128197;', 'No sessions scheduled', 'Create a training session and it will appear on your calendar.', true));
-  var todayStr; try { todayStr = new Date().toISOString().slice(0, 10); } catch (e) { todayStr = ''; }
-  var card = function (s) { var m = _trTypeMeta(s.type); return '<button class="trn-cal-item" style="--c:' + m.c + '" data-trn-act="opensession" data-trn-id="' + s.id + '" type="button"><span class="trn-cal-item-d">' + _trFmtDate(s.date) + ' &middot; ' + s.startTime + '</span><span class="trn-badge" style="--c:' + m.c + '">' + m.l + '</span><b class="trn-cal-item-o">' + (_sqEsc(s.objective) || m.l + ' session') + '</b><span class="trn-cal-item-f">' + s.duration + '\' &middot; ' + _sqEsc(s.location) + ' &middot; ' + s.formation + '</span>' + _trStatusBadge(s) + '</button>'; };
-  var upcoming = all.filter(function (s) { return s.date >= todayStr; }).sort(function (a, b) { return (a.date + a.startTime) < (b.date + b.startTime) ? -1 : 1; });
-  var past = all.filter(function (s) { return s.date < todayStr; });
-  var upHtml = upcoming.length ? '<div class="trn-cal-list">' + upcoming.map(card).join('') + '</div>' : _trEmpty('&#128197;', 'No upcoming sessions', 'Schedule your next session.', true);
-  var pastHtml = past.length ? '<div class="trn-cal-list">' + past.slice(0, 10).map(card).join('') + '</div>' : '<p class="trn-note">No past sessions recorded yet.</p>';
-  return _trnPanel('Upcoming sessions', upcoming.length + ' scheduled', upHtml)
-    + _trnPanel('Recent sessions', past.length + ' past', pastHtml);
+  var all = _trAllSessions();
+  if (!all.length) return _trnPanel('Calendar', '', _trEmpty('&#128197;', 'No sessions yet', 'Create a session to fill your week.', true));
+  var today = _trToday();
+  var card = function (s) { return '<button class="trn-cal-item" style="--c:' + _trTypeMeta(s.type).c + '" data-trn-act="opensession" data-trn-id="' + s.id + '" type="button"><span class="trn-cal-item-d">' + _trJoin([_trFmtDate(s.date), s.startTime]) + '</span>' + _trBadge(s) + '<b class="trn-cal-item-o">' + _trTitle(s) + '</b><span class="trn-cal-item-f" data-user-content>' + _trJoin([_trMin(s), _sqEsc(s.location), _sqEsc(s.formation)]) + '</span>' + _trStatusBadge(s) + '</button>'; };
+  var upcoming = all.filter(function (s) { return s.date >= today; }).sort(function (a, b) { return (a.date + a.startTime) < (b.date + b.startTime) ? -1 : 1; });
+  var past = _trByDate(all.filter(function (s) { return s.date < today; })).reverse();
+  return _trnPanel('Upcoming sessions', _trSessCount(upcoming.length), upcoming.length ? '<div class="trn-cal-list">' + upcoming.map(card).join('') + '</div>' : _trEmpty('&#128197;', 'None planned', 'Create a session to fill your week.', true))
+    + _trnPanel('Recent sessions', _trSessCount(past.length), past.length ? '<div class="trn-cal-list">' + past.slice(0, 10).map(card).join('') + '</div>' : _trNote('No sessions yet'));
 }
 function _trnSessions() { return _trnSessionsReal(); }
 function _trnDrills() {
   _DE_SEL = _DE_SEL || null;
   return '<div class="trn-drills"><div class="de-root" id="de-root">' + _deInner() + '</div></div>';
 }
-// ── Shared training context (REAL): next upcoming session (else most recent),
-//    combined with live team load/readiness — drives Nutrition + Psychology so the
-//    whole centre adapts as one ecosystem. No fabricated data. ──
 function _trnIntLvl(x) { x = String(x || '').toLowerCase(); if (x.indexOf('max') >= 0 || x.indexOf('high') >= 0) return 'high'; if (x.indexOf('low') >= 0 || x.indexOf('none') >= 0 || x.indexOf('rest') >= 0 || x.indexOf('recover') >= 0) return 'low'; return 'medium'; }
+// The next session, else the last one, as it was recorded.
 function _trnSessionCtx() {
-  var all = (typeof _trAllSessions === 'function') ? _trAllSessions() : [];
-  var today; try { today = new Date().toISOString().slice(0, 10); } catch (e) { today = ''; }
-  var up = all.filter(function (s) { return (s.date || '') >= today; }).sort(function (a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
-  var past = all.filter(function (s) { return (s.date || '') < today; }).sort(function (a, b) { return (a.date || '') < (b.date || '') ? 1 : -1; });
-  var s = up[0] || past[0] || null, t = _trnTeam();
-  var intensity, dur, when, focus, real = !!s;
-  if (s) { intensity = s.intensity || 'Medium'; dur = parseInt(s.duration, 10) || 90; when = up[0] ? 'Next session · ' + (s.date || '') : 'Last session · ' + (s.date || ''); focus = (s.type || '').charAt(0).toUpperCase() + (s.type || '').slice(1); }
-  else { intensity = t.fatigue >= 58 ? 'Low' : (t.acwr > 1.3 ? 'Medium' : (t.readiness >= 75 ? 'High' : 'Medium')); dur = 90; when = 'Planned (from load)'; focus = ''; }
-  return { s: s, t: t, intensity: intensity, lvl: _trnIntLvl(intensity), dur: dur, when: when, focus: focus, real: real };
+  var all = _trAllSessions().filter(function (s) { return s.status !== 'cancelled'; }), today = _trToday();
+  var up = _trByDate(all.filter(function (s) { return (s.date || '') >= today; }))[0], s = up || _trByDate(all.filter(function (x) { return (x.date || '') < today; })).pop() || null;
+  return { s: s, lvl: s && s.intensity ? _trnIntLvl(s.intensity) : null, dur: s ? parseInt(s.duration, 10) || null : null, when: !s ? '' : up ? 'Next session' : 'Last session', date: s ? _trFmtDate(s.date) : '', real: !!s };
 }
 function _trnCoachCard(icon, title, body, foot, tone) {
   return '<div class="trn-cc' + (tone ? ' trn-cc--' + tone : '') + '"><div class="trn-cc-h"><span class="trn-cc-ic">' + icon + '</span><b>' + title + '</b></div><div class="trn-cc-b">' + body + '</div>' + (foot ? '<div class="trn-cc-f">' + foot + '</div>' : '') + '</div>';
 }
-// ══ SPORTS NUTRITION — adapts to real training load, readiness, fatigue, session
-//    duration & intensity. Guidance values are professional sports-science
-//    references (per-kg), personalised only by real team/player state. ══
+// ══ SPORTS NUTRITION — reference values per kilogram, by intensity. The line of the
+//    next session is marked when that session has an intensity; none is guessed. ══
 var _TRN_NUT = {
   low:    { carb: '3–4 g/kg', prot: '1.6 g/kg', fhr: 500, gel: 'Not required', pre: 'Light meal 2–3 h before — lean protein, moderate carbs, vegetables.', during: 'Water; add electrolytes only if warm.', post: 'Balanced meal within 2 h — no urgent carb window on light days.', energy: 'Prioritise sleep quality; light mobility to aid regeneration.', focus: 'Maintain — do not overfeed on low-load days.' },
   medium: { carb: '5–6 g/kg', prot: '1.8 g/kg', fhr: 650, gel: 'Optional mid-session', pre: 'Carb-focused meal ~3 h before + small snack 1 h before.', during: '500–750 ml/h water with electrolytes.', post: '≈1.0 g/kg carbs + 25–30 g protein within 45 min.', energy: '8 h sleep, replenish glycogen, hydrate through the evening.', focus: 'Fuel the work, refuel to recover.' },
@@ -16008,98 +15752,33 @@ var _TRN_SUPP = [
   { n: 'Beta-alanine', d: 'Buffering for high-intensity efforts', lv: 'high' }
 ];
 function _trnNutrition() {
-  var c = _trnSessionCtx(), t = c.t, lvl = c.lvl, N = _TRN_NUT[lvl];
-  var duringMl = Math.round(N.fhr * c.dur / 60);
-  var lvlLabel = lvl.charAt(0).toUpperCase() + lvl.slice(1);
-  var ctx = '<div class="trn-ctx"><div class="trn-ctx-h"><span class="trn-ctx-badge">Adaptive plan</span><b>Fuelling for a ' + _sqEsc(c.intensity) + '-intensity, ' + c.dur + '-min session</b><i>' + _sqEsc(c.when) + (c.real ? '' : ' · derived from live squad load') + '</i></div>'
-    + '<div class="trn-ctx-m">'
-    + _trnStat('Intensity', lvlLabel, '', lvl === 'high' ? 'red' : lvl === 'low' ? 'green' : 'amber')
-    + _trnStat('Duration', c.dur, '<i>min</i>', 'violet')
-    + _trnStat('Readiness', (t.readiness == null ? '—' : t.readiness), '<i>%</i>', _trnTone(t.readiness))
-    + _trnStat('Fatigue', t.fatigue, '<i>%</i>', t.fatigue >= 55 ? 'red' : 'amber')
-    + _trnStat('ACWR', t.acwr ? t.acwr.toFixed(2) : '—', '', (t.acwr >= 0.8 && t.acwr <= 1.3) ? 'green' : 'amber')
-    + '</div></div>';
-  var timeline = '<div class="trn-nut-grid">'
-    + _trnCoachCard('&#127869;', 'Pre-training', '<p>' + _sqEsc(N.pre) + '</p>', 'Target: <b>' + N.carb + '</b> carbs on the day', 'pre')
-    + _trnCoachCard('&#128167;', 'During training', '<p>' + _sqEsc(N.during) + '</p>', '≈ <b>' + duringMl + ' ml</b> fluid across ' + c.dur + ' min', 'dur')
-    + _trnCoachCard('&#128257;', 'Post-training recovery', '<p>' + _sqEsc(N.post) + '</p>', 'Recovery window: <b>first 30–45 min</b>', 'post')
-    + '</div>';
-  var macros = '<div class="trn-nut-macros">'
-    + _trnBar('Carbohydrate target', lvl === 'high' ? 92 : lvl === 'medium' ? 66 : 40, lvl === 'high' ? 'risk' : lvl === 'medium' ? 'bal' : 'adv', N.carb)
-    + _trnBar('Protein target', lvl === 'high' ? 88 : lvl === 'medium' ? 78 : 68, 'bal', N.prot)
-    + _trnBar('Hydration (session)', _trnClamp(duringMl / 1400 * 100, 10, 100), duringMl >= 900 ? 'slt' : 'adv', duringMl + ' ml')
-    + '</div><p class="trn-nut-note"><b>Energy recovery:</b> ' + _sqEsc(N.energy) + '</p>';
-  // Intensity-based reference table — active level highlighted
-  var rows = ['low', 'medium', 'high'].map(function (k) {
-    var r = _TRN_NUT[k], on = k === lvl;
-    return '<tr class="' + (on ? 'is-on' : '') + '"><td><b>' + k.charAt(0).toUpperCase() + k.slice(1) + '</b>' + (on ? ' <span class="trn-nut-now">current</span>' : '') + '</td><td>' + r.carb + '</td><td>' + r.prot + '</td><td>' + r.fhr + ' ml/h</td><td>' + _sqEsc(r.gel) + '</td></tr>';
-  }).join('');
+  var c = _trnSessionCtx(), N = c.lvl ? _TRN_NUT[c.lvl] : null, cap = { low: 'Low', medium: 'Medium', high: 'High' };
+  var head = '<div class="trn-ctx"><div class="trn-ctx-h"><b>' + (c.when || 'Next session') + '</b><i>' + (c.date || 'None planned') + '</i></div><div class="trn-ctx-m">'
+    + _trnStat('Intensity', c.lvl ? cap[c.lvl] : null, '', c.lvl === 'high' ? 'red' : c.lvl === 'low' ? 'green' : 'amber') + _trnStat('Duration', c.dur, 'min', 'violet')
+    + _trnStat('Fluids', N && c.dur ? Math.round(N.fhr * c.dur / 60) : null, 'ml', 'blue') + '</div></div>';
+  var plan = N ? _trnPanel('Nutrition', cap[c.lvl], '<div class="trn-nut-grid">'
+      + _trnCoachCard('&#127869;', 'Pre-training', '<p>' + N.pre + '</p>', '<b>' + N.carb + '</b>', 'pre') + _trnCoachCard('&#128167;', 'During training', '<p>' + N.during + '</p>', '<b>' + N.fhr + ' <span data-no-i18n>ml/h</span></b>', 'dur') + _trnCoachCard('&#128257;', 'Post-training recovery', '<p>' + N.post + '</p>', '<b>' + N.prot + '</b>', 'post') + '</div>')
+    : _trnPanel('Nutrition', '', _trEmpty('&#127869;', c.s ? 'Not recorded' : 'None planned', 'Choose an intensity when you create a session and its fuelling appears here.', !c.s));
+  var rows = ['low', 'medium', 'high'].map(function (k) { var r = _TRN_NUT[k]; return '<tr class="' + (k === c.lvl ? 'is-on' : '') + '"><td><b>' + cap[k] + '</b></td><td>' + r.carb + '</td><td>' + r.prot + '</td><td>' + r.fhr + ' <span data-no-i18n>ml/h</span></td><td>' + r.gel + '</td></tr>'; }).join('');
   var table = '<div class="trn-nut-tw"><table class="trn-nut-tbl"><thead><tr><th>Intensity</th><th>Carbs</th><th>Protein</th><th>Fluids</th><th>In-session carbs</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
-  // Approved supplements — active for current level flagged
-  var supp = '<div class="trn-supp">' + _TRN_SUPP.map(function (s) { var on = s.lv.indexOf(lvl) >= 0; return '<div class="trn-supp-i' + (on ? ' is-on' : '') + '"><b>' + _sqEsc(s.n) + (on ? ' <span class="trn-supp-tag">today</span>' : '') + '</b><i>' + _sqEsc(s.d) + '</i></div>'; }).join('') + '</div><p class="trn-nut-note trn-nut-note--muted">Supplements flagged “today” match the current ' + lvlLabel.toLowerCase() + '-intensity load. Always clear supplementation with the medical team.</p>';
-  // Real per-player recovery focus (from readiness / fatigue / availability)
-  var need = t.ps.filter(function (x) { return x.avail === 'injured' || x.readiness < 62 || x.fatigue >= 55; }).sort(function (a, b) { return a.readiness - b.readiness; }).slice(0, 8);
-  var recover = need.length
-    ? '<div class="trn-psy-chips">' + need.map(function (x) { var reason = x.avail === 'injured' ? 'injured — repair focus' : x.readiness < 62 ? 'low readiness ' + x.readiness + '%' : 'fatigue ' + x.fatigue + '%'; var tone = x.avail === 'injured' ? 'risk' : x.readiness < 55 ? 'risk' : 'slt'; return '<span class="trn-chipx trn-chipx--' + tone + '">' + _sqEsc(_trnLast(x.p.name)) + '<i>' + reason + '</i></span>'; }).join('') + '</div><p class="trn-nut-note trn-nut-note--muted">These players need prioritised recovery nutrition — extra protein, carbohydrate refuel and hydration, tied to their live Load &amp; Medical status.</p>'
-    : _trEmpty('&#9989;', 'Whole squad well recovered', 'No player currently shows low readiness or elevated fatigue — standard recovery nutrition applies across the group.', false);
-  return ctx
-    + _trnPanel('Fuelling timeline', 'Pre · During · Post', timeline)
-    + _trnPanel('Macros, hydration &amp; energy', 'Scaled to today’s load', macros)
-    + '<div class="trn-grid2">' + _trnPanel('Intensity-based nutrition', 'Reference guide', table) + _trnPanel('Approved supplements', 'Evidence-based', supp) + '</div>'
-    + _trnPanel('Individual recovery focus', 'From real readiness &amp; medical status', recover);
+  var supp = '<div class="trn-supp">' + _TRN_SUPP.map(function (s) { return '<div class="trn-supp-i' + (c.lvl && s.lv.indexOf(c.lvl) >= 0 ? ' is-on' : '') + '"><b>' + _sqEsc(s.n) + '</b><i>' + _sqEsc(s.d) + '</i></div>'; }).join('') + '</div>' + _trNote('General guidance, not a plan for one player. The medical team clears every supplement.');
+  return head + plan + '<div class="trn-grid2">' + _trnPanel('Intensity-based nutrition', 'Reference', table) + _trnPanel('Supplements', 'Reference', supp) + '</div>';
 }
-// ══ SPORTS PSYCHOLOGY — AI recommendations from real team + individual condition
-//    (coach ratings, attendance, readiness, fatigue, availability, form trend). ══
+// ══ SPORTS PSYCHOLOGY — nobody measures a mind here. What the records do show is who
+//    comes, whose ratings move and who is out; the coach takes it from there. ══
 function _trnPsychology() {
-  var c = _trnSessionCtx(), t = c.t;
-  var att = t.attendance, rd = t.readiness, fat = t.fatigue, inj = t.injured, rating = t.rating;
-  var attP = (att == null) ? 70 : att, ratP = (rating == null) ? 6.5 : rating;
-  var improved = [], declining = [], leaders = [], lowMot = [], returning = [];
-  t.ps.forEach(function (x) {
-    if (x.improve > 0.2) improved.push(x); else if (x.improve < -0.2) declining.push(x);
-    if (x.avail === 'injured') returning.push(x);
-    if (x.attendancePct != null && x.attendancePct < 75) lowMot.push(x);
-  });
-  leaders = t.ps.filter(function (x) { return x.rating != null && x.avail !== 'injured'; }).sort(function (a, b) { return b.rating - a.rating; }).slice(0, 3);
-  declining.sort(function (a, b) { return a.improve - b.improve; });
-  // Derived mental metrics (0–100) from real state
-  var motivation = _trnClamp(Math.round(attP * 0.6 + rd * 0.4), 5, 99);
-  var focus = _trnClamp(Math.round(rd * 0.5 + ratP * 10 * 0.5), 5, 99);
-  var confidence = _trnClamp(Math.round(ratP * 10 * 0.6 + 24 + (improved.length - declining.length) * 4), 5, 99);
-  var composure = _trnClamp(Math.round(100 - fat * 0.55 + rd * 0.25), 5, 99);
-  var discipline = _trnClamp(Math.round(attP * 0.8 + 18), 5, 99);
-  var cohesion = _trnClamp(Math.round(attP * 0.6 + (100 - inj * 8) * 0.4), 5, 99);
-  var noData = (rating == null && att == null);
-  var banner = noData ? '<p class="trn-nut-note trn-nut-note--muted">Metrics below use live readiness &amp; availability; they calibrate to coach-rating form and attendance as you record sessions.</p>' : '';
-  var ctx = '<div class="trn-ctx"><div class="trn-ctx-h"><span class="trn-ctx-badge">Mental readiness</span><b>Squad psychological state ahead of a ' + _sqEsc(c.intensity) + '-intensity block</b><i>' + _sqEsc(c.when) + '</i></div>'
-    + '<div class="trn-ctx-m">'
-    + _trnStat('Motivation', motivation, '<i>%</i>', _trnTone(motivation))
-    + _trnStat('Focus', focus, '<i>%</i>', _trnTone(focus))
-    + _trnStat('Confidence', confidence, '<i>%</i>', _trnTone(confidence))
-    + _trnStat('Composure', composure, '<i>%</i>', _trnTone(composure))
-    + _trnStat('Cohesion', cohesion, '<i>%</i>', _trnTone(cohesion))
-    + '</div></div>' + banner;
-  var nm = function (x) { return _sqEsc(_trnLast(x.p.name)); };
-  var lead = leaders.length ? leaders.map(nm).join(', ') : null;
-  // AI recommendation cards, each tied to real numbers
+  var none = _trNoSquad(); if (none) return none;
+  var t = _trnTeam(), any = t.attendance != null || t.rating != null || t.injured;
+  if (!any) return _trnPanel('Psychology', '', _trEmpty('&#129504;', 'Nothing recorded yet', _TR_FILL, !_trAllSessions().length));
+  var pick = function (fn, sort) { return t.ps.filter(fn).sort(sort).slice(0, 6); }, sign = function (v) { return (v > 0 ? '+' : '') + v.toFixed(1); };
+  var card = function (icon, title, list, detail, tone) { return _trnCoachCard(icon, title, list.length ? '<div class="trn-avcards">' + list.map(function (x) { return _trCard(x.p, detail(x), tone); }).join('') + '</div>' : _trNote('None'), '', ''); };
   var cards = '<div class="trn-psy-grid">'
-    + _trnCoachCard('&#128293;', 'Motivation', _trnBar('Team drive', motivation, _trnTone(motivation)) + '<p>' + (motivation >= 72 ? 'Motivation is high — set stretch targets and keep standards demanding.' : 'Reinforce purpose with clear, individual goals and positive reinforcement.') + (lowMot.length ? ' Re-engage ' + lowMot.slice(0, 3).map(nm).join(', ') + ' — attendance below 75% signals dipping engagement.' : '') + '</p>', null, _trnTone(motivation))
-    + _trnCoachCard('&#127919;', 'Focus &amp; concentration', _trnBar('Attentional readiness', focus, _trnTone(focus)) + '<p>' + (focus >= 70 ? 'Concentration is strong — use decision-based drills to keep it sharp.' : 'Add short, cue-based focus blocks; keep instructions concise and outcome-driven.') + '</p>', null, _trnTone(focus))
-    + _trnCoachCard('&#128170;', 'Confidence', _trnBar('Collective confidence', confidence, _trnTone(confidence)) + '<p>' + (confidence >= 70 ? 'Confidence is healthy — trust players to express themselves.' : 'Rebuild confidence with success-guaranteed drills and specific praise.') + (declining.length ? ' Individual support for ' + declining.slice(0, 3).map(nm).join(', ') + ' — coach ratings trending down.' : (improved.length ? ' Momentum with ' + improved.slice(0, 2).map(nm).join(', ') + ' — reinforce their rising form.' : '')) + '</p>', null, _trnTone(confidence))
-    + _trnCoachCard('&#129504;', 'Pressure management', _trnBar('Composure', composure, _trnTone(composure)) + '<p>' + (fat >= 55 ? 'Fatigue (' + fat + '%) erodes composure — protect load and add breathing / down-regulation routines.' : 'Composure is stable — rehearse pressure scenarios so it holds on matchday.') + '</p>', null, _trnTone(composure))
-    + '</div>';
-  var prep = '<div class="trn-nut-grid">'
-    + _trnCoachCard('&#9917;', 'Pre-match mental prep', '<p>' + (rd == null ? 'Readiness pending' : (rd >= 72 ? 'Readiness ' + rd + '% — players are primed. Use consistent routines, visualisation and clear roles.' : 'Readiness ' + rd + '% — keep activation calm and confidence-led, avoid over-arousal.')) + '</p>', 'Individual routines &amp; role clarity', 'pre')
-    + _trnCoachCard('&#127793;', 'Post-match recovery', '<p>Separate outcome from performance. Structured debrief, switch-off protocols and sleep protect the next block' + (fat >= 55 ? ' — fatigue is elevated, prioritise mental down-time.' : '.') + '</p>', 'Debrief · switch-off · sleep', 'post')
-    + _trnCoachCard('&#128172;', 'Team communication', _trnBar('Cohesion', cohesion, _trnTone(cohesion)) + '<p>' + (cohesion >= 72 ? 'Communication channels are healthy — keep on-pitch talk loud and specific.' : 'Invest in connection — small-group tasks and clear on-pitch cues.') + '</p>', null, 'dur')
-    + '</div>';
-  var leadCard = _trnCoachCard('&#9813;', 'Leadership', lead ? '<p>Form leaders to lean on: <b>' + lead + '</b>. Give them voice in standards and match preparation.</p>' : '<p>Record rated sessions to surface on-form leaders from real data.</p>', null, 'pre');
-  var discCard = _trnCoachCard('&#9878;', 'Discipline', _trnBar('Standards &amp; punctuality', discipline, _trnTone(discipline)) + '<p>' + (att == null ? 'Attendance not yet recorded — punctuality feeds this metric.' : (att >= 90 ? 'Attendance ' + att + '% — standards are excellent; maintain accountability.' : 'Attendance ' + att + '% — reset non-negotiables on punctuality and effort.')) + '</p>', null, _trnTone(discipline));
-  var cohCard = _trnCoachCard('&#129309;', 'Team cohesion', _trnBar('Group unity', cohesion, _trnTone(cohesion)) + '<p>' + (inj ? inj + ' player' + (inj === 1 ? '' : 's') + ' sidelined — keep them integrated to protect unity. ' : '') + (returning.length ? 'Psychological reintegration for ' + returning.slice(0, 3).map(nm).join(', ') + ' on return to play.' : 'Squad fully available — use it to build connection.') + '</p>', null, 'dur');
-  return ctx
-    + _trnPanel('AI mental recommendations', 'From live team &amp; player condition', cards)
-    + _trnPanel('Match-day psychology', 'Prep · recovery · communication', prep)
-    + '<div class="trn-grid3">' + leadCard + discCard + cohCard + '</div>';
+    + card('&#128197;', 'Attendance below 75%', pick(function (x) { return x.attendancePct != null && x.attendancePct < 75; }, function (a, b) { return a.attendancePct - b.attendancePct; }), function (x) { return x.attendancePct + '%'; }, 'injured')
+    + card('&#128201;', 'Ratings falling', pick(function (x) { return x.improve != null && x.improve < 0; }, function (a, b) { return a.improve - b.improve; }), function (x) { return sign(x.improve); }, 'injured')
+    + card('&#128200;', 'Ratings rising', pick(function (x) { return x.improve != null && x.improve > 0; }, function (a, b) { return b.improve - a.improve; }), function (x) { return sign(x.improve); }, 'available')
+    + card('&#127973;', 'Injured', pick(function (x) { return x.avail === 'injured'; }, function () { return 0; }), function () { return 'Injured'; }, 'injured') + '</div>';
+  return '<div class="trn-ctx"><div class="trn-ctx-m">' + _trnStat('Team attendance', t.attendance, '%', 'green') + _trnStat('Average rating', _trFix(t.rating, 2), '/10', 'blue') + _trnStat('Injured', t.injured, '', t.injured ? 'red' : 'n') + '</div></div>'
+    + _trnPanel('Psychology', '', cards + _trNote('These are figures from your sessions, not a psychological assessment.'));
 }
 // Consecutive-attendance streaks for a player, from real records (present/late = attended).
 function _trnAttStreaks(pid, recorded) {
@@ -16110,326 +15789,98 @@ function _trnAttStreaks(pid, recorded) {
   return { longest: longest, currentAbsent: trailAbs };
 }
 function _trnAttendance() {
-  var recorded = _trRecorded();
-  if (_trRec()) recorded = _trAllSessions().filter(function (s) { return Object.keys(s.attendance || {}).length; });   // only sessions somebody marked
-  if (!recorded.length) return _trnPanel('Attendance analytics', 'No data yet', _trEmpty('&#9989;', 'No attendance recorded yet', 'Record attendance on a session and the register, history chart, calendar, ranking and streaks build here automatically.', true));
-  var rows = [], tot = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }, sessions = recorded.length;
-  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recorded); if (a.required < 1) return;['present', 'late', 'absent', 'excused', 'injured'].forEach(function (k) { tot[k] += a[k]; }); var st = _trnAttStreaks(p.id, recorded); rows.push({ p: p, a: a, st: st }); });
+  var recorded = _trByDate(_trAllSessions().filter(function (s) { return _trMarks([s]).total; }));
+  if (!recorded.length) return _trnPanel('Attendance', '', _trEmpty('&#9989;', 'Nothing recorded yet', _TR_FILL, !_trAllSessions().length));
+  var tot = _trMarks(recorded), rows = [];
+  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recorded); if (a.required) rows.push({ p: p, a: a, st: _trnAttStreaks(p.id, recorded) }); });
   rows.sort(function (x, y) { return (y.a.attendancePct || 0) - (x.a.attendancePct || 0); });
-  var attNum = tot.present + tot.late, attDen = attNum + tot.absent, overall = attDen ? Math.round(attNum / attDen * 100) : 0;
-  var totalMarks = tot.present + tot.late + tot.absent + tot.excused + tot.injured;
-  var pct = function (n) { return totalMarks ? Math.round(n / totalMarks * 100) : 0; };
-  var summary = '<div class="trn-att-sum">'
-    + _trnStat('Sessions', sessions, '', 'violet')
-    + _trnStat('Attendance', overall, '<i>%</i>', 'green')
-    + _trnStat('Late', pct(tot.late), '<i>%</i>', 'amber')
-    + _trnStat('Absent', pct(tot.absent), '<i>%</i>', tot.absent ? 'red' : 'muted')
-    + _trnStat('Excused', pct(tot.excused), '<i>%</i>', 'violet')
-    + _trnStat('Injured', tot.injured, '', tot.injured ? 'red' : 'muted')
-    + '</div>';
-  // Real attendance history + calendar
-  var srt = recorded.slice().sort(function (a, b) { return (a.completedAt || Date.parse(a.date) || 0) - (b.completedAt || Date.parse(b.date) || 0); });
-  var pctOf = function (s) { var pr = 0, ab = 0; (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') pr++; else if (a === 'absent') ab++; }); return (pr + ab) ? Math.round(pr / (pr + ab) * 100) : 0; };
-  var hist = srt.map(function (s) { return { label: _trFmtDate(s.date), v: pctOf(s) }; });
-  var history = _trnChtCard('Attendance History', 'Per session', overall + '%', _trnChtLine(hist, '52,211,153', '%'));
-  var calendar = '<div class="trn-attcal">' + srt.slice(-16).map(function (s) { var pc = pctOf(s), tone = pc >= 90 ? 'adv' : pc >= 75 ? 'bal' : pc >= 50 ? 'slt' : 'risk'; return '<div class="trn-attcal-c trn-attcal-c--' + tone + '" title="' + _trFmtDate(s.date) + ': ' + pc + '%"><span>' + (s.date || '').slice(5) + '</span><b>' + pc + '%</b></div>'; }).join('') + '</div>';
-  // Ranking (top + bottom) + streaks table
+  var summary = '<div class="trn-att-sum">' + _trnStat('Sessions', recorded.length, '', 'violet') + _trnStat('Attendance', _trAttRate(recorded), '%', 'green') + _trnStat('Late', tot.late, '', 'amber') + _trnStat('Absent', tot.absent, '', tot.absent ? 'red' : 'n') + _trnStat('Excused', tot.excused, '', 'violet') + _trnStat('Injured', tot.injured, '', tot.injured ? 'red' : 'n') + '</div>';
+  var hist = _trSeries(recorded, function (s) { return _trAttRate([s]); });
+  var calendar = '<div class="trn-attcal">' + recorded.slice(-16).map(function (s) { var pc = _trAttRate([s]); return '<div class="trn-attcal-c' + (pc == null ? '' : ' trn-attcal-c--' + (pc >= 90 ? 'adv' : pc >= 75 ? 'bal' : pc >= 50 ? 'slt' : 'risk')) + '"><span>' + _trFmtDate(s.date) + '</span><b>' + _sqOr(pc, '%') + '</b></div>'; }).join('') + '</div>';
   var ranked = rows.filter(function (r) { return r.a.attendancePct != null; });
-  var rankHtml = '<div class="trn-rankcols"><div class="trn-rankcol"><h4>Top attendance</h4>' + ranked.slice(0, 5).map(function (r, i) { return '<div class="trn-rankrow"><em>' + (i + 1) + '</em>' + _trnAvatar(r.p) + '<span>' + _sqEsc(_trnLast(r.p.name)) + '</span><b class="trn-rankv trn-rankv--adv">' + r.a.attendancePct + '%</b></div>'; }).join('') + '</div>'
-    + '<div class="trn-rankcol"><h4>Needs attention</h4>' + ranked.slice(-5).reverse().map(function (r, i) { return '<div class="trn-rankrow"><em>' + (i + 1) + '</em>' + _trnAvatar(r.p) + '<span>' + _sqEsc(_trnLast(r.p.name)) + '</span><b class="trn-rankv trn-rankv--' + (r.a.attendancePct >= 75 ? 'bal' : 'risk') + '">' + r.a.attendancePct + '%</b></div>'; }).join('') + '</div></div>';
+  var rank = function (list, tone) { return list.length ? list.map(function (r, i) { return '<div class="trn-rankrow"><em>' + (i + 1) + '</em>' + _trnAvatar(r.p) + '<span data-user-content>' + _sqEsc(_trnLast(r.p.name)) + '</span><b class="trn-rankv trn-rankv--' + tone + '">' + r.a.attendancePct + '%</b></div>'; }).join('') : _trNote('None'); };
+  var rankHtml = '<div class="trn-rankcols"><div class="trn-rankcol"><h4>Highest attendance</h4>' + rank(ranked.slice(0, 5), 'adv') + '</div><div class="trn-rankcol"><h4>Attendance below 75%</h4>' + rank(ranked.filter(function (r) { return r.a.attendancePct < 75; }).reverse().slice(0, 5), 'risk') + '</div></div>';
   var tr = rows.map(function (r) {
     var a = r.a;
-    return '<tr class="trn-att-row"><td class="trn-att-p">' + _trnAvatar(r.p) + '<span><b>' + _sqEsc(_trnLast(r.p.name)) + '</b><i>' + r.p.pos + ' · #' + r.p.num + '</i></span></td>'
-      + '<td class="trn-att-pct">' + a.required + '</td>'
-      + '<td><span class="trn-att-badge trn-att-badge--ok">' + a.present + '</span> <span class="trn-att-badge trn-att-badge--late">' + a.late + '</span> <span class="trn-att-badge trn-att-badge--abs">' + a.absent + '</span></td>'
-      + '<td class="trn-att-pct"><span class="trn-mini"><i style="width:' + (a.attendancePct || 0) + '%"></i></span>' + (a.attendancePct == null ? '—' : a.attendancePct + '%') + '</td>'
-      + '<td class="trn-att-pct">' + r.st.longest + '</td>'
-      + '<td class="trn-att-pct">' + (r.st.currentAbsent ? '<b style="color:#fda4af">' + r.st.currentAbsent + '</b>' : '0') + '</td></tr>';
+    return '<tr class="trn-att-row"><td class="trn-att-p">' + _trnAvatar(r.p) + '<span><b data-user-content>' + _sqEsc(_trnLast(r.p.name)) + '</b><i data-no-i18n>' + r.p.pos + (r.p.num ? ' · #' + r.p.num : '') + '</i></span></td>'
+      + '<td class="trn-att-pct">' + a.required + '</td><td><span class="trn-att-badge trn-att-badge--ok">' + a.present + '</span></td><td><span class="trn-att-badge trn-att-badge--late">' + a.late + '</span></td><td><span class="trn-att-badge trn-att-badge--abs">' + a.absent + '</span></td>'
+      + '<td class="trn-att-pct"><span class="trn-mini"><i style="width:' + (a.attendancePct || 0) + '%"></i></span>' + _sqOr(a.attendancePct, '%') + '</td><td class="trn-att-pct">' + r.st.longest + '</td><td class="trn-att-pct">' + r.st.currentAbsent + '</td></tr>';
   }).join('');
-  var table = '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Sessions</th><th>P / L / A</th><th>Attendance %</th><th>Longest streak</th><th>Absent streak</th></tr></thead><tbody>' + tr + '</tbody></table></div>';
-  return summary
-    + '<div class="trn-grid2">' + _trnPanel('Attendance history', 'Trend from records', '<div class="trn-chtgrid">' + history + '</div>') + _trnPanel('Attendance calendar', 'Recent sessions', calendar) + '</div>'
-    + _trnPanel('Attendance ranking', 'From real records', rankHtml)
-    + _trnPanel('Attendance register', 'Across ' + sessions + ' recorded session' + (sessions === 1 ? '' : 's') + ' · streaks included', table);
+  var table = '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Sessions</th><th>Present</th><th>Late</th><th>Absent</th><th>Attendance</th><th>Longest streak</th><th>Absent in a row</th></tr></thead><tbody>' + tr + '</tbody></table></div>';
+  return summary + '<div class="trn-grid2">' + _trnPanel('Team attendance', '', '<div class="trn-chtgrid">' + _trChartCard('Attendance', 'Per session', hist, '%', _trLine('52,211,153', '%')) + '</div>') + _trnPanel('Recent sessions', '', calendar) + '</div>'
+    + _trnPanel('Attendance', '', rankHtml) + _trnPanel('Players', _trSessCount(recorded.length), table);
 }
-// Professional workload analytics from real completed-session records only.
+// Load is counted in player minutes: a session's length for each player marked present or late.
 function _trnLoadData() {
-  var comp = _trCompleted().slice().sort(function (a, b) { return (a.completedAt || Date.parse(a.date) || 0) - (b.completedAt || Date.parse(b.date) || 0); });
-  var sess = comp.map(function (s) { return { date: s.date, t: (s.completedAt || Date.parse(s.date) || 0), load: (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0), players: s.players || [] }; });
-  var acwrSeries = sess.map(function (cur) {
-    var acute = 0, chronic = 0;
-    sess.forEach(function (o) { var dd = (cur.t - o.t) / 86400000; if (dd >= 0 && dd < 7) acute += o.load; if (dd >= 0 && dd < 28) chronic += o.load; });
-    chronic = chronic / 4; return { label: _trFmtDate(cur.date), v: chronic ? Math.round(acute / chronic * 100) / 100 : 0 };
+  var sess = _trByDate(_trRecorded().filter(function (s) { return _trMinutes(s) != null; })), day = 86400000, per = _trPerPeriod(sess, _trMinutes);
+  var acwr = _trSeries(sess, function (cur) {
+    var t = _trT(cur), acute = 0, four = 0; if (t - _trT(sess[0]) < 28 * day) return null;
+    sess.forEach(function (o) { var dd = (t - _trT(o)) / day; if (dd >= 0 && dd < 7) acute += _trMinutes(o); if (dd >= 0 && dd < 28) four += _trMinutes(o); });
+    return four ? Math.round(acute / (four / 4) * 100) / 100 : null;
   });
-  var wk = {}, mo = {};
-  sess.forEach(function (s) { if (!s.date) return; var d; try { d = new Date(s.date + 'T00:00:00'); } catch (e) { return; } wk[_trnIsoWeek(d)] = (wk[_trnIsoWeek(d)] || 0) + s.load; mo[s.date.slice(0, 7)] = (mo[s.date.slice(0, 7)] || 0) + s.load; });
-  var weekBars = Object.keys(wk).sort().slice(-8).map(function (k) { return { label: k, short: 'W' + k.split('-W')[1], v: wk[k] }; });
-  var monBars = Object.keys(mo).sort().slice(-6).map(function (k) { return { label: k, short: k.slice(5), v: mo[k] }; });
-  var fatS = [], recS = [], reaS = [];
-  comp.forEach(function (s) { var cds = []; (s.players || []).forEach(function (id) { var p = _trP(id); if (p && typeof p.cond === 'number') cds.push(p.cond); }); var f = cds.length ? Math.round(cds.reduce(function (x, y) { return x + y; }, 0) / cds.length) : 0; var lbl = _trFmtDate(s.date); recS.push({ label: lbl, v: f }); fatS.push({ label: lbl, v: _trnClamp(100 - f, 0, 100) }); reaS.push({ label: lbl, v: _trnClamp(Math.round(f - (100 - f) * 0.25), 0, 100) }); });
-  return { sess: sess, acwrSeries: acwrSeries, weekBars: weekBars, monBars: monBars, fatS: fatS, recS: recS, reaS: reaS, loadTimeline: sess.map(function (s) { return { label: _trFmtDate(s.date), v: s.load }; }) };
+  return { sess: sess, acwr: acwr, week: per.week, month: per.month };
 }
 function _trnLoad() {
-  var t = _trnTeam();
-  var acwrTone = (t.acwr >= 0.8 && t.acwr <= 1.3) ? 'adv' : (t.acwr > 1.5 || t.acwr < 0.6) ? 'risk' : 'slt';
-  var gauges = '<div class="trn-gauges">'
-    + '<div class="trn-gauge">' + _trnRing(_trnClamp(t.acute / 40, 0, 100), 'Acute load', '', 'bal') + '<em>' + t.acute + ' AU</em></div>'
-    + '<div class="trn-gauge">' + _trnRing(_trnClamp(t.chronic / 40, 0, 100), 'Chronic load', '', 'bal') + '<em>' + t.chronic + ' AU</em></div>'
-    + '<div class="trn-gauge">' + _trnRing(_trnClamp(t.acwr / 2 * 100, 0, 100), 'ACWR', '', acwrTone) + '<em>' + t.acwr.toFixed(2) + '</em></div>'
-    + '<div class="trn-gauge">' + _trnRing(t.fatigue, 'Fatigue', '%', t.fatigue >= 55 ? 'risk' : 'slt') + '<em>' + (t.fatigue >= 55 ? 'Elevated' : 'Normal') + '</em></div>'
-    + '<div class="trn-gauge">' + _trnRing(100 - t.fatigue, 'Recovery', '%', _trnTone(100 - t.fatigue)) + '<em>Regen</em></div>'
-    + '<div class="trn-gauge">' + _trnRing(t.readiness, 'Readiness', '%', _trnTone(t.readiness)) + '<em>' + (t.readiness >= 70 ? 'Match-ready' : 'Managed') + '</em></div>'
-    + '</div>';
-  // Real training volume per player (minutes present/late), from stored sessions — replaces fabricated GPS output.
-  var recorded = (typeof _trRecorded === 'function') ? _trRecorded() : [];
-  var volP = t.ps.slice().filter(function (x) { return x.load > 0; }).sort(function (a, b) { return b.load - a.load; }).slice(0, 6);
-  var maxLoad = volP.length ? volP[0].load : 1;
-  var bars = volP.length
-    ? volP.map(function (x) { return _trnBar(_trnLast(x.p.name), _trnClamp(Math.round(x.load / maxLoad * 100), 0, 100), _trnTone(x.readiness), x.load + ' min'); }).join('')
-    : _trEmpty('&#128200;', 'No training minutes recorded yet', 'Record attendance on a session and per-player training load appears here.', false);
-  // Real 14-day team training-minutes trend from stored sessions.
-  var trend = [], hasTrend = false;
-  for (var i = 13; i >= 0; i--) {
-    var dayStart = new Date(); dayStart.setHours(0, 0, 0, 0); dayStart.setDate(dayStart.getDate() - i);
-    var dayStr = ''; try { dayStr = dayStart.toISOString().slice(0, 10); } catch (e) {}
-    var mins = 0; recorded.forEach(function (s) { if (s.date === dayStr) { mins += (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 1); } });
-    if (mins > 0) hasTrend = true; trend.push(mins);
-  }
-  var spark = hasTrend
-    ? '<div class="trn-trend">' + _trnSpark(trend, '96,165,250') + '<div class="trn-trend-x"><span>2 wks ago</span><span>Today</span></div></div>'
-    : _trEmpty('&#128202;', 'No load history yet', 'Training minutes accumulate as you record sessions.', false);
-  var players = t.ps.slice().sort(function (a, b) { return a.readiness - b.readiness; }).slice(0, 8).map(function (x) {
-    return '<div class="trn-readp"><span class="trn-readp-nm">' + _trnAvatar(x.p) + _sqEsc(_trnLast(x.p.name)) + '</span><span class="trn-mini trn-mini--wide"><i class="trn-mini--' + _trnTone(x.readiness) + '" style="width:' + x.readiness + '%"></i></span><b>' + x.readiness + '%</b></div>';
-  }).join('');
-  // ── Professional workload analytics (real records) ──
-  var d = _trnLoadData();
-  var lv = function (a) { return a.length ? a[a.length - 1].v : 0; };
-  var histCharts = d.sess.length
-    ? '<div class="trn-chtgrid">'
-      + _trnChtCard('ACWR History', 'Acute : chronic', lv(d.acwrSeries).toFixed(2), _trnChtLine(d.acwrSeries, '244,183,64'))
-      + _trnChtCard('Weekly Load', 'AU / week', lv(d.weekBars) + '', _trnChtBars(d.weekBars, '96,165,250'))
-      + _trnChtCard('Monthly Load', 'AU / month', lv(d.monBars) + '', _trnChtBars(d.monBars, '167,139,250'))
-      + _trnChtCard('Fatigue Trend', 'Per session', lv(d.fatS) + '%', _trnChtLine(d.fatS, '251,113,133', '%'))
-      + _trnChtCard('Recovery Trend', 'Per session', lv(d.recS) + '%', _trnChtLine(d.recS, '45,212,191', '%'))
-      + _trnChtCard('Readiness Trend', 'Per session', lv(d.reaS) + '%', _trnChtLine(d.reaS, '74,222,128', '%'))
-      + _trnChtCard('Training Minutes Timeline', 'AU / session', lv(d.loadTimeline) + '', _trnChtLine(d.loadTimeline, '125,211,252'))
-      + '</div>'
-    : _trEmpty('&#128202;', 'No workload history yet', 'ACWR history, weekly/monthly load and recovery trends build automatically from completed sessions.', false);
-  var riskRows = t.ps.slice().map(function (x) { var score = _trnClamp((100 - x.readiness) + (x.avail === 'injured' ? 40 : 0) + (x.fatigue > 60 ? 15 : 0), 0, 140); return { x: x, score: score, lvl: score >= 70 ? 'High' : score >= 45 ? 'Moderate' : 'Low' }; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 8);
-  var riskList = '<div class="trn-risklist">' + riskRows.map(function (r) { var tone = r.lvl === 'High' ? 'risk' : r.lvl === 'Moderate' ? 'slt' : 'adv'; return '<div class="trn-riskrow"><span class="trn-readp-nm">' + _trnAvatar(r.x.p) + _sqEsc(_trnLast(r.x.p.name)) + '</span><span class="trn-risk-badge trn-risk-badge--' + tone + '">' + r.lvl + '</span><b>' + r.x.readiness + '%</b></div>'; }).join('') + '</div>';
-  var recRec = !d.sess.length ? 'Recovery guidance appears once sessions are recorded.'
-    : (t.acwr > 1.3) ? 'Workload spiking (ACWR ' + t.acwr.toFixed(2) + '). Prioritise recovery — pool & mobility, cut high-intensity volume ~20% before the next block.'
-    : (t.acwr > 0 && t.acwr < 0.8) ? 'Chronic load is low (ACWR ' + t.acwr.toFixed(2) + '). Build volume gradually to avoid undertraining and spikes.'
-    : (t.fatigue >= 55) ? 'Elevated fatigue (' + t.fatigue + '%). Insert a recovery day before the next high-intensity session.'
-    : 'Workload balanced. Maintain current periodisation and monitor readiness daily.';
-  var aiRec = !d.sess.length ? 'AI workload advice generates from real training load.'
-    : (t.injured >= 1 ? t.injured + ' player(s) flagged injured — manage minutes and avoid contact drills for them. ' : '')
-      + (t.acwr > 1.5 ? 'Acute:chronic ratio is high-risk; deload this microcycle. ' : t.acwr >= 0.8 && t.acwr <= 1.3 ? 'Ratio in the safe 0.8–1.3 zone; progress load modestly. ' : '')
-      + (riskRows[0] && riskRows[0].lvl === 'High' ? 'Highest risk: ' + _trnLast(riskRows[0].x.p.name) + ' — individualise load.' : 'No individual red flags.');
-  var recos = '<div class="trn-recos"><div class="trn-reco trn-reco--rec"><span>&#128167;</span><div><b>Recovery recommendation</b><p>' + recRec + '</p></div></div><div class="trn-reco trn-reco--ai"><span>&#129504;</span><div><b>AI workload recommendation</b><p>' + aiRec + '</p></div></div></div>';
-  return _trnPanel('Team load monitoring', 'Acute : Chronic Workload Ratio', gauges)
-    + _trnPanel('Workload analytics', d.sess.length + ' completed session' + (d.sess.length === 1 ? '' : 's') + ' · live from records', histCharts)
-    + '<div class="trn-grid2">'
-    + _trnPanel('Training volume', 'Real minutes · per player', '<div class="trn-loadbars">' + bars + '</div>')
-    + _trnPanel('14-day load trend', t.weeklyLoad + ' min this week', spark)
-    + '</div>'
-    + '<div class="trn-grid2">'
-    + _trnPanel('Player risk ranking', 'Highest workload risk first', riskList)
-    + _trnPanel('Recommendations', 'Recovery &amp; AI workload', recos)
-    + '</div>'
-    + _trnPanel('Player readiness watch', 'Lowest first · from condition &amp; ratings', '<div class="trn-readlist">' + players + '</div>');
+  var none = _trNoSquad(); if (none) return none;
+  var t = _trnTeam(), d = _trnLoadData();
+  var stats = '<div class="trn-rmetrics">' + _trnStat('Last 7 days', t.acute, 'min', 'blue') + _trnStat('4-week average', t.chronic, 'min', 'violet') + _trnStat('Load ratio', t.acwr == null ? null : t.acwr.toFixed(2), '', t.acwr > 1.3 ? 'amber' : 'green') + _trnStat('Team condition', t.fitness, '%', 'teal') + _trnStat('Injured', t.injured, '', t.injured ? 'red' : 'n') + '</div>'
+    + _trNote('Minutes count everybody marked present or late. The load ratio compares this week with the four-week average and needs four recorded weeks.');
+  var charts = d.sess.length ? '<div class="trn-chtgrid">' + _trChartCard('Training minutes', 'Per session', _trSeries(d.sess, _trMinutes), ' min', _trLine('125,211,252', ' min')) + _trChartCard('Training minutes', 'Per week', d.week, ' min', _trBars('96,165,250', ' min')) + _trChartCard('Training minutes', 'Per month', d.month, ' min', _trBars('167,139,250', ' min')) + (d.acwr.length ? _trChartCard('Load ratio', 'Per session', d.acwr, '', _trLine('244,183,64')) : '') + '</div>'
+    : _trEmpty('&#128202;', 'Nothing recorded yet', _TR_FILL, !_trAllSessions().length);
+  var vol = t.ps.filter(function (x) { return x.load; }).sort(function (a, b) { return b.load - a.load; }), max = vol.length ? vol[0].load : 1;
+  var bars = vol.length ? '<div class="trn-loadbars">' + vol.slice(0, 12).map(function (x) { return _trnBar(_sqEsc(_trnLast(x.p.name)), x.load / max * 100, 'bal', x.load + ' min'); }).join('') + '</div>' : _trNote('Nothing recorded yet');
+  var fit = t.ps.filter(function (x) { return x.fitness != null; }).sort(function (a, b) { return a.fitness - b.fitness; });
+  var cond = fit.length ? '<div class="trn-loadbars">' + fit.slice(0, 12).map(function (x) { return _trnBar(_sqEsc(_trnLast(x.p.name)), x.fitness, _trnTone(x.fitness)); }).join('') + '</div>' : _trEmpty('&#128267;', 'Nothing recorded yet', 'Condition is entered on the player profiles in Squad.', false);
+  return _trnPanel('Training load', '', stats) + _trnPanel('Training minutes', d.sess.length ? _trSessCount(d.sess.length) : '', charts)
+    + '<div class="trn-grid2">' + _trnPanel('Minutes per player', '', bars) + _trnPanel('Condition', fit.length ? 'Lowest first' : '', cond) + '</div>'
+    + _trnPanel('Recommendations', 'From the club\'s own record', _trnRecList(_trnAIRecs()));
 }
-// Per-player analytics computed ONLY from real completed/recorded session records.
+// Per-player figures, from the sessions he was called up for.
 function _trnPlayerAnalytics(pid) {
-  var recorded = _trRecorded();
-  var comp = _trCompleted().filter(function (s) { return (s.players || []).indexOf(pid) >= 0; }).sort(function (a, b) { return (a.completedAt || Date.parse(a.date) || 0) - (b.completedAt || Date.parse(b.date) || 0); });
-  var agg = _trPlayerAgg(pid, recorded);
-  var perfSeries = [], attSeries = [], loadSeries = [], notes = [];
-  comp.forEach(function (s) {
-    var lbl = _trFmtDate(s.date), pf = (s.performance || {})[pid], a = (s.attendance || {})[pid];
-    if (pf && typeof pf.rating === 'number') perfSeries.push({ label: lbl, v: pf.rating });
-    attSeries.push({ label: lbl, v: a === 'present' ? 100 : a === 'late' ? 60 : a === 'excused' ? 40 : a === 'injured' ? 20 : 0 });
-    loadSeries.push({ label: lbl, v: (a === 'present' || a === 'late') ? (parseInt(s.duration, 10) || 0) : 0 });
-    if (pf && pf.note) notes.push({ date: s.date, text: pf.note });
-    if (s.coachNote) notes.push({ date: s.date, text: s.coachNote, team: true });
-  });
-  var mvp = comp.filter(function (s) { return s.bestPlayer === pid; }).length;
-  var trend = _trnTrendDelta(agg);
-  var ach = [];
-  if (mvp > 0) ach.push({ t: 'Session MVP', v: mvp + '×', ic: '&#129351;' });
-  if (agg.attendancePct != null && agg.attendancePct >= 95 && agg.required >= 3) ach.push({ t: 'Ever-present', v: agg.attendancePct + '%', ic: '&#9989;' });
-  if (agg.avgRating != null && agg.avgRating >= 8) ach.push({ t: 'Top performer', v: agg.avgRating.toFixed(1), ic: '&#11088;' });
-  if (trend >= 1) ach.push({ t: 'Rising form', v: '+' + trend.toFixed(1), ic: '&#128200;' });
-  if (agg.required >= 10) ach.push({ t: 'Veteran', v: agg.required + ' sess', ic: '&#127941;' });
-  return { comp: comp, agg: agg, perfSeries: perfSeries, attSeries: attSeries, loadSeries: loadSeries, notes: notes, mvp: mvp, trend: trend, ach: ach, minutes: _trnPlayerLoad(pid, recorded) };
-}
-function _trnPlayerAiSummary(p, an) {
-  if (!an.comp.length) return _sqEsc(_trnLast(p.name)) + ' has no completed training records yet — analytics populate automatically after the first completed session.';
-  var s = _sqEsc(p.name) + ' has completed ' + an.comp.length + ' session' + (an.comp.length === 1 ? '' : 's');
-  if (an.agg.attendancePct != null) s += ' at ' + an.agg.attendancePct + '% attendance';
-  if (an.agg.avgRating != null) s += ', average coach rating ' + an.agg.avgRating.toFixed(2);
-  s += '. ';
-  if (an.trend >= 0.5) s += 'Form is trending up (+' + an.trend.toFixed(1) + '). ';
-  else if (an.trend <= -0.5) s += 'Form has dipped (' + an.trend.toFixed(1) + ') — individual focus advised. ';
-  if (an.mvp > 0) s += 'Named session MVP ' + an.mvp + ' time' + (an.mvp === 1 ? '' : 's') + '. ';
-  if (an.agg.absent > 0) s += an.agg.absent + ' absence' + (an.agg.absent === 1 ? '' : 's') + ' logged. ';
-  return s.trim();
+  var recorded = _trRecorded(), agg = _trPlayerAgg(pid, recorded), notes = [];
+  var mine = _trByDate(recorded.filter(function (s) { return (s.players || []).indexOf(pid) >= 0; })), comp = mine.filter(function (s) { return s.status === 'completed'; });
+  mine.forEach(function (s) { var pf = (s.performance || {})[pid]; if (pf && pf.note) notes.push({ date: s.date, text: pf.note }); if (s.coachNote) notes.push({ date: s.date, text: s.coachNote, team: true }); });
+  var mvp = comp.filter(function (s) { return s.bestPlayer === pid; }).length, trend = agg.seq.length > 1 ? _trnTrendDelta(agg) : null;
+  return { mine: mine, agg: agg, mvp: mvp, trend: trend, notes: notes, minutes: _trnPlayerLoad(pid, recorded),
+    ratings: _trSeries(comp, function (s) { var r = ((s.performance || {})[pid] || {}).rating; return typeof r === 'number' && r > 0 ? r : null; }),
+    mins: _trSeries(mine, function (s) { return _trnPlayerLoad(pid, [s]); }) };
 }
 function _trnIndividual() {
-  var ps = _trnProfiles();
-  var sel = _TRN.player && ps.filter(function (x) { return x.p.id === _TRN.player; })[0];
-  if (!sel) sel = ps.slice().sort(function (a, b) { return b.improve - a.improve; })[0];
-  var chips = ps.map(function (x) { return '<button class="trn-pchip' + (x.p.id === sel.p.id ? ' is-on' : '') + '" data-trn-act="player" data-trn-id="' + x.p.id + '" type="button">' + _trnAvatar(x.p) + _sqEsc(_trnLast(x.p.name)) + '</button>'; }).join('');
-  var p = sel.p;
-  // Attribute estimates derived deterministically from the player's REAL overall
-  // rating and position (no pseudo-random seeding, no fabricated weekly gains).
-  var attrs = [['Weak foot', 42], ['Passing', 12], ['Speed', 30], ['Strength', 24], ['Stamina', 18], ['Vision', 8], ['Finishing', p.cat === 'fw' ? 6 : 40], ['Heading', 26], ['Dribbling', 14], ['Defending', p.cat === 'df' ? 4 : 44], ['Mental', 16], ['Leadership', p.captain ? 4 : 30]];
-  var bars = attrs.map(function (a) {
-    var base = _trnClamp(Math.round((typeof p.qual === 'number' ? p.qual : 70) - a[1]), 30, 95);
-    return '<div class="trn-attr"><span class="trn-attr-l">' + a[0] + '</span><span class="trn-attr-track"><i class="trn-mini--' + _trnTone(base) + '" style="width:' + base + '%"></i></span><b>' + base + '</b></div>';
-  }).join('');
-  // Personal focus derived from the player's real position category (deterministic).
-  var focus = p.cat === 'gk' ? 'Distribution & handling' : p.cat === 'df' ? 'Defensive positioning' : p.cat === 'fw' ? 'Finishing & movement' : 'Vision & ball retention';
-  var ratingTxt = (sel.rating != null) ? sel.rating.toFixed(2) : '—';
-  var effortTxt = (sel.effort != null) ? sel.effort : '—';
-  var head = '<div class="trn-ind-head">' + _trnAvatar(p) + '<div class="trn-ind-id"><b>' + _sqEsc(p.name) + '</b><span>' + p.pos + ' · ' + p.roles + ' · ' + p.age + ' yrs</span></div>'
-    + '<div class="trn-ind-focus"><span>Personal focus</span><b>' + focus + '</b></div>'
-    + '<div class="trn-ind-kpi">' + _trnStat('Rating trend', (sel.improve >= 0 ? '+' : '') + sel.improve.toFixed(1), '', 'green') + _trnStat('Attendance', effortTxt, effortTxt === '—' ? '' : '<i>%</i>', 'amber') + _trnStat('Avg rating', ratingTxt, '', 'blue') + '</div></div>';
-  // ── Player analytics (real records) ──
-  var an = _trnPlayerAnalytics(p.id);
-  var profile = '<div class="trn-rmetrics">'
-    + _trnStat('Position', p.pos, '', 'violet')
-    + _trnStat('Age', p.age, '<i>yrs</i>', 'blue')
-    + _trnStat('Height', (p.height || '—'), '', 'teal')
-    + _trnStat('Weight', (p.weight ? p.weight + 'kg' : '—'), '', 'teal')
-    + _trnStat('Preferred foot', (p.foot || '—'), '', 'blue')
-    + _trnStat('Overall', p.qual, '<i>OVR</i>', 'amber')
-    + _trnStat('Attendance', an.agg.attendancePct == null ? '—' : an.agg.attendancePct, an.agg.attendancePct == null ? '' : '<i>%</i>', 'green')
-    + _trnStat('Avg rating', an.agg.avgRating == null ? '—' : an.agg.avgRating.toFixed(2), '', 'blue')
-    + _trnStat('Training minutes', an.minutes, '', 'teal')
-    + _trnStat('Sessions', an.agg.required, '', 'violet')
-    + '</div>';
-  var graphs = an.comp.length
-    ? '<div class="trn-chtgrid">'
-      + _trnChtCard('Performance', 'Coach rating / session', (an.perfSeries.length ? an.perfSeries[an.perfSeries.length - 1].v : 0).toFixed ? (an.perfSeries.length ? an.perfSeries[an.perfSeries.length - 1].v.toFixed(1) : '0') : '0', _trnChtLine(an.perfSeries, '96,165,250'))
-      + _trnChtCard('Attendance', 'Status / session', (an.agg.attendancePct == null ? '—' : an.agg.attendancePct + '%'), _trnChtLine(an.attSeries, '52,211,153', '%'))
-      + _trnChtCard('Training load', 'Minutes / session', (an.loadSeries.length ? an.loadSeries[an.loadSeries.length - 1].v : 0) + ' min', _trnChtLine(an.loadSeries, '167,139,250', ' min'))
-      + '</div>'
-      + '<div class="trn-readrow">' + _trnRing(sel.fitness, 'Fitness', '%', _trnTone(sel.fitness)) + _trnRing(_trnClamp(100 - sel.fatigue, 0, 100), 'Recovery', '%', _trnTone(100 - sel.fatigue)) + _trnRing(sel.readiness, 'Readiness', '%', _trnTone(sel.readiness)) + '</div>'
-    : _trEmpty('&#128202;', 'No performance history yet', 'Performance, attendance and load graphs build from this player\'s completed sessions.', false);
-  var awards = an.ach.length
-    ? '<div class="trn-pach">' + an.ach.map(function (a) { return '<div class="trn-pachi"><span class="trn-pachi-ic">' + a.ic + '</span><b>' + a.t + '</b><em>' + a.v + '</em></div>'; }).join('') + '</div>'
-    : _trEmpty('&#127942;', 'No awards yet', 'Awards unlock from real training performance.', false);
-  var notes = an.notes.length
-    ? '<div class="trn-pnotes">' + an.notes.slice(-8).reverse().map(function (n) { return '<div class="trn-pnote"><span>' + _trFmtDate(n.date) + (n.team ? ' · team' : '') + '</span><p>' + _sqEsc(n.text) + '</p></div>'; }).join('') + '</div>'
-    : '<p class="trn-note">No coach notes recorded yet.</p>';
-  var progress = an.comp.length
-    ? '<div class="trn-rmetrics">'
-      + _trnStat('Season sessions', an.comp.length, '', 'violet')
-      + _trnStat('Rating trend', (an.trend >= 0 ? '+' : '') + an.trend.toFixed(1), '', an.trend >= 0 ? 'green' : 'red')
-      + _trnStat('MVP awards', an.mvp, '', 'amber')
-      + _trnStat('Present', an.agg.present, '', 'green')
-      + _trnStat('Late', an.agg.late, '', 'amber')
-      + _trnStat('Absent', an.agg.absent, '', an.agg.absent ? 'red' : 'muted')
-      + '</div>'
-    : '<p class="trn-note">Season progress builds from completed sessions.</p>';
-  var summary = '<div class="trn-aisum"><span class="trn-aisum-ic">&#129504;</span><p>' + _trnPlayerAiSummary(p, an) + '</p></div>';
-  return '<div class="trn-pselect">' + chips + '</div>'
-    + _trnPanel('Individual programme', p.pos + ' · ' + p.qual + ' OVR', head + '<div class="trn-attrs">' + bars + '</div>')
-    + _trnPanel('Player profile', 'Real player data', profile)
-    + _trnPanel('Performance analytics', an.comp.length + ' completed session' + (an.comp.length === 1 ? '' : 's'), graphs)
-    + '<div class="trn-grid2">'
-    + _trnPanel('Awards &amp; achievements', 'From real records', awards)
-    + _trnPanel('Season progress', 'This season', progress)
-    + '</div>'
-    + _trnPanel('AI summary', 'Auto-generated from records', summary)
-    + _trnPanel('Coach notes', an.notes.length + ' note' + (an.notes.length === 1 ? '' : 's'), notes);
+  var none = _trNoSquad(); if (none) return none;
+  var ps = _trnProfiles(), sel = ps.filter(function (x) { return x.p.id === _TRN.player; })[0] || ps[0], p = sel.p, an = _trnPlayerAnalytics(p.id), a = an.agg;
+  var chips = ps.map(function (x) { return '<button class="trn-pchip' + (x.p.id === p.id ? ' is-on' : '') + '" data-trn-act="player" data-trn-id="' + x.p.id + '" type="button">' + _trnAvatar(x.p) + '<span data-user-content>' + _sqEsc(_trnLast(x.p.name)) + '</span></button>'; }).join('');
+  var head = '<div class="trn-ind-head">' + _trnAvatar(p) + '<div class="trn-ind-id"><b data-user-content>' + _sqEsc(p.name) + '</b><span>' + _trJoin([p.pos, p.num ? '#' + p.num : '', p.age ? p.age + ' yrs' : '']) + '</span></div></div>';
+  var groups = _sqAttrGroups(p);
+  var attrs = groups.length ? '<div class="trn-attrs">' + groups.map(function (g) { return g[1].map(function (v) { return '<div class="trn-attr"><span class="trn-attr-l">' + v[0] + '</span><span class="trn-attr-track"><i class="trn-mini--' + _trnTone(v[1]) + '" style="width:' + _trnClamp(v[1], 0, 100) + '%"></i></span><b>' + v[1] + '</b></div>'; }).join(''); }).join('') + '</div>' : _trNote('No attributes recorded for this player yet.');
+  var profile = '<div class="trn-rmetrics">' + _trnStat('Availability', _trAvailLabel(sel.avail), '', sel.avail === 'available' ? 'green' : 'red') + _trnStat('Condition', sel.fitness, '%', 'teal') + _trnStat('Height', p.height || null, '', 'n') + _trnStat('Weight', p.weight || null, 'kg', 'n') + _trnStat('Preferred foot', p.foot || null, '', 'n') + _trnStat('Overall', p.qual || null, '', 'amber') + '</div>';
+  var stats = '<div class="trn-rmetrics">' + _trnStat('Sessions', an.mine.length, '', 'violet') + _trnStat('Attendance', a.attendancePct, '%', 'green') + _trnStat('Present', a.attendancePct == null ? null : a.present, '', 'green') + _trnStat('Late', a.attendancePct == null ? null : a.late, '', 'amber') + _trnStat('Absent', a.attendancePct == null ? null : a.absent, '', a.absent ? 'red' : 'n')
+    + _trnStat('Training minutes', an.minutes, 'min', 'teal') + _trnStat('Average rating', _trFix(a.avgRating, 2), '/10', 'blue') + _trnStat('Rating trend', an.trend == null ? null : (an.trend > 0 ? '+' : '') + an.trend.toFixed(1), '', an.trend < 0 ? 'red' : 'green') + _trnStat('Best player', an.mvp, '', 'amber') + '</div>';
+  var graphs = an.mine.length ? '<div class="trn-chtgrid">' + _trChartCard('Rating', 'Per session', an.ratings, '', _trLine('96,165,250')) + _trChartCard('Training minutes', 'Per session', an.mins, ' min', _trLine('167,139,250', ' min')) + '</div>'
+    : _trEmpty('&#128202;', 'No training sessions recorded for this player yet.', _TR_FILL, false);
+  var notes = an.notes.length ? '<div class="trn-pnotes">' + an.notes.slice(-8).reverse().map(function (n) { return '<div class="trn-pnote"><span>' + _trFmtDate(n.date) + (n.team ? ' &middot; <span>Team</span>' : '') + '</span><p data-user-content>' + _sqEsc(n.text) + '</p></div>'; }).join('') + '</div>' : _trNote('Nothing recorded yet');
+  return '<div class="trn-pselect">' + chips + '</div>' + _trnPanel('Player', '', head + profile) + _trnPanel('Attributes', '', attrs)
+    + _trnPanel('Training', _trSessCount(an.mine.length), stats + graphs)
+    + _trnPanel('Notes', '', notes);
 }
-// AI insights computed from real completed/recorded records + real team state.
-function _trnAiInsights() {
-  var comp = _trCompleted(), recorded = _trRecorded(), t = _trnTeam(), tac = _trTac();
-  var per = []; _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recorded); if (a.required < 1) return; per.push({ p: p, a: a }); });
-  var teamAtt = null; (function () { var n = 0, dn = 0; recorded.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { n++; dn++; } else if (a === 'absent') dn++; }); }); teamAtt = dn ? Math.round(n / dn * 100) : null; })();
-  var rArr = []; comp.forEach(function (s) { (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rArr.push(pf.rating); }); });
-  var teamRating = rArr.length ? rArr.reduce(function (x, y) { return x + y; }, 0) / rArr.length : null;
-  var strengths = [], weaknesses = [];
-  if (comp.length) {
-    if (teamAtt != null) { if (teamAtt >= 90) strengths.push('Excellent attendance (' + teamAtt + '%)'); else if (teamAtt < 75) weaknesses.push('Attendance needs work (' + teamAtt + '%)'); }
-    if (teamRating != null) { if (teamRating >= 7.5) strengths.push('High training performance (avg ' + teamRating.toFixed(1) + ')'); else if (teamRating < 6.5) weaknesses.push('Training ratings below target (avg ' + teamRating.toFixed(1) + ')'); }
-    if (t.injured === 0) strengths.push('Full squad availability'); else weaknesses.push(t.injured + ' player(s) in the medical room');
-    if (t.acwr > 1.3) weaknesses.push('Workload spiking (ACWR ' + t.acwr.toFixed(2) + ')'); else if (t.acwr >= 0.8 && t.acwr <= 1.3) strengths.push('Balanced workload (ACWR ' + t.acwr.toFixed(2) + ')');
-    var topR = per.filter(function (x) { return x.a.avgRating != null; }).sort(function (a, b) { return b.a.avgRating - a.a.avgRating; })[0];
-    if (topR) strengths.push('Standout: ' + _trnLast(topR.p.name) + ' (' + topR.a.avgRating.toFixed(1) + ')');
-  }
-  var riskP = t.ps.slice().map(function (x) { var score = _trnClamp((100 - x.readiness) + (x.avail === 'injured' ? 40 : 0) + (x.fatigue > 60 ? 15 : 0), 0, 140); return { x: x, score: score, lvl: score >= 70 ? 'High' : score >= 45 ? 'Moderate' : 'Low' }; }).sort(function (a, b) { return b.score - a.score; }).filter(function (r) { return r.lvl !== 'Low'; }).slice(0, 5);
-  var indiv = per.slice().sort(function (a, b) { var sa = (a.a.avgRating || 6) + (a.a.attendancePct || 80) / 20, sb = (b.a.avgRating || 6) + (b.a.attendancePct || 80) / 20; return sa - sb; }).slice(0, 4).map(function (x) { var focus = (x.a.attendancePct != null && x.a.attendancePct < 75) ? 'Attendance & commitment' : x.p.cat === 'fw' ? 'Finishing & movement' : x.p.cat === 'df' ? 'Defensive positioning' : x.p.cat === 'gk' ? 'Distribution & handling' : 'Ball retention'; return { p: x.p, a: x.a, focus: focus }; });
-  var latest = comp.slice().sort(function (a, b) { return (b.completedAt || 0) - (a.completedAt || 0); })[0], post = null;
-  if (latest) {
-    var pr = 0, ab = 0, rs = []; (latest.players || []).forEach(function (id) { var a = (latest.attendance || {})[id]; if (a === 'present' || a === 'late') pr++; else if (a === 'absent') ab++; var pf = (latest.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); });
-    var la = (pr + ab) ? Math.round(pr / (pr + ab) * 100) : null, lavg = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : null, bp = _trP(latest.bestPlayer);
-    var txt = (_sqEsc(latest.objective) || _trTypeMeta(latest.type).l) + ' on ' + _trFmtDate(latest.date) + '. ';
-    if (la != null) txt += la + '% attended' + (ab ? ' (' + ab + ' absent)' : '') + '. ';
-    if (lavg != null) txt += 'Average rating ' + lavg.toFixed(2) + '. ';
-    if (bp) txt += 'Standout: ' + _trnLast(bp.name) + '. ';
-    if (lavg != null && lavg < 6.5) txt += 'Intensity/quality dipped — review drill difficulty. ';
-    else if (lavg != null && lavg >= 8) txt += 'Strong quality — repeat the structure. ';
-    post = { session: latest, text: txt.trim() };
-  }
-  var heavy = t.acwr > 1.3 || t.fatigue >= 55;
-  var plan = [{ d: 'Mon', f: 'Recovery & regeneration', i: 'Low' }, { d: 'Tue', f: (tac.style || 'Possession') + ' & technical', i: 'Medium' }, { d: 'Wed', f: 'Tactical shape (MD-3)', i: heavy ? 'Medium' : 'High' }, { d: 'Thu', f: 'High-intensity physical', i: heavy ? 'Medium' : 'High' }, { d: 'Fri', f: 'Activation & set pieces (MD-1)', i: 'Low' }, { d: 'Sat', f: 'Match day', i: 'Max' }, { d: 'Sun', f: 'Day off', i: 'Rest' }];
-  var recovery = !comp.length ? 'Recovery guidance appears once sessions are recorded.'
-    : (t.acwr > 1.3) ? 'High acute:chronic ratio (' + t.acwr.toFixed(2) + ') — prioritise recovery: pool & mobility, cut high-intensity volume ~20% before the next block.'
-    : (t.fatigue >= 55) ? 'Elevated fatigue (' + t.fatigue + '%). Add a recovery day before the next high-intensity block.'
-    : 'Recovery on track — maintain regeneration routine and monitor readiness daily.';
-  var workload = !comp.length ? 'Workload advice generates from real training load.'
-    : (t.acwr > 1.5) ? 'Acute:chronic ratio high-risk (' + t.acwr.toFixed(2) + ') — deload this microcycle.'
-    : (t.acwr >= 0.8 && t.acwr <= 1.3) ? 'Workload in the safe 0.8–1.3 zone (ACWR ' + t.acwr.toFixed(2) + ') — progress load modestly.'
-    : (t.acwr > 0 && t.acwr < 0.8) ? 'Chronic load is low (ACWR ' + t.acwr.toFixed(2) + ') — build volume gradually to avoid spikes.'
-    : 'Insufficient load history yet — accumulate sessions to compute ACWR.';
-  return { strengths: strengths, weaknesses: weaknesses, riskP: riskP, indiv: indiv, post: post, plan: plan, hasData: comp.length > 0, heavy: heavy, recovery: recovery, workload: workload };
-}
+// ── The coach's reading of the records: rules over recorded figures, no model behind it ──
 function _trnAI() {
-  var recs = _trnAIRecs(), ff = _trnFormationFocus(), tac = _trTac();
-  var list = recs.map(function (r) {
-    return '<div class="trn-rec trn-rec--' + r.sev + '"><span class="trn-rec-ic">' + r.icon + '</span><div class="trn-rec-b"><b>' + r.title + '</b><p>' + r.body + '</p></div><span class="trn-rec-sev">' + (r.sev === 'high' ? 'Priority' : r.sev === 'med' ? 'Advised' : 'Optional') + '</span></div>';
-  }).join('');
-  var tactical = '<div class="trn-tac-int"><div class="trn-tac-head"><span class="trn-badge" style="--c:167,139,250">' + ff.f + '</span> recommended focus</div>'
-    + '<ul class="trn-tac-list">' + ff.items.map(function (x) { return '<li>&#9656; ' + x + '</li>'; }).join('') + '</ul>'
-    + '<div class="trn-tac-chips">' + [['Mentality', tac.mentality || 'Balanced'], ['Pressing', tac.pressLine || 'Medium'], ['Possession', tac.style || 'Balanced'], ['Transitions', tac.transWon || 'Counter'], ['Width', tac.width || 'Balanced'], ['Def line', tac.defLine || 'Standard']].map(function (c) { return '<span class="trn-tac-chip"><i>' + c[0] + '</i><b>' + _sqEsc(c[1]) + '</b></span>'; }).join('') + '</div></div>';
-  var t = _trnTeam();
-  var medical = '<div class="trn-med">' + [['Fitness', t.fitness + '%', _trnTone(t.fitness)], ['Fatigue', t.fatigue + '%', t.fatigue >= 55 ? 'risk' : 'slt'], ['Injury risk', t.risk, t.risk === 'High' ? 'risk' : t.risk === 'Moderate' ? 'slt' : 'adv'], ['In medical room', t.injured + '', t.injured ? 'risk' : 'adv'], ['Est. return-to-play', (t.injured ? (7 + (t.injured * 3)) + ' days' : 'None'), 'bal']].map(function (m) { return '<div class="trn-med-row trn-med-row--' + m[2] + '"><span>' + m[0] + '</span><b>' + m[1] + '</b></div>'; }).join('') + '</div>';
-  var ai = _trnAiInsights();
-  var swHtml = (ai.strengths.length || ai.weaknesses.length)
-    ? '<div class="trn-sw"><div class="trn-swcol trn-swcol--s"><h4>Strengths</h4>' + (ai.strengths.length ? ai.strengths.map(function (x) { return '<div class="trn-swrow">&#9650; ' + _sqEsc(x) + '</div>'; }).join('') : '<p class="trn-note">—</p>') + '</div>'
-      + '<div class="trn-swcol trn-swcol--w"><h4>Weaknesses</h4>' + (ai.weaknesses.length ? ai.weaknesses.map(function (x) { return '<div class="trn-swrow">&#9660; ' + _sqEsc(x) + '</div>'; }).join('') : '<p class="trn-note">None flagged</p>') + '</div></div>'
-    : _trEmpty('&#129504;', 'No analysis yet', 'Strengths and weaknesses generate from completed sessions.', false);
-  var riskHtml = ai.riskP.length
-    ? '<div class="trn-risklist">' + ai.riskP.map(function (r) { var tone = r.lvl === 'High' ? 'risk' : 'slt'; return '<div class="trn-riskrow"><span class="trn-readp-nm">' + _trnAvatar(r.x.p) + _sqEsc(_trnLast(r.x.p.name)) + '</span><span class="trn-risk-badge trn-risk-badge--' + tone + '">' + r.lvl + ' risk</span><b>' + r.x.readiness + '%</b></div>'; }).join('') + '</div>'
-    : '<p class="trn-note">No elevated injury risk — squad readiness is good.</p>';
-  var indivHtml = ai.indiv.length
-    ? '<div class="trn-airecs">' + ai.indiv.map(function (x) { return '<div class="trn-airec"><span class="trn-airec-p">' + _trnAvatar(x.p) + '<b>' + _sqEsc(_trnLast(x.p.name)) + '</b></span><span class="trn-airec-f">' + x.focus + '</span></div>'; }).join('') + '</div>'
-    : _trEmpty('&#127919;', 'No individual data yet', 'Player recommendations build from real training data.', false);
-  var postHtml = ai.post
-    ? '<div class="trn-aisum"><span class="trn-aisum-ic">&#128203;</span><p>' + _sqEsc(ai.post.text) + '</p></div>'
-    : _trEmpty('&#128203;', 'No completed sessions yet', 'Post-session analysis generates after each completed session.', false);
-  var planHtml = '<div class="trn-plan">' + ai.plan.map(function (d) { var tone = d.i === 'Max' ? 'risk' : d.i === 'High' ? 'slt' : d.i === 'Rest' ? 'muted' : 'adv'; return '<div class="trn-planrow"><span class="trn-plan-d">' + d.d + '</span><b class="trn-plan-f">' + _sqEsc(d.f) + '</b><span class="trn-plan-i trn-plan-i--' + tone + '">' + d.i + '</span></div>'; }).join('') + '</div>'
-    + '<p class="trn-note">' + (ai.hasData ? (ai.heavy ? 'Auto-adjusted: high workload detected, mid-week intensity reduced.' : 'Balanced micro-cycle from current workload &amp; tactical style.') : 'Baseline plan — adapts automatically as real load data accumulates.') + '</p>';
-  var wrHtml = '<div class="trn-recos"><div class="trn-reco trn-reco--ai"><span>&#129504;</span><div><b>Workload recommendation</b><p>' + _sqEsc(ai.workload) + '</p></div></div><div class="trn-reco trn-reco--rec"><span>&#128167;</span><div><b>Recovery recommendation</b><p>' + _sqEsc(ai.recovery) + '</p></div></div></div>';
-  return _trnPanel('AI training recommendations', 'Reads tactics · fitness · calendar', '<div class="trn-recs">' + list + '</div>')
-    + '<div class="trn-grid2">'
-    + _trnPanel('Team strengths &amp; weaknesses', 'From real records', swHtml)
-    + _trnPanel('Injury risk prediction', 'From readiness · load · availability', riskHtml)
-    + '</div>'
-    + _trnPanel('Workload &amp; recovery recommendations', 'From real ACWR · fatigue · load', wrHtml)
-    + '<div class="trn-grid2">'
-    + _trnPanel('Individual recommendations', 'Players to focus on', indivHtml)
-    + _trnPanel('Automatic post-session analysis', 'Latest completed session', postHtml)
-    + '</div>'
-    + _trnPanel('AI weekly training plan', 'Micro-cycle from real data', planHtml)
-    + '<div class="trn-grid2">'
-    + _trnPanel('Tactical integration', 'Auto-synced to Formation & Tactics', tactical)
-    + _trnPanel('Medical integration', 'Training ↔ fitness ↔ availability', medical)
-    + '</div>';
+  var none = _trNoSquad(); if (none) return none;
+  var t = _trnTeam(), comp = _trCompleted(), last = _trByDate(comp).pop(), ff = _trnFormationFocus(), good = [], weak = [];
+  var line = function (label, val) { return '<div class="trn-swrow">' + label + ' <b>' + val + '</b></div>'; };
+  if (t.attendance != null) (t.attendance >= 85 ? good : t.attendance < 75 ? weak : []).push(line('Attendance', t.attendance + '%'));
+  if (t.rating != null) (t.rating >= 7 ? good : t.rating < 6.5 ? weak : []).push(line('Average rating', t.rating.toFixed(1)));
+  if (t.fitness != null) (t.fitness >= 85 ? good : t.fitness < 70 ? weak : []).push(line('Team condition', t.fitness + '%'));
+  if (t.injured) weak.push(line('Injured', t.injured)); else if (t.available === t.n) good.push(line('Available', t.n + '/' + t.n));
+  if (t.acwr != null) (t.acwr >= 0.8 && t.acwr <= 1.3 ? good : weak).push(line('Load ratio', t.acwr.toFixed(2)));
+  var sw = '<div class="trn-sw"><div class="trn-swcol trn-swcol--s"><h4>Strengths</h4>' + (good.join('') || _trNote('None')) + '</div><div class="trn-swcol trn-swcol--w"><h4>Weaknesses</h4>' + (weak.join('') || _trNote('None')) + '</div></div>';
+  var focus = t.ps.filter(function (x) { return (x.attendancePct != null && x.attendancePct < 75) || (x.improve != null && x.improve < 0); }).slice(0, 6).map(function (x) { return _trCard(x.p, x.attendancePct != null && x.attendancePct < 75 ? 'Attendance ' + x.attendancePct + '%' : _trJoin(['Rating trend', x.improve.toFixed(1)]), 'limited'); });
+  var post = !last ? _trEmpty('&#128203;', 'No completed sessions yet', _TR_FILL, false)
+    : '<div class="trn-wklist"><button class="trn-wkrow" data-trn-act="opensession" data-trn-id="' + last.id + '" type="button"><span class="trn-wkrow-d">' + _trFmtDate(last.date) + '</span>' + _trBadge(last) + '<span class="trn-wkrow-o">' + _trTitle(last) + '</span></button></div><div class="trn-rmetrics">' + _trnStat('Attendance', _trAttRate([last]), '%', 'green') + _trnStat('Average rating', _trFix(_trAvgRating([last]), 2), '/10', 'blue') + _trnStat('Training minutes', _trMinutes(last), 'min', 'teal') + '</div>';
+  var tactical = !ff ? _trEmpty('&#9917;', 'No lineup yet', 'A lineup appears here once it is recorded for this match.', false)
+    : '<div class="trn-tac-int"><div class="trn-tac-head"><span class="trn-badge" style="--c:167,139,250">' + _sqEsc(ff.f) + '</span></div>' + (ff.items.length ? '<ul class="trn-tac-list">' + ff.items.map(function (x) { return '<li>' + _sqEsc(x) + '</li>'; }).join('') + '</ul>' : _trNote('None')) + '</div>';
+  return _trnPanel('Recommendations', 'From the club\'s own record', _trnRecList(_trnAIRecs()))
+    + '<div class="trn-grid2">' + _trnPanel('Overview', '', sw) + _trnPanel('Players to look at', '', _trCards(focus, 'None')) + '</div>'
+    + '<div class="trn-grid2">' + _trnPanel('Completed sessions', '', post) + _trnPanel('Formation', 'Drills', tactical) + '</div>';
 }
 // ── Advanced reports (real records only): range selector + metrics + charts + export ──
 function _trnRepLabel(range) { return range === 'daily' ? 'Latest session' : range === 'weekly' ? 'Last 7 days' : range === 'monthly' ? 'Last 30 days' : range === 'season' ? 'Full season' : (_TRN.repFrom || '…') + ' → ' + (_TRN.repTo || '…'); }
@@ -16440,39 +15891,14 @@ function _trnRepFilter(sessions, range, from, to) {
   return _trFilterByRange(sessions, range === 'monthly' ? 31 : 7);
 }
 function _trnRepData(range) {
-  var completed = _trCompleted(), recorded = _trRecorded();
   var from = _TRN.repFrom, to = _TRN.repTo;
-  var sessions = _trnRepFilter(completed, range, from, to);
-  var recSessions = _trnRepFilter(recorded, range, from, to);
-  var marks = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }, ratings = [], minutes = 0;
-  sessions.forEach(function (s) {
-    minutes += (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0);
-    (s.players || []).forEach(function (id) {
-      var a = (s.attendance || {})[id]; if (a && marks[a] != null) marks[a]++;
-      var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') ratings.push(pf.rating);
-    });
-  });
-  var att = marks.present + marks.late, den = att + marks.absent;
-  var total = marks.present + marks.late + marks.absent + marks.excused + marks.injured;
-  var per = [];
-  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recSessions); if (a.required < 1) return; per.push({ p: p, a: a, _dem: a.absent * 2 + a.late }); });
-  var topAtt = null, worstAtt = null, topRat = null, worstDisc = null;
-  per.forEach(function (r) {
-    if (r.a.attendancePct != null) { if (!topAtt || r.a.attendancePct > topAtt.a.attendancePct) topAtt = r; if (!worstAtt || r.a.attendancePct < worstAtt.a.attendancePct) worstAtt = r; }
-    if (r.a.avgRating != null && (!topRat || r.a.avgRating > topRat.a.avgRating)) topRat = r;
-    if (!worstDisc || r._dem > worstDisc._dem) worstDisc = r;
-  });
-  var t = _trRec() ? {} : _trnTeam();
-  return {
-    range: range, sessions: sessions, recSessions: recSessions, sessionCount: sessions.length,
-    attPct: den ? Math.round(att / den * 100) : null,
-    latePct: total ? Math.round(marks.late / total * 100) : null, absentPct: total ? Math.round(marks.absent / total * 100) : null, excusedPct: total ? Math.round(marks.excused / total * 100) : null,
-    avgRating: ratings.length ? ratings.reduce(function (x, y) { return x + y; }, 0) / ratings.length : null, minutes: minutes, marks: marks,
-    bestPlayer: _trBestPlayer(sessions), mostImproved: _trMostImproved(sessions), highestDiscipline: _trBestDiscipline(recSessions),
-    lowestDiscipline: (worstDisc && worstDisc._dem > 0) ? worstDisc : null, topAttendance: topAtt, worstAttendance: worstAtt, topRating: topRat,
-    fitness: t.fitness, readiness: t.readiness, recovery: _trnClamp(100 - t.fatigue, 0, 100), injuryRisk: t.risk, per: per
-  };
+  var sessions = _trByDate(_trnRepFilter(_trCompleted(), range, from, to)), rec = _trnRepFilter(_trRecorded(), range, from, to), m = _trMarks(sessions), per = [];
+  var mins = sessions.map(_trMinutes).filter(function (v) { return v != null; });
+  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, rec); if (a.required) per.push({ p: p, a: a }); });
+  return { sessions: sessions, attPct: _trAttRate(sessions), marks: m, avgRating: _trAvgRating(sessions), minutes: mins.length ? mins.reduce(function (a, b) { return a + b; }, 0) : null,
+    bestPlayer: _trBestPlayer(sessions), mostImproved: _trMostImproved(sessions), topAttendance: _trHighestAttendance(rec), discipline: _trBestDiscipline(rec), per: per };
 }
+function _trnRepRows(d) { return d.per.map(function (r) { var a = r.a; return [_trnLast(r.p.name), r.p.pos, a.required, a.present, a.late, a.absent, a.excused, a.injured, _sqOr(a.attendancePct, '%'), _sqOr(_trFix(a.avgRating, 2))]; }); }
 function _trnExportCsv() {
   if (typeof document === 'undefined') return;
   var range = _TRN.repRange || 'weekly', d = _trnRepData(range);
@@ -16486,112 +15912,56 @@ function _trnExportCsv() {
 }
 function _trnPrintReport() {
   if (typeof window === 'undefined') return;
-  var range = _TRN.repRange || 'weekly', d = _trnRepData(range), nm = function (r) { return r ? _trnLast(r.p.name) : '—'; };
-  var h = '<html><head><title>Training Report</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:26px;color:#111}h1{font-size:20px;margin:0 0 4px}p.sub{color:#666;margin:0 0 16px}table{border-collapse:collapse;width:100%;margin-top:14px}td,th{border:1px solid #d1d5db;padding:6px 9px;font-size:12px;text-align:left}th{background:#f3f4f6}.m{display:inline-block;margin:4px 20px 8px 0;font-size:13px}.m span{color:#666;font-size:11px;display:block}.m b{font-size:17px}</style></head><body>';
-  h += '<h1>Training Report</h1><p class="sub">' + _trnRepLabel(range) + ' · generated ' + new Date().toLocaleString() + '</p>';
-  var M = [['Sessions', d.sessionCount], ['Attendance', d.attPct == null ? '—' : d.attPct + '%'], ['Avg rating', d.avgRating == null ? '—' : d.avgRating.toFixed(2)], ['Training minutes', d.minutes], ].concat(_trRec() ? [] : [['Fitness', d.fitness + '%'], ['Recovery', d.recovery + '%'], ['Readiness', d.readiness + '%'], ['Injury risk', d.injuryRisk]], [['Best player', nm(d.bestPlayer)], ['Most improved', d.mostImproved ? _trnLast(d.mostImproved.p.name) : '—'], ['Top attendance', nm(d.topAttendance)], ['Top rating', nm(d.topRating)]]);
-  h += '<div>' + M.map(function (m) { return '<span class="m"><span>' + m[0] + '</span><b>' + m[1] + '</b></span>'; }).join('') + '</div>';
-  h += '<table><thead><tr><th>Player</th><th>Pos</th><th>Sessions</th><th>Present</th><th>Late</th><th>Absent</th><th>Attendance %</th><th>Avg rating</th></tr></thead><tbody>';
-  d.per.forEach(function (r) { var a = r.a; h += '<tr><td>' + _sqEsc(_trnLast(r.p.name)) + '</td><td>' + r.p.pos + '</td><td>' + a.required + '</td><td>' + a.present + '</td><td>' + a.late + '</td><td>' + a.absent + '</td><td>' + (a.attendancePct == null ? '—' : a.attendancePct + '%') + '</td><td>' + (a.avgRating == null ? '—' : a.avgRating.toFixed(2)) + '</td></tr>'; });
-  h += '</tbody></table></body></html>';
-  try { var w = window.open('', '_blank'); if (!w) { _trnToast('Allow pop-ups to export'); return; } w.document.write(h); w.document.close(); w.focus(); setTimeout(function () { try { w.print(); } catch (e) {} }, 350); } catch (e) { _trnToast('Export failed'); }
+  var range = _TRN.repRange || 'weekly', d = _trnRepData(range), nm = function (r) { return r ? _sqEsc(_trnLast(r.p.name)) : null; };
+  _trPrint('Reports', _trnRepLabel(range), _trPrintStats([['Sessions', d.sessions.length], ['Attendance', d.attPct, '%'], ['Average rating', _trFix(d.avgRating, 2)], ['Training minutes', d.minutes], ['Best player', nm(d.bestPlayer)], ['Most improved', nm(d.mostImproved)], ['Highest attendance', nm(d.topAttendance)]])
+    + _trPrintTable(['Player', 'Position', 'Sessions', 'Present', 'Late', 'Absent', 'Excused', 'Injured', 'Attendance', 'Average rating'], _trnRepRows(d)));
 }
 function _trnReports() {
-  var completed = _trCompleted(), recorded = _trRecorded(), range = _TRN.repRange || 'weekly';
+  var completed = _trCompleted(), range = _TRN.repRange || 'weekly';
   var ranges = [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['season', 'Season'], ['custom', 'Custom']];
   var rtabs = ranges.map(function (r) { return '<button class="trn-rtab' + (range === r[0] ? ' is-on' : '') + '" data-trn-act="reprange" data-trn-v="' + r[0] + '" type="button">' + r[1] + '</button>'; }).join('');
+  if (!completed.length) return _trnPanel('Reports', '', _trEmpty('&#128202;', 'No completed sessions yet', _TR_FILL, !_trAllSessions().length));
   var custom = range === 'custom' ? '<div class="trn-rcustom"><label>From <input id="trn-rep-from" class="trn-input" type="date" value="' + (_TRN.repFrom || '') + '"></label><label>To <input id="trn-rep-to" class="trn-input" type="date" value="' + (_TRN.repTo || '') + '"></label><button class="trn-rbtn trn-rbtn--go" data-trn-act="repcustom" type="button">Apply</button></div>' : '';
-  var expo = '<div class="trn-rexports"><button class="trn-rbtn" data-trn-act="exportpdf" type="button">&#8681; PDF</button><button class="trn-rbtn" data-trn-act="exportcsv" type="button">&#8681; Excel</button><button class="trn-rbtn" data-trn-act="printrep" type="button">&#128438; Print</button></div>';
-  var controls = '<div class="trn-rctrl"><div class="trn-rtabs">' + rtabs + '</div>' + expo + '</div>' + custom;
-  if (!completed.length) return _trnPanel('Advanced reports', 'Analytics centre', controls + _trEmpty('&#128202;', 'No completed sessions yet', 'Daily, weekly, monthly, season and custom-range reports — with charts and PDF/Excel export — generate automatically from real records.', true));
-  var d = _trnRepData(range), nm = function (r) { return r ? _sqEsc(_trnLast(r.p.name)) : '—'; };
-  var metrics = '<div class="trn-rmetrics">'
-    + _trnStat('Sessions', d.sessionCount, '', 'violet')
-    + _trnStat('Attendance', d.attPct == null ? '—' : d.attPct, d.attPct == null ? '' : '<i>%</i>', 'green')
-    + _trnStat('Avg rating', d.avgRating == null ? '—' : d.avgRating.toFixed(2), '', 'blue')
-    + _trnStat('Training minutes', d.minutes, '', 'teal')
-    + _trnStat('Load', d.minutes, '<i>AU</i>', 'blue')
-    + (_trRec() ? '' : _trnStat('Fitness', d.fitness, '<i>%</i>', 'green')
-    + _trnStat('Recovery', d.recovery, '<i>%</i>', 'teal')
-    + _trnStat('Readiness', d.readiness, '<i>%</i>', 'green')
-    + _trnStat('Injury risk', d.injuryRisk, '', d.injuryRisk === 'High' ? 'red' : d.injuryRisk === 'Moderate' ? 'amber' : 'green'))
-    + _trnStat('Late', d.latePct == null ? '—' : d.latePct, d.latePct == null ? '' : '<i>%</i>', 'amber')
-    + _trnStat('Absent', d.absentPct == null ? '—' : d.absentPct, d.absentPct == null ? '' : '<i>%</i>', d.absentPct ? 'red' : 'muted')
-    + _trnStat('Excused', d.excusedPct == null ? '—' : d.excusedPct, d.excusedPct == null ? '' : '<i>%</i>', 'violet')
-    + _trnStat('Best player', nm(d.bestPlayer), '', 'amber')
-    + _trnStat('Most improved', d.mostImproved ? _sqEsc(_trnLast(d.mostImproved.p.name)) : '—', '', 'green')
-    + _trnStat('Top attendance', nm(d.topAttendance), '', 'green')
-    + _trnStat('Top rating', nm(d.topRating), '', 'blue')
-    + _trnStat('Highest discipline', nm(d.highestDiscipline), '', 'teal')
-    + _trnStat('Lowest discipline', nm(d.lowestDiscipline), '', d.lowestDiscipline ? 'red' : 'muted')
-    + _trnStat('Worst attendance', nm(d.worstAttendance), '', d.worstAttendance ? 'amber' : 'muted')
-    + '</div>';
-  var srt = d.sessions.slice().sort(function (a, b) { return (a.completedAt || Date.parse(a.date) || 0) - (b.completedAt || Date.parse(b.date) || 0); });
-  var ser = function (fn) { return srt.map(function (s) { return { label: _trFmtDate(s.date), v: fn(s) }; }); };
-  var attS = ser(function (s) { var pr = 0, ab = 0; (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') pr++; else if (a === 'absent') ab++; }); return (pr + ab) ? Math.round(pr / (pr + ab) * 100) : 0; });
-  var ratS = ser(function (s) { var rs = []; (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); return rs.length ? Math.round(rs.reduce(function (x, y) { return x + y; }, 0) / rs.length * 10) / 10 : 0; });
-  var loadS = ser(function (s) { return (parseInt(s.duration, 10) || 0) * ((s.players || []).length || 0); });
-  var lv = function (a) { return a.length ? a[a.length - 1].v : 0; };
-  // A session without marks or ratings has no point on the line, rather than a zero.
-  if (_trRec()) { attS = attS.filter(function (x) { return x.v; }); ratS = ratS.filter(function (x) { return x.v; }); }
-  var charts = _trRec() && (!attS.length || !ratS.length) ? '' : '<div class="trn-chtgrid">'
-    + _trnChtCard('Attendance', 'Per session', lv(attS) + '%', _trnChtLine(attS, '52,211,153', '%'))
-    + _trnChtCard('Average rating', 'Per session', (lv(ratS)).toFixed(1), _trnChtLine(ratS, '244,183,64'))
-    + _trnChtCard('Training load', 'Minutes / session', lv(loadS) + ' min', _trnChtLine(loadS, '96,165,250', ' min'))
-    + '</div>';
-  function avgRating(ss) { var rs = []; ss.forEach(function (s) { (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && pf.rating) rs.push(pf.rating); }); }); return rs.length ? (rs.reduce(function (x, y) { return x + y; }, 0) / rs.length) : null; }
-  function attRate(ss) { var n = 0, dn = 0; ss.forEach(function (s) { (s.players || []).forEach(function (id) { var a = (s.attendance || {})[id]; if (a === 'present' || a === 'late') { n++; dn++; } else if (a === 'absent') dn++; }); }); return dn ? Math.round(n / dn * 100) : null; }
-  var report = function (title, tag, rows) { return '<div class="trn-report"><div class="trn-report-h"><b>' + title + '</b><span>' + tag + '</span></div>' + rows + '</div>'; };
-  function line(l, v) { return '<div class="trn-report-l"><span>' + l + '</span><b>' + v + '</b></div>'; }
-  var latest = completed.slice().sort(function (a, b) { return (b.completedAt || 0) - (a.completedAt || 0); })[0];
-  var dAtt = attRate([latest]), dAvg = avgRating([latest]), dBest = _trP(latest.bestPlayer);
-  var daily = report('Daily report', _trFmtDate(latest.date), line('Session', (_sqEsc(latest.objective) || _trTypeMeta(latest.type).l)) + line('Attendance', dAtt == null ? '—' : dAtt + '%') + line('Best player', dBest ? _sqEsc(_trnLast(dBest.name)) : '—') + line('Avg rating', dAvg == null ? '—' : dAvg.toFixed(2)) + (latest.coachNote ? line('Coach note', _sqEsc(latest.coachNote)) : ''));
-  var wk = _trFilterByRange(completed, 7), wBest = _trBestPlayer(wk);
-  var weekly = report('Weekly report', 'Last 7 days', line('Total sessions', wk.length) + line('Attendance rate', attRate(wk) == null ? '—' : attRate(wk) + '%') + line('Best player', nm(wBest)) + line('Highest avg rating', avgRating(wk) == null ? '—' : avgRating(wk).toFixed(2)));
-  var mo = _trFilterByRange(completed, 31), mBest = _trBestPlayer(mo), mImp = _trMostImproved(completed);
-  var monthly = report('Monthly report', 'Last 30 days', line('Completed sessions', mo.length) + line('Attendance %', attRate(mo) == null ? '—' : attRate(mo) + '%') + line('Best player', nm(mBest)) + line('Most improved', mImp ? _sqEsc(_trnLast(mImp.p.name)) + ' (+' + mImp.delta.toFixed(1) + ')' : '—') + line('Team avg rating', avgRating(mo) == null ? '—' : avgRating(mo).toFixed(2)));
-  var sBest = _trBestPlayer(completed);
-  var season = report('Season report', completed.length + ' sessions', line('Completed sessions', completed.length) + line('Attendance %', attRate(completed) == null ? '—' : attRate(completed) + '%') + line('Best player', nm(sBest)) + line('Most improved', mImp ? _sqEsc(_trnLast(mImp.p.name)) : '—') + line('Season avg rating', avgRating(completed) == null ? '—' : avgRating(completed).toFixed(2)));
-  var cards = '<div class="trn-reports trn-reports--3">' + daily + weekly + monthly + season + '</div>';
-  return _trnPanel('Advanced reports', d.sessionCount + ' session' + (d.sessionCount === 1 ? '' : 's') + ' · ' + _trnRepLabel(range), controls + metrics + charts + cards);
+  var controls = '<div class="trn-rctrl"><div class="trn-rtabs">' + rtabs + '</div><div class="trn-rexports"><button class="trn-rbtn" data-trn-act="printrep" type="button"><span aria-hidden="true">&#128438;</span> <span>Print</span></button><button class="trn-rbtn" data-trn-act="exportcsv" type="button"><span aria-hidden="true">&#8681;</span> <span data-no-i18n>Excel</span></button></div></div>' + custom;
+  var d = _trnRepData(range), nm = function (r) { return r ? '<span data-user-content>' + _sqEsc(_trnLast(r.p.name)) + '</span>' : null; }, k = function (n) { return d.marks.total ? d.marks[n] : null; };
+  var metrics = '<div class="trn-rmetrics">' + _trnStat('Sessions', d.sessions.length, '', 'violet') + _trnStat('Attendance', d.attPct, '%', 'green') + _trnStat('Average rating', _trFix(d.avgRating, 2), '/10', 'blue') + _trnStat('Training minutes', d.minutes, 'min', 'teal')
+    + _trnStat('Late', k('late'), '', 'amber') + _trnStat('Absent', k('absent'), '', d.marks.absent ? 'red' : 'n') + _trnStat('Excused', k('excused'), '', 'violet') + _trnStat('Injured', k('injured'), '', d.marks.injured ? 'red' : 'n')
+    + _trnStat('Best player', nm(d.bestPlayer), '', 'amber') + _trnStat('Most improved', nm(d.mostImproved), '', 'green') + _trnStat('Highest attendance', nm(d.topAttendance), '', 'green') + _trnStat('Best discipline', nm(d.discipline), '', 'teal') + '</div>';
+  var body = d.sessions.length ? metrics + '<div class="trn-chtgrid">' + _trTrendCards(d.sessions) + '</div>'
+    + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr>' + ['Player', 'Position', 'Sessions', 'Present', 'Late', 'Absent', 'Excused', 'Injured', 'Attendance', 'Average rating'].map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + _trnRepRows(d).map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + c + '</td>' : '<td data-user-content><b>' + _sqEsc(c) + '</b></td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
+    : _trEmpty('&#128202;', 'Nothing recorded yet', '', false);
+  return _trnPanel('Reports', _trnRepLabel(range), controls + body);
 }
-// Professional notifications derived from real records + real team state.
+// Notifications: each one is a record, and opens it.
 function _trnNotifications() {
-  var out = [], comp = _trCompleted(), recorded = _trRecorded(), t = _trRec() ? null : _trnTeam();
-  var latest = comp.slice().sort(function (a, b) { return (b.completedAt || 0) - (a.completedAt || 0); })[0];
-  // Each notification carries a real route: {act, id?/v?} → clicking opens the relevant page/record.
-  if (latest) out.push({ ic: '&#9989;', type: 'Training completed', text: (_sqEsc(latest.objective) || _trTypeMeta(latest.type).l) + ' · ' + _trFmtDate(latest.date), tone: 'adv', act: 'gotosession', id: latest.id });
-  if (latest && latest.bestPlayer) { var bp = _trP(latest.bestPlayer); if (bp) out.push({ ic: '&#11088;', type: 'Best player updated', text: _sqEsc(_trnLast(bp.name)) + (latest.sessionRating ? ' · ' + latest.sessionRating + '/10' : ''), tone: 'slt', act: 'gotoplayer', id: latest.bestPlayer }); }
-  _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, recorded); if (a.required >= 3 && a.attendancePct != null && a.attendancePct < 70) out.push({ ic: '&#9888;&#65039;', type: 'Attendance alert', text: _sqEsc(_trnLast(p.name)) + ' attendance ' + a.attendancePct + '%', tone: 'risk', act: 'gototab', v: 'attendance' }); });
-  if (!t) { _trRoster().forEach(function (p) { if (_trAvail(p) === 'injured') out.push({ ic: '&#127973;', type: 'Injury alert', text: _sqEsc(_trnLast(p.name)) + ' flagged injured', tone: 'risk', act: 'gotoplayer', id: p.id }); }); return out; }
-  t.ps.forEach(function (x) { if (x.avail === 'injured') out.push({ ic: '&#127973;', type: 'Injury alert', text: _sqEsc(_trnLast(x.p.name)) + ' flagged injured', tone: 'risk', act: 'gotoplayer', id: x.p.id }); });
-  t.ps.filter(function (x) { return x.fitness < 65; }).slice(0, 3).forEach(function (x) { out.push({ ic: '&#128201;', type: 'Low fitness warning', text: _sqEsc(_trnLast(x.p.name)) + ' fitness ' + x.fitness + '%', tone: 'slt', act: 'gotoplayer', id: x.p.id }); });
-  t.ps.filter(function (x) { return x.readiness < 50; }).slice(0, 3).forEach(function (x) { out.push({ ic: '&#128308;', type: 'Readiness warning', text: _sqEsc(_trnLast(x.p.name)) + ' readiness ' + x.readiness + '%', tone: 'slt', act: 'gototab', v: 'load' }); });
-  t.ps.filter(function (x) { return x.avail !== 'injured' && x.fitness >= 90 && x.readiness >= 85; }).slice(0, 2).forEach(function (x) { out.push({ ic: '&#128170;', type: 'Recovery completed', text: _sqEsc(_trnLast(x.p.name)) + ' back to full readiness', tone: 'adv', act: 'gotoplayer', id: x.p.id }); });
-  var recs = _trnAIRecs(); if (recs && recs.length) out.push({ ic: '&#129504;', type: 'AI recommendation available', text: _sqEsc(recs[0].title), tone: 'bal', act: 'gototab', v: 'ai' });
+  var out = [], latest = _trByDate(_trCompleted()).pop(), t = _trnTeam();
+  var nm = function (p) { return '<span data-user-content>' + _sqEsc(_trnLast(p.name)) + '</span>'; };
+  if (latest) out.push({ ic: '&#9989;', type: 'Training', text: _trJoin([_trTitle(latest), _trFmtDate(latest.date)]), tone: 'adv', act: 'gotosession', id: latest.id });
+  var bp = latest && _trP(latest.bestPlayer); if (bp) out.push({ ic: '&#11088;', type: 'Best player', text: nm(bp), tone: 'slt', act: 'gotoplayer', id: bp.id });
+  t.ps.forEach(function (x) { if (x.avail === 'injured') out.push({ ic: '&#127973;', type: 'Injured', text: nm(x.p), tone: 'risk', act: 'gotoplayer', id: x.p.id }); });
+  t.ps.forEach(function (x) { if (x.sessions >= 3 && x.attendancePct != null && x.attendancePct < 70) out.push({ ic: '&#128197;', type: 'Attendance', text: nm(x.p) + ' ' + x.attendancePct + '%', tone: 'risk', act: 'gototab', v: 'attendance' }); });
+  t.ps.filter(function (x) { return x.fitness != null && x.fitness < 65; }).slice(0, 5).forEach(function (x) { out.push({ ic: '&#128267;', type: 'Condition', text: nm(x.p) + ' ' + x.fitness + '%', tone: 'slt', act: 'gotoplayer', id: x.p.id }); });
   return out;
 }
 function _trnHead() {
-  var t = _trRec() ? null : _trnTeam(), notes = _trnNotifications(), nn = notes.length;
+  var t = _trnTeam(), nn = _trnNotifications().length;
   var search = '<button class="trn-bell trn-search-btn" data-trn-act="search" type="button" aria-label="Search">&#128269;</button>';
   // its name is the word and the count a reader sees ("Notifications 3"), not a label that leaves the count out
   var bell = search + '<button class="trn-bell" data-trn-act="notif" type="button"><span class="fam-sr-only">Notifications</span><span aria-hidden="true">&#128276;</span>' + (nn ? '<span class="trn-bell-badge">' + (nn > 9 ? '9+' : nn) + '</span>' : '') + '</button>';
-  if (!t) {
-    var chip = function (l, v, own) { return '<span class="trn-hchip"><i>' + l + '</i><b' + (own ? ' data-user-content' : '') + '>' + v + '</b></span>'; }, ready = _TR_PULLED;
+  if (_trRec()) {
+    var tag = function (l, v, own) { return '<span class="trn-hchip"><i>' + l + '</i><b' + (own ? ' data-user-content' : '') + '>' + v + '</b></span>'; };
     return '<div class="trn-head"><div class="trn-head-id"><span class="trn-head-ic">' + TRN_TABS_ICON + '</span><div><h2>Training Centre</h2></div></div>'
-      + '<div class="trn-head-chips">' + chip('Team', _sqEsc(_trCtx().label), true) + chip('Players', _trRoster().length) + chip('Injured', _trRec() && _trRoster().some(function (p) { return p.availability == null; }) ? '—' : _trRoster().filter(function (p) { return _trAvail(p) === 'injured'; }).length)
-      + chip('Sessions', ready ? _trAllSessions().length : '—') + bell + '</div></div>';
+      + '<div class="trn-head-chips">' + tag('Team', _sqEsc(_trCtx().label), true) + tag('Players', _trRoster().length) + tag('Injured', _trRoster().some(function (p) { return p.availability == null; }) ? '—' : _trRoster().filter(function (p) { return _trAvail(p) === 'injured'; }).length)
+      + tag('Sessions', _TR_PULLED ? _trAllSessions().length : '—') + bell + '</div></div>';
   }
-  return '<div class="trn-head"><div class="trn-head-id"><span class="trn-head-ic">' + TRN_TABS_ICON + '</span><div><h1>Training Centre</h1><p>AI training management · synced with Lineup, Formation &amp; Tactics</p></div></div>'
+  var chip = function (label, v, unit, tone) { return '<span class="trn-hchip' + (v != null && tone ? ' trn-hchip--' + tone : '') + '"' + (v == null ? ' title="' + _TR_DASH + '"' : '') + '><i>' + label + '</i><b>' + _sqOr(v, unit) + '</b></span>'; };
+  return '<div class="trn-head"><div class="trn-head-id"><span class="trn-head-ic">' + TRN_TABS_ICON + '</span><div><h1>Training Centre</h1><p>Sessions, drills and the training load</p></div></div>'
     + '<div class="trn-head-chips">'
     // Team chip only where the team asks for one, so a team that is the default
     // view of this page keeps its header unchanged.
     + (_trCtx().showTeamChip ? '<span class="trn-hchip"><i>Team</i><b>' + _sqEsc(_trCtx().label) + '</b></span>' : '')
-    + '<span class="trn-hchip"><i>Formation</i><b>' + _trFormationName() + '</b></span>'
-    + '<span class="trn-hchip"><i>Style</i><b>' + (_trTac().style || 'Balanced') + '</b></span>'
-    + '<span class="trn-hchip"><i>Fitness</i><b>' + t.fitness + '%</b></span>'
-    + '<span class="trn-hchip"><i>Readiness</i><b>' + t.readiness + '%</b></span>'
-    + '<span class="trn-hchip trn-hchip--' + (t.risk === 'High' ? 'risk' : t.risk === 'Moderate' ? 'slt' : 'adv') + '"><i>Injury risk</i><b>' + t.risk + '</b></span>'
+    + chip('Formation', _trSavedFormation()) + chip('Style', _trSavedStyle())
+    + chip('Condition', t.fitness, '%') + chip('Attendance', t.attendance, '%') + chip('Injured', t.n ? t.injured : null, '', t.injured ? 'risk' : '')
     + bell
     + '</div></div>';
 }
@@ -16632,26 +16002,26 @@ function _trnBody() {
   if (typeof _trBackendOn === 'function' && _trBackendOn() && !_TR_PULLED) return _trnSkeleton();
   return _trnSectionHtml(_TRN.tab || 'dashboard');
 }
-// ── AI Chat Assistant — answers ONLY from real training records (heuristic intent parser, no LLM/no fabrication) ──
+// ── Assistant: answers from the training records only, by keyword. No language model. ──
 function _trnChatAnswer(q) {
   q = (q || '').toLowerCase().trim();
-  if (!q) return { text: 'Ask me about training, players, load, recovery or attendance — I answer from your real records.' };
-  var comp = _trCompleted(), recorded = _trRecorded(), t = _trnTeam(), ai = _trnAiInsights();
-  var noData = !comp.length, E = function (s) { return _sqEsc(s); };
-  var named = null; _trRoster().forEach(function (p) { var last = String(_trnLast(p.name)).toLowerCase(), first = String(p.name).split(' ')[0].toLowerCase(); if ((last && q.indexOf(last) >= 0) || (first.length > 3 && q.indexOf(first) >= 0)) named = p; });
-  if (/improv|develop|progress/.test(q)) { if (noData) return { text: 'No completed sessions yet — I can measure improvement once ratings are recorded.' }; var mi = _trMostImproved(comp); return mi ? { text: E(mi.p.name) + ' has improved most — coach rating up +' + mi.delta.toFixed(1) + ' across recent sessions.', route: { act: 'gotoplayer', id: mi.p.id } } : { text: 'Not enough rated sessions yet to measure improvement.' }; }
-  if (/declin|regress|dropp|getting worse|worse form/.test(q)) { if (noData) return { text: 'No completed sessions yet to assess form.' }; var worst = null; _trRoster().forEach(function (p) { var a = _trPlayerAgg(p.id, comp), d = _trnTrendDelta(a); if (a.seq && a.seq.length >= 2 && (worst === null || d < worst.d)) worst = { p: p, d: d }; }); return (worst && worst.d < 0) ? { text: E(worst.p.name) + '’s form is trending down (' + worst.d.toFixed(1) + ') — consider individual focus.', route: { act: 'gotoplayer', id: worst.p.id } } : { text: 'No player is clearly declining — form is stable or improving.' }; }
-  if (/rest|recover|manage|tired|fatigue|load off/.test(q)) { var r = ai.riskP[0]; return r ? { text: E(_trnLast(r.x.p.name)) + ' should be managed — readiness ' + r.x.readiness + '% (' + r.lvl + ' risk). ' + E(ai.recovery), route: { act: 'gototab', v: 'load' } } : { text: 'No players need forced recovery — squad readiness is good. ' + E(ai.recovery) }; }
-  if (/start|line.?up|\bxi\b|who.*play|pick/.test(q)) { if (noData) return { text: 'Once you record sessions I can suggest starters from real form + readiness.' }; var ranked = t.ps.slice().filter(function (x) { return x.avail !== 'injured'; }).map(function (x) { var a = _trPlayerAgg(x.p.id, comp); return { name: x.p.name, score: (a.avgRating || 6) * 10 + x.readiness * 0.3 }; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 5); return { text: 'Best-placed to start on form + readiness: ' + ranked.map(function (z) { return E(_trnLast(z.name)); }).join(', ') + '.', route: { act: 'gototab', v: 'individual' } }; }
-  if (/best.*(day|session|training)/.test(q)) { if (noData) return { text: 'No completed sessions yet.' }; var best = null; comp.forEach(function (s) { var rs = []; (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); var avg = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : 0; if (!best || avg > best.avg) best = { s: s, avg: avg }; }); return { text: 'Best training day: ' + _trFmtDate(best.s.date) + ' — average rating ' + best.avg.toFixed(2) + '.', route: { act: 'gotosession', id: best.s.id } }; }
-  if (/worst.*(day|session|training)/.test(q)) { if (noData) return { text: 'No completed sessions yet.' }; var wst = null; comp.forEach(function (s) { var rs = []; (s.players || []).forEach(function (id) { var pf = (s.performance || {})[id]; if (pf && typeof pf.rating === 'number') rs.push(pf.rating); }); var avg = rs.length ? rs.reduce(function (x, y) { return x + y; }, 0) / rs.length : 0; if (!wst || avg < wst.avg) wst = { s: s, avg: avg }; }); return { text: 'Lowest-rated session: ' + _trFmtDate(wst.s.date) + ' — average rating ' + wst.avg.toFixed(2) + '. Review drill difficulty.', route: { act: 'gotosession', id: wst.s.id } }; }
-  if (/risk|dangerous|injur/.test(q)) { if (named) { var pp = t.ps.filter(function (x) { return x.p.id === named.id; })[0]; if (pp) { var f = []; if (pp.avail === 'injured') f.push('currently injured'); if (pp.readiness < 60) f.push('low readiness (' + pp.readiness + '%)'); if (pp.fatigue >= 55) f.push('elevated fatigue (' + pp.fatigue + '%)'); return { text: E(named.name) + ' risk — ' + (f.length ? f.join(', ') + '.' : 'no elevated risk (readiness ' + pp.readiness + '%).'), route: { act: 'gotoplayer', id: named.id } }; } } return { text: 'Team injury risk is ' + t.risk + ' (' + t.riskPct + '%). ' + (ai.riskP.length ? 'Highest: ' + E(_trnLast(ai.riskP[0].x.p.name)) + '.' : 'No individual red flags.'), route: { act: 'gototab', v: 'load' } }; }
-  if (/generat|plan|tomorrow|next week|weekly|month|micro|macro|cycle/.test(q)) { return { text: 'Recommended micro-cycle from your real load: ' + ai.plan.map(function (d) { return d.d + ' — ' + d.f + ' (' + d.i + ')'; }).join('; ') + '. ' + (ai.hasData ? (ai.heavy ? 'Mid-week intensity reduced due to high workload.' : 'Balanced load progression.') : 'Baseline plan; adapts as load data accumulates.'), route: { act: 'gototab', v: 'ai' } }; }
-  if (/explain.*(session|today|training)|today.*session|last session/.test(q)) { return ai.post ? { text: E(ai.post.text), route: { act: 'gotosession', id: ai.post.session.id } } : { text: 'No completed session to explain yet — complete one and I’ll summarise it.' }; }
-  if (/attendance/.test(q)) { if (noData) return { text: 'No attendance recorded yet.' }; var win = function (a0, a1) { var now = Date.now(), n = 0, d = 0; recorded.forEach(function (s) { var dd = (now - (s.completedAt || Date.parse(s.date) || 0)) / 86400000; if (dd >= a0 && dd < a1) (s.players || []).forEach(function (id) { var m = (s.attendance || {})[id]; if (m === 'present' || m === 'late') { n++; d++; } else if (m === 'absent') d++; }); }); return d ? Math.round(n / d * 100) : null; }; var cur = win(0, 7), prev = win(7, 14); if (cur != null && prev != null) { var diff = cur - prev; return { text: 'Attendance is ' + cur + '% this week vs ' + prev + '% the week before (' + (diff >= 0 ? '+' : '') + diff + '%). ' + (diff < 0 ? 'The dip is worth addressing.' : 'Trending well.'), route: { act: 'gototab', v: 'attendance' } }; } return { text: 'Current attendance is ' + (cur == null ? '—' : cur + '%') + '.', route: { act: 'gototab', v: 'attendance' } }; }
-  if (/fitness|readiness|fresh|condition|sharp/.test(q)) { return { text: 'Team fitness ' + t.fitness + '%, readiness ' + t.readiness + '%, freshness ' + (100 - t.fatigue) + '%, injury risk ' + t.risk + '.', route: { act: 'gototab', v: 'load' } }; }
-  if (/strength|weak|good at|bad at/.test(q)) { return { text: (ai.strengths.length ? 'Strengths: ' + ai.strengths.map(E).join('; ') + '. ' : '') + (ai.weaknesses.length ? 'Weaknesses: ' + ai.weaknesses.map(E).join('; ') + '.' : (ai.strengths.length ? '' : 'Not enough data yet.')), route: { act: 'gototab', v: 'ai' } }; }
-  return { text: 'I answer from your real records. Try: “who improved most”, “who should rest tomorrow”, “generate next week’s training”, “best training day”, “explain today’s session”, or “why is [player] high risk”.' };
+  var comp = _trCompleted(), recorded = _trRecorded(), t = _trnTeam();
+  var nm = function (p) { return '<b data-user-content>' + _sqEsc(p.name) + '</b>'; }, list = function (l) { return l.map(function (x) { return nm(x.p); }).join(', '); };
+  var say = function (label, val, act, v, id) { return { text: '<span>' + label + '</span>' + (val == null ? '' : ' ' + val), route: act ? { act: act, v: v, id: id } : null }; };
+  var none = say('Nothing recorded yet');
+  var named = null; _trRoster().forEach(function (p) { var last = String(_trnLast(p.name)).toLowerCase(); if (last && q.indexOf(last) >= 0) named = p; });
+  if (named) {
+    var x = t.ps.filter(function (r) { return r.p.id === named.id; })[0];
+    return { text: nm(named) + '<br>' + [['Availability', _trAvailLabel(x.avail)], ['Condition', _sqOr(x.fitness, '%')], ['Attendance', _sqOr(x.attendancePct, '%')], ['Average rating', _sqOr(_trFix(x.rating, 2))]].map(function (r) { return '<span>' + r[0] + '</span> <b>' + r[1] + '</b>'; }).join('<br>'), route: { act: 'gotoplayer', id: named.id } };
+  }
+  if (/improv|develop|progress/.test(q)) { var mi = _trMostImproved(comp); return mi ? say('Most improved', nm(mi.p) + ' +' + mi.delta.toFixed(1), 'gotoplayer', null, mi.p.id) : none; }
+  if (/declin|regress|dropp|worse form|falling/.test(q)) { var dn = t.ps.filter(function (r) { return r.improve != null && r.improve < 0; }).sort(function (a, b) { return a.improve - b.improve; }); return dn.length ? say('Ratings falling', list(dn.slice(0, 5)), 'gototab', 'psychology') : none; }
+  if (/injur|risk|medical/.test(q)) { var inj = t.ps.filter(function (r) { return r.avail === 'injured'; }); return inj.length ? say('Injured', list(inj), 'gototab', 'med') : say('Every player is available.'); }
+  if (/rest|recover|tired|fatigue|condition|fitness|load/.test(q)) { var low = t.ps.filter(function (r) { return r.fitness != null; }).sort(function (a, b) { return a.fitness - b.fitness; }); return low.length ? say('Condition', low.slice(0, 3).map(function (r) { return nm(r.p) + ' ' + r.fitness + '%'; }).join(', '), 'gototab', 'load') : none; }
+  if (/start|line.?up|\bxi\b|play|pick|best player|rating/.test(q)) { var top = t.ps.filter(function (r) { return r.rating != null && r.avail === 'available'; }).sort(function (a, b) { return b.rating - a.rating; }); return top.length ? say('Best training players', top.slice(0, 5).map(function (r) { return nm(r.p) + ' ' + r.rating.toFixed(1); }).join(', '), 'gototab', 'individual') : none; }
+  if (/attend|absent|late/.test(q)) return t.attendance == null ? none : say('Team attendance', '<b>' + t.attendance + '%</b>', 'gototab', 'attendance');
+  if (/session|training|today|next|week/.test(q)) { var c = _trnSessionCtx(); return c.s ? say(c.when, c.date + ' &middot; ' + _trTitle(c.s), 'gotosession', null, c.s.id) : say('No sessions yet'); }
+  return say('Ask about a player, attendance, ratings, condition, injuries or the next session.');
 }
 function _trnChatAsk(q) {
   q = (q || '').trim(); if (!q) return;
@@ -16667,7 +16037,7 @@ function _trnChatInner() {
   var body = msgs.length
     ? msgs.map(function (m) { return '<div class="trn-cmsg trn-cmsg--' + m.role + '">' + (m.role === 'ai' ? '<span class="trn-cmsg-ic">&#129504;</span>' : '') + '<div class="trn-cmsg-b">' + m.text + (m.route ? ' <button class="trn-cmsg-go" data-trn-act="' + m.route.act + '"' + (m.route.id ? ' data-trn-id="' + m.route.id + '"' : '') + (m.route.v ? ' data-trn-v="' + m.route.v + '"' : '') + ' type="button">Open &#8250;</button>' : '') + '</div></div>'; }).join('')
     : '<div class="trn-cwelcome"><b>&#129504; AI Assistant</b><p>Ask about training, players, load, recovery or attendance — every answer comes from your real records.</p></div>';
-  var chips = ['Who improved most?', 'Who should rest tomorrow?', 'Generate next week’s training', 'Best training day', 'Explain today’s session', 'Who should start?'].map(function (c) { return '<button class="trn-cchip" data-trn-act="chatq" data-trn-v="' + _sqEsc(c) + '" type="button">' + c + '</button>'; }).join('');
+  var chips = ['Injured', 'Condition', 'Team attendance', 'Average rating', 'Most improved', 'Next session'].map(function (c) { return '<button class="trn-cchip" data-trn-act="chatq" data-trn-v="' + _sqEsc(c) + '" type="button">' + c + '</button>'; }).join('');
   var panel = '<div class="trn-chatpanel"><div class="trn-chat-h"><b>&#129504; AI Assistant</b><span>Real records</span><button class="trn-chat-x" data-trn-act="chattoggle" type="button">&#10005;</button></div>'
     + '<div class="trn-chat-msgs" id="trn-chat-msgs">' + body + '</div>'
     + '<div class="trn-chat-chips">' + chips + '</div>'
@@ -16710,8 +16080,9 @@ function _trnSubNav(key, g) {
   var active = (_TRN.sub && _TRN.sub[key]) || g.subs[0][0];
   return '<div class="trn-subnav">' + g.subs.map(function (s) { return '<button class="trn-subtab' + (active === s[0] ? ' is-on' : '') + '" data-trn-act="subnav" data-trn-v="' + key + ':' + s[0] + '" type="button">' + s[1] + '</button>'; }).join('') + '</div>';
 }
-// Window body content for a top-level group: sub-nav (if grouped) + the active sub's real section.
+// What a window shows while the club's sessions are still on their way.
 function _trnWinContent(key) {
+  if (_trBackendOn() && !_TR_PULLED) return _trnSkeleton();
   var g = _trnGroup(key);
   if (_trCtx().serverTeamId && !_TR_PULLED && key !== 'training') return _TRN.unread
     ? _trEmpty('&#9888;&#65039;', 'Something went wrong. Please retry.', '', false).replace('<p></p>', '<button class="trn-btn trn-btn--go" data-trn-act="retry" type="button">Try again</button>')
@@ -16781,6 +16152,8 @@ function _trnDeskInner() {
   return wins + empty + _trnMinTray();
 }
 function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (!d) return; d.innerHTML = _famInlineToData(_trnDeskInner());
+  // the toolbar marks the windows that are open
+  TRN_GROUPS.forEach(function (g) { var b = _trnSel('.trn-qa[data-trn-v="' + g.k + '"]'), w = (_TRN.win || {})[g.k]; if (b) b.classList.toggle('is-on', !!(w && w.open && !w.min)); });
   // A first window made before the desk could be measured docks to it now, once (see _trnWinDefault).
   var docked = false, k, st; for (k in (_TRN.win || {})) { st = _TRN.win[k]; if (!st.fit) continue; st.fit = false;
     if (st.open && !st.max && d.clientWidth >= 900 && d.clientHeight >= 420) { st.x = 0; st.y = 0; st.w = d.clientWidth; st.h = d.clientHeight; docked = true; } }
@@ -16836,11 +16209,16 @@ function _trnReadStep(step) {
   if (step === 1) { var x; if ((x = v('trn-f-date')) != null) d.date = x; if ((x = v('trn-f-time')) != null) d.startTime = x; if ((x = v('trn-f-dur')) != null) d.duration = x; if ((x = v('trn-f-type')) != null) d.type = x; if ((x = v('trn-f-loc')) != null) d.location = x; if ((x = v('trn-f-obj')) != null) d.objective = x; if ((x = v('trn-f-int')) != null) d.intensity = x; if ((x = v('trn-f-pitch')) != null) d.pitch = x; if ((x = v('trn-f-coach')) != null) d.coach = x; if ((x = v('trn-f-weather')) != null) d.weather = x; if ((x = v('trn-f-temp')) != null) d.temperature = x; if ((x = v('trn-f-equip')) != null) d.equipment = x; }
   else if (step === 3) { var y; if ((y = v('trn-f-form')) != null) d.formation = y; if ((y = v('trn-f-foc')) != null) d.tacticalFocus = y; }
 }
+// Who the register lists: the players called up, or the whole team while nobody was.
+function _trSessIds(s) {
+  var ids = (s && s.players) || [];
+  return ids.length || !s || s.status === 'completed' || !_trMayEdit() ? ids : _trRoster().map(function (p) { return p.id; });
+}
 function _trnOpenSession(id) {
   var s = _trSession(id); if (!s) return;
   _TRN.tab = 'sessions'; _TRN.open = id; _TRN.completing = false; _TRN.sr = 0; _TRN.att = {}; _TRN.perf = {};
-  (s.players || []).forEach(function (pid) {
-    _TRN.att[pid] = (s.attendance && s.attendance[pid]) ? s.attendance[pid] : _trRec() ? '' : 'present';   // never a mark nobody took
+  _trSessIds(s).forEach(function (pid) {
+    _TRN.att[pid] = (s.attendance && s.attendance[pid]) ? s.attendance[pid] : _trRec() ? '' : _trAvail(_trP(pid)) === 'injured' ? 'injured' : 'present';
     var pf = s.performance && s.performance[pid];
     _TRN.perf[pid] = pf ? { participation: pf.participation || 'full', rating: pf.rating || 0, note: pf.note || '' } : { participation: _trRec() ? null : 'full', rating: 0, note: '' };
     if (_trRec() && pf) _TRN.perf[pid].participation = pf.participation || null;
@@ -16863,11 +16241,11 @@ function _trnAction(act, el) {
     case 'open': case 'opensession': _trnOpenSession(id); break;
     case 'back': _TRN.open = null; _TRN.completing = false; _trnRender(); break;
     case 'att': if (_TRN.att) _TRN.att[id] = v; _trnRenderBody(); break;
-    case 'markall': { var sm = _trSession(_TRN.open); if (sm) (sm.players || []).forEach(function (pid) { _TRN.att[pid] = 'present'; }); _trnRenderBody(); break; }
+    case 'markall': { var sm = _trSession(_TRN.open); if (sm) _trSessIds(sm).forEach(function (pid) { _TRN.att[pid] = 'present'; }); _trnRenderBody(); break; }
     case 'saveatt': { var en = _trnEl('trn-attnote'); trSaveAttendance(_TRN.open, _TRN.att, en ? en.value : ''); _trnSaved('Attendance saved'); _trnRender(); break; }
     case 'rate': _TRN.perf[id] = _TRN.perf[id] || { participation: 'full', rating: 0 }; _TRN.perf[id].rating = parseInt(v, 10) || 0; _trnRenderBody(); break;
     case 'part': _TRN.perf[id] = _TRN.perf[id] || { participation: 'full', rating: 0 }; _TRN.perf[id].participation = v; _trnRenderBody(); break;
-    case 'rateall': { var sr = _trSession(_TRN.open); if (sr) (sr.players || []).forEach(function (pid) { _TRN.perf[pid] = _TRN.perf[pid] || { participation: 'full', rating: 0 }; _TRN.perf[pid].rating = parseInt(v, 10) || 0; }); _trnRenderBody(); break; }
+    case 'rateall': { var sr = _trSession(_TRN.open); if (sr) _trSessIds(sr).forEach(function (pid) { _TRN.perf[pid] = _TRN.perf[pid] || { participation: 'full', rating: 0 }; _TRN.perf[pid].rating = parseInt(v, 10) || 0; }); _trnRenderBody(); break; }
     case 'saveperf': trSavePerformance(_TRN.open, _TRN.perf); _trnSaved('Ratings saved'); _trnRender(); break;
     case 'complete': _TRN.completing = true; _TRN.sr = 0; _trnRenderBody(); break;
     case 'srate': _TRN.sr = parseInt(v, 10) || 0; _trnRenderBody(); break;
@@ -16879,9 +16257,8 @@ function _trnAction(act, el) {
       trCompleteSession(_TRN.open, { sessionRating: _TRN.sr || null, bestPlayer: bpEl ? bpEl.value : '', coachNote: cnEl ? cnEl.value : '' });
       _TRN.completing = false; _trnSaved('Session completed'); _trnRender(); break;
     }
-    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; if (_trCtx().serverTeamId) _trnSaved(t('common.saved')); _trnRender(); } }); break;
-    case 'explainp': { var b1 = _trnBestPlayers(), it = b1.podium[parseInt(el.getAttribute('data-trn-i'), 10)]; if (it) { var ag = it.agg; _TRN.explain = { pid: it.p.id, label: 'Best training player', text: 'Average coach rating ' + it.rating.toFixed(2) + (ag.attendancePct == null ? '' : ', ' + ag.attendancePct + '% attendance') + ', across ' + ag.completed + ' completed session' + (ag.completed === 1 ? '' : 's') + '.' }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
-    case 'explaina': { var b2 = _trnBestPlayers(), aw = b2.awards[parseInt(el.getAttribute('data-trn-i'), 10)]; if (aw) { _TRN.explain = { pid: aw.p.id, label: aw.label, text: aw.text }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
+    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; if (_trCtx().serverTeamId) _trnSaved(window.t('common.saved')); _trnRender(); } }); break;
+    case 'explainp': case 'explaina': { var bp0 = _trnBestPlayers(), it = (act === 'explainp' ? bp0.podium : bp0.awards)[parseInt(el.getAttribute('data-trn-i'), 10)]; if (it) { _TRN.explain = { pid: it.p.id, label: it.label || 'Best training players', agg: it.agg }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
     case 'chattoggle': _TRN.chatOpen = !_TRN.chatOpen; _TRN.chat = _TRN.chat || []; _trnRenderChat(); break;
     case 'chatq': _trnChatAsk(el.getAttribute('data-trn-v')); break;
     case 'chatsend': { var ci = _trnEl('trn-chat-in'); _trnChatAsk(ci ? ci.value : ''); break; }
@@ -16959,6 +16336,8 @@ function _trnMount(ctx) {
   if (typeof C.buildBoard === 'function') C.buildBoard();
   _trLoadDB();                                                                          // persisted training records for this team
   _deBind(); _trnBind(); _trnWinBind();
+  // The First Team's saved lineup gives this page its formation and its match sheet.
+  if (C.type === 'first' && _sqSignedIn()) _sqHubLoad().then(function () { if (_trPageCtx('pg-training')) _trnRender(); });
   // Backend-first read, where this team has one: pull the canonical sessions and
   // re-render. Inert on the demo squad, logged out, or an age group.
   if (typeof _trBackendOn === 'function' && _trBackendOn() && !_TR_PULLED) {
@@ -17424,7 +16803,7 @@ function _dashTrainingToday() {
 function _dashSquadStats() {
   var ps = (window.State && Array.isArray(State.players)) ? State.players.filter(function (p) { return p && p.isActive !== false; }) : [];
   var injured = ps.filter(function (p) { return p && p.isInjured; }).length;
-  var avgCond = ps.length ? Math.round(ps.reduce(function (a, p) { return a + (typeof p.condition === 'number' ? p.condition : 100); }, 0) / ps.length) : 0;
+  var avgCond = _cndAvg(ps); if (avgCond != null) avgCond = Math.round(avgCond);
   var avgRating = ps.length ? Math.round(ps.reduce(function (a, p) { return a + (typeof p.overallRating === 'number' ? p.overallRating : 70); }, 0) / ps.length) : 0;
   return { total: ps.length, injured: injured, avgCond: avgCond, avgRating: avgRating };
 }
@@ -17549,12 +16928,12 @@ function renderDashboard() {
     };
     _M['dash-readiness'] = function () {
       var _H = '';
-        var fitnessPct = sq.avgCond || 0;
+        var fitnessPct = sq.avgCond;
         var moralePct = sq.total ? Math.max(40, Math.min(100, sq.avgRating)) : 0;
         _H = ''
           + _dashCardHead('SQUAD READINESS', _dashCardLink('View Squad →', 'squad'))
           + '<div class="readiness-gauges">'
-          + '  <div class="gauge"><div class="gauge-top"><span class="gauge-lbl">FITNESS</span><span class="gauge-val">' + fitnessPct + '%</span></div><div class="gauge-bar"><div class="gauge-fill pitch" style="width:' + fitnessPct + '%;"></div></div></div>'
+          + '  <div class="gauge"><div class="gauge-top"><span class="gauge-lbl">FITNESS</span><span class="gauge-val">' + _cndText(fitnessPct) + '</span></div><div class="gauge-bar"><div class="gauge-fill pitch" style="width:' + (fitnessPct || 0) + '%;"></div></div></div>'
           + '  <div class="gauge"><div class="gauge-top"><span class="gauge-lbl">FORM</span><span class="gauge-val">' + moralePct + '</span></div><div class="gauge-bar"><div class="gauge-fill gold" style="width:' + moralePct + '%;"></div></div></div>'
           + '  <div class="gauge"><div class="gauge-top"><span class="gauge-lbl">INJURED</span><span class="gauge-val ' + (sq.injured ? 'critical' : '') + '">' + sq.injured + '</span></div><div class="gauge-bar"><div class="gauge-fill critical" style="width:' + (sq.total ? Math.round((sq.injured / sq.total) * 100) : 0) + '%;"></div></div></div>'
           + '  <div class="gauge"><div class="gauge-top"><span class="gauge-lbl">ACTIVE</span><span class="gauge-val">' + (sq.total - sq.injured) + '</span></div><div class="gauge-bar"><div class="gauge-fill royal" style="width:' + (sq.total ? Math.round(((sq.total - sq.injured) / sq.total) * 100) : 0) + '%;"></div></div></div>'
@@ -17660,7 +17039,7 @@ function _fcSquadHealth() {
 function _fcReadinessRadar() {
   const ps  = (State.players || []).filter(p => p && p.isActive !== false);
   const f   = State.trainingForm || {};
-  const cond = ps.length ? ps.reduce((a, p) => a + (typeof p.condition === 'number' ? p.condition : 100), 0) / ps.length : 100;
+  const conds = ps.map(_cndOf).filter(c => c != null), cond = _cndAvg(ps);
   const tactical = (((f.attackForm ?? 12) + (f.defenseForm ?? 14) + (f.possession ?? 11)) / 3 / 16) * 100;
   const physical = cond;
   let techSum = 0, techN = 0;
@@ -17677,18 +17056,14 @@ function _fcReadinessRadar() {
   }, 0) / ps.length : 26;
   const mental = Math.max(40, Math.min(95, 38 + avgAge));
   let stdevCond = 0;
-  if (ps.length > 1) {
-    const variance = ps.reduce((a, p) => a + Math.pow((p.condition || 100) - cond, 2), 0) / ps.length;
+  if (conds.length > 1) {
+    const variance = conds.reduce((a, c) => a + Math.pow(c - cond, 2), 0) / conds.length;
     stdevCond = Math.sqrt(variance);
   }
   const chemistry = Math.max(0, Math.min(100, 100 - stdevCond * 2.5));
-  return {
-    Tactical:  Math.round(tactical),
-    Physical:  Math.round(physical),
-    Technical: Math.round(technical),
-    Mental:    Math.round(mental),
-    Chemistry: Math.round(chemistry),
-  };
+  // Without a recorded condition the radar has no physical axis and no chemistry axis.
+  return Object.assign({ Tactical: Math.round(tactical) }, physical == null ? {} : { Physical: Math.round(physical) },
+    { Technical: Math.round(technical), Mental: Math.round(mental) }, conds.length > 1 ? { Chemistry: Math.round(chemistry) } : {});
 }
 function _fcTopPlayers(n) {
   const ps = (State.players || []).filter(p => p && p.isActive !== false);
@@ -18046,7 +17421,7 @@ function _mcMatchRisk() {
   const injury  = ps.reduce((a, p) => a + lvl(_pcInjuryRisk(p).level),  0) / ps.length;
   const fatigue = ps.reduce((a, p) => a + lvl(_pcFatigueRisk(p).level), 0) / ps.length;
   const injured = ps.filter(p => p.isInjured).length;
-  const lowCond = ps.filter(p => (p.condition || 100) < 75).length;
+  const lowCond = ps.filter(p => _mdBelow(_cndOf(p), 75)).length;
   const attendance = Math.min(100, injured * 18 + lowCond * 7);
   const available = ps.length - injured;
   const depth     = Math.min(100, Math.max(0, (available / 22) * 100));
@@ -18562,7 +17937,7 @@ function _mcPitchPro(xi, opts) {
       var initials = (p.name || '').split(/\s+/).map(function (w) { return w[0] || ''; }).join('').slice(0, 2).toUpperCase();
       var num = p.number == null ? '' : p.number;
       var last = (p.name || '').split(/\s+/).slice(-1)[0] || '';
-      var hurt = p.isInjured || String(p.medicalStatus || '').toUpperCase() !== 'HEALTHY';
+      var hurt = p.isInjured || (p.medicalStatus && String(p.medicalStatus).toUpperCase() !== 'HEALTHY');
       return ''
         + '<g class="mcp-token" transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')"'
         + '   data-action="' + (o.compare ? 'mcCompare' : 'openPlayerModal') + '"'
@@ -20665,11 +20040,11 @@ document.addEventListener('keydown', function (ev) {
 function _scActive() { return (State.players || []).filter(p => p && p.isActive !== false); }
 function _scComposite(p) {
   const ovr = (p && p.overallRating) || 70;
-  const cnd = (p && typeof p.condition === 'number') ? p.condition : 100;
+  const cnd = _cndOf(p);
   const rdy = _pcReadinessScore(p);
   const fat = _pcFatigueRisk(p).level;
   const fatPenalty = fat === 'HIGH' ? 8 : fat === 'MED' ? 3 : 0;
-  return Math.max(0, Math.min(100, Math.round((ovr * 0.50) + (cnd * 0.20) + (rdy * 0.30) - fatPenalty)));
+  return Math.max(0, Math.min(100, Math.round(_cndScore([[ovr, 0.50], [cnd, 0.20], [rdy, 0.30]]) - fatPenalty)));
 }
 function _scGrowth(p) {
   const ovr = (p && p.overallRating) || 70;
@@ -20729,10 +20104,7 @@ function _scDevWatchScore(p) {
   return Math.round(s);
 }
 function _scWeekScore(p) {
-  const cnd = (p && typeof p.condition === 'number') ? p.condition : 100;
-  const rdy = _pcReadinessScore(p);
-  const att = _pcAttendance(p).pct;
-  return Math.round(cnd * 0.4 + rdy * 0.4 + (att == null ? 60 : att) * 0.2);
+  return Math.round(_cndScore([[_cndOf(p), 0.4], [_pcReadinessScore(p), 0.4], [_pcAttendance(p).pct, 0.2]]));
 }
 function _scTopN(scoreFn, n, filterFn) {
   const ps = _scActive().filter(p => filterFn ? filterFn(p) : true);
@@ -21084,7 +20456,7 @@ function _acSquadAlerts() {
     alerts.push({ icon: '🩹', color: 'var(--red)',
       text: `${injured.length} injured: ${injured.slice(0, 2).map(p => p.lastName).join(', ')}${injured.length > 2 ? ` +${injured.length-2}` : ''}` });
   }
-  const lowCond = ps.filter(p => (p.condition || 100) < 70);
+  const lowCond = ps.filter(p => _mdBelow(_cndOf(p), 70));
   if (lowCond.length >= 2) {
     alerts.push({ icon: '⚡', color: 'var(--amber)',
       text: `${lowCond.length} players with condition <70% — recovery priority` });
@@ -21480,24 +20852,26 @@ function renderAICoachCenter() {
 // _pcAttendance, _pcPhotoUrl, _pcInitials, _pcLatestGps, _acActive, _acNextMatch.
 // No backend writes, no new fetches, no schema changes.
 function _mdActive() { return (State.players || []).filter(p => p && p.isActive !== false); }
-function _mdCondition(p) { return (p && typeof p.condition === 'number') ? p.condition : 100; }
+function _mdCondition(p) { return _cndOf(p); }
+function _mdBelow(c, n) { return c != null && c < n; }
 function _mdCategorize(p) {
   if (!p) return 'AVAILABLE';
   if (p.isInjured) return 'INJURED';
   const cond = _mdCondition(p);
   const fatLvl = _pcFatigueRisk(p).level;
   const injLvl = _pcInjuryRisk(p).level;
-  if (cond < 60) return 'RECOVERY';
-  if (cond < 80 || fatLvl === 'HIGH' || injLvl === 'HIGH') return 'QUESTIONABLE';
+  if (_mdBelow(cond, 60)) return 'RECOVERY';
+  if (_mdBelow(cond, 80) || fatLvl === 'HIGH' || injLvl === 'HIGH') return 'QUESTIONABLE';
   return 'AVAILABLE';
 }
 function _mdReturnToPlay(p) {
   if (!p) return { status: 'READY', pct: 100, rec: 'Cleared.', color: 'var(--green-l)' };
   const cond = _mdCondition(p);
   if (p.isInjured) {
-    const pct = Math.max(10, Math.min(75, cond));
+    const pct = cond == null ? null : Math.max(10, Math.min(75, cond));
     return { status: 'NOT READY', pct, rec: 'Continue rehab — no contact, daily physio review.', color: 'var(--red)' };
   }
+  if (cond == null) return { status: '—', pct: null, rec: 'Condition — not recorded', color: 'var(--tx-3)' };
   if (cond >= 85) return { status: 'READY', pct: cond, rec: 'Cleared for full training and selection.', color: 'var(--green-l)' };
   if (cond >= 65) return { status: 'PARTIAL TRAINING', pct: cond, rec: 'Modified load — skip contact and max-effort sprint blocks.', color: 'var(--amber)' };
   return { status: 'NOT READY', pct: cond, rec: 'Recovery focus — mobility and aerobic work only.', color: 'var(--red)' };
@@ -21508,10 +20882,10 @@ function _mdRecoveryRec(p) {
   const cond = _mdCondition(p);
   const fatLvl = _pcFatigueRisk(p).level;
   const injLvl = _pcInjuryRisk(p).level;
-  if (fatLvl === 'HIGH' || cond < 55) return { kind: 'REST', color: 'var(--red)', icon: '🛌' };
+  if (fatLvl === 'HIGH' || _mdBelow(cond, 55)) return { kind: 'REST', color: 'var(--red)', icon: '🛌' };
   if (injLvl === 'HIGH')              return { kind: 'MOBILITY', color: 'var(--amber)', icon: '🧘' };
-  if (fatLvl === 'MED' || cond < 72)  return { kind: 'RECOVERY RUN', color: 'var(--amber)', icon: '🏊' };
-  if (cond < 85)                      return { kind: 'LIGHT TRAINING', color: 'var(--amber)', icon: '⚡' };
+  if (fatLvl === 'MED' || _mdBelow(cond, 72))  return { kind: 'RECOVERY RUN', color: 'var(--amber)', icon: '🏊' };
+  if (_mdBelow(cond, 85))             return { kind: 'LIGHT TRAINING', color: 'var(--amber)', icon: '⚡' };
   return                                { kind: 'FULL TRAINING', color: 'var(--green-l)', icon: '🏃' };
 }
 function _mdWorkloadScore(p) {
@@ -21522,13 +20896,13 @@ function _mdWorkloadScore(p) {
   const fatLvl  = _pcFatigueRisk(p).level;
   const cnd     = _mdCondition(p);
   const fatBonus = fatLvl === 'HIGH' ? 25 : fatLvl === 'MED' ? 12 : 0;
-  const condDrag = (100 - cnd) * 0.3;
+  const condDrag = cnd == null ? 0 : (100 - cnd) * 0.3;
   return Math.max(0, Math.min(100, Math.round(load * 0.5 + sprints * 1.3 + fatBonus + condDrag)));
 }
 function _mdAvgCondition() {
   const ps = _mdActive();
-  if (!ps.length) return null;
-  return Math.round(ps.reduce((a, p) => a + _mdCondition(p), 0) / ps.length);
+  const avg = _cndAvg(ps);
+  return avg == null ? null : Math.round(avg);
 }
 function _mdAvgFatigue() {
   const ps = _mdActive();
@@ -21543,7 +20917,7 @@ function _mdAlerts() {
   if (highFat.length >= 3) alerts.push({ icon: '💪', color: 'var(--red)',   kind: 'HIGH FATIGUE',       text: `${highFat.length} players flagged with high fatigue — reduce session intensity.` });
   const recurrence = ps.filter(p => Array.isArray(p.injuries) && p.injuries.length > 0 && _pcInjuryRisk(p).level !== 'LOW');
   if (recurrence.length)   alerts.push({ icon: '🔄', color: 'var(--amber)', kind: 'INJURY RECURRENCE',  text: `${recurrence.length} player${recurrence.length > 1 ? 's have' : ' has'} recurrence risk — limit max-effort work.` });
-  const lowCond = ps.filter(p => _mdCondition(p) < 70);
+  const lowCond = ps.filter(p => _mdBelow(_mdCondition(p), 70));
   if (lowCond.length >= 2) alerts.push({ icon: '⚠️', color: 'var(--amber)', kind: 'LOW CONDITION',      text: `${lowCond.length} players below 70% condition — schedule recovery block.` });
   const lowAtt = ps.filter(p => { const a = _pcAttendance(p); return a.pct != null && a.pct < 50; });
   if (lowAtt.length >= 2)  alerts.push({ icon: '📉', color: 'var(--amber)', kind: 'ATTENDANCE CONCERN', text: `${lowAtt.length} players with <50% attendance — review participation and fitness exposure.` });
@@ -21560,7 +20934,7 @@ function _mdSummary() {
   const rec   = cats.RECOVERY    || 0;
   const inj   = cats.INJURED     || 0;
   const readinessPct = Math.round((avail / total) * 100);
-  const avgCond = _mdAvgCondition() ?? 0;
+  const avgCond = _mdAvgCondition();
   const avgFat  = _mdAvgFatigue()   ?? 0;
   let phrase, recommendation;
   if (readinessPct >= 80)      { phrase = 'GREEN — squad medical state is strong'; recommendation = 'continue planned training schedule and rotate fringe players'; }
@@ -21568,7 +20942,7 @@ function _mdSummary() {
   else                          { phrase = 'RED — multiple medical issues impacting selection'; recommendation = 'reduce high-intensity and contact training, schedule physio review for all questionable players, and consider postponing non-essential drills'; }
   const injBit = inj > 0 ? `Active injuries (${inj}) require progressive return-to-play protocols. ` : '';
   return `Team medical readiness: ${phrase}. ${avail}/${total} fully available, ${ques} questionable, ${rec} in recovery, ${inj} injured. ` +
-         `Avg squad condition ${avgCond}%, avg fatigue load ${avgFat}/100. ${injBit}Recommended approach: ${recommendation}.`;
+         `Avg squad condition ${_cndText(avgCond)}, avg fatigue load ${avgFat}/100. ${injBit}Recommended approach: ${recommendation}.`;
 }
 function _ensureMDStyles() {
   if (document.getElementById('md-styles')) return;
@@ -21672,7 +21046,7 @@ function renderMedicalCenter() {
     const rtpCounts = { 'READY': 0, 'PARTIAL TRAINING': 0, 'NOT READY': 0 };
     rtp.forEach(x => { rtpCounts[x.r.status] = (rtpCounts[x.r.status] || 0) + 1; });
     const rtpShowList = rtp
-      .filter(x => x.r.status !== 'READY')
+      .filter(x => x.r.status !== 'READY' && x.r.pct != null)
       .sort((a, b) => a.r.pct - b.r.pct)
       .slice(0, 5);
 
@@ -21694,7 +21068,7 @@ function renderMedicalCenter() {
     const summary = _mdSummary();
     const totalPlayers = ps.length || 1;
     const availPct = Math.round(((buckets.AVAILABLE.length) / totalPlayers) * 100);
-    const avgCond  = _mdAvgCondition() ?? 0;
+    const avgCond  = _mdAvgCondition();
     const avgFat   = _mdAvgFatigue()   ?? 0;
 
     // --- helpers (inline render utilities) ----------------------------
@@ -21748,7 +21122,7 @@ function renderMedicalCenter() {
               </div>
               <div class="md-bar"><div class="md-bar-fill" style="width:${availPct}%;background:${availPct >= 80 ? 'var(--green-l)' : availPct >= 60 ? 'var(--amber)' : 'var(--red)'};"></div></div>
               <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--tx-3);margin-top:6px;">
-                <span>Avg condition: <span style="color:var(--tx);font-weight:700;">${avgCond}%</span></span>
+                <span>Avg condition: <span style="color:var(--tx);font-weight:700;">${_cndText(avgCond)}</span></span>
                 <span>Avg fatigue: <span style="color:var(--tx);font-weight:700;">${avgFat}/100</span></span>
                 <span>Total squad: <span style="color:var(--tx);font-weight:700;">${ps.length}</span></span>
               </div>
@@ -21785,7 +21159,7 @@ function renderMedicalCenter() {
                   ${miniAv(x.p)}
                   <div style="flex:1;min-width:0;">
                     <div style="font-size:11.5px;color:var(--tx);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_esc(fullName(x.p))}</div>
-                    <div style="font-size:9.5px;color:var(--tx-3);">${_esc(x.p.position || '—')} · Cnd ${_mdCondition(x.p)}%</div>
+                    <div style="font-size:9.5px;color:var(--tx-3);">${_esc(x.p.position || '—')} · Cnd ${_cndText(_mdCondition(x.p))}</div>
                   </div>
                   ${lvlPill(x.lvl)}
                 </div>`).join('')}
@@ -21916,7 +21290,7 @@ function renderMedicalCenter() {
                         ${miniAv(p)}
                         <div style="flex:1;min-width:0;">
                           <div style="font-size:11px;color:var(--tx);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_esc(fullName(p))}</div>
-                          <div style="font-size:9.5px;color:var(--tx-3);">${_esc(p.position || '—')} · #${p.number != null ? p.number : '—'} · ${_mdCondition(p)}%</div>
+                          <div style="font-size:9.5px;color:var(--tx-3);">${_esc(p.position || '—')} · #${p.number != null ? p.number : '—'} · ${_cndText(_mdCondition(p))}</div>
                         </div>
                       </div>`).join('')}
                   ${list.length > 12 ? `<div style="font-size:9.5px;color:var(--tx-3);margin-top:4px;text-align:center;">+ ${list.length - 12} more</div>` : ''}
@@ -22065,7 +21439,7 @@ function _pfAlerts() {
   let hfat = 0; ps.forEach(p => { try { if (_pcFatigueRisk(p).level === 'HIGH') hfat++; } catch (_) {} });
   if (hfat >= 2) alerts.push({ icon: '💪', color: 'var(--amber)', kind: 'FATIGUE IMPACT',     text: `${hfat} players with high fatigue — performance under load is at risk.` });
   // Low condition
-  const lowCnd = ps.filter(p => ((typeof p.condition === 'number') ? p.condition : 100) < 70);
+  const lowCnd = ps.filter(p => _mdBelow(_cndOf(p), 70));
   if (lowCnd.length >= 2) alerts.push({ icon: '⚠️', color: 'var(--amber)', kind: 'LOW CONDITION',     text: `${lowCnd.length} players below 70% condition — physical readiness limiting performance.` });
   // High improvement
   const improved = _pfMostImproved(20);
@@ -22709,7 +22083,7 @@ function _sgAlerts() {
   const gems = ps.filter(p => _sgIsHiddenGem(p, teamAvgOvr));
   if (gems.length >= 1) alerts.push({ icon: '💎', color: 'var(--amber)', kind: 'HIDDEN TALENT', text: `${gems.length} hidden gem${gems.length > 1 ? 's' : ''} identified — under-rated current ability with high upside.` });
   // Consistency Alert — high potential but low current condition / form
-  const consistency = ps.filter(p => !p.isInjured && _sgPot(p) >= 80 && (((typeof p.condition === 'number') ? p.condition : 100) < 70));
+  const consistency = ps.filter(p => !p.isInjured && _sgPot(p) >= 80 && _mdBelow(_cndOf(p), 70));
   if (consistency.length >= 1) alerts.push({ icon: '🎯', color: 'var(--amber)', kind: 'CONSISTENCY ALERT', text: `${consistency.length} high-potential player${consistency.length > 1 ? 's' : ''} with low current condition — monitor workload and form consistency.` });
   if (!alerts.length) alerts.push({ icon: '✓', color: 'var(--green-l)', kind: 'ALL CLEAR', text: 'No active scouting alerts — squad development on track.' });
   return alerts.slice(0, 5);
@@ -23179,7 +22553,7 @@ function renderScoutingCenter() {
 function _tcActive() { return (State.players || []).filter(p => p && p.isActive !== false); }
 function _tcOvr(p)  { return (p && typeof p.overallRating === 'number') ? p.overallRating : 70; }
 function _tcPot(p)  { return (p && typeof p.potential     === 'number') ? p.potential     : _tcOvr(p); }
-function _tcCnd(p)  { return (p && typeof p.condition     === 'number') ? p.condition     : 100; }
+function _tcCnd(p)  { return _cndOf(p); }
 function _tcAgeFactor(p) {
   const age = _pcAge(p);
   if (age == null)    return 1.00;
@@ -23216,7 +22590,7 @@ function _tcRiskScore(p) {
   try { fat = _pcFatigueRisk(p).level; } catch (_) {}
   const injPart = inj === 'HIGH' ? 45 : inj === 'MED' ? 22 : 5;
   const fatPart = fat === 'HIGH' ? 25 : fat === 'MED' ? 12 : 3;
-  const cndPart = Math.max(0, 70 - _tcCnd(p)) * 0.4;
+  const cndPart = _tcCnd(p) == null ? 0 : Math.max(0, 70 - _tcCnd(p)) * 0.4;
   const ageBit  = (() => { const a = _pcAge(p); return a == null ? 0 : a >= 32 ? (a - 31) * 5 : 0; })();
   let attPart = 0;
   try { const at = _pcAttendance(p); if (at && at.pct != null && at.pct < 50) attPart = (50 - at.pct) * 0.4; } catch (_) {}
@@ -23351,8 +22725,8 @@ function _tcContractBoard(n) {
     .map(p => {
       let availability = 'AVAILABLE';
       if (p.isInjured) availability = 'INJURED';
-      else if (_tcCnd(p) < 60) availability = 'RECOVERY';
-      else if (_tcCnd(p) < 80) availability = 'QUESTIONABLE';
+      else if (_mdBelow(_tcCnd(p), 60)) availability = 'RECOVERY';
+      else if (_mdBelow(_tcCnd(p), 80)) availability = 'QUESTIONABLE';
       return {
         p,
         status: (p.contractStatus || (p.isInjured ? 'INJURED' : 'ACTIVE')),
@@ -23389,7 +22763,7 @@ function _tcAlerts() {
   const alerts = [];
   let hiInj = 0; ps.forEach(p => { try { if (_pcInjuryRisk(p).level === 'HIGH') hiInj++; } catch (_) {} });
   if (hiInj >= 2) alerts.push({ icon: '🚑', color: 'var(--red)',   kind: 'INJURY RISK',         text: `${hiInj} players with high injury risk — devalues potential transfer outflow.` });
-  const lowCnd = ps.filter(p => _tcCnd(p) < 70 && !p.isInjured);
+  const lowCnd = ps.filter(p => _mdBelow(_tcCnd(p), 70) && !p.isInjured);
   if (lowCnd.length >= 2) alerts.push({ icon: '⚠️', color: 'var(--amber)', kind: 'LOW CONDITION',       text: `${lowCnd.length} players below 70% condition — current market value depressed.` });
   let lowAtt = 0; ps.forEach(p => { try { const a = _pcAttendance(p); if (a && a.pct != null && a.pct < 50) lowAtt++; } catch (_) {} });
   if (lowAtt >= 2) alerts.push({ icon: '📉', color: 'var(--amber)', kind: 'LOW ATTENDANCE',     text: `${lowAtt} players with attendance < 50% — review commitment before contract extensions.` });
@@ -24348,7 +23722,7 @@ function _mgMedScores() {
   const buckets = { AVAILABLE: 0, QUESTIONABLE: 0, RECOVERY: 0, INJURED: 0 };
   ps.forEach(p => { try { const c = _mdCategorize(p); buckets[c] = (buckets[c] || 0) + 1; } catch (_) {} });
   const availPct = Math.round((buckets.AVAILABLE / total) * 100);
-  return { total, buckets, availPct, avgCond: _mgSafe(_mdAvgCondition, 0), avgFat: _mgSafe(_mdAvgFatigue, 0) };
+  return { total, buckets, availPct, avgCond: _mgSafe(_mdAvgCondition, null), avgFat: _mgSafe(_mdAvgFatigue, 0) };
 }
 function _mgScoutScore() {
   // Composite "talent pipeline" score 0–100 from Scouting Center watchlist.
@@ -24811,7 +24185,7 @@ function renderManagementCenter() {
             <div style="font-size:9px;font-weight:800;letter-spacing:1px;color:var(--tx-3);margin-bottom:8px;">SQUAD AVAILABLE</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
               <div style="padding:6px;border-radius:6px;background:rgba(255,255,255,0.025);text-align:center;">
-                <div style="font-size:12px;font-weight:900;font-family:var(--mono);color:var(--tx);">${med.avgCond}%</div>
+                <div style="font-size:12px;font-weight:900;font-family:var(--mono);color:var(--tx);">${_cndText(med.avgCond)}</div>
                 <div style="font-size:8.5px;font-weight:800;color:var(--tx-3);">AVG CND</div>
               </div>
               <div style="padding:6px;border-radius:6px;background:rgba(255,255,255,0.025);text-align:center;">
@@ -28322,7 +27696,7 @@ function renderAIExecutiveCenter() {
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--tx-3);margin-top:8px;">
-              <span>Avg condition: <span style="color:var(--tx);font-weight:700;">${forecast.med.avgCond}%</span></span>
+              <span>Avg condition: <span style="color:var(--tx);font-weight:700;">${_cndText(forecast.med.avgCond)}</span></span>
               <span>Avg fatigue: <span style="color:var(--tx);font-weight:700;">${forecast.med.avgFat}/100</span></span>
               <span>Overload: <span style="color:${forecast.ovrldHigh > 0 ? 'var(--red)' : 'var(--green-l)'};font-weight:700;">${forecast.ovrldHigh}</span></span>
             </div>
@@ -31951,12 +31325,11 @@ function _niAnomalyDetection() {
   // Statistical outliers per metric
   if (ps.length) {
     // Condition outliers
-    var conds = ps.map(function (p) { return typeof p.condition === 'number' ? p.condition : 100; });
-    var avgC = conds.reduce(function (a, x) { return a + x; }, 0) / conds.length;
-    var stdC = Math.sqrt(conds.reduce(function (a, x) { return a + Math.pow(x - avgC, 2); }, 0) / conds.length);
+    var conds = ps.map(_cndOf).filter(function (c) { return c != null; }), avgC = _cndAvg(ps);
+    var stdC = conds.length ? Math.sqrt(conds.reduce(function (a, x) { return a + Math.pow(x - avgC, 2); }, 0) / conds.length) : 0;
     ps.forEach(function (p) {
-      var c = typeof p.condition === 'number' ? p.condition : 100;
-      if (stdC > 0 && Math.abs(c - avgC) > stdC * 1.7 && c < avgC) {
+      var c = _cndOf(p);
+      if (c != null && stdC > 0 && Math.abs(c - avgC) > stdC * 1.7 && c < avgC) {
         anomalies.push({
           kind: 'CONDITION OUTLIER',
           subject: ((p.firstName || '').charAt(0) + '. ' + (p.lastName || '')),
@@ -32038,10 +31411,10 @@ function _niMedicalRiskEngine() {
   var queue = ps.map(function (p) {
     var inj = _niSafe(function () { return _pcInjuryRisk(p); }, { level: 'LOW' });
     var fat = _niSafe(function () { return _pcFatigueRisk(p); }, { level: 'LOW' });
-    var cond = typeof p.condition === 'number' ? p.condition : 100;
+    var cond = _cndOf(p);
     var score = (inj.level === 'HIGH' ? 40 : inj.level === 'MED' ? 22 : 6)
               + (fat.level === 'HIGH' ? 25 : fat.level === 'MED' ? 12 : 3)
-              + Math.max(0, 70 - cond) * 0.6
+              + (cond == null ? 0 : Math.max(0, 70 - cond) * 0.6)
               + (p.isInjured ? 30 : 0);
     return {
       name: ((p.firstName || '').charAt(0) + '. ' + (p.lastName || '')),
@@ -37839,7 +37212,7 @@ var _GIS_SERVICES = {
       var med = _gisSafe(_mgMedScores, { availPct:0, avgCond:0, avgFat:0, buckets:{ INJURED:0, QUESTIONABLE:0 } });
       return [
         { lbl:'Availability %',   v: med.availPct },
-        { lbl:'Avg Condition',    v: med.avgCond },
+        { lbl:'Avg Condition',    v: med.avgCond == null ? '—' : med.avgCond },
         { lbl:'Avg Fatigue',      v: med.avgFat },
         { lbl:'Active Injuries',  v: (med.buckets && med.buckets.INJURED) || 0 },
       ];
@@ -38546,6 +37919,7 @@ function renderSquad(filterPos) {
         hubClub.setAttribute('data-club-stamp', badge);
         hubClub.innerHTML = badge;
       }
+      _sqHubRefresh();
     }
   } catch (_) {}
 
@@ -38584,7 +37958,7 @@ function renderSquad(filterPos) {
   }
 
   grid.innerHTML = filtered.map(p => {
-    const cnd       = (p.condition != null) ? p.condition : 100;
+    const cnd       = _cndOf(p);
     const age       = p.dateOfBirth ? (new Date().getFullYear() - new Date(p.dateOfBirth).getFullYear()) : '—';
     const ovr       = (p.overallRating != null) ? p.overallRating : '—';
     const num       = (p.number != null) ? p.number : '?';
@@ -38612,8 +37986,8 @@ function renderSquad(filterPos) {
          + '    <span class="sq2-card-age">Age ' + age + '</span>'
          + '  </div>'
          + '  <div class="sq2-card-cnd">'
-         + '    <div class="sq2-cnd-top"><span>CONDITION</span><span class="sq2-cnd-val">' + cnd + '%</span></div>'
-         + '    <div class="sq2-cnd-bar"><div class="sq2-cnd-fill" style="width:' + cnd + '%;background:' + _sq2CndFill(cnd) + ';"></div></div>'
+         + '    <div class="sq2-cnd-top"><span>CONDITION</span><span class="sq2-cnd-val">' + _cndText(cnd) + '</span></div>'
+         + '    <div class="sq2-cnd-bar"><div class="sq2-cnd-fill" style="width:' + (cnd || 0) + '%;background:' + _sq2CndFill(cnd) + ';"></div></div>'
          + '  </div>'
          + '</button>';
   }).join('');
@@ -38662,7 +38036,7 @@ async function openPlayerModal(id) {
   const initials = _sq2Initials(p);
   const role     = _sq2Role(p.position);
   const ring     = _sq2RingColor(role);
-  const cnd      = p.condition != null ? p.condition : 100;
+  const cnd      = _cndOf(p);
   const ovr      = p.overallRating != null ? p.overallRating : '—';
 
   document.getElementById('player-modal-sidebar').innerHTML =
@@ -38680,8 +38054,8 @@ async function openPlayerModal(id) {
   + '  </div>'
   + '  <div class="pm2-flag">' + (p.flag || '🌍') + ' ' + _esc(p.nationality || '') + '</div>'
   + '  <div class="pm2-cnd">'
-  + '    <div class="pm2-cnd-top"><span>CONDITION</span><span>' + cnd + '%</span></div>'
-  + '    <div class="pm2-cnd-bar"><div class="pm2-cnd-fill" style="width:' + cnd + '%;background:' + _sq2CndFill(cnd) + ';"></div></div>'
+  + '    <div class="pm2-cnd-top"><span>CONDITION</span><span>' + _cndText(cnd) + '</span></div>'
+  + '    <div class="pm2-cnd-bar"><div class="pm2-cnd-fill" style="width:' + (cnd || 0) + '%;background:' + _sq2CndFill(cnd) + ';"></div></div>'
   + '  </div>'
   + '</div>';
 
@@ -38770,10 +38144,10 @@ function playerModalTab(tab, el) {
   }
 
   if (tab === 'fitness') {
-    const cnd = p.condition != null ? p.condition : 100;
-    const cndColor = cnd >= 80 ? '#22C55E' : cnd >= 60 ? '#F59E0B' : '#EF4444';
+    const cnd = _cndOf(p);
+    const cndColor = cnd == null ? 'var(--tx-3)' : cnd >= 80 ? '#22C55E' : cnd >= 60 ? '#F59E0B' : '#EF4444';
     const tiles = [
-      { lbl: 'Condition',   val: cnd + '%',                                                                col: cndColor },
+      { lbl: 'Condition',   val: _cndText(cnd),                                                            col: cndColor },
       { lbl: 'Status',      val: p.isInjured ? 'Injured 🚑' : 'Available ✓',                              col: p.isInjured ? '#EF4444' : '#22C55E' },
       { lbl: 'Top Speed',   val: gps.topSpeed != null   ? gps.topSpeed.toFixed(1) + ' km/h'    : '—',     col: '#22C55E' },
       { lbl: 'Avg HR',      val: gps.heartRateAvg       ? gps.heartRateAvg + ' bpm'           : '—',     col: '#EF4444' },
@@ -38960,8 +38334,8 @@ const PlayerEditModal = (function () {
     set('pe-parent-name',  p && p.parentName);
     set('pe-parent-email', p && p.parentEmail);
     set('pe-parent-phone', p && p.parentPhone);
-    set('pe-medical',      (p && p.medicalStatus) || 'HEALTHY');
-    set('pe-payment',      (p && p.paymentStatus) || 'PAID');
+    set('pe-medical',      (p && p.medicalStatus) || '');
+    set('pe-payment',      (p && p.paymentStatus) || '');
     set('pe-isactive',     p ? (p.isActive === false ? 'false' : 'true') : 'true');
     set('pe-notes',        p && p.notes);
     fillTeamSelect(p && p.teamId);
@@ -39022,8 +38396,8 @@ const PlayerEditModal = (function () {
       parentName:    str(val('pe-parent-name')),
       parentEmail:   str(val('pe-parent-email')),
       parentPhone:   str(val('pe-parent-phone')),
-      medicalStatus: val('pe-medical') || 'HEALTHY',
-      paymentStatus: val('pe-payment') || 'PAID',
+      medicalStatus: val('pe-medical'),                  // empty: not recorded, and not sent
+      paymentStatus: val('pe-payment'),
       isActive:      val('pe-isactive') === 'false' ? false : true,
       notes:         str(val('pe-notes')),
     };
@@ -41614,7 +40988,7 @@ function _renderAnalyticsDashboard(el) {
       </div>
       <div class="card" style="padding:14px;">
         <div style="font-size:11px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;font-family:var(--mono);">Condition</div>
-        <div style="font-size:24px;font-weight:700;font-family:var(--mono);color:${(ov.teamCondition || 0) >= 80 ? 'var(--green-l)' : (ov.teamCondition || 0) >= 60 ? 'var(--amber)' : 'var(--red)'};">${ov.teamCondition ?? '—'}%</div>
+        <div style="font-size:24px;font-weight:700;font-family:var(--mono);color:${condColor(ov.teamCondition)};">${_cndText(ov.teamCondition)}</div>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
@@ -41650,9 +41024,9 @@ function _renderAnalyticsDashboard(el) {
         <div style="font-size:11px;color:var(--tx-3);margin-bottom:10px;">Top 5 by readiness score</div>
         ${topReady.length > 0
           ? topReady.map(p => {
-              const rc = p.readinessScore >= 75 ? 'var(--green-l)' : p.readinessScore >= 55 ? 'var(--amber)' : 'var(--red)';
+              const rc = p.readinessScore == null ? 'var(--tx-3)' : p.readinessScore >= 75 ? 'var(--green-l)' : p.readinessScore >= 55 ? 'var(--amber)' : 'var(--red)';
               return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--bd);">
-                <div style="width:34px;height:34px;border-radius:50%;background:var(--bg-3);border:2px solid ${rc};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:${rc};font-family:var(--mono);flex-shrink:0;">${p.readinessScore}</div>
+                <div style="width:34px;height:34px;border-radius:50%;background:var(--bg-3);border:2px solid ${rc};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:${rc};font-family:var(--mono);flex-shrink:0;">${p.readinessScore ?? '—'}</div>
                 <div style="flex:1;min-width:0;">
                   <div style="font-size:12px;font-weight:600;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.firstName} ${p.lastName}</div>
                   <div style="font-size:11px;color:var(--tx-3);">${p.position} · OVR ${p.overallRating}</div>
@@ -41737,7 +41111,7 @@ function _renderAnalyticsPlayers(el) {
             <div style="font-size:15px;font-weight:700;color:var(--tx);">${p.firstName} ${p.lastName}</div>
             <div style="font-size:12px;color:var(--tx-3);margin-bottom:12px;">${p.position} · #${p.number || '—'} · OVR ${p.overallRating}</div>
             <div style="display:flex;gap:14px;flex-wrap:wrap;">
-              ${[['Condition', (p.condition || 0) + '%', (p.condition || 0) >= 80 ? 'var(--green-l)' : (p.condition || 0) >= 60 ? 'var(--amber)' : 'var(--red)'],
+              ${[['Condition', _cndText(_cndOf(p)), condColor(_cndOf(p))],
                  ['Attendance', pd.attendanceRate != null ? pd.attendanceRate + '%' : '—', 'var(--blue)'],
                  ['Status', p.isInjured ? 'Injured' : 'Active', p.isInjured ? 'var(--red)' : 'var(--green-l)']].map(([l, v, c]) =>
               `<div><div style="font-size:9px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;font-family:var(--mono);">${l}</div><div style="font-size:15px;font-weight:700;color:${c};font-family:var(--mono);">${v}</div></div>`).join('')}
@@ -41774,8 +41148,8 @@ function _renderAnalyticsPlayers(el) {
   el.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
       ${rd.map(p => {
-        const rc = p.readinessScore >= 75 ? 'var(--green-l)' : p.readinessScore >= 55 ? 'var(--amber)' : 'var(--red)';
-        const fc = p.fitnessScore  >= 70  ? 'var(--green-l)' : p.fitnessScore  >= 50  ? 'var(--amber)' : 'var(--red)';
+        const rc = p.readinessScore == null ? 'var(--tx-3)' : p.readinessScore >= 75 ? 'var(--green-l)' : p.readinessScore >= 55 ? 'var(--amber)' : 'var(--red)';
+        const fc = p.fitnessScore == null ? 'var(--tx-3)' : p.fitnessScore >= 70 ? 'var(--green-l)' : p.fitnessScore  >= 50  ? 'var(--amber)' : 'var(--red)';
         return `<div class="card" style="padding:14px;cursor:pointer;" role="button" tabindex="0" data-action="analyticsOpenPlayer" data-id="${_esc(p.playerId)}">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
             <div>
@@ -41783,13 +41157,13 @@ function _renderAnalyticsPlayers(el) {
               <div style="font-size:11px;color:var(--tx-3);">${p.position} · OVR ${p.overallRating}</div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:20px;font-weight:700;color:${rc};font-family:var(--mono);">${p.readinessScore}</div>
+              <div style="font-size:20px;font-weight:700;color:${rc};font-family:var(--mono);">${p.readinessScore ?? '—'}</div>
               <div style="font-size:9px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;">Readiness</div>
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:5px;">
-            ${[['Fitness', p.fitnessScore, fc],
-               ['Form',    p.formScore,    'var(--blue)'],
+            ${[['Fitness', p.fitnessScore ?? '—', fc],
+               ['Form',    p.formScore ?? '—', 'var(--blue)'],
                ['Dev',     p.developmentScore, 'var(--amber)'],
                ['ACWR',    p.acwr != null ? p.acwr.toFixed(2) : '—', 'var(--tx-2)']].map(([l, v, c]) =>
             `<div style="background:var(--bg-3);border-radius:5px;padding:5px;text-align:center;">
@@ -42320,8 +41694,7 @@ function _formActivePlayers() {
 }
 function _formAvgCondition() {
   const ps = _formActivePlayers();
-  if (ps.length === 0) return null;
-  return ps.reduce((a, p) => a + (typeof p.condition === 'number' ? p.condition : 100), 0) / ps.length;
+  return _cndAvg(ps);
 }
 function _formInjuryCount()    { return _formActivePlayers().filter(p => p.isInjured).length; }
 function _formAvailableCount() { return _formActivePlayers().filter(p => !p.isInjured).length; }
@@ -42338,10 +41711,9 @@ function _formReadinessScore() {
   const total = _formActivePlayers().length;
   if (total === 0) return null;
   const availPct = (_formAvailableCount() / total) * 100;
-  const condPct  = _formAvgCondition() ?? 100;
   const r        = _formRatings();
   const formPct  = ((r.attack + r.defense + r.possession + r.condition) / 64) * 100;
-  return 0.4 * condPct + 0.3 * availPct + 0.3 * formPct;
+  return _cndScore([[_formAvgCondition(), 0.4], [availPct, 0.3], [formPct, 0.3]]);
 }
 function _formReadinessColor(s) {
   if (s == null)  return 'var(--tx-3)';
@@ -42920,8 +42292,7 @@ function _pcAge(p) {
 function _pcFormScore(p) {
   if (!p) return 0;
   const ovr = typeof p.overallRating === 'number' ? p.overallRating : 70;
-  const cnd = typeof p.condition === 'number' ? p.condition : 100;
-  let s = ovr * 0.65 + cnd * 0.35;
+  let s = _cndScore([[ovr, 0.65], [_cndOf(p), 0.35]]);
   if (p.isInjured) s = Math.min(s, 50);
   return Math.max(0, Math.min(100, Math.round(s)));
 }
@@ -42943,12 +42314,12 @@ function _pcDevelopmentScore(p) {
 }
 function _pcFatigueRisk(p) {
   const g = _pcLatestGps(p);
-  const cnd = (p && typeof p.condition === 'number') ? p.condition : 100;
+  const cnd = _cndOf(p);
   let s = 0;
   if (typeof g.playerLoad === 'number' && g.playerLoad > 110) s += 40;
   else if (typeof g.playerLoad === 'number' && g.playerLoad > 90) s += 20;
-  if (cnd < 70)       s += 30;
-  else if (cnd < 80)  s += 15;
+  if (cnd != null && cnd < 70)       s += 30;
+  else if (cnd != null && cnd < 80)  s += 15;
   if (typeof g.sprintCount === 'number' && g.sprintCount > 22) s += 15;
   if (s >= 55) return { level: 'HIGH', color: 'var(--red)' };
   if (s >= 25) return { level: 'MED',  color: 'var(--amber)' };
@@ -44176,10 +43547,10 @@ function _newSessionRenderPlayers() {
   }
   container.innerHTML = players.map(p => `
     <label style="display:flex;align-items:center;gap:8px;padding:4px 6px;cursor:pointer;border-radius:4px;">
-      <input type="checkbox" name="ts-player" value="${_esc(p.id)}" ${!p.isInjured && p.condition>=75 ? 'checked' : ''} style="width:13px;height:13px;">
+      <input type="checkbox" name="ts-player" value="${_esc(p.id)}" ${!p.isInjured && (p.condition == null || p.condition >= 75) ? 'checked' : ''} style="width:13px;height:13px;">
       <span style="min-width:22px;font-size:10px;color:var(--tx-3);">#${p.number}</span>
       <span style="font-size:11px;font-weight:600;color:var(--tx);">${_esc(p.firstName)} ${_esc(p.lastName)}</span>
-      <span style="margin-left:auto;font-size:10px;color:${condColor(p.condition)};font-family:var(--mono);">${p.condition}%</span>
+      <span style="margin-left:auto;font-size:10px;color:${condColor(p.condition)};font-family:var(--mono);">${_cndText(p.condition)}</span>
       ${p.isInjured?`<span class="badge badge-red" style="font-size:8px;">INJ</span>`:''}
     </label>`).join('');
 }
@@ -44289,10 +43660,10 @@ function _populateTrainingModalPlayers(selectedIds) {
   }
   container.innerHTML = players.map(p => `
     <label style="display:flex;align-items:center;gap:8px;padding:4px 6px;cursor:pointer;border-radius:4px;">
-      <input type="checkbox" name="ts-player" value="${_esc(p.id)}" ${sel.has(p.id)||(!sel.size&&!p.isInjured&&p.condition>=75)?'checked':''} style="width:13px;height:13px;">
+      <input type="checkbox" name="ts-player" value="${_esc(p.id)}" ${sel.has(p.id)||(!sel.size&&!p.isInjured&&(p.condition==null||p.condition>=75))?'checked':''} style="width:13px;height:13px;">
       <span style="min-width:22px;font-size:10px;color:var(--tx-3);">#${p.number}</span>
       <span style="font-size:11px;font-weight:600;color:var(--tx);">${_esc(p.firstName)} ${_esc(p.lastName)}</span>
-      <span style="margin-left:auto;font-size:10px;color:${condColor(p.condition)};font-family:var(--mono);">${p.condition}%</span>
+      <span style="margin-left:auto;font-size:10px;color:${condColor(p.condition)};font-family:var(--mono);">${_cndText(p.condition)}</span>
       ${p.isInjured?`<span class="badge badge-red" style="font-size:8px;">INJ</span>`:''}
     </label>`).join('');
 }
@@ -44477,6 +43848,12 @@ const READINESS_STATUSES = [
   { key: 'REHAB',   label: 'Rehab',   color: 'var(--blue)',     bg: 'var(--blue-bg)',   badge: 'badge-blue'  },
   { key: 'INJURED', label: 'Injured', color: 'var(--red)',      bg: 'var(--red-bg)',    badge: 'badge-red'   },
 ];
+// The badge of a player: his injury first, then what his record says, and a dash when nobody recorded a status.
+function _medStatus(p) {
+  const key = p.isInjured ? 'INJURED' : { HEALTHY: 'FIT', RECOVERING: 'REHAB' }[p.medicalStatus] || p.medicalStatus;
+  return READINESS_STATUSES.find(r => r.key === key)
+    || { key: key || '', label: { SUSPENDED: 'Suspended', UNAVAILABLE: 'Unavailable' }[key] || '—', color: 'var(--tx-3)', badge: '' };
+}
 
 const _MedData = { injuries: [], readiness: null, _loading: false };
 let _medTab = 'dashboard';
@@ -44755,19 +44132,18 @@ async function _renderMedPlayers(el) {
 
   el.innerHTML = players.map(p => {
     const injCount = activeInjByPlayer[p.id] || 0;
-    const rdStatus = p.medicalStatus || (p.isInjured ? 'INJURED' : 'FIT');
-    const rs = READINESS_STATUSES.find(r => r.key === rdStatus) || READINESS_STATUSES[3];
+    const rs = _medStatus(p);
     const condBg = condBarBg(p.condition);
     return `<div class="card" style="padding:14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;cursor:pointer;" role="button" tabindex="0" data-action="medOpenProfile" data-id="${_esc(p.id)}">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:700;color:var(--tx);">#${p.number} ${_esc(p.firstName)} ${_esc(p.lastName)}</div>
         <div style="font-size:11px;color:var(--tx-3);margin-top:2px;">${p.position || '—'}</div>
-        <div class="tp-bar" style="margin-top:6px;"><div style="width:${p.condition}%;height:100%;border-radius:2px;background:${condBg};"></div></div>
+        <div class="tp-bar" style="margin-top:6px;"><div style="width:${p.condition || 0}%;height:100%;border-radius:2px;background:${condBg};"></div></div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
         <span class="badge ${rs.badge}">${rs.label}</span>
         ${injCount > 0 ? `<span class="badge badge-red" style="font-size:9px;">${injCount} active inj.</span>` : ''}
-        <span style="font-size:10px;color:${condColor(p.condition)};font-family:var(--mono);">${p.condition}%</span>
+        <span style="font-size:10px;color:${condColor(p.condition)};font-family:var(--mono);">${_cndText(p.condition)}</span>
       </div>
     </div>`;
   }).join('');
@@ -44786,8 +44162,7 @@ async function _renderPlayerMedProfile(playerId, el) {
     if (!data) { el.innerHTML = '<div style="color:var(--tx-3);padding:20px;">Profile unavailable.</div>'; return; }
 
     const { player, injuries, workload } = data;
-    const rdStatus = player.medicalStatus || (player.isInjured ? 'INJURED' : 'FIT');
-    const rs = READINESS_STATUSES.find(r => r.key === rdStatus) || READINESS_STATUSES[3];
+    const rs = _medStatus(player);
     const activeInj = (injuries || []).filter(i => !i.returnDate);
 
     el.innerHTML = `
@@ -44798,7 +44173,7 @@ async function _renderPlayerMedProfile(playerId, el) {
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px;">
         <div class="card metric"><div class="metric-val" style="color:${rs.color};">${rs.label}</div><div class="metric-lbl">Readiness</div></div>
-        <div class="card metric"><div class="metric-val" style="color:${condColor(player.condition)};">${player.condition}%</div><div class="metric-lbl">Condition</div></div>
+        <div class="card metric"><div class="metric-val" style="color:${condColor(player.condition)};">${_cndText(player.condition)}</div><div class="metric-lbl">Condition</div></div>
         <div class="card metric"><div class="metric-val" style="color:var(--red);">${activeInj.length}</div><div class="metric-lbl">Active Injuries</div></div>
         ${workload ? `<div class="card metric"><div class="metric-val" style="color:${workload.acwr > 1.5 ? 'var(--red)' : workload.acwr < 0.8 ? 'var(--blue)' : 'var(--green-l)'};">${workload.acwr.toFixed(2)}</div><div class="metric-lbl">ACWR</div></div>` : ''}
       </div>
@@ -47867,7 +47242,7 @@ function showQuantumTab(tab, el) {
                 <span>Current Load</span><span style="color:${load > 120 ? 'var(--red)' : load > 100 ? 'var(--amber)' : 'var(--green-l)'};font-weight:600;font-family:var(--mono);">${load.toFixed(0)}</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--tx-3);">
-                <span>Condition</span><span style="color:var(--tx);font-weight:600;font-family:var(--mono);">${p.condition}%</span>
+                <span>Condition</span><span style="color:var(--tx);font-weight:600;font-family:var(--mono);">${_cndText(p.condition)}</span>
               </div>
             </div>
             <div style="font-size:10px;font-weight:600;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Prescribed Drills</div>
@@ -51950,6 +51325,7 @@ async function tosBoardSnapshot() {
         case 'sqLuQuick':     if (typeof sqLuQuick === 'function')     sqLuQuick(el.dataset.qf);         break;
         case 'sqClosePlayer': if (typeof sqClosePlayer === 'function') sqClosePlayer();                   break;
         case 'sqPlayerTab':   if (typeof sqPlayerTab === 'function')   sqPlayerTab(el.dataset.tab);        break;
+        case 'tfBudget':       if (typeof tfBudget === 'function')        tfBudget();                                 break;
         case 'sqAddPlayer':    if (typeof sqAddPlayer === 'function')     sqAddPlayer();                              break;
         case 'sqEditPlayer':   if (typeof sqEditPlayerOpen === 'function') sqEditPlayerOpen(el.dataset.playerId);     break;
         case 'sqDeletePlayer': if (typeof sqDeleteConfirm === 'function')  sqDeleteConfirm(el.dataset.playerId);      break;
@@ -52914,7 +52290,7 @@ function _atRoster(id) {
 function _atFromServer(p, id) {
   var hidden = Array.isArray(p.restricted) ? p.restricted : [], noMed = hidden.indexOf('injuries') >= 0;
   var pos = SQ_POSREV[p.position] || p.position || '—', num = typeof p.number === 'number' ? p.number : null;
-  var med = p.isInjured ? 'INJURED' : (p.medicalStatus || 'HEALTHY'), given = function (v) { return typeof v === 'number' && v > 0 ? v : null; };
+  var med = p.isInjured ? 'INJURED' : (p.medicalStatus || null), given = function (v) { return typeof v === 'number' && v > 0 ? v : null; };
   var other = Array.isArray(p.trainedPositions) ? p.trainedPositions.map(function (x) { return SQ_POSREV[x] || x; }).join(',') : (p.trainedPositions || p.roles || '');
   return {
     id: p.id, teamId: p.teamId, stage: id, name: ((p.firstName || '') + ' ' + (p.lastName || '')).trim() || '—', raw: p, restricted: p.restricted,
@@ -52925,8 +52301,8 @@ function _atFromServer(p, id) {
     nat: p.flag && !/^[A-Z]{2,3}$/.test(p.flag) ? p.flag : _sqFlag(p.nationality), joined: p.joinedAt ? String(p.joinedAt).slice(0, 10) : null,
     photo: p.avatar || null, form: given(p.form), morale: p.morale || null,
     overall: p.overallRating === 70 && p.potential === 70 && (p.marketValue == null || p.marketValue === 1000000) ? null : given(p.overallRating),
-    condition: typeof p.condition !== 'number' || p.condition === 100 ? null : p.condition,
-    medical: noMed ? null : med, availability: noMed ? null : AT_MEDICAL[med] || null,
+    condition: _cndOf(p),
+    medical: noMed ? null : med || '', availability: noMed ? null : AT_MEDICAL[med || 'HEALTHY'] || null,
     notes: p.notes || '', captain: !!p.isCaptain, vice: !!p.isViceCaptain
   };
 }
@@ -53460,7 +52836,7 @@ function _atProfileBody(id, p, tab) {
   }
   if (tab === 'medical') {
     if (p.medical == null) return _restrictedNote(_RESTRICTED_MEDICAL);
-    return '<div class="at-facts">' + _atFact('Medical status', p.medical === 'HEALTHY' ? 'Healthy' : p.availability) + _atFact('Condition', p.condition == null ? null : p.condition + '%') + '</div>';
+    return '<div class="at-facts">' + _atFact('Medical status', p.medical === 'HEALTHY' ? 'Healthy' : p.medical ? p.availability : null) + _atFact('Condition', p.condition == null ? null : p.condition + '%') + '</div>';
   }
   if (tab === 'goals') return _atCard(t('academy.stageObjectives'), '<ul class="at-checklist">' + (st.objectives || []).map(function (o) { return '<li>' + _viEscSafe(o) + '</li>'; }).join('') + '</ul>');
   if (tab === 'notes') {
@@ -53494,8 +52870,8 @@ function _atDo(id, what) {
   if (!_acCanWrite(id)) return;
   var url = '/players/' + encodeURIComponent(p.id), ask = function (title, label, fields) { return _famForm({ title: title, subject: p.name, confirmLabel: label, fields: fields }); };
   if (what === 'edit') return sqEditPlayerOpen(p.id);
-  if (what === 'medical' && p.medical != null) return ask('Medical status', 'Save changes', [{ name: 'medicalStatus', label: 'Medical status', type: 'select', value: p.medical, options: Object.keys(AT_MEDICAL).map(function (k) { return [k, k === 'HEALTHY' ? 'Healthy' : AT_MEDICAL[k]]; }) }])
-    .then(function (x) { return x && _atWrite(function () { return _thApi('PATCH', url, { medicalStatus: x.medicalStatus, isInjured: x.medicalStatus === 'INJURED' }); }); });
+  if (what === 'medical' && p.medical != null) return ask('Medical status', 'Save changes', [{ name: 'medicalStatus', label: 'Medical status', type: 'select', value: p.medical, options: (p.medical ? [] : [['', 'Not recorded']]).concat(Object.keys(AT_MEDICAL).map(function (k) { return [k, k === 'HEALTHY' ? 'Healthy' : AT_MEDICAL[k]]; })) }])
+    .then(function (x) { return x && x.medicalStatus && _atWrite(function () { return _thApi('PATCH', url, { medicalStatus: x.medicalStatus, isInjured: x.medicalStatus === 'INJURED' }); }); });
   if (what === 'assess') return ask('Assessment', 'Save changes', AT_ATTRS.map(function (a) { return { name: a[0], label: a[1], type: 'number', value: '', min: 1, max: 130 }; })).then(function (x) {
     var body = {}; Object.keys(x || {}).forEach(function (k) { if (x[k] !== '' && x[k] != null) body[k] = x[k]; });
     return Object.keys(body).length ? _atWrite(function () { return _thApi('POST', url + '/attributes', body).then(function () { AT.profileTab = 'development'; }); }) : null;
@@ -54143,7 +53519,7 @@ if (typeof document !== 'undefined' && !window._atBound) {
 // Everything else is borrowed from the shared engine:
 //   • the player shape is the shape the squad already stores, so a signed
 //     player needs no translation and no second representation;
-//   • attributes come from _sqSkillGroups / _sqSkillVal — the one attribute
+//   • attributes come from _sqAttrGroups — the one attribute
 //     model in the app;
 //   • the destination squad, its shape, its configuration and its roster all
 //     come from a TeamContext, never from a First Team global.
@@ -54445,10 +53821,12 @@ function _tfEconomy(C) {
   } catch (_) {}
   if (typeof _TF_SERVER_BALANCE !== 'undefined' && _TF_SERVER_BALANCE) {
     var SB = _TF_SERVER_BALANCE, LS = _tfLedger(C);
-    return { source: 'server', total: SB.budgetEur, committed: LS.committed, spent: SB.spentEur,
+    return { source: 'server', entered: SB.budgetEntered !== false, total: SB.budgetEur, committed: LS.committed, spent: SB.spentEur,
              earned: SB.earnedEur,
              available: Math.max(0, SB.availableEur - LS.committed) };
   }
+  // A signed-in club has the server's balance or none yet; no figure stands in for it.
+  if (_tfHasSession()) return { source: 'none', total: 0, committed: _tfLedger(C).committed, spent: 0, earned: 0, available: 0 };
   if (total == null) total = TF_DEMO_BUDGET;
   var L = _tfLedger(C);
   return {
@@ -54664,7 +54042,7 @@ function _tfReasons(p, C, prof) {
     why: prof.avgAge ? p.age + ' against a squad average of ' + prof.avgAge + '.' : p.age + ' years old.' });
 
   // ROLE FIT — his playstyle against the demands of the position.
-  var roleScore = Math.max(20, Math.min(100, Math.round(46 + (p.qual - 62) * 1.6 + (p.form - 5) * 4)));
+  var roleScore = Math.max(20, Math.min(100, Math.round(46 + (p.qual - 62) * 1.6 + (p.form == null ? 0 : (p.form - 5) * 4))));
   out.push({ k: 'Role Fit', v: roleScore, why: (p.playstyle ? p.playstyle + ' at ' : 'Plays ') + p.positions.join(' / ') + '.' });
 
   // SQUAD BALANCE — is this line of the pitch the thinnest one?
@@ -54816,7 +54194,7 @@ function _tfPosBadges(p) {
   }).join('<em>/</em>') + '</span>';
 }
 function _tfNat(p) {
-  return '<span class="tf-nat"><b>' + p.nat + '</b><span>' + _tfEsc(p.natCode) + '</span></span>';
+  return '<span class="tf-nat"><b>' + _tfEsc(_sqFlagOf(p.nat, p.natName)) + '</b><span>' + _tfEsc(p.natCode) + '</span></span>';
 }
 function _tfQualTone(q) { return q >= 85 ? 'elite' : q >= 78 ? 'good' : q >= 71 ? 'ok' : 'avg'; }
 function _tfQuality(q) {
@@ -55262,7 +54640,7 @@ function _tfxIdentityHtml(p, club, ovr, state) {
         return '<i class="tf-pos tf-pos--' + _tfCat(x) + (i ? ' is-alt' : '') + '">' + _tfEsc(x) + '</i>';
       }).join('')
     +     (p.age != null ? '<span class="tfx-c-dot">' + p.age + '</span>' : '')
-    +     '<span class="tfx-c-dot">' + (p.nat || '') + ' ' + _tfEsc(p.natCode || '') + '</span>'
+    +     '<span class="tfx-c-dot">' + _tfEsc(_sqFlagOf(p.nat, p.natName || p.natCode)) + ' ' + _tfEsc(p.natCode || '') + '</span>'
     +   '</div>'
     +   '<div class="tfx-c-club">' + _tfEsc(club || '—') + '</div>'
     + '</div>'
@@ -55544,7 +54922,7 @@ function _tfxPipelineHtml(C) {
 
   return '<div class="tf-pane tfx-pane">'
     + '<div class="tfx-money">'
-    +   '<div><i>Budget</i><b>' + _tfMoney(eco.total != null ? eco.total : eco.available) + '</b></div>'
+    +   '<div><i>Transfer budget</i><b>' + (eco.entered === false && !eco.total ? '—' : _tfMoney(eco.total != null ? eco.total : eco.available)) + '</b></div>'
     +   '<div><i>Committed</i><b>' + _tfMoney(eco.committed) + '</b></div>'
     +   '<div><i>Spent</i><b>' + _tfMoney(eco.spent || 0) + '</b></div>'
     +   '<div><i>Earned</i><b>' + _tfMoney(eco.earned || 0) + '</b></div>'
@@ -56033,8 +55411,14 @@ function _tfInitials(n) {
     .map(function (x) { return x.charAt(0).toUpperCase(); }).join('') || '?';
 }
 function _tfLuNat(r) {
-  return '<span class="sqlu-nat"><span class="sqlu-flag">' + (r.nat || '🏳️') + '</span>'
-    + '<span class="sqlu-natc">' + _tfEsc(String(r.natCode || '').slice(0, 3).toUpperCase()) + '</span></span>';
+  var code = _sqNatCode(r.natName || r.natCode, r.nat);
+  return '<span class="sqlu-nat" title="' + _tfEsc(r.natName || r.natCode || '') + '"><span class="sqlu-flag" aria-hidden="true">'
+    + _tfEsc(_sqFlagOf(r.nat, r.natName || r.natCode)) + '</span>'
+    + '<span class="sqlu-natc">' + _tfEsc(code === '—' ? code : code.slice(0, 3).toUpperCase()) + '</span></span>';
+}
+// Flag and country for a line of text: a stored two-letter code is drawn as its flag.
+function _tfNatText(flag, name) {
+  return _tfEsc((_sqFlagOf(flag, name) + ' ' + (name && name !== '—' ? name : '')).trim());
 }
 function _tfLuClock(endsAt) {
   if (endsAt == null) return '<span class="tf-lu-clock">—</span>';
@@ -56118,9 +55502,9 @@ function _tfLuMarket(C, chip) {
     return {
       title: 'Auctions', count: rows.length + (rows.length === 1 ? ' auction' : ' auctions'),
       counts: counts, cols: [
-        ['Player', 'sqlu-th-name'], ['Pos', 'sqlu-th-pos'], ['Club', ''], ['OVR', ''],
-        ['Value', ''], ['Starting', ''], ['Current bid', ''], ['Bids', ''],
-        ['Time left', ''], ['Status', ''], ['Action', 'tf-lu-th-act'],
+        ['Player', 'sqlu-th-name'], ['Pos', 'sqlu-th-pos'], ['Club', ''], ['OVR', 'sqlu-c-qual'],
+        ['Value', 'tf-lu-c-m'], ['Starting', 'tf-lu-c-m'], ['Current bid', 'tf-lu-c-m'], ['Bids', 'tf-lu-c-n'],
+        ['Time left', 'tf-lu-c-t'], ['Status', ''], ['Action', 'tf-lu-th-act'],
       ],
       empty: 'No auction is running that matches this search.',
       rows: rows.map(function (r) {
@@ -56151,8 +55535,8 @@ function _tfLuMarket(C, chip) {
     return {
       title: 'Offered to clubs', count: rows.length + (rows.length === 1 ? ' player' : ' players'),
       counts: counts, cols: [
-        ['Player', 'sqlu-th-name'], ['Pos', 'sqlu-th-pos'], ['Club', ''], ['OVR', ''],
-        ['Value', ''], ['Asking price', ''], ['Minimum', ''], ['Expires', ''],
+        ['Player', 'sqlu-th-name'], ['Pos', 'sqlu-th-pos'], ['Club', ''], ['OVR', 'sqlu-c-qual'],
+        ['Value', 'tf-lu-c-m'], ['Asking price', 'tf-lu-c-m'], ['Minimum', 'tf-lu-c-m'], ['Expires', 'tf-lu-c-t'],
         ['Status', ''], ['Action', 'tf-lu-th-act'],
       ],
       empty: 'No club has offered you a player that matches this search.',
@@ -56185,9 +55569,9 @@ function _tfLuMarket(C, chip) {
     title: chip === 'short' ? 'Shortlisted' : chip === 'open' ? 'Open market' : 'Market',
     count: rows.length + (rows.length === 1 ? ' player' : ' players'),
     counts: counts, cols: [
-      ['Pos', 'sqlu-th-pos'], ['Player', 'sqlu-th-name'], ['Club', ''], ['Nat', ''],
-      ['Age', ''], ['OVR', ''], ['Value', ''], ['Asking / bid', ''],
-      ['Contract', ''], ['Status', ''], ['Time left', ''], ['Actions', 'tf-lu-th-act'],
+      ['Pos', 'sqlu-th-pos'], ['Player', 'sqlu-th-name'], ['Club', ''], ['Nat', 'sqlu-c-nat'],
+      ['Age', 'sqlu-c-age'], ['OVR', 'sqlu-c-qual'], ['Value', 'tf-lu-c-m'], ['Asking / bid', 'tf-lu-c-m'],
+      ['Contract', 'tf-lu-c-ct'], ['Status', ''], ['Time left', 'tf-lu-c-t'], ['Actions', 'tf-lu-th-act'],
     ],
     empty: _tfLuQ() ? 'No player on the market matches this search.'
       : 'No club has made a player available yet.',
@@ -56203,7 +55587,7 @@ function _tfLuMarket(C, chip) {
         + '<td class="tf-lu-c-m">' + (r.mv ? _tfMoney(r.mv) : '—') + '</td>'
         + '<td class="tf-lu-c-m tf-lu-c-bid" data-mk-bid="' + _tfEsc(r.listingId || '') + '">'
         +   (cost != null ? _tfMoney(cost) : '—') + '</td>'
-        + '<td class="tf-lu-c-t">' + _tfEsc(_tfLuContract(r.playerId)) + '</td>'
+        + '<td class="tf-lu-c-t tf-lu-c-ct">' + _tfEsc(_tfLuContract(r.playerId)) + '</td>'
         + '<td>' + _tfLuState(r.status, _tfMkStatusTone(r.status)) + '</td>'
         + '<td class="tf-lu-c-t">' + _tfLuClock(r.endsAt) + '</td>'
         + '<td class="tf-lu-c-act">' + _tfLuActs([
@@ -56248,9 +55632,9 @@ function _tfLuScouting(C, chip) {
     title: 'Scouting', hint: 'Search every club on Familista…',
     count: page ? (rows.length + ' of ' + (page.total || items.length)) : 'Searching…',
     counts: counts, cols: [
-      ['Pos', 'sqlu-th-pos'], ['Player', 'sqlu-th-name'], ['Club', ''], ['Nat', ''],
-      ['Age', ''], ['OVR', ''], ['Value', ''], ['Asking', ''], ['Status', ''],
-      ['Fit', ''], ['Actions', 'tf-lu-th-act'],
+      ['Pos', 'sqlu-th-pos'], ['Player', 'sqlu-th-name'], ['Club', ''], ['Nat', 'sqlu-c-nat'],
+      ['Age', 'sqlu-c-age'], ['OVR', 'sqlu-c-qual'], ['Value', 'tf-lu-c-m'], ['Asking', 'tf-lu-c-m'], ['Status', ''],
+      ['Fit', 'tf-lu-c-n'], ['Actions', 'tf-lu-th-act'],
     ],
     empty: _TF_SCOUT.error ? ('Search unavailable — ' + _TF_SCOUT.error)
       : page ? 'No player at another club matches this search.' : 'Searching…',
@@ -56258,7 +55642,7 @@ function _tfLuScouting(C, chip) {
       var p = r.player, best = (r.needMatches || [])[0];
       var pos = SQ_POSREV[p.position] || p.position;
       var shaped = { playerId: p.id, name: _tfDiscName(p), avatar: p.avatar, pos: pos,
-                     nat: p.flag, natCode: p.nationality };
+                     nat: p.flag, natName: p.nationality };
       return '<tr class="sqlu-row sqlu-row--' + _tfCat(pos) + '" data-tf-pp="' + _tfEsc(p.id) + '">'
         + '<td class="sqlu-c-pos">' + _tfLuPos(pos) + '</td>'
         + '<td class="sqlu-c-name">' + _tfLuId(shaped) + '</td>'
@@ -56364,7 +55748,7 @@ function _tfLuBusiness(C, chip) {
     count: rows.length + (rows.length === 1 ? ' record' : ' records'),
     counts: counts, cols: [
       ['Type', 'sqlu-th-pos'], ['Subject', 'sqlu-th-name'], ['Club', ''], ['Detail', ''],
-      ['Amount', ''], ['Fit', ''], ['Status', ''], ['Actions', 'tf-lu-th-act'],
+      ['Amount', ''], ['Fit', 'tf-lu-c-n'], ['Status', ''], ['Actions', 'tf-lu-th-act'],
     ],
     empty: 'No club business matches this filter.',
     rows: rows,
@@ -56387,13 +55771,17 @@ function _tfLuMine(C, chip) {
   var lots = ((_TF_OM.board && _TF_OM.board.items) || []).filter(function (i) {
     return i.isMine || i.myBidEur != null;
   });
+  // The club's own direct listings are on the market too; one player is one listing.
+  var own = _tfMkLots().filter(function (r) {
+    return r.isMine && !lots.some(function (i) { return (i.playerId || (i.player && i.player.id)) === r.playerId; });
+  });
   var deals = (_TF_NEG.deals && _TF_NEG.deals.items) || [];
   var gone = inOff.concat(outOff).filter(function (o) {
     return o.status === 'REJECTED' || o.status === 'WITHDRAWN' || o.status === 'EXPIRED';
   });
-  var counts = { all: answer.length + neg.length + out.length + lots.length + deals.length + gone.length,
+  var counts = { all: answer.length + neg.length + out.length + lots.length + own.length + deals.length + gone.length,
                  answer: answer.length, neg: neg.length, out: out.length,
-                 listings: lots.length, done: deals.length, gone: gone.length };
+                 listings: lots.length + own.length, done: deals.length, gone: gone.length };
 
   var offRow = function (o, kind, tone, acts) {
     var other = (o.buyerClub && o.buyerClub.name) || (o.sellerClub && o.sellerClub.name) || '—';
@@ -56452,7 +55840,17 @@ function _tfLuMine(C, chip) {
               it.isMine ? 'Manage Listing' : 'Bid', it.isMine ? '' : 'tf-lu-b--auc'),
           ]) + '</td>'
           + '</tr>';
-      });
+      }).concat(own.map(function (r) {
+        return '<tr class="sqlu-row sqlu-row--' + _tfCat(r.pos) + '" data-tf-pp="' + _tfEsc(r.playerId) + '">'
+          + '<td class="sqlu-c-name">' + _tfLuId(r) + '</td>'
+          + '<td class="tf-lu-c-club">' + _tfEsc(r.clubName) + '</td>'
+          + '<td class="tf-lu-c-t">Our listing</td>'
+          + '<td class="tf-lu-c-m">' + (r.ask != null ? _tfMoney(r.ask) : '—') + '</td>'
+          + '<td>' + _tfLuState(r.status, 'own') + '</td>'
+          + '<td class="tf-lu-c-t">' + _tfLuClock(r.endsAt) + '</td>'
+          + '<td class="tf-lu-c-act">' + _tfLuActs([_tfLuProfileAct(r.playerId), _tfMkAct(r)]) + '</td>'
+          + '</tr>';
+      }));
     },
     done: function () {
       return deals.map(function (d) {
@@ -56525,7 +55923,7 @@ function _tfMkRow(src, raw) {
     src: src,                                  // 'auction' | 'om' | 'lot' | 'o2c'
     playerId: raw.playerId, listingId: raw.listingId || null,
     name: raw.name, pos: raw.pos, positions: raw.positions || [raw.pos],
-    age: raw.age, nat: raw.nat || '', natCode: raw.natCode || '',
+    age: raw.age, nat: raw.nat || '', natCode: raw.natCode || '', natName: raw.natName || '',
     avatar: raw.avatar || null, ovr: raw.ovr, mv: raw.mv || 0,
     clubId: raw.clubId || null, clubName: raw.clubName || '—',
     ask: raw.ask == null ? null : raw.ask,
@@ -56546,7 +55944,7 @@ function _tfMkPlayer(pl) {
     playerId: pl.id, name: ((pl.firstName || '') + ' ' + (pl.lastName || '')).trim() || 'Player',
     pos: pos, positions: (pl.trainedPositions && pl.trainedPositions.length ? pl.trainedPositions : [pos]),
     age: pl.age != null ? pl.age : null,
-    nat: pl.flag || '', natCode: pl.nationality || '',
+    nat: _sqFlagOf(pl.flag, pl.nationality), natCode: _sqNatCode(pl.nationality, pl.flag), natName: pl.nationality || '',
     avatar: pl.avatar || null,
     ovr: pl.overallRating != null ? pl.overallRating : null,
     mv: pl.marketValue != null ? Number(pl.marketValue) : 0,
@@ -56594,7 +55992,7 @@ function _tfMkLots() {
     return _tfMkRow('lot', {
       playerId: l.playerId, listingId: l.listingId, lotId: l.id,
       name: l.name, pos: l.pos, positions: l.positions,
-      age: l.age, nat: l.nat, natCode: l.natCode, avatar: l.avatar,
+      age: l.age, nat: l.nat, natCode: l.natCode, natName: l.natName, avatar: l.avatar,
       ovr: l.qual, mv: l.mv,
       clubId: l.sellerClubId, clubName: l.club,
       ask: l.ask, bid: null, bidCount: 0, endsAt: l.endsAt,
@@ -56788,7 +56186,7 @@ function _tfMkCardHtml(r) {
     +     '<span class="mkc-meta">'
     +       '<i class="tf-pos tf-pos--' + _tfCat(r.pos) + '">' + _tfEsc(r.pos) + '</i>'
     +       (r.age != null ? '<span>' + r.age + '</span>' : '')
-    +       '<span>' + (r.nat || '') + ' ' + _tfEsc(r.natCode || '') + '</span>'
+    +       '<span>' + _tfEsc(_sqFlagOf(r.nat, r.natName || r.natCode)) + ' ' + _tfEsc(r.natCode || '') + '</span>'
     +     '</span>'
     +     '<span class="mkc-club">' + _tfEsc(r.clubName) + '</span>'
     +   '</div>'
@@ -57882,7 +57280,7 @@ function _tfDeskHtml() {
       + ' data-tf-deskf="' + f[0] + '">' + f[1] + '</button>';
   }).join('');
   return '<div class="tf-desk-money">'
-    +   '<div><i>Budget</i><b>' + _tfMoney(b.budgetEur || 0) + '</b></div>'
+    +   '<div><i>Transfer budget</i><b>' + (b.budgetEntered === false && !b.budgetEur ? '—' : _tfMoney(b.budgetEur || 0)) + '</b></div>'
     +   '<div><i>Earned from sales</i><b>' + _tfMoney(b.earnedEur || 0) + '</b></div>'
     +   '<div><i>Spent</i><b>' + _tfMoney(b.spentEur || 0) + '</b></div>'
     +   '<div><i>Committed in live bids</i><b>' + _tfMoney(b.committedEur || 0) + '</b></div>'
@@ -58154,7 +57552,13 @@ function _tfBudgetSource(src) {
 // any market bigger than a page. The server's figure is the market's figure,
 // and it is the same figure for every club — which is the point.
 function _tfLiveListingCount(C) {
-  if (_tfHasSession() && typeof _TF_SERVER_TOTAL === 'number') return _TF_SERVER_TOTAL;
+  // Three reads make the market: direct listings (counted by the server), the public
+  // board and the auctions. A player who stands on two of them is one listing.
+  if (_tfHasSession() && typeof _TF_SERVER_TOTAL === 'number') {
+    var direct = {};
+    (_TF_SERVER_LOTS || []).forEach(function (l) { direct[l.playerId] = 1; });
+    return _TF_SERVER_TOTAL + _tfMkPool().filter(function (r) { return !direct[r.playerId]; }).length;
+  }
   return _tfLots(C).filter(function (p) {
     var s = _tfAucState(p);
     return s === 'ACTIVE' || s === 'AVAILABLE' || s === 'ENDING SOON';
@@ -58168,6 +57572,20 @@ function _tfHasDesk() {
   var a = window.State && State.context && State.context.effectiveAccess;
   return !a || a.canUseTransferDesk !== false;
 }
+// What the club gives itself to spend on players, entered by the people who keep its accounts.
+function tfBudget() {
+  var b = _TF_SERVER_BALANCE || {};
+  return _famForm({ title: 'Transfer budget', subject: (typeof _tfHomeClubName === 'function' && _tfHomeClubName()) || '', confirmLabel: 'Save changes',
+    fields: [{ name: 'budgetEur', label: 'Amount (€)', type: 'number', value: b.budgetEntered ? b.budgetEur : '', required: true, min: 0, max: 10000000000 }] })
+    .then(function (x) {
+      if (!x) return;
+      return _thApi('PUT', '/transfer-market/budget', { budgetEur: Math.round(x.budgetEur) }).then(function (r) {
+        _TF_SERVER_BALANCE = _thUnwrap(r); _TF_DESK.data = null;
+        showToast(window.t('common.saved'), 'success');
+        renderTransfersPage();
+      }).catch(function (e) { showToast((e && (e.userMessage || e.message)) || 'Request failed — please try again.', 'error'); });
+    });
+}
 function _tfHeaderHtml(C) {
   var eco = _tfEconomy(C), reg = _tfTeamRegistry(), me = _tfCtxId(C);
   var live = _tfLiveListingCount(C);
@@ -58175,13 +57593,11 @@ function _tfHeaderHtml(C) {
   var teamSel = '<label class="tf-teamsel">'
     + '<span>Destination</span>'
     + '<select data-tf-team>' + reg.map(function (t) {
-      return '<option value="' + _tfEsc(t.id) + '"' + (t.id === me ? ' selected' : '') + '>' + _tfEsc(t.label) + '</option>';
+      return '<option value="' + _tfEsc(t.id) + '" data-user-content' + (t.id === me ? ' selected' : '') + '>' + _tfEsc(t.label) + '</option>';
     }).join('') + '</select></label>';
-  var tabs = '';
   // The club being acted for, named by the same context every other figure on
   // this strip is read from.
-  var clubName = (window.State && State.club && State.club.name)
-    || (C && C.clubName) || '';
+  var clubName = (typeof _tfHomeClubName === 'function' && _tfHomeClubName()) || (C && C.clubName) || '';
   // One cell per figure, and every figure is one the module already held.
   var cell = function (label, value, extra, cls) {
     return '<div class="tf-fig' + (cls ? ' ' + cls : '') + '"><i>' + label + '</i>'
@@ -58196,9 +57612,10 @@ function _tfHeaderHtml(C) {
       + '<span class="sqlu-stat-v">' + val + (sub ? '<i>' + sub + '</i>' : '') + '</span></div>';
   };
   // A signed-in club's budget is the server's figure or none: never the demo one.
-  var money = function (v) { return eco.source === 'demo' && _tfHasSession() ? '—' : _tfMoney(v); };
+  var money = function (v) { return eco.source !== 'server' && _tfHasSession() ? '—' : _tfMoney(v); };
   var desk = !_tfHasDesk() ? '' :
-        stat('Transfer budget', money(eco.total != null ? eco.total : eco.available), '', 'blue')
+        // A budget nobody at the club entered is a dash; an older amount nobody entered says so beside it.
+        stat('Transfer budget', eco.entered === false && !eco.total ? '—' : money(eco.total != null ? eco.total : eco.available), eco.entered === false && eco.total ? 'Not recorded' : '', 'blue')
     +   stat('Committed', money(eco.committed), '', 'amber')
     +   stat('Available', money(eco.available), '', 'green')
     +   stat('Active negotiations', _tfActivitySignals().live, '', 'violet')
@@ -58208,13 +57625,15 @@ function _tfHeaderHtml(C) {
     +   '<div class="tf-title">'
     +     '<div class="tf-title-mark"><svg viewBox="0 0 20 20" fill="currentColor" width="17" height="17"><path d="M8 5a1 1 0 0 1 1 1v1h6.59l-1.3-1.3a1 1 0 1 1 1.42-1.4l3 3a1 1 0 0 1 0 1.4l-3 3a1 1 0 0 1-1.42-1.4L15.6 9H9v1a1 1 0 0 1-2 0V6a1 1 0 0 1 1-1Zm4 10a1 1 0 0 1-1-1v-1H4.41l1.3 1.3a1 1 0 0 1-1.42 1.4l-3-3a1 1 0 0 1 0-1.4l3-3a1 1 0 1 1 1.42 1.4L4.41 11H11v-1a1 1 0 0 1 2 0v4a1 1 0 0 1-1 1Z"/></svg></div>'
     +     '<div class="tf-title-txt"><h1>Transfers</h1>'
-    +       (clubName ? '<p>' + _tfEsc(clubName) + '</p>' : '') + '</div>'
+    +       (clubName ? '<p data-user-content>' + _tfEsc(clubName) + '</p>' : '') + '</div>'
     +   '</div>'
-    +   '<div class="tf-head-right">' + teamSel + '</div>'
+    +   '<div class="tf-head-right">'
+    +     (_access('canSetTransferBudget') ? '<button type="button" class="tf-btn" data-action="tfBudget">Transfer budget</button>' : '')
+    +     teamSel + '</div>'
     + '</div>'
     + '<div class="sqlu-dash">'
     +   desk
-    +   stat('Live listings', live, '', live ? 'green' : 'muted')
+    +   stat('Live listings', '<span data-tf-hs="live">' + live + '</span>', '', live ? 'green' : 'muted')
     +   stat('Active needs', _tfNeedCounts().active, '', 'blue')
     + '</div>'
     + '</header>';
@@ -58576,7 +57995,7 @@ function _tfIdentityCell(p, sub) {
     +   '<em>' + poss.slice(0, 3).map(function (x, i) {
       return '<i class="tf-pos tf-pos--' + _tfCat(x) + (i ? ' is-alt' : '') + '">' + _tfEsc(x) + '</i>';
     }).join('') + '<span class="tf-pl-d">' + p.age + '</span>'
-    + '<span class="tf-pl-n">' + p.nat + ' ' + _tfEsc(p.natCode) + '</span></em>'
+    + '<span class="tf-pl-n">' + _tfEsc(_sqFlagOf(p.nat, p.natName)) + ' ' + _tfEsc(p.natCode) + '</span></em>'
     + (sub ? '<span class="tf-pl-sub">' + _tfEsc(sub) + '</span>' : '')
     + '</span></span>';
 }
@@ -58692,7 +58111,7 @@ function _tfDiscIdentity(r) {
       return '<i class="tf-pos tf-pos--' + _tfCat(x) + (i ? ' is-alt' : '') + '">' + _tfEsc(x) + '</i>';
     }).join('')
     + (p.age != null ? '<span class="tf-pl-d">' + p.age + '</span>' : '')
-    + '<span class="tf-pl-n">' + _tfEsc(p.flag || '') + ' ' + _tfEsc(p.nationality || '') + '</span></em>'
+    + '<span class="tf-pl-n">' + _tfNatText(p.flag, p.nationality) + '</span></em>'
     + '</span></span>';
 }
 
@@ -58825,7 +58244,7 @@ function _tfPPBodyHtml(d) {
   var shaped = {
     id: p.id, name: p.name || _tfDiscName(p), avatar: p.avatar,
     pos: SQ_POSREV[p.position] || p.position, cat: _tfCat(SQ_POSREV[p.position] || p.position),
-    qual: p.overallRating, positions: poss,
+    qual: p.overallRating, positions: poss, attributes: own ? (own.p.attributes || {}) : null,
   };
   var hist = (d.history || []).map(function (h) {
     return '<li><b>' + _tfEsc((h.from && h.from.name) || '—') + '</b> → <b>' + _tfEsc((h.to && h.to.name) || '—') + '</b>'
@@ -58841,7 +58260,7 @@ function _tfPPBodyHtml(d) {
     +   _tfPortrait(shaped, 'xl')
     +   '<div class="tf-pp-id">'
     +     '<h3>' + _tfEsc(p.name || _tfDiscName(p)) + '</h3>'
-    +     '<p>' + (p.age != null ? p.age + ' yrs · ' : '') + _tfEsc(p.flag || '') + ' ' + _tfEsc(p.nationality || '') + '</p>'
+    +     '<p>' + (p.age != null ? p.age + ' yrs · ' : '') + _tfNatText(p.flag, p.nationality) + '</p>'
     +     '<span class="tf-poss">' + poss.map(function (x, i) {
       var v = SQ_POSREV[x] || x;
       return '<span class="tf-pos tf-pos--' + _tfCat(v) + (i ? ' is-alt' : '') + '">' + _tfEsc(v) + '</span>';
@@ -58867,7 +58286,7 @@ function _tfPPBodyHtml(d) {
     // A rival club's wage bill is private, so it is not shown as a number this
     // club does not have. Our own is ours, and the roster knows it.
     +   '<div><i>Wage</i><b>'
-    +     (own && own.p.wage ? _tfMoney(own.p.wage) + ' p/w' : 'Not disclosed') + '</b></div>'
+    +     (own ? _tfWageText(_tfWageOf(own.p)) : 'Not disclosed') + '</b></div>'
     + '</div>'
     // what he can do
     + '<div class="tf-pp-attrs">' + _tfSkillsHtml(shaped) + '</div>'
@@ -59250,7 +58669,7 @@ function _tfDetailHtml(C) {
     +     _tfPortrait(p, 'xl')
     +     '<div class="tf-pd-id">'
     +       '<div class="tf-pd-name"><h2>' + _tfEsc(p.name) + '</h2>'
-    +         '<span class="tf-pd-sub">' + p.age + ' • ' + p.nat + ' ' + _tfEsc(p.natName) + '</span></div>'
+    +         '<span class="tf-pd-sub">' + (p.age != null ? p.age : '—') + ' • ' + _tfNatText(p.nat, p.natName) + '</span></div>'
     +       '<div class="tf-pd-meta">'
     +         '<span class="tf-poss">' + poss.map(function (x, i) {
       return '<span class="tf-pos tf-pos--' + _tfCat(x) + (i ? ' is-alt' : '') + '">' + _tfEsc(x) + '</span>';
@@ -59304,9 +58723,9 @@ function _tfOverviewHtml(p, C) {
       : p.listing === 'auction' ? ('Auction · ' + _tfAucState(p)) : ('Scouted · ' + p.avail)]
   ];
   var meters = [
-    ['Form', p.form * 10, p.form + ' / 10'],
-    ['Condition', p.cond, p.cond + '%'],
-    ['Morale', (typeof _sqMoralePct === 'function' ? _sqMoralePct(p.morale) : 60), p.morale]
+    ['Form', p.form == null ? 0 : p.form * 10, p.form == null ? '—' : p.form + ' / 10'],
+    ['Condition', p.cond == null ? 0 : p.cond, p.cond == null ? '—' : p.cond + '%'],
+    ['Morale', _sqMoraleKnown(p.morale) ? _sqMoralePct(p.morale) : 0, _sqMoraleKnown(p.morale) ? p.morale : '—']
   ];
   return _tfKv(rows)
     + '<div class="tf-sec">Current condition</div>'
@@ -59318,12 +58737,17 @@ function _tfOverviewHtml(p, C) {
 // Attributes come from the app's ONE player-attribute model. Transfers does not
 // define a second set of stats.
 function _tfSkillsHtml(p) {
-  var groups = (typeof _sqSkillGroups === 'function') ? _sqSkillGroups(p) : [];
+  // The public projection carries no attributes: only the club that holds him reads its own record.
+  var groups = p.attributes ? _sqAttrGroups(p) : [];
+  if (!groups.length) {
+    return '<div class="tf-sec">Attributes</div><p class="tf-para">'
+      + (p.attributes ? 'No attributes recorded for this player yet.' : 'Not disclosed') + '</p>';
+  }
   return groups.map(function (g) {
     return '<div class="tf-sec">' + _tfEsc(g[0]) + '</div><div class="tf-attrs">'
       + g[1].map(function (n) {
-        var v = _sqSkillVal(p, n);
-        return '<div class="tf-attr"><span>' + _tfEsc(n) + '</span>'
+        var v = n[1];
+        return '<div class="tf-attr"><span>' + _tfEsc(n[0]) + '</span>'
           + '<span class="tf-meter-bar"><i class="' + (v >= 82 ? 'is-hi' : v >= 68 ? 'is-mid' : 'is-lo') + '" style="width:' + v + '%"></i></span>'
           + '<b>' + v + '</b></div>';
       }).join('') + '</div>';
@@ -59349,8 +58773,9 @@ function _tfPlaystyleHtml(p, C) {
     }).join('') + '</div>';
 }
 function _tfStatsHtml(p) {
-  // Season figures a scout would file on a target. Demo data — the club has no
-  // match record for a player it does not own.
+  // A real player's match record belongs to his club and is not on the public projection.
+  if (p.real) return '<div class="tf-sec">Match statistics</div><p class="tf-para">Not disclosed</p>';
+  // The signed-out demonstration market draws its own figures from the lot's seed.
   var s = p.seed;
   var apps = _tfInt(s, 'apps', 12, 38), mins = apps * _tfInt(s, 'mpg', 48, 90);
   var goals = p.cat === 'fw' ? _tfInt(s, 'g', 4, 24) : p.cat === 'mf' ? _tfInt(s, 'g', 1, 11) : _tfInt(s, 'g', 0, 4);
@@ -59558,8 +58983,8 @@ function _tfCompareHtml(C) {
     ['Positions', t.positions.join(' / '), String(sq.pos || '—') + (sq.roles ? ' · ' + sq.roles : '')],
     ['Preferred foot', t.foot, String(sq.foot || '—')],
     ['Height', t.height, String(sq.height != null ? (typeof sq.height === 'number' ? (sq.height / 100).toFixed(2) + 'm' : sq.height) : '—')],
-    ['Weight', t.weight + ' kg', String(sq.weight != null ? sq.weight + ' kg' : '—')],
-    ['Form', t.form + ' / 10', String(sq.form != null ? sq.form + ' / 10' : '—')],
+    ['Weight', t.weight ? t.weight + ' kg' : '—', String(sq.weight != null ? sq.weight + ' kg' : '—')],
+    ['Form', t.form != null ? t.form + ' / 10' : '—', String(sq.form != null ? sq.form + ' / 10' : '—')],
     ['Market value', _tfMoney(t.mv), String(sq.value || '—')],
     ['Wage', _tfWage(t.wage), '—']
   ];
@@ -59576,12 +59001,11 @@ function _tfCompareHtml(C) {
 
   // Attribute categories come from the shared attribute model. Both players are
   // read through the same function, so no second stat definition exists.
-  var groups = (typeof _sqSkillGroups === 'function') ? _sqSkillGroups(t) : [];
-  var sqGroups = (typeof _sqSkillGroups === 'function') ? _sqSkillGroups(sq) : [];
-  var sqNames = {}; sqGroups.forEach(function (g) { g[1].forEach(function (n) { sqNames[n] = 1; }); });
+  var groups = _sqAttrGroups(t), sqNames = {};
+  _sqAttrGroups(sq).forEach(function (g) { g[1].forEach(function (n) { sqNames[n[0]] = n[1]; }); });
   var attrs = groups.map(function (g) {
-    var rows = g[1].filter(function (n) { return sqNames[n]; }).map(function (n) {
-      var a = _sqSkillVal(t, n), b = _sqSkillVal(sq, n), max = Math.max(a, b, 1);
+    var rows = g[1].filter(function (n) { return sqNames[n[0]] != null; }).map(function (r) {
+      var n = r[0], a = r[1], b = sqNames[n], max = Math.max(a, b, 1);
       return '<div class="tf-cmp-attr">'
         + '<span class="tf-cmp-l"><b class="' + (a > b ? 'is-lead' : '') + '">' + a + '</b>'
         +   '<span class="tf-cmp-bar tf-cmp-bar--l"><i class="' + (a >= b ? 'is-win' : '') + '" style="width:' + Math.round(a / max * 100) + '%"></i></span></span>'
@@ -59594,7 +59018,7 @@ function _tfCompareHtml(C) {
     return '<div class="tf-cmp-cat"><h4>' + _tfEsc(g[0].toUpperCase()) + '</h4>' + rows + '</div>';
   }).join('');
   var noShared = !attrs
-    ? '<p class="tf-note">These two players are measured on different attribute sets (a goalkeeper against an outfield player), so no attribute is directly comparable.</p>' : '';
+    ? '<p class="tf-note">No attribute is recorded for both players, so none can be compared.</p>' : '';
 
   var sel = '<select data-tf-cmpsel>' + pool.map(function (p) {
     return '<option value="' + _tfEsc(p.id) + '"' + (p.id === sq.id ? ' selected' : '') + '>'
@@ -60439,7 +59863,7 @@ function _tfDiscAction(action, playerId, listingId) {
       var _apid = el.getAttribute('data-st-' + _act);
       el.disabled = true;
       _stApi('POST', '/approaches/' + _apid + '/' + _act)
-        .then(function () { _tfToast('Approach ' + _act + 'ed', 'success'); return _stSyncAll(true); })
+        .then(function () { _tfToast({ accept: 'Approach accepted', reject: 'Approach rejected', withdraw: 'Approach withdrawn' }[_act], 'success'); return _stSyncAll(true); })
         .then(_stRepaint)
         .catch(function (err) {
           el.disabled = false;
@@ -65274,14 +64698,11 @@ function _tfHeaderPatch() {
   // club other than ours can change, and realtime is how we hear about it. It
   // was left out of this patch, so a listing published while the page was open
   // moved the board and not the count beside it — the same disagreement in
-  // miniature. The chip has a width floor, so rewriting it shifts nothing.
+  // miniature. The cell is a grid column, so rewriting the figure shifts nothing.
   var liveEl = host.querySelector('[data-tf-hs="live"]');
   if (liveEl) {
-    var n = _tfLiveListingCount(_tfCtx());
-    var txt = n + ' live listings';
-    if (liveEl.lastChild && liveEl.lastChild.nodeType === 3) {
-      if (liveEl.lastChild.nodeValue !== txt) liveEl.lastChild.nodeValue = txt;
-    }
+    var n = String(_tfLiveListingCount(_tfCtx()));
+    if (liveEl.textContent !== n) liveEl.textContent = n;
   }
 }
 
@@ -65326,10 +64747,10 @@ var TF_LISTING_WINDOW_MS = 15 * 60 * 1000;   // how long a listing stays on the 
 // belong to the club the session is signed into; the counterparty fixture is a
 // genuinely separate club with its own roster and its own books.
 function _tfHomeClubId() {
-  try { return (window.State && State.club && State.club.id) ? String(State.club.id) : 'home-club'; } catch (_) { return 'home-club'; }
+  try { return String((typeof _famActiveClubId === 'function' && _famActiveClubId()) || (window.State && State.club && State.club.id) || 'home-club'); } catch (_) { return 'home-club'; }
 }
 function _tfHomeClubName() {
-  try { return (window.State && State.club && State.club.name) || 'FC Familista'; } catch (_) { return 'FC Familista'; }
+  try { return (typeof _sqClubName === 'function') ? _sqClubName() : ((window.State && State.club && State.club.name) || ''); } catch (_) { return ''; }
 }
 function _tfClubOf(C) { C = C || _tfCtx(); return C.clubId || _tfHomeClubId(); }
 function _tfClubNameOf(C) { C = C || _tfCtx(); return C.clubName || _tfHomeClubName(); }
@@ -65441,6 +64862,7 @@ function _tfOMForget() { _TF_OM = { board: null, byId: {}, loading: false, drawe
 async function _tfOMLoad() {
   try { _TF_OM.board = _thUnwrap(await _thApi('GET', '/transfer-market/open-market')); }
   catch (e) { _TF_OM.board = { items: [], total: 0, error: (e && (e.userMessage || e.message)) || 'unavailable' }; }
+  try { _tfHeaderPatch(); } catch (_) {}
   return _TF_OM.board;
 }
 async function _tfOMLoadOne(listingId) {
@@ -65621,11 +65043,11 @@ function _tfListingSnapshot(p) {
     id: p.id, name: p.name, pos: p.pos, cat: cat, num: p.num,
     roles: p.roles || p.pos,
     positions: [p.pos].concat(secondary.slice(0, 2)),
-    nat: p.nat || '🏳️', natCode: (SQ_NAT && SQ_NAT[p.natName]) || String(p.natName || '').slice(0, 3).toUpperCase(),
+    nat: _sqFlagOf(p.nat, p.natName), natCode: _sqNatCode(p.natName || p.nationality, p.nat),
     natName: p.natName || p.nationality || '—',
-    age: p.age, qual: p.qual != null ? p.qual : (p.overall != null ? p.overall : 70),
-    form: p.form != null ? p.form : 6, cond: p.cond != null ? p.cond : (p.fitness != null ? p.fitness : 88),
-    morale: p.morale || 'Good', foot: p.foot || 'Right',
+    age: p.age, qual: p.qual != null ? p.qual : p.overall,
+    form: p.form, cond: p.cond != null ? p.cond : p.fitness,
+    morale: p.morale, foot: p.foot || '—',
     height: typeof p.height === 'number' ? (p.height / 100).toFixed(2) + 'm' : (p.height || '—'),
     heightCm: typeof p.height === 'number' ? p.height : (p.heightCm || null),
     weight: p.weight != null ? p.weight : null,
@@ -65946,23 +65368,22 @@ var TF_INSTANT_RATE = 0.85;                  // an instant sale trades price for
 function _tfInstantQuote(p) { return Math.round((_tfMarketValueOf(p) * TF_INSTANT_RATE) / 100000) * 100000; }
 function _tfMarketValueOf(p) {
   if (typeof p.mv === 'number' && p.mv > 0) return p.mv;
+  if (_sqSignedIn()) return 0;              // no recorded value: none is estimated
   try { return _tfSnapshotValue(_tfListingSnapshot(p)) || 0; } catch (_) { return 0; }
 }
 function _tfPriceStep(mv) { return Math.max(100000, Math.round((mv * 0.05) / 100000) * 100000); }
-// His terms, from the record if there is one. A club that has renewed him has a
-// weekly wage and an end date stored against him, and this reads them; a club
-// that has not sees exactly the derived figures it saw before.
+// His terms, from the record: the weekly wage and the end date stored against
+// him, or null where the club has recorded none.
 function _tfWageOf(p) {
   if (typeof p.wageWeekly === 'number' && p.wageWeekly > 0) return p.wageWeekly;
   if (typeof p.wage === 'number' && p.wage > 0) return Math.round(p.wage / 52);
-  return (typeof _sqStat === 'function' ? _sqStat(p, 'wage', Math.round(((p.qual || 70) - 58) * 3), 8, 8, 280) : 40) * 1000;
+  return null;
 }
-var TF_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function _tfWageText(w) { return w ? _tfMoney(w) + ' / wk' : '—'; }
 function _tfContractExpiry(p) {
   var d = _tfContractUntilDate(p);
-  if (d) return TF_MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
-  var y = 2026 + ((typeof _sqSeed === 'function' ? _sqSeed(p.id + 'x') : 1) % 4);
-  return 'Jun 30, ' + y;
+  if (d) return _sqDate(d, true);
+  return '—';
 }
 // The stored end date as a Date, or null when nothing is stored. The renewal
 // form needs it in yyyy-mm-dd, the facts row needs it in words; both read this.
@@ -65995,9 +65416,10 @@ async function _tfLoadContract(playerId) {
 async function _tfServerRenew(playerId, terms) {
   return _thUnwrap(await _thApi('POST', '/transfer-market/players/' + playerId + '/contract/renew', terms));
 }
+// Whether his contract runs, by the recorded end date alone.
 function _tfSquadStatus(p) {
-  var q = p.qual != null ? p.qual : (p.overall || 70);
-  return q >= 85 ? 'Key player' : q >= 80 ? 'First team' : q >= 76 ? 'Rotation' : 'Squad player';
+  var d = _tfContractUntilDate(p);
+  return !d ? '—' : d.getTime() >= Date.now() ? 'Under contract' : 'Expired';
 }
 
 function _tfSellOpen(ctxId, playerId) {
@@ -66038,7 +65460,7 @@ function _tfContractHtml(ctxId, p) {
   var mv = _tfMarketValueOf(p);
   var sel = (_TF_SELL && _TF_SELL.playerId === p.id) ? _TF_SELL : null;
   var exp = sel ? sel.exp : null;
-  var ovr = p.qual != null ? p.qual : (p.overall || 70);
+  var ovr = p.qual != null ? p.qual : (p.overall != null ? p.overall : '—');
   var poss = (p.positions && p.positions.length ? p.positions : [p.pos]).filter(Boolean);
 
   var head = '<div class="tf-ct-head">'
@@ -66055,8 +65477,8 @@ function _tfContractHtml(ctxId, p) {
   var facts = '<div class="tf-ct-facts">'
     + '<div><i>Contract status</i><b>' + _tfEsc(_tfSquadStatus(p)) + '</b></div>'
     + '<div><i>Contract expiry</i><b>' + _tfEsc(_tfContractExpiry(p)) + '</b></div>'
-    + '<div><i>Market value</i><b>' + _tfMoney(mv) + '</b></div>'
-    + '<div><i>Wage</i><b>' + _tfMoney(_tfWageOf(p)) + ' / wk</b></div>'
+    + '<div><i>Market value</i><b>' + (mv ? _tfMoney(mv) : '—') + '</b></div>'
+    + '<div><i>Wage</i><b>' + _tfWageText(_tfWageOf(p)) + '</b></div>'
     + '</div>';
 
   // On the market already: the state, not the form that got him there.
@@ -66095,7 +65517,7 @@ function _tfContractHtml(ctxId, p) {
     open = '<div class="tf-ct-open">'
       + '<div class="tf-ct-open-t">Sell at auction</div>'
       + '<div class="tf-ct-facts tf-ct-facts--2">'
-      +   '<div><i>Market value</i><b>' + _tfMoney(mv) + '</b></div>'
+      +   '<div><i>Market value</i><b>' + (mv ? _tfMoney(mv) : '—') + '</b></div>'
       +   '<div><i>Listing duration</i><b>' + Math.round(TF_LISTING_WINDOW_MS / 60000) + ' minutes</b></div>'
       + '</div>'
       + '<div class="tf-step"><span>Starting price</span>'
@@ -66111,6 +65533,9 @@ function _tfContractHtml(ctxId, p) {
       +   '<button type="button" class="tf-btn tf-btn--danger" data-tf-exp="" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">CANCEL</button>'
       +   '<button type="button" class="tf-btn tf-btn--primary" data-tf-list-confirm data-tf-mode="auction">CONFIRM LISTING</button>'
       + '</div></div>';
+  } else if (exp === 'now' && !mv) {
+    open = '<div class="tf-ct-open"><div class="tf-ct-open-t">Sell now</div>'
+      + '<p class="tf-note">An instant sale is priced from his market value, and none is recorded for him.</p></div>';
   } else if (exp === 'now') {
     open = '<div class="tf-ct-open">'
       + '<div class="tf-ct-open-t">Sell now</div>'
@@ -66174,11 +65599,11 @@ function _tfContractHtml(ctxId, p) {
     }
     var untilD = (rec && rec.contractUntil) ? _tfContractUntilDate(rec) : _tfContractUntilDate(p);
     var wageNow = (rec && typeof rec.weeklyWageEur === 'number' && rec.weeklyWageEur > 0)
-      ? rec.weeklyWageEur : _tfWageOf(p);
+      ? rec.weeklyWageEur : (_tfWageOf(p) || 0);
     open = '<div class="tf-ct-open">'
       + '<div class="tf-ct-open-t">Renew contract</div>'
       + '<div class="tf-ct-facts tf-ct-facts--2">'
-      +   '<div><i>Current wage</i><b>' + _tfMoney(wageNow) + ' / wk</b></div>'
+      +   '<div><i>Current wage</i><b>' + _tfWageText(wageNow) + '</b></div>'
       +   '<div><i>Expires</i><b>' + _tfEsc(rec && rec.contractUntil ? _tfContractExpiry(rec) : _tfContractExpiry(p)) + '</b></div>'
       + '</div>'
       + (canRenew && rec === undefined
@@ -66237,13 +65662,13 @@ function _tfO2CFormHtml(ctxId, p, existing) {
     +   _tfPortrait(p, 'md')
     +   '<div class="tf-o2c-id"><b>' + _tfEsc(p.name) + '</b>'
     +     '<span><i class="tf-pos tf-pos--' + _tfCat(p.pos) + '">' + _tfEsc(p.pos) + '</i>'
-    +       '<em>' + _tfEsc(String(p.age)) + ' yrs</em><em>' + _tfEsc(p.nat || '') + ' ' + _tfEsc(p.natName || '') + '</em></span>'
+    +       '<em>' + (p.age != null ? _tfEsc(String(p.age)) + ' yrs' : '—') + '</em><em>' + _tfNatText(p.nat, p.natName) + '</em></span>'
     +   '</div>'
-    +   '<span class="tf-o2c-ovr">' + _tfEsc(String(p.qual != null ? p.qual : (p.overall || 70))) + '<i>OVR</i></span>'
+    +   '<span class="tf-o2c-ovr">' + _tfEsc(String(p.qual != null ? p.qual : (p.overall != null ? p.overall : '—'))) + '<i>OVR</i></span>'
     + '</div>'
     + '<div class="tf-ct-facts tf-ct-facts--2">'
-    +   '<div><i>Market value</i><b>' + _tfMoney(mv) + '</b></div>'
-    +   '<div><i>Current wage</i><b>' + _tfMoney(_tfWageOf(p)) + ' / wk</b></div>'
+    +   '<div><i>Market value</i><b>' + (mv ? _tfMoney(mv) : '—') + '</b></div>'
+    +   '<div><i>Current wage</i><b>' + _tfWageText(_tfWageOf(p)) + '</b></div>'
     +   '<div><i>Contract expiry</i><b>' + _tfEsc(_tfContractExpiry(p)) + '</b></div>'
     +   '<div><i>Current club</i><b>' + _tfEsc(_tfClubNameOf(null)) + '</b></div>'
     + '</div>'
@@ -68142,7 +67567,7 @@ function _tfLotFromServer(rec) {
   lot.club = rec.sellerClubName;
   lot.listing = 'auction';
   lot.positions = [p.pos];
-  lot.natCode = (SQ_NAT && SQ_NAT[p.natName]) || String(p.natName || '').slice(0, 3).toUpperCase();
+  lot.natCode = _sqNatCode(p.natName, bp.flag);
   lot.mv = bp.marketValue || 0;
   // What another club pays him is that club's business. It is not on the public
   // projection, so there is no figure here and the panel says so.
@@ -68232,7 +67657,8 @@ async function _tfSyncAllNow() {
   // landing on Auctions saw zero for them however much the server held.
   // The desk's own reads are asked for by its staff: the server answers nobody else.
   const desk = _tfHasDesk();
-  await Promise.all([_tfSyncServerMarket(), _tfNotifLoad(), _tfNegLoadNeeds(),
+  // The public board is read here too: the header counts its listings on every tab.
+  await Promise.all([_tfSyncServerMarket(), _tfOMLoad(), _tfNotifLoad(), _tfNegLoadNeeds(),
     ...(desk ? [_tfSyncMyListings(), _tfSyncBalance(), _tfScoutLoadShortlist(), _tfDeskLoad(), _tfNegLoadActivity()] : []),
     // The staff market used to be read here too — six more requests, fired by
     // the player market's hydration, for a board nobody had asked for. Nothing
