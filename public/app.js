@@ -6074,6 +6074,7 @@ function _sqSignedIn() { try { return !!(window.State && window.State.user); } c
 // A figure nobody recorded is a dash; a recorded zero stays a zero.
 function _sqHas(v) { return typeof v === 'number' && isFinite(v); }
 function _sqOr(v, suffix) { return (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) ? '—' : v + (suffix || ''); }
+function _sqFoot(p) { return { Left: 'Left foot', Right: 'Right foot', Both: 'Both feet' }[p.foot]; }
 function _sqAvg(list) { return list.length ? Math.round(list.reduce(function (a, b) { return a + b; }, 0) / list.length) : null; }
 function _sqSeed(s) {
   var h = 0; s = String(s);
@@ -6513,7 +6514,7 @@ function _sqPanelOverview(p) {
   return '<div class="sq-panel">'
     + '<div class="sq-sec-title">Player overview</div>'
     + _sqKv([['Position', p.pos], ['Roles', p.roles], ['Age', _sqOr(p.age, ' yrs')], ['Nationality', p.natName],
-      ['Height', p.height], ['Preferred foot', p.foot], ['Market value', p.value], ['Squad number', p.num ? '#' + p.num : null]])
+      ['Height', p.height], ['Preferred foot', _sqFoot(p)], ['Market value', p.value], ['Squad number', p.num ? '#' + p.num : null]])
     + '<div class="sq-sec-title">Current status</div>'
     + '<div class="sq-meters">' + meterHtml + '</div>'
     + '<div class="sq-sec-title">Key attributes</div>'
@@ -6534,7 +6535,7 @@ function _sqPanelPlaystyle(p) {
   var trained = Array.isArray(p.trainedPositions) ? p.trainedPositions.join(' · ') : p.trainedPositions;
   return '<div class="sq-panel">'
     + '<div class="sq-sec-title">Playing style</div>'
-    + _sqKv([['Preferred role', p.roles], ['Preferred foot', p.foot], ['Best position', p.pos], ['Trained positions', trained]])
+    + _sqKv([['Preferred role', p.roles], ['Preferred foot', _sqFoot(p)], ['Best position', p.pos], ['Trained positions', trained]])
     + '</div>';
 }
 function _sqPanelStats(p) {
@@ -6709,7 +6710,7 @@ function _sqAdaptBackendPlayer(bp) {
     form: (typeof bp.form === 'number') ? bp.form : undefined,
     mv: +bp.marketValue || 0,
     weight: (typeof bp.weight === 'number') ? bp.weight : undefined,
-    cond: (typeof bp.condition === 'number') ? bp.condition : undefined, morale: bp.morale || '—',
+    cond: (typeof bp.condition === 'number') ? bp.condition : undefined, morale: bp.morale || undefined,
     availability: bp.isInjured ? 'Injured' : 'Available', medicalStatus: bp.medicalStatus || null,
     secondary: bp.roles || null, trainedPositions: bp.trainedPositions || null,
     // `sq-15` is a label now, never the footballer's identity
@@ -7950,7 +7951,7 @@ function _sqMyChip(id) {
     + '<div class="sqfp-stars">' + _sqStarStr(_sqStars(p.qual)) + '</div>'
     + '<div class="sqfp-name">' + _sqEsc(_sqLastName(p.name)) + '</div>';
   if (SQ_FORM.showRoles) html += '<div class="sqfp-role">' + _sqEsc(p.roles) + '</div>';
-  if (SQ_FORM.showCond) html += '<div class="sqfp-ind"><span class="sqfp-cond"><span style="width:' + p.cond + '%"></span></span><span class="sqfp-mor sql-mor--' + _sqMorClass(p.morale) + '"></span></div>';
+  if (SQ_FORM.showCond) html += '<div class="sqfp-ind"><span class="sqfp-cond"><span style="width:' + (_sqHas(p.cond) ? p.cond : 0) + '%"></span></span>' + (_sqMoraleKnown(p.morale) ? '<span class="sqfp-mor sql-mor--' + _sqMorClass(p.morale) + '"></span>' : '') + '</div>';
   html += '</div>';
   return html;
 }
@@ -9186,7 +9187,7 @@ function _sqInstrAnalysis(p) {
       ovrImp = base > 0 ? 1 : 0; balImp = base >= 2 ? 2 : base >= 0 ? 1 : -1; break;
     case 'press':
       benefits.push(['Pressing intensity', 9 + Math.round(suit * 6)]); benefits.push(['Turnovers won', 6 + Math.round(suit * 4)]);
-      risks.push(['Space behind', 6 + Math.round((1 - suit) * 7)]); risks.push(['Fatigue', 5 + Math.round((1 - (p.cond || 80) / 100) * 20)]);
+      risks.push(['Space behind', 6 + Math.round((1 - suit) * 7)]); if (_sqHas(p.cond)) risks.push(['Fatigue', 5 + Math.round((1 - p.cond / 100) * 20)]);
       ovrImp = base > 0 ? 1 : 0; balImp = base >= 2 ? 1 : base >= 0 ? 0 : -2; break;
     case 'wide':
       benefits.push(['Pitch width', 10 + Math.round(suit * 5)]); benefits.push(['1v1 isolation', 6 + Math.round(suit * 4)]);
@@ -9225,7 +9226,7 @@ function _sqMentRecommend() {
 }
 function _sqAltInstr(p) {
   var cands = Object.keys(SQ_INSTR).filter(function (k) { return SQ_INSTR[k].cats.indexOf(p.cat) >= 0; });
-  var best = null, bestScore = -1, low = (p.cond || 80) < 78;
+  var best = null, bestScore = -1, low = _sqHas(p.cond) && p.cond < 78;
   cands.forEach(function (k) { var instr = SQ_INSTR[k], sc = p.qual - instr.diff; if (low && (instr.type === 'def' || instr.type === 'sup' || instr.type === 'neutral')) sc += 7; if (sc > bestScore) { bestScore = sc; best = k; } });
   return best ? SQ_INSTR[best].short : null;
 }
@@ -9233,8 +9234,8 @@ function _sqAltInstr(p) {
 function _sqMentCoachAlerts() {
   var out = [];
   (SQ_MY_IDS || []).forEach(function (id) {
-    var p = _sqP(id); if (!p) return; var an = _sqInstrAnalysis(p), ex = an.ex, cond = p.cond || 80;
-    if (an.key === 'overlap' && cond < 80) out.push(['warn', _sqPosLong(p.pos) + ' lacks stamina for constant overlapping', _sqAltInstr(p)]);
+    var p = _sqP(id); if (!p) return; var an = _sqInstrAnalysis(p), ex = an.ex;
+    if (an.key === 'overlap' && _sqHas(p.cond) && p.cond < 80) out.push(['warn', _sqPosLong(p.pos) + ' lacks stamina for constant overlapping', _sqAltInstr(p)]);
     else if (an.instr.type === 'press' && ex.score < 66) out.push(['warn', _sqPosLong(p.pos) + ' unsuitable for aggressive pressing', _sqAltInstr(p)]);
     else if (ex.score < 60) out.push(['warn', _sqLastName(p.name) + ' is struggling to execute “' + an.instr.short + '”', _sqAltInstr(p)]);
     else if (ex.score >= 86) out.push(['good', _sqPosLong(p.pos) + ' is perfectly suited for the ' + an.instr.short.toLowerCase() + ' role', null]);
@@ -10389,10 +10390,13 @@ var SQ_COACH_INSTR = [['Attack', 'attackruns'], ['Support', 'dropdeep'], ['Defen
 function _sqMoralePctSafe(m) { return (typeof _sqMoralePct === 'function') ? _sqMoralePct(m) : 60; }
 function _sqRoleFit(p, pos) { if (p.pos === pos) return 100; var rel = POS_RELATED[p.pos] || []; if (rel.indexOf(pos) >= 0) return 84; if ((SQ_POS_CAT[pos] || p.cat) === p.cat) return 72; return 52; }
 function _sqReady(p, pos) {
-  var fit = _sqRoleFit(p, pos), cond = p.cond || 85, mor = _sqMoralePctSafe(p.morale);
-  var eff = Math.round(p.qual * (0.7 + fit / 100 * 0.3));
-  var success = Math.max(20, Math.min(99, Math.round(0.55 * p.qual + 0.2 * cond + 0.12 * mor + 0.13 * fit)));
-  return { fit: fit, cond: cond, morale: p.morale || 'Content', eff: eff, success: success, qual: p.qual,
+  var fit = _sqRoleFit(p, pos), mor = _sqMoraleKnown(p.morale) ? _sqMoralePctSafe(p.morale) : null;
+  var eff = Math.round((p.qual || 0) * (0.7 + fit / 100 * 0.3));
+  // Weighed over the figures that are recorded; what is missing carries no weight.
+  var parts = [[p.qual, 0.55], [p.cond, 0.2], [mor, 0.12], [fit, 0.13]].filter(function (x) { return _sqHas(x[0]); });
+  var weight = parts.reduce(function (a, x) { return a + x[1]; }, 0);
+  var success = Math.max(20, Math.min(99, Math.round(parts.reduce(function (a, x) { return a + x[0] * x[1]; }, 0) / weight)));
+  return { fit: fit, cond: p.cond, morale: p.morale, eff: eff, success: success, qual: p.qual,
     known: _sqHas(p.cond) && _sqMoraleKnown(p.morale) };
 }
 // Find a player on whichever side of the pitch they stand. Our own squad first,
@@ -10496,7 +10500,7 @@ function _sqCmpPopup(id, ctx) {
       + '<div class="sqcmp-names"><span class="' + (c.betterSelf ? 'sqcmp-win' : '') + '">' + _sqEsc(_sqLastName(c.p.name)) + '</span><span class="' + (!c.betterSelf ? 'sqcmp-win' : '') + '">' + _sqEsc(_sqLastName(c.alt.p.name)) + '</span></div>'
       + row('OVR', a.eff, b.eff, '', a.eff >= b.eff)
       + row('Condition', _sqOr(c.p.cond), _sqOr(c.alt.p.cond), '%', a.cond >= b.cond)
-      + row('Morale', a.morale, b.morale, '', _sqMoralePctSafe(a.morale) >= _sqMoralePctSafe(b.morale))
+      + row('Morale', _sqOr(a.morale), _sqOr(b.morale), '', _sqMoralePctSafe(a.morale) >= _sqMoralePctSafe(b.morale))
       + row('Role fit', a.fit, b.fit, '%', a.fit >= b.fit)
       + row('Success', a.known ? a.success : '—', b.known ? b.success : '—', '%', a.success >= b.success)
       + '<div class="sqcmp-verdict">' + _sqEsc(c.betterSelf ? _sqLastName(c.p.name) : _sqLastName(c.alt.p.name)) + ' is more ready for ' + c.pos + '</div>';
@@ -15861,7 +15865,7 @@ function _trnIndividual() {
   var head = '<div class="trn-ind-head">' + _trnAvatar(p) + '<div class="trn-ind-id"><b data-user-content>' + _sqEsc(p.name) + '</b><span>' + _trJoin([p.pos, p.num ? '#' + p.num : '', p.age ? p.age + ' yrs' : '']) + '</span></div></div>';
   var groups = _sqAttrGroups(p);
   var attrs = groups.length ? '<div class="trn-attrs">' + groups.map(function (g) { return g[1].map(function (v) { return '<div class="trn-attr"><span class="trn-attr-l">' + v[0] + '</span><span class="trn-attr-track"><i class="trn-mini--' + _trnTone(v[1]) + '" style="width:' + _trnClamp(v[1], 0, 100) + '%"></i></span><b>' + v[1] + '</b></div>'; }).join(''); }).join('') + '</div>' : _trNote('No attributes recorded for this player yet.');
-  var profile = '<div class="trn-rmetrics">' + _trnStat('Availability', _trAvailLabel(sel.avail), '', sel.avail === 'available' ? 'green' : 'red') + _trnStat('Condition', sel.fitness, '%', 'teal') + _trnStat('Height', p.height || null, '', 'n') + _trnStat('Weight', p.weight || null, 'kg', 'n') + _trnStat('Preferred foot', p.foot || null, '', 'n') + _trnStat('Overall', p.qual || null, '', 'amber') + '</div>';
+  var profile = '<div class="trn-rmetrics">' + _trnStat('Availability', _trAvailLabel(sel.avail), '', sel.avail === 'available' ? 'green' : 'red') + _trnStat('Condition', sel.fitness, '%', 'teal') + _trnStat('Height', p.height || null, '', 'n') + _trnStat('Weight', p.weight || null, 'kg', 'n') + _trnStat('Preferred foot', _sqFoot(p), '', 'n') + _trnStat('Overall', p.qual || null, '', 'amber') + '</div>';
   var stats = '<div class="trn-rmetrics">' + _trnStat('Sessions', an.mine.length, '', 'violet') + _trnStat('Attendance', a.attendancePct, '%', 'green') + _trnStat('Present', a.attendancePct == null ? null : a.present, '', 'green') + _trnStat('Late', a.attendancePct == null ? null : a.late, '', 'amber') + _trnStat('Absent', a.attendancePct == null ? null : a.absent, '', a.absent ? 'red' : 'n')
     + _trnStat('Training minutes', an.minutes, 'min', 'teal') + _trnStat('Average rating', _trFix(a.avgRating, 2), '/10', 'blue') + _trnStat('Rating trend', an.trend == null ? null : (an.trend > 0 ? '+' : '') + an.trend.toFixed(1), '', an.trend < 0 ? 'red' : 'green') + _trnStat('Best player', an.mvp, '', 'amber') + '</div>';
   var graphs = an.mine.length ? '<div class="trn-chtgrid">' + _trChartCard('Rating', 'Per session', an.ratings, '', _trLine('96,165,250')) + _trChartCard('Training minutes', 'Per session', an.mins, ' min', _trLine('167,139,250', ' min')) + '</div>'

@@ -19,7 +19,9 @@ const between = (from: string, to: string) => {
   return APP.slice(a, b);
 };
 const BLOCK = between("// ACADEMY — the club's age-group teams", "// TRANSFERS — the club's recruitment workspace");
-const CODES = between('var SQ_POSREV =', 'var SQ_CATOF') + between('var SQ_CATOF', '\n');
+const CODES = between('var SQ_POSREV =', 'var SQ_CATOF') + between('var SQ_CATOF', '\n')
+  // what counts as a recorded condition or medical status is one rule for every page
+  + between('function _cndOf(p) {', 'function _cndAvg(') + between('function _medStatus(p) {', '\n}\n') + '\n}\n';
 
 type Row = Record<string, unknown>;
 const team = (id: string, name: string, kind: string, access: Partial<Row> = {}, extra: Row = {}) => ({
@@ -28,7 +30,8 @@ const team = (id: string, name: string, kind: string, access: Partial<Row> = {},
 });
 const player = (id: string, teamId: string, over: Row = {}): Row => ({
   id, teamId, firstName: 'Arne', lastName: 'Voss', number: 10, position: 'ST', isActive: true,
-  overallRating: 70, potential: 70, condition: 100, medicalStatus: 'HEALTHY', ...over,
+  // as the server answers for a player nobody has said more about: a default nobody named arrives as null (tests/player-recorded)
+  overallRating: 70, potential: 70, condition: null, medicalStatus: null, ...over,
 });
 
 function academy(o: { teams?: unknown[]; full?: Row[]; players?: Row[]; role?: string; state?: string; club?: boolean; store?: Record<string, string>; clubManager?: boolean } = {}) {

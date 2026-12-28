@@ -3952,7 +3952,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sqlu-c-qual{ position:relative; }
 .sqlu-row--gk{ --rc:#f59e0b; } .sqlu-row--df{ --rc:#38bdf8; } .sqlu-row--mf{ --rc:#34d399; } .sqlu-row--fw{ --rc:#fb7185; }
 .sqlu-empty{ padding:38px 20px; text-align:center; font-size:13px; color:#8a94a6; }
-.sqlu-empty--team{ display:flex; flex-direction:column; align-items:center; gap:14px; }
+.sqlu-empty--team{ display:flex; flex-direction:column; align-items:center; gap:14px; position:sticky; inset-inline-start:0; box-sizing:border-box; max-width:calc(100vw - 48px); }
 .sqlu-empty--team b{ font-size:14px; font-weight:700; color:var(--tx); }
 .sqlu-none{ color:var(--tx-3); }
 /* position badge — per-position colour */
