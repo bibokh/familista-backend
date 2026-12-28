@@ -1,6 +1,7 @@
 // Familista — Match controller (Phase B)
 // Thin HTTP shim. Every handler builds an actor from req and delegates.
 
+import { sheetWithRecorded } from '../services/player-recorded';
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import * as matchService from '../services/match.service';
@@ -155,7 +156,7 @@ export async function getMatches(req: Request, res: Response, next: NextFunction
 export async function getMatch(req: Request, res: Response, next: NextFunction) {
   try {
     const m = await matchService.getMatchById(req.params.id, req.user!.clubId);
-    return sendSuccess(res, m);
+    return sendSuccess(res, await sheetWithRecorded(m));
   } catch (err) { return next(err); }
 }
 

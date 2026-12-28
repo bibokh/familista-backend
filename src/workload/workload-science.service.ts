@@ -15,6 +15,7 @@
 // Strain   = sum_weekly_load × monotony
 
 import { Prisma, GPSTrackingSession, WorkloadRecord, InjuryRecord } from '@prisma/client';
+import { withRecordedOne } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
@@ -502,7 +503,7 @@ export async function getPlayerMedicalProfile(
   actor: WorkloadActor,
   playerId: string,
 ): Promise<{
-  player: { id: string; firstName: string; lastName: string; medicalStatus: string | null; isInjured: boolean; condition: number };
+  player: { id: string; firstName: string; lastName: string; medicalStatus: string | null; isInjured: boolean; condition: number | null };
   injuries: InjuryRecord[];
   workload: { acwr: number; isHighRisk: boolean; injuryRiskScore: number } | null;
 }> {
@@ -525,8 +526,9 @@ export async function getPlayerMedicalProfile(
     }),
   ]);
 
+  const { id, firstName, lastName, medicalStatus, isInjured, condition } = await withRecordedOne(player);
   return {
-    player: { id: player.id, firstName: player.firstName, lastName: player.lastName, medicalStatus: player.medicalStatus, isInjured: player.isInjured, condition: player.condition },
+    player: { id, firstName, lastName, medicalStatus, isInjured, condition },
     injuries,
     workload: workloadRow ? { acwr: workloadRow.acwr, isHighRisk: workloadRow.isHighRisk, injuryRiskScore: workloadRow.injuryRiskScore } : null,
   };
