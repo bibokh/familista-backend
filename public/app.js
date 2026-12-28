@@ -6836,7 +6836,7 @@ function _sqRenderForm() {
     +   _sqField('sqf-first', 'First name', 'text', p ? _sqEsc(p.firstName) : '', false, need + ' maxlength="100"')
     +   _sqField('sqf-last', 'Last name', 'text', p ? _sqEsc(p.lastName) : '', false, need + ' maxlength="100"')
     +   _sqSelectField('sqf-team', 'Team', _sqOpts(teams.map(function (t) { return [t.id, t.name, true]; }).concat(teamId ? [] : [['', '—']]), teamId))
-    +   _sqSelectField('sqf-pos', 'Position', _sqOpts(SQ_POS.map(function (o) { return [o.v, o.v]; }), p ? p.pos : ''))
+    +   _sqSelectField('sqf-pos', 'Playing position', _sqOpts(SQ_POS.map(function (o) { return [o.v, o.v]; }), p ? p.pos : ''))
     +   _sqField('sqf-num', 'Squad number', 'number', p ? p.num : '', false, need + range(1, 99))
     +   _sqField('sqf-dob', 'Date of birth', 'date', p && p.dob ? String(p.dob).slice(0, 10) : '', false, need)
     +   _sqField('sqf-nat', 'Nationality', 'text', p && p.natName !== '—' ? _sqEsc(p.natName) : '', false, need + ' maxlength="100"')
@@ -7055,7 +7055,7 @@ function _sqDefaultPlayerSvg() {
     + '</svg>';
 }
 function _sqPhotoField() {
-  return '<div class="sq-field sq-field--full"><label>Player photo</label>'
+  return '<div class="sq-field sq-field--full"><span class="sq-field-name">Player photo</span>'
     + '<div class="sq-photo-row">'
     +   '<div class="sq-photo-prev" id="sq-photo-prev">' + (_sqFormPhoto ? '<img src="' + _sqFormPhoto + '" alt="">' : _sqDefaultPlayerSvg()) + '</div>'
     +   '<div class="sq-photo-actions">'
@@ -52925,7 +52925,7 @@ function _atFromServer(p, id) {
     nat: p.flag && !/^[A-Z]{2,3}$/.test(p.flag) ? p.flag : _sqFlag(p.nationality), joined: p.joinedAt ? String(p.joinedAt).slice(0, 10) : null,
     photo: p.avatar || null, form: given(p.form), morale: p.morale || null,
     overall: p.overallRating === 70 && p.potential === 70 && (p.marketValue == null || p.marketValue === 1000000) ? null : given(p.overallRating),
-    condition: p.condition === 100 ? null : given(p.condition),
+    condition: typeof p.condition !== 'number' || p.condition === 100 ? null : p.condition,
     medical: noMed ? null : med, availability: noMed ? null : AT_MEDICAL[med] || null,
     notes: p.notes || '', captain: !!p.isCaptain, vice: !!p.isViceCaptain
   };

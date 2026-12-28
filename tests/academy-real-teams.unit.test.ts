@@ -219,6 +219,11 @@ describe('nothing invented is stored, and what was stored before is removed', ()
     expect(APP).not.toMatch(/_thSampleAcademy|_thBootstrapPayload/);
   });
 
+  it('a condition is what was measured, zero included, and a dash when nobody measured one', () => {
+    const cond = (condition: unknown) => (academy({ teams: [team('n', 'U15 North', 'ACADEMY_U15')], players: [player('1', 'n', { condition })] }) as any).roster('n')[0].condition;
+    expect([cond(0), cond(62), cond(null), cond(undefined)]).toEqual([0, 62, null, null]);
+  });
+
   it('the shared form shows a player as recorded: no stand-in for a form, morale or height nobody entered', () => {
     const src = between('function _sqClubPlayer(id) {', '\n}\n') + '\n}';
     const read = (raw: Record<string, unknown>) => new Function('_TH', '_sqFind', 'window', 'State', src + '; return _sqClubPlayer("a");')(

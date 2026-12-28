@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Marktwaarde (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2544,5 +2544,9 @@
   "This squad number is already taken in this team.": "Dit rugnummer is in dit team al bezet.",
   "A team with this name already exists.": "Er bestaat al een team met deze naam.",
   "Your club already has a draft for this staff member. Open it to continue.": "Je club heeft al een concept voor dit staflid. Open het om verder te gaan.",
-  "This draft was sent or withdrawn in the meantime.": "Dit concept is intussen verzonden of ingetrokken."
+  "This draft was sent or withdrawn in the meantime.": "Dit concept is intussen verzonden of ingetrokken.",
+  "Playing position": "Speelpositie",
+  "Upload photo": "Foto uploaden",
+  "Remove photo": "Foto verwijderen",
+  "JPG or PNG from your device": "JPG of PNG van je apparaat"
 }

@@ -1674,7 +1674,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "市場価値（€）",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2534,5 +2534,9 @@
   "This squad number is already taken in this team.": "この背番号はこのチームですでに使われています。",
   "A team with this name already exists.": "この名前のチームはすでに存在します。",
   "Your club already has a draft for this staff member. Open it to continue.": "このスタッフへの下書きがすでにあります。開いて続けてください。",
-  "This draft was sent or withdrawn in the meantime.": "この下書きはその間に送信または取り下げられました。"
+  "This draft was sent or withdrawn in the meantime.": "この下書きはその間に送信または取り下げられました。",
+  "Playing position": "ポジション",
+  "Upload photo": "写真をアップロード",
+  "Remove photo": "写真を削除",
+  "JPG or PNG from your device": "端末内のJPGまたはPNG"
 }

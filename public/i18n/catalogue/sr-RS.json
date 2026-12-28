@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Tržišna vrednost (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2544,5 +2544,9 @@
   "This squad number is already taken in this team.": "Ovaj broj dresa je već zauzet u ovom timu.",
   "A team with this name already exists.": "Tim sa ovim nazivom već postoji.",
   "Your club already has a draft for this staff member. Open it to continue.": "Vaš klub već ima nacrt za ovu osobu. Otvorite ga da biste nastavili.",
-  "This draft was sent or withdrawn in the meantime.": "Ovaj nacrt je u međuvremenu poslat ili povučen."
+  "This draft was sent or withdrawn in the meantime.": "Ovaj nacrt je u međuvremenu poslat ili povučen.",
+  "Playing position": "Pozicija igrača",
+  "Upload photo": "Otpremi fotografiju",
+  "Remove photo": "Ukloni fotografiju",
+  "JPG or PNG from your device": "JPG ili PNG sa vašeg uređaja"
 }

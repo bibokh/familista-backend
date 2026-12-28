@@ -1674,7 +1674,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "市场价值（€）",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2534,5 +2534,9 @@
   "This squad number is already taken in this team.": "该号码在本队中已被占用。",
   "A team with this name already exists.": "已存在同名球队。",
   "Your club already has a draft for this staff member. Open it to continue.": "您的俱乐部已有该工作人员的草稿。请打开草稿继续。",
-  "This draft was sent or withdrawn in the meantime.": "此草稿已在此期间发送或撤回。"
+  "This draft was sent or withdrawn in the meantime.": "此草稿已在此期间发送或撤回。",
+  "Playing position": "场上位置",
+  "Upload photo": "上传照片",
+  "Remove photo": "移除照片",
+  "JPG or PNG from your device": "来自您设备的 JPG 或 PNG"
 }

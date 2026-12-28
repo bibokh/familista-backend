@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Рыночная стоимость (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2544,5 +2544,9 @@
   "This squad number is already taken in this team.": "Этот игровой номер уже занят в этой команде.",
   "A team with this name already exists.": "Команда с таким названием уже есть.",
   "Your club already has a draft for this staff member. Open it to continue.": "У вашего клуба уже есть черновик для этого сотрудника. Откройте его, чтобы продолжить.",
-  "This draft was sent or withdrawn in the meantime.": "Этот черновик тем временем был отправлен или отозван."
+  "This draft was sent or withdrawn in the meantime.": "Этот черновик тем временем был отправлен или отозван.",
+  "Playing position": "Позиция на поле",
+  "Upload photo": "Загрузить фото",
+  "Remove photo": "Удалить фото",
+  "JPG or PNG from your device": "JPG или PNG с вашего устройства"
 }

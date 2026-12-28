@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Markedsværdi (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2544,5 +2544,9 @@
   "This squad number is already taken in this team.": "Trøjenummeret er allerede optaget på dette hold.",
   "A team with this name already exists.": "Der findes allerede et hold med dette navn.",
   "Your club already has a draft for this staff member. Open it to continue.": "Din klub har allerede et udkast til denne medarbejder. Åbn det for at fortsætte.",
-  "This draft was sent or withdrawn in the meantime.": "Udkastet er i mellemtiden sendt eller trukket tilbage."
+  "This draft was sent or withdrawn in the meantime.": "Udkastet er i mellemtiden sendt eller trukket tilbage.",
+  "Playing position": "Spilleposition",
+  "Upload photo": "Upload foto",
+  "Remove photo": "Fjern foto",
+  "JPG or PNG from your device": "JPG eller PNG fra din enhed"
 }

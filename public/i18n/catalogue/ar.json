@@ -3326,5 +3326,9 @@
   "This squad number is already taken in this team.": "رقم القميص هذا مستخدم بالفعل في هذا الفريق.",
   "A team with this name already exists.": "يوجد فريق بهذا الاسم بالفعل.",
   "Your club already has a draft for this staff member. Open it to continue.": "لدى ناديك مسودة لهذا العضو بالفعل. افتحها للمتابعة.",
-  "This draft was sent or withdrawn in the meantime.": "تم إرسال هذه المسودة أو سحبها في هذه الأثناء."
+  "This draft was sent or withdrawn in the meantime.": "تم إرسال هذه المسودة أو سحبها في هذه الأثناء.",
+  "Playing position": "مركز اللعب",
+  "Upload photo": "رفع صورة",
+  "Remove photo": "إزالة الصورة",
+  "JPG or PNG from your device": "ملف JPG أو PNG من جهازك"
 }

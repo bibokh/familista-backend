@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Piyasa değeri (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2544,5 +2544,9 @@
   "This squad number is already taken in this team.": "Bu forma numarası bu takımda zaten kullanılıyor.",
   "A team with this name already exists.": "Bu adda bir takım zaten var.",
   "Your club already has a draft for this staff member. Open it to continue.": "Kulübünüzün bu kişi için zaten bir taslağı var. Devam etmek için açın.",
-  "This draft was sent or withdrawn in the meantime.": "Bu taslak bu arada gönderildi veya geri çekildi."
+  "This draft was sent or withdrawn in the meantime.": "Bu taslak bu arada gönderildi veya geri çekildi.",
+  "Playing position": "Oyun mevkisi",
+  "Upload photo": "Fotoğraf yükle",
+  "Remove photo": "Fotoğrafı kaldır",
+  "JPG or PNG from your device": "Cihazınızdan JPG veya PNG"
 }

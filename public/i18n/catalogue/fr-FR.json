@@ -2544,5 +2544,9 @@
   "This squad number is already taken in this team.": "Ce numéro de maillot est déjà pris dans cette équipe.",
   "A team with this name already exists.": "Une équipe porte déjà ce nom.",
   "Your club already has a draft for this staff member. Open it to continue.": "Votre club a déjà un brouillon pour cette personne. Ouvrez-le pour continuer.",
-  "This draft was sent or withdrawn in the meantime.": "Ce brouillon a été envoyé ou retiré entre-temps."
+  "This draft was sent or withdrawn in the meantime.": "Ce brouillon a été envoyé ou retiré entre-temps.",
+  "Playing position": "Poste",
+  "Upload photo": "Importer une photo",
+  "Remove photo": "Supprimer la photo",
+  "JPG or PNG from your device": "JPG ou PNG depuis votre appareil"
 }
