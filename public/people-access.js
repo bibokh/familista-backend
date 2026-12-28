@@ -191,7 +191,7 @@
     if (!v) return '—';
     var d = new Date(v);
     if (isNaN(d.getTime())) return '—';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString((window.I18N && window.I18N.locale && window.I18N.locale()) || undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
   function relative(v) {
     if (!v) return 'Never signed in';

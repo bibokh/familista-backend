@@ -2862,7 +2862,7 @@ function hydrateTopbarBrand(page) {
     // read used to be State.club — which nothing ever assigns — so the topbar
     // showed the ⚽ glyph even for a club that had a crest.
     var clubId   = _famActiveClubId();
-    var clubName = _clubNameOf(clubId, 'FC Familista');
+    var clubName = _clubNameOf(clubId, '');
     var crestUrl = _clubCrestUrl(clubId);
     if (subtitleEl) {
       subtitleEl.textContent = _b1IsPlatformPage(page) ? 'PLATFORM' : clubName;
@@ -2887,7 +2887,7 @@ function hydrateTopbarBrand(page) {
     try {
       var titleEl = document.getElementById('page-title');
       var pageLabel = (titleEl && titleEl.textContent) || 'Familista';
-      document.title = pageLabel + ' — ' + clubName;
+      document.title = clubName ? pageLabel + ' — ' + clubName : pageLabel;
     } catch (_) {}
   } catch (_) {}
 }
@@ -5335,7 +5335,7 @@ function _ownerHomeForPlatformOwner(user, club) {
           <img class="oh-card-illus" src="/owner-control/art/clubs.webp" alt="" width="576" height="414" decoding="async" draggable="false">
           <div class="oh-card-title">CLUBS</div>
           <div class="oh-card-sub">Football Organizations, Teams, People &amp; Operations</div>
-          <div class="oh-card-list"><span>Pick a club workspace to enter — currently</span> <span data-user-content>${_esc(club.name || 'FC Familista')}</span></div>
+          <div class="oh-card-list"><span>Pick a club workspace to enter — currently</span> <span data-user-content>${_esc(club.name || '—')}</span></div>
           <div class="oh-card-cta">Select a club <span>→</span></div>
         </button>
           </div>
@@ -6241,23 +6241,20 @@ function _sqLineupStats(ctx) {
   // An average is taken over the players it was recorded for, and is absent
   // when it was recorded for nobody.
   var conds = ps.map(function (p) { return p.cond; }).filter(_sqHas);
-  var fit = _sqAvg(conds), chem = null;
-  if (conds.length > 1) {
-    var mc = conds.reduce(function (a, b) { return a + b; }, 0) / conds.length;
-    var varc = conds.reduce(function (a, v) { return a + (v - mc) * (v - mc); }, 0) / conds.length;
-    chem = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(varc) * 2.5)));  // same formula used elsewhere
-  }
+  var fit = _sqAvg(conds);
+  // How the chosen side stands where its players can play: a figure for a full side, and absent for a part of one.
   var balance = null;
   try {
     if (C.ensureBoard) C.ensureBoard();
-    balance = (ps.length && typeof C.balance === 'number') ? C.balance : null;
+    var side = (C.formationSlots || _sqSlotsFor(C.formation) || []).length || 11;
+    balance = ((C.starterIds || []).filter(Boolean).length >= side && typeof C.balance === 'number') ? C.balance : null;
   } catch (e) { balance = null; }
   var inj = 0, susp = 0, avail = 0;
   ps.forEach(function (p) { var a = _sqLuAvailOf(p, C); if (a === 'injured') inj++; else if (a === 'suspended') susp++; else if (a === 'available') avail++; });
   return {
     total: ps.length, ovr: _sqAvg(ps.map(function (p) { return p.qual; }).filter(_sqHas)), balance: balance, fit: fit,
     morale: _sqAvg(ps.filter(function (p) { return _sqMoraleKnown(p.morale); }).map(function (p) { return _sqMoralePct(p.morale); })),
-    chem: chem, injured: inj, suspended: susp, available: avail
+    injured: inj, suspended: susp, available: avail
   };
 }
 // Availability for a player in a given team: the First Team derives it, an age
@@ -6278,7 +6275,6 @@ function _sqLuDash(ctx) {
     + card('bal', 'Team balance', s.balance, '<i>%</i>', 'green')
     + card('fit', 'Average fitness', s.fit, '<i>%</i>', 'teal')
     + card('mor', 'Average morale', s.morale, '<i>%</i>', 'amber')
-    + card('chem', 'Average chemistry', s.chem, '<i>%</i>', 'violet')
     + card('inj', 'Injured', s.injured, '', s.injured ? 'red' : 'muted')
     + card('susp', 'Suspended', s.suspended, '', s.suspended ? 'red' : 'muted')
     + card('avail', 'Available', s.available, '', 'green')
@@ -6512,12 +6508,12 @@ function _sqPanelOverview(p) {
   }).join('');
   var top = _sqTopAttrs(p);
   return '<div class="sq-panel">'
-    + '<div class="sq-sec-title">Player overview</div>'
+    + '<div class="sq-sec-title">Overview</div>'
     + _sqKv([['Position', p.pos], ['Roles', p.roles], ['Age', _sqOr(p.age, ' yrs')], ['Nationality', p.natName],
       ['Height', p.height], ['Preferred foot', _sqFoot(p)], ['Market value', p.value], ['Squad number', p.num ? '#' + p.num : null]])
-    + '<div class="sq-sec-title">Current status</div>'
+    + '<div class="sq-sec-title">Status</div>'
     + '<div class="sq-meters">' + meterHtml + '</div>'
-    + '<div class="sq-sec-title">Key attributes</div>'
+    + '<div class="sq-sec-title">Attributes</div>'
     + (top ? '<div class="sq-attrs">' + top + '</div>' : _sqNote('No attributes recorded for this player yet.'))
     + '</div>';
 }
@@ -6534,8 +6530,8 @@ function _sqPanelSkills(p) {
 function _sqPanelPlaystyle(p) {
   var trained = Array.isArray(p.trainedPositions) ? p.trainedPositions.join(' · ') : p.trainedPositions;
   return '<div class="sq-panel">'
-    + '<div class="sq-sec-title">Playing style</div>'
-    + _sqKv([['Preferred role', p.roles], ['Preferred foot', _sqFoot(p)], ['Best position', p.pos], ['Trained positions', trained]])
+    + '<div class="sq-sec-title">Playstyle</div>'
+    + _sqKv([['Role', p.roles], ['Preferred foot', _sqFoot(p)], ['Playing position', p.pos], ['Trained positions', trained]])
     + '</div>';
 }
 function _sqPanelStats(p) {
@@ -6571,10 +6567,9 @@ function _sqPanelContract(p) {
   // A wage the server withholds from this reader is a dash, like one never set.
   return '<div class="sq-panel">'
     + transfer
-    + '<div class="sq-sec-title">Contract details</div>'
-    + _sqKv([['Weekly wage', _sqHas(p.wageWeekly) ? _sqFmtValue(p.wageWeekly) : null], ['Contract expires', _sqDate(p.contractUntil, true)],
+    + '<div class="sq-sec-title">Contract</div>'
+    + _sqKv([['Weekly wage', _sqHas(p.wageWeekly) ? _sqFmtValue(p.wageWeekly) : null], ['Contract expiry', _sqDate(p.contractUntil, true)],
       ['Market value', p.value], ['Shirt number', p.num ? '#' + p.num : null]])
-    + '<div class="sq-note">Read-only — contract management is not enabled in this view.</div>'
     + '</div>';
 }
 function _sqPlayerPanel(p, tab) {
@@ -6884,10 +6879,10 @@ function _sqField(id, label, type, val, full, more) {
     + '<input id="' + id + '" type="' + type + '" value="' + (val == null ? '' : val) + '"' + (type === 'number' ? ' inputmode="numeric"' : '') + (more || '') + '>'
     + '</div>';
 }
-function _sqSelectField(id, label, opts, full) {
+function _sqSelectField(id, label, opts, full, more) {
   return '<div class="sq-field' + (full ? ' sq-field--full' : '') + '">'
     + '<label for="' + id + '">' + label + '</label>'
-    + '<select id="' + id + '">' + opts + '</select>'
+    + '<select id="' + id + '"' + (more || '') + '>' + opts + '</select>'
     + '</div>';
 }
 // The teams this session may read, for the player form. A player belongs to one of them.
@@ -6942,11 +6937,11 @@ function _sqRenderForm() {
     +   _sqField('sqf-first', 'First name', 'text', p ? _sqEsc(p.firstName) : '', false, need + ' maxlength="100"')
     +   _sqField('sqf-last', 'Last name', 'text', p ? _sqEsc(p.lastName) : '', false, need + ' maxlength="100"')
     +   _sqSelectField('sqf-team', 'Team', _sqOpts(teams.map(function (t) { return [t.id, t.name, true]; }).concat(teamId ? [] : [['', '—']]), teamId))
-    +   _sqSelectField('sqf-pos', 'Playing position', _sqOpts(SQ_POS.map(function (o) { return [o.v, o.v]; }), p ? p.pos : ''))
+    +   _sqSelectField('sqf-pos', 'Playing position', _sqOpts((p && p.pos ? [] : [['', '—']]).concat(SQ_POS.map(function (o) { return [o.v, o.v]; })), p ? p.pos : ''), false, need)
     +   _sqField('sqf-num', 'Squad number', 'number', p ? p.num : '', false, need + range(1, 99))
     +   _sqField('sqf-dob', 'Date of birth', 'date', p && p.dob ? String(p.dob).slice(0, 10) : '', false, need)
     +   _sqField('sqf-nat', 'Nationality', 'text', p && p.natName !== '—' ? _sqEsc(p.natName) : '', false, need + ' maxlength="100"')
-    +   _sqSelectField('sqf-foot', 'Preferred foot', _sqOpts([['Right', 'Right foot'], ['Left', 'Left foot'], ['Both', 'Both feet']], p ? p.foot : 'Right'))
+    +   _sqSelectField('sqf-foot', 'Preferred foot', _sqOpts((p && p.foot ? [] : [['', '—']]).concat([['Right', 'Right foot'], ['Left', 'Left foot'], ['Both', 'Both feet']]), p ? p.foot : ''), false, need)
     +   _sqField('sqf-height', 'Height (cm)', 'number', cm, false, need + range(120, 220))
     +   _sqField('sqf-weight', 'Weight (kg)', 'number', p && p.weight != null ? p.weight : '', false, need + range(30, 140))
     +   _sqField('sqf-qual', 'Rating (40-99)', 'number', p && p.qual != null ? p.qual : '', false, need + range(40, 99))
@@ -6997,11 +6992,11 @@ function _sqFormRead() {
   var num = function (id) { var v = read(id); return v === '' ? null : Math.round(Number(v)); };
   data.firstName = read('sqf-first'); data.lastName = read('sqf-last');
   data.teamId = read('sqf-team') || null;
-  data.pos = read('sqf-pos') || 'CM';
+  data.pos = read('sqf-pos');
   data.num = num('sqf-num');
   data.dob = read('sqf-dob');
   data.natName = read('sqf-nat'); data.nat = _sqFlag(data.natName);
-  data.foot = read('sqf-foot') || 'Right';
+  data.foot = read('sqf-foot');
   data.height = num('sqf-height'); data.weight = num('sqf-weight');
   data.qual = num('sqf-qual');
   data.valueEur = num('sqf-value'); data.form = num('sqf-form');
@@ -8778,31 +8773,26 @@ function _sqTacDrawSvg() {
   return '<defs><marker id="sqtd-ar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f8fafc"/></marker></defs>' + body;
 }
 // side panels — permanent, one per team; reuse existing tokens (glass + accents)
-// Team Balance — reuses the existing engines (_sqMyStats/_sqOppStats for Balance, the same
-// chemistry formula used elsewhere = 100 - stdev(condition)*2.5, avg condition = Fitness, avg morale).
+// Team Balance — reuses the existing engines: _sqMyStats/_sqOppStats for Balance, the average condition as
+// Fitness, the average morale. Nobody records how well players know each other, so no chemistry is shown.
 function _sqTacTeamMetrics(side) {
   if (side === 'opp') {
     // The opponent on this board is a shape, not a squad: how it stands is
-    // known, its chemistry, fitness and morale are not.
+    // known, its fitness and morale are not.
     var os = (typeof _sqOppStats === 'function') ? _sqOppStats() : { balance: 0 };
-    return { formation: _sqTbOppForm(), balance: os.balance || 0, chemistry: null, fitness: null, morale: null, preset: _sqTbTacOpp().style };
+    return { formation: _sqTbOppForm(), balance: os.balance || 0, fitness: null, morale: null, preset: _sqTbTacOpp().style };
   }
   var ms = (typeof _sqMyStats === 'function') ? _sqMyStats() : { ovr: 0, balance: 0 };
   var conds = [], mors = [];
   _sqTbIds().forEach(function (id) { var p = _sqTbP(id); if (!p) return; if (_sqHas(p.cond)) conds.push(p.cond); if (_sqMoraleKnown(p.morale)) mors.push(_sqMoralePct(p.morale)); });
-  var c = _sqAvg(conds), chem = null;
-  if (conds.length > 1) {
-    var varc = conds.reduce(function (a, x) { return a + (x - c) * (x - c); }, 0) / conds.length;
-    chem = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(varc) * 2.5)));
-  }
-  return { formation: _sqTbForm(), balance: ms.balance, chemistry: chem, fitness: c, morale: _sqAvg(mors), preset: _sqTbTac().style, ovr: ms.ovr };
+  return { formation: _sqTbForm(), balance: ms.balance, fitness: _sqAvg(conds), morale: _sqAvg(mors), preset: _sqTbTac().style, ovr: ms.ovr };
 }
 function _sqTacBalanceHtml(side) {
   var m = _sqTacTeamMetrics(side), t = side === 'opp' ? 'opp' : 'my';
   function stat(l, v, key) { return '<div class="sqtac-bal2' + (v != null && v < 70 ? ' is-low' : '') + '" data-bal="' + t + '" data-balkey="' + key + '"><div class="sqtac-bal2-top"><span>' + l + '</span><b class="sqtac-bal2-v">' + _sqOr(v, '%') + '</b></div><div class="sqtac-bal2-track"><i style="width:' + (v || 0) + '%"></i></div></div>'; }
   return '<div class="sqtac-bal">'
     + '<div class="sqtac-bal-top"><span>' + _sqTacEsc(m.formation) + '</span><b>' + _sqTacEsc(m.preset) + '</b></div>'
-    + '<div class="sqtac-bal-grid">' + stat('Balance', m.balance, 'balance') + stat('Chem', m.chemistry, 'chemistry') + stat('Fitness', m.fitness, 'fitness') + stat('Morale', m.morale, 'morale') + '</div>'
+    + '<div class="sqtac-bal-grid">' + stat('Balance', m.balance, 'balance') + stat('Fitness', m.fitness, 'fitness') + stat('Morale', m.morale, 'morale') + '</div>'
     + '<div class="sqtac-bal-warn" data-balwarn="' + t + '"></div></div>';
 }
 // Live Team Balance from the current on-pitch positions — reuses the Overview engine
@@ -14674,6 +14664,8 @@ function _trTitle(s) { return s.objective ? '<span data-user-content>' + _sqEsc(
 function _trBadge(s) { var m = _trTypeMeta(s.type); return '<span class="trn-badge" style="--c:' + m.c + '">' + m.l + '</span>'; }
 function _trCount(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 function _trSessCount(n) { return _trCount(n, 'session', 'sessions'); }
+// A place from the list is a word of the interface; any other is what somebody typed.
+function _trPlace(v) { return !v ? '—' : (TR_LOCS.indexOf(v) >= 0 ? '<span>' : '<span data-user-content>') + _sqEsc(v) + '</span>'; }
 function _trNote(text) { return '<p class="trn-note">' + text + '</p>'; }
 var _TR_AVAIL = { available: 'Available', injured: 'Injured', suspended: 'Suspended', unavailable: 'Unavailable' };
 function _trAvailLabel(a) { return _TR_AVAIL[a] || _TR_AVAIL.unavailable; }
@@ -14889,16 +14881,16 @@ function _trSchedIso(s) {
 // it refused is said, and the sessions are read again.
 var _TR_WRITE = Promise.resolve(), _TR_REFUSED = null, _TR_CREATING = {};
 function _trTrack(p) { _TR_WRITE = Promise.all([_TR_WRITE, p]).catch(function () {}); return p; }
-// A write the server refused is said. A team read from the server says it once its writes are through (_trnSaved).
-function _trRefused(e) { if (_trCtx().serverTeamId) _TR_REFUSED = e || new Error(''); else showToast('Request failed — please try again.', 'error'); }
-function _trnSaved(msg) {
-  if (!_trCtx().serverTeamId) { _trnToast(msg); return; }
+// A write the server refused is said once the writes are through, and nothing is called saved before that (_trnSaved).
+function _trRefused(e) { _TR_REFUSED = e || new Error(''); }
+function _trnSaved() {
   var C = _trCtx(), own = _trCtxId();
   _TR_WRITE.then(function () {
     var no = _TR_REFUSED; _TR_REFUSED = null;
-    try { if (no) showToast(no.message || 'Something went wrong. Please retry.', 'error'); else _trnToast(msg); } catch (e) {}
-    if (_trCtxId() !== own) return;
-    _trPullTeam(_trnRender);
+    try { if (no) showToast(no.message || 'Something went wrong. Please retry.', 'error'); else _trnToast(window.t('common.saved')); } catch (e) {}
+    // What the server refused does not stay on screen as if it had been kept.
+    if ((!no && !C.serverTeamId) || _trCtxId() !== own) return;
+    _trPullBackend(_trnRender);
     if (typeof C.changed === 'function') C.changed();
   });
 }
@@ -14981,6 +14973,13 @@ async function _trSyncComplete(s) {
   } catch (e) { _trRefused(e); }
 }
 function _trSyncDelete(backendId) { if (_trBackendOn() && backendId && _trIsUuid(backendId)) { _trTrack(TrainingAPI.remove(backendId).catch(_trRefused)); } }
+// What the staff wrote. The name a session is stored under when nobody wrote anything ("Technical Session") says
+// no more than its type, which the page shows in the reader's language.
+function _trObjective(row) {
+  if (row.objective) return row.objective;
+  var own = (TR_TYPES.filter(function (t) { return t[0] === row.sessionType; })[0] || [0, 'Training'])[1] + ' Session';
+  return row.title && row.title !== own ? row.title : '';
+}
 function _trBackendToClient(row, sc) {
   // Day and time as the staff's clock showed them; what the row leaves out stays empty.
   var at = new Date(row.scheduledAt), z = function (n) { return (n < 10 ? '0' : '') + n; }, ok = !isNaN(at.getTime());
@@ -14995,7 +14994,7 @@ function _trBackendToClient(row, sc) {
     club: sc.club, team: sc.team, season: sc.season,
     date: ok ? at.getFullYear() + '-' + z(at.getMonth() + 1) + '-' + z(at.getDate()) : '',
     startTime: row.startTime || (ok ? z(at.getHours()) + ':' + z(at.getMinutes()) : ''), duration: row.duration || null,
-    type: row.sessionType || '', objective: row.objective || row.title || '', location: row.location || '',
+    type: row.sessionType || '', objective: _trObjective(row), location: row.location || '',
     players: players, formation: row.formation || '', tacticalFocus: row.tacticalFocus || '',
     intensity: row.intensity || '', pitch: row.pitch || '', weather: row.weather || '', temperature: row.temperature || '', equipment: row.equipment || '', coach: row.coachName || '',
     // The chosen drills are kept in the browser that chose them.
@@ -15012,7 +15011,7 @@ function _trRowRecorded(row, sc) {
   s.teamId = sc.teamId;
   if (!isNaN(at)) { s.date = at.getFullYear() + '-' + two(at.getMonth() + 1) + '-' + two(at.getDate()); s.startTime = row.startTime || two(at.getHours()) + ':' + two(at.getMinutes()); }
   s.duration = row.duration || null; s.location = row.location || ''; s.formation = row.formation || ''; s.tacticalFocus = row.tacticalFocus || ''; s.intensity = row.intensity || '';
-  s.objective = row.objective || row.title || ''; s.type = row.sessionType || '';
+  s.objective = _trObjective(row); s.type = row.sessionType || '';
   return s;
 }
 // One team's sessions and the marks taken at them, read from the server and kept in memory only.
@@ -15181,7 +15180,7 @@ function _trnSessionsReal() {
       + '<span class="trn-scard-l">' + _trBadge(s) + _trStatusBadge(s) + '</span>'
       + '<span class="trn-scard-date">' + _trJoin([_trFmtDate(s.date), s.startTime]) + '</span>'
       + '<b class="trn-scard-obj">' + _trTitle(s) + '</b>'
-      + '<span class="trn-scard-meta"><span>&#9201; <bdi>' + (_trMin(s) || '—') + '</bdi></span><span data-user-content>&#128205; ' + (_sqEsc(s.location) || '—') + '</span><span>&#128101; ' + attTxt + '</span></span>'
+      + '<span class="trn-scard-meta"><span>&#9201; <bdi>' + (_trMin(s) || '—') + '</bdi></span><span>&#128205; ' + _trPlace(s.location) + '</span><span>&#128101; ' + attTxt + '</span></span>'
       + '<span class="trn-scard-foot"><span>' + _trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) + '</span>' + (s.status === 'completed' && p ? '<span class="trn-scard-mvp" data-user-content>&#11088; ' + _sqEsc(_trnLast(p.name)) + (s.sessionRating ? ' &middot; ' + s.sessionRating + '/10' : '') + '</span>' : '<span class="trn-scard-open">Open</span>') + '</span>'
       + '</button>';
   }).join('');
@@ -15205,23 +15204,23 @@ function _trnSessionDrills(s) {
 function _trnSessionContext(s) {
   // What is entered now and then appears when it is entered.
   var rows = [['Training type', _trTypeMeta(s.type).l], ['Intensity', s.intensity], ['Duration', _trMin(s)], ['Pitch', s.pitch || s.location, 1], ['Coach', s.coach, 1], ['Weather', s.weather, 1], ['Temperature', s.temperature, 1], ['Equipment', s.equipment, 1]].filter(function (r, i) { return i < 4 || r[1]; });
-  return '<div class="trn-rmetrics">' + rows.map(function (r) { return _trnStat(r[0], r[1] ? (r[2] ? '<span data-user-content>' + _sqEsc(r[1]) + '</span>' : _sqEsc(r[1])) : null, '', 'violet'); }).join('') + '</div>';
+  return '<div class="trn-rmetrics trn-rmetrics--words">' + rows.map(function (r) { return _trnStat(r[0], r[1] ? (r[2] ? _trPlace(r[1]) : _sqEsc(r[1])) : null, '', 'violet'); }).join('') + '</div>';
 }
 function _trnSessionDetail(s) {
   var players = _trSessIds(s).map(_trP).filter(Boolean), edit = _trMayEdit();
   // A stored session is deleted by a club administrator; one that never left this browser, by its author.
   var mayDelete = edit && s.status !== 'completed' && (!s.backendId || canManagePlayers({ deleteOnly: true }));
   var att = _TRN.att || {}, perf = _TRN.perf || {};
-  var head = '<div class="trn-det-head"><button class="trn-btn trn-btn--ghost" data-trn-act="back" type="button">' + _dirArrow('&#8249;') + ' All sessions</button>'
+  var head = '<div class="trn-det-head"><button class="trn-btn trn-btn--ghost" data-trn-act="back" type="button">' + _dirArrow('&#8249;') + ' Sessions</button>'
     + '<div class="trn-det-title">' + _trBadge(s) + _trStatusBadge(s) + '<b>' + _trTitle(s) + '</b></div>'
-    + '<div class="trn-det-meta"><span>&#128197; ' + _trFmtDate(s.date) + '</span><span>&#9201; ' + (_trJoin([s.startTime, _trMin(s)]) || '—') + '</span><span data-user-content>&#128205; ' + (_sqEsc(s.location) || '—') + '</span><span>&#9917; ' + (_trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) || '—') + '</span></div>'
+    + '<div class="trn-det-meta"><span>&#128197; ' + _trFmtDate(s.date) + '</span><span>&#9201; ' + (_trJoin([s.startTime, _trMin(s)]) || '—') + '</span><span>&#128205; ' + _trPlace(s.location) + '</span><span>&#9917; ' + (_trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) || '—') + '</span></div>'
     + (mayDelete ? '<button class="trn-btn trn-btn--danger-ghost" data-trn-act="delsession" data-trn-id="' + s.id + '" type="button">Delete</button>' : '') + '</div>';
-  var tools = !edit ? '' : '<div class="trn-stools"><button class="trn-btn trn-btn--sm" data-trn-act="dupsession" data-trn-id="' + s.id + '" type="button">&#128203; Duplicate</button><button class="trn-btn trn-btn--sm" data-trn-act="savetemplate" data-trn-id="' + s.id + '" type="button">&#11088; Save as template</button></div>';
+  var tools = !edit ? '' : '<div class="trn-stools"><button class="trn-btn trn-btn--sm" data-trn-act="dupsession" data-trn-id="' + s.id + '" type="button"><span aria-hidden="true">&#128203;</span> Duplicate</button><button class="trn-btn trn-btn--sm" data-trn-act="savetemplate" data-trn-id="' + s.id + '" type="button"><span aria-hidden="true">&#11088;</span> Save as template</button></div>';
   // The drills of a session are kept on the device, not in its record: a team read from the server has no drill list.
   var extras = _trRec() ? tools + _trnPanel('Session', '', _trnSessionContext(s)) : tools
-    + '<div class="trn-grid2">' + _trnPanel('Session', '', _trnSessionContext(s)) + _trnPanel('Drills', (s.drills || []).length ? (s.drills || []).length + ' selected' : '', _trnSessionDrills(s)) + '</div>';
+    + '<div class="trn-grid2">' + _trnPanel('Session', '', _trnSessionContext(s)) + _trnPanel('Drills', (s.drills || []).length || '', _trnSessionDrills(s)) + '</div>';
   if (s.status === 'completed' || (!edit && _trMarks([s]).total)) return head + extras + _trnCompletedView(s);
-  if (!edit) return head + extras + _trnPanel('Players', players.length + ' selected', _trCards(players.map(function (p) { return _trCard(p, p.pos, _trAvail(p) === 'available' ? 'available' : 'injured'); }), 'None'));
+  if (!edit) return head + extras + _trnPanel('Players', players.length, _trCards(players.map(function (p) { return _trCard(p, p.pos, _trAvail(p) === 'available' ? 'available' : 'injured'); }), 'None'));
   // attendance center
   var attStates = [['present', 'Present'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused'], ['injured', 'Injured']];
   var attRows = players.map(function (p) {
@@ -15229,18 +15228,18 @@ function _trnSessionDetail(s) {
     var btns = attStates.map(function (a) { return '<button class="trn-astate trn-astate--' + a[0] + (cur === a[0] ? ' is-on' : '') + '" data-trn-act="att" data-trn-id="' + p.id + '" data-trn-v="' + a[0] + '" type="button">' + a[1] + '</button>'; }).join('');
     return '<div class="trn-arow"><span class="trn-arow-p">' + _trnAvatar(p) + '<span><b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b><i>' + p.pos + (p.num ? ' · #' + p.num : '') + (avail !== 'available' ? ' · <em class="trn-unavail">' + _trAvailLabel(avail) + '</em>' : '') + '</i></span></span><span class="trn-astates">' + btns + '</span></div>';
   }).join('');
-  var attPanel = _trnPanel('Attendance', players.length + ' players', '<div class="trn-atools"><button class="trn-btn trn-btn--sm" data-trn-act="markall" type="button">Mark all present</button><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="saveatt" type="button">Save attendance</button></div>'
+  var attPanel = _trnPanel('Attendance', players.length + ' players', '<div class="trn-atools"><button class="trn-btn trn-btn--sm" data-trn-act="markall" type="button">Mark all present</button><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="saveatt" type="button">Save</button></div>'
     + '<div class="trn-arows">' + attRows + '</div>'
-    + (_trRec() ? '' : '<div class="trn-afield"><label>Attendance notes (optional)</label><input id="trn-attnote" class="trn-input" type="text" value="' + _sqEsc(s.attendanceNotes || '') + '" placeholder="e.g. bus arrived late from school"></div>'));
+    + (_trRec() ? '' : '<div class="trn-afield"><label for="trn-attnote">Notes</label><input id="trn-attnote" class="trn-input" type="text" value="' + _sqEsc(s.attendanceNotes || '') + '">' + _trNote('Saved on this device') + '</div>'));
   // performance
   var perfRows = players.map(function (p) {
-    var pf = perf[p.id] || {}, part = pf.participation || (_trRec() ? '' : 'full'), rating = pf.rating || 0;
+    var pf = perf[p.id] || {}, part = pf.participation || '', rating = pf.rating || 0;
     var rbtns = ''; for (var r = 1; r <= 10; r++) rbtns += '<button class="trn-rbtn' + (rating === r ? ' is-on' : '') + '" data-trn-act="rate" data-trn-id="' + p.id + '" data-trn-v="' + r + '" type="button">' + r + '</button>';
     return '<div class="trn-prow"><span class="trn-prow-p">' + _trnAvatar(p) + '<b data-user-content>' + _sqEsc(_trnLast(p.name)) + '</b></span>'
       + '<span class="trn-part"><button class="trn-partb' + (part === 'full' ? ' is-on' : '') + '" data-trn-act="part" data-trn-id="' + p.id + '" data-trn-v="full" type="button">Full</button><button class="trn-partb' + (part === 'partial' ? ' is-on' : '') + '" data-trn-act="part" data-trn-id="' + p.id + '" data-trn-v="partial" type="button">Partial</button></span>'
       + '<span class="trn-rbtns">' + rbtns + '</span></div>';
   }).join('');
-  var perfPanel = _trnPanel('Player performance', 'Rate 1–10 · optional', '<div class="trn-atools"><span class="trn-def-l">Apply rating to all:</span><span class="trn-defr" id="trn-defrow">' + (function () { var b = ''; for (var r = 5; r <= 9; r++) b += '<button class="trn-rbtn" data-trn-act="rateall" data-trn-v="' + r + '" type="button">' + r + '</button>'; return b; })() + '</span><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="saveperf" type="button">Save ratings</button></div>'
+  var perfPanel = _trnPanel('Player ratings', '', '<div class="trn-atools"><span class="trn-def-l">All</span><span class="trn-defr" id="trn-defrow">' + (function () { var b = ''; for (var r = 5; r <= 9; r++) b += '<button class="trn-rbtn" data-trn-act="rateall" data-trn-v="' + r + '" type="button">' + r + '</button>'; return b; })() + '</span><button class="trn-btn trn-btn--sm trn-btn--primary" data-trn-act="saveperf" type="button">Save</button></div>'
     + '<div class="trn-prows">' + perfRows + '</div>');
   // complete
   var completeBar;
@@ -15249,16 +15248,18 @@ function _trnSessionDetail(s) {
     var c = { present: 0, late: 0, absent: 0, excused: 0, injured: 0 }; _trSessIds(s).forEach(function (id) { var a = att2[id]; if (a && c[a] != null) c[a]++; });
     var rs = []; _trSessIds(s).forEach(function (id) { var pf = perf2[id]; if (pf && pf.rating) rs.push(pf.rating); });
     var avg = rs.length ? (rs.reduce(function (x, y) { return x + y; }, 0) / rs.length).toFixed(2) : '—';
-    var sum = '<div class="trn-csum">' + _trnStat('Present', c.present, '', 'green') + _trnStat('Late', c.late, '', 'amber') + _trnStat('Absent', c.absent, '', c.absent ? 'red' : 'muted') + _trnStat('Injured', c.injured, '', c.injured ? 'red' : 'muted') + _trnStat('Average rating', avg, '/10', 'blue') + _trnStat('Duration', s.duration || null, 'min', 'violet') + '</div>';
-    var bestOpts = '<option value="">— none —</option>' + players.map(function (p) { return _trPlayerOpt(p, false); }).join('');
+    // Until somebody is marked there is nothing to count.
+    var marked = c.present + c.late + c.absent + c.excused + c.injured, n = function (k) { return marked ? c[k] : null; };
+    var sum = '<div class="trn-csum">' + _trnStat('Present', n('present'), '', 'green') + _trnStat('Late', n('late'), '', 'amber') + _trnStat('Absent', n('absent'), '', c.absent ? 'red' : 'muted') + _trnStat('Injured', n('injured'), '', c.injured ? 'red' : 'muted') + _trnStat('Average rating', avg, '/10', 'blue') + _trnStat('Duration', s.duration || null, 'min', 'violet') + '</div>';
+    var bestOpts = '<option value="">—</option>' + players.map(function (p) { return _trPlayerOpt(p, false); }).join('');
     var srb = ''; for (var r2 = 1; r2 <= 10; r2++) srb += '<button class="trn-rbtn' + ((_TRN.sr || 0) === r2 ? ' is-on' : '') + '" data-trn-act="srate" data-trn-v="' + r2 + '" type="button">' + r2 + '</button>';
-    completeBar = _trnPanel('Complete session', 'Confirm summary', sum
-      + '<div class="trn-cfields"><div class="trn-afield"><label>Session rating (1–10)</label><div class="trn-rbtns">' + srb + '</div></div>'
-      + '<div class="trn-afield"><label>Best player</label><select id="trn-bestp" class="trn-input">' + bestOpts + '</select></div></div>'
-      + '<div class="trn-afield"><label>Coach note (optional)</label><input id="trn-cnote" class="trn-input" type="text" placeholder="Session summary…"></div>'
-      + '<div class="trn-atools"><button class="trn-btn trn-btn--ghost" data-trn-act="cancelcomplete" type="button">Cancel</button><button class="trn-btn trn-btn--primary" data-trn-act="confirmcomplete" type="button">Confirm &amp; complete</button></div>');
+    completeBar = _trnPanel('Complete session', '', sum
+      + '<div class="trn-cfields"><div class="trn-afield" role="group" aria-labelledby="trn-srate"><span class="trn-lbl" id="trn-srate">Session rating</span><div class="trn-rbtns">' + srb + '</div></div>'
+      + '<div class="trn-afield"><label for="trn-bestp">Best player</label><select id="trn-bestp" class="trn-input">' + bestOpts + '</select></div></div>'
+      + '<div class="trn-afield"><label for="trn-cnote">Notes</label><input id="trn-cnote" class="trn-input" type="text"></div>'
+      + '<div class="trn-atools"><button class="trn-btn trn-btn--ghost" data-trn-act="cancelcomplete" type="button">Cancel</button><button class="trn-btn trn-btn--primary" data-trn-act="confirmcomplete" type="button">Confirm</button></div>');
   } else {
-    completeBar = '<div class="trn-completebar"><div><b>Finished training?</b><span>Confirm the summary, add a session rating &amp; best player. Reports update automatically.</span></div><button class="trn-btn trn-btn--complete" data-trn-act="complete" type="button">&#10003; Complete Session</button></div>';
+    completeBar = '<div class="trn-completebar"><button class="trn-btn trn-btn--complete" data-trn-act="complete" type="button"><span aria-hidden="true">&#10003;</span> Complete session</button></div>';
   }
   return head + extras + attPanel + perfPanel + completeBar;
 }
@@ -15273,7 +15274,7 @@ function _trnCompletedView(s) {
   var note = s.coachNote ? '<span class="trn-mvp-note" data-user-content>“' + _sqEsc(s.coachNote) + '”</span>' : '';
   var mvp = bp || note ? '<div class="trn-mvpbox">' + (bp ? '<span aria-hidden="true">&#11088;</span> <b>Best player</b> <span data-user-content>' + _sqEsc(bp.name) + '</span>' : '') + note + '</div>' : '';
   if (s._attUnread) sum = _trNote('Something went wrong. Please retry.');
-  return _trnPanel(s.status === 'completed' ? 'Completed session summary' : 'Attendance', _trFmtDate(s.date), sum + mvp + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Attendance</th><th>Participation</th><th>Rating</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
+  return _trnPanel(s.status === 'completed' ? 'Completed' : 'Attendance', _trFmtDate(s.date), sum + mvp + '<div class="trn-att-wrap"><table class="trn-att-table"><thead><tr><th>Player</th><th>Attendance</th><th>Participation</th><th>Rating</th></tr></thead><tbody>' + rows + '</tbody></table></div>');
 }
 // ── create-session modal + best-player explanation modal ──
 function _trnNotifHtml() {
@@ -15321,42 +15322,47 @@ function _trnModalHtml() {
   if (_TRN.modal === 'medprofile') return _trnMedProfileHtml();
   if (_TRN.modal !== 'create') return '';
   var d = _TRN.draft || _trDefaultDraft(), step = _TRN.step || 1;
-  var dots = '<div class="trn-steps">' + [1, 2, 3].map(function (n) { return '<span class="trn-stepdot' + (step === n ? ' is-on' : step > n ? ' is-done' : '') + '">' + n + '</span>' + (n < 3 ? '<i class="trn-stepline"></i>' : ''); }).join('') + '</div>';
+  var titles = ['Details', 'Players', 'Training plan'];
+  var dots = '<div class="trn-steps">' + titles.map(function (t, i) { var n = i + 1; return '<span class="trn-stepdot' + (step === n ? ' is-on' : step > n ? ' is-done' : '') + '"' + (step === n ? ' aria-current="step"' : '') + '>' + n + '</span>' + (n < 3 ? '<i class="trn-stepline"></i>' : ''); }).join('') + '</div>';
+  // Every field has its label, and a choice keeps its own value whatever language its name is shown in.
+  var field = function (id, label, control) { return '<div class="trn-afield"><label for="' + id + '">' + label + '</label>' + control + '</div>'; };
+  var text = function (id, label, v, kind) { return field(id, label, '<input id="' + id + '" class="trn-input" ' + (kind || 'type="text"') + ' value="' + _sqEsc(v == null ? '' : String(v)) + '">'); };
+  var pick = function (id, label, list, v, must) {
+    // A place or a shape that is not on the list came with the session it was copied from, and stays.
+    var known = !v || list.some(function (o) { return o[0] === v; });
+    return field(id, label, '<select id="' + id + '" class="trn-input">' + (must ? '' : '<option value="">—</option>')
+      + list.map(function (o) { return '<option value="' + _sqEsc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + _sqEsc(o[1]) + '</option>'; }).join('')
+      + (known ? '' : '<option value="' + _sqEsc(v) + '" selected data-user-content>' + _sqEsc(v) + '</option>') + '</select>');
+  };
+  var named = function (x) { return [x, x]; };
   var body;
   if (step === 1) {
     body = '<div class="trn-form">'
-      + '<div class="trn-frow"><div class="trn-afield"><label>Date</label><input id="trn-f-date" class="trn-input" type="date" value="' + d.date + '"></div>'
-      + '<div class="trn-afield"><label>Start time</label><input id="trn-f-time" class="trn-input" type="time" value="' + d.startTime + '"></div>'
-      + '<div class="trn-afield"><label>Duration (min)</label><input id="trn-f-dur" class="trn-input" type="number" min="20" max="180" value="' + d.duration + '"></div></div>'
-      + '<div class="trn-frow"><div class="trn-afield"><label>Training type</label><select id="trn-f-type" class="trn-input">' + _trTypes().map(function (t) { return '<option value="' + t[0] + '"' + (d.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>'
-      + '<div class="trn-afield"><label>Location</label><select id="trn-f-loc" class="trn-input"><option value="">—</option>' + TR_LOCS.map(function (l) { return '<option' + (d.location === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div></div>'
-      + '<div class="trn-afield"><label>Main objective</label><input id="trn-f-obj" class="trn-input" type="text" value="' + _sqEsc(d.objective) + '" placeholder="e.g. sharpen pressing triggers"></div>'
-      + '<div class="trn-frow"><div class="trn-afield"><label>Intensity</label><select id="trn-f-int" class="trn-input"><option value="">—</option>' + ['Low', 'Medium', 'High', 'Max'].map(function (x) { return '<option' + (d.intensity === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>'
-      + '<div class="trn-afield"><label>Pitch</label><input id="trn-f-pitch" class="trn-input" type="text" value="' + _sqEsc(d.pitch || '') + '" placeholder="e.g. Main grass"></div>'
-      + '<div class="trn-afield"><label>Coach</label><input id="trn-f-coach" class="trn-input" type="text" value="' + _sqEsc(d.coach || '') + '" placeholder="Session lead"></div></div>'
-      + '<div class="trn-frow"><div class="trn-afield"><label>Weather</label><input id="trn-f-weather" class="trn-input" type="text" value="' + _sqEsc(d.weather || '') + '" placeholder="e.g. Clear"></div>'
-      + '<div class="trn-afield"><label>Temperature</label><input id="trn-f-temp" class="trn-input" type="text" value="' + _sqEsc(d.temperature || '') + '" placeholder="e.g. 18°C"></div>'
-      + '<div class="trn-afield"><label>Equipment</label><input id="trn-f-equip" class="trn-input" type="text" value="' + _sqEsc(d.equipment || '') + '" placeholder="e.g. Cones, bibs, goals"></div></div>'
+      + '<div class="trn-frow">' + text('trn-f-date', 'Date', d.date, 'type="date"') + text('trn-f-time', 'Start time', d.startTime, 'type="time"') + text('trn-f-dur', 'Duration <span>(min)</span>', d.duration, 'type="number" min="20" max="180"') + '</div>'
+      + '<div class="trn-frow">' + pick('trn-f-type', 'Training type', _trTypes(), d.type, true) + pick('trn-f-loc', 'Location', TR_LOCS.map(named), d.location) + '</div>'
+      + text('trn-f-obj', 'Main objective', d.objective)
+      + '<div class="trn-frow">' + pick('trn-f-int', 'Intensity', ['Low', 'Medium', 'High', 'Max'].map(named), d.intensity) + text('trn-f-pitch', 'Pitch', d.pitch) + text('trn-f-coach', 'Coach', d.coach) + '</div>'
+      + '<div class="trn-frow">' + text('trn-f-weather', 'Weather', d.weather) + text('trn-f-temp', 'Temperature', d.temperature) + text('trn-f-equip', 'Equipment', d.equipment) + '</div>'
       + '</div>';
   } else if (step === 2) {
-    var rows = _trRoster().map(function (p) {
-      var on = d.players.indexOf(p.id) >= 0, avail = _trAvail(p);
-      return '<button class="trn-psel' + (on ? ' is-on' : '') + (avail !== 'available' ? ' is-unavail' : '') + '" data-trn-act="togglep" data-trn-id="' + p.id + '" type="button">' + _trnAvatar(p) + '<span class="trn-psel-nm" data-user-content>' + _sqEsc(_trnLast(p.name)) + '</span><span class="trn-psel-pos">' + p.pos + '</span>' + (avail !== 'available' ? '<span class="trn-psel-flag">' + _trAvailLabel(avail) + '</span>' : '<span class="trn-psel-check">&#10003;</span>') + '</button>';
+    var team = _trRoster(), picked = function (p) { return d.players.indexOf(p.id) >= 0; };
+    var rows = team.map(function (p) {
+      var on = picked(p), avail = _trAvail(p);
+      return '<button class="trn-psel' + (on ? ' is-on' : '') + (avail !== 'available' ? ' is-unavail' : '') + '" data-trn-act="togglep" data-trn-id="' + p.id + '" type="button" aria-pressed="' + on + '">' + _trnAvatar(p) + '<span class="trn-psel-nm" data-user-content>' + _sqEsc(_trnLast(p.name)) + '</span><span class="trn-psel-pos">' + p.pos + '</span>' + (avail !== 'available' ? '<span class="trn-psel-flag">' + _trAvailLabel(avail) + '</span>' : '<span class="trn-psel-check" aria-hidden="true">&#10003;</span>') + '</button>';
     }).join('');
-    body = '<div class="trn-ptools"><span>' + d.players.length + ' of ' + _trRoster().length + ' selected</span><span class="trn-ptools-b"><button class="trn-btn trn-btn--sm" data-trn-act="selall" type="button">Select all</button><button class="trn-btn trn-btn--sm" data-trn-act="clrall" type="button">Clear all</button></span></div><div class="trn-pgrid">' + rows + '</div><p class="trn-note">Injured / unavailable players are flagged — you can still call them in for modified work.</p>';
+    body = !team.length ? _trEmpty('&#128101;', 'No players in this team yet.', '', false)
+      : '<div class="trn-ptools"><bdi aria-live="polite">' + team.filter(picked).length + ' / ' + team.length + '</bdi><span class="trn-ptools-b"><button class="trn-btn trn-btn--sm" data-trn-act="selall" type="button">All</button><button class="trn-btn trn-btn--sm" data-trn-act="clrall" type="button">None</button></span></div><div class="trn-pgrid">' + rows + '</div>';
   } else {
-    var drills = (typeof DE_DRILLS !== 'undefined' ? DE_DRILLS : []).map(function (dr) { var on = d.drills.indexOf(dr.id) >= 0, ac = (typeof DE_CATS !== 'undefined' && DE_CATS[dr.cat]) ? DE_CATS[dr.cat] : '148,163,184'; return '<button class="trn-dsel' + (on ? ' is-on' : '') + '" style="--c:' + ac + '" data-trn-act="toggled" data-trn-id="' + dr.id + '" type="button"><b>' + _sqEsc(dr.name) + '</b><span>' + dr.cat + '</span></button>'; }).join('');
-    body = '<div class="trn-frow"><div class="trn-afield"><label>Formation (session override)</label><select id="trn-f-form" class="trn-input"><option value="">—</option>' + (_trFormNames().length ? _trFormNames() : ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2']).map(function (f) { return '<option' + (d.formation === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div>'
-      + '<div class="trn-afield"><label>Tactical focus</label><select id="trn-f-foc" class="trn-input"><option value="">—</option>' + TR_FOCI.map(function (f) { return '<option' + (d.tacticalFocus === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select></div></div>'
-      + (_trRec() ? '' : '<div class="trn-afield"><label>Drills from the Encyclopedia (optional · ' + d.drills.length + ' selected)</label><div class="trn-dgrid">' + drills + '</div></div>')
-      + '<p class="trn-note">Formation &amp; tactical focus default to the club setup and only apply to this session — they don\'t change your saved Formation / Tactics.</p>';
+    var drills = (typeof DE_DRILLS !== 'undefined' ? DE_DRILLS : []).map(function (dr) { var on = d.drills.indexOf(dr.id) >= 0, ac = (typeof DE_CATS !== 'undefined' && DE_CATS[dr.cat]) ? DE_CATS[dr.cat] : '148,163,184'; return '<button class="trn-dsel' + (on ? ' is-on' : '') + '" style="--c:' + ac + '" data-trn-act="toggled" data-trn-id="' + dr.id + '" type="button" aria-pressed="' + on + '"><b>' + _sqEsc(dr.name) + '</b><span>' + dr.cat + '</span></button>'; }).join('');
+    var forms = _trFormNames().length ? _trFormNames() : ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '5-3-2'];
+    body = '<div class="trn-frow">' + pick('trn-f-form', 'Formation', forms.map(named), d.formation) + pick('trn-f-foc', 'Tactical focus', TR_FOCI.map(named), d.tacticalFocus) + '</div>'
+      + (_trRec() ? '' : '<div class="trn-afield" role="group" aria-labelledby="trn-f-drills"><div class="trn-ptools"><span id="trn-f-drills">Drills</span><bdi aria-live="polite">' + d.drills.length + '</bdi></div><div class="trn-dgrid">' + drills + '</div>' + _trNote('Saved on this device') + '</div>');
   }
   var foot = '<div class="trn-modal-foot">'
-    + (step > 1 ? '<button class="trn-btn trn-btn--ghost" data-trn-act="stepback" type="button">&#8249; Back</button>' : '<span></span>')
-    + (step < 3 ? '<button class="trn-btn trn-btn--primary" data-trn-act="stepnext" type="button">Next &#8250;</button>' : '<button class="trn-btn trn-btn--complete" data-trn-act="createsession" type="button">&#10003; Create Session</button>')
+    + (step > 1 ? '<button class="trn-btn trn-btn--ghost" data-trn-act="stepback" type="button">' + _dirArrow('&#8249;') + ' Back</button>' : '<span></span>')
+    + (step < 3 ? '<button class="trn-btn trn-btn--primary" data-trn-act="stepnext" type="button">Next ' + _dirArrow('&#8250;') + '</button>' : '<button class="trn-btn trn-btn--complete" data-trn-act="createsession" type="button">+ Create Session</button>')
     + '</div>';
-  var titles = ['Session details', 'Select players', 'Training plan'];
-  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card"><div class="trn-modal-h"><b>New training session</b><span class="trn-modal-step">Step ' + step + ' of 3 · ' + titles[step - 1] + '</span><button class="trn-modal-x" data-trn-act="closemodal" type="button">&#10005;</button></div>' + dots + '<div class="trn-modal-b">' + body + '</div>' + foot + '</div>';
+  return '<div class="trn-modal-bd" data-trn-act="closemodal"></div><div class="trn-modal-card" role="dialog" aria-modal="true" aria-labelledby="trn-modal-t"><div class="trn-modal-h"><b id="trn-modal-t">New training session</b><span class="trn-modal-step">' + titles[step - 1] + '</span><button class="trn-modal-x" data-trn-act="closemodal" type="button" aria-label="Close">&#10005;</button></div>' + dots + '<div class="trn-modal-b">' + body + '</div>' + foot + '</div>';
 }
 function _trnExplainHtml() {
   var e = _TRN.explain || {}, p = _trP(e.pid), a = e.agg;
@@ -16231,10 +16237,9 @@ function _trnOpenSession(id) {
   var s = _trSession(id); if (!s) return;
   _TRN.tab = 'sessions'; _TRN.open = id; _TRN.completing = false; _TRN.sr = 0; _TRN.att = {}; _TRN.perf = {};
   _trSessIds(s).forEach(function (pid) {
-    _TRN.att[pid] = (s.attendance && s.attendance[pid]) ? s.attendance[pid] : _trRec() ? '' : _trAvail(_trP(pid)) === 'injured' ? 'injured' : 'present';
+    _TRN.att[pid] = (s.attendance && s.attendance[pid]) || '';
     var pf = s.performance && s.performance[pid];
-    _TRN.perf[pid] = pf ? { participation: pf.participation || 'full', rating: pf.rating || 0, note: pf.note || '' } : { participation: _trRec() ? null : 'full', rating: 0, note: '' };
-    if (_trRec() && pf) _TRN.perf[pid].participation = pf.participation || null;
+    _TRN.perf[pid] = { participation: (pf && pf.participation) || null, rating: (pf && pf.rating) || 0, note: (pf && pf.note) || '' };
   });
   _trnWinOpen('sessions'); _trnRenderModal();
 }
@@ -16250,16 +16255,16 @@ function _trnAction(act, el) {
     case 'selall': _TRN.draft.players = _trRoster().map(function (p) { return p.id; }); _trnRenderModal(); break;
     case 'clrall': _TRN.draft.players = []; _trnRenderModal(); break;
     case 'toggled': { var dd = _TRN.draft.drills, j = dd.indexOf(id); if (j >= 0) dd.splice(j, 1); else dd.push(id); _trnRenderModal(); break; }
-    case 'createsession': { _trnReadStep(3); var d = _TRN.draft; if (!d.date) d.date = new Date().toISOString().slice(0, 10); trCreateSession(d); _TRN.modal = null; _TRN.tab = 'sessions'; _TRN.open = null; _trnWinOpen('sessions', true); _trnSaved('Session created'); _trnRender(); break; }
+    case 'createsession': { _trnReadStep(3); var d = _TRN.draft; if (!d.date) d.date = new Date().toISOString().slice(0, 10); trCreateSession(d); _TRN.modal = null; _TRN.tab = 'sessions'; _TRN.open = null; _trnWinOpen('sessions', true); _trnSaved(); _trnRender(); break; }
     case 'open': case 'opensession': _trnOpenSession(id); break;
     case 'back': _TRN.open = null; _TRN.completing = false; _trnRender(); break;
     case 'att': if (_TRN.att) _TRN.att[id] = v; _trnRenderBody(); break;
     case 'markall': { var sm = _trSession(_TRN.open); if (sm) _trSessIds(sm).forEach(function (pid) { _TRN.att[pid] = 'present'; }); _trnRenderBody(); break; }
-    case 'saveatt': { var en = _trnEl('trn-attnote'); trSaveAttendance(_TRN.open, _TRN.att, en ? en.value : ''); _trnSaved('Attendance saved'); _trnRender(); break; }
-    case 'rate': _TRN.perf[id] = _TRN.perf[id] || { participation: 'full', rating: 0 }; _TRN.perf[id].rating = parseInt(v, 10) || 0; _trnRenderBody(); break;
-    case 'part': _TRN.perf[id] = _TRN.perf[id] || { participation: 'full', rating: 0 }; _TRN.perf[id].participation = v; _trnRenderBody(); break;
-    case 'rateall': { var sr = _trSession(_TRN.open); if (sr) _trSessIds(sr).forEach(function (pid) { _TRN.perf[pid] = _TRN.perf[pid] || { participation: 'full', rating: 0 }; _TRN.perf[pid].rating = parseInt(v, 10) || 0; }); _trnRenderBody(); break; }
-    case 'saveperf': trSavePerformance(_TRN.open, _TRN.perf); _trnSaved('Ratings saved'); _trnRender(); break;
+    case 'saveatt': { var en = _trnEl('trn-attnote'); trSaveAttendance(_TRN.open, _TRN.att, en ? en.value : ''); _trnSaved(); _trnRender(); break; }
+    case 'rate': _TRN.perf[id] = _TRN.perf[id] || { participation: null, rating: 0 }; _TRN.perf[id].rating = parseInt(v, 10) || 0; _trnRenderBody(); break;
+    case 'part': _TRN.perf[id] = _TRN.perf[id] || { participation: null, rating: 0 }; _TRN.perf[id].participation = v; _trnRenderBody(); break;
+    case 'rateall': { var sr = _trSession(_TRN.open); if (sr) _trSessIds(sr).forEach(function (pid) { _TRN.perf[pid] = _TRN.perf[pid] || { participation: null, rating: 0 }; _TRN.perf[pid].rating = parseInt(v, 10) || 0; }); _trnRenderBody(); break; }
+    case 'saveperf': trSavePerformance(_TRN.open, _TRN.perf); _trnSaved(); _trnRender(); break;
     case 'complete': _TRN.completing = true; _TRN.sr = 0; _trnRenderBody(); break;
     case 'srate': _TRN.sr = parseInt(v, 10) || 0; _trnRenderBody(); break;
     case 'cancelcomplete': _TRN.completing = false; _trnRenderBody(); break;
@@ -16268,9 +16273,9 @@ function _trnAction(act, el) {
       trSavePerformance(_TRN.open, _TRN.perf);
       var bpEl = _trnEl('trn-bestp'), cnEl = _trnEl('trn-cnote');
       trCompleteSession(_TRN.open, { sessionRating: _TRN.sr || null, bestPlayer: bpEl ? bpEl.value : '', coachNote: cnEl ? cnEl.value : '' });
-      _TRN.completing = false; _trnSaved('Session completed'); _trnRender(); break;
+      _TRN.completing = false; _trnSaved(); _trnRender(); break;
     }
-    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; if (_trCtx().serverTeamId) _trnSaved(window.t('common.saved')); _trnRender(); } }); break;
+    case 'delsession': _famConfirmDelete('Delete this training session?').then(function (ok) { if (ok) { trDeleteSession(id); _TRN.open = null; _trnSaved(); _trnRender(); } }); break;
     case 'explainp': case 'explaina': { var bp0 = _trnBestPlayers(), it = (act === 'explainp' ? bp0.podium : bp0.awards)[parseInt(el.getAttribute('data-trn-i'), 10)]; if (it) { _TRN.explain = { pid: it.p.id, label: it.label || 'Best training players', agg: it.agg }; _TRN.modal = 'explain'; _trnRenderModal(); } break; }
     case 'chattoggle': _TRN.chatOpen = !_TRN.chatOpen; _TRN.chat = _TRN.chat || []; _trnRenderChat(); break;
     case 'chatq': _trnChatAsk(el.getAttribute('data-trn-v')); break;
@@ -16287,8 +16292,8 @@ function _trnAction(act, el) {
     case 'winclose': _trnWinClose(v); break;
     case 'winmin': _trnWinMin(v); break;
     case 'winmax': _trnWinMax(v); break;
-    case 'dupsession': { var ds = _trSession(id); if (ds) { _TRN.tpl = _trnSessionConfig(ds); _TRN.open = null; _TRN.draft = _trDefaultDraft(); _TRN.step = 1; _TRN.modal = 'create'; _trnToast('Session duplicated — set a new date'); _trnRender(); } break; }
-    case 'savetemplate': { var ts = _trSession(id); if (ts) { var tl = _trTplLoad(); tl.push(_trnSessionConfig(ts)); _trTplSave(tl); _trnToast('Saved as template'); _trnRender(); } break; }
+    case 'dupsession': { var ds = _trSession(id); if (ds) { _TRN.tpl = _trnSessionConfig(ds); _TRN.open = null; _TRN.draft = _trDefaultDraft(); _TRN.step = 1; _TRN.modal = 'create'; _trnRender(); } break; }
+    case 'savetemplate': { var ts = _trSession(id); if (ts) { var tl = _trTplLoad(); tl.push(_trnSessionConfig(ts)); _trTplSave(tl); _trnToast(window.t('common.saved')); _trnRender(); } break; }
     case 'applytpl': { var ai = parseInt(el.getAttribute('data-trn-i'), 10), at = _trTplLoad()[ai]; if (at) { _TRN.tpl = at; _TRN.open = null; _TRN.draft = _trDefaultDraft(); _TRN.step = 1; _TRN.modal = 'create'; _trnRender(); } break; }
     case 'deltpl': { var di = parseInt(el.getAttribute('data-trn-i'), 10), dl = _trTplLoad(); if (di >= 0 && di < dl.length) { dl.splice(di, 1); _trTplSave(dl); _trnRenderBody(); } break; }
     case 'cmptoggle': { _TRN.cmp = _TRN.cmp || []; var ci = _TRN.cmp.indexOf(id); if (ci >= 0) _TRN.cmp.splice(ci, 1); else { if (_TRN.cmp.length >= 2) _TRN.cmp.shift(); _TRN.cmp.push(id); } _trnRenderBody(); break; }
@@ -16761,7 +16766,7 @@ function _dashClubIdent() {
   var id = _famActiveClubId();
   return {
     id:      id || c.id || '',
-    name:    c.name || _clubNameOf(id, '') || 'FC Familista',
+    name:    c.name || _clubNameOf(id, '') || '—',
     city:    c.city      || '',
     country: c.country   || '',
     level:   c.level,
@@ -52705,15 +52710,15 @@ function _atSecSquadHub(id) {
 
   var cards = [
     { id: 'lineup', label: 'Lineup', sub: 'Match-day squad selection', pill: fmt,
-      plabel: 'Match-day squad · ' + fmt, ac: '245,158,11', ac2: '251,191,36',
+      plabel: '<span>Squad</span> · ' + fmt, ac: '245,158,11', ac2: '251,191,36',
       icon: I.ball, btnIcon: I.users, btnLabel: 'Manage lineup', prev: _atHubPitch(id, 'lineup'),
       stats: [{ l: 'Starters', v: lu.starters.length + '<small> / ' + need + '</small>' }, { l: 'Subs', v: String(lu.subs.length) }, { l: 'Captain', v: capP && capP.number != null ? '#' + capP.number : '—' }] },
     { id: 'formation', label: 'Formation', sub: 'Team shape &amp; structure', pill: t.formation.name,
-      plabel: 'Team shape · ' + fmt, ac: '139,92,246', ac2: '196,181,253',
+      plabel: '<span>Team Shape</span> · ' + fmt, ac: '139,92,246', ac2: '196,181,253',
       icon: I.grid, btnIcon: I.sliders, btnLabel: 'Edit formation', prev: _atHubPitch(id, 'formation'),
       stats: [{ l: 'Shape', v: _viEscSafe(t.formation.name) }, { l: 'Def line', v: said(tc.line) }, { l: 'Width', v: said(tc.width) }] },
     { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: _viEscSafe(t.formation.name),
-      plabel: 'Press map · build-up', ac: '249,115,22', ac2: '251,146,60',
+      plabel: '<span>Pressing</span> · <span>Build-up</span>', ac: '249,115,22', ac2: '251,146,60',
       icon: I.target, btnIcon: I.cross, btnLabel: 'Set tactics', prev: _atHubPitch(id, 'tactics'),
       stats: [{ l: 'Pressing', v: said(tc.pressing) }, { l: 'Tempo', v: said(tc.tempo) }, { l: 'Build-up', v: said(tc.build) }] }
   ];
@@ -65520,10 +65525,10 @@ function _tfContractHtml(ctxId, p) {
   // can take, a private approach to clubs who are looking for exactly him, or a
   // fixed price on the open market. Renewing is the fourth answer — keep him.
   var actions = '<div class="tf-ct-acts tf-ct-acts--4">'
-    + '<button type="button" class="tf-ct-act' + (exp === 'renew' ? ' is-on' : '') + '" data-tf-exp="renew" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">RENEW CONTRACT</button>'
-    + '<button type="button" class="tf-ct-act' + (exp === 'auction' ? ' is-on' : '') + '" data-tf-exp="auction" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">🔨 SELL AT AUCTION</button>'
-    + '<button type="button" class="tf-ct-act' + (exp === 'clubs' ? ' is-on' : '') + '" data-tf-exp="clubs" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">OFFER TO CLUBS</button>'
-    + '<button type="button" class="tf-ct-act' + (exp === 'now' ? ' is-on' : '') + '" data-tf-exp="now" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">SELL NOW</button>'
+    + '<button type="button" class="tf-ct-act' + (exp === 'renew' ? ' is-on' : '') + '" data-tf-exp="renew" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">Renew contract</button>'
+    + '<button type="button" class="tf-ct-act' + (exp === 'auction' ? ' is-on' : '') + '" data-tf-exp="auction" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '"><span aria-hidden="true">🔨</span> <span>Sell at auction</span></button>'
+    + '<button type="button" class="tf-ct-act' + (exp === 'clubs' ? ' is-on' : '') + '" data-tf-exp="clubs" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">Offer to clubs</button>'
+    + '<button type="button" class="tf-ct-act' + (exp === 'now' ? ' is-on' : '') + '" data-tf-exp="now" data-tf-player="' + _tfEsc(p.id) + '" data-tf-ctx="' + _tfEsc(ctxId) + '">Sell now</button>'
     + '</div>';
 
   var open = '';
@@ -67198,10 +67203,10 @@ function _tfSellButton(ctxId, player, cls) {
   // "nothing happening" — the button has to say so, or the manager has no way
   // of telling from his profile that an approach is already out.
   var offered = !listed && _tfO2CPublished(player.id);
-  var label = listed ? '🔨 Listed — manage' : offered ? '📤 Manage club offer' : '⇄ Contract / Transfer';
+  var label = listed ? ['🔨', 'Listed — manage'] : offered ? ['📤', 'Manage club offer'] : ['⇄', 'Contract / Transfer'];
   return '<button class="' + (cls || 'sq-mbtn') + (listed ? ' is-listed' : '') + (offered ? ' is-offered' : '') + '" type="button"'
     + ' data-tf-sell-open="' + _tfEsc(player.id) + '" data-tf-sell-ctx="' + _tfEsc(ctxId) + '">'
-    + label + '</button>';
+    + '<span aria-hidden="true">' + label[0] + '</span> <span>' + label[1] + '</span></button>';
 }
 window._tfSellButton = _tfSellButton;
 

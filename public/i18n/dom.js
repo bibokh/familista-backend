@@ -117,6 +117,8 @@
     // (app.js, _paintUserRole), which is interface text, never an address.
     '.user-name', '#user-name', '.user-av',
     '.brand-name', '.brand-version', '.logo-text',
+    // The transfer market: player names and the clubs they belong to.
+    '.tf-lu-c-club', '.mkc-name', '.mkc-club', '.omc-id b', '.tf-ct-id b', '.tf-pd-name h2', '.tfx-c-name', '.tf-rc-id h3', '.tf-o2c-id b',
   ].join(',');
 
   // Position codes are conventional in every language and are left alone.
