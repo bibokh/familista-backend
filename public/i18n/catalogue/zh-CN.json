@@ -2466,5 +2466,7 @@
   "Your role in this club does not allow this": "您在该俱乐部的角色不允许此操作",
   "That belongs to another club": "这属于另一家俱乐部",
   "Open draft": "打开草稿",
-  "Message sent": "消息已发送"
+  "Message sent": "消息已发送",
+  "Your club already has a draft for this staff member. Open it to continue.": "您的俱乐部已有该工作人员的草稿。请打开草稿继续。",
+  "This draft was sent or withdrawn in the meantime.": "此草稿已在此期间发送或撤回。"
 }

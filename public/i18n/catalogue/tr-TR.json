@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Bu kulüpteki rolünüz buna izin vermiyor",
   "That belongs to another club": "Bu başka bir kulübe ait",
   "Open draft": "Taslağı aç",
-  "Message sent": "Mesaj gönderildi"
+  "Message sent": "Mesaj gönderildi",
+  "Your club already has a draft for this staff member. Open it to continue.": "Kulübünüzün bu kişi için zaten bir taslağı var. Devam etmek için açın.",
+  "This draft was sent or withdrawn in the meantime.": "Bu taslak bu arada gönderildi veya geri çekildi."
 }

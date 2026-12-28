@@ -2466,5 +2466,7 @@
   "Your role in this club does not allow this": "このクラブでのあなたの役割では許可されていません",
   "That belongs to another club": "これは別のクラブのものです",
   "Open draft": "下書きを開く",
-  "Message sent": "メッセージを送信しました"
+  "Message sent": "メッセージを送信しました",
+  "Your club already has a draft for this staff member. Open it to continue.": "このスタッフへの下書きがすでにあります。開いて続けてください。",
+  "This draft was sent or withdrawn in the meantime.": "この下書きはその間に送信または取り下げられました。"
 }

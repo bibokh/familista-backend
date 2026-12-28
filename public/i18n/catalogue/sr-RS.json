@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Vaša uloga u ovom klubu to ne dozvoljava",
   "That belongs to another club": "To pripada drugom klubu",
   "Open draft": "Otvori nacrt",
-  "Message sent": "Poruka je poslata"
+  "Message sent": "Poruka je poslata",
+  "Your club already has a draft for this staff member. Open it to continue.": "Vaš klub već ima nacrt za ovu osobu. Otvorite ga da biste nastavili.",
+  "This draft was sent or withdrawn in the meantime.": "Ovaj nacrt je u međuvremenu poslat ili povučen."
 }

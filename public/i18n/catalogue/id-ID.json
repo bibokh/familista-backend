@@ -2466,5 +2466,7 @@
   "Your role in this club does not allow this": "Peran Anda di klub ini tidak mengizinkan hal ini",
   "That belongs to another club": "Ini milik klub lain",
   "Open draft": "Buka draf",
-  "Message sent": "Pesan terkirim"
+  "Message sent": "Pesan terkirim",
+  "Your club already has a draft for this staff member. Open it to continue.": "Klub Anda sudah memiliki draf untuk staf ini. Buka draf itu untuk melanjutkan.",
+  "This draft was sent or withdrawn in the meantime.": "Draf ini sudah dikirim atau ditarik sementara itu."
 }

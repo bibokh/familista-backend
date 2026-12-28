@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Ο ρόλος σας σε αυτόν τον σύλλογο δεν το επιτρέπει",
   "That belongs to another club": "Αυτό ανήκει σε άλλον σύλλογο",
   "Open draft": "Άνοιγμα προσχεδίου",
-  "Message sent": "Το μήνυμα στάλθηκε"
+  "Message sent": "Το μήνυμα στάλθηκε",
+  "Your club already has a draft for this staff member. Open it to continue.": "Ο σύλλογός σας έχει ήδη πρόχειρο για αυτό το μέλος. Ανοίξτε το για να συνεχίσετε.",
+  "This draft was sent or withdrawn in the meantime.": "Αυτό το πρόχειρο στάλθηκε ή αποσύρθηκε στο μεταξύ."
 }

@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Roolisi tässä seurassa ei salli tätä",
   "That belongs to another club": "Tämä kuuluu toiselle seuralle",
   "Open draft": "Avaa luonnos",
-  "Message sent": "Viesti lähetetty"
+  "Message sent": "Viesti lähetetty",
+  "Your club already has a draft for this staff member. Open it to continue.": "Seurallasi on jo luonnos tälle henkilölle. Avaa se jatkaaksesi.",
+  "This draft was sent or withdrawn in the meantime.": "Luonnos on sillä välin lähetetty tai peruttu."
 }

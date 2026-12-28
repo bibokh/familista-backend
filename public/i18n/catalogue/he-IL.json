@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "התפקיד שלך במועדון הזה אינו מאפשר זאת",
   "That belongs to another club": "זה שייך למועדון אחר",
   "Open draft": "פתיחת הטיוטה",
-  "Message sent": "ההודעה נשלחה"
+  "Message sent": "ההודעה נשלחה",
+  "Your club already has a draft for this staff member. Open it to continue.": "למועדון שלך כבר יש טיוטה עבור איש הצוות הזה. יש לפתוח אותה כדי להמשיך.",
+  "This draft was sent or withdrawn in the meantime.": "הטיוטה הזו נשלחה או בוטלה בינתיים."
 }

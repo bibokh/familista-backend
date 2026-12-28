@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Your role in this club does not allow this",
   "That belongs to another club": "That belongs to another club",
   "Open draft": "Open draft",
-  "Message sent": "Message sent"
+  "Message sent": "Message sent",
+  "Your club already has a draft for this staff member. Open it to continue.": "Your club already has a draft for this staff member. Open it to continue.",
+  "This draft was sent or withdrawn in the meantime.": "This draft was sent or withdrawn in the meantime."
 }

@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Vaše role v tomto klubu to neumožňuje",
   "That belongs to another club": "To patří jinému klubu",
   "Open draft": "Otevřít koncept",
-  "Message sent": "Zpráva odeslána"
+  "Message sent": "Zpráva odeslána",
+  "Your club already has a draft for this staff member. Open it to continue.": "Váš klub už má pro tohoto člena týmu koncept. Otevřete ho a pokračujte.",
+  "This draft was sent or withdrawn in the meantime.": "Tento koncept byl mezitím odeslán nebo stažen."
 }

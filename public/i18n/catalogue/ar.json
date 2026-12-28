@@ -3258,5 +3258,7 @@
   "Your role in this club does not allow this": "دورك في هذا النادي لا يسمح بذلك",
   "That belongs to another club": "هذا يخص ناديًا آخر",
   "Open draft": "فتح المسودة",
-  "Message sent": "تم إرسال الرسالة"
+  "Message sent": "تم إرسال الرسالة",
+  "Your club already has a draft for this staff member. Open it to continue.": "لدى ناديك مسودة لهذا العضو بالفعل. افتحها للمتابعة.",
+  "This draft was sent or withdrawn in the meantime.": "تم إرسال هذه المسودة أو سحبها في هذه الأثناء."
 }

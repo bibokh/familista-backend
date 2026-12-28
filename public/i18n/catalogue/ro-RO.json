@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Rolul tău în acest club nu permite acest lucru",
   "That belongs to another club": "Aceasta aparține altui club",
   "Open draft": "Deschide ciorna",
-  "Message sent": "Mesaj trimis"
+  "Message sent": "Mesaj trimis",
+  "Your club already has a draft for this staff member. Open it to continue.": "Clubul tău are deja o ciornă pentru această persoană. Deschide-o pentru a continua.",
+  "This draft was sent or withdrawn in the meantime.": "Această ciornă a fost între timp trimisă sau retrasă."
 }

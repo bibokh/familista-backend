@@ -2466,5 +2466,7 @@
   "Your role in this club does not allow this": "Vai trò của bạn trong câu lạc bộ này không cho phép điều này",
   "That belongs to another club": "Mục này thuộc về một câu lạc bộ khác",
   "Open draft": "Mở bản nháp",
-  "Message sent": "Đã gửi tin nhắn"
+  "Message sent": "Đã gửi tin nhắn",
+  "Your club already has a draft for this staff member. Open it to continue.": "Câu lạc bộ của bạn đã có bản nháp cho nhân sự này. Hãy mở để tiếp tục.",
+  "This draft was sent or withdrawn in the meantime.": "Bản nháp này đã được gửi hoặc rút lại trong lúc đó."
 }

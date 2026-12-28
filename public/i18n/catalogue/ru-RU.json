@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Ваша роль в этом клубе этого не позволяет",
   "That belongs to another club": "Это принадлежит другому клубу",
   "Open draft": "Открыть черновик",
-  "Message sent": "Сообщение отправлено"
+  "Message sent": "Сообщение отправлено",
+  "Your club already has a draft for this staff member. Open it to continue.": "У вашего клуба уже есть черновик для этого сотрудника. Откройте его, чтобы продолжить.",
+  "This draft was sent or withdrawn in the meantime.": "Этот черновик тем временем был отправлен или отозван."
 }

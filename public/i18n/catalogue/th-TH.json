@@ -2466,5 +2466,7 @@
   "Your role in this club does not allow this": "บทบาทของคุณในสโมสรนี้ไม่อนุญาตให้ทำสิ่งนี้",
   "That belongs to another club": "สิ่งนี้เป็นของสโมสรอื่น",
   "Open draft": "เปิดฉบับร่าง",
-  "Message sent": "ส่งข้อความแล้ว"
+  "Message sent": "ส่งข้อความแล้ว",
+  "Your club already has a draft for this staff member. Open it to continue.": "สโมสรของคุณมีฉบับร่างสำหรับทีมงานคนนี้แล้ว เปิดเพื่อดำเนินการต่อ",
+  "This draft was sent or withdrawn in the meantime.": "ฉบับร่างนี้ถูกส่งหรือถอนไปแล้วในระหว่างนี้"
 }

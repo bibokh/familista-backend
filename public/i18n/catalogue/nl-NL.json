@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Je rol in deze club staat dit niet toe",
   "That belongs to another club": "Dat hoort bij een andere club",
   "Open draft": "Concept openen",
-  "Message sent": "Bericht verzonden"
+  "Message sent": "Bericht verzonden",
+  "Your club already has a draft for this staff member. Open it to continue.": "Je club heeft al een concept voor dit staflid. Open het om verder te gaan.",
+  "This draft was sent or withdrawn in the meantime.": "Dit concept is intussen verzonden of ingetrokken."
 }

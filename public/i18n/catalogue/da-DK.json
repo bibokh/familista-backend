@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Din rolle i denne klub tillader ikke dette",
   "That belongs to another club": "Det tilhører en anden klub",
   "Open draft": "Åbn kladde",
-  "Message sent": "Besked sendt"
+  "Message sent": "Besked sendt",
+  "Your club already has a draft for this staff member. Open it to continue.": "Din klub har allerede et udkast til denne medarbejder. Åbn det for at fortsætte.",
+  "This draft was sent or withdrawn in the meantime.": "Udkastet er i mellemtiden sendt eller trukket tilbage."
 }

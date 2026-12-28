@@ -2476,5 +2476,7 @@
   "Your role in this club does not allow this": "Sua função neste clube não permite isso",
   "That belongs to another club": "Isso pertence a outro clube",
   "Open draft": "Abrir rascunho",
-  "Message sent": "Mensagem enviada"
+  "Message sent": "Mensagem enviada",
+  "Your club already has a draft for this staff member. Open it to continue.": "Seu clube já tem um rascunho para esta pessoa. Abra-o para continuar.",
+  "This draft was sent or withdrawn in the meantime.": "Este rascunho foi enviado ou retirado nesse meio-tempo."
 }

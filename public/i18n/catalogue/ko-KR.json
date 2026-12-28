@@ -2466,5 +2466,7 @@
   "Your role in this club does not allow this": "이 클럽에서의 역할로는 허용되지 않습니다",
   "That belongs to another club": "이것은 다른 클럽의 것입니다",
   "Open draft": "초안 열기",
-  "Message sent": "메시지를 보냈습니다"
+  "Message sent": "메시지를 보냈습니다",
+  "Your club already has a draft for this staff member. Open it to continue.": "이 스태프에 대한 초안이 이미 있습니다. 초안을 열어 계속하세요.",
+  "This draft was sent or withdrawn in the meantime.": "이 초안은 그사이 전송되었거나 철회되었습니다."
 }
