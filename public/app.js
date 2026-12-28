@@ -13021,7 +13021,7 @@ function _sqInitFormationDrag() {
           var tm = _atTeam(aid), bd = _atBoard(aid);
           // A new shape means new slots: ownership is cleared and everyone is
           // reassigned, so nothing carries over from the formation before it.
-          tm.formation.name = s.value; bd.formation = s.value;
+          tm.formation.name = s.value; tm.formationSet = true; bd.formation = s.value;
           bd.posMy = {}; bd.sel = null; bd.slotOwner = {}; bd.slotForm = null;
         }
         _atSave(); renderAcademyTeamPage();
@@ -14568,8 +14568,9 @@ function _trWsState() { return _trBucket(_TR_WS, function () { return { win: {},
   }
   bind('_TRN', _trnUi);
   bind('TR_DB', _trDb);
-  // Kept per club as well: another club's sessions are another pull.
-  var pullKey = function () { return _famActiveClubId() + '|' + _trCtxId(); };
+  // Kept per club as well: another club's sessions are another pull. An academy team is known by its own row's id,
+  // which no other club has, and the Academy reads and clears the flag under that id alone.
+  var pullKey = function () { return _trCtx().serverTeamId ? _trCtxId() : _famActiveClubId() + '|' + _trCtxId(); };
   bind('_TR_PULLED', function () { return !!_TR_PULLS[pullKey()]; }, function (v) { _TR_PULLS[pullKey()] = !!v; });
   bind('_TR_WIN', function () { return _trWsState().win; }, function (v) { _trWsState().win = v || {}; });
   bind('_trFocus', function () { return _trWsState().focus; }, function (v) { _trWsState().focus = v; });
@@ -16150,7 +16151,7 @@ function _trnWinHtml(key) {
   var st = _TRN.win[key]; if (!st || !st.open || st.min) return '';
   var style = st.max ? 'left:0;top:0;width:100%;height:100%;z-index:' + st.z + ';' : 'left:' + Math.round(st.x) + 'px;top:' + Math.round(st.y) + 'px;width:' + Math.round(st.w) + 'px;height:' + Math.round(st.h) + 'px;z-index:' + st.z + ';';
   // a data-fs declaration, not a style attribute (W11); header and grip in the shared glass workspace's form (W4)
-  return '<section class="trnw' + (st.max ? ' is-max' : '') + '" data-trnw="' + key + '" data-fs="' + style + '">'
+  return '<section class="trnw' + (st.max ? ' is-max' : '') + '" data-trnw="' + key + '" data-view="' + _sqEsc(String((key === 'sessions' && _TRN.open) || '') + '|' + String((_TRN.sub && _TRN.sub[key]) || '')) + '" data-fs="' + style + '">'
     + '<header class="trnw-bar' + (st.max ? '' : ' glass-handle" tabindex="0" title="Drag or use the arrow keys to move') + '" data-trnw-drag="' + key + '"><span class="trnw-dot"></span><span class="trnw-title">' + _trnWinTitle(key) + '</span>'
     + '<span class="trnw-ctrls"><button class="trnw-btn" data-trn-act="winmin" data-trn-v="' + key + '" type="button" aria-label="Minimize">&#8211;</button>'
     + '<button class="trnw-btn" data-trn-act="winmax" data-trn-v="' + key + '" type="button" aria-label="Maximize">&#9633;</button>'
@@ -16170,13 +16171,25 @@ function _trnDeskInner() {
   var empty = keys.length ? '' : '<div class="trn-deskempty">' + _trEmpty('&#128421;', 'Your workspace', _trRec() ? '' : 'Open any panel from the toolbar above — Dashboard, Analytics, AI Coach, Reports and more. Windows are draggable, resizable and stay open together.', false) + '</div>';
   return wins + empty + _trnMinTray();
 }
-function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (!d) return; d.innerHTML = _famInlineToData(_trnDeskInner());
+// A redraw keeps what was on screen where it was: a window that was already open does not play its entrance again,
+// and the reader stays at the same place while it shows the same thing.
+function _trnDeskDraw(d) {
+  var was = {}, each = function (fn) { [].forEach.call(d.querySelectorAll('.trnw'), function (w) { fn(w, w.getAttribute('data-trnw'), w.querySelector('.trnw-body')); }); };
+  each(function (w, k, b) { was[k] = { view: w.getAttribute('data-view'), top: !b ? 0 : b._top != null ? b._top : b.scrollTop }; });
+  d.innerHTML = _famInlineToData(_trnDeskInner());
+  each(function (w, k, b) {
+    if (!was[k]) return;
+    w.classList.add('is-still');
+    if (b && was[k].view === w.getAttribute('data-view')) { b.classList.remove('trn-anim'); b._top = was[k].top; Promise.resolve().then(function () { b.scrollTop = b._top; b._top = null; }); }   // once data-fs gave the window its size
+  });
+}
+function _trnDeskRender() { if (typeof document === 'undefined') return; _trnWinBind(); var d = _trnEl('trn-desk'); if (!d) return; _trnDeskDraw(d);
   // the toolbar marks the windows that are open
   TRN_GROUPS.forEach(function (g) { var b = _trnSel('.trn-qa[data-trn-v="' + g.k + '"]'), w = (_TRN.win || {})[g.k]; if (b) b.classList.toggle('is-on', !!(w && w.open && !w.min)); });
   // A first window made before the desk could be measured docks to it now, once (see _trnWinDefault).
   var docked = false, k, st; for (k in (_TRN.win || {})) { st = _TRN.win[k]; if (!st.fit) continue; st.fit = false;
     if (st.open && !st.max && d.clientWidth >= 900 && d.clientHeight >= 420) { st.x = 0; st.y = 0; st.w = d.clientWidth; st.h = d.clientHeight; docked = true; } }
-  if (docked) d.innerHTML = _famInlineToData(_trnDeskInner()); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
+  if (docked) _trnDeskDraw(d); }   // bind is idempotent: a desk drawn before the shared workspace loaded binds on its next draw
 function _trnToolbar() {
   var btns = _trnGroups().map(function (x) { var on = _TRN.win && _TRN.win[x.k] && _TRN.win[x.k].open && !_TRN.win[x.k].min; return '<button class="trn-qa' + (on ? ' is-on' : '') + '" data-trn-act="winopen" data-trn-v="' + x.k + '" type="button">' + x.label + '</button>'; }).join('');
   var extra = '<span class="trn-qa-sep"></span><button class="trn-qa" data-trn-act="notif" type="button">&#128276; Notifications</button><button class="trn-qa" data-trn-act="search" type="button">&#128269; Search</button>';
@@ -16212,7 +16225,7 @@ function _trnInner() {
 // Re-render only the OPEN window bodies (light path for in-window actions/filters).
 function _trnRenderBody() {
   if (typeof document === 'undefined') return; var legacy = _trnEl('trn-body'); if (legacy) { legacy.innerHTML = _trnBody(); return; }
-  for (var k in (_TRN.win || {})) { var st = _TRN.win[k]; if (st && st.open && !st.min) { var b = _trnEl('trnw-body-' + k); if (b) { b.innerHTML = _trnWinContent(k); } } }
+  for (var k in (_TRN.win || {})) { var st = _TRN.win[k]; if (st && st.open && !st.min) { var b = _trnEl('trnw-body-' + k); if (b) { b.classList.remove('trn-anim'); b.innerHTML = _trnWinContent(k); } } }
 }
 function _trnRenderModal() { var m = _trnEl('trn-modal'); if (!m) return; m.innerHTML = _trnModalHtml(); m.hidden = !_TRN.modal; }
 function _trnRender() {
@@ -52041,7 +52054,7 @@ function _acPortal() {
     }).join('');
     // The players of the whole academy are a figure only for somebody who may see every team of it.
     var all = _atRosterReady() && teams.every(function (x) { return _acCanSeeInside(x.teamId); });
-    meta = '<div class="ac-portal-meta"><span>' + teams.length + ' age-group teams</span>'
+    meta = '<div class="ac-portal-meta"><span>' + teams.length + (teams.length === 1 ? ' age-group team</span>' : ' age-group teams</span>')
       + (all ? '<span>' + teams.reduce(function (n, x) { return n + _atRoster(x.teamId).length; }, 0) + ' players</span>' : '') + '</div>';
     if (_TA.state === 'failed' || _TH.state === 'failed' || _ACF.failed) note = '<div class="ac-note" role="status"><span>Something went wrong. Please retry.</span>' + again + '</div>';
   } else if (_TA.state === 'failed') {
@@ -52144,7 +52157,7 @@ if (typeof document !== 'undefined' && !window._acPortalBound) {
 var AT_KEY = 'familista.academy.teams.v1';
 var AT = { active: null, section: 'dashboard' };
 var _AT_DB = null;
-var AT_BOARD_KEYS = ['id', 'formation', 'tactics', 'tactics2', 'tacticsSet', 'lineup', 'board'];
+var AT_BOARD_KEYS = ['id', 'formation', 'tactics', 'tactics2', 'tacticsSet', 'formationSet', 'lineup', 'board'];
 
 // Per-team scoped store on this device: teams[<team id>] holds that team's boards and nothing else.
 // Stores of players, staff and records that were invented in the browser are dropped here.
@@ -52190,6 +52203,8 @@ function _atStageCfg(id) {
   return out;
 }
 function _atDefaultFormation(id) { return _atStageCfg(id).formation; }
+// The shape a coach chose for this team; the shape its board merely opens in is not one.
+function _atChosenFormation(id) { var t = _atTeam(id); return t.formationSet || t.formation.name !== _atDefaultFormation(id) ? t.formation.name : null; }
 function _atFormationsFor(id) { return _atStageCfg(id).formations.slice(); }
 // Number of on-pitch starters (incl. GK) implied by a formation string.
 function _atStarterCount(f) { return String(f).split('-').reduce(function (a, n) { return a + (parseInt(n, 10) || 0); }, 0) + 1; }
@@ -52704,7 +52719,7 @@ function _atSecSquadHub(id) {
   var c = _atCtx(id), t = _atTeam(id), lu = _atLineup(id), squad = _atRoster(id);
   // The board opens in the shape this age plays; a choice is shown as one only after a coach made it.
   var tc = t.tacticsSet ? t.tactics : {}, said = function (v) { return v ? _viEscSafe(v) : '—'; };
-  var need = _atStarterCount(t.formation.name), fmt = _atFormatLabel(id);
+  var need = _atStarterCount(t.formation.name), fmt = _atFormatLabel(id), shape = said(_atChosenFormation(id));
   var capP = lu.captain ? _atFindPlayer(id, lu.captain) : null;
   var I = AT_HUB_ICONS;
 
@@ -52713,11 +52728,11 @@ function _atSecSquadHub(id) {
       plabel: '<span>Squad</span> · ' + fmt, ac: '245,158,11', ac2: '251,191,36',
       icon: I.ball, btnIcon: I.users, btnLabel: 'Manage lineup', prev: _atHubPitch(id, 'lineup'),
       stats: [{ l: 'Starters', v: lu.starters.length + '<small> / ' + need + '</small>' }, { l: 'Subs', v: String(lu.subs.length) }, { l: 'Captain', v: capP && capP.number != null ? '#' + capP.number : '—' }] },
-    { id: 'formation', label: 'Formation', sub: 'Team shape &amp; structure', pill: t.formation.name,
+    { id: 'formation', label: 'Formation', sub: 'Team shape &amp; structure', pill: shape,
       plabel: '<span>Team Shape</span> · ' + fmt, ac: '139,92,246', ac2: '196,181,253',
       icon: I.grid, btnIcon: I.sliders, btnLabel: 'Edit formation', prev: _atHubPitch(id, 'formation'),
-      stats: [{ l: 'Shape', v: _viEscSafe(t.formation.name) }, { l: 'Def line', v: said(tc.line) }, { l: 'Width', v: said(tc.width) }] },
-    { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: _viEscSafe(t.formation.name),
+      stats: [{ l: 'Shape', v: shape }, { l: 'Def line', v: said(tc.line) }, { l: 'Width', v: said(tc.width) }] },
+    { id: 'tactics', label: 'Tactics', sub: 'Movement &amp; pressing patterns', pill: shape,
       plabel: '<span>Pressing</span> · <span>Build-up</span>', ac: '249,115,22', ac2: '251,146,60',
       icon: I.target, btnIcon: I.cross, btnLabel: 'Set tactics', prev: _atHubPitch(id, 'tactics'),
       stats: [{ l: 'Pressing', v: said(tc.pressing) }, { l: 'Tempo', v: said(tc.tempo) }, { l: 'Build-up', v: said(tc.build) }] }
@@ -53433,7 +53448,7 @@ function _atTrainingCtx(id) {
     roster: fc.roster,
     // everybody who can train is called up to a new session; the coach takes out who is not
     xi: fc.roster.filter(function (p) { return _atLuAvailOf(p) === 'available'; }).map(function (p) { return p.id; }),
-    formation: fc.formation,
+    formation: _atChosenFormation(id),
     formationOptions: fc.formationOptions,
     tactics: _atTactics(id),
     avail: _atLuAvailOf,

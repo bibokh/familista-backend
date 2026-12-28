@@ -4054,7 +4054,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 }
 
 /* Squad · player profile modal */
-.sq-plm{ position:fixed; inset:0; z-index:4000; display:flex; align-items:center; justify-content:center; padding:24px; }
+.sq-plm{ position:fixed; inset:0; z-index:4000; display:flex; align-items:center; justify-content:center; padding:calc(var(--topbar-h,64px) + 14px) 24px 24px; }
 .sq-plm-backdrop{ position:absolute; inset:0; background:rgba(3,6,15,.72); backdrop-filter:blur(3px); }
 /* Its height does not follow its contents. The panel is centred in a fixed
    overlay, so every tab whose section was a different length resized the box
@@ -4066,7 +4066,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
    and the section inside it scrolls, as the flex column was built to do. */
 .sq-plm-dialog{
   position:relative; z-index:1; width:min(860px,100%);
-  height:min(88vh,760px); max-height:88vh; overflow:hidden;
+  height:min(88vh,760px); max-height:100%; overflow:hidden;
   display:flex; flex-direction:column; border-radius:20px;
   background:linear-gradient(168deg,#121b32 0%,#0b1222 60%,#080d1a 100%);
   border:1px solid rgba(255,255,255,.12); box-shadow:0 40px 120px rgba(0,0,0,.7);
@@ -4175,8 +4175,8 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sq-btn-ghost:hover{ background:rgba(255,255,255,.1); }
 .sq-btn-danger{ background:#dc2626; border:1px solid #dc2626; color:#fff; font-weight:700; font-size:13px; padding:10px 18px; border-radius:9px; cursor:pointer; transition:background .15s; }
 .sq-btn-danger:hover{ background:#ef4444; }
-@media (max-width:768px){ .sq-fm{ padding-top:calc(52px + var(--topbar-h,64px) + 12px); } }   /* the phone's Familista bar stands above the page's own */
-@media (max-width:560px){ .sq-fm{ padding-inline:12px; padding-bottom:12px; } .sq-fm-grid{ grid-template-columns:1fr; } }
+@media (max-width:768px){ .sq-fm, .sq-plm{ padding-top:calc(52px + var(--topbar-h,64px) + 12px); } }   /* the phone's Familista bar stands above the page's own */
+@media (max-width:560px){ .sq-fm, .sq-plm{ padding-inline:12px; padding-bottom:12px; } .sq-fm-grid{ grid-template-columns:1fr; } }
 @media (pointer: coarse){ .sq-fm-dialog button, .sq-field input, .sq-field select{ min-width:44px; min-height:44px; } }
 
 /* Lineup — enlarged player image area in profile modal */
@@ -9018,6 +9018,7 @@ body.club-theme .pm2-vid-meta{ font-size: 10px; color: var(--t-tertiary); }
 /* window */
 .trnw{ position:absolute; display:flex; flex-direction:column; min-width:300px; min-height:190px; border-radius:16px; overflow:hidden; background:linear-gradient(168deg,rgba(22,32,56,.86),rgba(11,16,30,.9)); -webkit-backdrop-filter:blur(20px) saturate(1.2); backdrop-filter:blur(20px) saturate(1.2); border:1px solid rgba(255,255,255,.11); box-shadow:0 24px 60px rgba(0,0,0,.5),0 2px 0 rgba(255,255,255,.04) inset; animation:trnWinIn var(--trans) both; }
 .trnw.is-max{ border-radius:12px; }
+.trnw.is-still{ animation:none; }   /* redrawn, not opened */
 @keyframes trnWinIn{ from{ opacity:0; transform:scale(.98) translateY(6px); } to{ opacity:1; transform:none; } }
 .trnw-bar{ flex:0 0 auto; display:flex; align-items:center; gap:9px; padding:9px 11px; cursor:move; user-select:none; background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015)); border-bottom:1px solid rgba(255,255,255,.08); }
 .trnw-dot{ width:9px; height:9px; border-radius:50%; background:linear-gradient(135deg,#4ade80,#22c55e); box-shadow:0 0 8px rgba(74,222,128,.5); flex:0 0 auto; }
@@ -9377,7 +9378,7 @@ button.ac-tcard:hover{ border-color:var(--acc,#a78bfa); box-shadow:0 14px 40px -
 @keyframes atpulse{ 0%{ box-shadow:0 0 0 0 color-mix(in srgb, var(--acc,#a78bfa) 60%, transparent); } 70%{ box-shadow:0 0 0 9px transparent; } 100%{ box-shadow:0 0 0 0 transparent; } }
 .at-notice p{ margin:10px auto 0; font:500 12.5px Inter; color:var(--tx-3); max-width:380px; line-height:1.6; }
 /* responsive */
-@media(max-width:900px){ .at-grid2,.at-grid3{ grid-template-columns:1fr; } .at-body{ flex-direction:column; } .at-nav{ width:auto; flex-direction:row; overflow-x:auto; border-right:none; border-bottom:1px solid var(--bd); } .at-nav-item{ white-space:nowrap; } .at-content{ padding:16px; } }
+@media(max-width:900px){ .at-grid2,.at-grid3{ grid-template-columns:1fr; } .at-body{ flex-direction:column; } .at-nav{ width:auto; flex-direction:row; overflow-x:auto; border-right:none; border-bottom:1px solid var(--bd); } .at-nav-item{ white-space:nowrap; flex:none; } .at-content{ padding:16px; } }
 
 /* ══════════ ACADEMY TEAM WORKSPACE · player list / lineup / profile ══════════ */
 /* filter bar */
@@ -15506,6 +15507,8 @@ div.co-sc-main{ cursor:default; }
   border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); color:#9aa6ba;
   white-space:nowrap;
 }
+/* in its column the state reads in two lines rather than being cut off */
+#pg-transfers td > .tf-lu-st{ white-space:normal; height:auto; min-height:22px; max-width:100%; padding-block:3px; line-height:1.25; }
 #pg-transfers .tf-lu-st--auc{ background:rgba(251,191,36,.15); border-color:rgba(251,191,36,.4); color:#fbbf24; }
 #pg-transfers .tf-lu-st--lead,
 #pg-transfers .tf-lu-st--sale,
@@ -18733,6 +18736,7 @@ body.club-theme .dash-v2--academy .acd-kpi-v--when{ font-size:14px; line-height:
 }
 @media (pointer:coarse){
   .at-btn, .at-act, .at-back, .at-nav-item, .atlu-act{ min-height:44px; min-width:44px; }
+  .ac-portal, #pg-training .trn-root{ padding-top:64px; }   /* the Back button is 44 tall here */
   .at-act--file{ display:inline-flex; align-items:center; }
 }
 

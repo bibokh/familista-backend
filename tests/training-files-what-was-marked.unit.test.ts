@@ -44,6 +44,28 @@ describe('the first team keeps to its own sessions', () => {
   });
 });
 
+describe('whether a team’s sessions were read', () => {
+  const at = APP.lastIndexOf('\n(function (G) {', APP.indexOf("bind('_TRN', _trnUi)"));
+  const bind = APP.slice(at + 1, APP.indexOf('\n})(', at) + 1) + '})(G);';
+  const box = () => { const b: any = { G: {}, ctx: {}, club: 'club-1', _TR_PULLS: {}, _trnUi: () => ({}), _trDb: () => ({}), _trWsState: () => ({}) }; vm.createContext(b);
+    vm.runInContext(`function _trCtx(){ return ctx; } function _famActiveClubId(){ return club; } function _trCtxId(){ return ctx.ctxId || 'first-team'; }\n${bind}`, b); return b; };
+  const read = (b: any) => b.G._TR_PULLED;
+  it('an academy team is read once the Academy has read it, and again after it was cleared', () => {
+    const b = box(); b.ctx = { serverTeamId: U19, ctxId: 'academy:' + U19 };
+    expect(read(b)).toBe(false);
+    b._TR_PULLS['academy:' + U19] = true;            // what _trPullTeam records
+    expect(read(b)).toBe(true);
+    b._TR_PULLS['academy:' + U19] = false;           // what opening the team again clears
+    expect(read(b)).toBe(false);
+  });
+  it('the first team of another club is another read', () => {
+    const b = box(); b.G._TR_PULLED = true;
+    expect(read(b)).toBe(true);
+    b.club = 'club-2';
+    expect(read(b)).toBe(false);
+  });
+});
+
 describe('a mark is one somebody made', () => {
   const open = (session: any) => {
     const box = sandbox(['_trnOpenSession'], [], { _TRN: {}, _trSession: () => session, _trSessIds: () => ['a', 'b'], _trnWinOpen: () => 0, _trnRenderModal: () => 0 });

@@ -48,7 +48,7 @@ function academy(o: { teams?: unknown[]; full?: Row[]; players?: Row[]; role?: s
     var t = function (k) { return k; }, _famInlineToData = function (h) { return h; }, _famActiveClubId = function () { return 'club-a'; };
     ${CODES}\n${BLOCK}
     return { TA: _TA, F: _ACF, AT: AT, stage: _acStage, ages: _acAges, access: _acAccess, write: _acCanWrite, roster: _atRoster, ready: _atRosterReady, from: _atFromServer,
-      portal: _acPortal, injured: _acInjured, ahead: _acAhead, lineup: _atLineup, team: _atTeam, responsible: _acResponsible, body: _atProfileBody, age: _atAgeFromDob, staffCount: _acStaffCount };`);
+      portal: _acPortal, injured: _acInjured, ahead: _acAhead, lineup: _atLineup, team: _atTeam, shape: _atChosenFormation, responsible: _acResponsible, body: _atProfileBody, age: _atAgeFromDob, staffCount: _acStaffCount };`);
   const A = run({ localStorage, State }, State, { state: o.state || 'ready', clubId: o.club === false ? null : 'club-a', teams: o.full || [] },
     { access: () => o.clubManager !== false, current: true, panel: (_: string, __: string, inner: string) => inner, empty: (a: string, b: string) => esc(a) + '|' + esc(b) });
   A.TA.state = 'ready'; A.TA.teams = o.teams || [];
@@ -199,6 +199,17 @@ describe('nothing invented is stored, and what was stored before is removed', ()
     expect(A.team('n').formation.name).not.toBe('3-3-2');
     expect(A.team('r')).toMatchObject({ id: 'r', formation: { name: '3-3-2' } });
     expect(Object.keys(JSON.parse(A.store.get('familista.academy.teams.v1')!).teams).sort()).toEqual(['n', 'r']);
+  });
+
+  it('the shape a board opens in is not a formation somebody chose', () => {
+    const A = academy({ teams: [team('n', 'U15 North', 'ACADEMY_U15')] });
+    const opens = A.team('n').formation.name;
+    expect(opens).toMatch(/^\d(-\d)+$/);
+    expect(A.shape('n')).toBeNull();                 // so the card and a new session say "—"
+    A.team('n').formationSet = true;                 // what the formation list records
+    expect(A.shape('n')).toBe(opens);
+    A.team('n').formationSet = false; A.team('n').formation.name = '1-1-1';      // chosen before the mark was kept
+    expect(A.shape('n')).toBe('1-1-1');
   });
 
   it('a lineup is empty until somebody chooses it, and forgets a player who left', () => {

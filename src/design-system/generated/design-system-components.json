@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "cf3985802d8325174d75d50a64f6466cee9f84c0c81a63b77505d4ff1a96b78a",
+   "sha256": "0be6a3fafc154911de7e10eaaba68dfd20fa1f4d37943b8f1c3a4996c00d545b",
    "bytes": 7196,
    "basis": "derived"
   }
@@ -2049,13 +2049,13 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":29,"sha256":"fe6e0d7939da16c2570e6281b5edbb44d57de946bac6009f4dfb77f22f44b649","bytes":4496}],
+    "css": [{"file":"public/app.css","rules":30,"sha256":"5fcadb7839d7665db0202789bd8d57a55ef790930d40e16a2ca32eda73fbecd8","bytes":4556}],
     "presence": []
    },
    "styling": {
-    "selectors": [".hdr-btn, .mobile-menu-btn, body.club-theme .topbar-menu-btn, .footer-btn, .brand-collapse",".header-left .topbar-brand, body.club-theme .header-left .topbar-brand",".topbar-back, body.club-theme .topbar-back",".topbar-back, body.club-theme .topbar-back, .lang-switch-toggle, body.club-theme .lang-switch-toggle",".topbar-brand:focus-visible",".topbar-titles",".topbar-titles .page-title, .topbar-titles .page-subtitle, body.club-theme .topbar-titles","body.club-theme .header, body.club-theme .topbar","body.club-theme .topbar-back","body.club-theme .topbar-back svg","body.club-theme .topbar-back:focus-visible","body.club-theme .topbar-back:hover","body.club-theme .topbar-brand","body.club-theme .topbar-brand:focus-visible","body.club-theme .topbar-brand:hover","body.club-theme .topbar-emblem","body.club-theme .topbar-emblem .club-logo","body.club-theme .topbar-menu-btn","body.club-theme .topbar-menu-btn:hover","body.club-theme .topbar-titles","body.club-theme .topbar-titles .page-subtitle","body.club-theme .topbar-titles .page-title","body.club-theme img.topbar-emblem","body.club-theme.area-home .topbar-back","body.club-theme.area-home .topbar-menu-btn","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .topbar"],
-    "selectorsTotal": 27,
-    "rules": 29,
+    "selectors": [".hdr-btn, .mobile-menu-btn, body.club-theme .topbar-menu-btn, .footer-btn, .brand-collapse",".header-left .topbar-brand, body.club-theme .header-left .topbar-brand",".topbar-back, body.club-theme .topbar-back",".topbar-back, body.club-theme .topbar-back, .lang-switch-toggle, body.club-theme .lang-switch-toggle",".topbar-brand:focus-visible",".topbar-titles",".topbar-titles .page-title, .topbar-titles .page-subtitle, body.club-theme .topbar-titles","body.club-theme .header, body.club-theme .topbar","body.club-theme .topbar","body.club-theme .topbar-back","body.club-theme .topbar-back svg","body.club-theme .topbar-back:focus-visible","body.club-theme .topbar-back:hover","body.club-theme .topbar-brand","body.club-theme .topbar-brand:focus-visible","body.club-theme .topbar-brand:hover","body.club-theme .topbar-emblem","body.club-theme .topbar-emblem .club-logo","body.club-theme .topbar-menu-btn","body.club-theme .topbar-menu-btn:hover","body.club-theme .topbar-titles","body.club-theme .topbar-titles .page-subtitle","body.club-theme .topbar-titles .page-title","body.club-theme img.topbar-emblem","body.club-theme.area-home .topbar-back","body.club-theme.area-home .topbar-menu-btn","body.fos-neural-theme .sidebar, body.fos-neural-theme .content, body.fos-neural-theme .main-content, body.fos-neural-theme .topbar, body.fos-neural-theme .auth-overlay","body.fos-neural-theme .topbar"],
+    "selectorsTotal": 28,
+    "rules": 30,
     "states": [":focus-visible",":hover"],
     "mediaQueries": ["@media (max-width: 1023px)","@media (max-width:600px)","@media (max-width:900px)","@media (pointer: coarse)","@media (pointer: coarse) and (max-width:600px)"],
     "customProperties": ["--b-default","--b-strong","--bg-elevated","--fos-glass-bd","--gold-400","--green","--pitch-600","--r-md","--sel-a","--sel-ink","--sh-1","--sp-2","--sp-3","--sp-4","--sp-6","--t-primary","--t-secondary","--t-tertiary","--topbar-h"],
