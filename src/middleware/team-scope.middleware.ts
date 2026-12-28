@@ -30,7 +30,7 @@ import { meetsMembershipRank } from './tenant.middleware';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
 import { roleReaches, teamReached, teamsOfActingRole, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
-import { AI_RECORD, teamOfNewJob, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
+import { AI_RECORD, namesPlayers, teamOfNewJob, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -111,13 +111,13 @@ export async function teamsReadAsActing(req: Request): Promise<string[] | undefi
 }
 
 /**
- * The team of an AI job this request starts. A medical scan goes through a whole
- * team: started by somebody who works with one team, it is that team's; by
+ * The team of an AI job this request starts. A medical scan and a scouting
+ * shortlist go through the players of a whole team: started by somebody who works with one team, it is that team's; by
  * somebody who works with several, it says which.
  */
 export async function teamOfJobStarted(req: Request, agent: string, named: { teamId?: string | null; matchId?: string | null }, input: unknown): Promise<string | null> {
   const team = await teamOfNewJob(named, input);
-  if (team || agent !== 'MEDICAL') return team;
+  if (team || !namesPlayers(agent)) return team;
   const mine = await teamsReadAsActing(req);
   if (!mine) return null;
   if (mine.length !== 1) throw new ForbiddenError('A team must be named for this request');

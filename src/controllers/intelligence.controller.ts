@@ -6,7 +6,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import * as Svc from '../intelligence/intelligence.service';
-import { teamsReadAsActing } from '../middleware/team-scope.middleware';
+import { teamOfJobStarted, teamsReadAsActing } from '../middleware/team-scope.middleware';
 
 // ─── Actor helper ─────────────────────────────────────────────────────────────
 
@@ -38,7 +38,7 @@ export async function triggerTacticalAdvisor(req: Request, res: Response, next: 
 
 export async function triggerRecruitmentAdvisor(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const job = await Svc.triggerRecruitmentAdvisor(actor(req));
+    const job = await Svc.triggerRecruitmentAdvisor(actor(req), await teamOfJobStarted(req, 'SCOUTING', { teamId: req.body?.teamId }, null));
     res.status(202).json(Svc.presentTriggered(actor(req), job));
   } catch (err) { next(err); }
 }

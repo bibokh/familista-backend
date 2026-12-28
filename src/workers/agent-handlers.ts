@@ -279,6 +279,7 @@ async function runScoutingHandler(ctx: AgentJobContext): Promise<AgentHandlerRes
   const candidates = await prisma.player.findMany({
     where: {
       clubId: ctx.clubId,
+      ...(ctx.teamId ? { teamId: ctx.teamId } : {}),
       ...(position ? { position: position as never } : {}),
       isActive: true,
     },

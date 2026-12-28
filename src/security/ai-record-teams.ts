@@ -11,10 +11,11 @@
 // The same answer twice: as a condition for a list, and for one row by its id.
 // A job names no player and no match of its own; what its caller wrote into its
 // input places nothing afterwards, and a list of jobs carries none of it: a job
-// gets its team when it is started (`teamOfNewJob`). A medical scan without one
-// went through every team, and is read by those who look after the whole club.
+// gets its team when it is started (`teamOfNewJob`). A medical scan or a scouting
+// shortlist without one went through the players of every team, and is read by
+// those whose role reaches the whole club.
 
-import type { Prisma } from '@prisma/client';
+import type { AIAgent, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { BadRequestError } from '../utils/errors';
 
@@ -59,9 +60,13 @@ export async function recordsOfTeams(clubId: string, teamIds: string[] | undefin
   ] }];
 }
 
+/** The agents whose answer names players, taken from the whole team or, without one, from the whole club. */
+const NAMING_PLAYERS: AIAgent[] = ['MEDICAL', 'SCOUTING'];
+export const namesPlayers = (agent: string): boolean => (NAMING_PLAYERS as string[]).includes(agent);
+
 /** The same for a list of jobs. */
 export function jobsOfTeams(teamIds: string[] | undefined): Prisma.AIAgentJobWhereInput[] {
-  return teamIds ? [{ OR: [{ teamId: { in: teamIds } }, { teamId: null, agent: { not: 'MEDICAL' } }] }] : [];
+  return teamIds ? [{ OR: [{ teamId: { in: teamIds } }, { teamId: null, agent: { notIn: NAMING_PLAYERS } }] }] : [];
 }
 
 /**
@@ -99,7 +104,7 @@ const PLACE = { clubId: true, teamId: true, matchId: true } as const;
 /** A job's team: its own, else that of the team or the match the server started it for. */
 async function placeOfJob(id: string): Promise<PlacedRecord | null> {
   const job = await prisma.aIAgentJob.findUnique({ where: { id }, select: { clubId: true, teamId: true, agent: true, kind: true, input: true } });
-  if (job && !job.teamId && job.agent === 'MEDICAL') return { clubId: job.clubId, wholeClub: true };
+  if (job && !job.teamId && namesPlayers(job.agent)) return { clubId: job.clubId, wholeClub: true };
   if (!job || job.teamId || !job.kind.startsWith('INTELLIGENCE.')) return job && { clubId: job.clubId, teamId: job.teamId };
   const about = (job.input as Prisma.JsonObject | null)?.entityId;
   if (typeof about !== 'string') return { clubId: job.clubId };

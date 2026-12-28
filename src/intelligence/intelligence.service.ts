@@ -180,13 +180,14 @@ export async function triggerTacticalAdvisor(
 // 3. Recruitment Advisor
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function triggerRecruitmentAdvisor(actor: IntelligenceActor) {
-  const recent = await _findRecentJob(actor.clubId, KIND.RECRUITMENT, actor.clubId);
+/** For one team, or for the whole club when none is given. */
+export async function triggerRecruitmentAdvisor(actor: IntelligenceActor, teamId: string | null) {
+  const recent = await _findRecentJob(actor.clubId, KIND.RECRUITMENT, teamId ?? actor.clubId);
   if (recent) return recent;
 
   // Squad composition — understand what positions are thin.
   const players = await prisma.player.findMany({
-    where:  { clubId: actor.clubId, isActive: true },
+    where:  { clubId: actor.clubId, ...(teamId && { teamId }), isActive: true },
     select: { firstName: true, lastName: true, position: true, dateOfBirth: true, nationality: true },
     take:   50,
   });
@@ -241,7 +242,7 @@ export async function triggerRecruitmentAdvisor(actor: IntelligenceActor) {
     })),
   };
 
-  return _createJob(actor, 'SCOUTING', KIND.RECRUITMENT, context, actor.clubId, null);
+  return _createJob(actor, 'SCOUTING', KIND.RECRUITMENT, context, teamId ?? actor.clubId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
