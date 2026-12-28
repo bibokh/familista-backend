@@ -10,10 +10,13 @@
 //
 // The same answer twice: as a condition for a list, and for one row by its id.
 // A job names no player and no match of its own; what its caller wrote into its
-// input places nothing, and a list of jobs carries none of it.
+// input places nothing afterwards, and a list of jobs carries none of it: a job
+// gets its team when it is started (`teamOfNewJob`). A medical scan without one
+// went through every team, and is read by those who look after the whole club.
 
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
+import { BadRequestError } from '../utils/errors';
 
 /** What a record says about where it belongs. A table without one of these columns leaves it out. */
 export interface PlacedRecord {
@@ -21,6 +24,8 @@ export interface PlacedRecord {
   teamId?: string | null;
   matchId?: string | null;
   playerId?: string | null;
+  /** About every team of the club at once: for those whose role reaches the whole club. */
+  wholeClub?: boolean;
 }
 
 /** Which of the columns, beside the team's, the table has. */
@@ -54,6 +59,30 @@ export async function recordsOfTeams(clubId: string, teamIds: string[] | undefin
   ] }];
 }
 
+/** The same for a list of jobs. */
+export function jobsOfTeams(teamIds: string[] | undefined): Prisma.AIAgentJobWhereInput[] {
+  return teamIds ? [{ OR: [{ teamId: { in: teamIds } }, { teamId: null, agent: { not: 'MEDICAL' } }] }] : [];
+}
+
+/**
+ * The team of a job somebody starts: the one the request names, else that of
+ * the match, else the player's. What the job's input names counts as named,
+ * because the job works on it. A job is about one team, or about none.
+ */
+export async function teamOfNewJob(named: { teamId?: string | null; matchId?: string | null }, input: unknown): Promise<string | null> {
+  const within = (input && typeof input === 'object' && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
+  const ids = (...values: unknown[]) => values.filter((v): v is string => typeof v === 'string' && v !== '');
+  const one = (teams: Array<string | null>): string | null => {
+    const found = [...new Set(teams.filter((id) => id !== null))];
+    if (found.length > 1) throw new BadRequestError('A job is about one team');
+    return found[0] ?? null;
+  };
+  const matches = await prisma.match.findMany({ where: { id: { in: ids(named.matchId, within.matchId) } }, select: { teamId: true } });
+  const team = one([...ids(named.teamId, within.teamId), ...matches.map((m) => m.teamId)]);
+  if (team) return team;
+  return one((await prisma.player.findMany({ where: { id: { in: ids(within.playerId) } }, select: { teamId: true } })).map((p) => p.teamId));
+}
+
 /** The teams whose people read this record; null among them when it is the club's own. */
 export async function teamsOfRecord(row: PlacedRecord): Promise<Array<string | null>> {
   if (row.teamId) return [row.teamId];
@@ -69,7 +98,8 @@ const PLACE = { clubId: true, teamId: true, matchId: true } as const;
 
 /** A job's team: its own, else that of the team or the match the server started it for. */
 async function placeOfJob(id: string): Promise<PlacedRecord | null> {
-  const job = await prisma.aIAgentJob.findUnique({ where: { id }, select: { clubId: true, teamId: true, kind: true, input: true } });
+  const job = await prisma.aIAgentJob.findUnique({ where: { id }, select: { clubId: true, teamId: true, agent: true, kind: true, input: true } });
+  if (job && !job.teamId && job.agent === 'MEDICAL') return { clubId: job.clubId, wholeClub: true };
   if (!job || job.teamId || !job.kind.startsWith('INTELLIGENCE.')) return job && { clubId: job.clubId, teamId: job.teamId };
   const about = (job.input as Prisma.JsonObject | null)?.entityId;
   if (typeof about !== 'string') return { clubId: job.clubId };

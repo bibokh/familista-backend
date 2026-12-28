@@ -30,7 +30,7 @@ import { meetsMembershipRank } from './tenant.middleware';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
 import { roleReaches, teamReached, teamsOfActingRole, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
-import { AI_RECORD, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
+import { AI_RECORD, teamOfNewJob, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -62,8 +62,10 @@ export function actorOfRequest(req: Request): teamAccess.TeamActor {
 /** Every id the request names under these keys, wherever it names it: the path, the query and the body. */
 function idsNamedIn(req: Request, keys: string[]): string[] {
   const body = (req.body ?? {}) as Record<string, unknown>;
+  // What a job is given to work on is part of what the request names.
+  const input = (body.input && typeof body.input === 'object' ? body.input : {}) as Record<string, unknown>;
   // A key may carry a list (a playlist's clips, a repeated query parameter): each of them is named.
-  const named = keys.flatMap((key) => [req.params?.[key], req.query?.[key], body[key]]).flat();
+  const named = keys.flatMap((key) => [req.params?.[key], req.query?.[key], body[key], input[key]]).flat();
   return [...new Set(named.filter((v): v is string => typeof v === 'string' && v !== ''))];
 }
 
@@ -106,6 +108,20 @@ export async function teamsReadAsActing(req: Request): Promise<string[] | undefi
   const acting = teamsOfActingRole(req);
   if (!acting) return teams;
   return teams ? teams.filter((id) => acting.includes(id)) : acting;
+}
+
+/**
+ * The team of an AI job this request starts. A medical scan goes through a whole
+ * team: started by somebody who works with one team, it is that team's; by
+ * somebody who works with several, it says which.
+ */
+export async function teamOfJobStarted(req: Request, agent: string, named: { teamId?: string | null; matchId?: string | null }, input: unknown): Promise<string | null> {
+  const team = await teamOfNewJob(named, input);
+  if (team || agent !== 'MEDICAL') return team;
+  const mine = await teamsReadAsActing(req);
+  if (!mine) return null;
+  if (mine.length !== 1) throw new ForbiddenError('A team must be named for this request');
+  return mine[0];
 }
 
 /** The role the route asked for is held for this team, not only for another one (security/role-reach.ts). */
@@ -484,6 +500,7 @@ export function requireAIRecordTeam(record: AIRecordName, param = 'id') {
       const row = await AI_RECORD[record].find(req.params[param]);
       // No such record, or another club's: the handler answers that.
       if (!row || row.clubId !== actorOfRequest(req).clubId) return next();
+      if (row.wholeClub && await teamsReadAsActing(req)) throw new NotFoundError(AI_RECORD[record].label);
       const teams = await teamsOfRecord(row);
       if (teams.includes(null)) return next();
       // Two teams' people may read it: the one the caller acts for comes first.

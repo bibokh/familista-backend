@@ -9,7 +9,7 @@ import * as anomaly from '../services/anomaly-detector.service';
 import { sendSuccess, sendCreated, sendPaginated } from '../utils/response';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { AIReader, accessTier, assertNotDeclaredKind, presentJob, tierFor } from '../security/ai-read-policy';
-import { teamsReadAsActing } from '../middleware/team-scope.middleware';
+import { teamOfJobStarted, teamsReadAsActing } from '../middleware/team-scope.middleware';
 import type { Prisma } from '@prisma/client';
 import { publishAIRequestCreated } from '../fabric/producers/ai.producer';
 
@@ -232,8 +232,7 @@ export async function runAgent(req: Request, res: Response, next: NextFunction) 
 
     // Enqueue an AIAgentJob — the worker will pick it up on its next tick
     // (deterministic handler first, LLM fallback only if configured).
-    // Started for a match alone, the job is that match's team's.
-    const teamId = body.teamId ?? (body.matchId ? (await prisma.match.findUnique({ where: { id: body.matchId }, select: { teamId: true } }))?.teamId : null) ?? null;
+    const teamId = await teamOfJobStarted(req, agentParam, body, body.input);
     const job = await prisma.aIAgentJob.create({
       data: {
         clubId: req.user!.clubId,

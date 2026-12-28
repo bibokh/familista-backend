@@ -23,7 +23,7 @@ import { Prisma } from '@prisma/client';
 import { prisma }  from '../config/database';
 import { NotFoundError } from '../utils/errors';
 import { accessTier, assertAIReader, listConditions, presentJob, presentList, tierOf } from '../security/ai-read-policy';
-import { recordsOfTeams } from '../security/ai-record-teams';
+import { jobsOfTeams } from '../security/ai-record-teams';
 import { publishAIRequestCreated } from '../fabric/producers/ai.producer';
 
 export interface IntelligenceActor {
@@ -418,7 +418,7 @@ export async function listJobs(
     where: {
       clubId: actor.clubId,
       ...(kind ? { kind } : { kind: { startsWith: 'INTELLIGENCE.' } }),
-      AND: [...readable, ...await recordsOfTeams(actor.clubId, actor.teamIds, { match: false, player: false })],
+      AND: [...readable, ...jobsOfTeams(actor.teamIds)],
     } as Prisma.AIAgentJobWhereInput,
     orderBy: { createdAt: 'desc' },
     take:    Math.min(limit, 50),

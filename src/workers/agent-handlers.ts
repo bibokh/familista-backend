@@ -203,7 +203,8 @@ async function runTacticalHandler(ctx: AgentJobContext): Promise<AgentHandlerRes
 
 async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResult> {
   const inp = inputObj(ctx.input);
-  const teamId = typeof inp.teamId === 'string' ? inp.teamId : (ctx.teamId ?? null);
+  // The job's own team first: its answer is read by that team's people.
+  const teamId = ctx.teamId ?? (typeof inp.teamId === 'string' ? inp.teamId : null);
 
   const players = await prisma.player.findMany({
     where: { clubId: ctx.clubId, ...(teamId ? { teamId } : {}), isActive: true },
