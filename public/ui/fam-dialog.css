@@ -34,6 +34,7 @@
   color: var(--tx); background: var(--bg-2);
   border: 1px solid var(--bd-3); border-radius: var(--radius);
 }
+@media (pointer: coarse) { .fam-dlg-input { min-height: 44px; } }
 textarea.fam-dlg-input { min-height: 84px; resize: vertical; }
 .fam-dlg-input:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
 .fam-dlg-input[aria-invalid="true"] { border-color: var(--red); }

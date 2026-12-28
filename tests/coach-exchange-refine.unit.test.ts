@@ -483,3 +483,25 @@ describe('and the rebuild reached into neither neighbour', () => {
       .forEach((k) => expect(f).toContain(k));
   });
 });
+
+describe('an offer in preparation', () => {
+  const press = (attr: string) => { const at = APP.indexOf(`if ((el = t.closest('[${attr}]')))`); return APP.slice(at, APP.indexOf("if ((el = t.closest('", at + 40)); };
+
+  it('is opened whole whichever button asks for it, so that whoever sends it has seen every term', () => {
+    const own = press('data-st-approach').split('if (_own) {')[1];
+    expect(own.slice(0, own.indexOf('_stRepaintOverlay'))).toMatch(/approach\.approachId = _own\.id; _TF_ST\.approach\.mode = 'offer';/);
+    expect(press('data-st-appr-send')).toContain('if (a.approachId) body.approachId = a.approachId;');
+  });
+
+  it('a contact message carries only what its form shows', () => {
+    const send = press('data-st-appr-send');
+    const only = send.indexOf('if (_contact) a = { message: a.message };');
+    expect(only).toBeGreaterThan(-1);
+    for (const term of ['salary', 'durationMonths', 'compensation', 'startDate', 'signingBonus', 'bonuses', 'releaseClause']) expect(send.indexOf(`if (a.${term})`)).toBeGreaterThan(only);
+  });
+
+  it('is opened and given up from the desk, and is not called closed', () => {
+    const panel = fnBody('_stDealPanelHtml');
+    expect(panel.slice(panel.indexOf(': draft'), panel.indexOf('This deal is closed.'))).toMatch(/data-st-withdraw=[\s\S]*data-st-approach=[\s\S]*Open draft/);
+  });
+});

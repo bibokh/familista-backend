@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "d6b69c84da63c4122aa72867a4c91a6eed44793d347979cfcdadb63bafc09722",
+   "sha256": "cf3985802d8325174d75d50a64f6466cee9f84c0c81a63b77505d4ff1a96b78a",
    "bytes": 7196,
    "basis": "derived"
   }
@@ -1362,15 +1362,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/ui/fam-dialog.css","rules":26,"sha256":"c41fa640e7e7b84338db4fd3c2cae56695422bf105eb55a8fa96a6fc251b1c90","bytes":3071}],
+    "css": [{"file":"public/ui/fam-dialog.css","rules":27,"sha256":"99788cced6afc1eff949cb2865e2ceee0eebb626e42b92603390031a5029ca9b","bytes":3131}],
     "presence": []
    },
    "styling": {
     "selectors": [".fam-dlg",".fam-dlg .btn-danger",".fam-dlg-backdrop",".fam-dlg-backdrop, .fam-dlg",".fam-dlg-err",".fam-dlg-field",".fam-dlg-foot",".fam-dlg-foot .btn",".fam-dlg-foot .btn:focus-visible",".fam-dlg-form",".fam-dlg-input",".fam-dlg-input:focus-visible",".fam-dlg-input[aria-invalid=\"true\"]",".fam-dlg-label",".fam-dlg-subject",".fam-dlg-text",".fam-dlg-title",":where(.fam-dlg .btn)",":where(.fam-dlg .btn-danger)",":where(.fam-dlg .btn-outline)",":where(.fam-dlg .btn-primary)","[data-theme=\"light\"] .fam-dlg-backdrop","[dir=\"rtl\"] .fam-dlg","textarea.fam-dlg-input"],
     "selectorsTotal": 24,
-    "rules": 26,
+    "rules": 27,
     "states": [":focus-visible"],
-    "mediaQueries": ["@media (max-width: 480px)","@media (prefers-reduced-motion: reduce)"],
+    "mediaQueries": ["@media (max-width: 480px)","@media (pointer: coarse)","@media (prefers-reduced-motion: reduce)"],
     "customProperties": ["--bd","--bd-2","--bd-3","--bg","--bg-2","--bg-3","--card","--font","--green","--green-700","--radius","--radius-xl","--red","--red-bg","--shadow-lg","--tx","--tx-2"],
     "customPropertiesTotal": 17,
     "focusVisible": true,
@@ -1385,7 +1385,7 @@
     {"cls":"fam-dlg-text","rules":1,"emitted":null},
     {"cls":"fam-dlg-field","rules":1,"emitted":null},
     {"cls":"fam-dlg-label","rules":1,"emitted":null},
-    {"cls":"fam-dlg-input","rules":4,"emitted":null},
+    {"cls":"fam-dlg-input","rules":5,"emitted":null},
     {"cls":"fam-dlg-err","rules":1,"emitted":null},
     {"cls":"fam-dlg-foot","rules":5,"emitted":null}
    ],

@@ -78,6 +78,10 @@ const playerCoreShape = {
   paymentStatus:z.enum(PAYMENT_STATUSES).optional(),
   isActive:     z.boolean().optional(),
   notes:        z.string().max(2000).optional().or(z.literal('')),
+  // What the club's own staff note about him, as the Squad shows it.
+  roles:        z.string().trim().max(60).nullable().optional(),
+  morale:       z.enum(['Excellent', 'Good', 'Content', 'Poor']).nullable().optional(),
+  form:         z.number().int().min(1).max(10).nullable().optional(),
   joinedAt:     z.string().optional().or(z.literal('')),
   // Phase A — optional team scoping (null = unassign)
   teamId:       z.string().guid().nullable().optional(),

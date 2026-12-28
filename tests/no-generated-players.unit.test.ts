@@ -13,9 +13,8 @@
  * The generator is gone. These tests are the guard against it coming back:
  * they read the shipped client and assert that the invented-club list, the
  * generated market and the scouting pool are not there, that the surfaces which
- * used to call them do not, and that the bootstrap drops anything carrying the
- * transfer module's generated prefix — because a browser can still be holding a
- * squad it saved before this change.
+ * used to call them do not, and that no page and no route writes a squad for a
+ * club that has not entered one.
  */
 
 import { readFileSync } from 'fs';
@@ -93,13 +92,18 @@ describe('a generated player cannot become a Player row', () => {
     expect(bodyOf('_tfSquadShape')).toBeNull();
   });
 
-  it('the bootstrap drops a generated player a stale browser may still hold', () => {
-    const payload = bodyOf('_thBootstrapPayload');
-    expect(payload).toBeTruthy();
-    expect(payload).toContain('_thIsGeneratedPlayer');
-    // both the senior squad and the academy rosters are filtered
-    expect((payload!.match(/_thIsGeneratedPlayer/g) || []).length).toBeGreaterThanOrEqual(2);
-    expect(bodyOf('_thIsGeneratedPlayer')).toContain('/^sg-/');
+  it('the page writes no squad for a club: opening one only reads its roster', () => {
+    expect(APP).not.toContain('/transfer-market/bootstrap');
+    expect(bodyOf('_thBootstrapPayload')).toBeNull();
+    expect(bodyOf('_thPlayerPayload')).toBeNull();
+  });
+
+  it('and the route an older page may still call creates nothing', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'transfer-market', 'transfer-market.service.ts'), 'utf8');
+    const at = svc.indexOf('export async function bootstrapRoster');
+    const body = svc.slice(at, svc.indexOf('\n}\n', at));
+    expect(at).toBeGreaterThan(-1);
+    expect(body).not.toMatch(/\.(create|createMany|upsert|update|updateMany|delete|deleteMany)\(/);
   });
 });
 

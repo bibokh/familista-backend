@@ -960,10 +960,13 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([kept.status, kept.salary, kept.message, kept.messages]).toEqual(['DRAFT', 88_111, 'still thinking', []]);
 
     // The club goes on writing it, and sends the same one. Once it is sent there is one offer, not two.
-    const again = await write({ submit: false, salary: 88_333 }), sent = await write({ salary: 88_444, message: 'our offer' });
+    // Somebody whose page has not seen the draft neither replaces it nor sends it.
+    expect([(await write({ salary: 1 })).status, (await write({ salary: 1, submit: false })).status, (await write({ salary: 1, approachId: REC.approach })).status]).toEqual([409, 409, 409]);
+    expect((await as(B_ADMIN)('get', `${offers}/${draft}`)).body.data).toMatchObject({ status: 'DRAFT', salary: 88_111 });
+    const again = await write({ approachId: draft, submit: false, salary: 88_333 }), sent = await write({ approachId: draft, salary: 88_444, message: 'our offer' });
     expect([again.body.data.id, again.body.data.status, again.body.data.salary]).toEqual([draft, 'DRAFT', 88_333]);
     expect([sent.body.data.id, sent.body.data.status, sent.body.data.salary]).toEqual([draft, 'SENT', 88_444]);
-    expect([(await write({})).status, (await write({ submit: false })).status]).toEqual([409, 409]);
+    expect([(await write({})).status, (await write({ submit: false, approachId: draft })).status]).toEqual([409, 409]);
     expect(await incoming()).toEqual([200, [[draft, 'SENT']]]);
     expect((await as(R.CLUB_ADMIN)('get', `${offers}/${draft}`)).body.data.salary).toBe(88_444);
     expect((await as(R.CLUB_ADMIN)('post', `${offers}/${draft}/reject`)).status).toBe(200);
@@ -972,6 +975,8 @@ suite('Club role authorization on real PostgreSQL', () => {
     const dropped = (await write({ submit: false })).body.data.id as string;
     expect((await as(B_ADMIN)('post', `${offers}/${dropped}/withdraw`)).body.data.status).toBe('WITHDRAWN');
     expect([await incoming(), (await as(R.CLUB_ADMIN)('get', `${offers}/${dropped}`)).status, (await as(B_ADMIN)('get', `${offers}/${dropped}`)).status]).toEqual([[200, [[draft, 'REJECTED']]], 403, 200]);
+    // A page that still shows it does not turn it into a new offer.
+    expect([(await write({ approachId: dropped })).status, (await write({ approachId: dropped, submit: false })).status, await incoming()]).toEqual([409, 409, [200, [[draft, 'REJECTED']]]]);
   });
 
   it('a club edits the record of its own staff, not of a parent who works elsewhere', async () => {
@@ -1164,6 +1169,52 @@ suite('Club role authorization on real PostgreSQL', () => {
       const all = ((await as(who)('get', `${TM}/open-market`)).body.data.items as Row[]).find((i) => i.listingId === listing)!, one = (await as(who)('get', `${TM}/open-market/${listing}`)).body.data as Row;
       expect([who, all.askingPriceEur, all.minAcceptableEur, one.askingPriceEur, one.minAcceptableEur]).toEqual([who, 900_000, floor, 900_000, floor]);
     }
+  });
+
+  it('a club enters its own teams and players, and nothing is entered for it', async () => {
+    const C = id(), C_ADMIN = id();
+    await system(async (tx) => {
+      await tx.club.create({ data: { id: C, name: 'Club C', city: 'X', country: 'Y' } });
+      await tx.user.create({ data: { id: C_ADMIN, clubId: C, role: 'CLUB_ADMIN', email: `${C_ADMIN}@test.invalid`, passwordHash: '!', firstName: 'T', lastName: 'C' } });
+      await tx.membership.create({ data: { userId: C_ADMIN, clubId: C, role: R.CLUB_ADMIN } });
+    });
+    const c = as(C_ADMIN), count = () => system(async (tx) => [await tx.team.count({ where: { clubId: C } }), await tx.player.count({ where: { clubId: C } })]);
+    // A page opened before this still sends a sample squad for an empty club: it is answered, and none of it is kept.
+    const sent = await c('post', `${V1}/transfer-market/bootstrap`, { teams: [{ name: 'First Team', kind: 'SENIOR', players: [{ legacyId: 'sq-8', firstName: 'Made', lastName: 'Up', number: 8 }] }] });
+    expect([sent.status, sent.body.data.players]).toEqual([200, []]);
+    expect(await count()).toEqual([0, 0]);
+
+    const team = async (name: string, kind: string) => { const r = await c('post', `${V1}/teams`, { name, kind }); expect(r.status).toBe(201); return r.body.data.id as string; };
+    const first = await team('First Team', 'SENIOR'), u17 = await team('U15–U17', 'ACADEMY_U17');
+    const form = { firstName: 'Jonas', lastName: 'Reuter', number: 10, position: 'MC', nationality: 'Germany', flag: '🇩🇪', dateOfBirth: '2001-05-04', height: 181, weight: 76, overallRating: 64, teamId: first };
+    const made = await c('post', `${V1}/players`, form);
+    expect(made.status).toBe(201);
+    // What was filled in is on the record; what was not is not given an amount.
+    expect(made.body.data).toMatchObject({ firstName: 'Jonas', overallRating: 64, potential: 64, marketValue: 0, weeklyWage: 0, roles: null, morale: null, form: null, teamId: first });
+
+    // A shirt number belongs to a team.
+    const other = await c('post', `${V1}/players`, { ...form, firstName: 'Emil', dateOfBirth: '2010-02-11', teamId: u17 });
+    expect(other.status).toBe(201);
+    expect((await c('post', `${V1}/players`, { ...form, firstName: 'Paul' })).status).toBe(409);
+    expect((await c('patch', `${V1}/players/${other.body.data.id}`, { teamId: first })).status).toBe(409);
+    expect((await c('patch', `${V1}/players/${other.body.data.id}`, { teamId: first, number: 11 })).status).toBe(200);
+
+    const id1 = made.body.data.id, edited = await c('patch', `${V1}/players/${id1}`, { roles: 'Box-to-box', morale: 'Good', form: 7, marketValue: 250_000 });
+    expect(edited.body.data).toMatchObject({ roles: 'Box-to-box', morale: 'Good', form: 7, marketValue: 250_000, firstName: 'Jonas', number: 10 });
+    expect((await c('patch', `${V1}/players/${id1}`, { roles: null, morale: null, form: null })).body.data).toMatchObject({ roles: null, morale: null, form: null });
+    expect([(await c('patch', `${V1}/players/${id1}`, { form: 11 })).status, (await c('patch', `${V1}/players/${id1}`, { morale: 'Superb' })).status]).toEqual([400, 400]);
+
+    // Removed from the squad: no longer listed, the record stays.
+    expect((await c('delete', `${V1}/players/${id1}`)).status).toBeLessThan(300);
+    expect(((await c('get', `${V1}/players?isActive=true`)).body.data as Row[]).map((p) => p.id)).toEqual([other.body.data.id]);
+    expect(await count()).toEqual([2, 2]);
+
+    // Another club's administrator adds nobody here, and a coach of one team only to that team.
+    expect((await as(B_ADMIN)('post', `${V1}/players`, { ...form, number: 44 })).status).toBeGreaterThanOrEqual(400);
+    const coach = as(R.HEAD_COACH);
+    expect((await coach('post', `${V1}/players`, { ...form, number: 77, teamId: TEAM.a2 })).status).toBe(403);
+    expect((await coach('post', `${V1}/teams`, { name: 'Another', kind: 'SENIOR' })).status).toBe(403);
+    expect(await count()).toEqual([2, 2]);
   });
 
   it('platform authority is not a membership and keeps its reach', async () => {

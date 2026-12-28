@@ -344,7 +344,10 @@ describe('the header is compact and premium, and the yellow is gone', () => {
   it('it names the module and the club, and states the five figures', () => {
     const f = fnBody('_tfHeaderHtml');
     expect(f).toContain('<h1>Transfers</h1>');
-    expect(f).toContain('State.club && State.club.name');
+    // the club's own name, from the one place that reads it; never a constant
+    expect(f).toContain('_tfHomeClubName()');
+    expect(f).not.toContain('FC Familista');
+    expect(fnBody('_tfHomeClubName')).toContain('State.club && State.club.name');
     // the figures are now stated in Lineup's own metric cards
     ["stat('Transfer budget'", "stat('Committed'", "stat('Available'",
      "stat('Active negotiations'", "stat('Shortlisted'", "stat('Live listings'",

@@ -965,6 +965,25 @@ async function doLoginMfa() {
   }
 }
 
+// The club's roster for a page that was restored rather than reached through a club: a reload, a link, a tab brought back.
+// Entering a club reads its own roster (switchClub), so this stands down once somebody has. The Squad and its teams are
+// drawn from this read, whichever page the restore ends on, and it is made once.
+async function _famBootRoster() {
+  if (typeof _thHydrate !== 'function' || _TH.state !== 'idle' || (typeof _famClubEntry === 'number' && _famClubEntry)) return;
+  try {
+    if ((await _thHydrate()) === 'ready') {
+      if (typeof _sqLoad === 'function') _sqLoad();
+      // The eager pages were painted while the server was still answering. Paint them again now the roster is there, and
+      // stay on whatever page the manager is looking at.
+      var showing = _famActivePage();
+      if (typeof renderAllPages === 'function') renderAllPages();
+      if (showing && typeof navTo === 'function') navTo(showing, null, { fromPopState: true });
+      return;
+    }
+    showToast('Your squad has not loaded from the server.', 'error');
+  } catch (_) {}
+}
+
 async function bootApp() {
   // Hide login, show app
   document.getElementById('login-screen').style.display = 'none';
@@ -1019,39 +1038,7 @@ async function bootApp() {
     showToast('Loading your club data...', 'info');
     await _famEnsureClubData();
 
-    // ── the squad becomes real ────────────────────────────────────────────────
-    // Lift this club's roster into persistent Player rows once, then read the
-    // canonical roster back. From here the server owns who plays for whom, which
-    // is what lets a player actually change clubs.
-    try {
-      if (typeof _thHydrate === 'function') {
-        var _hs = await _thHydrate();
-        if (_hs === 'ready') {
-          if (typeof _sqLoad === 'function') _sqLoad();
-          // The eager pages were painted while the server was still answering, so
-          // the Squad on screen still names its players by the browser's old
-          // `sq-8` ids — click one and nothing opens, because that footballer no
-          // longer exists under that name. Paint them again now the roster is
-          // real, and stay on whatever page the manager is looking at.
-          var _showing = ((document.querySelector('.page.active') || {}).id || '').replace(/^pg-/, '');
-          if (typeof renderAllPages === 'function') renderAllPages();
-          if (_showing && typeof navTo === 'function') navTo(_showing, null, { fromPopState: true });
-        } else {
-          // Same message, plus the one fact that identifies the cause, so a
-          // screenshot of the banner is enough to tell which call failed.
-          var _d = (typeof _TH !== 'undefined' && _TH && _TH.diag) || null;
-          showToast('Squad is running locally — server roster unavailable'
-            + (_d ? ' (' + _d.step + (_d.status != null ? ' → HTTP ' + _d.status : ' → ' + (_d.code || 'error')) + ')' : ''),
-            'error');
-        }
-        // The transfer market is NOT read here any more. Opening a club used
-        // to fire the Transfers module's nine-request hydration whether or not
-        // the manager ever went there — one module loading another's data, and
-        // nine of the requests in a cold entry's burst. Transfers hydrates when
-        // Transfers is opened, and because that hydration is coalesced and
-        // dated, arriving there costs one burst rather than one per entry.
-      }
-    } catch (_) {}
+    await _famBootRoster();
   }
 
   // GPS simulator removed — startLiveGPS / startLiveInterval decommissioned.
@@ -3902,7 +3889,7 @@ function navTo(page, el, _opts) {
   } catch (_) {}
   try {
     if (typeof _famNeedsClubData === 'function' && _famNeedsClubData(page)
-        && State.context && State.context.clubId) _famEnsureClubData();
+        && State.context && State.context.clubId) { _famEnsureClubData(); _famBootRoster(); }
   } catch (_) {}
 
   if (el) {
@@ -6427,10 +6414,6 @@ function _sqPlayerModalShell() {
     + '<div class="sq-fm-backdrop" data-action="sqFormCancel"></div>'
     + '<div class="sq-fm-dialog" id="sq-fm-dialog" role="dialog" aria-modal="true"></div>'
     + '</div>'
-    + '<div id="sq-confirm-modal" class="sq-cf" style="display:none">'
-    + '<div class="sq-cf-backdrop" data-action="sqDeleteCancel"></div>'
-    + '<div class="sq-cf-dialog" id="sq-cf-dialog" role="dialog" aria-modal="true"></div>'
-    + '</div>'
     + '<div id="sq-setups-modal" class="sq-fm" style="display:none">'
     + '<div class="sq-fm-backdrop" data-action="sqSetupsClose"></div>'
     + '<div class="sq-fm-dialog" id="sq-setups-dialog" role="dialog" aria-modal="true"></div>'
@@ -6700,6 +6683,8 @@ function _sqAdaptBackendPlayer(bp) {
   var name = ((bp.firstName || '') + ' ' + (bp.lastName || '')).trim() || bp.name || 'Player';
   return {
     id: bp.id, pos: pos, cat: SQ_CATOF[pos] || 'mf', num: bp.number || 0, name: name,
+    firstName: bp.firstName || '', lastName: bp.lastName || '', dob: bp.dateOfBirth || null,
+    valueEur: (typeof bp.marketValue === 'number' && bp.marketValue > 0) ? bp.marketValue : null,
     roles: bp.roles || pos, nat: _sqFlagOf(bp.flag, bp.nationality), natName: bp.nationality || '—',
     // The public projection sends age and withholds the birth date; our own
     // squad sends the date. Either answers the question.
@@ -6718,9 +6703,9 @@ function _sqAdaptBackendPlayer(bp) {
     // His contract as the server actually holds it. Absent until somebody sets
     // it, and the panels fall back to what they derived before — so nothing
     // that was already on screen changes until a renewal is really saved.
-    wageWeekly: (typeof bp.weeklyWage === 'number') ? bp.weeklyWage : null,
+    wageWeekly: (typeof bp.weeklyWage === 'number' && bp.weeklyWage > 0) ? bp.weeklyWage : null,
     contractUntil: bp.contractUntil || null,
-    qual: bp.overallRating || 70, foot: bp.preferredFoot === 'LEFT' ? 'Left' : bp.preferredFoot === 'BOTH' ? 'Both' : 'Right',
+    qual: bp.overallRating || undefined, foot: { LEFT: 'Left', RIGHT: 'Right', BOTH: 'Both' }[bp.preferredFoot],
     height: bp.height ? (Math.round(bp.height) / 100).toFixed(2) + 'm' : undefined,
     attributes: Array.isArray(bp.attributes) ? (bp.attributes[0] || null) : (bp.attributes || null),
     joinedAt: bp.joinedAt || null, restricted: bp.restricted || null,
@@ -6872,15 +6857,15 @@ function _sqRerenderLineupToolbar() { var t = _sqLuEl('sq-lu-toolbar'); if (t) t
 function _sqRerenderLineupDash() { var d = _sqLuEl('sq-lu-dash'); if (d) d.innerHTML = _sqLuDash(_sqLuCtx()); }
 function _sqRerenderLineup() { _sqRerenderLineupDash(); _sqRerenderLineupToolbar(); _sqRerenderLineupRows(); }
 function _sqHideModals() {
-  ['sq-pl-modal', 'sq-form-modal', 'sq-confirm-modal', 'sq-setups-modal', 'sq-sp-modal', 'sq-lib-modal', 'sq-ment-modal', 'sq-tac-modal', 'sq-plan-modal'].forEach(function (id) {
+  ['sq-pl-modal', 'sq-form-modal', 'sq-setups-modal', 'sq-sp-modal', 'sq-lib-modal', 'sq-ment-modal', 'sq-tac-modal', 'sq-plan-modal'].forEach(function (id) {
     var e = document.getElementById(id); if (e) e.style.display = 'none';
   });
 }
 
-function _sqField(id, label, type, val, full) {
+function _sqField(id, label, type, val, full, more) {
   return '<div class="sq-field' + (full ? ' sq-field--full' : '') + '">'
     + '<label for="' + id + '">' + label + '</label>'
-    + '<input id="' + id + '" type="' + type + '" value="' + (val == null ? '' : val) + '"' + (type === 'number' ? ' inputmode="numeric"' : '') + '>'
+    + '<input id="' + id + '" type="' + type + '" value="' + (val == null ? '' : val) + '"' + (type === 'number' ? ' inputmode="numeric"' : '') + (more || '') + '>'
     + '</div>';
 }
 function _sqSelectField(id, label, opts, full) {
@@ -6889,95 +6874,115 @@ function _sqSelectField(id, label, opts, full) {
     + '<select id="' + id + '">' + opts + '</select>'
     + '</div>';
 }
+// The teams this session may read, for the player form. A player belongs to one of them.
+function _sqFormTeams() {
+  return ((typeof _TH !== 'undefined' && _TH && _TH.teams) || []).filter(function (t) { return t && t.isActive !== false; });
+}
+function _sqOpts(list, chosen) {
+  return list.map(function (o) { return '<option value="' + _sqEsc(o[0]) + '"' + (String(chosen == null ? '' : chosen) === String(o[0]) ? ' selected' : '') + (o[2] ? ' data-user-content' : '') + '>' + _sqEsc(o[1]) + '</option>'; }).join('');
+}
+// One form for a new player and for his record. It asks for what the club knows and stores it on the server; what
+// nobody fills in stays empty on the record, and the Squad shows it as not recorded.
 function _sqRenderForm() {
   var st = _sqFormState;
   var p = st.mode === 'edit' ? _sqFind(st.id) : null;
   _sqFormPhoto = (p && p.photo) ? p.photo : '';
-  var posOpts = SQ_POS.map(function (o) { return '<option value="' + o.v + '"' + ((p && p.pos === o.v) ? ' selected' : '') + '>' + o.v + '</option>'; }).join('');
-  var morOpts = ['Excellent', 'Good', 'Content', 'Poor'].map(function (m) { return '<option' + (((p && p.morale === m) || (!p && m === 'Good')) ? ' selected' : '') + '>' + m + '</option>'; }).join('');
-  var footOpts = ['Right', 'Left'].map(function (f) { return '<option' + (((p && p.foot === f) || (!p && f === 'Right')) ? ' selected' : '') + '>' + f + '</option>'; }).join('');
   var dlg = document.getElementById('sq-fm-dialog');
   if (!dlg) return;
+  var teams = _sqFormTeams(), teamId = p ? (p.teamId || '') : (st.teamId || (typeof _thTeamIdFor === 'function' && _thTeamIdFor('First Team')) || '');
+  var need = ' required aria-required="true"', range = function (a, b) { return ' min="' + a + '" max="' + b + '"'; };
+  var cm = p && /m$/.test(String(p.height)) ? Math.round(parseFloat(p.height) * 100) : '';
+  dlg.setAttribute('aria-labelledby', 'sq-fm-title');
   dlg.innerHTML =
-      '<div class="sq-fm-head"><div class="sq-fm-title">' + (p ? 'Edit player' : 'Add player') + '</div>'
+      '<div class="sq-fm-head"><div class="sq-fm-title" id="sq-fm-title">' + (p ? 'Edit player' : 'Add player') + '</div>'
     +   '<button class="sq-plm-close" data-action="sqFormCancel" type="button" aria-label="Close">✕</button></div>'
     + '<div class="sq-fm-body"><div class="sq-fm-grid">'
-    +   _sqField('sqf-name', 'Name', 'text', p ? _sqEsc(p.name) : '', true)
-    +   _sqSelectField('sqf-pos', 'Position', posOpts)
-    +   _sqField('sqf-num', 'Squad number', 'number', p ? p.num : '')
-    +   _sqField('sqf-nat', 'Nationality', 'text', p ? _sqEsc(p.natName) : '')
-    +   _sqField('sqf-age', 'Age', 'number', p ? p.age : '')
-    +   _sqField('sqf-roles', 'Roles', 'text', p ? _sqEsc(p.roles) : '', true)
-    +   _sqField('sqf-value', 'Market value', 'text', p ? _sqEsc(p.value) : '')
-    +   _sqField('sqf-qual', 'Quality (40-99)', 'number', p ? p.qual : '')
-    +   _sqField('sqf-form', 'Form (1-10)', 'number', p ? p.form : '')
-    +   _sqField('sqf-cond', 'Condition (0-100)', 'number', p ? p.cond : '')
-    +   _sqSelectField('sqf-mor', 'Morale', morOpts)
-    +   _sqSelectField('sqf-foot', 'Preferred foot', footOpts)
-    +   _sqField('sqf-height', 'Height', 'text', p ? _sqEsc(p.height) : '')
+    +   _sqField('sqf-first', 'First name', 'text', p ? _sqEsc(p.firstName) : '', false, need + ' maxlength="100"')
+    +   _sqField('sqf-last', 'Last name', 'text', p ? _sqEsc(p.lastName) : '', false, need + ' maxlength="100"')
+    +   _sqSelectField('sqf-team', 'Team', _sqOpts(teams.map(function (t) { return [t.id, t.name, true]; }).concat(teamId ? [] : [['', '—']]), teamId))
+    +   _sqSelectField('sqf-pos', 'Playing position', _sqOpts(SQ_POS.map(function (o) { return [o.v, o.v]; }), p ? p.pos : ''))
+    +   _sqField('sqf-num', 'Squad number', 'number', p ? p.num : '', false, need + range(1, 99))
+    +   _sqField('sqf-dob', 'Date of birth', 'date', p && p.dob ? String(p.dob).slice(0, 10) : '', false, need)
+    +   _sqField('sqf-nat', 'Nationality', 'text', p && p.natName !== '—' ? _sqEsc(p.natName) : '', false, need + ' maxlength="100"')
+    +   _sqSelectField('sqf-foot', 'Preferred foot', _sqOpts([['Right', 'Right foot'], ['Left', 'Left foot'], ['Both', 'Both feet']], p ? p.foot : 'Right'))
+    +   _sqField('sqf-height', 'Height (cm)', 'number', cm, false, need + range(120, 220))
+    +   _sqField('sqf-weight', 'Weight (kg)', 'number', p && p.weight != null ? p.weight : '', false, need + range(30, 140))
+    +   _sqField('sqf-qual', 'Rating (40-99)', 'number', p && p.qual != null ? p.qual : '', false, need + range(40, 99))
+    +   _sqField('sqf-value', 'Market Value (€)', 'number', p && p.valueEur != null ? p.valueEur : '', false, ' min="0" step="1000"')
+    +   _sqField('sqf-form', 'Form (1-10)', 'number', p && p.form != null ? p.form : '', false, range(1, 10))
+    +   (p ? _sqField('sqf-cond', 'Condition (0-100)', 'number', p.cond != null ? p.cond : '', false, range(0, 100)) : '')
+    +   _sqSelectField('sqf-mor', 'Morale', _sqOpts([['', '—'], ['Excellent', 'Excellent'], ['Good', 'Good'], ['Content', 'Steady'], ['Poor', 'Poor']], p && p.morale ? p.morale : ''))
+    +   _sqField('sqf-roles', 'Roles', 'text', p && p.secondary ? _sqEsc(p.secondary) : '', true, ' maxlength="60"')
     +   _sqPhotoField()
-    + '</div><div class="sq-fm-err" id="sq-fm-err"></div></div>'
+    + '</div><div class="sq-fm-err" id="sq-fm-err" role="alert"></div></div>'
     + '<div class="sq-fm-foot">'
     +   '<button class="sq-btn-ghost" data-action="sqFormCancel" type="button">Cancel</button>'
-    +   '<button class="sq-btn-primary" data-action="sqFormSave" type="button">' + (p ? 'Save changes' : 'Add player') + '</button>'
+    +   '<button class="sq-btn-primary" id="sq-fm-save" data-action="sqFormSave" type="button">' + (p ? 'Save changes' : 'Add player') + '</button>'
     + '</div>';
 }
-function sqAddPlayer() {
-  _sqFormState = { mode: 'add', id: null };
+function _sqFormOpen(state) {
+  if (!(typeof _thIsHydrated === 'function' && _thIsHydrated())) { showToast('Your squad has not loaded from the server.', 'error'); return; }
+  _sqFormState = state;
   _sqRenderForm();
   var m = document.getElementById('sq-form-modal'); if (m) m.style.display = 'flex';
+  var f = document.getElementById('sqf-first'); if (f) f.focus();
+}
+// A player is added to a team, so a club that has none yet creates its first one before.
+function sqAddPlayer(teamId) {
+  if (typeof _thIsHydrated === 'function' && _thIsHydrated() && !_sqFormTeams().length) { tmTeamForm(); return; }
+  _sqFormOpen({ mode: 'add', id: null, teamId: typeof teamId === 'string' ? teamId : null });
 }
 function sqEditPlayerOpen(id) {
   if (!_sqFind(id)) return;
-  _sqFormState = { mode: 'edit', id: id };
-  _sqRenderForm();
-  var m = document.getElementById('sq-form-modal'); if (m) m.style.display = 'flex';
+  _sqFormOpen({ mode: 'edit', id: id });
 }
 function sqFormCancel() {
   var m = document.getElementById('sq-form-modal'); if (m) m.style.display = 'none';
 }
-function sqFormSave() {
-  var g = function (id) { var e = document.getElementById(id); return e ? String(e.value).trim() : ''; };
-  var name = g('sqf-name');
-  var err = document.getElementById('sq-fm-err');
-  if (!name) { if (err) err.textContent = 'Player name is required.'; return; }
-  var pos = g('sqf-pos') || 'CM';
-  var natName = g('sqf-nat') || '—';
-  var data = {
-    pos: pos, cat: _sqCatFromPos(pos),
-    num: parseInt(g('sqf-num'), 10) || 0,
-    name: name,
-    roles: g('sqf-roles') || pos,
-    natName: natName, nat: _sqFlag(natName),
-    age: parseInt(g('sqf-age'), 10) || 0,
-    value: g('sqf-value') || '—',
-    qual: Math.max(40, Math.min(99, parseInt(g('sqf-qual'), 10) || 70)),
-    form: Math.max(1, Math.min(10, parseInt(g('sqf-form'), 10) || 5)),
-    cond: Math.max(0, Math.min(100, parseInt(g('sqf-cond'), 10) || 85)),
-    morale: g('sqf-mor') || 'Good',
-    foot: g('sqf-foot') || 'Right',
-    height: g('sqf-height') || '—',
+// What the form holds, or null when a field it needs is missing or out of its range; those are marked.
+function _sqFormRead() {
+  var ok = true, data = {};
+  var read = function (id) {
+    var e = document.getElementById(id); if (!e) return '';
+    var v = String(e.value).trim(), n = Number(v), bad = (e.required && !v)
+      || (v && e.type === 'number' && (!isFinite(n) || (e.min !== '' && n < Number(e.min)) || (e.max !== '' && n > Number(e.max))));
+    if (bad) { e.setAttribute('aria-invalid', 'true'); if (ok) e.focus(); ok = false; } else e.removeAttribute('aria-invalid');
+    return v;
   };
-  var photo = _sqFormPhoto; if (photo) data.photo = photo;
-  if (_sqFormState.mode === 'edit') {
-    var p = _sqFind(_sqFormState.id);
-    if (p) {
-      // What the server is told, decided against the player as he was BEFORE
-      // this form was applied to him — so an edit sends the fields it actually
-      // changed and nothing else.
-      var patch = _sqServerPatch(p, data, photo);
-      for (var k in data) { p[k] = data[k]; }
-      if (!photo) { delete p.photo; }
-      _sqPersistPlayer(p, patch);
-    }
-  } else {
-    data.id = 'sq-new-' + Date.now();
-    SQ_DEMO_PLAYERS.push(data);
-  }
-  _sqSave();
-  _sqRerenderLineup();
-  if (SQ_UI.playerId && _sqFormState.mode === 'edit' && SQ_UI.playerId === _sqFormState.id) { _sqRenderPlayerModal(); }
-  sqFormCancel();
+  var num = function (id) { var v = read(id); return v === '' ? null : Math.round(Number(v)); };
+  data.firstName = read('sqf-first'); data.lastName = read('sqf-last');
+  data.teamId = read('sqf-team') || null;
+  data.pos = read('sqf-pos') || 'CM';
+  data.num = num('sqf-num');
+  data.dob = read('sqf-dob');
+  data.natName = read('sqf-nat'); data.nat = _sqFlag(data.natName);
+  data.foot = read('sqf-foot') || 'Right';
+  data.height = num('sqf-height'); data.weight = num('sqf-weight');
+  data.qual = num('sqf-qual');
+  data.valueEur = num('sqf-value'); data.form = num('sqf-form');
+  data.cond = num('sqf-cond');
+  data.morale = read('sqf-mor') || null; data.secondary = read('sqf-roles') || null;
+  return ok ? data : null;
+}
+function sqFormSave() {
+  var err = document.getElementById('sq-fm-err'), btn = document.getElementById('sq-fm-save');
+  var data = _sqFormRead(), photo = _sqFormPhoto;
+  if (err) err.textContent = data ? '' : 'Fill in the marked fields.';
+  if (!data) return;
+  // What the server is told, decided against the player as his record stands: an edit sends the fields it changed
+  // and nothing else, a new player everything that was filled in.
+  var p = _sqFormState.mode === 'edit' ? _sqFind(_sqFormState.id) : null;
+  if (p && data.natName === p.natName) delete data.nat;
+  var patch = _sqServerPatch(p || {}, data, photo);
+  if (p && !Object.keys(patch).length) { sqFormCancel(); return; }
+  if (btn) btn.disabled = true;
+  _sqPersistPlayer(p, patch).then(function () {
+    sqFormCancel();
+    showToast(p ? 'Player saved' : 'Player added', 'success');
+  }, function (e) {
+    if (btn) btn.disabled = false;
+    if (err) err.textContent = (e && e.status === 409) ? 'This squad number is already taken in this team.' : (e && (e.userMessage || e.message)) || 'The change is not stored';
+  });
 }
 // ── an edit reaches the server ───────────────────────────────────────────────
 // _sqSave() writes the browser's copy of the squad, and once the roster is the
@@ -6992,13 +6997,21 @@ function sqFormSave() {
 // number, a rating or anything else the form did not touch.
 var SQ_SERVER_FIELDS = [
   // form field → the update endpoint's field, and how to read it
-  ['name',   null,            null],   // split into firstName/lastName below
+  ['firstName', 'firstName',  function (v) { return v; }],
+  ['lastName',  'lastName',   function (v) { return v; }],
+  ['teamId', 'teamId',        function (v) { return v || null; }],
+  ['dob',    'dateOfBirth',   function (v) { return String(v).slice(0, 10); }, function (v) { return String(v || '').slice(0, 10); }],
+  ['weight', 'weight',        function (v) { return v; }],
+  ['valueEur', 'marketValue', function (v) { return v || 0; }],
+  ['form',   'form',          function (v) { return v; }],
+  ['morale', 'morale',        function (v) { return v; }],
+  ['secondary', 'roles',      function (v) { return v; }],
   ['num',    'number',        function (v) { return parseInt(v, 10) || 0; }],
   ['pos',    'position',      function (v) { return _thBackendPos(v); }],
   ['natName','nationality',   function (v) { return String(v || '—'); }],
   ['nat',    'flag',          function (v) { return String(v || '🏳️'); }],
-  ['qual',   'overallRating', function (v) { return parseInt(v, 10) || 70; }],
-  ['cond',   'condition',     function (v) { return parseInt(v, 10) || 85; }],
+  ['qual',   'overallRating', function (v) { return parseInt(v, 10); }],
+  ['cond',   'condition',     function (v) { return parseInt(v, 10); }],
   ['foot',   'preferredFoot', function (v) { return v === 'Left' ? 'LEFT' : v === 'Both' ? 'BOTH' : 'RIGHT'; }],
   ['photo',  'avatar',        function (v) { return v || ''; }]
 ];
@@ -7014,78 +7027,81 @@ function _sqServerPatch(before, data, photo) {
     var was = f[0] === 'photo' ? (before.photo || '') : before[f[0]];
     var now = next[f[0]];
     if (now === undefined) continue;
+    // The record always holds a condition: left empty, it stays as it was.
+    if (now === null && f[0] === 'cond') continue;
+    if (f[3]) { was = f[3](was); now = f[3](now); }
     if (String(was == null ? '' : was) === String(now == null ? '' : now)) continue;
     patch[f[1]] = f[2](now);
   }
-  // A name is two columns, and it only travels if it actually changed.
-  if (next.name !== undefined && String(next.name) !== String(before.name || '')) {
-    var parts = String(next.name).trim().split(/\s+/);
-    patch.firstName = parts.shift() || 'Player';
-    patch.lastName  = parts.join(' ') || patch.firstName;
-  }
   // Height is held as "1.82m" on the screen and as centimetres on the record.
-  if (next.height !== undefined && String(next.height) !== String(before.height || '')) {
-    var cm = /m$/.test(String(next.height)) ? Math.round(parseFloat(next.height) * 100) : parseInt(next.height, 10);
-    if (cm >= 120 && cm <= 220) patch.height = cm;
+  if (next.height !== undefined && next.height !== null) {
+    var toCm = function (h) { return /m$/.test(String(h)) ? Math.round(parseFloat(h) * 100) : parseInt(h, 10); };
+    var cm = toCm(next.height);
+    if (cm >= 120 && cm <= 220 && cm !== toCm(before.height)) patch.height = cm;
   }
   return patch;
 }
 
-// The age on the form is a whole number and the record holds a birth date, so
-// age is deliberately not sent: turning 24 back into a date would overwrite a
-// real birthday with an invented one every time anybody saved the form.
+// Stored on the server first; the squad on screen is then read back from it, so every surface shows what the record
+// holds. Without a player it adds one. The promise fails with the server's own reason, and nothing changed.
 function _sqPersistPlayer(p, patch) {
-  if (!patch || !Object.keys(patch).length) return;
-  if (!(typeof _thIsHydrated === 'function' && _thIsHydrated())) return;
+  if (!(typeof _thIsHydrated === 'function' && _thIsHydrated())) return Promise.reject(new Error('Your squad has not loaded from the server.'));
   // Only a real Player row has a server id to address.
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(p.id || ''))) return;
-  _thApi('PATCH', '/players/' + encodeURIComponent(p.id), patch)
-    .then(function () {
-      // Read the roster back so every screen shows what the server now holds,
-      // rather than the one object this form happened to change.
-      return typeof _thRefresh === 'function' ? _thRefresh() : null;
-    })
-    .then(function () {
-      try { _sqLoad(); } catch (_) {}
-      try { _sqRerenderLineup(); } catch (_) {}
-      try { if (SQ_UI.playerId) _sqRenderPlayerModal(); } catch (_) {}
-    })
-    .catch(function (e) {
-      try {
-        showToast('Could not save to the server — ' +
-          ((e && (e.userMessage || e.message)) || 'the change is not stored'), 'error');
-      } catch (_) {}
-    });
+  if (p && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(p.id || ''))) return Promise.reject(new Error('The change is not stored'));
+  return (p ? _thApi('PATCH', '/players/' + encodeURIComponent(p.id), patch) : _thApi('POST', '/players', patch)).then(_sqReadBack);
+}
+function _sqReadBack() {
+  return Promise.resolve(typeof _thRefresh === 'function' ? _thRefresh() : null).then(function () {
+    try { _sqLoad(); } catch (_) {}
+    try { _sqRerenderLineup(); } catch (_) {}
+    try { if (SQ_UI.playerId && _sqFind(SQ_UI.playerId)) _sqRenderPlayerModal(); } catch (_) {}
+  }, function () {});
 }
 
+// He leaves the squad; his record stays with the club, with everything that refers to it.
 function sqDeleteConfirm(id) {
   var p = _sqFind(id); if (!p) return;
-  _sqDeleteId = id;
-  var dlg = document.getElementById('sq-cf-dialog');
-  if (dlg) {
-    dlg.innerHTML = '<div class="sq-cf-title">Delete player</div>'
-      + '<div class="sq-cf-text">Remove <b>' + _sqEsc(p.name) + '</b> (' + p.pos + ' · #' + p.num + ') from the squad? This cannot be undone.</div>'
-      + '<div class="sq-cf-foot">'
-      +   '<button class="sq-btn-ghost" data-action="sqDeleteCancel" type="button">Cancel</button>'
-      +   '<button class="sq-btn-danger" data-action="sqDeleteDo" type="button">Delete player</button>'
-      + '</div>';
-  }
-  var m = document.getElementById('sq-confirm-modal'); if (m) m.style.display = 'flex';
+  _famConfirm({ title: 'Remove from the squad', subject: p.name, message: 'The record and history stay with the club.', confirmLabel: 'Remove', danger: true }).then(function (yes) {
+    if (!yes) return null;
+    return _thApi('DELETE', '/players/' + encodeURIComponent(p.id)).then(function () {
+      var pm = document.getElementById('sq-pl-modal');
+      if (pm) { pm.style.display = 'none'; pm.classList.remove('is-open'); }
+      SQ_UI.playerId = null;
+      showToast('Player removed', 'success');
+      return _sqReadBack();
+    }, function (e) { showToast((e && (e.userMessage || e.message)) || 'The change is not stored', 'error'); });
+  });
 }
-function sqDeleteCancel() {
-  var m = document.getElementById('sq-confirm-modal'); if (m) m.style.display = 'none';
-  _sqDeleteId = null;
+
+// ── a club's teams ──
+// The levels are the ones the club's pages are built for: the senior team and the Academy's age groups.
+function _tmLevels() {
+  var out = [{ id: 'SENIOR', label: 'Senior team', name: 'First Team', body: { kind: 'SENIOR' } }];
+  try {
+    (AC_STAGES || []).forEach(function (st) {
+      var r = _atStageRange(st.id);
+      out.push({ id: st.id, label: st.label, name: st.label, body: { kind: _thAcademyKind(r[1]), ageMin: r[0], ageMax: r[1] } });
+    });
+  } catch (_) {}
+  return out;
 }
-function sqDeleteDo() {
-  var idx = -1;
-  for (var i = 0; i < SQ_DEMO_PLAYERS.length; i++) { if (SQ_DEMO_PLAYERS[i].id === _sqDeleteId) { idx = i; break; } }
-  if (idx >= 0) SQ_DEMO_PLAYERS.splice(idx, 1);
-  _sqSave();
-  _sqRerenderLineup();
-  sqDeleteCancel();
-  var pm = document.getElementById('sq-pl-modal');
-  if (pm) { pm.style.display = 'none'; pm.classList.remove('is-open'); }
-  SQ_UI.playerId = null;
+function tmTeamForm(level) {
+  var levels = _tmLevels(), chosen = typeof level === 'string' && level ? level : 'SENIOR';
+  return _famForm({ title: 'Create team', submitLabel: 'Create team', fields: [
+    { name: 'level', label: 'Age group', type: 'select', value: chosen, options: levels.map(function (l) { return [l.id, l.label]; }) },
+    { name: 'name', label: 'Team name (optional)', type: 'text', value: '' }
+  ] }).then(function (v) {
+    if (!v) return null;
+    var l = levels.filter(function (x) { return x.id === v.level; })[0] || levels[0], body = { name: String(v.name || '').trim() || l.name };
+    for (var k in l.body) body[k] = l.body[k];
+    return _thApi('POST', '/teams', body).then(function () {
+      showToast('Team created', 'success');
+      return Promise.resolve(typeof AppContext !== 'undefined' ? AppContext.load() : null).then(_sqReadBack).then(function () {
+        if (typeof _famDataChanged === 'function') _famDataChanged();
+        if (typeof _famRenderPage === 'function') _famRenderPage(_famActivePage());
+      });
+    }, function (e) { showToast((e && e.status === 409) ? 'A team with this name already exists.' : (e && (e.userMessage || e.message)) || 'The change is not stored', 'error'); });
+  });
 }
 
 var _sqFormPhoto = '';
@@ -7099,7 +7115,7 @@ function _sqDefaultPlayerSvg() {
     + '</svg>';
 }
 function _sqPhotoField() {
-  return '<div class="sq-field sq-field--full"><label>Player photo</label>'
+  return '<div class="sq-field sq-field--full"><span class="sq-field-name">Player photo</span>'
     + '<div class="sq-photo-row">'
     +   '<div class="sq-photo-prev" id="sq-photo-prev">' + (_sqFormPhoto ? '<img src="' + _sqFormPhoto + '" alt="">' : _sqDefaultPlayerSvg()) + '</div>'
     +   '<div class="sq-photo-actions">'
@@ -7817,7 +7833,7 @@ function _sqOppStats() {
 
 // ── matchup engine ──
 function _sqEdge(a, b) { if (a + b <= 0) return 50; return Math.max(5, Math.min(95, Math.round(a / (a + b) * 100))); }
-function _sqMeanQual(arr) { if (!arr.length) return 0; var s = 0; arr.forEach(function (p) { s += p.qual; }); return s / arr.length; }
+function _sqMeanQual(arr) { return _sqAvg(arr.map(function (p) { return p.qual; }).filter(_sqHas)) || 0; }
 // Shapes and squads for whichever team's board this is. An age group compares
 // its own formation against the opponent shape it configured; where it records
 // no opponent ratings, the two sides are treated as evenly matched on quality
@@ -9356,7 +9372,7 @@ function sqPlanningClose() { SQ_FORM.showPlan = false; _sqRenderFormationBody();
 var SQ_ARCH = { GK: { p: 2, t: 0, m: 4 }, CB: { p: 6, t: -3, m: 2 }, LB: { p: 4, t: 1, m: 0 }, RB: { p: 4, t: 1, m: 0 }, DM: { p: 3, t: 0, m: 4 }, CM: { p: 0, t: 3, m: 2 }, AM: { p: -2, t: 5, m: 1 }, LW: { p: 2, t: 5, m: -1 }, RW: { p: 2, t: 5, m: -1 }, ST: { p: 3, t: 3, m: 0 } };
 function _sqSubRatings(qual, pos, seed) { var a = SQ_ARCH[pos] || { p: 0, t: 0, m: 0 }; function v(b, k) { var r = (_sqSeed(seed + k) % 7) - 3; return Math.max(40, Math.min(99, qual + b + r)); } return { phys: v(a.p, 'p'), tech: v(a.t, 't'), ment: v(a.m, 'm') }; }
 function _sqMatchLabel(d) { return d >= 6 ? ['Strong advantage', 'vstrong'] : d >= 2 ? ['Slight advantage', 'adv'] : d >= -1 ? ['Balanced', 'bal'] : d >= -5 ? ['Slight disadvantage', 'dis'] : ['High-risk matchup', 'risk']; }
-function _sqMeanQ(arr) { if (!arr.length) return 0; var s = 0; arr.forEach(function (p) { s += p.qual; }); return Math.round(s / arr.length); }
+function _sqMeanQ(arr) { return Math.round(_sqMeanQual(arr)); }
 function _sqBenchMy(ctx) {
   var C = _sqCtx(ctx);
   var ids = (C.benchIds || []).concat((C.reserve || []).map(function (p) { return p.id; }));
@@ -15027,7 +15043,7 @@ function _trnSessionsReal() {
       + '<span class="trn-scard-date">' + _trJoin([_trFmtDate(s.date), s.startTime]) + '</span>'
       + '<b class="trn-scard-obj">' + _trTitle(s) + '</b>'
       + '<span class="trn-scard-meta"><span>&#9201; <bdi>' + (_trMin(s) || '—') + '</bdi></span><span data-user-content>&#128205; ' + (_sqEsc(s.location) || '—') + '</span><span>&#128101; ' + attTxt + '</span></span>'
-      + '<span class="trn-scard-foot"><span>' + _trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) + '</span>' + (s.status === 'completed' && p ? '<span class="trn-scard-mvp" data-user-content>&#11088; ' + _sqEsc(_trnLast(p.name)) + (s.sessionRating ? ' &middot; ' + s.sessionRating + '/10' : '') + '</span>' : '<span class="trn-scard-open"><span>Open</span> ' + _dirArrow('&#8250;') + '</span>') + '</span>'
+      + '<span class="trn-scard-foot"><span>' + _trJoin([_sqEsc(s.formation), _sqEsc(s.tacticalFocus)]) + '</span>' + (s.status === 'completed' && p ? '<span class="trn-scard-mvp" data-user-content>&#11088; ' + _sqEsc(_trnLast(p.name)) + (s.sessionRating ? ' &middot; ' + s.sessionRating + '/10' : '') + '</span>' : '<span class="trn-scard-open">Open</span>') + '</span>'
       + '</button>';
   }).join('');
   var tpls = _trTplLoad();
@@ -51164,8 +51180,7 @@ async function tosBoardSnapshot() {
         case 'sqDeletePlayer': if (typeof sqDeleteConfirm === 'function')  sqDeleteConfirm(el.dataset.playerId);      break;
         case 'sqFormSave':     if (typeof sqFormSave === 'function')      sqFormSave();                               break;
         case 'sqFormCancel':   if (typeof sqFormCancel === 'function')    sqFormCancel();                             break;
-        case 'sqDeleteDo':     if (typeof sqDeleteDo === 'function')      sqDeleteDo();                               break;
-        case 'sqDeleteCancel': if (typeof sqDeleteCancel === 'function')  sqDeleteCancel();                           break;
+        case 'tmTeamForm':     tmTeamForm(el.dataset.level);                                                         break;
         case 'sqPickPhoto':    if (typeof sqPickPhoto === 'function')     sqPickPhoto();                              break;
         case 'sqRemovePhoto':  if (typeof sqRemovePhoto === 'function')   sqRemovePhoto();                            break;
         case 'sqFormLibrary':  if (typeof sqFormLibrary === 'function')   sqFormLibrary();                            break;
@@ -60397,9 +60412,10 @@ function _tfDiscAction(action, playerId, listingId) {
         startDate: '', bonuses: '', releaseClause: '',
         mode: el.getAttribute('data-st-mode') || 'offer', error: null
       };
-      // A draft this club saved is what it goes on writing.
+      // A draft this club saved is what it goes on writing, whole: whoever sends it has read every term in it.
       var _own = (((_TF_ST.activity || {}).outgoing) || []).filter(function (x) { return x.staffUserId === _aid && x.status === 'DRAFT'; })[0];
       if (_own) {
+        _TF_ST.approach.approachId = _own.id; _TF_ST.approach.mode = 'offer';
         _TF_ST.approach.role = _own.proposedRole || _TF_ST.approach.role;
         ['salary', 'durationMonths', 'compensation', 'message', 'bonuses', 'releaseClause'].forEach(function (k) { if (_own[k] != null) _TF_ST.approach[k] = _own[k]; });
         if (_own.startDate) _TF_ST.approach.startDate = String(_own.startDate).slice(0, 10);
@@ -60424,6 +60440,10 @@ function _tfDiscAction(action, playerId, listingId) {
       var a = _TF_ST.approach; if (!a) return;
       el.disabled = true;
       var body = { staffUserId: a.staffUserId, proposedRole: a.role };
+      if (a.approachId) body.approachId = a.approachId;
+      // A message carries what its form shows: the role and the words.
+      var _contact = a.mode === 'contact';
+      if (_contact) a = { message: a.message };
       if (a.salary) body.salary = parseInt(a.salary, 10);
       if (a.durationMonths) body.durationMonths = parseInt(a.durationMonths, 10);
       if (a.compensation) body.compensation = parseInt(a.compensation, 10);
@@ -60441,7 +60461,7 @@ function _tfDiscAction(action, playerId, listingId) {
       if (_draft) body.submit = false;
       _stApi('POST', '/approaches', body)
         .then(function () {
-          _tfToast(_draft ? 'Draft saved' : 'Offer sent', 'success');
+          _tfToast(_draft ? 'Draft saved' : _contact ? 'Message sent' : 'Offer sent', 'success');
           _TF_ST.approach = null; _TF_ST.open = null;
           return _stSyncAll(true);
         })
@@ -60450,6 +60470,8 @@ function _tfDiscAction(action, playerId, listingId) {
           el.disabled = false;
           _TF_ST.approach.error = (err && (err.userMessage || err.message)) || 'The approach was refused';
           _stRepaintOverlay();
+          // A colleague may have begun this offer meanwhile: opened again, the form shows theirs.
+          _stSyncAll(true);
         });
       return;
     }
@@ -62320,7 +62342,8 @@ function _stDealPanelHtml(d) {
   var dash = '<i class="st-unknown">—</i>';
   var kv = function (l, v) { return '<div class="cx-kv"><i>' + l + '</i><b>' + v + '</b></div>'; };
   var live = ['SUBMITTED', 'SENT', 'VIEWED', 'NEGOTIATING'].indexOf(d.status) >= 0;
-  var steps = [
+  var draft = d.status === 'DRAFT';
+  var steps = draft ? [['Draft', d.createdAt]] : [
     ['Contacted', d.createdAt],
     ['Interested', ['SENT', 'SUBMITTED', 'VIEWED', 'NEGOTIATING', 'ACCEPTED'].indexOf(d.status) >= 0 ? d.createdAt : null],
     ['Terms opened', d.viewedAt],
@@ -62358,6 +62381,9 @@ function _stDealPanelHtml(d) {
                 + '<button type="button" class="cx-act cx-act--bad" data-st-reject="' + d.id + '">Reject</button>'
               : '<button type="button" class="cx-act cx-act--bad" data-st-withdraw="' + d.id + '">Withdraw</button>'
                 + (d.currentClub ? '' : '<button type="button" class="cx-act cx-act--go" data-st-accept="' + d.id + '">Complete hire</button>'))
+        : draft
+        ? '<button type="button" class="cx-act cx-act--bad" data-st-withdraw="' + d.id + '">Withdraw</button>'
+          + '<button type="button" class="cx-act cx-act--go" data-st-approach="' + _stEsc(d.staffUserId) + '">Open draft</button>'
         : '<span class="cx-inote">This deal is closed.</span>')
     + '</div>'
     + '</div>';
@@ -63157,7 +63183,7 @@ function _stApproachHtml() {
 
   return _stDlg({
     id: 'data-st-appr-modal', close: 'data-st-appr-close',
-    title: contactOnly ? 'Contact' : 'New offer',
+    title: contactOnly ? 'Contact' : a.approachId ? 'Draft' : 'New offer',
     sub: _stEsc(d.name || 'Staff') + (sub ? '<span>' + sub + '</span>' : ''),
     body: body, foot: foot, err: a.error
   });
@@ -67807,10 +67833,7 @@ window._tfSellButton = _tfSellButton;
 // ══════════════════════════════════════════════════════════════════════════════
 
 var _TH = {
-  state: 'idle',        // idle | seeding | ready | failed
-  // The server refused to seed for this session — a club-wide write this
-  // person is not meant to make. The roster is read anyway; see _thHydrate.
-  seedRefused: false,
+  state: 'idle',        // idle | reading | ready | failed
   error: null,
   clubId: null,
   teams: null,          // [{ id, name, kind }]
@@ -67934,42 +67957,7 @@ function _thRosterIsCurrent() {
   return !(now && _TH.clubId && now !== _TH.clubId);
 }
 
-// ── the lift ─────────────────────────────────────────────────────────────────
-// A club with no persistent players gets the roster it already has, once. The
-// idempotency guard lives on the server (its own player count), so a refresh, a
-// second tab or a cleared browser cannot seed anybody twice.
-// A footballer who was never a footballer must not become a Player row. The
-// transfer module used to be able to hand the squad a generated player, which
-// this call would then write to the database on the club's first lift. That path
-// is gone, but a browser can still be holding a squad it saved before it was —
-// so anything carrying the transfer module's generated prefix is dropped here
-// as well as at the source.
-function _thIsGeneratedPlayer(p) {
-  return !!(p && typeof p.id === 'string' && /^sg-/.test(p.id));
-}
-function _thBootstrapPayload() {
-  var teams = [];
-  try {
-    var first = { name: 'First Team', kind: 'SENIOR', players: [] };
-    (SQ_DEMO_PLAYERS || []).forEach(function (p) {
-      if (_thIsGeneratedPlayer(p)) return;
-      first.players.push(_thPlayerPayload(p));
-    });
-    if (first.players.length) teams.push(first);
-  } catch (_) {}
-  try {
-    (AC_STAGES || []).forEach(function (st) {
-      var rng = _atStageRange(st.id);
-      var t = { name: st.label, kind: _thAcademyKind(rng[1]), ageMin: rng[0], ageMax: rng[1], players: [] };
-      (_atRoster(st.id) || []).forEach(function (p) {
-        if (_thIsGeneratedPlayer(p)) return;
-        t.players.push(_thPlayerPayload(p));
-      });
-      if (t.players.length) teams.push(t);
-    });
-  } catch (_) {}
-  return teams;
-}
+// The level an age group's team is filed under.
 function _thAcademyKind(ageMax) {
   if (ageMax >= 23) return 'ACADEMY_U23';
   if (ageMax >= 21) return 'ACADEMY_U21';
@@ -67978,86 +67966,26 @@ function _thAcademyKind(ageMax) {
   if (ageMax >= 15) return 'ACADEMY_U15';
   return 'ACADEMY_U13';
 }
-// The squad shape as the backend stores it. Every field the UI reads has a home
-// — nothing is dropped because the two models spell it differently.
-function _thPlayerPayload(p) {
-  var name = String(p.name || 'Player').trim().split(/\s+/);
-  var first = name.shift() || 'Player';
-  var last = name.join(' ') || first;
-  var cm = (typeof p.height === 'number') ? p.height
-    : (typeof p.height === 'string' && /m$/.test(p.height)) ? Math.round(parseFloat(p.height) * 100) : 180;
-  var age = p.age != null ? p.age : 24;
-  return {
-    legacyId: String(p.id),
-    firstName: first, lastName: last,
-    number: p.num != null ? p.num : (p.number != null ? p.number : 0),
-    position: _thBackendPos(p.pos),
-    nationality: p.natName || p.nationality || '—',
-    flag: p.nat || '🏳️',
-    dateOfBirth: new Date(Date.UTC(new Date().getUTCFullYear() - age, 0, 15)).toISOString(),
-    height: cm, weight: p.weight != null ? p.weight : 75,
-    preferredFoot: p.foot === 'Left' ? 'LEFT' : p.foot === 'Both' || p.foot === 'Either' ? 'BOTH' : 'RIGHT',
-    overallRating: p.qual != null ? p.qual : (p.overall != null ? p.overall : 70),
-    condition: p.cond != null ? p.cond : (p.fitness != null ? p.fitness : 90),
-    marketValue: _thMoneyToNumber(p.value),
-    roles: p.roles || p.secondary || null,
-    morale: p.morale || null,
-    form: p.form != null ? p.form : null,
-    // A photo the browser already held goes up with him, so the one lift into
-    // real Player rows does not lose it.
-    avatar: p.photo || undefined,
-    isCaptain: !!p.captain,
-    isInjured: p.availability === 'Injured'
-  };
-}
-function _thMoneyToNumber(v) {
-  if (typeof v === 'number') return v;
-  var s = String(v || '').replace(/[^0-9.MmKk]/g, '');
-  var n = parseFloat(s) || 0;
-  if (/[Mm]/.test(s)) return Math.round(n * 1000000);
-  if (/[Kk]/.test(s)) return Math.round(n * 1000);
-  return Math.round(n);
-}
 // The Squad vocabulary is not the database's; SQ_POSREV maps back on the way in.
 var _TH_POS_TO_BACKEND = { GK:'GK', CB:'DC', LB:'DL', RB:'DR', LWB:'DL', RWB:'DR',
   DM:'DMC', CM:'MC', AM:'AMC', LM:'ML', RM:'MR', LW:'AML', RW:'AMR', ST:'ST', CF:'ST' };
 function _thBackendPos(pos) { return _TH_POS_TO_BACKEND[String(pos || '').toUpperCase()] || 'MC'; }
 
-// ── hydrate ──────────────────────────────────────────────────────────────────
-// Seed if the club is new, then read the canonical roster back and index it by
-// team. Everything downstream reads this index; nothing reads the browser.
-async function _thHydrate(opts) {
-  opts = opts || {};
-  if (_TH.state === 'seeding') return _TH.state;
-  _TH.state = 'seeding'; _TH.error = null; _TH.diag = null;
-  _TH.step = 'bootstrap';
+// ── hydrate ──────────────────────────────────────────────────────────────
+// Read the club's teams and players and index them by team. Everything downstream reads this index; nothing reads the
+// browser. A club's roster is what the club has entered: a new club has none, and nothing is written here for it.
+// Two callers for the same club share one read.
+function _thHydrate() {
+  var club = _thCurrentClubId();
+  if (_TH.state === 'reading' && _TH.readingFor === club && _TH.reading) return _TH.reading;
+  _TH.readingFor = club;
+  _TH.reading = _thRead();
+  return _TH.reading;
+}
+async function _thRead() {
+  _TH.state = 'reading'; _TH.error = null; _TH.diag = null;
+  _TH.step = 'refresh';
   try {
-    // Seeding lifts a club's whole roster into real Player rows, once. It is a
-    // CLUB-wide write and the server guards it as one — `tradeGuard`, which a
-    // head coach scoped to a single team does not pass, and should not.
-    //
-    // Reading the roster is not that. `/teams` and `/players` are team-scoped
-    // on the server and answer this coach perfectly well. But hydration ran the
-    // two as one step, so a refused seed failed the whole thing: the session
-    // never reached `ready`, which produced "its squad could not be loaded" on
-    // every club entry AND silently stopped every player write, because
-    // `_sqPersistPlayer` and `_atPersistPhoto` both decline to send a PATCH for
-    // a session that is not hydrated. One 403 on a call this person was never
-    // meant to make, and their photo changes stopped reaching the record.
-    //
-    // A refusal here means "not yours to seed", and the honest response to that
-    // is to read what is already there. Nothing else is tolerated: a network
-    // failure, a 500 or anything else still fails hydration, because those mean
-    // the roster genuinely could not be established.
-    var boot = null;
-    try {
-      boot = _thUnwrap(await _thApi('POST', '/transfer-market/bootstrap', { teams: _thBootstrapPayload() }));
-    } catch (seedErr) {
-      if (!seedErr || seedErr.status !== 403) throw seedErr;
-      _TH.seedRefused = true;
-    }
-    _TH.seeded = !!(boot && boot.seeded);
-    _TH.step = 'refresh';
     await _thRefresh();
     _TH.state = 'ready'; _TH.step = null;
   } catch (e) {

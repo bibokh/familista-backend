@@ -63,6 +63,9 @@ export interface CreatePlayerDto {
   paymentStatus?: PaymentStatus;
   isActive?: boolean;
   notes?: string;
+  roles?: string | null;
+  morale?: string | null;
+  form?: number | null;
   joinedAt?: string;
 
   // Phase A
@@ -151,13 +154,16 @@ function snapshot(p: Player): Record<string, unknown> {
 // Enforces uniqueness of shirt number within active players of the same club.
 // We DON'T put a @@unique on the schema so the migration doesn't fail if any
 // historical duplicates already exist.
+// A shirt number belongs to a team: the First Team and the Under 17 each have their own number 10.
 async function assertShirtNumberFree(
   clubId: string,
+  teamId: string | null,
   number: number,
   excludePlayerId?: string,
 ): Promise<void> {
   const where: Prisma.PlayerWhereInput = {
     clubId,
+    teamId,
     number,
     isActive: true,
     ...(excludePlayerId ? { NOT: { id: excludePlayerId } } : {}),
@@ -403,7 +409,7 @@ const PROFILE_FIELDS = new Set([
 const STATUS_FIELDS = new Set(['medicalStatus', 'paymentStatus', 'isActive', 'isInjured', 'condition']);
 
 export async function createPlayer(actor: PlayerActor, dto: CreatePlayerDto): Promise<Player> {
-  await assertShirtNumberFree(actor.clubId, dto.number);
+  await assertShirtNumberFree(actor.clubId, dto.teamId ?? null, dto.number);
   const teamKind = await assertTeamInClub(actor.clubId, dto.teamId ?? null);
 
   const created = await prisma.$transaction(async (tx) => {
@@ -420,9 +426,13 @@ export async function createPlayer(actor: PlayerActor, dto: CreatePlayerDto): Pr
         weight:       dto.weight,
         preferredFoot:dto.preferredFoot,
         overallRating:dto.overallRating,
-        potential:    dto.potential,
-        marketValue:  dto.marketValue,
-        weeklyWage:   dto.weeklyWage,
+        // Nobody named a value or a wage: none is recorded, rather than the columns' sample amounts.
+        potential:    dto.potential ?? dto.overallRating,
+        marketValue:  dto.marketValue ?? 0,
+        weeklyWage:   dto.weeklyWage ?? 0,
+        roles:        dto.roles,
+        morale:       dto.morale,
+        form:         dto.form,
         contractUntil:dto.contractUntil ? new Date(dto.contractUntil) : undefined,
         avatar:       dto.avatar,
         email:        dto.email,
@@ -462,8 +472,10 @@ export async function createPlayer(actor: PlayerActor, dto: CreatePlayerDto): Pr
 export async function updatePlayer(actor: PlayerActor, id: string, dto: UpdatePlayerDto): Promise<Player> {
   const existing = await getPlayerById(id, actor.clubId);
 
-  if (dto.number !== undefined && dto.number !== existing.number) {
-    await assertShirtNumberFree(actor.clubId, dto.number, id);
+  const number = dto.number ?? existing.number;
+  const teamId = dto.teamId === undefined ? existing.teamId : dto.teamId;
+  if (number !== existing.number || (teamId ?? null) !== (existing.teamId ?? null)) {
+    await assertShirtNumberFree(actor.clubId, teamId ?? null, number, id);
   }
   // The kind of squad he is moving INTO, from the check that already runs.
   let nextTeamKind: TeamKind | null = null;
@@ -506,6 +518,9 @@ export async function updatePlayer(actor: PlayerActor, id: string, dto: UpdatePl
       ...(dto.paymentStatus !== undefined && { paymentStatus: dto.paymentStatus }),
       ...(dto.isActive      !== undefined && { isActive:      dto.isActive }),
       ...(dto.notes         !== undefined && { notes:         dto.notes }),
+      ...(dto.roles         !== undefined && { roles:         dto.roles }),
+      ...(dto.morale        !== undefined && { morale:        dto.morale }),
+      ...(dto.form          !== undefined && { form:          dto.form }),
       ...(dto.joinedAt      !== undefined && { joinedAt:      new Date(dto.joinedAt) }),
       ...(dto.teamId        !== undefined && { teamId:        dto.teamId ?? null }),
     };
