@@ -712,11 +712,11 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect(await system(async (tx) => [(await tx.aIAlert.findUnique({ where: { id: placed.tacticalAlert.otherTeam } })).status, (await tx.aIAgentJob.findUnique({ where: { id: placed.job.otherTeam } })).status])).toEqual(['OPEN', 'PENDING']);
 
     // A job started for a team or a match is that team's from the start; one from before says it in its input.
-    const started = [await as(R.CLUB_ADMIN)('post', `${V1}/ai-ops/agents/TACTICAL/run`, { kind: 'REVIEW', matchId: REC.match2 }), await as(R.CLUB_ADMIN)('post', `${V1}/phase-s/intelligence/jobs/teams/${TEAM.a2}/injury-risk`, {})];
-    expect(started.map((r) => r.status)).toEqual([201, 202]);
+    const started = [await as(R.CLUB_ADMIN)('post', `${V1}/ai-ops/agents/TACTICAL/run`, { kind: 'REVIEW', matchId: REC.match2 }), await as(R.CLUB_ADMIN)('post', `${V1}/phase-s/intelligence/jobs/teams/${TEAM.a2}/injury-risk`, {}), await as(R.CLUB_ADMIN)('post', `${V1}/phase-s/intelligence/jobs/match/${REC.match2}/analysis`, {})];
+    expect(started.map((r) => r.status)).toEqual([201, 202, 202]);
     const before = await system((tx) => tx.aIAgentJob.create({ data: { ...base, agent: 'MEDICAL', kind: 'INTELLIGENCE.INJURY_RISK_SCAN', input: { entityId: TEAM.a2 } } }));
     const jobIds = started.map((r) => r.body.data?.id ?? r.body.id ?? r.body.job?.id);
-    expect(await system(async (tx) => Promise.all(jobIds.map(async (j) => (await tx.aIAgentJob.findUnique({ where: { id: j } }))?.teamId)))).toEqual([TEAM.a2, TEAM.a2]);
+    expect(await system(async (tx) => Promise.all(jobIds.map(async (j) => (await tx.aIAgentJob.findUnique({ where: { id: j } }))?.teamId)))).toEqual([TEAM.a2, TEAM.a2, TEAM.a2]);
     expect([(await as(MEDIC_AND_SCOUT)('get', `${V1}/phase-s/intelligence/jobs/${before.id}`)).status, (await as(R.MEDICAL_STAFF)('get', `${V1}/phase-s/intelligence/jobs/${before.id}`)).status]).toEqual([404, 200]);
   });
 
