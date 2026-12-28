@@ -35,6 +35,7 @@
 
   var api = function () { return window.FamilistaAPI; };
   var esc = function (s) {
+    if (s === 0) return '0';   // the shared helper reads a zero as nothing
     return (typeof window._esc === 'function') ? window._esc(s)
       : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
