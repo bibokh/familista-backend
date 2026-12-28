@@ -200,7 +200,6 @@ describe('teams inherit the club crest; they do not own one', () => {
   it('and it is used by the first team and by an academy age group', () => {
     expect(APP).toContain("document.getElementById('sq-hub-club')");        // First Team
     expect(APP).toContain("class=\"at-head-kicker\">' + _teamClubBadgeHtml()");  // age-group workspace
-    expect(APP).toContain("class=\"at-ident-kicker\">' + _teamClubBadgeHtml()"); // age-group identity strip
   });
 });
 

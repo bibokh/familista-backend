@@ -188,19 +188,13 @@ describe('the academy workspace is one module per age group, not one flat page',
     expect(APP).not.toContain('function _atMatchCenterHtml');
   });
 
-  it('the age group is scoped by its real team row, never by a label alone', () => {
+  it('the workspace is opened by a real team row, so its id is the scope', () => {
     const fn = APP.slice(APP.indexOf('function _atServerTeamId('), APP.indexOf('function _atSecMatchCenter('));
-    // The name the bootstrap wrote, and — for a club that predates it and names
-    // its age groups differently — the same age band by KIND, exactly as the
-    // First Team is found by SENIOR when it is not called "First Team".
-    expect(fn).toContain('_thTeamIdFor(stage.label)');
-    // A club that predates the bootstrap names its age groups differently and
-    // files them under whichever ACADEMY_U* kind it chose, so the AGE is the
-    // fact both sides agree on: the team whose kind names an age inside this
-    // stage's band is this stage's team.
-    expect(fn).toContain('var band = _atStageRange(id)');
-    expect(fn).toContain("parseInt(String(tm.kind).replace(/\\D+/g, ''), 10)");
-    expect(fn).toContain('age < band[0] || age > band[1]');
+    // The team used to be found by its name, or by an age inside the band. Two
+    // teams of one band made that a guess; the card now carries the row's id.
+    expect(fn).toContain('return _acTeam(id) ? id : null;');
+    expect(fn).not.toContain('_thTeamIdFor(');
+    expect(APP).toMatch(/if \(!_acTeam\(id\) \|\| !_acCanOpen\(id\)\)/);
     // With no team row there is no scope, and the section says so rather than
     // falling back to an unscoped call — which would show the First Team's.
     const sec = APP.slice(APP.indexOf('function _atSecMatchCenter('), APP.indexOf('function _atPaintMatchCenter('));
