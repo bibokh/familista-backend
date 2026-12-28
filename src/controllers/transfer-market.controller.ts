@@ -66,8 +66,7 @@ export async function purchase(req: Request, res: Response, next: NextFunction) 
 
 export async function bootstrapRoster(req: Request, res: Response, next: NextFunction) {
   try {
-    const teams = (req.body?.teams ?? []) as svc.BootstrapTeamDto[];
-    return sendSuccess(res, await svc.bootstrapRoster(actor(req), teams));
+    return sendSuccess(res, await svc.bootstrapRoster(actor(req)));
   } catch (err) { return next(err); }
 }
 

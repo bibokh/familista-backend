@@ -353,8 +353,8 @@ describe('a Players action that fails publishes no success event', () => {
   it('creating on a shirt number already taken publishes nothing', async () => {
     await expect(playerService.createPlayer(ACTOR_CTX, {
       firstName: 'A', lastName: 'B', number: 9, position: 'CM',
-      nationality: 'DE', dateOfBirth: '2010-01-01',
-    } as never)).rejects.toBeDefined();
+      nationality: 'DE', dateOfBirth: '2010-01-01', teamId: state.players.find((p) => p.number === 9)!.teamId,
+    } as never)).rejects.toThrow('Shirt #9 is already taken');
     await settle();
     expect(published).toHaveLength(0);
   });

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T09:54:32.084Z",
+  "generatedAt": "2026-12-28T14:51:39.507Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -2528,7 +2528,7 @@
       "id": "audit-hash-chain",
       "status": "PRESENT",
       "evidence": "src/security/audit-chain.service.ts",
-      "note": "94 call site(s) append to the chain."
+      "note": "93 call site(s) append to the chain."
     },
     {
       "id": "security-event-log",
