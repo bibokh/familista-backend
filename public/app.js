@@ -9140,7 +9140,7 @@ function _sqInstrAnalysis(p) {
       ovrImp = base > 0 ? 1 : 0; balImp = base >= 2 ? 2 : base >= 0 ? 1 : -1; break;
     case 'press':
       benefits.push(['Pressing intensity', 9 + Math.round(suit * 6)]); benefits.push(['Turnovers won', 6 + Math.round(suit * 4)]);
-      risks.push(['Space behind', 6 + Math.round((1 - suit) * 7)]); risks.push(['Fatigue', 5 + Math.round((1 - (p.cond || 80) / 100) * 20)]);
+      risks.push(['Space behind', 6 + Math.round((1 - suit) * 7)]); if (_sqHas(p.cond)) risks.push(['Fatigue', 5 + Math.round((1 - p.cond / 100) * 20)]);
       ovrImp = base > 0 ? 1 : 0; balImp = base >= 2 ? 1 : base >= 0 ? 0 : -2; break;
     case 'wide':
       benefits.push(['Pitch width', 10 + Math.round(suit * 5)]); benefits.push(['1v1 isolation', 6 + Math.round(suit * 4)]);
@@ -9179,7 +9179,7 @@ function _sqMentRecommend() {
 }
 function _sqAltInstr(p) {
   var cands = Object.keys(SQ_INSTR).filter(function (k) { return SQ_INSTR[k].cats.indexOf(p.cat) >= 0; });
-  var best = null, bestScore = -1, low = (p.cond || 80) < 78;
+  var best = null, bestScore = -1, low = _sqHas(p.cond) && p.cond < 78;
   cands.forEach(function (k) { var instr = SQ_INSTR[k], sc = p.qual - instr.diff; if (low && (instr.type === 'def' || instr.type === 'sup' || instr.type === 'neutral')) sc += 7; if (sc > bestScore) { bestScore = sc; best = k; } });
   return best ? SQ_INSTR[best].short : null;
 }
@@ -9187,8 +9187,8 @@ function _sqAltInstr(p) {
 function _sqMentCoachAlerts() {
   var out = [];
   (SQ_MY_IDS || []).forEach(function (id) {
-    var p = _sqP(id); if (!p) return; var an = _sqInstrAnalysis(p), ex = an.ex, cond = p.cond || 80;
-    if (an.key === 'overlap' && cond < 80) out.push(['warn', _sqPosLong(p.pos) + ' lacks stamina for constant overlapping', _sqAltInstr(p)]);
+    var p = _sqP(id); if (!p) return; var an = _sqInstrAnalysis(p), ex = an.ex;
+    if (an.key === 'overlap' && _sqHas(p.cond) && p.cond < 80) out.push(['warn', _sqPosLong(p.pos) + ' lacks stamina for constant overlapping', _sqAltInstr(p)]);
     else if (an.instr.type === 'press' && ex.score < 66) out.push(['warn', _sqPosLong(p.pos) + ' unsuitable for aggressive pressing', _sqAltInstr(p)]);
     else if (ex.score < 60) out.push(['warn', _sqLastName(p.name) + ' is struggling to execute “' + an.instr.short + '”', _sqAltInstr(p)]);
     else if (ex.score >= 86) out.push(['good', _sqPosLong(p.pos) + ' is perfectly suited for the ' + an.instr.short.toLowerCase() + ' role', null]);
@@ -10339,10 +10339,13 @@ var SQ_COACH_INSTR = [['Attack', 'attackruns'], ['Support', 'dropdeep'], ['Defen
 function _sqMoralePctSafe(m) { return (typeof _sqMoralePct === 'function') ? _sqMoralePct(m) : 60; }
 function _sqRoleFit(p, pos) { if (p.pos === pos) return 100; var rel = POS_RELATED[p.pos] || []; if (rel.indexOf(pos) >= 0) return 84; if ((SQ_POS_CAT[pos] || p.cat) === p.cat) return 72; return 52; }
 function _sqReady(p, pos) {
-  var fit = _sqRoleFit(p, pos), cond = p.cond || 85, mor = _sqMoralePctSafe(p.morale);
-  var eff = Math.round(p.qual * (0.7 + fit / 100 * 0.3));
-  var success = Math.max(20, Math.min(99, Math.round(0.55 * p.qual + 0.2 * cond + 0.12 * mor + 0.13 * fit)));
-  return { fit: fit, cond: cond, morale: p.morale || 'Content', eff: eff, success: success, qual: p.qual,
+  var fit = _sqRoleFit(p, pos), mor = _sqMoraleKnown(p.morale) ? _sqMoralePctSafe(p.morale) : null;
+  var eff = Math.round((p.qual || 0) * (0.7 + fit / 100 * 0.3));
+  // Weighed over the figures that are recorded; what is missing carries no weight.
+  var parts = [[p.qual, 0.55], [p.cond, 0.2], [mor, 0.12], [fit, 0.13]].filter(function (x) { return _sqHas(x[0]); });
+  var weight = parts.reduce(function (a, x) { return a + x[1]; }, 0);
+  var success = Math.max(20, Math.min(99, Math.round(parts.reduce(function (a, x) { return a + x[0] * x[1]; }, 0) / weight)));
+  return { fit: fit, cond: p.cond, morale: p.morale, eff: eff, success: success, qual: p.qual,
     known: _sqHas(p.cond) && _sqMoraleKnown(p.morale) };
 }
 // Find a player on whichever side of the pitch they stand. Our own squad first,
@@ -38186,7 +38189,7 @@ const PlayerEditModal = (function () {
     set('pe-parent-email', p && p.parentEmail);
     set('pe-parent-phone', p && p.parentPhone);
     set('pe-medical',      (p && p.medicalStatus) || 'HEALTHY');
-    set('pe-payment',      (p && p.paymentStatus) || 'PAID');
+    set('pe-payment',      (p && p.paymentStatus) || '');
     set('pe-isactive',     p ? (p.isActive === false ? 'false' : 'true') : 'true');
     set('pe-notes',        p && p.notes);
     fillTeamSelect(p && p.teamId);
@@ -38248,7 +38251,7 @@ const PlayerEditModal = (function () {
       parentEmail:   str(val('pe-parent-email')),
       parentPhone:   str(val('pe-parent-phone')),
       medicalStatus: val('pe-medical') || 'HEALTHY',
-      paymentStatus: val('pe-payment') || 'PAID',
+      paymentStatus: val('pe-payment') || undefined,
       isActive:      val('pe-isactive') === 'false' ? false : true,
       notes:         str(val('pe-notes')),
     };
