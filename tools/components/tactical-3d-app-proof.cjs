@@ -19,9 +19,17 @@ const path = require('path');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = async function p36app(H) {
-  const { open, check, fail, OUT } = H;
+  const { open, check, fail, OUT, db } = H;
   const shot = (page, name) => page.screenshot({ path: path.join(OUT, 'p36-app-' + name + '.png') });
   const report = {};
+
+  // The simulation plays the club's own squad, and a club has the players it entered: a first team and its records,
+  // for this section only.
+  const TEAM = 'p36-first-team';
+  const SQUAD = ['GK', 'DR', 'DC', 'DC', 'DL', 'MC', 'MC', 'MC', 'AMR', 'ST', 'AML', 'GK', 'DC', 'MC'];
+  await db.team.create({ data: { id: TEAM, clubId: 'club-1', name: 'First Team', kind: 'SENIOR' } });
+  await db.player.createMany({ data: SQUAD.map((position, i) => ({ id: 'p36-pl-' + (i + 1), clubId: 'club-1', teamId: TEAM, firstName: 'Proof', lastName: 'Player ' + String.fromCharCode(65 + i),
+    number: 31 + i, position, preferredFoot: 'RIGHT', overallRating: 60 + i, nationality: 'X', flag: 'x', dateOfBirth: new Date('2000-04-01'), height: 180, weight: 75 })) });
 
   /** Squad → Formation → Simulation, as a coach clicks it. Resolves once the simulation's board is on screen. */
   async function toSimulation(page) {
@@ -175,4 +183,7 @@ module.exports = async function p36app(H) {
     } catch (e) { fail('P36-app no-WebGL', String(e && e.stack || e).slice(0, 800)); }
     await ctx.close();
   }
+
+  await db.player.deleteMany({ where: { teamId: TEAM } });
+  await db.team.delete({ where: { id: TEAM } });
 };

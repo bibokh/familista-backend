@@ -55376,7 +55376,7 @@ function _tfViewHtml(C) {
   var d = _tfTableData(C, mode, chip);
   return '<div class="sqlu-wrap tf-lu">'
     + _tfToolbarHtml(mode, chip, d)
-    + '<div class="sqlu-tablewrap tf-lu-tablewrap">'
+    + '<div class="sqlu-tablewrap tf-lu-tablewrap" tabindex="0" role="region" aria-label="Market">'
     +   '<table class="sqlu-table">'
     +     '<thead><tr>' + d.cols.map(function (c) {
       return '<th class="' + (c[1] || '') + '">' + _tfEsc(c[0]) + '</th>';
@@ -57664,7 +57664,7 @@ function _tfHeaderHtml(C) {
     +     (_access('canSetTransferBudget') ? '<button type="button" class="tf-btn" data-action="tfBudget">Transfer budget</button>' : '')
     +     teamSel + '</div>'
     + '</div>'
-    + '<div class="sqlu-dash">'
+    + '<div class="sqlu-dash" tabindex="0" role="group" aria-label="Transfers">'   // on a phone it scrolls sideways: the arrow keys do it
     +   desk
     +   stat('Live listings', '<span data-tf-hs="live">' + live + '</span>', '', live ? 'green' : 'muted')
     +   stat('Active needs', _tfNeedCounts().active, '', 'blue')

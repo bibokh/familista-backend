@@ -208,7 +208,7 @@ const budget = (name, values, ok, detail) => {
   async function proofUiAudit() { await require('./ui-quality-audit-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofDialog() { await require('./ui-dialog-proof.cjs')({ open, check, fail, OUT, ROOT }); }
   async function proofTouch() { await require('./ui-touch-proof.cjs')({ open, check, fail, OUT, ROOT }); }
-  async function proofTactical3d() { await require('./tactical-3d-app-proof.cjs')({ open, check, fail, OUT, ROOT }); }
+  async function proofTactical3d() { await require('./tactical-3d-app-proof.cjs')({ open, check, fail, OUT, ROOT, db }); }
   async function proofFocus() { await require('./ui-focus-proof.cjs')({ browser, open, check, fail, OUT, ROOT }); }
   async function proofIntegration() { await require('./product-design-integration-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofCommercial() { await require('./product-design-commercial-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }

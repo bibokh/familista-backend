@@ -3941,6 +3941,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sqlu-pill{ appearance:none; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.03); color:#9aa6ba; font-size:11.5px; font-weight:700; padding:6px 12px; border-radius:20px; cursor:pointer; transition:all .14s ease; white-space:nowrap; }
 .sqlu-pill:hover{ color:#f1f5f9; background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.18); }
 .sqlu-pill.is-active{ color:var(--sel-ink); background:rgba(139,92,246,.14); border-color:rgba(139,92,246,.5); }
+@media (pointer: coarse){ .sql-tab, .sqlu-seg, .sqlu-pill{ min-width:44px; min-height:44px; } }
 /* table shell — sticky header, alternating shading, hover, no horizontal scroll */
 .sqlu-tablewrap{ border:1px solid rgba(255,255,255,.07); border-radius:14px; background:linear-gradient(180deg,rgba(255,255,255,.015),transparent); }
 .sqlu-table{ width:100%; border-collapse:separate; border-spacing:0; table-layout:auto; }
@@ -4066,11 +4067,12 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
    and the section inside it scrolls, as the flex column was built to do. */
 .sq-plm-dialog{
   position:relative; z-index:1; width:min(860px,100%);
-  height:min(88vh,760px); max-height:100%; overflow:hidden;
+  height:min(88vh,760px); max-height:88vh; overflow:hidden;
   display:flex; flex-direction:column; border-radius:20px;
   background:linear-gradient(168deg,#121b32 0%,#0b1222 60%,#080d1a 100%);
   border:1px solid rgba(255,255,255,.12); box-shadow:0 40px 120px rgba(0,0,0,.7);
 }
+.sq-plm > .sq-plm-dialog{ max-height:min(88vh,100%); }   /* nor the room left under the page's own bar */
 .sq-plm-close{
   position:absolute; top:14px; inset-inline-end:14px; z-index:3; width:30px; height:30px; border-radius:9px;
   border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.06); color:#e3eaf4;
@@ -4183,6 +4185,15 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sq-plm-avatar{ width:84px; height:84px; border-radius:18px; }
 .sq-plm-ph{ width:100%; height:100%; }
 .sq-plm-head{ gap:18px; padding-inline-end:68px; }   /* the close button's corner */
+@media (max-width:560px){   /* the name keeps to its line beside the picture and the rating */
+  .sq-plm-head{ gap:12px; padding:16px; padding-inline-end:64px; }
+  .sq-plm-avatar{ width:60px; height:60px; border-radius:14px; }
+  .sq-plm-name{ font-size:18px; }
+  .sq-plm-sub{ gap:4px 8px; }
+  .sq-plm-qual{ padding:6px 10px; }
+  .sq-plm-qual-n{ font-size:21px; }
+  .sq-plm-toolbar{ padding-inline:16px; }
+}
 
 /* Lineup — player photo upload */
 .sq-photo-row{ display:flex; align-items:center; gap:14px; }
@@ -15456,6 +15467,7 @@ div.co-sc-main{ cursor:default; }
 #pg-transfers .tf-lu .sqlu-meta{ flex:none; margin-bottom:9px; }
 #pg-transfers .tf-lu .sqlu-filters{ flex:none; margin-bottom:10px; }
 #pg-transfers .tf-lu-tablewrap{ flex:1 1 auto; min-height:0; overflow:visible; }
+#pg-transfers .sqlu-dash:focus-visible, #pg-transfers .tf-lu-tablewrap:focus-visible{ outline:2px solid var(--acc, currentColor); outline-offset:2px; }
 #pg-transfers .tf-lu .sqlu-seg{ display:inline-flex; align-items:center; gap:6px; }
 #pg-transfers .tf-lu-n{ font-style:normal; font-size:10px; font-weight:700; opacity:.62; }
 #pg-transfers .sqlu-seg.is-active .tf-lu-n{ opacity:.8; }
