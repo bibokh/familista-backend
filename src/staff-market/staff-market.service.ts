@@ -901,6 +901,8 @@ export interface ApproachDto {
   salary?: number; durationMonths?: number; compensation?: number; message?: string;
   startDate?: string; bonuses?: string; releaseClause?: number;
   submit?: boolean;
+  /** The club's own draft this continues or sends. */
+  approachId?: string;
 }
 
 export async function approach(actor: StaffActor, dto: ApproachDto) {
@@ -934,8 +936,10 @@ export async function approach(actor: StaffActor, dto: ApproachDto) {
       status: { in: ['DRAFT', ...OPEN_APPROACH] },
     },
   });
-  // The club's own draft is what it goes on writing, or sends.
+  // The club's own draft is what it goes on writing, or sends, and whoever does names it: a page that has not seen the
+  // draft neither replaces nor sends it.
   if (existing && existing.status !== 'DRAFT') throw new ConflictError('An approach for this staff member is already open');
+  if (existing && dto.approachId !== existing.id) throw new ConflictError('Your club already has a draft for this staff member. Open it to continue.');
 
   const terms = {
     currentClubId: current?.clubId ?? null,

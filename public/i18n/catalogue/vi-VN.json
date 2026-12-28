@@ -2464,5 +2464,7 @@
   "No active membership for the current club": "Không có tư cách thành viên đang hoạt động trong câu lạc bộ hiện tại",
   "No active membership for the requested club": "Không có tư cách thành viên đang hoạt động trong câu lạc bộ được yêu cầu",
   "Your role in this club does not allow this": "Vai trò của bạn trong câu lạc bộ này không cho phép điều này",
-  "That belongs to another club": "Mục này thuộc về một câu lạc bộ khác"
+  "That belongs to another club": "Mục này thuộc về một câu lạc bộ khác",
+  "Open draft": "Mở bản nháp",
+  "Message sent": "Đã gửi tin nhắn"
 }

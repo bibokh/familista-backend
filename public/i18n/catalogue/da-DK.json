@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Intet aktivt medlemskab i den aktuelle klub",
   "No active membership for the requested club": "Intet aktivt medlemskab i den ønskede klub",
   "Your role in this club does not allow this": "Din rolle i denne klub tillader ikke dette",
-  "That belongs to another club": "Det tilhører en anden klub"
+  "That belongs to another club": "Det tilhører en anden klub",
+  "Open draft": "Åbn kladde",
+  "Message sent": "Besked sendt"
 }

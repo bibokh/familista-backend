@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Sem vínculo ativo com o clube atual",
   "No active membership for the requested club": "Sem vínculo ativo com o clube solicitado",
   "Your role in this club does not allow this": "Sua função neste clube não permite isso",
-  "That belongs to another club": "Isso pertence a outro clube"
+  "That belongs to another club": "Isso pertence a outro clube",
+  "Open draft": "Abrir rascunho",
+  "Message sent": "Mensagem enviada"
 }

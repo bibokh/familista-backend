@@ -2464,5 +2464,7 @@
   "No active membership for the current club": "在目前的俱樂部沒有有效的成員身分",
   "No active membership for the requested club": "在所要求的俱樂部沒有有效的成員身分",
   "Your role in this club does not allow this": "您在此俱樂部的角色不允許此操作",
-  "That belongs to another club": "這屬於另一家俱樂部"
+  "That belongs to another club": "這屬於另一家俱樂部",
+  "Open draft": "開啟草稿",
+  "Message sent": "訊息已傳送"
 }

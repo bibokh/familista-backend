@@ -960,10 +960,13 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([kept.status, kept.salary, kept.message, kept.messages]).toEqual(['DRAFT', 88_111, 'still thinking', []]);
 
     // The club goes on writing it, and sends the same one. Once it is sent there is one offer, not two.
-    const again = await write({ submit: false, salary: 88_333 }), sent = await write({ salary: 88_444, message: 'our offer' });
+    // Somebody whose page has not seen the draft neither replaces it nor sends it.
+    expect([(await write({ salary: 1 })).status, (await write({ salary: 1, submit: false })).status, (await write({ salary: 1, approachId: REC.approach })).status]).toEqual([409, 409, 409]);
+    expect((await as(B_ADMIN)('get', `${offers}/${draft}`)).body.data).toMatchObject({ status: 'DRAFT', salary: 88_111 });
+    const again = await write({ approachId: draft, submit: false, salary: 88_333 }), sent = await write({ approachId: draft, salary: 88_444, message: 'our offer' });
     expect([again.body.data.id, again.body.data.status, again.body.data.salary]).toEqual([draft, 'DRAFT', 88_333]);
     expect([sent.body.data.id, sent.body.data.status, sent.body.data.salary]).toEqual([draft, 'SENT', 88_444]);
-    expect([(await write({})).status, (await write({ submit: false })).status]).toEqual([409, 409]);
+    expect([(await write({})).status, (await write({ submit: false, approachId: draft })).status]).toEqual([409, 409]);
     expect(await incoming()).toEqual([200, [[draft, 'SENT']]]);
     expect((await as(R.CLUB_ADMIN)('get', `${offers}/${draft}`)).body.data.salary).toBe(88_444);
     expect((await as(R.CLUB_ADMIN)('post', `${offers}/${draft}/reject`)).status).toBe(200);

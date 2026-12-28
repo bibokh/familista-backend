@@ -60986,9 +60986,10 @@ function _tfDiscAction(action, playerId, listingId) {
         startDate: '', bonuses: '', releaseClause: '',
         mode: el.getAttribute('data-st-mode') || 'offer', error: null
       };
-      // A draft this club saved is what it goes on writing.
+      // A draft this club saved is what it goes on writing, whole: whoever sends it has read every term in it.
       var _own = (((_TF_ST.activity || {}).outgoing) || []).filter(function (x) { return x.staffUserId === _aid && x.status === 'DRAFT'; })[0];
       if (_own) {
+        _TF_ST.approach.approachId = _own.id; _TF_ST.approach.mode = 'offer';
         _TF_ST.approach.role = _own.proposedRole || _TF_ST.approach.role;
         ['salary', 'durationMonths', 'compensation', 'message', 'bonuses', 'releaseClause'].forEach(function (k) { if (_own[k] != null) _TF_ST.approach[k] = _own[k]; });
         if (_own.startDate) _TF_ST.approach.startDate = String(_own.startDate).slice(0, 10);
@@ -61013,6 +61014,10 @@ function _tfDiscAction(action, playerId, listingId) {
       var a = _TF_ST.approach; if (!a) return;
       el.disabled = true;
       var body = { staffUserId: a.staffUserId, proposedRole: a.role };
+      if (a.approachId) body.approachId = a.approachId;
+      // A message carries what its form shows: the role and the words.
+      var _contact = a.mode === 'contact';
+      if (_contact) a = { message: a.message };
       if (a.salary) body.salary = parseInt(a.salary, 10);
       if (a.durationMonths) body.durationMonths = parseInt(a.durationMonths, 10);
       if (a.compensation) body.compensation = parseInt(a.compensation, 10);
@@ -61030,7 +61035,7 @@ function _tfDiscAction(action, playerId, listingId) {
       if (_draft) body.submit = false;
       _stApi('POST', '/approaches', body)
         .then(function () {
-          _tfToast(_draft ? 'Draft saved' : 'Offer sent', 'success');
+          _tfToast(_draft ? 'Draft saved' : _contact ? 'Message sent' : 'Offer sent', 'success');
           _TF_ST.approach = null; _TF_ST.open = null;
           return _stSyncAll(true);
         })
@@ -61039,6 +61044,8 @@ function _tfDiscAction(action, playerId, listingId) {
           el.disabled = false;
           _TF_ST.approach.error = (err && (err.userMessage || err.message)) || 'The approach was refused';
           _stRepaintOverlay();
+          // A colleague may have begun this offer meanwhile: opened again, the form shows theirs.
+          _stSyncAll(true);
         });
       return;
     }
@@ -62909,7 +62916,8 @@ function _stDealPanelHtml(d) {
   var dash = '<i class="st-unknown">—</i>';
   var kv = function (l, v) { return '<div class="cx-kv"><i>' + l + '</i><b>' + v + '</b></div>'; };
   var live = ['SUBMITTED', 'SENT', 'VIEWED', 'NEGOTIATING'].indexOf(d.status) >= 0;
-  var steps = [
+  var draft = d.status === 'DRAFT';
+  var steps = draft ? [['Draft', d.createdAt]] : [
     ['Contacted', d.createdAt],
     ['Interested', ['SENT', 'SUBMITTED', 'VIEWED', 'NEGOTIATING', 'ACCEPTED'].indexOf(d.status) >= 0 ? d.createdAt : null],
     ['Terms opened', d.viewedAt],
@@ -62947,6 +62955,9 @@ function _stDealPanelHtml(d) {
                 + '<button type="button" class="cx-act cx-act--bad" data-st-reject="' + d.id + '">Reject</button>'
               : '<button type="button" class="cx-act cx-act--bad" data-st-withdraw="' + d.id + '">Withdraw</button>'
                 + (d.currentClub ? '' : '<button type="button" class="cx-act cx-act--go" data-st-accept="' + d.id + '">Complete hire</button>'))
+        : draft
+        ? '<button type="button" class="cx-act cx-act--bad" data-st-withdraw="' + d.id + '">Withdraw</button>'
+          + '<button type="button" class="cx-act cx-act--go" data-st-approach="' + _stEsc(d.staffUserId) + '">Open draft</button>'
         : '<span class="cx-inote">This deal is closed.</span>')
     + '</div>'
     + '</div>';
@@ -63746,7 +63757,7 @@ function _stApproachHtml() {
 
   return _stDlg({
     id: 'data-st-appr-modal', close: 'data-st-appr-close',
-    title: contactOnly ? 'Contact' : 'New offer',
+    title: contactOnly ? 'Contact' : a.approachId ? 'Draft' : 'New offer',
     sub: _stEsc(d.name || 'Staff') + (sub ? '<span>' + sub + '</span>' : ''),
     body: body, foot: foot, err: a.error
   });

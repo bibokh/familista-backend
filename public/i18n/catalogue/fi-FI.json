@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Ei aktiivista jäsenyyttä nykyisessä seurassa",
   "No active membership for the requested club": "Ei aktiivista jäsenyyttä pyydetyssä seurassa",
   "Your role in this club does not allow this": "Roolisi tässä seurassa ei salli tätä",
-  "That belongs to another club": "Tämä kuuluu toiselle seuralle"
+  "That belongs to another club": "Tämä kuuluu toiselle seuralle",
+  "Open draft": "Avaa luonnos",
+  "Message sent": "Viesti lähetetty"
 }

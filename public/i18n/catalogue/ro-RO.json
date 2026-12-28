@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Nicio apartenență activă la clubul curent",
   "No active membership for the requested club": "Nicio apartenență activă la clubul solicitat",
   "Your role in this club does not allow this": "Rolul tău în acest club nu permite acest lucru",
-  "That belongs to another club": "Aceasta aparține altui club"
+  "That belongs to another club": "Aceasta aparține altui club",
+  "Open draft": "Deschide ciorna",
+  "Message sent": "Mesaj trimis"
 }

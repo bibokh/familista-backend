@@ -2464,5 +2464,7 @@
   "No active membership for the current club": "現在のクラブに有効な所属がありません",
   "No active membership for the requested club": "指定されたクラブに有効な所属がありません",
   "Your role in this club does not allow this": "このクラブでのあなたの役割では許可されていません",
-  "That belongs to another club": "これは別のクラブのものです"
+  "That belongs to another club": "これは別のクラブのものです",
+  "Open draft": "下書きを開く",
+  "Message sent": "メッセージを送信しました"
 }

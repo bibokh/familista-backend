@@ -2464,5 +2464,7 @@
   "No active membership for the current club": "현재 클럽에 활성 소속이 없습니다",
   "No active membership for the requested club": "요청한 클럽에 활성 소속이 없습니다",
   "Your role in this club does not allow this": "이 클럽에서의 역할로는 허용되지 않습니다",
-  "That belongs to another club": "이것은 다른 클럽의 것입니다"
+  "That belongs to another club": "이것은 다른 클럽의 것입니다",
+  "Open draft": "초안 열기",
+  "Message sent": "메시지를 보냈습니다"
 }

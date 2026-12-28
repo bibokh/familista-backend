@@ -2464,5 +2464,7 @@
   "No active membership for the current club": "Tidak ada keanggotaan aktif di klub saat ini",
   "No active membership for the requested club": "Tidak ada keanggotaan aktif di klub yang diminta",
   "Your role in this club does not allow this": "Peran Anda di klub ini tidak mengizinkan hal ini",
-  "That belongs to another club": "Ini milik klub lain"
+  "That belongs to another club": "Ini milik klub lain",
+  "Open draft": "Buka draf",
+  "Message sent": "Pesan terkirim"
 }

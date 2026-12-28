@@ -2464,5 +2464,7 @@
   "No active membership for the current club": "ไม่มีสมาชิกภาพที่ใช้งานอยู่ในสโมสรปัจจุบัน",
   "No active membership for the requested club": "ไม่มีสมาชิกภาพที่ใช้งานอยู่ในสโมสรที่ร้องขอ",
   "Your role in this club does not allow this": "บทบาทของคุณในสโมสรนี้ไม่อนุญาตให้ทำสิ่งนี้",
-  "That belongs to another club": "สิ่งนี้เป็นของสโมสรอื่น"
+  "That belongs to another club": "สิ่งนี้เป็นของสโมสรอื่น",
+  "Open draft": "เปิดฉบับร่าง",
+  "Message sent": "ส่งข้อความแล้ว"
 }

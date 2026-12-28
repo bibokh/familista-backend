@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Inget aktivt medlemskap i den aktuella klubben",
   "No active membership for the requested club": "Inget aktivt medlemskap i den begärda klubben",
   "Your role in this club does not allow this": "Din roll i den här klubben tillåter inte detta",
-  "That belongs to another club": "Det tillhör en annan klubb"
+  "That belongs to another club": "Det tillhör en annan klubb",
+  "Open draft": "Öppna utkast",
+  "Message sent": "Meddelande skickat"
 }

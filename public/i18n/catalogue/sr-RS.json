@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Nema aktivnog članstva u trenutnom klubu",
   "No active membership for the requested club": "Nema aktivnog članstva u traženom klubu",
   "Your role in this club does not allow this": "Vaša uloga u ovom klubu to ne dozvoljava",
-  "That belongs to another club": "To pripada drugom klubu"
+  "That belongs to another club": "To pripada drugom klubu",
+  "Open draft": "Otvori nacrt",
+  "Message sent": "Poruka je poslata"
 }

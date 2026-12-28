@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "No active membership for the current club",
   "No active membership for the requested club": "No active membership for the requested club",
   "Your role in this club does not allow this": "Your role in this club does not allow this",
-  "That belongs to another club": "That belongs to another club"
+  "That belongs to another club": "That belongs to another club",
+  "Open draft": "Open draft",
+  "Message sent": "Message sent"
 }

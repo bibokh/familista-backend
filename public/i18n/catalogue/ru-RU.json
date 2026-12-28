@@ -2474,5 +2474,7 @@
   "No active membership for the current club": "Нет активного членства в текущем клубе",
   "No active membership for the requested club": "Нет активного членства в запрошенном клубе",
   "Your role in this club does not allow this": "Ваша роль в этом клубе этого не позволяет",
-  "That belongs to another club": "Это принадлежит другому клубу"
+  "That belongs to another club": "Это принадлежит другому клубу",
+  "Open draft": "Открыть черновик",
+  "Message sent": "Сообщение отправлено"
 }

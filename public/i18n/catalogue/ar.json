@@ -3256,5 +3256,7 @@
   "No active membership for the current club": "لا توجد عضوية نشطة في النادي الحالي",
   "No active membership for the requested club": "لا توجد عضوية نشطة في النادي المطلوب",
   "Your role in this club does not allow this": "دورك في هذا النادي لا يسمح بذلك",
-  "That belongs to another club": "هذا يخص ناديًا آخر"
+  "That belongs to another club": "هذا يخص ناديًا آخر",
+  "Open draft": "فتح المسودة",
+  "Message sent": "تم إرسال الرسالة"
 }
