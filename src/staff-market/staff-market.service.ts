@@ -940,6 +940,8 @@ export async function approach(actor: StaffActor, dto: ApproachDto) {
   // draft neither replaces nor sends it.
   if (existing && existing.status !== 'DRAFT') throw new ConflictError('An approach for this staff member is already open');
   if (existing && dto.approachId !== existing.id) throw new ConflictError('Your club already has a draft for this staff member. Open it to continue.');
+  // The draft a page still shows was sent or withdrawn by somebody else since: what is on that page is not a new offer.
+  if (!existing && dto.approachId) throw new ConflictError('This draft was sent or withdrawn in the meantime.');
 
   const terms = {
     currentClubId: current?.clubId ?? null,

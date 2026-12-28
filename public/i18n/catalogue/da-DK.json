@@ -2505,5 +2505,7 @@
   "Senior team": "Seniorhold",
   "Player photo": "Spillerfoto",
   "This squad number is already taken in this team.": "Trøjenummeret er allerede optaget på dette hold.",
-  "A team with this name already exists.": "Der findes allerede et hold med dette navn."
+  "A team with this name already exists.": "Der findes allerede et hold med dette navn.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Din klub har allerede et udkast til denne medarbejder. Åbn det for at fortsætte.",
+  "This draft was sent or withdrawn in the meantime.": "Udkastet er i mellemtiden sendt eller trukket tilbage."
 }

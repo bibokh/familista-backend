@@ -2505,5 +2505,7 @@
   "Senior team": "Seniorenteam",
   "Player photo": "Spelersfoto",
   "This squad number is already taken in this team.": "Dit rugnummer is in dit team al bezet.",
-  "A team with this name already exists.": "Er bestaat al een team met deze naam."
+  "A team with this name already exists.": "Er bestaat al een team met deze naam.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Je club heeft al een concept voor dit staflid. Open het om verder te gaan.",
+  "This draft was sent or withdrawn in the meantime.": "Dit concept is intussen verzonden of ingetrokken."
 }

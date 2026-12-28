@@ -2505,5 +2505,7 @@
   "Senior team": "Equipa sénior",
   "Player photo": "Fotografia do jogador",
   "This squad number is already taken in this team.": "Este número de camisola já está ocupado nesta equipa.",
-  "A team with this name already exists.": "Já existe uma equipa com este nome."
+  "A team with this name already exists.": "Já existe uma equipa com este nome.",
+  "Your club already has a draft for this staff member. Open it to continue.": "O seu clube já tem um rascunho para esta pessoa. Abra-o para continuar.",
+  "This draft was sent or withdrawn in the meantime.": "Este rascunho foi entretanto enviado ou retirado."
 }

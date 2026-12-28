@@ -2505,5 +2505,7 @@
   "Senior team": "Взрослая команда",
   "Player photo": "Фото игрока",
   "This squad number is already taken in this team.": "Этот игровой номер уже занят в этой команде.",
-  "A team with this name already exists.": "Команда с таким названием уже есть."
+  "A team with this name already exists.": "Команда с таким названием уже есть.",
+  "Your club already has a draft for this staff member. Open it to continue.": "У вашего клуба уже есть черновик для этого сотрудника. Откройте его, чтобы продолжить.",
+  "This draft was sent or withdrawn in the meantime.": "Этот черновик тем временем был отправлен или отозван."
 }

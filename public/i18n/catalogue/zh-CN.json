@@ -2495,5 +2495,7 @@
   "Senior team": "成年队",
   "Player photo": "球员照片",
   "This squad number is already taken in this team.": "该号码在本队中已被占用。",
-  "A team with this name already exists.": "已存在同名球队。"
+  "A team with this name already exists.": "已存在同名球队。",
+  "Your club already has a draft for this staff member. Open it to continue.": "您的俱乐部已有该工作人员的草稿。请打开草稿继续。",
+  "This draft was sent or withdrawn in the meantime.": "此草稿已在此期间发送或撤回。"
 }

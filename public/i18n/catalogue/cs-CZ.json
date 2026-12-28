@@ -2505,5 +2505,7 @@
   "Senior team": "A-tým",
   "Player photo": "Fotografie hráče",
   "This squad number is already taken in this team.": "Toto číslo dresu je v tomto týmu už obsazené.",
-  "A team with this name already exists.": "Tým s tímto názvem už existuje."
+  "A team with this name already exists.": "Tým s tímto názvem už existuje.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Váš klub už má pro tohoto člena týmu koncept. Otevřete ho a pokračujte.",
+  "This draft was sent or withdrawn in the meantime.": "Tento koncept byl mezitím odeslán nebo stažen."
 }

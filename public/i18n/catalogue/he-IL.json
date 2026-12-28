@@ -2505,5 +2505,7 @@
   "Senior team": "קבוצת הבוגרים",
   "Player photo": "תמונת השחקן",
   "This squad number is already taken in this team.": "מספר החולצה הזה כבר תפוס בקבוצה הזו.",
-  "A team with this name already exists.": "כבר קיימת קבוצה בשם הזה."
+  "A team with this name already exists.": "כבר קיימת קבוצה בשם הזה.",
+  "Your club already has a draft for this staff member. Open it to continue.": "למועדון שלך כבר יש טיוטה עבור איש הצוות הזה. יש לפתוח אותה כדי להמשיך.",
+  "This draft was sent or withdrawn in the meantime.": "הטיוטה הזו נשלחה או בוטלה בינתיים."
 }

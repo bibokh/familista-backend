@@ -16,6 +16,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const runner = require('../scripts/db-migrate.js') as {
@@ -226,18 +227,22 @@ describe('a migrate deploy that goes silent', () => {
     return !alive(pid);
   };
 
+  // The stand-in goes on only once its first line has come through here, and gives up after 20 seconds: a relay that keeps
+  // the output until the run ends never lets it finish. No clock is compared, so a busy machine cannot decide it.
   it('relays Prisma\'s output as it arrives, not when the run ends', async () => {
-    const seen: Array<{ s: string; at: number }> = [];
-    const r = await runner.runDeploy(process.env, {
-      ...fake("process.stdout.write('first\\n'); setTimeout(() => { process.stderr.write('second\\n'); process.exit(3); }, 300)"),
-      write: (s) => { track(s); seen.push({ s, at: Date.now() }); }, log: () => {},
-    });
-    const ended = Date.now();
-    expect(r).toMatchObject({ code: 3, stalled: false });
-    expect(r.out).toContain('first');
-    expect(r.out).toContain('second');
-    expect(ended - seen.find((x) => x.s.includes('first'))!.at).toBeGreaterThanOrEqual(200);
-  });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-')), seen = path.join(dir, 'seen');
+    try {
+      const r = await runner.runDeploy(process.env, {
+        ...fake(`const fs = require('fs'), t = Date.now(); process.stdout.write('first\\n'); setInterval(() => {
+          if (fs.existsSync(${JSON.stringify(seen)})) { process.stderr.write('second\\n'); process.exit(3); }
+          if (Date.now() - t > 20000) process.exit(9); }, 20)`),
+        write: (s: string) => { track(s); if (s.includes('first')) fs.writeFileSync(seen, ''); }, log: () => {},
+      });
+      expect(r).toMatchObject({ code: 3, stalled: false });
+      expect(r.out).toContain('first');
+      expect(r.out).toContain('second');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }, 40_000);
 
   it('stops a run silent before applying anything, with everything it started, after reporting the locks', async () => {
     const stalls: boolean[] = [];

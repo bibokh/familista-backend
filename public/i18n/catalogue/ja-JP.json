@@ -2495,5 +2495,7 @@
   "Senior team": "トップチーム",
   "Player photo": "選手の写真",
   "This squad number is already taken in this team.": "この背番号はこのチームですでに使われています。",
-  "A team with this name already exists.": "この名前のチームはすでに存在します。"
+  "A team with this name already exists.": "この名前のチームはすでに存在します。",
+  "Your club already has a draft for this staff member. Open it to continue.": "このスタッフへの下書きがすでにあります。開いて続けてください。",
+  "This draft was sent or withdrawn in the meantime.": "この下書きはその間に送信または取り下げられました。"
 }

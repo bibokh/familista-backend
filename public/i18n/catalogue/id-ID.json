@@ -2495,5 +2495,7 @@
   "Senior team": "Tim senior",
   "Player photo": "Foto pemain",
   "This squad number is already taken in this team.": "Nomor punggung ini sudah dipakai di tim ini.",
-  "A team with this name already exists.": "Tim dengan nama ini sudah ada."
+  "A team with this name already exists.": "Tim dengan nama ini sudah ada.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Klub Anda sudah memiliki draf untuk staf ini. Buka draf itu untuk melanjutkan.",
+  "This draft was sent or withdrawn in the meantime.": "Draf ini sudah dikirim atau ditarik sementara itu."
 }

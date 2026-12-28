@@ -2505,5 +2505,7 @@
   "Senior team": "Senior team",
   "Player photo": "Player photo",
   "This squad number is already taken in this team.": "This squad number is already taken in this team.",
-  "A team with this name already exists.": "A team with this name already exists."
+  "A team with this name already exists.": "A team with this name already exists.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Your club already has a draft for this staff member. Open it to continue.",
+  "This draft was sent or withdrawn in the meantime.": "This draft was sent or withdrawn in the meantime."
 }

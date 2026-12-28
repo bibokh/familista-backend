@@ -2495,5 +2495,7 @@
   "Senior team": "Đội một",
   "Player photo": "Ảnh cầu thủ",
   "This squad number is already taken in this team.": "Số áo này đã có người dùng trong đội này.",
-  "A team with this name already exists.": "Đã có đội mang tên này."
+  "A team with this name already exists.": "Đã có đội mang tên này.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Câu lạc bộ của bạn đã có bản nháp cho nhân sự này. Hãy mở để tiếp tục.",
+  "This draft was sent or withdrawn in the meantime.": "Bản nháp này đã được gửi hoặc rút lại trong lúc đó."
 }

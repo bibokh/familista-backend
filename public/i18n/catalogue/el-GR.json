@@ -2505,5 +2505,7 @@
   "Senior team": "Ανδρική ομάδα",
   "Player photo": "Φωτογραφία παίκτη",
   "This squad number is already taken in this team.": "Αυτός ο αριθμός φανέλας χρησιμοποιείται ήδη σε αυτή την ομάδα.",
-  "A team with this name already exists.": "Υπάρχει ήδη ομάδα με αυτό το όνομα."
+  "A team with this name already exists.": "Υπάρχει ήδη ομάδα με αυτό το όνομα.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Ο σύλλογός σας έχει ήδη πρόχειρο για αυτό το μέλος. Ανοίξτε το για να συνεχίσετε.",
+  "This draft was sent or withdrawn in the meantime.": "Αυτό το πρόχειρο στάλθηκε ή αποσύρθηκε στο μεταξύ."
 }

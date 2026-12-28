@@ -2505,5 +2505,7 @@
   "Senior team": "Echipa de seniori",
   "Player photo": "Fotografia jucătorului",
   "This squad number is already taken in this team.": "Acest număr de tricou este deja ocupat în această echipă.",
-  "A team with this name already exists.": "Există deja o echipă cu acest nume."
+  "A team with this name already exists.": "Există deja o echipă cu acest nume.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Clubul tău are deja o ciornă pentru această persoană. Deschide-o pentru a continua.",
+  "This draft was sent or withdrawn in the meantime.": "Această ciornă a fost între timp trimisă sau retrasă."
 }

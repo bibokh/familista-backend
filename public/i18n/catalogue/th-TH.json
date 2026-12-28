@@ -2495,5 +2495,7 @@
   "Senior team": "ทีมชุดใหญ่",
   "Player photo": "รูปผู้เล่น",
   "This squad number is already taken in this team.": "หมายเลขเสื้อนี้ถูกใช้ในทีมนี้แล้ว",
-  "A team with this name already exists.": "มีทีมชื่อนี้อยู่แล้ว"
+  "A team with this name already exists.": "มีทีมชื่อนี้อยู่แล้ว",
+  "Your club already has a draft for this staff member. Open it to continue.": "สโมสรของคุณมีฉบับร่างสำหรับทีมงานคนนี้แล้ว เปิดเพื่อดำเนินการต่อ",
+  "This draft was sent or withdrawn in the meantime.": "ฉบับร่างนี้ถูกส่งหรือถอนไปแล้วในระหว่างนี้"
 }

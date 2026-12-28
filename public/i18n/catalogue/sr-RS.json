@@ -2505,5 +2505,7 @@
   "Senior team": "Seniorski tim",
   "Player photo": "Fotografija igrača",
   "This squad number is already taken in this team.": "Ovaj broj dresa je već zauzet u ovom timu.",
-  "A team with this name already exists.": "Tim sa ovim nazivom već postoji."
+  "A team with this name already exists.": "Tim sa ovim nazivom već postoji.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Vaš klub već ima nacrt za ovu osobu. Otvorite ga da biste nastavili.",
+  "This draft was sent or withdrawn in the meantime.": "Ovaj nacrt je u međuvremenu poslat ili povučen."
 }

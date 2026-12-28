@@ -2505,5 +2505,7 @@
   "Senior team": "Edustusjoukkue",
   "Player photo": "Pelaajan kuva",
   "This squad number is already taken in this team.": "Tämä pelinumero on jo käytössä tässä joukkueessa.",
-  "A team with this name already exists.": "Samanniminen joukkue on jo olemassa."
+  "A team with this name already exists.": "Samanniminen joukkue on jo olemassa.",
+  "Your club already has a draft for this staff member. Open it to continue.": "Seurallasi on jo luonnos tälle henkilölle. Avaa se jatkaaksesi.",
+  "This draft was sent or withdrawn in the meantime.": "Luonnos on sillä välin lähetetty tai peruttu."
 }

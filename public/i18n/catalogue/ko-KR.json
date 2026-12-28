@@ -2495,5 +2495,7 @@
   "Senior team": "성인 팀",
   "Player photo": "선수 사진",
   "This squad number is already taken in this team.": "이 등번호는 이 팀에서 이미 사용 중입니다.",
-  "A team with this name already exists.": "같은 이름의 팀이 이미 있습니다."
+  "A team with this name already exists.": "같은 이름의 팀이 이미 있습니다.",
+  "Your club already has a draft for this staff member. Open it to continue.": "이 스태프에 대한 초안이 이미 있습니다. 초안을 열어 계속하세요.",
+  "This draft was sent or withdrawn in the meantime.": "이 초안은 그사이 전송되었거나 철회되었습니다."
 }

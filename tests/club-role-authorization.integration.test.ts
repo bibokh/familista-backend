@@ -975,6 +975,8 @@ suite('Club role authorization on real PostgreSQL', () => {
     const dropped = (await write({ submit: false })).body.data.id as string;
     expect((await as(B_ADMIN)('post', `${offers}/${dropped}/withdraw`)).body.data.status).toBe('WITHDRAWN');
     expect([await incoming(), (await as(R.CLUB_ADMIN)('get', `${offers}/${dropped}`)).status, (await as(B_ADMIN)('get', `${offers}/${dropped}`)).status]).toEqual([[200, [[draft, 'REJECTED']]], 403, 200]);
+    // A page that still shows it does not turn it into a new offer.
+    expect([(await write({ approachId: dropped })).status, (await write({ approachId: dropped, submit: false })).status, await incoming()]).toEqual([409, 409, [200, [[draft, 'REJECTED']]]]);
   });
 
   it('a club edits the record of its own staff, not of a parent who works elsewhere', async () => {
