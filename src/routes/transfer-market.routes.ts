@@ -7,7 +7,7 @@
 import { Router } from 'express';
 import { MembershipRole } from '@prisma/client';
 import { authenticate, authorizeClub } from '../middleware/auth.middleware';
-import { CLUB_STAFF } from '../security/club-roles';
+import { CLUB_STAFF, FINANCE_ROLES } from '../security/club-roles';
 import { requireMembership } from '../middleware/tenant.middleware';
 import { requireClubWideManage, requireActingClubMembership } from '../middleware/team-scope.middleware';
 import * as ctrl from '../controllers/transfer-market.controller';
@@ -55,6 +55,8 @@ const deskGuard = [authorizeClub(CLUB_STAFF)];
 router.get('/market',       ctrl.readMarket);
 router.get('/my-listings',  deskGuard, ctrl.readOwnListings);
 router.get('/balance',      deskGuard, ctrl.getBalance);
+// What the club gives itself to spend is decided by the people who keep its accounts.
+router.put('/budget',       authorizeClub(FINANCE_ROLES), ctrl.setBudget);
 
 // ── write: owner-only ────────────────────────────────────────────────────────
 router.post('/listings',              tradeGuard, ctrl.listPlayer);

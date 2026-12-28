@@ -10,7 +10,7 @@ import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '.
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 import { isOpenMarket } from './transfer-market.service';
 import { getBalance, setAvailability, defaultTeamFor, findActiveListingForPlayer,
-         pendingOfferForPlayer, closeCompetingState, archiveShortlistAfterTransfer } from './transfer-market.service';
+         pendingOfferForPlayer, closeCompetingState, archiveShortlistAfterTransfer, NO_BUDGET } from './transfer-market.service';
 import { notifyClub, fmt as fmtEur } from './transfer-negotiation.service';
 import { publicClubSelect, publicPlayerSelect, toPublicPlayer, UNKNOWN_CLUB } from './public-player';
 import { emitAuctionCreated, emitAuctionBid, emitAuctionCancelled, emitAuctionSettled,
@@ -400,13 +400,13 @@ async function settleAuctionUnscoped(listingId: string): Promise<{ listingId: st
     await tx.clubTransferBalance.upsert({
       where: { clubId: winnerClubId },
       update: { spentEur: { increment: BigInt(feeEur) } },
-      create: { clubId: winnerClubId, spentEur: BigInt(feeEur) },
+      create: { clubId: winnerClubId, ...NO_BUDGET, spentEur: BigInt(feeEur) },
     });
     // the seller is paid, once
     await tx.clubTransferBalance.upsert({
       where: { clubId: item.clubId },
       update: { earnedEur: { increment: BigInt(feeEur) } },
-      create: { clubId: item.clubId, earnedEur: BigInt(feeEur) },
+      create: { clubId: item.clubId, ...NO_BUDGET, earnedEur: BigInt(feeEur) },
     });
     // everything else open on this player closes with the auction. There can be
     // no second listing on him — one live advert per player — so this finds

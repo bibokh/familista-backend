@@ -17,6 +17,7 @@
 // open needs.
 
 import { Prisma } from '@prisma/client';
+import { budgetEntered } from './transfer-market.service';
 import { prisma } from '../config/database';
 import { BadRequestError, NotFoundError } from '../utils/errors';
 import {
@@ -713,6 +714,7 @@ export async function readMyClub(actor: MarketActor) {
       completed: rows.filter((r) => r.type === 'COMPLETED').length,
     },
     balance: {
+      budgetEntered: await budgetEntered(me),
       budgetEur, earnedEur, spentEur, committedEur,
       availableEur: Math.max(0, budgetEur + earnedEur - spentEur - committedEur),
     },

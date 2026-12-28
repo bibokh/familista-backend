@@ -38,7 +38,12 @@ export async function readOwnListings(req: Request, res: Response, next: NextFun
 }
 
 export async function getBalance(req: Request, res: Response, next: NextFunction) {
-  try { return sendSuccess(res, await svc.getBalance(req.user!.clubId)); }
+  try { return sendSuccess(res, await svc.deskBalance(req.user!.clubId)); }
+  catch (err) { return next(err); }
+}
+
+export async function setBudget(req: Request, res: Response, next: NextFunction) {
+  try { return sendSuccess(res, await svc.setBudget(actor(req), (req.body as { budgetEur?: number })?.budgetEur as number), 'Transfer budget saved'); }
   catch (err) { return next(err); }
 }
 

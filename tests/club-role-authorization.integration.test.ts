@@ -1233,11 +1233,20 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect(((await c('get', `${V1}/players?isActive=true`)).body.data as Row[]).map((p) => p.id)).toEqual([other.body.data.id]);
     expect(await count()).toEqual([2, 2]);
 
+    // A new club has no transfer budget until its administrators or finance managers enter one.
+    const budget = async () => { const r = (await c('get', `${V1}/transfer-market/balance`)).body.data; return [r.budgetEur, r.availableEur, r.budgetEntered]; };
+    expect(await budget()).toEqual([0, 0, false]);
+    expect((await c('put', `${V1}/transfer-market/budget`, { budgetEur: 1.5 })).status).toBe(400);
+    expect((await c('put', `${V1}/transfer-market/budget`, { budgetEur: 750_000 })).status).toBe(200);
+    expect(await budget()).toEqual([750_000, 750_000, true]);
+    expect((await c('get', `${V1}/transfer-market/my-club`)).body.data.balance).toMatchObject({ budgetEur: 750_000, budgetEntered: true });
+
     // Another club's administrator adds nobody here, and a coach of one team only to that team.
     expect((await as(B_ADMIN)('post', `${V1}/players`, { ...form, number: 44 })).status).toBeGreaterThanOrEqual(400);
     const coach = as(R.HEAD_COACH);
     expect((await coach('post', `${V1}/players`, { ...form, number: 77, teamId: TEAM.a2 })).status).toBe(403);
     expect((await coach('post', `${V1}/teams`, { name: 'Another', kind: 'SENIOR' })).status).toBe(403);
+    expect((await coach('put', `${V1}/transfer-market/budget`, { budgetEur: 1 })).status).toBe(403);
     expect(await count()).toEqual([2, 2]);
   });
 

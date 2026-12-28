@@ -21,7 +21,7 @@ import { MarketplaceItem, Player, Prisma } from '@prisma/client';
 import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
-import { appendAuditEventAsync } from '../security/audit-chain.service';
+import { appendAuditEvent, appendAuditEventAsync } from '../security/audit-chain.service';
 import { publicClubSelect, publicPlayerSelect, toPublicPlayer, UNKNOWN_CLUB } from './public-player';
 import { leadingCommitmentInTx, cancelAuctionForSettlement, notifyCancelled } from './transfer-auction.service';
 import { notifyClub, fmt } from './transfer-notify';
@@ -41,13 +41,45 @@ export function isOpenMarket(item: { payload: Prisma.JsonValue }): boolean {
 }
 
 // ── money ────────────────────────────────────────────────────────────────────
+/** A club that has entered no budget has none. The column would start it with an amount nobody gave it. */
+export const NO_BUDGET = { budgetEur: 0n } as const;
+const BUDGET_SET = 'TRANSFER_BUDGET_SET';
+const MAX_BUDGET_EUR = 10_000_000_000;
+
 export async function ensureBalance(clubId: string) {
   return prisma.clubTransferBalance.upsert({
     where:  { clubId },
     update: {},
-    create: { clubId },
+    create: { clubId, ...NO_BUDGET },
   });
 }
+
+/** Whether the figure in `budgetEur` is one the club entered. Rows written before a club could enter one hold the column's
+ *  own starting amount; it stays what it is, and the desk says that nobody at the club entered it. */
+export async function budgetEntered(clubId: string): Promise<boolean> {
+  return !!(await prisma.securityAuditEvent.findFirst({ where: { clubId, action: BUDGET_SET }, select: { id: true } }));
+}
+
+/** What the club gives itself to spend on players. Its administrators and finance managers decide it (the route asks). */
+export async function setBudget(actor: MarketActor, budgetEur: number) {
+  if (!Number.isInteger(budgetEur) || budgetEur < 0 || budgetEur > MAX_BUDGET_EUR) {
+    throw new BadRequestError('Enter a budget in whole euros, zero or more.');
+  }
+  const before = await ensureBalance(actor.clubId);
+  await prisma.clubTransferBalance.update({ where: { clubId: actor.clubId }, data: { budgetEur: BigInt(budgetEur) } });
+  await appendAuditEvent({
+    actor: { userId: actor.userId, clubId: actor.clubId, ipAddress: null, userAgent: null },
+    action: BUDGET_SET, entityType: 'ClubTransferBalance', entityId: before.id,
+    payload: { fromEur: Number(before.budgetEur), toEur: budgetEur },
+  });
+  return deskBalance(actor.clubId);
+}
+
+/** The balance as the club's desk shows it. */
+export async function deskBalance(clubId: string) {
+  return { ...(await getBalance(clubId)), budgetEntered: await budgetEntered(clubId) };
+}
+
 export async function getBalance(clubId: string) {
   const b = await ensureBalance(clubId);
   return {
@@ -302,13 +334,13 @@ async function purchaseUnscoped(actor: MarketActor, listingId: string) {
     await tx.clubTransferBalance.upsert({
       where:  { clubId: actor.clubId },
       update: { spentEur: { increment: BigInt(feeEur) } },
-      create: { clubId: actor.clubId, spentEur: BigInt(feeEur) },
+      create: { clubId: actor.clubId, ...NO_BUDGET, spentEur: BigInt(feeEur) },
     });
     // 4 · the seller is paid, once
     await tx.clubTransferBalance.upsert({
       where:  { clubId: item.clubId },
       update: { earnedEur: { increment: BigInt(feeEur) } },
-      create: { clubId: item.clubId, earnedEur: BigInt(feeEur) },
+      create: { clubId: item.clubId, ...NO_BUDGET, earnedEur: BigInt(feeEur) },
     });
 
     // everything else open on this player closes with the sale — the same
