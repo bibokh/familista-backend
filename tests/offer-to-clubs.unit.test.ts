@@ -143,8 +143,8 @@ describe('publishing and managing', () => {
 });
 
 describe('the routes are guarded like the actions beside them', () => {
-  it('reads are open to the tier that may read the market; writes are trade actions', () => {
-    expect(ROUTES).toMatch(/get\('\/offered-to-clubs',\s+ctrl\.readOfferedToClubs\)/);
+  it('reads are the club’s own desk; writes are trade actions', () => {
+    expect(ROUTES).toMatch(/get\('\/offered-to-clubs',\s+deskGuard, ctrl\.readOfferedToClubs\)/);
     expect(ROUTES).toMatch(/patch\('\/offer-to-clubs\/:playerId',\s+tradeGuard/);
     expect(ROUTES).toMatch(/delete\('\/offer-to-clubs\/:playerId',\s+tradeGuard/);
   });

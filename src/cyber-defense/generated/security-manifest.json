@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T00:27:05.772Z",
+  "generatedAt": "2026-12-28T09:54:32.084Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1018,9 +1018,9 @@
       "handlers": 1031,
       "byKind": {
         "public": 35,
-        "member": 165,
+        "member": 164,
         "scoped": 61,
-        "roles": 502,
+        "roles": 503,
         "platform-owner": 206,
         "creator": 62
       },
@@ -1263,8 +1263,8 @@
           "roles": 9
         },
         "transfer-market.routes": {
-          "member": 13,
-          "roles": 12,
+          "member": 12,
+          "roles": 13,
           "scoped": 28
         },
         "vision.routes": {
@@ -1788,7 +1788,7 @@
         "GET /transfer-market/needs": "member",
         "GET /transfer-market/needs/:needId/matches": "member",
         "GET /transfer-market/needs/mine": "roles:CLUB_STAFF",
-        "GET /transfer-market/offered-to-clubs": "member",
+        "GET /transfer-market/offered-to-clubs": "roles:CLUB_STAFF",
         "GET /transfer-market/offered-to-clubs/mine": "roles:CLUB_STAFF",
         "GET /transfer-market/offered-to-clubs/player/:playerId": "roles:CLUB_STAFF",
         "GET /transfer-market/offers/:offerId": "roles:CLUB_STAFF",
@@ -2730,7 +2730,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1031 handler(s) classified: 35 public, 165 member, 61 scoped, 502 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1031 handler(s) classified: 35 public, 164 member, 61 scoped, 503 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

@@ -15,6 +15,7 @@ import { AuthSession, AuthSessionStatus, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { BadRequestError, ForbiddenError, NotFoundError, UnauthorizedError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
+import { CLUB_ADMINISTRATORS } from '../security/club-roles';
 
 export interface SessionActor {
   userId: string;
@@ -147,11 +148,11 @@ async function assertMayEndSessionsOf(actor: SessionActor, userId: string): Prom
   if (!home && !member) throw new ForbiddenError();
 }
 
-export async function revoke(actor: SessionActor, sessionId: string, reason = 'manual'): Promise<AuthSession> {
+export async function revoke(actor: SessionActor, sessionId: string, reason = 'manual'): Promise<ShownSession> {
   const s = await prisma.authSession.findUnique({ where: { id: sessionId } });
   if (!s)                                                       throw new NotFoundError('AuthSession');
   await assertMayEndSessionsOf(actor, s.userId);
-  if (s.status !== 'ACTIVE') return s;
+  if (s.status !== 'ACTIVE') return shown(s);
   const updated = await prisma.authSession.update({
     where: { id: sessionId },
     data:  { status: 'REVOKED', revokedAt: new Date(), revokedReason: reason },
@@ -162,7 +163,7 @@ export async function revoke(actor: SessionActor, sessionId: string, reason = 'm
     entityType: 'AuthSession', entityId: sessionId,
     payload: { reason },
   });
-  return updated;
+  return shown(updated);
 }
 
 export async function revokeAllForUser(actor: SessionActor, userId: string, reason = 'logout_all'): Promise<{ revoked: number }> {
@@ -180,14 +181,35 @@ export async function revokeAllForUser(actor: SessionActor, userId: string, reas
   return { revoked: res.count };
 }
 
-export async function listSessions(actor: SessionActor, userId?: string): Promise<AuthSession[]> {
+/**
+ * Who may read where somebody is signed in: the person themselves, the platform
+ * administrator, or whoever administers the club as a whole, for its members.
+ * An address and a device say more about a person than ending a session does, so
+ * an account that merely names the club as its home is not enough here.
+ */
+async function assertMaySeeSessionsOf(actor: SessionActor, userId: string): Promise<void> {
+  if (userId === actor.userId || actor.role === 'SUPER_ADMIN') return;
+  if (actor.role !== 'CLUB_ADMIN') throw new ForbiddenError();
+  const [administers, member] = await Promise.all([
+    prisma.membership.findFirst({ where: { userId: actor.userId, clubId: actor.clubId, isActive: true, teamId: null, role: { in: [...CLUB_ADMINISTRATORS] } }, select: { id: true } }),
+    prisma.membership.findFirst({ where: { userId, clubId: actor.clubId, isActive: true }, select: { id: true } }),
+  ]);
+  if (!administers || !member) throw new ForbiddenError();
+}
+
+/** A session as it is shown: without the digest its refresh token is recognised by. */
+export type ShownSession = Omit<AuthSession, 'refreshHash'>;
+const shown = ({ refreshHash: _digest, ...session }: AuthSession): ShownSession => session;
+
+export async function listSessions(actor: SessionActor, userId?: string): Promise<ShownSession[]> {
   const target = userId ?? actor.userId;
-  if (target !== actor.userId && actor.role !== 'SUPER_ADMIN' && actor.role !== 'CLUB_ADMIN') throw new ForbiddenError();
-  return prisma.authSession.findMany({
+  await assertMaySeeSessionsOf(actor, target);
+  const sessions = await prisma.authSession.findMany({
     where:   { userId: target },
     orderBy: { lastUsedAt: 'desc' },
     take:    100,
   });
+  return sessions.map(shown);
 }
 
 /** Background helper: mark expired sessions. Safe to call on a schedule. */

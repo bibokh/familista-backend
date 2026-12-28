@@ -163,10 +163,10 @@ router.get('/matches/:playerId',                            ctrl.matchesForPlaye
 router.get('/needs/:needId/matches',                        ctrl.matchesForNeed);
 router.post('/offer-to-clubs',                  tradeGuard, ctrl.offerPlayerToClubs);
 // ── offered to clubs: the board, the desk, and managing a publication ────────
-// Reading the board is open to the same tier that may read the market — it is
-// how a club learns a player has been offered to it. Changing a publication is
+// The board is what other clubs wrote to this one, so the club's staff reads it:
+// it is how they learn a player has been offered. Changing a publication is
 // a trade action, and the service refuses a player this club does not own.
-router.get('/offered-to-clubs',                             ctrl.readOfferedToClubs);
+router.get('/offered-to-clubs',                             deskGuard, ctrl.readOfferedToClubs);
 router.get('/offered-to-clubs/mine',                        deskGuard, ctrl.readMyOffersToClubs);
 router.get('/offered-to-clubs/player/:playerId',            deskGuard, ctrl.readMyOfferForPlayer);
 router.patch('/offer-to-clubs/:playerId',       tradeGuard, ctrl.updateOfferToClubs);

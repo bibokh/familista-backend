@@ -162,6 +162,7 @@ const db: Row = {
   staffEngagement: table(() => state.engagements, 'eng', { isActive: true }),
   membership: table(() => state.memberships, 'm', { isActive: true }),
   club: table(() => state.clubs, 'club'),
+  platformAdmin: table(() => [], 'pa'),
   staffLicence: table(() => [], 'lic'),
   staffTrophy: table(() => [], 'tr'),
   staffSeason: table(() => [], 'se'),

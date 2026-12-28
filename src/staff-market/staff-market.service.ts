@@ -23,6 +23,7 @@ import { Prisma, MembershipRole, StaffApproachStatus, StaffAvailability, StaffCa
 import { publishUserProfileUpdated } from '../fabric/producers/users.producer';
 import { prisma } from '../config/database';
 import { privateTeamScope } from '../identity/team-access.service';
+import { staffRecordReader, withheld, type StaffRecordReader } from './staff-terms';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 import {
@@ -746,6 +747,15 @@ export async function readStaff(actor: StaffActor, staffUserId: string) {
   const jobRole = current?.role ?? membership?.role ?? null;
   const jobClub = current?.club ?? membership?.club ?? null;
 
+  // The market knows him; what his club pays him stays with that club and him.
+  const readsTerms = !current || (await staffRecordReader(actor)).terms({
+    userId: staffUserId, clubId: current.clubId,
+    teamIds: (await prisma.membership.findMany({
+      where: { userId: staffUserId, clubId: current.clubId, isActive: true, role: { in: TECHNICAL_ROLES } },
+      select: { teamId: true },
+    })).map((m) => m.teamId),
+  });
+
   return {
     staffUserId: p.userId,
     hasProfile,
@@ -865,9 +875,10 @@ export async function readStaff(actor: StaffActor, staffUserId: string) {
     contract: current ? {
       club: current.club, role: current.role,
       startedAt: current.startedAt, endsAt: current.contractEndsAt,
-      salary: money(current.salary),
-      releaseClause: money(current.releaseClause),
-      renewalStatus: current.renewalStatus ?? null,
+      salary: readsTerms ? money(current.salary) : null,
+      releaseClause: readsTerms ? money(current.releaseClause) : null,
+      renewalStatus: readsTerms ? current.renewalStatus ?? null : null,
+      restricted: withheld({ terms: !readsTerms }),
       // Counted from the two dates rather than stored, so it cannot drift.
       durationMonths: current.contractEndsAt
         ? Math.max(0, Math.round((current.contractEndsAt.getTime() - current.startedAt.getTime()) / (30.44 * 86400000)))
@@ -877,7 +888,7 @@ export async function readStaff(actor: StaffActor, staffUserId: string) {
       // answer; inventing a salary would not be.
       club: membership.club, role: membership.role,
       startedAt: membership.joinedAt, endsAt: null, salary: null,
-      releaseClause: null, renewalStatus: null, durationMonths: null,
+      releaseClause: null, renewalStatus: null, restricted: withheld({}), durationMonths: null,
     } : null),
   };
 }
@@ -955,10 +966,14 @@ export async function approach(actor: StaffActor, dto: ApproachDto) {
   if (created.status !== 'DRAFT') {
     publishCoachOffer(marketCtx(created, actor), 'CREATED', created.id);
   }
-  return hydrateApproach(created.id);
+  return hydrateApproach(actor, created.id);
 }
 
-async function hydrateApproach(id: string) {
+// An offer states what a club would pay, so its figures and the messages about
+// them are read by whoever reads the terms of the club they are sitting in, and
+// by the person it is made to. That there is an offer, and how far it has come,
+// the staff of both clubs see.
+async function hydrateApproach(actor: StaffActor, id: string, reader?: StaffRecordReader) {
   const a = await prisma.staffApproach.findUnique({
     where: { id },
     include: {
@@ -971,6 +986,8 @@ async function hydrateApproach(id: string) {
   const currentClub = a.currentClubId
     ? await prisma.club.findUnique({ where: { id: a.currentClubId }, select: publicClubSelect })
     : null;
+  const readsTerms = (reader ?? await staffRecordReader(actor))
+    .terms({ userId: a.staffUserId, clubId: actor.clubId, teamIds: [null] });
   return {
     id: a.id,
     staffUserId: a.staffUserId,
@@ -978,20 +995,21 @@ async function hydrateApproach(id: string) {
     fromClub: a.fromClub,
     currentClub,
     proposedRole: a.proposedRole,
-    salary: money(a.salary),
+    salary: readsTerms ? money(a.salary) : null,
     durationMonths: a.durationMonths,
-    compensation: money(a.compensation),
-    message: a.message,
+    compensation: readsTerms ? money(a.compensation) : null,
+    message: readsTerms ? a.message : null,
     startDate: a.startDate,
-    bonuses: a.bonuses,
-    releaseClause: money(a.releaseClause),
+    bonuses: readsTerms ? a.bonuses : null,
+    releaseClause: readsTerms ? money(a.releaseClause) : null,
+    restricted: withheld({ terms: !readsTerms }),
     status: a.status,
     viewedAt: a.viewedAt,
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
     decidedAt: a.decidedAt,
     completedAt: a.completedAt,
-    messages: a.messages.map((m) => ({
+    messages: !readsTerms ? [] : a.messages.map((m) => ({
       id: m.id, fromClubId: m.fromClubId, body: m.body,
       salary: money(m.salary), durationMonths: m.durationMonths,
       compensation: money(m.compensation), at: m.createdAt,
@@ -1012,7 +1030,7 @@ async function loadForParty(actor: StaffActor, approachId: string) {
 
 export async function readApproach(actor: StaffActor, approachId: string) {
   await loadForParty(actor, approachId);
-  return hydrateApproach(approachId);
+  return hydrateApproach(actor, approachId);
 }
 
 export async function counterApproach(
@@ -1051,7 +1069,7 @@ export async function counterApproach(
   const ctx = marketCtx(a, actor);
   publishCoachOffer(ctx, 'UPDATED', approachId);
   if (a.status !== 'NEGOTIATING') publishCoachNegotiationStarted(ctx, approachId);
-  return hydrateApproach(approachId);
+  return hydrateApproach(actor, approachId);
 }
 
 export async function withdrawApproach(actor: StaffActor, approachId: string) {
@@ -1065,7 +1083,7 @@ export async function withdrawApproach(actor: StaffActor, approachId: string) {
     data: { status: 'WITHDRAWN', decidedAt: new Date() },
   });
   publishCoachNegotiationCancelled(marketCtx(a, actor), approachId);
-  return hydrateApproach(approachId);
+  return hydrateApproach(actor, approachId);
 }
 
 export async function rejectApproach(actor: StaffActor, approachId: string) {
@@ -1077,7 +1095,7 @@ export async function rejectApproach(actor: StaffActor, approachId: string) {
     data: { status: 'REJECTED', decidedAt: new Date() },
   });
   publishCoachOffer(marketCtx(a, actor), 'REJECTED', approachId);
-  return hydrateApproach(approachId);
+  return hydrateApproach(actor, approachId);
 }
 
 // Accepting settles the move. Who may accept depends on whether anybody else
@@ -1245,7 +1263,7 @@ async function completeMoveUnscoped(actor: StaffActor, approachId: string) {
   publishCoachOffer(ctx, 'ACCEPTED', approachId);
   publishCoachHired(ctx, approachId, result.teamLabel);
   publishCoachAvailabilityChanged(ctx, result.wasAvailable, 'EMPLOYED');
-  return hydrateApproach(approachId);
+  return hydrateApproach(actor, approachId);
 }
 
 // ── this club's own desk ─────────────────────────────────────────────────────
@@ -1261,7 +1279,8 @@ export async function myActivity(actor: StaffActor) {
     }),
   ]);
   const ids = [...outgoing, ...incoming].map((a) => a.id);
-  const full = await Promise.all(ids.map((id) => hydrateApproach(id)));
+  const reader = await staffRecordReader(actor);
+  const full = await Promise.all(ids.map((id) => hydrateApproach(actor, id, reader)));
   const byId = new Map(full.map((f) => [f.id, f]));
 
   const hires = await prisma.staffEngagement.findMany({
@@ -1274,10 +1293,14 @@ export async function myActivity(actor: StaffActor) {
     outgoing: outgoing.map((a) => byId.get(a.id)).filter(Boolean),
     incoming: incoming.map((a) => byId.get(a.id)).filter(Boolean),
     negotiating: full.filter((f) => f.status === 'NEGOTIATING'),
-    completedHires: hires.filter((h) => h.isActive).map((h) => ({
-      staffUserId: h.userId, name: `${h.user.firstName} ${h.user.lastName}`.trim(),
-      role: h.role, since: h.startedAt, salary: money(h.salary), contractEndsAt: h.contractEndsAt,
-    })),
+    completedHires: hires.filter((h) => h.isActive).map((h) => {
+      const readsTerms = reader.terms({ userId: h.userId, clubId: h.clubId, teamIds: [null] });
+      return {
+        staffUserId: h.userId, name: `${h.user.firstName} ${h.user.lastName}`.trim(),
+        role: h.role, since: h.startedAt, contractEndsAt: h.contractEndsAt,
+        salary: readsTerms ? money(h.salary) : null, restricted: withheld({ terms: !readsTerms }),
+      };
+    }),
     departures: hires.filter((h) => !h.isActive).map((h) => ({
       staffUserId: h.userId, name: `${h.user.firstName} ${h.user.lastName}`.trim(),
       role: h.role, from: h.startedAt, to: h.endedAt,
@@ -1297,17 +1320,20 @@ export async function myStaff(actor: StaffActor) {
     where: { clubId: actor.clubId, isActive: true },
   });
   const byUser = new Map(engagements.map((e) => [e.userId, e]));
+  const reader = await staffRecordReader(actor);
   return {
     items: memberships.map((m) => {
       const e = byUser.get(m.userId);
+      const readsTerms = reader.terms({ userId: m.userId, clubId: m.clubId, teamIds: [m.teamId] });
       return {
         staffUserId: m.userId,
         name: `${m.user.firstName} ${m.user.lastName}`.trim(),
         avatar: m.user.avatar,
         role: m.role,
         since: e?.startedAt ?? m.joinedAt,
-        salary: money(e?.salary),
+        salary: readsTerms ? money(e?.salary) : null,
         contractEndsAt: e?.contractEndsAt ?? null,
+        restricted: withheld({ terms: !readsTerms }),
       };
     }),
   };
@@ -1383,7 +1409,7 @@ export async function upsertProfile(actor: StaffActor, staffUserId: string, dto:
   if (!user) throw new NotFoundError('User');
   // Only a club that currently employs somebody may edit his record.
   const employed = await prisma.membership.findFirst({
-    where: { userId: staffUserId, clubId: actor.clubId, isActive: true },
+    where: { userId: staffUserId, clubId: actor.clubId, isActive: true, role: { in: TECHNICAL_ROLES } },
   });
   if (!employed) throw new ForbiddenError('Only the employing club may edit this record');
 
@@ -1846,6 +1872,7 @@ async function assertClubVisible(actor: StaffActor, clubId: string) {
 // and the academy, and what needs attention.
 export async function coachesClubs(actor: StaffActor) {
   const allowed = await authorisedClubIds(actor);
+  const reader = await staffRecordReader(actor);
   const clubs = await prisma.club.findMany({
     where: allowed ? { id: { in: allowed } } : {},
     select: { id: true, name: true, shortName: true, emblem: true, crestUrl: true, country: true, city: true },
@@ -1912,8 +1939,13 @@ export async function coachesClubs(actor: StaffActor) {
       firstTeamStaff: new Set(mine.filter((m) => isSenior(m.teamId)).map((m) => m.userId)).size,
       academyStaff: new Set(mine.filter((m) => m.teamId != null && !isSenior(m.teamId)).map((m) => m.userId)).size,
       clubWideStaff: new Set(mine.filter((m) => m.teamId == null).map((m) => m.userId)).size,
-      onTheMarket: people.filter((u) => ['OPEN_TO_OFFERS', 'ACTIVELY_LOOKING'].includes(statusOf(u))).length,
-      contractsEndingSoon: people.filter((u) => statusOf(u) === 'CONTRACT_ENDING_SOON').length,
+      // Who is looking elsewhere is for those who work there. Not counted for
+      // anybody else, rather than counted as nobody.
+      onTheMarket: !reader.employment(club.id) ? null
+        : people.filter((u) => ['OPEN_TO_OFFERS', 'ACTIVELY_LOOKING'].includes(statusOf(u))).length,
+      contractsEndingSoon: !reader.employment(club.id) ? null
+        : people.filter((u) => statusOf(u) === 'CONTRACT_ENDING_SOON').length,
+      restricted: withheld({ employment: !reader.employment(club.id) }),
       vacancies,
       teamsWithoutStaff: clubTeams.filter((t) => !mine.some((m) => m.teamId === t.id)).length,
       sampleStaff: people.filter((u) => byUser.get(u)?.isDemo).length,
@@ -1979,9 +2011,14 @@ export async function coachesTeamStaff(actor: StaffActor, teamId: string) {
 }
 
 export async function coachesDirectory(actor: StaffActor, opts: { clubId?: string } = {}) {
-  // One club at a time when a club is asked for — the directory is read by
-  // drilling in, so nothing loads the whole platform to show one team.
-  const scope = opts.clubId ? { clubId: opts.clubId } : {};
+  // One club at a time — the directory is read by drilling in, so nothing loads
+  // the whole platform to show one team. The club asked for has to be one this
+  // person is part of; with none named it is the one the session is in, and only
+  // the platform itself reads across them all.
+  if (opts.clubId) await assertClubVisible(actor, opts.clubId);
+  const clubId = opts.clubId ?? (actor.role === 'SUPER_ADMIN' ? null : actor.clubId);
+  const scope = clubId ? { clubId } : {};
+  const reader = await staffRecordReader(actor);
 
   // ── and only the teams this person actually works with ────────────────────
   //
@@ -2041,7 +2078,11 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
   const card = (m: (typeof memberships)[number]) => {
     const p = byUser.get(m.userId) ?? null;
     const eng = engByUser.get(m.userId) ?? null;
-    const contractEndsAt = eng?.contractEndsAt ?? null;
+    // Two parts of a card are not for everybody who may open the directory:
+    // see staff-terms.ts. A withheld part is named, never shown as an answer.
+    const readsJob = m.userId === actor.userId || reader.employment(m.clubId);
+    const readsTerms = readsJob && reader.terms({ userId: m.userId, clubId: m.clubId, teamIds: [m.teamId] });
+    const contractEndsAt = readsJob ? eng?.contractEndsAt ?? null : null;
     return {
       staffUserId: m.userId,
       name: `${m.user.firstName} ${m.user.lastName}`.trim(),
@@ -2058,25 +2099,26 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
       yearsExperience: p?.yearsExperience ?? null,
       reputation: p?.reputation ?? null,
       contractEndsAt,
-      contractStartedAt: eng?.startedAt ?? null,
-      salary: money(eng?.salary),
+      contractStartedAt: readsJob ? eng?.startedAt ?? null : null,
+      salary: readsTerms ? money(eng?.salary) : null,
       // The same status the market shows, from the same function — a coach does
       // not have one standing here and another one there. Changing it in the
       // directory is changing it on the market, because it is one field.
-      employmentStatus: employmentStatus({
+      employmentStatus: readsJob ? employmentStatus({
         hasClub: true,
         availability: p?.availability ?? null,
         careerIntent: p?.careerIntent ?? null,
         contractEndsAt,
-      }),
+      }) : null,
       // What a move would take. The club's clause is on the engagement; what he
       // is asking is on his own record.
-      careerIntent: p?.careerIntent ?? null,
-      expectedSalary: money(p?.wageExpectation),
-      releaseClause: money(eng?.releaseClause ?? p?.releaseClause),
-      compensationFee: money(p?.compensationFee),
-      availabilityDate: p?.availableFrom ?? null,
-      renewalStatus: eng?.renewalStatus ?? null,
+      careerIntent: readsJob ? p?.careerIntent ?? null : null,
+      expectedSalary: readsJob ? money(p?.wageExpectation) : null,
+      releaseClause: !readsJob ? null : money((readsTerms ? eng?.releaseClause : null) ?? p?.releaseClause),
+      compensationFee: readsJob ? money(p?.compensationFee) : null,
+      availabilityDate: readsJob ? p?.availableFrom ?? null : null,
+      renewalStatus: readsTerms ? eng?.renewalStatus ?? null : null,
+      restricted: withheld({ employment: !readsJob, terms: !readsTerms }),
       level: p?.level ?? null,
       isDemo: !!p?.isDemo,
       hasProfile: !!p,
@@ -2087,7 +2129,8 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
   // contract running out, and is anybody looking elsewhere. All three are
   // counted from the same staff rows the team shows, so the summary and the
   // department below it can never disagree.
-  function teamHealth(staff: Array<Record<string, unknown>>, kind: string, ageMax: number | null) {
+  function teamHealth(staff: Array<Record<string, unknown>>, kind: string, ageMax: number | null, ofClub: string) {
+    const readsJobs = reader.employment(ofClub);
     const head = staff.find((s) => s.role === 'HEAD_COACH') ?? null;
     const endingSoonCount = staff.filter((s) => s.employmentStatus === 'CONTRACT_ENDING_SOON').length;
     const lookingCount = staff.filter((s) =>
@@ -2114,15 +2157,16 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
         ? { staffUserId: head.staffUserId, name: head.name, avatar: head.avatar,
             employmentStatus: head.employmentStatus }
         : null,
-      activeContracts,
-      contractsEndingSoon: endingSoonCount,
-      onTheMarket: lookingCount,
+      activeContracts: readsJobs ? activeContracts : null,
+      contractsEndingSoon: readsJobs ? endingSoonCount : null,
+      onTheMarket: readsJobs ? lookingCount : null,
+      restricted: withheld({ employment: !readsJobs }),
       expectedRoles: expected,
       rolesFilled: filled,
       completeness: expected ? Math.min(100, Math.round((filled / expected) * 100)) : 0,
       health: !staff.length ? 'EMPTY'
         : (!head ? 'NO_HEAD_COACH'
-        : (endingSoonCount ? 'CONTRACTS_ENDING'
+        : (readsJobs && endingSoonCount ? 'CONTRACTS_ENDING'
         : (filled < Math.ceil(expected * 0.6) ? 'UNDERSTAFFED' : 'SETTLED'))),
     };
   }
@@ -2151,7 +2195,7 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
       emblem: t.emblem, color: t.color,
       club: t.club,
       staffCount: staff.length,
-      ...teamHealth(staff, t.kind, t.ageMax),
+      ...teamHealth(staff, t.kind, t.ageMax, t.club.id),
       staff,
     };
   });
@@ -2178,7 +2222,7 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
       emblem: club.emblem, crestUrl: club.crestUrl, color: null,
       club,
       staffCount: staff.length,
-      ...teamHealth(staff, 'CLUB', null),
+      ...teamHealth(staff, 'CLUB', null, club.id),
       staff,
     } as never);
   });
@@ -2194,8 +2238,10 @@ export async function coachesDirectory(actor: StaffActor, opts: { clubId?: strin
       // Groups with nobody in them are still groups: a team with no coach is
       // the thing a director most needs to see.
       groupsWithoutStaff: groups.filter((g) => g.staffCount === 0).length,
-      contractsEndingSoon: groups.reduce((n, g) => n + ((g as { contractsEndingSoon?: number }).contractsEndingSoon ?? 0), 0),
-      onTheMarket: groups.reduce((n, g) => n + ((g as { onTheMarket?: number }).onTheMarket ?? 0), 0),
+      contractsEndingSoon: clubId && !reader.employment(clubId) ? null
+        : groups.reduce((n, g) => n + ((g as { contractsEndingSoon?: number | null }).contractsEndingSoon ?? 0), 0),
+      onTheMarket: clubId && !reader.employment(clubId) ? null
+        : groups.reduce((n, g) => n + ((g as { onTheMarket?: number | null }).onTheMarket ?? 0), 0),
       teamsWithoutHeadCoach: groups.filter((g) => g.staffCount > 0 && !(g as { headCoach?: unknown }).headCoach).length,
       demoStaff: [...new Set(memberships.map((m) => m.userId))]
         .filter((id) => byUser.get(id)?.isDemo).length,
@@ -2281,10 +2327,14 @@ function pick<T>(list: T[], seed: string, salt: number): T {
 export async function seedDemoStaff(actor: StaffActor, opts: { clubId?: string; allClubs?: boolean } = {}) {
   // Across every club this session may see, or one of them. Never a club it
   // may not — the scope is the same authorisation the directory reads with.
-  const allowed = await authorisedClubIds(actor);
+  //
+  // Filling is running a club's staff, so of those clubs it is the ones they
+  // administer: a parent in a second club does not hire for it.
+  const { administers: allowed } = await staffRecordReader(actor);
   let where: Prisma.TeamWhereInput = { isActive: true };
   if (opts.clubId) {
     await assertClubVisible(actor, opts.clubId);
+    if (allowed && !allowed.includes(opts.clubId)) throw new ForbiddenError('That club is not yours to staff');
     where = { ...where, clubId: opts.clubId };
   } else if (allowed) {
     where = { ...where, clubId: { in: allowed } };
@@ -2448,8 +2498,20 @@ export async function seedDemoStaff(actor: StaffActor, opts: { clubId?: string; 
 
 // Everything the fill created, removed by the one flag that marks it. A real
 // record has isDemo false and is never in this set.
+//
+// Of the clubs this person administers: a sample belongs to the club it was made
+// for, and one that another club has taken on since is that club's.
 export async function removeDemoStaff(actor: StaffActor) {
-  const demo = await prisma.staffProfile.findMany({ where: { isDemo: true }, select: { userId: true } });
+  const { administers } = await staffRecordReader(actor);
+  const demo = await prisma.staffProfile.findMany({
+    where: {
+      isDemo: true,
+      ...(administers ? {
+        user: { clubId: { in: administers }, memberships: { none: { isActive: true, clubId: { notIn: administers } } } },
+      } : {}),
+    },
+    select: { userId: true },
+  });
   const ids = demo.map((d) => d.userId);
   if (!ids.length) return { removed: 0 };
   await prisma.$transaction([

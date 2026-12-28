@@ -5,6 +5,7 @@
 
 import { AttendanceMark, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
+import { playersOfTeams } from '../identity/team-access.service';
 import { BadRequestError } from '../utils/errors';
 
 export interface LaunchActor {
@@ -39,8 +40,7 @@ async function countedPlayers(clubId: string, opts: ReportOptions): Promise<{ pl
   const { teamId, teamIds } = opts;
   if (!teamId && !teamIds) return {};
   const teams = teamId ? [teamId].filter((t) => !teamIds || teamIds.includes(t)) : teamIds;
-  const players = await prisma.player.findMany({ where: { clubId, teamId: { in: teams } }, select: { id: true } });
-  return { playerId: { in: players.map((p) => p.id) } };
+  return { playerId: { in: await playersOfTeams(clubId, teams ?? []) } };
 }
 
 function startOfWindow(days: number): Date {

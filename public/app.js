@@ -2027,6 +2027,8 @@ var _RESTRICTED_CONTRACT = 'Contract details are restricted to administrators an
 function _isRestricted(record, part) {
   return !!(record && Array.isArray(record.restricted) && record.restricted.indexOf(part) >= 0);
 }
+/** What a field says: its value, or that it was withheld from this reader. */
+function _orRestricted(record, part, shown) { return _isRestricted(record, part) ? 'Restricted' : shown; }
 
 /**
  * The controls that perform a write the server gates, by the capability that
@@ -56598,7 +56600,7 @@ function _tfViewHtml(C) {
 // ── the toolbar: Lineup's own meta line, search and segmented chips ─────────
 function _tfToolbarHtml(mode, chip, d) {
   var chips = (TF_CHIPS[mode] || []).map(function (c) {
-    if (c[0] === 'short' && !_tfHasDesk()) return '';
+    if ((c[0] === 'short' || c[0] === 'offered') && !_tfHasDesk()) return '';
     var n = d.counts && d.counts[c[0]];
     return '<button class="sqlu-seg' + (chip === c[0] ? ' is-active' : '') + '"'
       + ' type="button" data-tf-chip="' + c[0] + '">' + _tfEsc(c[1])
@@ -62881,7 +62883,7 @@ function _stDealHtml(d) {
     +     '<span class="cx-tk-st cx-tk-st--' + stage[0].toLowerCase() + '">' + stage[1] + '</span>'
     +   '</span>'
     +   '<span class="cx-tk-f">'
-    +     kv('Salary', d.salary == null ? null : _stMoney(d.salary) + ' / yr')
+    +     kv('Salary', _orRestricted(d, 'terms', d.salary == null ? null : _stMoney(d.salary) + ' / yr'))
     +     kv('Length', d.durationMonths ? d.durationMonths + ' months' : null)
     +     kv('Start', d.startDate ? _stDate(d.startDate) : null)
     +     kv('Last update', d.updatedAt ? _stDate(d.updatedAt) : null)
@@ -62916,12 +62918,12 @@ function _stDealPanelHtml(d) {
     + '<span class="st-offer--' + String(d.status).toLowerCase() + ' cx-dr-state">'
     +   _stEsc(_stDealStage(d.status)[1]) + '</span>'
     + '<div class="cx-kvs">'
-    +   kv('Salary', d.salary == null ? dash : _stMoney(d.salary))
+    +   kv('Salary', _orRestricted(d, 'terms', d.salary == null ? dash : _stMoney(d.salary)))
     +   kv('Contract', d.durationMonths ? d.durationMonths + ' months' : dash)
-    +   kv('Bonus', d.bonuses ? _stEsc(d.bonuses) : dash)
+    +   kv('Bonus', _orRestricted(d, 'terms', d.bonuses ? _stEsc(d.bonuses) : dash))
     +   kv('Start date', d.startDate ? _stDate(d.startDate) : dash)
-    +   kv('Release clause', d.releaseClause == null ? dash : _stMoney(d.releaseClause))
-    +   kv('Compensation', d.compensation == null ? dash : _stMoney(d.compensation))
+    +   kv('Release clause', _orRestricted(d, 'terms', d.releaseClause == null ? dash : _stMoney(d.releaseClause)))
+    +   kv('Compensation', _orRestricted(d, 'terms', d.compensation == null ? dash : _stMoney(d.compensation)))
     + '</div>'
     + '<section class="cx-dr-tl"><h5>How it got here</h5>'
     +   steps.map(function (x) {
@@ -63345,8 +63347,8 @@ function _stOverviewPanel(d) {
           + kv([
             ['Club', _stEsc(c.club.name)],
             ['Until', c.endsAt ? _stDate(c.endsAt) : null],
-            ['Salary', c.salary == null ? null : _stMoney(c.salary)],
-            ['Release clause', c.releaseClause == null ? null : _stMoney(c.releaseClause)]
+            ['Salary', _orRestricted(c, 'terms', c.salary == null ? null : _stMoney(c.salary))],
+            ['Release clause', _orRestricted(c, 'terms', c.releaseClause == null ? null : _stMoney(c.releaseClause))]
           ])
         : '<p class="cx-inote">No contract recorded — he is held as a free agent, and no club has to agree.</p>'))
     + mod('Qualifications', ((d.licences && d.licences.length)
@@ -63563,7 +63565,7 @@ function _stMarketActivityPanel(d) {
         ? '<div class="st-apprs">' + mine.map(function (x) {
             return '<div class="st-appr"><b>' + _stEsc(ST_ROLE_LABEL[x.proposedRole] || x.proposedRole) + '</b>'
               + '<em><span class="st-offer st-offer--' + String(x.status).toLowerCase() + '">'
-              + _stEsc(ST_OFFER_LABEL[x.status] || x.status) + '</span> · ' + _stMoney(x.salary)
+              + _stEsc(ST_OFFER_LABEL[x.status] || x.status) + '</span> · ' + _orRestricted(x, 'terms', _stMoney(x.salary))
               + (x.durationMonths ? ' · ' + x.durationMonths + ' mo' : '') + '</em>'
               + '<span class="st-tl-meta">' + (x.createdAt ? _stDate(x.createdAt) : '')
               + (x.viewedAt ? ' · viewed ' + _stDate(x.viewedAt) : '') + '</span></div>';
@@ -63620,10 +63622,10 @@ function _stContractPanel(d) {
       ['Contract start', _stDate(c.startedAt)],
       ['Contract end', c.endsAt ? _stDate(c.endsAt) : '<i class="st-unknown">Not recorded</i>'],
       ['Duration', c.durationMonths != null ? c.durationMonths + ' months' : '<i class="st-unknown">Not recorded</i>'],
-      ['Salary', c.salary == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.salary)],
+      ['Salary', _orRestricted(c, 'terms', c.salary == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.salary))],
       ['Salary expectation', d.wageExpectation == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(d.wageExpectation)],
-      ['Release clause', c.releaseClause == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.releaseClause)],
-      ['Renewal status', _stVal(c.renewalStatus)],
+      ['Release clause', _orRestricted(c, 'terms', c.releaseClause == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.releaseClause))],
+      ['Renewal status', _orRestricted(c, 'terms', _stVal(c.renewalStatus))],
       ['Availability date', d.availableFrom ? _stDate(d.availableFrom) : (c.endsAt ? 'From ' + _stDate(c.endsAt) : '<i class="st-unknown">Not recorded</i>')]
     ]) + '</section>';
 }
@@ -64248,7 +64250,7 @@ function _coHeaderHtml() {
     +   '</svg>'
     + '</span>'
     + '<div class="co-head-id"><h1>Technical Staff</h1>'
-    +   '<p>Every team on the platform and the staff working in it</p></div>'
+    +   '<p>Every team and the staff working in it</p></div>'
     + '</header>';
 }
 
@@ -64448,8 +64450,10 @@ function _coTeamCardHtml(g) {
         : '<span class="co-lead-av co-lead-av--none">!</span>'
           + '<span class="co-lead-id"><i>Head coach</i><b class="co-unknown">Vacant</b></span>')
     +   '<span class="co-tc-mini">'
-    +     '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending</i></span>'
-    +     '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>Market</i></span>'
+    // who is leaving or looking is for the club's staff: withheld, it is left out rather than drawn as a nought
+    +     (_isRestricted(g, 'employment') ? ''
+          : '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending</i></span>'
+            + '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>Market</i></span>')
     +     '<span' + (vacant ? ' class="is-bad"' : '') + '><b>' + vacant + '</b><i>Vacant</i></span>'
     +   '</span>'
     + '</div>'
@@ -64519,9 +64523,10 @@ function _coTeamViewHtml() {
     +     '<div class="co-th-figs">'
     +       '<span><b>' + (g.headCoach ? _coEsc(g.headCoach.name) : '<i class="co-unknown">Vacant</i>') + '</b><i>Head coach</i></span>'
     +       '<span><b>' + g.staffCount + '</b><i>Staff</i></span>'
-    +       '<span><b>' + g.activeContracts + '</b><i>Contracts</i></span>'
-    +       '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending soon</i></span>'
-    +       '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>On market</i></span>'
+    +       (_isRestricted(g, 'employment') ? ''
+            : '<span><b>' + g.activeContracts + '</b><i>Contracts</i></span>'
+              + '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending soon</i></span>'
+              + '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>On market</i></span>')
     +       '<span><b>' + (g.completeness || 0) + '%</b><i>Staffed</i></span>'
     +     '</div>'
     +     '<button type="button" class="co-btn co-btn--go" data-co-add="' + _coEsc(g.teamId || '') + '">+ Add staff member</button>'
@@ -64588,15 +64593,18 @@ function _coBackHtml(label, to) {
 // away in the record.
 function _coStaffCardHtml(m) {
   var st = m.employmentStatus || 'EMPLOYED';
+  // Somebody who does not work for the club reads who he is. His record and
+  // where he stands are not theirs to open, so neither is offered.
+  var open = !_isRestricted(m, 'employment');
   var sub = [
     m.nationality ? _coEsc(m.nationality) : 'Nationality —',
     (m.age != null ? m.age + ' yrs' : null),
     (m.yearsExperience != null ? m.yearsExperience + 'y exp' : null)
   ].filter(Boolean).join(' · ');
 
-  return '<div class="co-sc co-sc--' + String(st).toLowerCase() + '">'
+  return '<div class="co-sc' + (open ? ' co-sc--' + String(st).toLowerCase() : '') + '">'
     // zone 1 · portrait and licence · zone 2 · who he is — both open the record
-    + '<button type="button" class="co-sc-main" data-st-open="' + _coEsc(m.staffUserId) + '">'
+    + (open ? '<button type="button" class="co-sc-main" data-st-open="' + _coEsc(m.staffUserId) + '">' : '<div class="co-sc-main">')
     +   '<span class="co-sc-por">'
     +     (m.avatar ? '<img src="' + _coEsc(m.avatar) + '" alt="">' : '<span>' + _coEsc((m.name || '?').slice(0, 1)) + '</span>')
     +     (m.highestLicence ? '<span class="co-sc-lic" title="' + _coEsc(m.highestLicence.name) + '">'
@@ -64610,10 +64618,10 @@ function _coStaffCardHtml(m) {
     +     '<em>' + _coEsc(ST_ROLE_LABEL[m.role] || m.role) + '</em>'
     +     '<span class="co-sc-sub">' + sub + '</span>'
     +   '</span>'
-    + '</button>'
+    + (open ? '</button>' : '</div>')
     // zone 3 · where he stands, and the way into it. The status is the market's
     // own — pressing it opens this person's market panel, not a second record.
-    + '<div class="co-sc-mkt">'
+    + (!open ? '' : '<div class="co-sc-mkt">'
     +   '<button type="button" class="co-flag co-flag--' + String(st).toLowerCase() + '"'
     +     ' data-st-open="' + _coEsc(m.staffUserId) + '" data-co-tabto="market"'
     +     ' title="' + _coEsc(CO_STATUS[st] || st) + ' — open his market status">'
@@ -64621,7 +64629,7 @@ function _coStaffCardHtml(m) {
     +   '<span class="co-sc-c">'
     +     (m.contractEndsAt ? 'to ' + _stDate(m.contractEndsAt).slice(0, 7) : 'No contract')
     +   '</span>'
-    + '</div>'
+    + '</div>')
     + '</div>';
 }
 
@@ -64875,10 +64883,10 @@ function _coPanel(d) {
       +   (c && c.endsAt ? '<em>Expires ' + _stDate(c.endsAt) + '</em>' : '<em>No end date recorded</em>')
       + '</div>'
       + '<div class="co-cdash-figs">'
-      +   _coStat(c && c.salary != null ? _stMoney(c.salary) : null, 'Salary')
-      +   _coStat(c && c.releaseClause != null ? _stMoney(c.releaseClause) : null, 'Release clause')
+      +   _coStat(_orRestricted(c, 'terms', c && c.salary != null ? _stMoney(c.salary) : null), 'Salary')
+      +   _coStat(_orRestricted(c, 'terms', c && c.releaseClause != null ? _stMoney(c.releaseClause) : null), 'Release clause')
       +   _coStat(c && c.durationMonths != null ? c.durationMonths : null, 'Term (months)')
-      +   _coStat(c && c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null, 'Renewal')
+      +   _coStat(_orRestricted(c, 'terms', c && c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null), 'Renewal')
       + '</div>'
       + (c && c.startedAt && c.endsAt
           ? '<div class="co-cdash-bar">'
@@ -64894,9 +64902,12 @@ function _coPanel(d) {
       + _coF('Contract start', 'contractStart', iso(c && c.startedAt), { type: 'date' })
       + _coF('Contract end', 'contractEnd', iso(c && c.endsAt), { type: 'date' })
       + _coF('Duration', null, c && c.durationMonths != null ? c.durationMonths + ' months' : null)
-      + _coF('Salary', 'salary', c && c.salary != null ? c.salary : '', { type: 'number', money: true })
-      + _coF('Release clause (contract)', 'contractReleaseClause', c && c.releaseClause != null ? c.releaseClause : '', { type: 'number', money: true })
-      + _coF('Renewal status', 'renewalStatus', c && c.renewalStatus));
+      + (_isRestricted(c, 'terms')
+          // Withheld, so said and not offered for editing: an empty box would read as "nothing agreed".
+          ? _coF('Salary', null, 'Restricted') + _coF('Release clause (contract)', null, 'Restricted') + _coF('Renewal status', null, 'Restricted')
+          : _coF('Salary', 'salary', c && c.salary != null ? c.salary : '', { type: 'number', money: true })
+            + _coF('Release clause (contract)', 'contractReleaseClause', c && c.releaseClause != null ? c.releaseClause : '', { type: 'number', money: true })
+            + _coF('Renewal status', 'renewalStatus', c && c.renewalStatus)));
   }
   if (t === 'market') return _coMarketPanel(d);
   if (t === 'intent') {
@@ -64969,8 +64980,8 @@ function _coOverviewHtml(d) {
                   _stDate(c.startedAt).slice(0, 4) + '–' + _stDate(c.endsAt).slice(0, 4))
               : '')
           + '<div class="co-statrow">'
-          +   _coStat(c.salary != null ? _stMoney(c.salary) : null, 'Salary')
-          +   _coStat(c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null, 'Renewal')
+          +   _coStat(_orRestricted(c, 'terms', c.salary != null ? _stMoney(c.salary) : null), 'Salary')
+          +   _coStat(_orRestricted(c, 'terms', c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null), 'Renewal')
           + '</div>'
         : '<p class="co-none">No contract recorded. He is held as a free agent.</p>'), { to: 'contract' })
     // qualification
@@ -66062,6 +66073,8 @@ function _tfOMWatching(playerId) { try { return _tfIsShort(playerId); } catch (_
 var _TF_O2C = { board: null, mine: null, byPlayer: {}, loading: false };
 function _tfO2CForget() { _TF_O2C = { board: null, mine: null, byPlayer: {}, loading: false }; }
 async function _tfO2CLoadBoard() {
+  // What other clubs offered this one is for its staff: the server answers nobody else.
+  if (!_tfHasDesk()) { _TF_O2C.board = { items: [], total: 0 }; return _TF_O2C.board; }
   try { _TF_O2C.board = _thUnwrap(await _thApi('GET', '/transfer-market/offered-to-clubs')); }
   catch (e) { _TF_O2C.board = { items: [], total: 0, error: (e && (e.userMessage || e.message)) || 'unavailable' }; }
   return _TF_O2C.board;

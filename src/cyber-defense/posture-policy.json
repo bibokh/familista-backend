@@ -1330,7 +1330,6 @@
       "GET /transfer-market/matches/:playerId",
       "GET /transfer-market/needs",
       "GET /transfer-market/needs/:needId/matches",
-      "GET /transfer-market/offered-to-clubs",
       "GET /transfer-market/open-market",
       "GET /transfer-market/open-market/:listingId",
       "GET /transfer-market/players/:playerId"

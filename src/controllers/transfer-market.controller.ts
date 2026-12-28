@@ -341,14 +341,14 @@ export async function renewPlayerContract(req: Request, res: Response, next: Nex
 export async function readOpenMarket(req: Request, res: Response, next: NextFunction) {
   try {
     const includeClosed = String(req.query.includeClosed || '') === 'true';
-    return sendSuccess(res, await opm.readOpenMarket(actor(req), { includeClosed }));
+    return sendSuccess(res, await opm.readOpenMarket(actor(req), { includeClosed, ...desk(req) }));
   } catch (err) { return next(err); }
 }
 
 export async function readOpenListing(req: Request, res: Response, next: NextFunction) {
   try {
     const id = requireUUID(req.params.listingId, 'listingId');
-    return sendSuccess(res, await opm.readOpenListing(actor(req), id));
+    return sendSuccess(res, await opm.readOpenListing(actor(req), id, desk(req)));
   } catch (err) { return next(err); }
 }
 

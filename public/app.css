@@ -14130,6 +14130,7 @@ body.club-theme .topbar-titles{ min-width:0; }
 .co-sc-main{ appearance:none; cursor:pointer; text-align:left; font:inherit; color:inherit;
   flex:1; min-width:0; display:flex; align-items:center; gap:10px; padding:9px 10px;
   background:transparent; border:0; }
+div.co-sc-main{ cursor:default; }
 .co-sc-por{ position:relative; flex:none; width:40px; height:40px; border-radius:12px; overflow:visible;
   display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800;
   background:linear-gradient(160deg,rgba(56,189,248,.2),rgba(255,255,255,.05));
@@ -14404,6 +14405,7 @@ body.club-theme .topbar-titles{ min-width:0; }
 @media (max-width:820px){
   .co-cc-figs{ grid-template-columns:repeat(2,1fr); }
   .co-th-figs{ margin-left:0; }
+  .co-tc-lead{ flex-wrap:wrap; }
   .co-tc-mini{ margin-left:0; width:100%; justify-content:space-between; }
   .co-sc{ flex-wrap:wrap; }
   .co-sc-mkt{ width:100%; flex-direction:row; align-items:center; justify-content:space-between;

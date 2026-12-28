@@ -392,6 +392,12 @@ export async function privateTeamScope(actor: TeamActor): Promise<PrivateTeamSco
   return { unrestricted: false, teamIds };
 }
 
+/** The players of these teams, for a record that names a player and no team. */
+export async function playersOfTeams(clubId: string, teamIds: readonly string[]): Promise<string[]> {
+  const players = await prisma.player.findMany({ where: { clubId, teamId: { in: [...teamIds] } }, select: { id: true } });
+  return players.map((p) => p.id);
+}
+
 /**
  * Whether this person works on ANY team of the club.
  *

@@ -60,7 +60,11 @@ describe('one tier is served at a time', () => {
     expect(svcFn('coachesClubTeams')).toContain('coachesDirectory(actor, { clubId })');
     expect(svcFn('coachesTeamStaff')).toContain('coachesDirectory(actor, { clubId: team.clubId })');
     const dir = svcFn('coachesDirectory');
-    expect(dir).toContain('const scope = opts.clubId ? { clubId: opts.clubId } : {};');
+    // The club asked for is one the reader belongs to, and none asked for is the
+    // one the session is in: left out, the filter must not widen to every club.
+    expect(dir).toContain('if (opts.clubId) await assertClubVisible(actor, opts.clubId);');
+    expect(dir).toContain("const clubId = opts.clubId ?? (actor.role === 'SUPER_ADMIN' ? null : actor.clubId);");
+    expect(dir).toContain('const scope = clubId ? { clubId } : {};');
     expect(dir).toContain('where: { isActive: true, ...scope, ...(visible ? { id: { in: visible } } : {}) }');
     // The club scope is still there, and a second scope sits beside it now:
     // the teams this reader actually works with. Before, the actor was ignored
@@ -91,8 +95,10 @@ describe('only clubs a person is part of', () => {
 
   it('and the fill cannot reach outside it either', () => {
     const f = svcFn('seedDemoStaff');
-    expect(f).toContain('const allowed = await authorisedClubIds(actor);');
+    // narrower than the reading set: of those clubs, the ones this person administers
+    expect(f).toContain('const { administers: allowed } = await staffRecordReader(actor);');
     expect(f).toContain('await assertClubVisible(actor, opts.clubId);');
+    expect(f).toContain('allowed && !allowed.includes(opts.clubId)');
     expect(f).toContain('where = { ...where, clubId: { in: allowed } };');
   });
 });

@@ -9,6 +9,7 @@
  *   · an account without an active membership reaches its own account and nothing of a club;
  *   · another club's rows are refused, including a player who is on no team;
  *   · a record is answered without the parts the reader's role does not cover, and says which;
+ *   · what a club pays its staff is read by that club's administrators, finance and club-wide head coach, and by the person;
  *   · platform authority is unchanged.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on; CI requires it.
  */
@@ -40,7 +41,7 @@ const id = () => randomUUID();
 const A = id(), B = id();
 const TEAM = { a1: id(), a2: id(), b1: id() };
 const PLAYER = { a1: id(), a2: id(), aNoTeam: id(), b1: id() };
-const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), session6: id(), session7: id(), runtime: id(), news: id(), notice: id(), need: id() };
+const REC = { injury: id(), injury2: id(), match: id(), match2: id(), training: id(), training2: id(), asset: id(), asset2: id(), clip: id(), clip2: id(), event: id(), event2: id(), device: id(), season: id(), session: id(), session2: id(), session3: id(), session4: id(), session5: id(), session6: id(), session7: id(), runtime: id(), news: id(), notice: id(), need: id(), approach: id() };
 
 const R = MembershipRole;
 const ADMINS = [R.CLUB_OWNER, R.CLUB_ADMIN];
@@ -64,6 +65,12 @@ const TEAM_PARENT = id(), TEAM_PLAYER = id();
 const SUSPENDED = id();
 /** The account the club’s equipment signs in with. */
 const EQUIPMENT = id();
+/** Staff with a contract: B’s coach, who is a parent in club A as well, and three of club A. */
+const B_COACH = id(), A_COACH = id(), A_COACH_2 = id();
+/** Keeps the accounts of team 1 only. */
+const ACCOUNTS_OF_ONE = id();
+/** Samples: one made for each club, and one of A’s that B has taken on. */
+const SAMPLE = { a: id(), b: id(), taken: id() };
 const GPS = { topSpeed: 30, avgSpeed: 7, distance: 9000, sprintCount: 12, heartRateAvg: 150, heartRateMax: 190, playerLoad: 400 };
 const PASSWORD = `Test-${randomBytes(8).toString('hex')}!`;
 
@@ -175,6 +182,24 @@ suite('Club role authorization on real PostgreSQL', () => {
       await tx.deviceSession.create({ data: { id: REC.session6, clubId: A, matchId: REC.match, deviceModel: 'TEST', deviceSerial: `S6-${tag}`, startedAt: week } });
       await tx.deviceSession.create({ data: { id: REC.session7, clubId: A, trainingSessionId: REC.training, deviceModel: 'TEST', deviceSerial: `S7-${tag}`, startedAt: week } });
       await tx.edgeVisionRuntime.create({ data: { id: REC.runtime, clubId: A, label: 'R' } });
+      // Contracts of the staff. A figure of club A starts with 55, one of club B with 99, what somebody asks for is 77 000.
+      await person(B_COACH, B, 'HEAD_COACH'); await member(B_COACH, B, R.HEAD_COACH); await member(B_COACH, A, R.PARENT);
+      await person(A_COACH, A, 'HEAD_COACH'); await member(A_COACH, A, R.FITNESS_COACH, TEAM.a1);
+      await person(A_COACH_2, A, 'HEAD_COACH'); await member(A_COACH_2, A, R.FITNESS_COACH, TEAM.a2);
+      for (const [userId, clubId, pay] of [[B_COACH, B, 99], [A_COACH, A, 55], [A_COACH_2, A, 55], [U.ANALYST, A, 55]] as Array<[string, string, number]>) {
+        await tx.staffProfile.create({ data: { userId, careerIntent: 'OPEN_TO_OFFERS', wageExpectation: BigInt(77_000) } });
+        await tx.staffEngagement.create({ data: { userId, clubId, role: R.FITNESS_COACH, contractEndsAt: new Date(Date.now() + 700 * 86_400_000), salary: BigInt(pay * 1000 + 111), releaseClause: BigInt(pay * 1000 + 222), renewalStatus: `talks-${pay}` } });
+      }
+      await tx.staffApproach.create({ data: { id: REC.approach, staffUserId: B_COACH, fromClubId: A, currentClubId: B, proposedRole: R.HEAD_COACH, salary: BigInt(66_111), compensation: BigInt(66_222), releaseClause: BigInt(66_333), bonuses: 'per point', message: 'our offer', status: 'SENT', messages: { create: { fromClubId: A, body: 'our last word', salary: BigInt(66_444) } } } });
+      // Bills: one for a player of each team, one for the parent, one for the player, one in club B.
+      await person(ACCOUNTS_OF_ONE, A, 'PLAYER'); await member(ACCOUNTS_OF_ONE, A, R.FINANCE_MANAGER, TEAM.a1);
+      for (const [clubId, payer, amountCents] of [[A, { payerPlayerId: PLAYER.a1 }, 11_100], [A, { payerPlayerId: PLAYER.a2 }, 22_200], [A, { payerUserId: U.PARENT }, 33_300], [A, { payerUserId: U.PLAYER }, 44_400], [B, { payerUserId: BOTH }, 99_900]] as Array<[string, Row, number]>) {
+        await tx.operationsPayment.create({ data: { clubId, ...payer, amountCents, category: 'MEMBERSHIP', notes: 'office note' } });
+      }
+      // Where somebody is signed in.
+      for (const userId of [U.SCOUT, U.PARENT, B_ADMIN, OUTSIDER, OWNER]) {
+        await tx.authSession.create({ data: { userId, refreshHash: `digest-${userId}`, ipAddress: '192.0.2.7', userAgent: 'Browser', expiresAt: new Date(Date.now() + 86_400_000) } });
+      }
       await tx.clubRecruitmentNeed.create({ data: { id: REC.need, clubId: A, positions: 'ST', note: 'desk note', createdById: U.CLUB_ADMIN } });
       await tx.playerSeasonStats.create({ data: { id: REC.season, clubId: A, playerId: PLAYER.aNoTeam, season: '2026', goals: 12 } });
     });
@@ -845,6 +870,104 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect(((await b('get', `${PQ}/transfer/contracts-expiring`)).body as Row[]).map((c) => c.playerId)).toEqual([PLAYER.b1]);
   });
 
+  // ── the staff’s own contracts ──────────────────────────────────────────────
+
+  const DIRECTORY = `${V1}/coaches/directory`;
+  const cards = (body: Row): Row[] => (body.data.groups as Row[]).flatMap((g) => g.staff);
+
+  it('the staff directory answers for the club that is open, and another club only to somebody who is in it', async () => {
+    const clubsIn = async (who: string, q = '') => { const r = await as(who)('get', DIRECTORY + q); return [r.status, [...new Set((r.body.data?.groups ?? []).map((g: Row) => g.club.id))]]; };
+    for (const who of [...PEOPLE.map((p) => p.role as string), EQUIPMENT]) {
+      expect([who, await clubsIn(who)]).toEqual([who, [200, [A]]]);
+      expect([who, await clubsIn(who, `?clubId=${B}`)]).toEqual([who, [403, []]]);
+    }
+    expect(await clubsIn(BOTH)).toEqual([200, [B]]);
+    expect(((await clubsIn(OWNER))[1] as string[]).sort()).toEqual([A, B].sort());
+  });
+
+  it('what the club pays them is read by who keeps the contract, for the teams they keep it for', async () => {
+    const paid = async (who: string, person: string, q = '') => { const c = cards((await as(who)('get', DIRECTORY + q)).body).find((x) => x.staffUserId === person); return c && [c.salary, c.releaseClause, c.renewalStatus, c.restricted]; };
+    const read = [55_111, 55_222, 'talks-55', []];
+    const kept = [null, null, null, ['terms']];
+    for (const who of [R.CLUB_OWNER, R.CLUB_ADMIN, R.FINANCE_MANAGER, ADMIN_OF_ONE, LEAVER, OWNER, A_COACH]) expect([who, await paid(who, A_COACH)]).toEqual([who, read]);
+    for (const who of [R.HEAD_COACH, R.ANALYST, R.MEDICAL_STAFF, R.PHYSIO, R.SCOUT]) expect([who, await paid(who, A_COACH)]).toEqual([who, kept]);
+    // Administrator for team 1: that team’s staff. Of team 2 he is not even shown anybody who is not club-wide.
+    await system((tx) => tx.membership.create({ data: { id: REC.approach, userId: U.SCOUT, clubId: A, role: R.CLUB_ADMIN, teamId: TEAM.a1 } }));
+    expect([await paid(R.SCOUT, A_COACH), await paid(R.SCOUT, A_COACH_2)]).toEqual([read, kept]);
+    await system((tx) => tx.membership.delete({ where: { id: REC.approach } }));
+  });
+
+  it('a parent, a player and a device read who works there, not who is leaving or what they ask', async () => {
+    // SUSPENDED was a scout here once; what is left of him in the club is a parent.
+    for (const who of [R.PARENT, R.PLAYER, TEAM_PARENT, TEAM_PLAYER, EQUIPMENT, SUSPENDED]) {
+      const r = await as(who)('get', DIRECTORY);
+      const analyst = cards(r.body).find((x) => x.staffUserId === U.ANALYST)!;
+      expect([who, analyst.role, analyst.restricted]).toEqual([who, 'ANALYST', ['employment', 'terms']]);
+      for (const f of ['salary', 'releaseClause', 'renewalStatus', 'contractEndsAt', 'contractStartedAt', 'employmentStatus', 'careerIntent', 'expectedSalary', 'compensationFee', 'availabilityDate']) expect([who, f, analyst[f]]).toEqual([who, f, null]);
+      expect([who, r.body.data.totals.onTheMarket, r.body.data.totals.contractsEndingSoon]).toEqual([who, null, null]);
+      expect([who, r.body.data.groups.length > 0, r.body.data.groups.filter((g: Row) => [g.activeContracts, g.contractsEndingSoon, g.onTheMarket].some((v) => v !== null) || !g.restricted.includes('employment'))]).toEqual([who, true, []]);
+      const club = (await as(who)('get', `${V1}/coaches/clubs`)).body.data.items[0];
+      expect([who, club.id, club.onTheMarket, club.contractsEndingSoon, club.restricted]).toEqual([who, A, null, null, ['employment']]);
+    }
+    expect((await as(R.SCOUT)('get', `${V1}/coaches/clubs`)).body.data.items[0].onTheMarket).toBe(3);
+  });
+
+  it('in two clubs, each club’s staff is read with the role held in that club', async () => {
+    const both = as(BOTH); // administrator in B, a parent in A
+    const of = async (clubId: string, person: string) => cards((await both('get', `${DIRECTORY}?clubId=${clubId}`)).body).find((x) => x.staffUserId === person)!;
+    expect((await of(B, B_COACH)).salary).toBe(99_111);
+    expect([(await of(A, U.ANALYST)).salary, (await of(A, U.ANALYST)).restricted]).toEqual([null, ['employment', 'terms']]);
+    const teams = JSON.stringify((await both('get', `${V1}/coaches/clubs/${A}/teams`)).body);
+    expect([/55111|55222|77000|talks-55/.test(teams), /OPEN_TO_OFFERS/.test(teams)]).toEqual([false, false]);
+  });
+
+  it('the market shows who somebody is and what he asks; what his club pays him it keeps', async () => {
+    const market = async (who: string, person: string) => (await as(who)('get', `${V1}/staff-market/staff/${person}`)).body.data as Row;
+    for (const who of [R.CLUB_OWNER, R.FINANCE_MANAGER, R.HEAD_COACH, R.SCOUT]) {
+      const his = await market(who, B_COACH);
+      expect([who, his.wageExpectation, his.contract.club.id, !!his.contract.endsAt]).toEqual([who, 77_000, B, true]);
+      expect([who, his.contract.salary, his.contract.releaseClause, his.contract.renewalStatus, his.contract.restricted]).toEqual([who, null, null, null, ['terms']]);
+      expect([who, /99111|99222|talks-99/.test(JSON.stringify((await as(who)('get', `${V1}/staff-market/compare?ids=${B_COACH},${A_COACH}`)).body))]).toEqual([who, false]);
+    }
+    expect((await market(BOTH, B_COACH)).contract).toMatchObject({ salary: 99_111, releaseClause: 99_222, renewalStatus: 'talks-99', restricted: [] });
+    expect((await market(R.CLUB_ADMIN, A_COACH)).contract.salary).toBe(55_111);
+    expect((await market(R.SCOUT, A_COACH)).contract.salary).toBeNull();
+    const list = async (who: string) => (await as(who)('get', `${V1}/staff-market/my-staff`)).body.data.items.find((x: Row) => x.staffUserId === A_COACH);
+    expect([(await list(R.FINANCE_MANAGER)).salary, (await list(R.PHYSIO)).salary, (await list(R.PHYSIO)).restricted]).toEqual([55_111, null, ['terms']]);
+    const hires = async (who: string) => (await as(who)('get', `${V1}/staff-market/activity`)).body.data.completedHires.find((x: Row) => x.staffUserId === A_COACH);
+    expect([(await hires(R.CLUB_ADMIN)).salary, (await hires(R.SCOUT)).salary]).toEqual([55_111, null]);
+  });
+
+  it('an offer’s figures are read by who negotiates for either club; that it is there, by the staff of both', async () => {
+    const offer = async (who: string) => { const r = await as(who)('get', `${V1}/staff-market/approaches/${REC.approach}`); const d = r.body.data ?? {}; return [r.status, d.status, d.salary, d.compensation, d.releaseClause, d.bonuses, d.message, (d.messages ?? []).map((m: Row) => [m.body, m.salary]), d.restricted]; };
+    for (const who of [R.CLUB_ADMIN, R.FINANCE_MANAGER, BOTH]) expect([who, await offer(who)]).toEqual([who, [200, 'SENT', 66_111, 66_222, 66_333, 'per point', 'our offer', [['our last word', 66_444]], []]]);
+    for (const who of [R.SCOUT, R.PHYSIO, R.HEAD_COACH]) expect([who, await offer(who)]).toEqual([who, [200, 'SENT', null, null, null, null, null, [], ['terms']]]);
+    expect((await as(R.PARENT)('get', `${V1}/staff-market/approaches/${REC.approach}`)).status).toBe(403);
+  });
+
+  it('a club edits the record of its own staff, not of a parent who works elsewhere', async () => {
+    const edit = (person: string) => as(R.CLUB_ADMIN)('patch', `${V1}/staff-market/staff/${person}`, { careerIntent: 'OPEN_TO_OFFERS', nationality: 'PT' });
+    expect([(await edit(B_COACH)).status, (await edit(A_COACH)).status]).toEqual([403, 200]);
+  });
+
+  it('samples are made and removed in the clubs one administers', async () => {
+    await system(async (tx) => {
+      for (const [userId, home, now] of [[SAMPLE.a, A, A], [SAMPLE.b, B, B], [SAMPLE.taken, A, B]] as const) {
+        await tx.user.create({ data: { id: userId, clubId: home, role: 'HEAD_COACH', email: `${userId}@test.invalid`, passwordHash: '!demo', firstName: 'S', lastName: 'Sample', staffProfile: { create: { isDemo: true } } } });
+        await tx.membership.create({ data: { userId, clubId: now, role: R.SCOUT } });
+      }
+    });
+    const left = () => system(async (tx) => (await tx.user.findMany({ where: { id: { in: Object.values(SAMPLE) } }, select: { id: true } })).map((u: Row) => u.id).sort());
+    const made = (await as(BOTH)('post', `${V1}/coaches/demo-staff?scope=all`)).body.data; // a parent in A
+    expect(made.clubsConsidered).toBe(1);
+    expect(await system((tx) => tx.membership.count({ where: { clubId: A, isActive: true, user: { staffProfile: { isDemo: true } } } }))).toBe(1);
+    expect((await as(R.CLUB_ADMIN)('delete', `${V1}/coaches/demo-staff`)).body.data.removed).toBe(1);
+    expect(await left()).toEqual([SAMPLE.b, SAMPLE.taken].sort());
+    // The rest belongs to B, whose administrator removes it: the people without a club made for it included.
+    expect((await as(BOTH)('delete', `${V1}/coaches/demo-staff`)).body.data.removed).toBe(made.staffCreated + made.freeAgents + 1);
+    expect(await left()).toEqual([SAMPLE.taken]);
+  });
+
   // ── a membership that changes ──────────────────────────────────────────────
 
   it('no active membership: the account itself answers, no club does', async () => {
@@ -888,6 +1011,74 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await edit(token)).status).toBe(403);
     expect((await call(token, 'post', `${V1}/me/context`, { clubId: A })).status).toBe(403);
     expect((await call(token, 'post', `${V1}/realtime/ticket`, {})).status).toBe(403);
+  });
+
+  it('a bill is read by who keeps the accounts, by who pays it and by the guardian of the player it is for', async () => {
+    const paid = async (who: string, payer: Row) => {
+      const q = new URLSearchParams(payer as Record<string, string>);
+      const [list, sum] = await Promise.all([as(who)('get', `${V1}/phase-p/finance/history?${q}`), as(who)('get', `${V1}/phase-p/finance/balance?${q}`)]);
+      expect([who, sum.status]).toEqual([who, list.status]);
+      return list.status === 200 ? [(list.body.data as Row[]).map((x) => [x.amountCents, x.notes]), sum.body.data.paymentCount] : list.status;
+    };
+    const a1 = { payerPlayerId: PLAYER.a1 }, a2 = { payerPlayerId: PLAYER.a2 }, parent = { payerUserId: U.PARENT }, player = { payerUserId: U.PLAYER };
+    for (const who of FINANCE) expect([who, await paid(who, a1), await paid(who, a2), await paid(who, parent)]).toEqual([who, [[[11_100, 'office note']], 1], [[[22_200, 'office note']], 1], [[[33_300, 'office note']], 1]]);
+    // The parent is the guardian of the player of team 1; what the office wrote beside a bill stays there.
+    expect([await paid(R.PARENT, parent), await paid(R.PARENT, a1), await paid(R.PLAYER, player)]).toEqual([[[[33_300, null]], 1], [[[11_100, null]], 1], [[[44_400, null]], 1]]);
+    expect([await paid(R.PARENT, a2), await paid(R.PARENT, player), await paid(R.PARENT, { ...a1, ...player }), await paid(R.PLAYER, a1), await paid(R.PLAYER, parent)]).toEqual([403, 403, 403, 403, 403]);
+    for (const who of [R.HEAD_COACH, R.ANALYST, R.MEDICAL_STAFF, R.PHYSIO, R.SCOUT, TEAM_PARENT, TEAM_PLAYER, EQUIPMENT, SUSPENDED, OUTSIDER]) expect([who, await paid(who, a1), await paid(who, parent)]).toEqual([who, 403, 403]);
+    expect([await paid(ACCOUNTS_OF_ONE, a1), await paid(ACCOUNTS_OF_ONE, a2), await paid(ACCOUNTS_OF_ONE, parent)]).toEqual([[[[11_100, 'office note']], 1], 403, 403]);
+    // Another club's bills are not there to be asked for, by whichever name.
+    expect([await paid(R.CLUB_ADMIN, { payerUserId: BOTH }), await paid(B_ADMIN, parent), await paid(B_ADMIN, a1), await paid(BOTH, a1)]).toEqual([[[], 0], [[], 0], [[], 0], [[], 0]]);
+  });
+
+  it('a list of the accounts answers for the teams they are kept for', async () => {
+    await system(async (tx) => {
+      for (const playerId of [PLAYER.a1, PLAYER.a2]) {
+        await tx.playerContractRecord.create({ data: { clubId: A, playerId, startsAt: new Date(), weeklyWageCents: 700_000 } });
+        await tx.playerContractStatus.upsert({ where: { playerId }, update: {}, create: { clubId: A, playerId, contractExpiry: new Date(Date.now() + 50 * 86_400_000), contractValueEur: 22_222 } });
+      }
+    });
+    const named = { a1: PLAYER.a1, a2: PLAYER.a2, bill: '33300' }, about = (x: { status: number; body: unknown }) => [x.status, ...Object.entries(named).filter(([, v]) => JSON.stringify(x.body).includes(v)).map(([k]) => k)];
+    for (const [path, all, one] of [[`${PO}/ops/payments`, ['a1', 'a2', 'bill'], ['a1']], [`${PO}/lifecycle/contracts`, ['a1', 'a2'], ['a1']], [`${PQ}/transfer/contracts-expiring`, ['a1', 'a2'], ['a1']]] as Array<[string, string[], string[]]>) {
+      for (const who of FINANCE) expect([who, path, about(await as(who)('get', path))]).toEqual([who, path, [200, ...all]]);
+      for (const who of [ACCOUNTS_OF_ONE, ADMIN_OF_ONE]) expect([who, path, about(await as(who)('get', path))]).toEqual([who, path, [200, ...one]]);
+    }
+    expect((await as(ACCOUNTS_OF_ONE)('get', `${PO}/ops/payments?payerPlayerId=${PLAYER.a2}`)).body.data ?? []).toEqual([]);
+    // The figures of the whole club are for who keeps its accounts as a whole.
+    const squad = async (who: string) => (await as(who)('get', `${PQ}/transfer/intelligence/squad`)).body as Row;
+    expect((await squad(R.CLUB_ADMIN)).restricted).toEqual([]);
+    expect((await squad(ADMIN_OF_ONE)).restricted ?? ['wages', 'contracts']).toEqual(['wages', 'contracts']);
+  });
+
+  it('where somebody is signed in is read by themselves and by who administers the club, for its members', async () => {
+    const seen = async (who: string, about?: string) => { const x = await as(who)('get', `${PO}/auth/sessions${about ? `?userId=${about}` : ''}`); return x.status === 200 ? (x.body.data as Row[]).map((s) => [s.userId, s.ipAddress, 'refreshHash' in s]) : x.status; };
+    expect([await seen(U.PARENT), await seen(U.PARENT, U.PARENT), await seen(OUTSIDER)]).toEqual([[[U.PARENT, '192.0.2.7', false]], [[U.PARENT, '192.0.2.7', false]], [[OUTSIDER, '192.0.2.7', false]]]);
+    for (const who of ADMINS) expect([who, await seen(who, U.SCOUT)]).toEqual([who, [[U.SCOUT, '192.0.2.7', false]]]);
+    // Not somebody of another club, not an account that only names this club as its home, and not for a role held for one team.
+    expect([await seen(R.CLUB_ADMIN, B_ADMIN), await seen(R.CLUB_ADMIN, OUTSIDER), await seen(R.CLUB_ADMIN, OWNER), await seen(ADMIN_OF_ONE, U.SCOUT), await seen(B_ADMIN, U.SCOUT)]).toEqual([403, 403, 403, 403, 403]);
+    for (const who of [R.HEAD_COACH, R.SCOUT, R.FINANCE_MANAGER, R.PARENT, R.PLAYER, OUTSIDER]) expect([who, await seen(who, U.CLUB_ADMIN)]).toEqual([who, 403]);
+    expect(await seen(OWNER, B_ADMIN)).toEqual([[B_ADMIN, '192.0.2.7', false]]);
+  });
+
+  it('the least a club would accept stays with the staff of that club', async () => {
+    const listing = id(), FLOOR = 610_000, TM = `${V1}/transfer-market`;
+    await system(async (tx) => {
+      await tx.playerOfferToClub.create({ data: { playerId: PLAYER.a1, fromClubId: A, toClubId: B, askingPriceEur: 900_000n, minAcceptableEur: BigInt(FLOOR), message: 'for your staff' } });
+      await tx.marketplaceItem.create({ data: { id: listing, clubId: A, kind: 'TRANSFER_LISTING', title: 'N2', status: 'ACTIVE', validUntil: new Date(Date.now() + 86_400_000), payload: { playerId: PLAYER.a2, channel: 'OPEN_MARKET', askingPriceEur: 900_000, minAcceptableEur: FLOOR } } });
+    });
+    const B_PARENT = id();
+    await system(async (tx) => { await tx.user.create({ data: { id: B_PARENT, clubId: B, role: 'PARENT', email: `${B_PARENT}@test.invalid`, passwordHash: '!', firstName: 'T', lastName: 'P' } }); await tx.membership.create({ data: { userId: B_PARENT, clubId: B, role: R.PARENT } }); });
+    // Offered to club B: its staff reads the price asked, not the least he would go for; a parent there reads neither.
+    const board = await as(B_ADMIN)('get', `${TM}/offered-to-clubs`);
+    expect((board.body.data.items as Row[]).map((i) => [i.playerId, i.askingPriceEur, i.minAcceptableEur])).toEqual([[PLAYER.a1, 900_000, null]]);
+    expect((await as(B_PARENT)('get', `${TM}/offered-to-clubs`)).status).toBe(403);
+    const own = [(await as(R.SCOUT)('get', `${TM}/offered-to-clubs/mine`)).body.data.items[0], (await as(R.CLUB_ADMIN)('get', `${TM}/offered-to-clubs/player/${PLAYER.a1}`)).body.data];
+    expect(own.map((o: Row) => o.minAcceptableEur)).toEqual([FLOOR, FLOOR]);
+    // On the open market everybody reads the listing; the floor only the staff of the club that set it.
+    for (const [who, floor] of [[R.CLUB_ADMIN, FLOOR], [R.SCOUT, FLOOR], [R.PARENT, null], [R.PLAYER, null], [EQUIPMENT, null], [B_ADMIN, null], [B_PARENT, null]] as Array<[string, number | null]>) {
+      const all = ((await as(who)('get', `${TM}/open-market`)).body.data.items as Row[]).find((i) => i.listingId === listing)!, one = (await as(who)('get', `${TM}/open-market/${listing}`)).body.data as Row;
+      expect([who, all.askingPriceEur, all.minAcceptableEur, one.askingPriceEur, one.minAcceptableEur]).toEqual([who, 900_000, floor, 900_000, floor]);
+    }
   });
 
   it('platform authority is not a membership and keeps its reach', async () => {

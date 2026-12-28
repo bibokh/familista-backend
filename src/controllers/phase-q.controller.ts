@@ -37,6 +37,7 @@ import * as CompetitionSvc from '../competition/competition.service';
 import { observedAsync } from '../algorithms/telemetry';
 import { teamsReadIn } from '../middleware/team-scope.middleware';
 import { FINANCE_ROLES, MEDICAL_ROLES, VIDEO_PUBLISHING_ROLES, holdsClubRole } from '../security/club-roles';
+import { WHOLE_CLUB } from '../security/role-reach';
 import { observeMatchRatings } from '../player-stats/rating-observation';
 
 // ─── Actor helpers ────────────────────────────────────────────────────────────
@@ -650,7 +651,7 @@ export async function getContractStatus(req: Request, res: Response, next: NextF
 export async function getExpiringContracts(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const withinDays = req.query.withinDays ? +req.query.withinDays : undefined;
-    const result = await MarketSvc.getExpiringContracts(actor(req), withinDays);
+    const result = await MarketSvc.getExpiringContracts(actor(req), withinDays, await teamsReadIn(req));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -889,7 +890,8 @@ export async function getSquadTransferIntelligence(req: Request, res: Response, 
   try {
     const a = actor(req);
 
-    const readsContracts = holdsClubRole(req.user, FINANCE_ROLES);
+    // The figures are the whole club's, so they are for who keeps its accounts as a whole.
+    const readsContracts = holdsClubRole(req.user, FINANCE_ROLES, WHOLE_CLUB);
     const [players, valuations, expiringContracts] = await Promise.all([
       prisma.player.findMany({
         where:  { clubId: a.clubId, isActive: true },

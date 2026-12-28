@@ -13,6 +13,7 @@ import * as bal   from '../launch/balance.service';
 import * as inbox from '../launch/notifications-inbox.service';
 import * as stat  from '../launch/status.service';
 import * as seed  from '../launch/seed-fc-familista.service';
+import { FINANCE_ROLES, holdsClubRole } from '../security/club-roles';
 import { sendSuccess, sendCreated, sendNoContent } from '../utils/response';
 import { BadRequestError, ForbiddenError } from '../utils/errors';
 
@@ -81,10 +82,16 @@ const balanceQuery = z.object({
   payerUserId:   z.string().guid().optional(),
 }).refine((v) => v.payerPlayerId || v.payerUserId, { message: 'payerPlayerId or payerUserId required' });
 
+/** The caller, and whose accounts they keep: the roles that read the club's payments, each for the team it was given for. */
+const paymentReader = (req: Request): bal.PaymentReader => ({
+  ...actor<bal.LaunchActor>(req),
+  keepsAccountsOf: holdsClubRole(req.user, FINANCE_ROLES) ? (team) => holdsClubRole(req.user, FINANCE_ROLES, team) : undefined,
+});
+
 export async function balanceFor(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = balanceQuery.safeParse(req.query); if (!parsed.success) throw zerr(parsed.error);
-    return sendSuccess(res, bigintSafe(await bal.payerBalance(actor(req), parsed.data)));
+    return sendSuccess(res, bigintSafe(await bal.payerBalance(paymentReader(req), parsed.data)));
   } catch (err) { return next(err); }
 }
 
@@ -92,7 +99,7 @@ export async function history(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = balanceQuery.safeParse(req.query); if (!parsed.success) throw zerr(parsed.error);
     const limit = req.query.limit ? Math.min(Number(req.query.limit), 500) : 100;
-    const rows = await bal.paymentHistory(actor(req), { ...parsed.data, limit });
+    const rows = await bal.paymentHistory(paymentReader(req), { ...parsed.data, limit });
     return sendSuccess(res, rows.map(bigintSafe));
   } catch (err) { return next(err); }
 }

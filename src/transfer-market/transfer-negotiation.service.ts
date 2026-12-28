@@ -1323,7 +1323,7 @@ async function hydrateApproach(r: {
   askingPriceEur: bigint | null; minAcceptableEur: bigint | null; allowNegotiation: boolean | null;
   preferredDate: Date | null; expiresAt: Date | null; message: string | null;
   matchPct: number | null; createdAt: Date;
-}) {
+}, readerClubId: string) {
   const [player, from, to] = await Promise.all([
     prisma.player.findUnique({ where: { id: r.playerId }, select: publicPlayerSelect }),
     publicClub(r.fromClubId),
@@ -1356,7 +1356,9 @@ async function hydrateApproach(r: {
     state,
     negotiationId: live?.id ?? agreed?.id ?? null,
     askingPriceEur: r.askingPriceEur === null ? null : Number(r.askingPriceEur),
-    minAcceptableEur: r.minAcceptableEur === null ? null : Number(r.minAcceptableEur),
+    // The floor is the seller's business: it goes back to the club that set it,
+    // never to the club it is offered to.
+    minAcceptableEur: r.minAcceptableEur === null || r.fromClubId !== readerClubId ? null : Number(r.minAcceptableEur),
     allowNegotiation: r.allowNegotiation,
     preferredDate: r.preferredDate,
     expiresAt: r.expiresAt,
@@ -1378,7 +1380,7 @@ export async function readOfferedToClubs(actor: MarketActor) {
     },
     orderBy: { createdAt: 'desc' }, take: 120,
   });
-  const items = await Promise.all(rows.map(hydrateApproach));
+  const items = await Promise.all(rows.map((r) => hydrateApproach(r, actor.clubId)));
   // A player whose transfer has completed is no longer an opportunity. His
   // approach is closed by settlement; this also drops anything settlement has
   // not reached yet, by asking who owns him now rather than who offered him.
@@ -1407,7 +1409,7 @@ export async function readMyOffersToClubs(actor: MarketActor) {
     list.push(r); byPlayer.set(r.playerId, list);
   });
   const items = await Promise.all(Array.from(byPlayer.values()).map(async (list) => {
-    const head = await hydrateApproach(list[0]);
+    const head = await hydrateApproach(list[0], actor.clubId);
     return { ...head, clubCount: list.length, clubIds: list.map((r) => r.toClubId) };
   }));
   return { items, total: items.length };
@@ -1422,7 +1424,7 @@ export async function readMyOfferForPlayer(actor: MarketActor, playerId: string)
     orderBy: { createdAt: 'desc' },
   });
   if (!rows.length) return { published: false };
-  const head = await hydrateApproach(rows[0]);
+  const head = await hydrateApproach(rows[0], actor.clubId);
   return { published: true, ...head, clubCount: rows.length, clubIds: rows.map((r) => r.toClubId) };
 }
 

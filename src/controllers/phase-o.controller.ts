@@ -11,6 +11,7 @@ import * as hwd   from '../hardware-deploy/hardware-deploy.service';
 import * as notif from '../notifications/notifications.service';
 import * as gov   from '../governance/governance.service';
 import * as mon   from '../monitoring/monitoring.service';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 import { sendSuccess, sendCreated, sendPaginated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { CLUB_ADMINISTRATORS, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
@@ -191,6 +192,7 @@ export async function listPayments(req: Request, res: Response, next: NextFuncti
     const out = await ops.listPayments(actor(req), {
       state:         typeof req.query.state         === 'string' ? req.query.state as never : undefined,
       payerPlayerId: typeof req.query.payerPlayerId === 'string' ? req.query.payerPlayerId : undefined,
+      teamIds:       await teamsReadIn(req),
     });
     return sendPaginated(res, out.items.map(bigintSafe), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
@@ -291,6 +293,7 @@ export async function listContracts(req: Request, res: Response, next: NextFunct
     const out = await life.listContracts(actor(req), {
       playerId: typeof req.query.playerId === 'string' ? req.query.playerId : undefined,
       state:    typeof req.query.state    === 'string' ? req.query.state as never : undefined,
+      teamIds:  await teamsReadIn(req),
     });
     return sendSuccess(res, out.map(bigintSafe));
   } catch (err) { return next(err); }

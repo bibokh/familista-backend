@@ -183,6 +183,7 @@ export async function getContractStatus(
 export async function getExpiringContracts(
   actor: MarketActor,
   withinDays = 180,
+  teamIds?: string[],
 ): Promise<PlayerContractStatus[]> {
   const threshold = new Date(Date.now() + withinDays * 86_400_000);
   return prisma.playerContractStatus.findMany({
@@ -190,6 +191,7 @@ export async function getExpiringContracts(
       clubId:                 actor.clubId,
       contractExpiry:         { lte: threshold },
       isAvailableForTransfer: false,   // already in transfer mode — exclude
+      ...(teamIds ? { player: { teamId: { in: teamIds } } } : {}),
     },
     orderBy: { contractExpiry: 'asc' },
   });
