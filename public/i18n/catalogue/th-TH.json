@@ -1674,7 +1674,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "มูลค่าตลาด (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2497,5 +2497,9 @@
   "This squad number is already taken in this team.": "หมายเลขเสื้อนี้ถูกใช้ในทีมนี้แล้ว",
   "A team with this name already exists.": "มีทีมชื่อนี้อยู่แล้ว",
   "Your club already has a draft for this staff member. Open it to continue.": "สโมสรของคุณมีฉบับร่างสำหรับทีมงานคนนี้แล้ว เปิดเพื่อดำเนินการต่อ",
-  "This draft was sent or withdrawn in the meantime.": "ฉบับร่างนี้ถูกส่งหรือถอนไปแล้วในระหว่างนี้"
+  "This draft was sent or withdrawn in the meantime.": "ฉบับร่างนี้ถูกส่งหรือถอนไปแล้วในระหว่างนี้",
+  "Playing position": "ตำแหน่งการเล่น",
+  "Upload photo": "อัปโหลดรูป",
+  "Remove photo": "ลบรูป",
+  "JPG or PNG from your device": "JPG หรือ PNG จากอุปกรณ์ของคุณ"
 }

@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Αγοραία αξία (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2507,5 +2507,9 @@
   "This squad number is already taken in this team.": "Αυτός ο αριθμός φανέλας χρησιμοποιείται ήδη σε αυτή την ομάδα.",
   "A team with this name already exists.": "Υπάρχει ήδη ομάδα με αυτό το όνομα.",
   "Your club already has a draft for this staff member. Open it to continue.": "Ο σύλλογός σας έχει ήδη πρόχειρο για αυτό το μέλος. Ανοίξτε το για να συνεχίσετε.",
-  "This draft was sent or withdrawn in the meantime.": "Αυτό το πρόχειρο στάλθηκε ή αποσύρθηκε στο μεταξύ."
+  "This draft was sent or withdrawn in the meantime.": "Αυτό το πρόχειρο στάλθηκε ή αποσύρθηκε στο μεταξύ.",
+  "Playing position": "Θέση παιχνιδιού",
+  "Upload photo": "Μεταφόρτωση φωτογραφίας",
+  "Remove photo": "Αφαίρεση φωτογραφίας",
+  "JPG or PNG from your device": "JPG ή PNG από τη συσκευή σας"
 }

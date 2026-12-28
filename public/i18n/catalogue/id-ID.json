@@ -1674,7 +1674,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Nilai pasar (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2497,5 +2497,9 @@
   "This squad number is already taken in this team.": "Nomor punggung ini sudah dipakai di tim ini.",
   "A team with this name already exists.": "Tim dengan nama ini sudah ada.",
   "Your club already has a draft for this staff member. Open it to continue.": "Klub Anda sudah memiliki draf untuk staf ini. Buka draf itu untuk melanjutkan.",
-  "This draft was sent or withdrawn in the meantime.": "Draf ini sudah dikirim atau ditarik sementara itu."
+  "This draft was sent or withdrawn in the meantime.": "Draf ini sudah dikirim atau ditarik sementara itu.",
+  "Playing position": "Posisi bermain",
+  "Upload photo": "Unggah foto",
+  "Remove photo": "Hapus foto",
+  "JPG or PNG from your device": "JPG atau PNG dari perangkat Anda"
 }

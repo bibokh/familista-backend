@@ -2507,5 +2507,9 @@
   "This squad number is already taken in this team.": "Este dorsal ya está ocupado en este equipo.",
   "A team with this name already exists.": "Ya existe un equipo con este nombre.",
   "Your club already has a draft for this staff member. Open it to continue.": "Tu club ya tiene un borrador para esta persona. Ábrelo para continuar.",
-  "This draft was sent or withdrawn in the meantime.": "Este borrador se ha enviado o retirado mientras tanto."
+  "This draft was sent or withdrawn in the meantime.": "Este borrador se ha enviado o retirado mientras tanto.",
+  "Playing position": "Posición de juego",
+  "Upload photo": "Subir foto",
+  "Remove photo": "Quitar foto",
+  "JPG or PNG from your device": "JPG o PNG de tu dispositivo"
 }

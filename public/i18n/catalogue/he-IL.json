@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "שווי שוק (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2507,5 +2507,9 @@
   "This squad number is already taken in this team.": "מספר החולצה הזה כבר תפוס בקבוצה הזו.",
   "A team with this name already exists.": "כבר קיימת קבוצה בשם הזה.",
   "Your club already has a draft for this staff member. Open it to continue.": "למועדון שלך כבר יש טיוטה עבור איש הצוות הזה. יש לפתוח אותה כדי להמשיך.",
-  "This draft was sent or withdrawn in the meantime.": "הטיוטה הזו נשלחה או בוטלה בינתיים."
+  "This draft was sent or withdrawn in the meantime.": "הטיוטה הזו נשלחה או בוטלה בינתיים.",
+  "Playing position": "עמדת משחק",
+  "Upload photo": "העלאת תמונה",
+  "Remove photo": "הסרת התמונה",
+  "JPG or PNG from your device": "קובץ JPG או PNG מהמכשיר שלך"
 }

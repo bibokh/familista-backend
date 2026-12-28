@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Valoare de piață (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2507,5 +2507,9 @@
   "This squad number is already taken in this team.": "Acest număr de tricou este deja ocupat în această echipă.",
   "A team with this name already exists.": "Există deja o echipă cu acest nume.",
   "Your club already has a draft for this staff member. Open it to continue.": "Clubul tău are deja o ciornă pentru această persoană. Deschide-o pentru a continua.",
-  "This draft was sent or withdrawn in the meantime.": "Această ciornă a fost între timp trimisă sau retrasă."
+  "This draft was sent or withdrawn in the meantime.": "Această ciornă a fost între timp trimisă sau retrasă.",
+  "Playing position": "Poziția de joc",
+  "Upload photo": "Încarcă fotografia",
+  "Remove photo": "Elimină fotografia",
+  "JPG or PNG from your device": "JPG sau PNG de pe dispozitivul tău"
 }

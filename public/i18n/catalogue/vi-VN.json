@@ -1674,7 +1674,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Giá trị thị trường (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2497,5 +2497,9 @@
   "This squad number is already taken in this team.": "Số áo này đã có người dùng trong đội này.",
   "A team with this name already exists.": "Đã có đội mang tên này.",
   "Your club already has a draft for this staff member. Open it to continue.": "Câu lạc bộ của bạn đã có bản nháp cho nhân sự này. Hãy mở để tiếp tục.",
-  "This draft was sent or withdrawn in the meantime.": "Bản nháp này đã được gửi hoặc rút lại trong lúc đó."
+  "This draft was sent or withdrawn in the meantime.": "Bản nháp này đã được gửi hoặc rút lại trong lúc đó.",
+  "Playing position": "Vị trí thi đấu",
+  "Upload photo": "Tải ảnh lên",
+  "Remove photo": "Xóa ảnh",
+  "JPG or PNG from your device": "JPG hoặc PNG từ thiết bị của bạn"
 }

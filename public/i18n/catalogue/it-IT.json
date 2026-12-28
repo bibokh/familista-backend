@@ -1677,7 +1677,7 @@
   "Overall (\u0000–\u0000)": "Overall (\u0000–\u0000)",
   "Potential (\u0000–\u0000)": "Potential (\u0000–\u0000)",
   "Speed (\u0000–\u0000)": "Speed (\u0000–\u0000)",
-  "Market Value (€)": "Market Value (€)",
+  "Market Value (€)": "Valore di mercato (€)",
   "Weekly Wage (€)": "Weekly Wage (€)",
   "No — new injury": "No — new injury",
   "Yes — recurrence": "Yes — recurrence",
@@ -2507,5 +2507,9 @@
   "This squad number is already taken in this team.": "Questo numero di maglia è già occupato in questa squadra.",
   "A team with this name already exists.": "Esiste già una squadra con questo nome.",
   "Your club already has a draft for this staff member. Open it to continue.": "Il tuo club ha già una bozza per questa persona. Aprila per continuare.",
-  "This draft was sent or withdrawn in the meantime.": "Questa bozza è stata nel frattempo inviata o ritirata."
+  "This draft was sent or withdrawn in the meantime.": "Questa bozza è stata nel frattempo inviata o ritirata.",
+  "Playing position": "Ruolo in campo",
+  "Upload photo": "Carica foto",
+  "Remove photo": "Rimuovi foto",
+  "JPG or PNG from your device": "JPG o PNG dal tuo dispositivo"
 }
