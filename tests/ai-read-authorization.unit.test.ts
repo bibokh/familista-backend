@@ -141,6 +141,8 @@ function seed() {
   TABLES.clear(); forgetIdentity();
   const base = { isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: null };
   for (const club of [C1, C2]) for (const r of ROLES) rows('user').push(withMembership({ ...base, id: uid(r, club), email: `${uid(r, club)}@x.test`, role: r, clubId: club }));
+  // The same memberships as rows: which teams somebody works with is read from the table.
+  for (const u of rows('user')) rows('membership').push(...u.memberships.map((m: Row) => ({ ...m, userId: u.id, isActive: true })));
   for (const [model, list] of Object.entries(buildRecords())) rows(model).push(...list.map((x) => ({ ...x })));
   for (const r of ['HEAD_COACH', 'CLUB_ADMIN'] as Role[]) {
     rows('aiInsight').push({ id: `insight-${r}`, clubId: C1, userId: uid(r), type: 'medical', prompt: secret('insight', r, 'prompt'), response: secret('insight', r, 'response'), model: 'm', createdAt: new Date() });
