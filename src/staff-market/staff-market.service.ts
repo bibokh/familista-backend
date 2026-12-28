@@ -364,6 +364,7 @@ export async function discover(actor: StaffActor, q: DiscoverQuery = {}) {
     }),
     prisma.staffApproach.groupBy({
       by: ['staffUserId'],
+      where: { status: { not: 'DRAFT' } },
       _count: { _all: true },
       _max: { createdAt: true },
     }),
@@ -933,28 +934,28 @@ export async function approach(actor: StaffActor, dto: ApproachDto) {
       status: { in: ['DRAFT', ...OPEN_APPROACH] },
     },
   });
-  if (existing) throw new ConflictError('An approach for this staff member is already open');
+  // The club's own draft is what it goes on writing, or sends.
+  if (existing && existing.status !== 'DRAFT') throw new ConflictError('An approach for this staff member is already open');
 
-  const created = await prisma.staffApproach.create({
-    data: {
-      staffUserId: dto.staffUserId,
-      fromClubId: actor.clubId,
-      currentClubId: current?.clubId ?? null,
-      proposedRole: dto.proposedRole,
-      salary: dto.salary != null ? BigInt(Math.round(dto.salary)) : null,
-      durationMonths: dto.durationMonths ?? null,
-      // Compensation is owed only when somebody is under contract elsewhere.
-      compensation: current && dto.compensation != null ? BigInt(Math.round(dto.compensation)) : null,
-      message: dto.message ?? null,
-      startDate: dto.startDate ? new Date(dto.startDate) : null,
-      bonuses: dto.bonuses ?? null,
-      releaseClause: dto.releaseClause != null ? BigInt(Math.round(dto.releaseClause)) : null,
-      status: dto.submit === false ? 'DRAFT' : 'SENT',
-    },
-  });
+  const terms = {
+    currentClubId: current?.clubId ?? null,
+    proposedRole: dto.proposedRole,
+    salary: dto.salary != null ? BigInt(Math.round(dto.salary)) : null,
+    durationMonths: dto.durationMonths ?? null,
+    // Compensation is owed only when somebody is under contract elsewhere.
+    compensation: current && dto.compensation != null ? BigInt(Math.round(dto.compensation)) : null,
+    message: dto.message ?? null,
+    startDate: dto.startDate ? new Date(dto.startDate) : null,
+    bonuses: dto.bonuses ?? null,
+    releaseClause: dto.releaseClause != null ? BigInt(Math.round(dto.releaseClause)) : null,
+    status: dto.submit === false ? 'DRAFT' as const : 'SENT' as const,
+  };
+  const created = existing
+    ? await prisma.staffApproach.update({ where: { id: existing.id }, data: terms })
+    : await prisma.staffApproach.create({ data: { staffUserId: dto.staffUserId, fromClubId: actor.clubId, ...terms } });
   appendAuditEventAsync({
     actor: { userId: actor.userId, clubId: actor.clubId, ipAddress: null, userAgent: null },
-    action: 'STAFF_APPROACH_CREATED', entityType: 'StaffApproach', entityId: created.id,
+    action: existing ? 'STAFF_APPROACH_UPDATED' : 'STAFF_APPROACH_CREATED', entityType: 'StaffApproach', entityId: created.id,
     payload: { staffUserId: dto.staffUserId, role: dto.proposedRole },
   });
 
@@ -1023,7 +1024,8 @@ async function loadForParty(actor: StaffActor, approachId: string) {
   const a = await prisma.staffApproach.findUnique({ where: { id: approachId } });
   if (!a) throw new NotFoundError('Approach');
   const isFrom = a.fromClubId === actor.clubId;
-  const isHolder = !!a.currentClubId && a.currentClubId === actor.clubId;
+  // A draft has not been put to anybody: until it is sent only its own club is a party.
+  const isHolder = !!a.currentClubId && a.currentClubId === actor.clubId && a.status !== 'DRAFT';
   if (!isFrom && !isHolder) throw new ForbiddenError('That approach is not yours');
   return { a, isFrom, isHolder };
 }
@@ -1080,9 +1082,10 @@ export async function withdrawApproach(actor: StaffActor, approachId: string) {
   }
   await prisma.staffApproach.update({
     where: { id: approachId },
-    data: { status: 'WITHDRAWN', decidedAt: new Date() },
+    // A draft given up was never put to the other club, so it does not enter that club's history.
+    data: { status: 'WITHDRAWN', decidedAt: new Date(), ...(a.status === 'DRAFT' ? { currentClubId: null } : {}) },
   });
-  publishCoachNegotiationCancelled(marketCtx(a, actor), approachId);
+  if (a.status !== 'DRAFT') publishCoachNegotiationCancelled(marketCtx(a, actor), approachId);
   return hydrateApproach(actor, approachId);
 }
 
@@ -1274,7 +1277,7 @@ export async function myActivity(actor: StaffActor) {
       orderBy: { updatedAt: 'desc' }, take: 100,
     }),
     prisma.staffApproach.findMany({
-      where: { currentClubId: actor.clubId, NOT: { fromClubId: actor.clubId } },
+      where: { currentClubId: actor.clubId, status: { not: 'DRAFT' }, NOT: { fromClubId: actor.clubId } },
       orderBy: { updatedAt: 'desc' }, take: 100,
     }),
   ]);
@@ -1742,7 +1745,7 @@ export async function markApproachViewed(actor: StaffActor, approachId: string) 
   const a = await prisma.staffApproach.findUnique({ where: { id: approachId } });
   if (!a) throw new NotFoundError('Approach');
   const mine = a.currentClubId === actor.clubId || (!a.currentClubId && a.staffUserId === actor.userId);
-  if (!mine) throw new ForbiddenError('That approach is not yours');
+  if (!mine || a.status === 'DRAFT') throw new ForbiddenError('That approach is not yours');
   if (!['SUBMITTED', 'SENT'].includes(a.status)) return { id: a.id, status: a.status };
   const updated = await prisma.staffApproach.update({
     where: { id: approachId },
@@ -1758,7 +1761,7 @@ export async function markApproachViewed(actor: StaffActor, approachId: string) 
 export async function inviteToInterview(actor: StaffActor, approachId: string, when?: string, note?: string) {
   const a = await prisma.staffApproach.findUnique({ where: { id: approachId } });
   if (!a) throw new NotFoundError('Approach');
-  if (a.fromClubId !== actor.clubId && a.currentClubId !== actor.clubId) {
+  if (a.fromClubId !== actor.clubId && (a.currentClubId !== actor.clubId || a.status === 'DRAFT')) {
     throw new ForbiddenError('That approach is not yours');
   }
   if (!isOpenApproach(a.status)) throw new ConflictError('That approach is not open');

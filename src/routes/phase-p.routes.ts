@@ -8,7 +8,7 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-p.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
-import { guardTeamScopedRouter, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
+import { guardTeamScopedRouter, requireClubWideManage, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
 import { CLUB_STAFF } from '../security/club-roles';
 
 const router = Router();
@@ -35,7 +35,7 @@ router.get('/reports/attendance/players/:playerId', staff, ctrl.combinedAttendan
 // ── Balance + history + ops summary ────────────────────────────────────
 router.get('/finance/balance',                                                                                                          ctrl.balanceFor);
 router.get('/finance/history',                                                                                                          ctrl.history);
-router.get('/finance/club-summary',                authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),                                       ctrl.opsSummary);
+router.get('/finance/club-summary',                authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'), requireClubWideManage(), ctrl.opsSummary);
 
 // ── In-app notification inbox ──────────────────────────────────────────
 router.post('/notifications',                      authorize('CLUB_ADMIN','MANAGER','HEAD_COACH','ASSISTANT_COACH','COACH','ANALYST','MEDICAL_STAFF','SUPER_ADMIN'), ctrl.sendNotification);

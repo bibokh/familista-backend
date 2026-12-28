@@ -29,8 +29,9 @@ import { tenantGuard } from './tenant-guard.middleware';
 import { meetsMembershipRank } from './tenant.middleware';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
+import { FINANCE_ROLES, holdsClubRole } from '../security/club-roles';
 import { roleReaches, teamReached, teamsOfActingRole, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
-import { AI_RECORD, namesPlayers, teamOfNewJob, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
+import { AI_RECORD, namesPlayers, readsClubAccounts, teamOfNewJob, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -116,6 +117,10 @@ export async function teamsReadAsActing(req: Request): Promise<string[] | undefi
  * somebody who works with several, it says which.
  */
 export async function teamOfJobStarted(req: Request, agent: string, named: { teamId?: string | null; matchId?: string | null }, input: unknown): Promise<string | null> {
+  if (readsClubAccounts(agent)) {
+    if (!holdsClubRole(req.user, FINANCE_ROLES, WHOLE_CLUB)) throw new ForbiddenError('Your role in this club does not allow this');
+    return null;
+  }
   const team = await teamOfNewJob(named, input);
   if (team || !namesPlayers(agent)) return team;
   const mine = await teamsReadAsActing(req);
@@ -129,14 +134,18 @@ function assertRoleHeldFor(req: Request, team: string): void {
   if (!teamReached(req, team)) throw new ForbiddenError('Your role in this club does not allow this');
 }
 
-interface OwnedRow { clubId: string | null; teamId: string | null }
+/** `accounts`: a row of the club's accounts. Of no team, it is for who keeps them for the whole club. */
+interface OwnedRow { clubId: string | null; teamId: string | null; accounts?: boolean }
 const OWNER = { clubId: true, teamId: true } as const;
 
 /** The rule for a row: its team's where it has one, its club's where it has none. */
 async function enforceRow(req: Request, row: OwnedRow, mode: Mode): Promise<void> {
   if (row.teamId) { await enforce(req, row.teamId, mode); return; }
   const actor = actorOfRequest(req);
-  if (row.clubId === actor.clubId || await resolvePlatformAuthority(actor)) return;
+  if (row.clubId === actor.clubId || await resolvePlatformAuthority(actor)) {
+    if (row.accounts) assertRoleHeldFor(req, WHOLE_CLUB);
+    return;
+  }
   throw new ForbiddenError('That belongs to another club');
 }
 
@@ -423,7 +432,7 @@ export function requireMatchTeamAccess(param = 'id') {
 }
 
 /** What a request names: a row, by the parameter, query or body key that carries its id. */
-export type NamedRow = 'player' | 'match' | 'trainingSession' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist' | 'deviceSession';
+export type NamedRow = 'player' | 'match' | 'trainingSession' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist' | 'deviceSession' | 'payment' | 'playerContract';
 
 /**
  * A clip belongs to its own team where it names one, else to its recording's.
@@ -446,6 +455,12 @@ async function ownerOfDeviceSession(id: string): Promise<OwnedRow | null> {
   return { clubId: session.clubId, teamId: recorded?.teamId ?? null };
 }
 
+/** A bill and a contract are kept by who keeps the accounts of the player's team. */
+async function accountsOf(row: { clubId: string } | null, playerId: string | null | undefined): Promise<OwnedRow | null> {
+  const player = row && playerId ? await prisma.player.findUnique({ where: { id: playerId }, select: { teamId: true } }) : null;
+  return row && { clubId: row.clubId, teamId: player?.teamId ?? null, accounts: true };
+}
+
 const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
   player: (id) => prisma.player.findUnique({ where: { id }, select: OWNER }),
   match: (id) => prisma.match.findUnique({ where: { id }, select: OWNER }),
@@ -466,6 +481,14 @@ const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
   },
   videoPlaylist: (id) => prisma.videoPlaylist.findUnique({ where: { id }, select: OWNER }),
   deviceSession: ownerOfDeviceSession,
+  payment: async (id) => {
+    const row = await prisma.operationsPayment.findUnique({ where: { id }, select: { clubId: true, payerPlayerId: true } });
+    return accountsOf(row, row?.payerPlayerId);
+  },
+  playerContract: async (id) => {
+    const row = await prisma.playerContractRecord.findUnique({ where: { id }, select: { clubId: true, playerId: true } });
+    return accountsOf(row, row?.playerId);
+  },
 };
 
 /**

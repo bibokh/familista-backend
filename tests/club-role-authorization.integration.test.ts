@@ -945,6 +945,35 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect((await as(R.PARENT)('get', `${V1}/staff-market/approaches/${REC.approach}`)).status).toBe(403);
   });
 
+  it('an offer still being written is read and answered by the club that writes it; the other club hears of it when it is sent', async () => {
+    const SM = `${V1}/staff-market`, offers = `${SM}/approaches`, TERMS = { staffUserId: A_COACH, proposedRole: R.HEAD_COACH, salary: 88_111, compensation: 88_222, message: 'still thinking' };
+    const write = (more: Row) => as(B_ADMIN)('post', offers, { ...TERMS, ...more });
+    const made = await write({ submit: false }), draft = made.body.data.id as string;
+    expect([made.status, made.body.data.status, made.body.data.salary]).toEqual([201, 'DRAFT', 88_111]);
+    const incoming = async () => { const r = await as(R.CLUB_ADMIN)('get', `${SM}/activity`); return [r.status, (r.body.data.incoming as Row[]).filter((x) => x.fromClub.id === B).map((x) => [x.id, x.status])]; };
+    const others = async () => Promise.all([
+      as(R.CLUB_ADMIN)('get', `${offers}/${draft}`), as(R.HEAD_COACH)('get', `${offers}/${draft}`),
+      ...['counter', 'accept', 'reject', 'withdraw', 'viewed', 'interview'].map((step) => as(R.CLUB_ADMIN)('post', `${offers}/${draft}/${step}`, { salary: 1, message: 'm' })),
+    ]).then((all) => all.map((r) => r.status));
+    expect([await incoming(), await others()]).toEqual([[200, []], Array(8).fill(403)]);
+    const kept = (await as(B_ADMIN)('get', `${offers}/${draft}`)).body.data;
+    expect([kept.status, kept.salary, kept.message, kept.messages]).toEqual(['DRAFT', 88_111, 'still thinking', []]);
+
+    // The club goes on writing it, and sends the same one. Once it is sent there is one offer, not two.
+    const again = await write({ submit: false, salary: 88_333 }), sent = await write({ salary: 88_444, message: 'our offer' });
+    expect([again.body.data.id, again.body.data.status, again.body.data.salary]).toEqual([draft, 'DRAFT', 88_333]);
+    expect([sent.body.data.id, sent.body.data.status, sent.body.data.salary]).toEqual([draft, 'SENT', 88_444]);
+    expect([(await write({})).status, (await write({ submit: false })).status]).toEqual([409, 409]);
+    expect(await incoming()).toEqual([200, [[draft, 'SENT']]]);
+    expect((await as(R.CLUB_ADMIN)('get', `${offers}/${draft}`)).body.data.salary).toBe(88_444);
+    expect((await as(R.CLUB_ADMIN)('post', `${offers}/${draft}/reject`)).status).toBe(200);
+
+    // One given up before it was sent stays with the club that wrote it.
+    const dropped = (await write({ submit: false })).body.data.id as string;
+    expect((await as(B_ADMIN)('post', `${offers}/${dropped}/withdraw`)).body.data.status).toBe('WITHDRAWN');
+    expect([await incoming(), (await as(R.CLUB_ADMIN)('get', `${offers}/${dropped}`)).status, (await as(B_ADMIN)('get', `${offers}/${dropped}`)).status]).toEqual([[200, [[draft, 'REJECTED']]], 403, 200]);
+  });
+
   it('a club edits the record of its own staff, not of a parent who works elsewhere', async () => {
     const edit = (person: string) => as(R.CLUB_ADMIN)('patch', `${V1}/staff-market/staff/${person}`, { careerIntent: 'OPEN_TO_OFFERS', nationality: 'PT' });
     expect([(await edit(B_COACH)).status, (await edit(A_COACH)).status]).toEqual([403, 200]);
@@ -1048,6 +1077,62 @@ suite('Club role authorization on real PostgreSQL', () => {
     const squad = async (who: string) => (await as(who)('get', `${PQ}/transfer/intelligence/squad`)).body as Row;
     expect((await squad(R.CLUB_ADMIN)).restricted).toEqual([]);
     expect((await squad(ADMIN_OF_ONE)).restricted ?? ['wages', 'contracts']).toEqual(['wages', 'contracts']);
+  });
+
+  it('a bill and a contract are changed by who administers the player’s team; the club’s totals, by who administers the club', async () => {
+    const ids = { bill1: id(), bill2: id(), billClub: id(), deal1: id(), deal2: id() };
+    await system(async (tx) => {
+      for (const [key, payer] of [['bill1', { payerPlayerId: PLAYER.a1 }], ['bill2', { payerPlayerId: PLAYER.a2 }], ['billClub', { payerUserId: U.PARENT }]] as Array<['bill1' | 'bill2' | 'billClub', Row]>) await tx.operationsPayment.create({ data: { id: ids[key], clubId: A, amountCents: 1_000, currency: 'EUR', category: 'FEE', state: 'OVERDUE', ...payer } });
+      for (const [key, playerId] of [['deal1', PLAYER.a1], ['deal2', PLAYER.a2]] as const) await tx.playerContractRecord.create({ data: { id: ids[key], clubId: A, playerId, startsAt: new Date(), weeklyWageCents: 1 } });
+    });
+    const bill = async (who: string, one: string) => (await as(who)('patch', `${PO}/ops/payments/${one}/state`, { state: 'PAID' })).status;
+    const deal = async (who: string, one: string) => (await as(who)('patch', `${PO}/lifecycle/contracts/${one}/state`, { state: 'ACTIVE' })).status;
+    const states = () => system(async (tx) => [
+      ...(await Promise.all([ids.bill1, ids.bill2, ids.billClub].map((one) => tx.operationsPayment.findUnique({ where: { id: one } })))), ...(await Promise.all([ids.deal1, ids.deal2].map((one) => tx.playerContractRecord.findUnique({ where: { id: one } })))),
+    ].map((x: Row) => x.state));
+    const before = await states();
+    expect([await bill(ADMIN_OF_ONE, ids.bill2), await bill(ADMIN_OF_ONE, ids.billClub), await deal(ADMIN_OF_ONE, ids.deal2)]).toEqual([403, 403, 403]);
+    expect([await bill(B_ADMIN, ids.bill1), await deal(B_ADMIN, ids.deal1)].filter((x) => x < 400)).toEqual([]);
+    expect(await states()).toEqual(before);
+    expect([await bill(ADMIN_OF_ONE, ids.bill1), await deal(ADMIN_OF_ONE, ids.deal1)]).toEqual([200, 200]);
+    expect([await bill(R.CLUB_ADMIN, ids.bill2), await bill(R.CLUB_ADMIN, ids.billClub), await deal(R.CLUB_ADMIN, ids.deal2)]).toEqual([200, 200, 200]);
+    expect(await states()).toEqual(['PAID', 'PAID', 'PAID', 'ACTIVE', 'ACTIVE']);
+
+    const charge = async (who: string, playerId: string) => (await as(who)('post', `${PO}/ops/payments`, { payerPlayerId: playerId, amountCents: 5, category: 'FEE' })).status;
+    expect([await charge(ADMIN_OF_ONE, PLAYER.a1), await charge(ADMIN_OF_ONE, PLAYER.a2), await charge(R.CLUB_ADMIN, PLAYER.a2)]).toEqual([201, 403, 201]);
+    const totals = async (who: string) => (await as(who)('get', `${V1}/phase-p/finance/club-summary`)).status;
+    expect([await totals(R.CLUB_OWNER), await totals(R.CLUB_ADMIN), await totals(ADMIN_OF_ONE), await totals(ACCOUNTS_OF_ONE)]).toEqual([200, 200, 403, 403]);
+  });
+
+  it('a summary of the club’s accounts is asked for and read by who administers the whole club', async () => {
+    /* eslint-disable-next-line @typescript-eslint/no-var-requires */
+    const { runAgentJobNow } = require('../src/workers/ai-agent.worker');
+    await system((tx) => tx.operationsPayment.create({ data: { clubId: A, payerPlayerId: PLAYER.a2, amountCents: 9_876_543, currency: 'EUR', category: 'FEE', state: 'OVERDUE' } }));
+    await system((tx) => tx.operationsPayment.create({ data: { clubId: A, payerUserId: U.PARENT, amountCents: 100, currency: 'EUR', category: 'FEE', state: 'PAID', paidAt: new Date() } }));
+    const run = `${V1}/ai-ops/agents/FINANCE/run`, queue = `${V1}/automation/agents/jobs`;
+    for (const input of [{}, { teamId: TEAM.a1 }]) {
+      expect([input, (await as(ADMIN_OF_ONE)('post', run, { kind: 'ACCOUNTS', input })).status, (await as(ADMIN_OF_ONE)('post', run, { kind: 'ACCOUNTS', ...input })).status]).toEqual([input, 403, 403]);
+      expect([input, (await as(ADMIN_OF_ONE)('post', queue, { agent: 'FINANCE', kind: 'ACCOUNTS', ...input, input })).status]).toEqual([input, 403]);
+    }
+    for (const body of [{}, { teamId: TEAM.a1 }]) {
+      const r = await as(R.CLUB_ADMIN)('post', run, { kind: 'FINANCE_SUMMARY', ...body });
+      expect([body, r.status]).toEqual([body, 201]);
+      await runAgentJobNow(r.body.data.id);
+      const row = await system((tx) => tx.aIAgentJob.findUnique({ where: { id: r.body.data.id } }));
+      // One somebody asked for earlier, filed under their team or under none.
+      const older = async (who: string, teamId: string | null): Promise<string> => (await system((tx) => tx.aIAgentJob.create({ data: { clubId: A, teamId, agent: 'FINANCE', kind: 'ACCOUNTS', input: {}, output: row.output, status: row.status, triggeredBy: U[who] ?? who } }))).id;
+      expect([row.teamId, JSON.stringify(row.output).includes(PLAYER.a2)]).toEqual([null, true]);
+      const open = async (who: string, job = row.id as string) => { const x = await as(who)('get', `${V1}/ai-ops/jobs/${job}`); const l = await as(who)('get', `${queue}?limit=100`); return [x.status, JSON.stringify(x.body).includes(PLAYER.a2), JSON.stringify(l.body).includes(job)]; };
+      for (const teamId of [TEAM.a1, null]) expect([teamId, await open(R.CLUB_ADMIN, await older(R.CLUB_ADMIN, teamId)), await open(ADMIN_OF_ONE, await older(ADMIN_OF_ONE, teamId))]).toEqual([teamId, [200, true, true], [404, false, false]]);
+      expect([await open(R.CLUB_ADMIN), await open(ADMIN_OF_ONE), await open(ACCOUNTS_OF_ONE)]).toEqual([[200, true, true], [404, false, false], [404, false, false]]);
+    }
+    // What it warned of is told to the same people; what names no agent, or another, to everybody it was told to before.
+    const other = await system((tx) => Promise.all(([[null, 'FORMATION_DRIFT'], ['CLUB_MANAGER', 'DEVICE_FLEET_STALE']] as const).map(([agent, kind]) => tx.aIAlert.create({ data: { clubId: A, agent, kind, severity: 'WARN', title: 'T', message: 'm' } }))));
+    const alerts = async (who: string) => { const l = (await as(who)('get', `${V1}/ai-ops/alerts?limit=100`)).body.data as Row[]; return [l.some((x) => x.agent === 'FINANCE'), ...other.map((o: Row) => l.some((x) => x.id === o.id))]; };
+    expect([await alerts(R.CLUB_ADMIN), await alerts(ADMIN_OF_ONE)]).toEqual([[true, true, true], [false, true, true]]);
+    const warned = await system((tx) => tx.aIAlert.findFirst({ where: { clubId: A, agent: 'FINANCE' } }));
+    const seen = async (who: string) => (await as(who)('post', `${V1}/ai-ops/alerts/${warned.id}/ack`)).status;
+    expect([await seen(ADMIN_OF_ONE), await seen(R.CLUB_ADMIN)]).toEqual([404, 200]);
   });
 
   it('where somebody is signed in is read by themselves and by who administers the club, for its members', async () => {

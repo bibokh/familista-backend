@@ -60959,7 +60959,7 @@ function _tfDiscAction(action, playerId, listingId) {
         .then(function () {
           _TF_ST.ext = null;
           _tfToast('Candidate added as a free agent', 'success');
-          return _stSyncAll();
+          return _stSyncAll(true);
         })
         .then(_stRepaint)
         .catch(function (err) {
@@ -60986,13 +60986,20 @@ function _tfDiscAction(action, playerId, listingId) {
         startDate: '', bonuses: '', releaseClause: '',
         mode: el.getAttribute('data-st-mode') || 'offer', error: null
       };
+      // A draft this club saved is what it goes on writing.
+      var _own = (((_TF_ST.activity || {}).outgoing) || []).filter(function (x) { return x.staffUserId === _aid && x.status === 'DRAFT'; })[0];
+      if (_own) {
+        _TF_ST.approach.role = _own.proposedRole || _TF_ST.approach.role;
+        ['salary', 'durationMonths', 'compensation', 'message', 'bonuses', 'releaseClause'].forEach(function (k) { if (_own[k] != null) _TF_ST.approach[k] = _own[k]; });
+        if (_own.startDate) _TF_ST.approach.startDate = String(_own.startDate).slice(0, 10);
+      }
       _stRepaintOverlay();
       // Opened from the board, where the record has not been read yet: the form
       // needs his role and whether anybody holds him.
       if (!_TF_ST.detail[_aid]) {
         _stLoadOne(_aid).then(function () {
           var dd = _TF_ST.detail[_aid];
-          if (_TF_ST.approach && _TF_ST.approach.staffUserId === _aid && dd && dd.role) _TF_ST.approach.role = dd.role;
+          if (!_own && _TF_ST.approach && _TF_ST.approach.staffUserId === _aid && dd && dd.role) _TF_ST.approach.role = dd.role;
           _stRepaintOverlay();
         });
       }
@@ -61025,7 +61032,7 @@ function _tfDiscAction(action, playerId, listingId) {
         .then(function () {
           _tfToast(_draft ? 'Draft saved' : 'Offer sent', 'success');
           _TF_ST.approach = null; _TF_ST.open = null;
-          return _stSyncAll();
+          return _stSyncAll(true);
         })
         .then(_stRepaint)
         .catch(function (err) {
@@ -61042,7 +61049,7 @@ function _tfDiscAction(action, playerId, listingId) {
       var _apid = el.getAttribute('data-st-' + _act);
       el.disabled = true;
       _stApi('POST', '/approaches/' + _apid + '/' + _act)
-        .then(function () { _tfToast('Approach ' + _act + 'ed', 'success'); return _stSyncAll(); })
+        .then(function () { _tfToast('Approach ' + _act + 'ed', 'success'); return _stSyncAll(true); })
         .then(_stRepaint)
         .catch(function (err) {
           el.disabled = false;
@@ -63727,8 +63734,9 @@ function _stApproachHtml() {
       + _stDlgSec('Performance bonuses',
           _stField('Terms', '<textarea data-st-a="bonuses" rows="2" placeholder="Promotion, cup run, points per match\u2026">'
             + _stEsc(a.bonuses || '') + '</textarea>', true)))
-    + _stDlgSec(contactOnly ? 'Message' : 'Notes',
-        _stField(contactOnly ? 'What to say' : 'Internal notes',
+    // The other club reads this with the offer.
+    + _stDlgSec('Message',
+        _stField('What to say',
           '<textarea data-st-a="message" rows="3">' + _stEsc(a.message || '') + '</textarea>', true));
 
   var foot = '<button type="button" class="cx-btn" data-st-appr-close>Cancel</button>'

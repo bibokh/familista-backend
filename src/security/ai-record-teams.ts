@@ -60,13 +60,23 @@ export async function recordsOfTeams(clubId: string, teamIds: string[] | undefin
   ] }];
 }
 
-/** The agents whose answer names players, taken from the whole team or, without one, from the whole club. */
-const NAMING_PLAYERS: AIAgent[] = ['MEDICAL', 'SCOUTING'];
+/** The agents whose answer names players or payers, taken from the whole team or, without one, from the whole club. */
+const NAMING_PLAYERS: AIAgent[] = ['MEDICAL', 'SCOUTING', 'FINANCE'];
 export const namesPlayers = (agent: string): boolean => (NAMING_PLAYERS as string[]).includes(agent);
+
+/** Goes through the accounts of the club as a whole, so a job of it is never one team's. */
+const CLUB_ACCOUNTS: AIAgent = 'FINANCE';
+export const readsClubAccounts = (agent: string | null): boolean => agent === CLUB_ACCOUNTS;
+
+/** Keeps a list for some of the teams free of what is told about the club's accounts. An alert may name no agent. */
+export const besidesClubAccounts = (teamIds: string[] | undefined, agentMayBeUnset = false): Array<Record<string, unknown>> => {
+  const others = { agent: { not: CLUB_ACCOUNTS } };
+  return teamIds ? [agentMayBeUnset ? { OR: [{ agent: null }, others] } : others] : [];
+};
 
 /** The same for a list of jobs. */
 export function jobsOfTeams(teamIds: string[] | undefined): Prisma.AIAgentJobWhereInput[] {
-  return teamIds ? [{ OR: [{ teamId: { in: teamIds } }, { teamId: null, agent: { notIn: NAMING_PLAYERS } }] }] : [];
+  return teamIds ? [{ OR: [{ teamId: { in: teamIds }, agent: { not: CLUB_ACCOUNTS } }, { teamId: null, agent: { notIn: NAMING_PLAYERS } }] }] : [];
 }
 
 /**
@@ -104,7 +114,7 @@ const PLACE = { clubId: true, teamId: true, matchId: true } as const;
 /** A job's team: its own, else that of the team or the match the server started it for. */
 async function placeOfJob(id: string): Promise<PlacedRecord | null> {
   const job = await prisma.aIAgentJob.findUnique({ where: { id }, select: { clubId: true, teamId: true, agent: true, kind: true, input: true } });
-  if (job && !job.teamId && namesPlayers(job.agent)) return { clubId: job.clubId, wholeClub: true };
+  if (job && (readsClubAccounts(job.agent) || (!job.teamId && namesPlayers(job.agent)))) return { clubId: job.clubId, wholeClub: true };
   if (!job || job.teamId || !job.kind.startsWith('INTELLIGENCE.')) return job && { clubId: job.clubId, teamId: job.teamId };
   const about = (job.input as Prisma.JsonObject | null)?.entityId;
   if (typeof about !== 'string') return { clubId: job.clubId };
@@ -112,12 +122,15 @@ async function placeOfJob(id: string): Promise<PlacedRecord | null> {
   return { clubId: job.clubId, teamId: team?.id ?? null, matchId: about };
 }
 
+/** What is told about the club's accounts is about the whole club, whichever team it was filed under. */
+const placed = <T extends PlacedRecord & { agent: AIAgent | null }>(row: T | null): PlacedRecord | null => row && (readsClubAccounts(row.agent) ? { clubId: row.clubId, wholeClub: true } : row);
+
 export type AIRecordName = 'alert' | 'recommendation' | 'report' | 'job';
 
 /** The AI records a route addresses by their own id, and what each is called when there is none. */
 export const AI_RECORD: Record<AIRecordName, { label: string; find: (id: string) => Promise<PlacedRecord | null> }> = {
-  alert: { label: 'AIAlert', find: (id) => prisma.aIAlert.findUnique({ where: { id }, select: { ...PLACE, playerId: true } }) },
-  recommendation: { label: 'AIRecommendation', find: (id) => prisma.aIRecommendation.findUnique({ where: { id }, select: { ...PLACE, playerId: true } }) },
-  report: { label: 'AIReport', find: (id) => prisma.aIReport.findUnique({ where: { id }, select: PLACE }) },
+  alert: { label: 'AIAlert', find: async (id) => placed(await prisma.aIAlert.findUnique({ where: { id }, select: { ...PLACE, playerId: true, agent: true } })) },
+  recommendation: { label: 'AIRecommendation', find: async (id) => placed(await prisma.aIRecommendation.findUnique({ where: { id }, select: { ...PLACE, playerId: true, agent: true } })) },
+  report: { label: 'AIReport', find: async (id) => placed(await prisma.aIReport.findUnique({ where: { id }, select: { ...PLACE, agent: true } })) },
   job: { label: 'AIAgentJob', find: placeOfJob },
 };

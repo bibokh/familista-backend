@@ -65,8 +65,8 @@ router.post('/ops/attendance/match',                     authorize('CLUB_ADMIN',
 router.get ('/ops/attendance/match/:matchId',                    staff, ctrl.listMatchAttendance);
 
 // ── Operations: payments ───────────────────────────────────────────────
-router.post('/ops/payments',                             authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.createPayment);
-router.patch('/ops/payments/:id/state',                  authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.setPaymentState);
+router.post('/ops/payments',                             authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'), requireRowTeamPrivate('player', 'payerPlayerId'), ctrl.createPayment);
+router.patch('/ops/payments/:id/state',                  authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'), requireRowTeamPrivate('payment', 'id'), ctrl.setPaymentState);
 router.get ('/ops/payments',                                             finance, ctrl.listPayments);
 
 // ── Operations: invoice lines (composes with Phase J InvoiceDraft) ─────
@@ -86,7 +86,7 @@ router.post('/lifecycle/evaluations',                    authorize('CLUB_ADMIN',
 router.get ('/lifecycle/evaluations/:playerId',                  staff, ctrl.listEvaluations);
 
 router.post ('/lifecycle/contracts',                     authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.createContract);
-router.patch('/lifecycle/contracts/:id/state',           authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.transitionContract);
+router.patch('/lifecycle/contracts/:id/state',           authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'), requireRowTeamPrivate('playerContract', 'id'), ctrl.transitionContract);
 router.get  ('/lifecycle/contracts',                             finance, ctrl.listContracts);
 
 // ── Hardware deploy ────────────────────────────────────────────────────
