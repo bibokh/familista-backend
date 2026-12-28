@@ -750,6 +750,7 @@ suite('Club role authorization on real PostgreSQL', () => {
       // A scan of one team goes through that team, whichever way it was asked for.
       expect(await start(R.CLUB_ADMIN, `${scan}/${TEAM.a1}/injury-risk`, {})).toEqual([202, TEAM.a1, ['a1', '200', '200']]);
       expect(await start(R.MEDICAL_STAFF, `${run}/MEDICAL/run`, { teamId: TEAM.a1, input: {} })).toEqual([201, TEAM.a1, ['a1', '200', '200']]);
+      expect(await start(R.MEDICAL_STAFF, `${run}/MEDICAL/run`, { input: { teamId: TEAM.a1 } })).toEqual([201, TEAM.a1, ['a1', '200', '200']]);
       expect(await start(R.MEDICAL_STAFF, queue, { agent: 'MEDICAL', kind: 'SCAN', input: { playerId: PLAYER.a2 } })).toEqual([201, TEAM.a2, ['a2', '404', '200']]);
       // The recap of a match is that of the match's team.
       expect(await start(R.CLUB_ADMIN, queue, { agent: 'MATCH_OPS', kind: 'MATCH_RECAP', input: { matchId: REC.match2 } })).toEqual([201, TEAM.a2, ['404', '200']]);
