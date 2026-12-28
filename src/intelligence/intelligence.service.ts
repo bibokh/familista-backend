@@ -141,7 +141,7 @@ export async function triggerTacticalAdvisor(
   if (!team) throw new NotFoundError('Team');
 
   const recentMatches = await prisma.match.findMany({
-    where:   { clubId: actor.clubId },
+    where:   { clubId: actor.clubId, ...ofTeam(teamId) },
     orderBy: { createdAt: 'desc' },
     take:    5,
     select: {
@@ -289,6 +289,7 @@ export async function triggerTrainingPlanner(
   const upcomingMatches = await prisma.match.findMany({
     where: {
       clubId:    actor.clubId,
+      ...ofTeam(teamId),
       createdAt: { lte: nextWeek },
       status:    'SCHEDULED' as any,
     },
@@ -357,7 +358,7 @@ export async function triggerInjuryRiskScan(
   let activeInjuries: unknown[] = [];
   try {
     const injuries = await (prisma as any).injuryRecord?.findMany?.({
-      where:   { clubId: actor.clubId, actualReturn: null },
+      where:   { clubId: actor.clubId, playerId: { in: team.players.map((p: { id: string }) => p.id) }, actualReturn: null },
       orderBy: { dateOccurred: 'desc' },
       take:    20,
     });
@@ -484,6 +485,9 @@ async function _createJob(
   );
   return job;
 }
+
+/** The matches a team's job is told about: its own, and those of no team in particular. */
+const ofTeam = (teamId: string) => ({ OR: [{ teamId }, { teamId: null }] });
 
 async function _findRecentJob(clubId: string, kind: string, entityId: string) {
   const cutoff = new Date(Date.now() - DEDUP_WINDOW_MS);

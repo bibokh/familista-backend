@@ -761,6 +761,13 @@ suite('Club role authorization on real PostgreSQL', () => {
       expect(await start(R.ANALYST, recruit, {}, desk)).toEqual([202, null, ['a1', 'a2', 'aNoTeam', '404', '200']]);
       expect(await start(R.ANALYST, recruit, { teamId: TEAM.a2 }, desk)).toEqual([202, TEAM.a2, ['a2', '404', '200']]);
       expect((await as(R.HEAD_COACH)('post', recruit, { teamId: TEAM.a2 })).status).toBe(403);
+      // What the server puts together for a team's job is about that team.
+      const told = async (team: string) => {
+        const { body } = await as(R.CLUB_ADMIN)('post', `${V1}/phase-s/intelligence/jobs/teams/${team}/tactical`, {});
+        const text = JSON.stringify((await system((tx) => tx.aIAgentJob.findUnique({ where: { id: body.data?.id ?? body.id ?? body.job?.id } }))).input);
+        return [REC.match, REC.match2].map((m) => text.includes(m));
+      };
+      expect([await told(TEAM.a1), await told(TEAM.a2)]).toEqual([[true, false], [false, true]]);
       // The recap of a match is that of the match's team.
       expect(await start(R.CLUB_ADMIN, queue, { agent: 'MATCH_OPS', kind: 'MATCH_RECAP', input: { matchId: REC.match2 } })).toEqual([201, TEAM.a2, ['404', '200']]);
       expect((await as(R.CLUB_ADMIN)('post', `${run}/MEDICAL/run`, { teamId: TEAM.a1, input: { matchId: REC.match2 } })).status).toBe(400);
