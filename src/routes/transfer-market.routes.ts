@@ -60,7 +60,7 @@ router.get('/balance',      deskGuard, ctrl.getBalance);
 router.post('/listings',              tradeGuard, ctrl.listPlayer);
 router.delete('/listings/:listingId', tradeGuard, ctrl.delistPlayer);
 
-// ── bootstrap: lift a club's current roster into real Player rows, once ──────
+// ── the roster as it stands, for a page opened before clubs entered their own 
 router.post('/bootstrap', tradeGuard, ctrl.bootstrapRoster);
 
 // ── auctions: real bids, held by the server ─────────────────────────────────

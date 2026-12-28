@@ -75,12 +75,12 @@ describe('a card is a team, and its age band comes from its record', () => {
     expect(html).toContain('<b data-user-content>U15 North</b>');
     expect(html).toContain('<b data-user-content>U15 South</b>');
     expect(html.match(/No teams yet/g)).toHaveLength(2);
-    expect(html).toContain('data-ac-new="development"');
+    expect(html).toContain('data-action="tmTeamForm" data-level="development"');
   });
 
   it('offers a new team only to somebody who may create one, and escapes a name', () => {
     const B = academy({ clubManager: false, teams: [team('x', 'U9 <img src=x>', 'ACADEMY_U9')] });
-    expect(B.portal()).not.toContain('data-ac-new');
+    expect(B.portal()).not.toContain('tmTeamForm');
     expect(B.portal()).not.toContain('<img');
   });
 
@@ -209,9 +209,21 @@ describe('nothing invented is stored, and what was stored before is removed', ()
     expect(BLOCK).not.toMatch(/Math\.random|AC_COACHES|_acSeed|_atEnrich|_atDefaultStaff|_atOppScout|_atPlayerHistory|scouted: true/);
   });
 
-  it('the sample squad of a brand-new club is one block, read by the bootstrap payload alone', () => {
-    expect(APP.match(/_thSampleAcademy\b/g)).toHaveLength(2);
-    expect(between('function _thBootstrapPayload() {', '\n}\n')).toContain('_thSampleAcademy(st.id)');
-    expect(between('var _thSampleAcademy = (function () {', '\n})();')).not.toMatch(/localStorage|Math\.random/);
+  it('a team and a player are added through the platform\'s own forms, and what they change is redrawn here', () => {
+    expect(BLOCK).toContain('data-action="tmTeamForm" data-level="');
+    expect(BLOCK).toMatch(/sqEditPlayerOpen\(p\.id\)/);
+    expect(BLOCK).toMatch(/sqDeleteConfirm\(p\.id\)/);
+    expect(BLOCK).toMatch(/sqAddPlayer\(AT\.active\)/);
+    expect(BLOCK).not.toMatch(/_thApi\('(POST', '\/(teams|players)'|DELETE)/);
+    expect(between('function _sqReadBack() {', '\n}\n')).toContain('_acReadBack()');
+    expect(APP).not.toMatch(/_thSampleAcademy|_thBootstrapPayload/);
+  });
+
+  it('the shared form shows a player as recorded: no stand-in for a form, morale or height nobody entered', () => {
+    const src = between('function _sqClubPlayer(id) {', '\n}\n') + '\n}';
+    const read = (raw: Record<string, unknown>) => new Function('_TH', '_sqFind', 'window', 'State', src + '; return _sqClubPlayer("a");')(
+      { byTeam: { t: [{ id: 'a', form: 6, morale: 'Good', height: '1.80m', cond: 85 }] } }, () => null, { State: 1 }, { players: [{ id: 'a', ...raw }] });
+    expect(read({})).toMatchObject({ form: null, morale: null, height: null, cond: null });
+    expect(read({ form: 3, morale: 'Poor', height: 180, condition: 0 })).toMatchObject({ form: 3, morale: 'Poor', height: '1.80m', cond: 0 });
   });
 });

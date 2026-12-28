@@ -209,64 +209,49 @@ describe('2-4 · his own team\'s players are his; nobody else\'s are', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-describe('5 · a refused seed no longer fails the read', () => {
+describe('5 · opening a club reads its roster and writes nothing', () => {
   /** The real `_thHydrate`, over a transport that answers as production did. */
-  function hydrate(seedStatus: number | null) {
-    const src = between('async function _thHydrate(opts) {', 'async function _thAllPlayers() {');
+  function hydrate(readStatus: number | null) {
+    const src = between('function _thHydrate() {', 'async function _thAllPlayers() {');
     const calls: string[] = [];
-    const TH: Row = { state: 'idle', seedRefused: false };
+    const TH: Row = { state: 'idle' };
     // eslint-disable-next-line no-new-func
-    const fn = new Function('_TH', '_thApi', '_thUnwrap', '_thRefresh', '_thBootstrapPayload',
+    const fn = new Function('_TH', '_thApi', '_thRefresh',
       '_thResetRoster', '_thCurrentClubId', 'window', `${src}\nreturn _thHydrate;`);
     return fn(
       TH,
       (method: string, url: string) => {
         calls.push(`${method} ${url}`);
-        if (url.indexOf('/transfer-market/bootstrap') >= 0 && seedStatus) {
-          const e: Row = new Error('Refused'); e.status = seedStatus;
-          return Promise.reject(e);
-        }
-        return Promise.resolve({ data: { seeded: true } });
+        return Promise.resolve({ data: {} });
       },
-      (r: Row) => (r && r.data !== undefined ? r.data : r),
-      async () => { calls.push('refresh'); },
-      () => [],
+      async () => {
+        calls.push('refresh');
+        if (readStatus !== null) { const e: Row = new Error('Refused'); e.status = readStatus; throw e; }
+      },
       () => { TH.byTeam = {}; },
       () => CLUB,
       {},
     )().then((out: unknown) => ({ out, calls, TH }));
   }
 
-  it('a 403 on the seed still reaches the roster, and the session is ready', async () => {
-    const { calls, TH } = await hydrate(403);
-    expect(calls).toContain('refresh');
-    expect(TH.state).toBe('ready');
-    expect(TH.seedRefused).toBe(true);
-    // Nothing was seeded, and it does not claim to have been.
-    expect(TH.seeded).toBe(false);
-  });
-
-  it('and a session that IS entitled to seed still seeds', async () => {
+  it('the roster is read, nothing is sent, and the session is ready', async () => {
     const { calls, TH } = await hydrate(null);
-    expect(calls[0]).toBe('POST /transfer-market/bootstrap');
-    expect(TH.seeded).toBe(true);
+    expect(calls).toEqual(['refresh']);
     expect(TH.state).toBe('ready');
-    expect(TH.seedRefused).toBe(false);
   });
 
-  it('a real failure is still a failure — only a refusal is tolerated', async () => {
-    for (const status of [500, 502, 0]) {
-      const { TH } = await hydrate(status || 1);
+  it('a roster that cannot be read leaves the session failed, whatever the reason', async () => {
+    for (const status of [403, 500, 502, 0]) {
+      const { TH } = await hydrate(status);
       expect(`status ${status} → ${TH.state}`).toBe(`status ${status} → failed`);
     }
   });
 
   it('and that is what unblocks the writes, which check exactly this', () => {
-    // Both writers decline to send a PATCH for a session that is not ready. It
-    // was the seed's 403 that made a legitimate coach never ready.
+    // Both writers decline to send a PATCH for a session that is not ready.
     expect(APP).toContain("function _thIsHydrated() { return !!(typeof _TH !== 'undefined' && _TH && _TH.state === 'ready'); }");
     const sq = between('function _sqPersistPlayer(p, patch) {', 'function sqDeleteConfirm(id) {');
-    expect(sq).toContain("if (!(typeof _thIsHydrated === 'function' && _thIsHydrated())) return;");
+    expect(sq).toContain("if (!(typeof _thIsHydrated === 'function' && _thIsHydrated())) return Promise.reject(");
     const at = between('function _atPersistPhoto(playerId, dataUrl) {', 'function _atOverlay(id) {');
     expect(at).toContain("_thIsHydrated()");
   });
@@ -352,7 +337,7 @@ describe('6-8 · the answer that is written is the one the server gave', () => {
   it('and none of this decides anything about who may do it', () => {
     const at = between('var _AT_PHOTO_SEQ = {};', 'function _atOverlay(id) {');
     expect(at).not.toMatch(/CLUB_ADMIN|HEAD_COACH|SUPER_ADMIN|CLUB_OWNER|effectiveAccess|currentClubRole/);
-    const hyd = between('async function _thHydrate(opts) {', 'async function _thAllPlayers() {');
+    const hyd = between('function _thHydrate() {', 'async function _thAllPlayers() {');
     expect(hyd).not.toMatch(/CLUB_ADMIN|HEAD_COACH|SUPER_ADMIN|CLUB_OWNER|effectiveAccess|currentClubRole/);
   });
 });
