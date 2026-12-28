@@ -5901,6 +5901,7 @@ function _sqHubPaint() {
   var num = (band && band.jerseyNumber) || (cap && cap.num) || null;
   var tie = m ? (m.isHome === false ? m.homeTeam : m.awayTeam) + ' · ' + _sqDate(m.scheduledAt) : 'No lineup yet';
   set('match', tie, !!m); set('match2', tie, !!m);
+  set('xi', l ? 'Starting XI' : '—');
   set('starters', l ? starters.length + ' / 11' : '—');
   set('subs', l ? pos.length - starters.length : '—');
   set('captain', num ? '#' + num : '—');
@@ -6011,7 +6012,7 @@ function renderSquadHTML() {
   var icCross  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>';
 
   var cards = [
-    { id: 'lineup', label: 'Lineup', sub: 'Match-day squad selection', pill: 'Starting XI',
+    { id: 'lineup', label: 'Lineup', sub: 'Match-day squad selection', pill: _sqHubV('xi'),
       plabel: _sqHubV('match', 'No lineup yet'), ac: '245,158,11', ac2: '251,191,36',
       icon: icBall, btnIcon: icUsers, btnLabel: 'Manage lineup',
       stats: [{ l: 'Starters', v: _sqHubV('starters') }, { l: 'Subs', v: _sqHubV('subs') }, { l: 'Captain', v: _sqHubV('captain') }],
@@ -6702,7 +6703,7 @@ function _sqAdaptBackendPlayer(bp) {
     // The public projection sends age and withholds the birth date; our own
     // squad sends the date. Either answers the question.
     age: (typeof bp.age === 'number') ? bp.age : _sqAgeFromDob(bp.dateOfBirth),
-    value: _sqFmtValue(bp.marketValue),
+    value: bp.marketValue > 0 ? _sqFmtValue(bp.marketValue) : '—',
     // What the record leaves out stays out: no form, no condition and no
     // height is a dash on every screen, never a middling number.
     form: (typeof bp.form === 'number') ? bp.form : undefined,
@@ -14901,13 +14902,13 @@ function _trnSaved(msg) {
 async function _trEnsureBackend(s) {
   if (!_trBackendOn() || !s) return null;
   if (s.backendId) return s.backendId;
-  if (!_trCtx().serverTeamId) return _trCreateRow(s);
-  return _TR_CREATING[s.id] || (_TR_CREATING[s.id] = _trCreateRow(s));    // one row, however many writes wait for it
+  // One row, however many writes wait for it; a refused one may be tried again.
+  return _TR_CREATING[s.id] || (_TR_CREATING[s.id] = _trCreateRow(s).then(function (id) { if (!id) delete _TR_CREATING[s.id]; return id; }));
 }
 async function _trCreateRow(s) {
   try {
     var pids = (s.players || []).filter(_trIsUuid);
-    var own = _trCtx().serverTeamId;
+    var own = _trCtx().serverTeamId || await _trFirstTeamId();
     var resp = await TrainingAPI.createSession({
       teamId:        own || undefined,
       title:         s.objective ? (s.objective.slice(0, 120)) : ((TR_TYPES.reduce(function (m, t) { m[t[0]] = t[1]; return m; }, {})[s.type] || 'Training') + ' Session'),
@@ -15029,6 +15030,11 @@ async function _trPullTeam(cb) {
   if (_trCtxId() === id && typeof cb === 'function') cb();
 }
 // _TR_PULLED is bound to the active team context (see the isolation block).
+// The first team's own row, once the club's teams are read; null where the club has none.
+async function _trFirstTeamId() {
+  if (!_thIsHydrated()) { try { await _thHydrate(); } catch (e) { /* the teams are unread, so nothing is filtered or filed */ } }
+  return _thIsHydrated() ? _thTeamIdFor('First Team') : null;
+}
 async function _trPullBackend(cb) {
   if (!_trBackendOn()) return;
   if (_trCtx().serverTeamId) return _trPullTeam(cb);
@@ -15036,6 +15042,9 @@ async function _trPullBackend(cb) {
     var resp = await TrainingAPI.list('limit=200');
     var rows = (resp && (resp.data || resp)) || [];
     if (!Array.isArray(rows)) throw new Error('unexpected answer');
+    // This page is the first team's: a session filed under another team stays with that team in the Academy.
+    var firstId = await _trFirstTeamId();
+    if (firstId) rows = rows.filter(function (r) { return !r.teamId || r.teamId === firstId; });
     _trLoadDB(); var sc = _trScope();
     var mapped = rows.map(function (r) { return _trBackendToClient(r, sc); });
     // Hydrate REAL attendance from PostgreSQL (TrainingAttendanceRecord) for the
@@ -63106,7 +63115,8 @@ function _coClubsViewHtml() {
     +   ' · ' + totals.teams + ' teams · ' + totals.staff + ' technical staff</span>'
     +   '<span class="co-crumb-acts">'
     +     (totals.samples ? '<span class="co-demoflag">' + totals.samples + ' sample</span>' : '')
-    +     '<button type="button" class="co-btn" data-co-seed-all>Fill sample staff · all clubs</button>'
+    // Sample staff are the Platform Owner's own demonstration tool: a club enters the people it has.
+    +     (_platformOwnerKnown === true ? '<button type="button" class="co-btn" data-co-seed-all>Fill sample staff · all clubs</button>' : '')
     +     (totals.samples ? '<button type="button" class="co-btn co-btn--quiet" data-co-unseed>Remove samples</button>' : '')
     +   '</span>'
     + '</div>'
@@ -63212,7 +63222,7 @@ function _coClubViewHtml() {
     +   '<b>' + _coEsc(_CO.clubName || 'Club') + '</b>'
     +   '<span>' + gs.length + ' team' + (gs.length === 1 ? '' : 's') + ' · ' + staff + ' technical staff</span>'
     +   '<span class="co-crumb-acts">'
-    +     '<button type="button" class="co-btn co-btn--quiet" data-co-seed>Fill this club</button>'
+    +     (_platformOwnerKnown === true ? '<button type="button" class="co-btn co-btn--quiet" data-co-seed>Fill this club</button>' : '')
     +   '</span>'
     + '</div>'
     + '<div class="co-bar">'

@@ -4171,7 +4171,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 /* Lineup — enlarged player image area in profile modal */
 .sq-plm-avatar{ width:84px; height:84px; border-radius:18px; }
 .sq-plm-ph{ width:100%; height:100%; }
-.sq-plm-head{ gap:18px; }
+.sq-plm-head{ gap:18px; padding-inline-end:68px; }   /* the close button's corner */
 
 /* Lineup — player photo upload */
 .sq-photo-row{ display:flex; align-items:center; gap:14px; }
@@ -15255,6 +15255,7 @@ div.co-sc-main{ cursor:default; }
 #pg-transfers .tf-head .tf-hs{ color:var(--tf-ink3); }
 #pg-transfers .tf-head .tf-money-cell b{ color:var(--tf-ink); }
 #pg-transfers .tf-teamsel > span{ color:var(--tf-ink3); }
+#pg-transfers .tf-head-right{ align-items:flex-end; }
 #pg-transfers .tf-head select:hover{ border-color:var(--tf-line2); }
 #pg-transfers .tf-head select:focus{ outline:none; border-color:var(--tf-acc); box-shadow:0 0 0 3px var(--tf-acc-16); }
 /* the column header: a step above the rows, not a silver bar across them */
@@ -19354,7 +19355,7 @@ body.club-theme .fam-skip-link:focus-visible{ outline-color:var(--pitch-600); }
   /* and the club pages' and Owner Home's own controls, drawn by app.css */
   .oh-agent, .fam-back, .trn-aibanner-go, .trn-btn, .trn-qa, .mcc-seg, .mcx-back, .fl-rules-btn, .fl-tab, .sq-mbtn{ min-height:44px; }
   .owner-nav-btn, .trn-bell, .trnw-btn, .trn-qa{ min-width:44px; min-height:44px; }
-  .mcc-sel select, .mcc-sel input, .tf-teamsel select, .sqlu-search-input{ min-height:44px; }
+  .mcc-sel select, .mcc-sel input, .tf-teamsel select, .tf-head-right .tf-btn, .sqlu-search-input{ min-height:44px; }
   /* People & Access: its rows, tabs, panel and form */
   .pa-btn, .pa-x{ min-width:44px; min-height:44px; }
   .pa-invite, .pa-tab, .pa-in, .pa-check{ min-height:44px; }
