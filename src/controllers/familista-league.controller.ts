@@ -11,6 +11,7 @@ import { z } from 'zod';
 import * as league from '../competition/familista-league.service';
 import * as admin from '../competition/familista-league.admin.service';
 import * as teamAccess from '../identity/team-access.service';
+import { presentMatchSquads, presentTeamRecord } from '../security/player-record';
 import { NotFoundError } from '../utils/errors';
 
 const querySchema = z.object({
@@ -137,7 +138,7 @@ export async function getTeamRecord(req: Request, res: Response, next: NextFunct
     const found = await resolveLeague(req);
     const { teamId } = teamSchema.parse(req.params);
     const record = await league.getTeamRecord(found.id, teamId);
-    res.json({ success: true, data: record });
+    res.json({ success: true, data: presentTeamRecord(req.user, record) });
   } catch (err) { next(err); }
 }
 
@@ -161,7 +162,7 @@ export async function getMatchDetail(req: Request, res: Response, next: NextFunc
     const found = await resolveLeague(req);
     const { fixtureId } = fixtureSchema.parse(req.params);
     const detail = await league.getMatchDetail(found.id, fixtureId, actorOf2(req));
-    res.json({ success: true, data: detail });
+    res.json({ success: true, data: presentMatchSquads(req.user, detail) });
   } catch (err) { next(err); }
 }
 

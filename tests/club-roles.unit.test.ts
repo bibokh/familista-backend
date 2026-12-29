@@ -14,10 +14,13 @@ jest.mock('../src/config/database', () => ({ prisma: {} }));
 
 import { accountRoleFor, administersAClub, standingOf, teamsReached, type HeldMembership } from '../src/identity/club-standing';
 import {
-  CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES, holdsClubRole, MEDICAL_ROLES, PERFORMANCE_ROLES,
+  AVAILABILITY_ROLES, CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES, holdsClubRole, MEDICAL_ROLES, PERFORMANCE_ROLES,
   RECRUITMENT_ROLES, TECHNICAL_ROLES, teamsHeldFor, VALUATION_ROLES, VIDEO_PUBLISHING_ROLES,
 } from '../src/security/club-roles';
-import { PLAYER_ON_A_TEAM_SHEET, presentPlayer, presentPlayerAnalytics, presentPlayerAudit, presentTeamAnalytics } from '../src/security/player-record';
+import {
+  PLAYER_ON_A_TEAM_SHEET, presentAttendance, presentClubOverview, presentMatchSquads, presentPlayer, presentPlayerAnalytics, presentPlayerAudit, presentTeamAnalytics,
+  presentTeamRecord, presentTeamSheet, presentTrainingReport, teamsFilterableBy,
+} from '../src/security/player-record';
 import { actingRoleOf, holdsForTeamsNamed, roleReaches, teamReached, teamsOfRoles, WHOLE_CLUB } from '../src/security/role-reach';
 import { actingIdentityOf, authorize } from '../src/middleware/auth.middleware';
 
@@ -226,7 +229,7 @@ describe('a player’s record, as the reader may have it', () => {
     // One person, two appointments: each opens its own part.
     expect(read(R.FINANCE_MANAGER, R.PHYSIO)).toEqual(RECORD);
     for (const r of [R.PARENT, R.PLAYER]) {
-      expect(read(r)).toMatchObject({ firstName: 'A', weeklyWage: null, marketValue: null, contractUntil: null, email: null, parentEmail: null, notes: null, gpsData: [], injuries: [], restricted: ['wage', 'injuries', 'load', 'terms', 'contact'] });
+      expect(read(r)).toMatchObject({ firstName: 'A', weeklyWage: null, marketValue: null, contractUntil: null, email: null, parentEmail: null, notes: null, gpsData: [], injuries: [], restricted: ['wage', 'injuries', 'load', 'terms', 'contact', 'fitness'] });
     }
   });
 
@@ -239,7 +242,7 @@ describe('a player’s record, as the reader may have it', () => {
   it('is read as the role held for that player’s team', () => {
     const reader = { clubRoles: [R.MEDICAL_STAFF, R.SCOUT, R.PARENT], clubAssignments: [{ role: R.MEDICAL_STAFF, teamId: 't1' }, { role: R.SCOUT, teamId: 't2' }, { role: R.PARENT, teamId: null }] };
     const of = (teamId: string) => (presentPlayer(reader, { ...RECORD, teamId }) as { restricted?: string[] }).restricted;
-    expect([of('t1'), of('t2'), of('t3')]).toEqual([['wage'], ['wage', 'injuries', 'load'], ['wage', 'injuries', 'load', 'terms', 'contact']]);
+    expect([of('t1'), of('t2'), of('t3')]).toEqual([['wage'], ['wage', 'injuries', 'load'], ['wage', 'injuries', 'load', 'terms', 'contact', 'fitness']]);
   });
 
   it('analytics keep the figures and leave out the medical file', () => {
@@ -250,7 +253,7 @@ describe('a player’s record, as the reader may have it', () => {
     const plain = { bodyLocation: null, mechanism: null, severity: 'MINOR' };
     expect(asRole(R.HEAD_COACH)).toEqual({ form: 7, gpsTrend: [1], injuryImpact: { totalInjuries: 1, activeInjury: plain, byBodyLocation: {}, history: [plain] }, restricted: ['injuries'] });
     expect(asRole(R.SCOUT)).toMatchObject({ gpsTrend: [], injuryImpact: { totalInjuries: 1 }, restricted: ['injuries', 'load'] });
-    expect(asRole(R.PLAYER)).toEqual({ form: 7, gpsTrend: [], injuryImpact: null, restricted: ['injuries', 'load'] });
+    expect(asRole(R.PLAYER)).toEqual({ form: 7, gpsTrend: [], injuryImpact: null, restricted: ['injuries', 'load', 'fitness'] });
 
     const team = { injurySummary: { totalInjuries: 3, byBodyLocation: { Knee: 3 }, byMechanism: { Contact: 3 }, recentInjuries: [injury] } };
     expect(presentTeamAnalytics({ clubRoles: [R.CLUB_ADMIN] }, null, team)).toEqual(team);
@@ -263,5 +266,82 @@ describe('a player’s record, as the reader may have it', () => {
 
   it('a team sheet names the player and none of the withheld fields', () => {
     for (const f of ['weeklyWage', 'marketValue', 'contractUntil', 'paymentStatus', 'email', 'parentName', 'parentEmail', 'parentPhone', 'notes', 'injuries']) expect(PLAYER_ON_A_TEAM_SHEET).not.toHaveProperty(f);
+  });
+});
+
+describe('who is fit to play', () => {
+  const FIT = { condition: 61, medicalStatus: 'RECOVERING', isInjured: true }, WITHHELD = { condition: null, medicalStatus: null, isInjured: null, restricted: ['fitness'] };
+  // Written out in full: a role that is added to the platform fails here until somebody decides what it is told.
+  const STAFF = [
+    R.CLUB_OWNER, R.CLUB_ADMIN, R.ANALYST, R.SCOUT, R.MEDICAL_STAFF, R.PHYSIO, R.FINANCE_MANAGER, R.HEAD_COACH, R.ASSISTANT_COACH, R.GOALKEEPING_COACH,
+    R.FITNESS_COACH, R.TECHNICAL_COACH, R.TACTICAL_COACH, R.YOUTH_COACH, R.PERFORMANCE_COACH,
+  ];
+  const OTHERS = [R.PARENT, R.PLAYER, R.DEVICE];
+  const holding = (role: R, teamId: string | null = null, clubId = 'A') => ({ clubId, clubRoles: [role], clubAssignments: [{ role, teamId }] });
+  const line = (teamId: string) => ({ goals: 1, player: { id: 'p', firstName: 'A', teamId, ...FIT } });
+
+  it('one list says who is told, and a member who is not staff is not on it', () => {
+    expect([...AVAILABILITY_ROLES].sort()).toEqual([...STAFF].sort());
+    expect([...STAFF, ...OTHERS].sort()).toEqual(Object.values(R).sort());
+    for (const r of STAFF) expect([r, presentPlayer(holding(r), { teamId: 't1', ...FIT })]).toEqual([r, expect.objectContaining(FIT)]);
+    for (const reader of [...OTHERS.map((r) => holding(r)), {}, null, undefined]) expect(presentPlayer(reader, { teamId: 't1', ...FIT })).toMatchObject({ condition: null, medicalStatus: null, isInjured: null });
+  });
+
+  it('a sheet keeps its line and loses the fitness; the staff of the sheet’s team or of the player’s own read both', () => {
+    const sheet = { id: 'm', teamId: 't1', playerStats: [line('t1'), line('t2')] };
+    const told = (reader: object | null) => presentTeamSheet(reader, sheet).playerStats.map((l) => (l.player as { condition: number | null }).condition);
+    expect([told(holding(R.HEAD_COACH, 't1')), told(holding(R.HEAD_COACH, 't2')), told(holding(R.HEAD_COACH, 't3')), told(holding(R.PARENT, 't1')), told(null)])
+      .toEqual([[61, 61], [null, 61], [null, null], [null, null], [null, null]]);
+    expect(presentTeamSheet(holding(R.PARENT), sheet).playerStats[0]).toEqual({ goals: 1, player: { id: 'p', firstName: 'A', teamId: 't1', ...WITHHELD } });
+    expect(sheet.playerStats[0].player.condition).toBe(61);
+  });
+
+  it('a register says who came; that somebody was injured or excused, and how many, is the staff’s', () => {
+    const items = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'INJURED', null].map((mark, i) => ({ playerId: `p${i}`, mark, notes: null }));
+    const register = { teamId: 't1', items, summary: { total: 6, present: 1, late: 1, absent: 1, excused: 1, injured: 1, attendancePct: 67 } };
+    expect(presentAttendance(holding(R.PHYSIO, 't1'), register)).toEqual(register);
+    const parent = presentAttendance(holding(R.PARENT, 't1'), register) as { restricted?: string[]; summary: object; items: Array<{ mark: string | null; restricted?: string[] }> };
+    // The two withheld marks cannot be told apart, and neither reads as "nobody marked him".
+    expect(parent.items.map((i) => [i.mark, i.restricted])).toEqual([['PRESENT', undefined], ['LATE', undefined], ['ABSENT', undefined], [null, ['fitness']], [null, ['fitness']], [null, undefined]]);
+    expect([parent.summary, parent.restricted]).toEqual([{ ...register.summary, excused: null, injured: null }, ['fitness']]);
+
+    const report = { attendance: { present: 4, excused: 2, injured: 3 } };
+    const read = (reader: object, teams: string[] | null) => presentTrainingReport(reader, teams, report).attendance;
+    expect([read(holding(R.HEAD_COACH, 't1'), ['t1']), read(holding(R.CLUB_ADMIN), null)]).toEqual([report.attendance, report.attendance]);
+    for (const [reader, teams] of [[holding(R.PARENT, 't1'), ['t1']], [holding(R.HEAD_COACH, 't1'), ['t1', 't2']], [holding(R.HEAD_COACH, 't1'), null], [holding(R.PARENT), []]] as Array<[object, string[] | null]>) {
+      expect(read(reader, teams)).toEqual({ present: 4, excused: null, injured: null });
+    }
+  });
+
+  it('the club in figures keeps its results and leaves out how many are injured', () => {
+    const data = { overview: { wins: 3, injuredCount: 2, teamCondition: 71 }, topPerformers: [{ id: 'a', teamId: 't1', condition: 61 }, { id: 'b', teamId: 't2', condition: 52 }] };
+    expect(presentClubOverview(holding(R.PARENT), data)).toMatchObject({ overview: { wins: 3, injuredCount: null, teamCondition: null }, topPerformers: [{ condition: null }, { condition: null }], restricted: ['fitness'] });
+    expect(presentClubOverview(holding(R.HEAD_COACH, 't1'), data)).toMatchObject({ overview: { injuredCount: 2 }, topPerformers: [{ condition: 61 }, { condition: null }] });
+    expect(presentClubOverview(holding(R.CLUB_ADMIN), data)).toEqual(data);
+  });
+
+  it('between two clubs, an appointment to every team covers the teams of the club that made it', () => {
+    const detail = { home: { clubId: 'A', teamId: 't1' }, away: { clubId: 'B', teamId: 't9' }, squads: { home: [{ id: 'h', ...FIT }], away: [{ id: 'w', ...FIT }] } };
+    const sees = (reader: object | null) => { const { squads } = presentMatchSquads(reader, detail); return [squads.home[0], squads.away[0]].map((p) => (p as { isInjured: boolean | null }).isInjured); };
+    expect(sees(holding(R.PHYSIO))).toEqual([true, null]);
+    expect(sees(holding(R.PHYSIO, null, 'B'))).toEqual([null, true]);
+    expect(sees(holding(R.HEAD_COACH, 't2'))).toEqual([null, null]);
+    expect(sees(holding(R.PARENT, 't1'))).toEqual([null, null]);
+    expect(sees({ clubRoles: [R.PHYSIO], clubAssignments: [{ role: R.PHYSIO, teamId: null }] })).toEqual([null, null]);
+    expect(sees({ isPlatformOwner: true })).toEqual([true, true]);
+    // A side that is not known yet is nobody's.
+    expect(presentMatchSquads(holding(R.CLUB_ADMIN), { ...detail, home: null }).squads.home).toEqual([{ id: 'h', ...WITHHELD }]);
+
+    const record = { identity: detail.away, played: 4, availability: { total: 20, available: 15, injured: 3, suspended: 1, recovering: 1 } };
+    expect(presentTeamRecord(holding(R.CLUB_ADMIN, null, 'B'), record)).toEqual(record);
+    expect(presentTeamRecord(holding(R.CLUB_ADMIN), record)).toEqual({ ...record, availability: { total: 20, available: null, injured: null, suspended: null, recovering: null }, restricted: ['fitness'] });
+  });
+
+  it('a list is filtered by what it withholds only where the reader may read it', () => {
+    const coachAndParent = { clubRoles: [R.HEAD_COACH, R.PARENT], clubAssignments: [{ role: R.HEAD_COACH, teamId: 't1' }, { role: R.PARENT, teamId: 't2' }] };
+    expect([teamsFilterableBy(holding(R.PARENT), {}), teamsFilterableBy(holding(R.CLUB_ADMIN), { isInjured: 'true' })]).toEqual([null, null]);
+    for (const f of [{ isInjured: 'true' }, { isInjured: 'false' }, { medicalStatus: 'HEALTHY' }, { paymentStatus: 'PAID' }]) {
+      expect([teamsFilterableBy(holding(R.PARENT, 't1'), f), teamsFilterableBy(holding(R.PLAYER), f), teamsFilterableBy(coachAndParent, f)]).toEqual([[], [], ['t1']]);
+    }
   });
 });

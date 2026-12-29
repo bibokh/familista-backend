@@ -24,6 +24,14 @@ export const CLUB_ADMINISTRATORS: readonly R[] = [R.CLUB_OWNER, R.CLUB_ADMIN];
 /** Everybody a club appoints, and nobody it carries: no parent, player or device. */
 export const CLUB_STAFF: readonly R[] = Object.values(R).filter((r) => !ORDINARY_MEMBER_ROLES.has(r));
 
+/**
+ * Whether a player can play: his condition, his medical status and whether he is injured.
+ *
+ * This is the one place that says who is told. The staff plan with it. A parent, a player and a device are not
+ * told about anybody, not even yes or no, until the club's owner decides that they are and names them here.
+ */
+export const AVAILABILITY_ROLES: readonly R[] = CLUB_STAFF;
+
 /** Injury records, medical profiles and medical history. */
 export const MEDICAL_ROLES: readonly R[] = unique(CLUB_ADMINISTRATORS, [R.MEDICAL_STAFF, R.PHYSIO]);
 

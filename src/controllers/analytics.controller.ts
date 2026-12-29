@@ -3,7 +3,7 @@ import * as analyticsService from '../services/analytics.service';
 import { sendSuccess } from '../utils/response';
 import { BadRequestError, NotFoundError } from '../utils/errors';
 import { PERFORMANCE_ROLES, teamsHeldFor } from '../security/club-roles';
-import { presentPlayerAnalytics, presentTeamAnalytics } from '../security/player-record';
+import { presentClubOverview, presentPlayerAnalytics, presentTeamAnalytics } from '../security/player-record';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,7 +19,7 @@ const loadTeams = (req: Request): string[] | null => teamsHeldFor(req.user, PERF
 export async function getOverview(req: Request, res: Response, next: NextFunction) {
   try {
     const data = await analyticsService.getClubAnalytics(req.user!.clubId, loadTeams(req));
-    return sendSuccess(res, data);
+    return sendSuccess(res, presentClubOverview(req.user, data));
   } catch (err) { return next(err); }
 }
 

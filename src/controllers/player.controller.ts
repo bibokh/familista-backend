@@ -12,7 +12,7 @@ import * as aiService from '../services/ai.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError, ForbiddenError } from '../utils/errors';
 import { withRecorded, withRecordedOne } from '../services/player-recorded';
-import { presentPlayer, presentPlayerAudit, presentSeasonStats, withoutStaffNotes } from '../security/player-record';
+import { presentPlayer, presentPlayerAudit, presentSeasonStats, teamsFilterableBy, withoutStaffNotes } from '../security/player-record';
 import { FINANCE_ROLES } from '../security/club-roles';
 import { holdsForTeamsNamed } from '../security/role-reach';
 
@@ -179,9 +179,17 @@ export async function getPlayers(req: Request, res: Response, next: NextFunction
     // empty list, because an empty list is an answer about somebody else's
     // squad. A club-wide staff membership, a platform administrator and a
     // legacy account with no memberships are unrestricted, exactly as before.
-    const scope = await teamAccess.privateTeamScope(teamActorOf(req));
+    let scope = await teamAccess.privateTeamScope(teamActorOf(req));
     if (!scope.unrestricted && q.teamId && q.teamId !== 'NULL' && !scope.teamIds.includes(q.teamId)) {
       await teamAccess.assertCanViewTeamPrivate(teamActorOf(req), q.teamId);
+    }
+    // And a list is not filtered by what it would withhold (player-record.ts): it answers for the teams it may.
+    const filterable = teamsFilterableBy(req.user, q);
+    if (filterable) {
+      if (!filterable.length || (q.teamId && q.teamId !== 'NULL' && !filterable.includes(q.teamId))) {
+        throw new ForbiddenError('Your role in this club does not allow this');
+      }
+      scope = { unrestricted: false, teamIds: scope.unrestricted ? filterable : scope.teamIds.filter((team) => filterable.includes(team)) };
     }
     const result = await playerService.getPlayers(req.user!.clubId, {
       teamScope:     scope.unrestricted ? undefined : scope.teamIds,

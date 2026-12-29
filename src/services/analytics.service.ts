@@ -72,7 +72,7 @@ export async function getClubAnalytics(clubId: string, teams: string[] | null) {
       select: {
         id: true, firstName: true, lastName: true,
         number: true, position: true, overallRating: true,
-        condition: true, flag: true,
+        condition: true, flag: true, teamId: true,
       },
     }),
 
@@ -119,7 +119,7 @@ export async function getClubAnalytics(clubId: string, teams: string[] | null) {
     },
     recentMatches,
     gpsAverages,
-    topPerformers,
+    topPerformers: await withRecorded(topPerformers),
     highRiskPlayers,
   };
 }

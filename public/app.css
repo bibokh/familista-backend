@@ -8752,7 +8752,7 @@ body.club-theme .pm2-jersey{
 body.club-theme .pm2-flag{ font-size: 12px; color: var(--t-tertiary); margin-bottom: var(--sp-3); }
 body.club-theme .pm2-cnd{ margin-top: var(--sp-3); }
 body.club-theme .pm2-cnd-top{
-  display: flex; justify-content: space-between;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px;
   font-size: 10px; font-weight: 800; color: var(--t-tertiary); letter-spacing: 0.08em; text-transform: uppercase;
   margin-bottom: 4px;
 }

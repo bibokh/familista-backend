@@ -8,7 +8,7 @@ import { prisma } from '../config/database';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { sheetWithRecorded } from '../services/player-recorded';
 import { BadRequestError } from '../utils/errors';
-import { presentTrainingSession, withoutStaffNotes } from '../security/player-record';
+import { presentAttendance, presentTrainingReport, presentTrainingSession } from '../security/player-record';
 
 // Matches the DrillType enum in prisma/schema.prisma — no runtime Prisma dependency.
 const DRILLS = [
@@ -173,7 +173,8 @@ export async function getReport(req: Request, res: Response, next: NextFunction)
     if (!parsed.success) throw zerr(parsed.error);
     const { teamId, scope } = await trainingScope(req);
     const report = await trainingService.getTrainingReport(req.user!.clubId, parsed.data.query.range ?? 'weekly', { teamId, scope });
-    return sendSuccess(res, report);
+    const teams = teamId ? [teamId] : scope.unrestricted ? null : scope.teamIds;
+    return sendSuccess(res, presentTrainingReport(req.user, teams, report));
   } catch (err) { return next(err); }
 }
 
@@ -321,7 +322,7 @@ export async function getForm(req: Request, res: Response, next: NextFunction) {
 export async function getAttendance(req: Request, res: Response, next: NextFunction) {
   try {
     const result = await trainingService.getTrainingAttendance(req.params.id, req.user!.clubId);
-    return sendSuccess(res, { ...result, items: withoutStaffNotes(req.user, result.teamId, result.items) });
+    return sendSuccess(res, presentAttendance(req.user, result));
   } catch (err) { return next(err); }
 }
 

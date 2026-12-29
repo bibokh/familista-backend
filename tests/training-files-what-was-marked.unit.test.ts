@@ -114,7 +114,7 @@ describe('the create window', () => {
   const page = (step: number, extra: any = {}) => sandbox(['_trnModalHtml', '_trNote'], ['var TR_LOCS = ', 'var TR_FOCI = ', 'function _dirArrow('], {
     _TRN: { modal: 'create', step, draft: { date: '2026-12-28', startTime: '10:00', duration: 90, type: 'technical', location: 'North <pitch>', intensity: 'High', players: ['p1', 'gone'], drills: [], formation: '4-3-3', tacticalFocus: '', ...extra } },
     _sqEsc: (v: any) => String(v).replace(/</g, '&lt;'), _trTypes: () => [['technical', 'Technical'], ['gym', 'Gym']], _trFormNames: () => [], _trRec: () => false,
-    _trRoster: () => [{ id: 'p1', name: 'A B', pos: 'GK' }, { id: 'p2', name: 'C D', pos: 'CB' }], _trAvail: () => 'available', _trnAvatar: () => '', _trnLast: (n: string) => n, _trAvailLabel: (a: string) => a, _trEmpty: (_i: string, t: string) => t,
+    _trRoster: () => [{ id: 'p1', name: 'A B', pos: 'GK' }, { id: 'p2', name: 'C D', pos: 'CB' }], _trAvail: () => 'available', _trOut: (a: string | null) => a != null && a !== 'available', _trnAvatar: () => '', _trnLast: (n: string) => n, _trAvailLabel: (a: string) => a, _trEmpty: (_i: string, t: string) => t,
     DE_DRILLS: [{ id: 'd1', name: 'Rondo', cat: 'Possession' }], DE_CATS: {},
   })._trnModalHtml() as string;
   it('is a named dialog whose fields each have a label', () => {

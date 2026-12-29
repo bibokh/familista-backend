@@ -9,6 +9,7 @@
  *   · an account without an active membership reaches its own account and nothing of a club;
  *   · another club's rows are refused, including a player who is on no team;
  *   · a record is answered without the parts the reader's role does not cover, and says which;
+ *   · who is fit to play is told to the staff of that team of that club, on every route that carries it, and to nobody else;
  *   · what a club pays its staff is read by that club's administrators, finance and club-wide head coach, and by the person;
  *   · platform authority is unchanged.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on; CI requires it.
@@ -325,7 +326,7 @@ suite('Club role authorization on real PostgreSQL', () => {
       const list = await as(who)('get', `${V1}/players`);
       expect(list.status).toBe(200);
       for (const secret of ['4321', 'Hamstring', 'medical note', 'family@test.invalid', 'staff note']) expect(list.text).not.toContain(secret);
-      expect(list.body.data[0].restricted).toEqual(['wage', 'injuries', 'load', 'terms', 'contact']);
+      expect(list.body.data[0].restricted).toEqual(['wage', 'injuries', 'load', 'terms', 'contact', 'fitness']);
     }
   });
 
@@ -358,7 +359,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     expect([coach.injuryImpact.totalInjuries, coach.injuryImpact.history[0].severity, coach.injuryImpact.history[0].bodyLocation, coach.injuryImpact.byBodyLocation, coach.restricted])
       .toEqual([1, 'MODERATE', null, {}, ['injuries']]);
     const noTeam = (await as(R.PARENT)('get', `${V1}/analytics/player/${PLAYER.aNoTeam}`)).body.data as Row;
-    expect([noTeam.injuryImpact, noTeam.gpsTrend, noTeam.restricted]).toEqual([null, [], ['injuries', 'load']]);
+    expect([noTeam.injuryImpact, noTeam.gpsTrend, noTeam.restricted]).toEqual([null, [], ['injuries', 'load', 'fitness']]);
     const scout = (await as(R.SCOUT)('get', url)).body.data as Row;
     expect([scout.injuryImpact.totalInjuries, scout.gpsTrend, scout.restricted, coach.gpsTrend.length]).toEqual([1, [], ['injuries', 'load'], 1]);
     // Medical staff of one team who scouts for the club: the other team's medical file stays shut.
@@ -386,7 +387,7 @@ suite('Club role authorization on real PostgreSQL', () => {
     // Head coach of team 1, a parent in team 2.
     expect((await coach('delete', `${PQ}/events/${REC.event2}`)).status).toBe(403);
     expect((await coach('post', `${PQ}/video/clips/${REC.clip2}/share`, {})).status).toBe(403);
-    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'load', 'terms', 'contact']);
+    expect((await coach('get', `${V1}/players/${PLAYER.a2}`)).body.data.restricted).toEqual(['wage', 'injuries', 'load', 'terms', 'contact', 'fitness']);
     expect((await coach('get', `${V1}/players/${PLAYER.a1}`)).body.data.restricted).toEqual(['wage', 'injuries']);
     const shared = await coach('post', `${PQ}/video/clips/${REC.clip}/share`, {});
     expect(shared.status).toBe(200);
@@ -569,6 +570,140 @@ suite('Club role authorization on real PostgreSQL', () => {
       expect([url, coach.status, parent.status, player.status]).toEqual([url, 200, 200, 200]);
       expect([url, coach.text.includes('staff note'), parent.text.includes('staff note'), player.text.includes('staff note')]).toEqual([url, true, false, false]);
     }
+  });
+
+  // ── who is fit to play ─────────────────────────────────────────────────────
+
+  describe('who is fit to play', () => {
+    const LEAGUE = id(), FIXTURE = id();
+    /** What the records say. Every value belongs to one player only, so an answer that carries it says whose it is. */
+    const FIT: Record<string, Row> = {
+      [PLAYER.a1]: { condition: 61, medicalStatus: 'RECOVERING', isInjured: true },
+      [PLAYER.a2]: { condition: 52, medicalStatus: 'INJURED', isInjured: true },
+      [PLAYER.b1]: { condition: 47, medicalStatus: 'UNAVAILABLE', isInjured: true },
+    };
+    const WITHHELD = { condition: null, medicalStatus: null, isInjured: null };
+    let before: Row[] = [];
+
+    /** Every statement an answer makes about who is fit, at any depth: a value, a mark or a count. A null makes none. */
+    const SAYS = /^(condition|medicalStatus|isInjured|injured|excused|recovering|suspended|available|injuredCount|teamCondition)$/;
+    const statements = (value: unknown, at = ''): string[] => (value === null || typeof value !== 'object' ? [] : Object.entries(value as Row).flatMap(([k, v]) => {
+      if (v !== null && typeof v !== 'object') return SAYS.test(k) || v === 'INJURED' || v === 'EXCUSED' ? [`${at}${k}=${String(v)}`] : [];
+      return statements(v, `${at}${k}.`);
+    }));
+    const read = async (who: string, url: string) => {
+      const r = await as(who)('get', `${V1}${url}`);
+      return { url, status: r.status, says: statements(r.body), data: r.body.data as Row };
+    };
+    const names = async (who: string, q: string) => ((await as(who)('get', `${V1}/players?${q}`)).body.data as Row[]).map((p) => p.id).sort();
+
+    const REGISTER = `/training/${REC.training}/attendance`, REPORT = `/training/reports?range=season&teamId=${TEAM.a1}`;
+    const LEAGUE_MATCH = `/familista-league/fixtures/${FIXTURE}/match`, CENTRE_MATCH = `/match-center/fixtures/${FIXTURE}`;
+    /** Everything a member of team 1 may open that is drawn from the players of a team. */
+    const READS = ['/players', `/players/${PLAYER.a1}`, `/players/${PLAYER.a1}/attendance`, `/matches/${REC.match}`, '/training', `/training/${REC.training}`, REGISTER,
+      '/training/reports?range=season', REPORT, '/analytics/overview', `/analytics/player/${PLAYER.a1}`,
+      `/familista-league/teams/${TEAM.a1}`, `/familista-league/teams/${TEAM.b1}`, LEAGUE_MATCH, CENTRE_MATCH];
+
+    beforeAll(() => system(async (tx) => {
+      before = await tx.player.findMany({ where: { id: { in: Object.keys(FIT) } }, select: { id: true, condition: true, medicalStatus: true, isInjured: true } });
+      for (const [pid, data] of Object.entries(FIT)) await tx.player.update({ where: { id: pid }, data });
+      await tx.playerMatchStat.createMany({ data: [{ matchId: REC.match, playerId: PLAYER.a1 }, { matchId: REC.match2, playerId: PLAYER.a2 }] });
+      await tx.playerTrainingStat.create({ data: { sessionId: REC.training2, playerId: PLAYER.a2 } });
+      await tx.competition.create({ data: { id: LEAGUE, clubId: null, name: 'League', code: 'FAMILISTA-LEAGUE', season: '2026/27', rules: {} } });
+      await tx.competitionTeam.createMany({ data: [{ competitionId: LEAGUE, teamId: TEAM.a1, clubId: A }, { competitionId: LEAGUE, teamId: TEAM.b1, clubId: B }] });
+      await tx.fixture.create({ data: { id: FIXTURE, competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.b1, scheduledAt: new Date(Date.now() + 9e7), round: 1 } });
+    }));
+    afterAll(() => system(async (tx) => {
+      await tx.fixture.deleteMany({ where: { competitionId: LEAGUE } });
+      await tx.competitionTeam.deleteMany({ where: { competitionId: LEAGUE } });
+      await tx.competition.deleteMany({ where: { id: LEAGUE } });
+      await tx.playerMatchStat.deleteMany({ where: { matchId: { in: [REC.match, REC.match2] } } });
+      await tx.playerTrainingStat.deleteMany({ where: { sessionId: REC.training2 } });
+      for (const { id: pid, ...was } of before) await tx.player.update({ where: { id: pid }, data: was });
+    }));
+
+    it('a parent and a player of the team read none of it, on any route, and are told that it was left out', async () => {
+      for (const who of [TEAM_PARENT, TEAM_PLAYER]) {
+        const answers = await Promise.all(READS.map((url) => read(who, url)));
+        expect(answers.map(({ url, status, says }) => [url, status, says])).toEqual(READS.map((url) => [url, 200, []]));
+        const of = (url: string) => answers.find((a) => a.url === url)?.data as Row;
+        expect(of(`/players/${PLAYER.a1}`)).toMatchObject({ lastName: 'N1', ...WITHHELD });
+        for (const sheet of [`/matches/${REC.match}`, `/training/${REC.training}`]) expect(of(sheet).playerStats[0].player).toMatchObject({ lastName: 'N1', restricted: ['fitness'] });
+        expect(of(REGISTER)).toMatchObject({ items: [{ playerId: PLAYER.a1, mark: null, restricted: ['fitness'] }], summary: { present: 0, injured: null, excused: null }, restricted: ['fitness'] });
+        expect(of(REPORT)).toMatchObject({ attendance: { present: 0, injured: null, excused: null }, restricted: ['fitness'] });
+        expect(of('/analytics/overview')).toMatchObject({ overview: { injuredCount: null, teamCondition: null }, restricted: ['fitness'] });
+        expect(of(`/familista-league/teams/${TEAM.a1}`)).toMatchObject({ availability: { total: 1, available: null }, restricted: ['fitness'] });
+      }
+    });
+
+    it('nor can they ask for it: a list is not filtered by what it withholds', async () => {
+      for (const who of [TEAM_PARENT, TEAM_PLAYER]) for (const filter of ['isInjured=true', 'isInjured=false', 'medicalStatus=RECOVERING', 'paymentStatus=PAID']) {
+        expect([filter, (await as(who)('get', `${V1}/players?${filter}`)).status]).toEqual([filter, 403]);
+      }
+      expect(await names(R.HEAD_COACH, 'isInjured=true')).toEqual([PLAYER.a1]);
+      expect(await names(R.PHYSIO, 'isInjured=true')).toEqual([PLAYER.a1, PLAYER.a2].sort());
+      // Head coach of team 1 with a child in team 2: the list has both teams, the filter answers for team 1.
+      expect(await names(COACH_WITH_CHILD, 'limit=50')).toEqual([PLAYER.a1, PLAYER.a2, PLAYER.aNoTeam].sort());
+      expect(await names(COACH_WITH_CHILD, 'isInjured=true')).toEqual([PLAYER.a1]);
+      expect((await as(COACH_WITH_CHILD)('get', `${V1}/players?isInjured=true&teamId=${TEAM.a2}`)).status).toBe(403);
+    });
+
+    it('the staff read what they read before: the club, the technical, the medical, scouting and finance', async () => {
+      for (const who of [R.CLUB_OWNER, R.CLUB_ADMIN, R.HEAD_COACH, R.ANALYST, R.MEDICAL_STAFF, R.PHYSIO, R.SCOUT, R.FINANCE_MANAGER]) {
+        const [record, sheet] = [await read(who, `/players/${PLAYER.a1}`), await read(who, `/matches/${REC.match}`)];
+        expect([who, record.status, sheet.status]).toEqual([who, 200, 200]);
+        expect(record.data).toMatchObject(FIT[PLAYER.a1]);
+        expect(record.data.restricted ?? []).not.toContain('fitness');
+        expect(sheet.data.playerStats[0].player).toMatchObject(FIT[PLAYER.a1]);
+      }
+      for (const who of [R.HEAD_COACH, R.MEDICAL_STAFF, R.PHYSIO]) {
+        const register = (await read(who, REGISTER)).data;
+        expect([who, register.items[0].mark, register.summary.injured, register.summary.excused, register.restricted]).toEqual([who, 'INJURED', 1, 0, undefined]);
+        expect((await read(who, REPORT)).data.attendance).toMatchObject({ injured: 1, excused: 0 });
+        expect((await read(who, `/analytics/player/${PLAYER.a1}`)).data.player).toMatchObject({ condition: 61, isInjured: true });
+        expect((await read(who, '/analytics/overview')).data.overview.injuredCount).toBe(2);
+      }
+    });
+
+    it('it goes by the team: a coach who is a parent in another team is a parent there', async () => {
+      const list = (await read(COACH_WITH_CHILD, '/players')).data as unknown as Row[];
+      expect(list.find((p) => p.id === PLAYER.a1)).toMatchObject(FIT[PLAYER.a1]);
+      expect(list.find((p) => p.id === PLAYER.a2)).toMatchObject(WITHHELD);
+      for (const url of [`/players/${PLAYER.a2}`, `/matches/${REC.match2}`, `/training/${REC.training2}`, `/training/${REC.training2}/attendance`, `/training/reports?range=season&teamId=${TEAM.a2}`]) {
+        expect(await read(COACH_WITH_CHILD, url)).toMatchObject({ url, status: 200, says: [] });
+      }
+      // The club's figures stay a coach's. Of the players named beside them, the other team's is told as to that team's parent.
+      const top = (await read(COACH_WITH_CHILD, '/analytics/overview')).data.topPerformers as Row[];
+      expect(top.filter((p) => p.condition !== null).map((p) => p.id)).toEqual([PLAYER.a1]);
+    });
+
+    it('it stops at the club: in a league match each side reads its own squad, whatever the appointment', async () => {
+      const OURS = [61, 'RECOVERING', true], THEIRS = [47, 'UNAVAILABLE', true], NONE = [null, null, null];
+      const squads = async (who: string, url: string) => {
+        const { home, away } = (await read(who, url)).data.squads;
+        return [home[0], away[0]].map((p: Row) => [p.condition, p.medicalStatus, p.isInjured]);
+      };
+      for (const url of [LEAGUE_MATCH, CENTRE_MATCH]) {
+        // The scout, the physiotherapist and the administrator are appointed to every team, which is every team of club A.
+        for (const who of [R.HEAD_COACH, R.SCOUT, R.PHYSIO, R.CLUB_ADMIN]) expect([who, await squads(who, url)]).toEqual([who, [OURS, NONE]]);
+        // BOTH runs club B and is a parent in club A: the request acts for club B, and reads club B.
+        for (const who of [B_ADMIN, BOTH]) expect([who, await squads(who, url)]).toEqual([who, [NONE, THEIRS]]);
+      }
+      expect(await squads(OWNER, LEAGUE_MATCH)).toEqual([OURS, THEIRS]);
+
+      const record = async (who: string, team: string) => (await read(who, `/familista-league/teams/${team}`)).data.availability;
+      const [count, none] = [{ total: 1, available: 0, injured: 1, suspended: 0, recovering: 0 }, { total: 1, available: null, injured: null, suspended: null, recovering: null }];
+      expect([await record(R.SCOUT, TEAM.a1), await record(R.SCOUT, TEAM.b1), await record(B_ADMIN, TEAM.a1), await record(B_ADMIN, TEAM.b1)]).toEqual([count, none, none, count]);
+    });
+
+    it('another club, an account of no club and a suspended appointment are told nothing', async () => {
+      for (const who of [OUTSIDER, SUSPENDED]) for (const url of READS) expect([who, url, (await read(who, url)).says]).toEqual([who, url, []]);
+      for (const url of [`/players/${PLAYER.a1}`, `/matches/${REC.match}`, `/training/${REC.training}`, REGISTER, `/analytics/player/${PLAYER.a1}`]) {
+        const r = await read(B_ADMIN, url);
+        expect([url, [403, 404].includes(r.status), r.says]).toEqual([url, true, []]);
+      }
+      expect(await names(B_ADMIN, 'isInjured=true')).toEqual([PLAYER.b1]);
+    });
   });
 
   it('the club’s people are listed to its staff; a member reads their own places in it', async () => {
