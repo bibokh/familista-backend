@@ -217,10 +217,10 @@ export async function createInvitation(
   // caller goes through and a rule written on one route is a rule the next
   // route forgets.
   if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
-  // And nobody invites into a role equal to or above their own.
-  await assertMayManageRoles(actor, [dto.role]);
 
   const teamIds = await resolveInvitedTeams(actor.clubId, dto);
+  // And nobody invites into a role equal to or above their own, nor for a team they do not administer.
+  await assertMayManageRoles(actor, [dto.role], teamIds);
 
   // ── anti-abuse ─────────────────────────────────────────────────────────────
   // An invitation endpoint sends email to an address the caller chooses, so it
@@ -293,7 +293,7 @@ export async function resendInvitation(
   if (!existing || existing.clubId !== actor.clubId) throw new NotFoundError('Invitation');
   // A president's invitation is the Platform Owner's to send again, as it was theirs to send.
   if (existing.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
-  await assertMayManageRoles(actor, [existing.role]);
+  await assertMayManageRoles(actor, [existing.role], allTeamIds(existing));
   if (effectiveStatus(existing) === 'ACCEPTED') throw new ConflictError('That invitation has already been accepted');
   if (existing.status === 'REVOKED') throw new ConflictError('That invitation was revoked');
   // Counted per invitation: repeatedly pressing "resend" is the shape of both
@@ -335,7 +335,7 @@ export async function revokeInvitation(actor: InviteActor, id: string, reason?: 
   if (!existing || existing.clubId !== actor.clubId) throw new NotFoundError('Invitation');
   // Withdrawing a president's invitation changes who will lead the club: the Platform Owner's alone.
   if (existing.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
-  await assertMayManageRoles(actor, [existing.role]);
+  await assertMayManageRoles(actor, [existing.role], allTeamIds(existing));
   if (existing.status === 'ACCEPTED') throw new ConflictError('That invitation has already been accepted');
   if (existing.status === 'REVOKED') return view(existing);
 
@@ -484,6 +484,8 @@ export async function acceptInvitation(
     ipAddress: actor.ipAddress, userAgent: actor.userAgent,
   };
   const teamIds = allTeamIds(row);
+  // Several teams are given together or not at all: each grant below asks again for its own.
+  if (teamIds.length > 1) await assertMayManageRoles(grantActor, [row.role], teamIds);
   const memberships: Array<{ id: string }> = [];
   for (const teamId of (teamIds.length ? teamIds : [null])) {
     // R14: the membership is written in the inviting club, whatever club the

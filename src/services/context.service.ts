@@ -18,7 +18,7 @@ import { forgetIdentity } from '../middleware/auth.middleware';
 import { publishUserContextSwitched } from '../fabric/producers/users.producer';
 import { CLUB_DESIGN_ROLES } from '../platform/product-design/service';
 import { standingOf } from '../identity/club-standing';
-import { CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
+import { CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, holdsClubRole, teamsHeldFor } from '../security/club-roles';
 import { clubStudioEnabled, designParts, NO_PARTS } from '../platform/product-design/entitlements';
 
 /**
@@ -341,6 +341,10 @@ export async function getContext(userId: string) {
       canManageClub,
       /** Invite, suspend, remove — the People & Access screen. */
       canManagePeople: canManageClub,
+      /** Whose people: null for the whole club, otherwise the teams this account administers. `assertMayManageRoles` is the rule. */
+      managesPeopleOfTeams: teamsHeldFor(
+        { ...holder, clubAssignments: memberships.filter((m) => m.clubId === currentClubId) }, CLUB_ADMINISTRATORS,
+      ),
       /** The medical file: injuries and their detail. Mirrors MEDICAL_ROLES on the workload routes. */
       canReadMedicalRecords: holdsClubRole(holder, MEDICAL_ROLES),
       /** Contracts, wages and payments. Mirrors FINANCE_ROLES. */

@@ -38,6 +38,12 @@ export const MEDICAL_ROLES: readonly R[] = unique(CLUB_ADMINISTRATORS, [R.MEDICA
 /** Contracts, wages, payments and invoices. */
 export const FINANCE_ROLES: readonly R[] = unique(CLUB_ADMINISTRATORS, [R.FINANCE_MANAGER]);
 
+/** Marking who trained: the technical staff and the physiotherapist. Whoever keeps the accounts reads the register. */
+export const TRAINING_REGISTER_ROLES: readonly R[] = unique([...TEAM_MANAGING_ROLES], [R.PHYSIO]);
+
+/** Marking who came to a match: the same people, and the analyst. */
+export const MATCH_REGISTER_ROLES: readonly R[] = unique(TRAINING_REGISTER_ROLES, [R.ANALYST]);
+
 /** Match events, statistics, competitions and video work. */
 export const TECHNICAL_ROLES: readonly R[] = unique([...TEAM_MANAGING_ROLES], [R.ANALYST]);
 

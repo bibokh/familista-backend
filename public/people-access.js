@@ -111,6 +111,26 @@
     return !list || list.indexOf(role) >= 0;
   }
 
+  /**
+   * The teams whose people this person manages (`effectiveAccess.managesPeopleOfTeams`): null for the whole club,
+   * and when the server did not say, which leaves the decision to its refusal.
+   */
+  function managedTeams() {
+    try {
+      var ea = ((window.State && window.State.context) || {}).effectiveAccess || {};
+      return Array.isArray(ea.managesPeopleOfTeams) ? ea.managesPeopleOfTeams : null;
+    } catch (_) { return null; }
+  }
+
+  /** Whether all of these teams are theirs to manage. No team is the whole club. */
+  function mayManageTeams(ids) {
+    var mine = managedTeams();
+    return !mine || (ids.length > 0 && ids.every(function (id) { return mine.indexOf(id) >= 0; }));
+  }
+
+  /** The teams this person may give somebody. */
+  function givableTeams() { return PA.teams.filter(function (t) { return mayManageTeams([t.id]); }); }
+
   function invitableRoles() {
     var all = canAppointPresident() ? ['CLUB_OWNER'].concat(INVITABLE) : INVITABLE.slice();
     return all.filter(mayManageRole);
@@ -125,6 +145,9 @@
   // change it, and the server refuses everybody else.
   var ABOVE_PROTECTED = '<div class="pa-protected" title="Only a role above this one may change it">'
     + 'Protected · managed by the club president</div>';
+
+  // Somebody of another team, or of the whole club, seen by the administrator of one.
+  var SCOPE_PROTECTED = '<div class="pa-protected">Protected · outside the teams you manage</div>';
 
   // The two roles that manage a club. Everything else is ordinary staff, and
   // nothing promotes itself into this list by accident — it is written out.
@@ -311,6 +334,8 @@
         actions = PRESIDENT_PROTECTED;
       } else if (!mayManageRole(m.role)) {
         actions = ABOVE_PROTECTED;
+      } else if (!mayManageTeams(m.teamId ? [m.teamId] : [])) {
+        actions = SCOPE_PROTECTED;
       } else if (lastOwner) {
         // Named, not merely disabled: a control that refuses without saying why
         // is the same as a broken one.
@@ -382,6 +407,8 @@
           ? PRESIDENT_PROTECTED
           : !mayManageRole(v.role)
             ? ABOVE_PROTECTED
+            : !mayManageTeams(ids)
+            ? SCOPE_PROTECTED
             : btn('paResend', v.id, 'Resend', busy) + btn('paRevoke', v.id, 'Revoke', busy, 'danger');
       }
       return '<div class="pa-row pa-row--inv">'
@@ -553,8 +580,8 @@
              }).join('') + '</select>')
       +     '<div class="pa-scope">'
       +       '<div class="pa-lab">Access scope</div>'
-      +       '<label class="pa-radio"><input type="radio" name="scope" value="club"> '
-      +         '<span><b>The whole club</b><em>Every team, now and in future. Give this only to people who run the club.</em></span></label>'
+      +       (managedTeams() ? '' : '<label class="pa-radio"><input type="radio" name="scope" value="club"> '
+      +         '<span><b>The whole club</b><em>Every team, now and in future. Give this only to people who run the club.</em></span></label>')
       +       '<label class="pa-radio"><input type="radio" name="scope" value="teams" checked> '
       +         '<span><b>Specific teams</b><em>They reach only what you tick. This is the safe default.</em></span></label>'
       +       '<div class="pa-teamlist" id="pa-teamlist">' + teamPicker() + '</div>'
@@ -598,7 +625,7 @@
     if (!PA.teams.length) {
       return '<div class="pa-teamlist-none">This club has no teams yet. Create one first, or invite with club-wide access.</div>';
     }
-    return PA.teams.map(function (t) {
+    return givableTeams().map(function (t) {
       return '<label class="pa-check"><input type="checkbox" name="teamIds" value="' + esc(t.id) + '"> '
         + '<span data-user-content>' + esc(t.name) + '</span></label>';
     }).join('');
@@ -810,7 +837,7 @@
       choose({
         title: 'Change team access', subject: fullName(m.user), body: 'What this membership reaches.',
         label: 'Team', value: m.teamId || '', confirm: 'Save access',
-        options: [['', 'The whole club']].concat(PA.teams.map(function (t) { return [t.id, t.name]; })),
+        options: (managedTeams() ? [] : [['', 'The whole club']]).concat(givableTeams().map(function (t) { return [t.id, t.name]; })),
       }).then(function (teamId) {
         if (teamId === null) return;
         var next = teamId || null;

@@ -18,7 +18,7 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-o.controller';
 import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
-import { CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES } from '../security/club-roles';
+import { CLUB_ADMINISTRATORS, CLUB_STAFF, FINANCE_ROLES, MATCH_REGISTER_ROLES, TRAINING_REGISTER_ROLES } from '../security/club-roles';
 import { guardTeamScopedRouter, requireNamedRows, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 import { requirePlatformAuthority } from '../middleware/platform-authority.middleware';
@@ -59,9 +59,9 @@ router.get   ('/ops/guardians/:playerId',                          staff, ctrl.l
 router.delete('/ops/guardians/:id',                      authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),         ctrl.unlinkGuardian);
 
 // ── Operations: attendance ─────────────────────────────────────────────
-router.post('/ops/attendance/training',                  authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','SUPER_ADMIN'), ctrl.markTrainingAttendance);
+router.post('/ops/attendance/training',                  authorizeClub(TRAINING_REGISTER_ROLES), ctrl.markTrainingAttendance);
 router.get ('/ops/attendance/training/:sessionId',               staff, requireRowTeamPrivate('trainingSession', 'sessionId'), ctrl.listTrainingAttendance);
-router.post('/ops/attendance/match',                     authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','COACH','MANAGER','ANALYST','SUPER_ADMIN'), ctrl.markMatchAttendance);
+router.post('/ops/attendance/match',                     authorizeClub(MATCH_REGISTER_ROLES), ctrl.markMatchAttendance);
 router.get ('/ops/attendance/match/:matchId',                    staff, ctrl.listMatchAttendance);
 
 // ── Operations: payments ───────────────────────────────────────────────
