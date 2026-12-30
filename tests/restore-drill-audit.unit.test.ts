@@ -13,7 +13,7 @@ import path from 'path';
 jest.mock('../src/config/database', () => ({ prisma: {} }));
 
 import { computeRowHash } from '../src/security/audit-chain.service';
-import { fold } from '../src/platform/intelligence/emergency-stop';
+import { fold, STOP_CONTRACT, STOP_ENGAGED, STOP_REFUSED, STOP_RELEASED } from '../src/platform/intelligence/emergency-stop';
 import { canonical as registryCanonical } from '../src/platform/agents/registry';
 import { chainHash, digestOf } from '../src/platform/agents/trace-chain';
 import { LOOP_RUN_GENESIS as LAB_LOOP_RUN_GENESIS } from '../lab/orchestrator/loop-execution';
@@ -75,6 +75,14 @@ describe('the verifier computes what the application writes', () => {
     const edited = clone(rows); edited[1].metadata.reason = 'edited';
     expect(fold(edited.map((r) => r.metadata))).toMatchObject({ status: 'UNAVAILABLE', cause: 'INTEGRITY' });
     expect(audit.verifyStopChain(edited).ok).toBe(false);
+  });
+
+  // The verifier selects stop rows by action name. Were the application to rename an action, a restored stop chain
+  // would read as "no records" and pass; this pin turns that drift into a failing test instead.
+  it('selects stop rows by the application\'s own action names and contract', () => {
+    expect(audit.STOP_ACTIONS).toEqual({ [STOP_ENGAGED]: 'ENGAGED', [STOP_RELEASED]: 'RELEASED' });
+    expect(audit.STOP_CONTRACT).toBe(STOP_CONTRACT);
+    expect(Object.keys(audit.STOP_ACTIONS)).not.toContain(STOP_REFUSED);
   });
 
   it('uses the registry\'s canonical form and the trace chain\'s hash', () => {
