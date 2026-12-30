@@ -25,6 +25,7 @@ import {
   isValidTimeZone,
 } from '../src/competition/match-scheduling';
 import * as weather from '../src/competition/match-weather.service';
+import { teamsReached } from '../src/identity/club-standing';
 
 const ROOT = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -330,11 +331,12 @@ describe('one club, many teams, and control does not spill between them', () => 
   it('and the guard that backs it up is decided by the assignment, not by a role name', () => {
     const GUARD = read('src/middleware/tenant-guard.middleware.ts');
     expect(GUARD).not.toContain('TEAM_BOUND_ROLES');
-    expect(GUARD).toContain('function isTeamScoped(role: UserRole | undefined): boolean');
-    expect(GUARD).toContain("return role !== ('SUPER_ADMIN' as UserRole);");
-    // A legacy account with no memberships at all stays club-wide: a migration
-    // must not lock out users it was never about.
-    expect(GUARD).toContain('const hasClubWide = memberships.length === 0 || memberships.some((m) => !m.teamId);');
+    // Platform authority aside, the teams are the ones the memberships name.
+    expect(GUARD).toContain('if (hasPlatformAuthority(u)) return null;');
+    expect(GUARD).toContain('return teamsReached(memberships);');
+    expect(teamsReached([{ teamId: 't1', role: 'HEAD_COACH' }, { teamId: 't2', role: 'SCOUT' }])).toEqual(new Set(['t1', 't2']));
+    expect(teamsReached([{ teamId: 't1', role: 'HEAD_COACH' }, { teamId: null, role: 'CLUB_ADMIN' }])).toBeNull();
+    expect(teamsReached([])).toEqual(new Set());
   });
 
   it('the club\'s teams and what may be done with each are one answer', () => {

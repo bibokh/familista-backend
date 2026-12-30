@@ -21,14 +21,17 @@
 //                         the ordinary club member, and does not pretend to a
 //                         per-team separation the data cannot express.
 
-import type { Request, Response, NextFunction, Router } from 'express';
+import type { Request, RequestHandler, Response, NextFunction, Router } from 'express';
 import type { MembershipRole } from '@prisma/client';
 import { prisma } from '../config/database';
 import * as teamAccess from '../identity/team-access.service';
 import { tenantGuard } from './tenant-guard.middleware';
 import { meetsMembershipRank } from './tenant.middleware';
-import { ForbiddenError } from '../utils/errors';
+import { ForbiddenError, NotFoundError } from '../utils/errors';
 import { resolvePlatformAuthority } from '../platform/access-levels';
+import { FINANCE_ROLES, holdsClubRole } from '../security/club-roles';
+import { roleReaches, teamReached, teamsOfActingRole, teamsOfRoles, WHOLE_CLUB } from '../security/role-reach';
+import { AI_RECORD, namesPlayers, readsClubAccounts, teamOfNewJob, teamsOfRecord, type AIRecordName } from '../security/ai-record-teams';
 import { traceAuthz } from '../observability/trace.middleware';
 
 /** Whether the request carries a session at all. A route that authenticates
@@ -57,17 +60,14 @@ export function actorOfRequest(req: Request): teamAccess.TeamActor {
 }
 
 /** Where a team id may legitimately arrive from, in the order it is looked for. */
-function teamIdFrom(req: Request, params: string[]): string | null {
+/** Every id the request names under these keys, wherever it names it: the path, the query and the body. */
+function idsNamedIn(req: Request, keys: string[]): string[] {
   const body = (req.body ?? {}) as Record<string, unknown>;
-  for (const key of params) {
-    const fromParam = req.params?.[key];
-    if (typeof fromParam === 'string' && fromParam) return fromParam;
-    const fromQuery = req.query?.[key];
-    if (typeof fromQuery === 'string' && fromQuery) return fromQuery;
-    const fromBody = body[key];
-    if (typeof fromBody === 'string' && fromBody) return fromBody;
-  }
-  return null;
+  // What a job is given to work on is part of what the request names.
+  const input = (body.input && typeof body.input === 'object' ? body.input : {}) as Record<string, unknown>;
+  // A key may carry a list (a playlist's clips, a repeated query parameter): each of them is named.
+  const named = keys.flatMap((key) => [req.params?.[key], req.query?.[key], body[key], input[key]]).flat();
+  return [...new Set(named.filter((v): v is string => typeof v === 'string' && v !== ''))];
 }
 
 /**
@@ -79,10 +79,74 @@ export const TEAM_ID_KEYS = ['teamId', 'academyTeamId', 'ageGroupTeamId'];
 
 type Mode = 'view' | 'private' | 'manage';
 
-async function enforce(actor: teamAccess.TeamActor, teamId: string, mode: Mode): Promise<void> {
-  if (mode === 'manage') { await teamAccess.assertCanManageTeam(actor, teamId); return; }
-  if (mode === 'private') { await teamAccess.assertCanViewTeamPrivate(actor, teamId); return; }
-  await teamAccess.assertCanViewTeam(actor, teamId);
+async function enforce(req: Request, teamId: string, mode: Mode): Promise<void> {
+  const actor = actorOfRequest(req);
+  // The team's shell: every member of the club may see it, in whatever role.
+  if (mode === 'view') { await teamAccess.assertCanViewTeam(actor, teamId); return; }
+  if (mode === 'manage') await teamAccess.assertCanManageTeam(actor, teamId);
+  else await teamAccess.assertCanViewTeamPrivate(actor, teamId);
+  assertRoleHeldFor(req, teamId);
+}
+
+/** For a handler that finds the team itself: the same question its route would have asked. */
+export const assertTeamPrivateFor = (req: Request, teamId: string): Promise<void> => enforce(req, teamId, 'private');
+
+/**
+ * The teams a list is narrowed to for this request; undefined for the whole club.
+ * Those the caller has private sight of and, of those, the ones they hold the
+ * route's role for.
+ */
+export async function teamsReadIn(req: Request): Promise<string[] | undefined> {
+  const scope = await teamAccess.privateTeamScope(actorOfRequest(req));
+  const byRole = teamsOfRoles(req);
+  if (scope.unrestricted) return byRole ?? undefined;
+  return byRole ? scope.teamIds.filter((id) => byRole.includes(id)) : scope.teamIds;
+}
+
+/** `teamsReadIn` for a list whose rows are shown by role: of those teams, the ones that role is held for. */
+export async function teamsReadAsActing(req: Request): Promise<string[] | undefined> {
+  const teams = await teamsReadIn(req);
+  const acting = teamsOfActingRole(req);
+  if (!acting) return teams;
+  return teams ? teams.filter((id) => acting.includes(id)) : acting;
+}
+
+/**
+ * The team of an AI job this request starts. A medical scan and a scouting
+ * shortlist go through the players of a whole team: started by somebody who works with one team, it is that team's; by
+ * somebody who works with several, it says which.
+ */
+export async function teamOfJobStarted(req: Request, agent: string, named: { teamId?: string | null; matchId?: string | null }, input: unknown): Promise<string | null> {
+  if (readsClubAccounts(agent)) {
+    if (!holdsClubRole(req.user, FINANCE_ROLES, WHOLE_CLUB)) throw new ForbiddenError('Your role in this club does not allow this');
+    return null;
+  }
+  const team = await teamOfNewJob(named, input);
+  if (team || !namesPlayers(agent)) return team;
+  const mine = await teamsReadAsActing(req);
+  if (!mine) return null;
+  if (mine.length !== 1) throw new ForbiddenError('A team must be named for this request');
+  return mine[0];
+}
+
+/** The role the route asked for is held for this team, not only for another one (security/role-reach.ts). */
+function assertRoleHeldFor(req: Request, team: string): void {
+  if (!teamReached(req, team)) throw new ForbiddenError('Your role in this club does not allow this');
+}
+
+/** `accounts`: a row of the club's accounts. Of no team, it is for who keeps them for the whole club. */
+interface OwnedRow { clubId: string | null; teamId: string | null; accounts?: boolean }
+const OWNER = { clubId: true, teamId: true } as const;
+
+/** The rule for a row: its team's where it has one, its club's where it has none. */
+async function enforceRow(req: Request, row: OwnedRow, mode: Mode): Promise<void> {
+  if (row.teamId) { await enforce(req, row.teamId, mode); return; }
+  const actor = actorOfRequest(req);
+  if (row.clubId === actor.clubId || await resolvePlatformAuthority(actor)) {
+    if (row.accounts) assertRoleHeldFor(req, WHOLE_CLUB);
+    return;
+  }
+  throw new ForbiddenError('That belongs to another club');
 }
 
 /**
@@ -96,12 +160,10 @@ export function requireTeamPrivate(opts: { keys?: string[]; required?: boolean }
   const keys = opts.keys ?? TEAM_ID_KEYS;
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
-      const teamId = teamIdFrom(req, keys);
-      if (!teamId) {
-        if (opts.required) throw new ForbiddenError('A team must be named for this request');
-        return next();
-      }
-      await enforce(actorOfRequest(req), teamId, 'private');
+      const teamIds = idsNamedIn(req, keys);
+      if (!teamIds.length && opts.required) throw new ForbiddenError('A team must be named for this request');
+      // Every team the request names, not the first: a handler may read any of them.
+      for (const teamId of teamIds) await enforce(req, teamId, 'private');
       next();
     } catch (err) { next(err); }
   };
@@ -112,12 +174,10 @@ export function requireTeamManage(opts: { keys?: string[]; required?: boolean } 
   const keys = opts.keys ?? TEAM_ID_KEYS;
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
-      const teamId = teamIdFrom(req, keys);
-      if (!teamId) {
-        if (opts.required) throw new ForbiddenError('A team must be named for this request');
-        return next();
-      }
-      await enforce(actorOfRequest(req), teamId, 'manage');
+      const teamIds = idsNamedIn(req, keys);
+      if (!teamIds.length && opts.required) throw new ForbiddenError('A team must be named for this request');
+      // Every team the request names, not the first: a handler may read any of them.
+      for (const teamId of teamIds) await enforce(req, teamId, 'manage');
       next();
     } catch (err) { next(err); }
   };
@@ -160,6 +220,7 @@ export function requireClubWideManage() {
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
       await teamAccess.assertClubWideManageAuthority(actorOfRequest(req));
+      assertRoleHeldFor(req, WHOLE_CLUB);
       traceAuthz(req, 'requireClubWideManage', true);
       next();
     } catch (err) {
@@ -209,6 +270,9 @@ export function requireActingClubMembership(minRole: MembershipRole) {
       if (!meetsMembershipRank(memberships.map((m) => m.role), minRole)) {
         throw new ForbiddenError(`Insufficient membership role (need ${minRole} or higher)`);
       }
+      if (!roleReaches(req, (held) => meetsMembershipRank([held], minRole))) {
+        throw new ForbiddenError('Your role in this club does not allow this');
+      }
       traceAuthz(req, 'requireActingClubMembership', true, { need: String(minRole) });
       next();
     } catch (err) {
@@ -226,8 +290,8 @@ export function requireActingClubMembership(minRole: MembershipRole) {
  * attributes, his statistics, his attendance, his medical availability — is
  * that team's private content. Reading takes private sight of his team;
  * changing him takes an assignment to manage it. A player on no team at all
- * belongs to no team workspace, so there is no team rule to apply and the
- * club scope the service already enforces is the whole of it.
+ * belongs to no team workspace, so there is no team rule to apply — but he
+ * still belongs to a club, and that boundary is applied here like any other.
  */
 export function requirePlayerTeamAccess(param = 'id') {
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -238,11 +302,11 @@ export function requirePlayerTeamAccess(param = 'id') {
         where: { id: playerId },
         select: { clubId: true, teamId: true },
       });
-      // No such player, or one in another club: the service answers that — 404
-      // and the tenant guard respectively — and this gate does not pre-empt it.
-      if (!player || !player.teamId) return next();
+      // No such player: the service answers that with a 404, and this gate does
+      // not pre-empt it.
+      if (!player) return next();
       const write = req.method !== 'GET' && req.method !== 'HEAD';
-      await enforce(actorOfRequest(req), player.teamId, write ? 'manage' : 'private');
+      await enforceRow(req, player, write ? 'manage' : 'private');
       traceAuthz(req, 'requirePlayerTeamAccess', true, { mode: write ? 'manage' : 'private' });
       next();
     } catch (err) {
@@ -264,7 +328,7 @@ export function requireTeamRowAccess(param = 'id') {
       const teamId = req.params?.[param];
       if (!teamId) return next();
       const write = req.method !== 'GET' && req.method !== 'HEAD';
-      await enforce(actorOfRequest(req), teamId, write ? 'manage' : 'view');
+      await enforce(req, teamId, write ? 'manage' : 'view');
       next();
     } catch (err) { next(err); }
   };
@@ -305,7 +369,7 @@ export function requireTrainingSessionAccess(param = 'id') {
         else await teamAccess.assertAnyTeamPrivateAccess(actor);
         return next();
       }
-      await enforce(actor, row.teamId, write ? 'manage' : 'private');
+      await enforce(req, row.teamId, write ? 'manage' : 'private');
       next();
     } catch (err) { next(err); }
   };
@@ -322,9 +386,10 @@ export function requireTeamManageForCreate(opts: { keys?: string[] } = {}) {
   const keys = opts.keys ?? TEAM_ID_KEYS;
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
-      const teamId = teamIdFrom(req, keys);
+      const teamIds = idsNamedIn(req, keys);
       const actor = actorOfRequest(req);
-      if (teamId) { await enforce(actor, teamId, 'manage'); return next(); }
+      for (const teamId of teamIds) await enforce(req, teamId, 'manage');
+      if (teamIds.length) return next();
       // No team named. Somebody who manages exactly one team is naming it by
       // implication, and the controller resolves it the same way — from their
       // memberships, never from the request. Anybody else is creating a row
@@ -358,14 +423,136 @@ export function requireMatchTeamAccess(param = 'id') {
         where: { id: matchId },
         select: { clubId: true, teamId: true },
       });
-      if (!row || !row.teamId) return next();
+      if (!row) return next();
       const write = req.method !== 'GET' && req.method !== 'HEAD';
-      await enforce(actorOfRequest(req), row.teamId, write ? 'manage' : 'private');
+      await enforceRow(req, row, write ? 'manage' : 'private');
       next();
     } catch (err) { next(err); }
   };
 }
 
+/** What a request names: a row, by the parameter, query or body key that carries its id. */
+export type NamedRow = 'player' | 'match' | 'trainingSession' | 'injury' | 'matchEvent' | 'videoAsset' | 'videoClip' | 'videoAnnotation' | 'videoPlaylist' | 'deviceSession' | 'payment' | 'playerContract';
+
+/**
+ * A clip belongs to its own team where it names one, else to its recording's.
+ * The recording is asked for by itself: its table answers only a query that says
+ * who is asking, and a relation read from another table's query does not.
+ */
+async function ownerOfClip(id: string): Promise<OwnedRow | null> {
+  const clip = await prisma.videoClip.findUnique({ where: { id }, select: { ...OWNER, assetId: true } });
+  if (!clip || clip.teamId) return clip;
+  const asset = await prisma.videoAsset.findUnique({ where: { id: clip.assetId }, select: { teamId: true } });
+  return { clubId: clip.clubId, teamId: asset?.teamId ?? null };
+}
+
+/** A sensor session belongs to its own team where it names one, else to that of the match or the training it recorded. */
+async function ownerOfDeviceSession(id: string): Promise<OwnedRow | null> {
+  const session = await prisma.deviceSession.findUnique({ where: { id }, select: { ...OWNER, matchId: true, trainingSessionId: true } });
+  if (!session || session.teamId) return session;
+  const recorded = session.matchId ? await prisma.match.findUnique({ where: { id: session.matchId }, select: { teamId: true } })
+    : session.trainingSessionId ? await prisma.trainingSession.findUnique({ where: { id: session.trainingSessionId }, select: { teamId: true } }) : null;
+  return { clubId: session.clubId, teamId: recorded?.teamId ?? null };
+}
+
+/** A bill and a contract are kept by who keeps the accounts of the player's team. */
+async function accountsOf(row: { clubId: string } | null, playerId: string | null | undefined): Promise<OwnedRow | null> {
+  const player = row && playerId ? await prisma.player.findUnique({ where: { id: playerId }, select: { teamId: true } }) : null;
+  return row && { clubId: row.clubId, teamId: player?.teamId ?? null, accounts: true };
+}
+
+const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
+  player: (id) => prisma.player.findUnique({ where: { id }, select: OWNER }),
+  match: (id) => prisma.match.findUnique({ where: { id }, select: OWNER }),
+  trainingSession: (id) => prisma.trainingSession.findUnique({ where: { id }, select: OWNER }),
+  injury: async (id) => {
+    const row = await prisma.injuryRecord.findUnique({ where: { id }, select: { clubId: true, player: { select: { teamId: true } } } });
+    return row && { clubId: row.clubId, teamId: row.player?.teamId ?? null };
+  },
+  matchEvent: async (id) => {
+    const row = await prisma.matchEvent.findUnique({ where: { id }, select: { clubId: true, match: { select: { teamId: true } } } });
+    return row && { clubId: row.clubId, teamId: row.match?.teamId ?? null };
+  },
+  videoAsset: (id) => prisma.videoAsset.findUnique({ where: { id }, select: OWNER }),
+  videoClip: ownerOfClip,
+  videoAnnotation: async (id) => {
+    const row = await prisma.videoAnnotation.findUnique({ where: { id }, select: { clipId: true } });
+    return row && ownerOfClip(row.clipId);
+  },
+  videoPlaylist: (id) => prisma.videoPlaylist.findUnique({ where: { id }, select: OWNER }),
+  deviceSession: ownerOfDeviceSession,
+  payment: async (id) => {
+    const row = await prisma.operationsPayment.findUnique({ where: { id }, select: { clubId: true, payerPlayerId: true } });
+    return accountsOf(row, row?.payerPlayerId);
+  },
+  playerContract: async (id) => {
+    const row = await prisma.playerContractRecord.findUnique({ where: { id }, select: { clubId: true, playerId: true } });
+    return accountsOf(row, row?.playerId);
+  },
+};
+
+/**
+ * The same rule for a row the request names some other way: in the body, or by
+ * the id of something that hangs off a player, a match or a recording.
+ *
+ * It asks for private sight of the row's team, whatever the method. WHAT the
+ * caller may do with it is the role's question, asked by `authorizeClub` on the
+ * same route: a physiotherapist amends an injury without managing the team, and
+ * an analyst records a match event the same way.
+ */
+export function requireRowTeamPrivate(row: NamedRow, key: string) {
+  return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
+    try {
+      for (const id of idsNamedIn(req, [key])) {
+        const owned = await ROW_OWNER[row](id);
+        // No such row: the handler answers that with a 404.
+        if (owned) await enforceRow(req, owned, 'private');
+      }
+      next();
+    } catch (err) { next(err); }
+  };
+}
+
+/**
+ * The same rule for an AI record named by its id, answered as its policy does
+ * (security/ai-read-policy.ts): a record the caller may not see is not found.
+ */
+export function requireAIRecordTeam(record: AIRecordName, param = 'id') {
+  return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
+    try {
+      const row = await AI_RECORD[record].find(req.params[param]);
+      // No such record, or another club's: the handler answers that.
+      if (!row || row.clubId !== actorOfRequest(req).clubId) return next();
+      if (row.wholeClub && await teamsReadAsActing(req)) throw new NotFoundError(AI_RECORD[record].label);
+      const teams = await teamsOfRecord(row);
+      if (teams.includes(null)) return next();
+      // Two teams' people may read it: the one the caller acts for comes first.
+      const inOne = (of: string[] | undefined) => teams.find((id): id is string => id !== null && (!of || of.includes(id)));
+      const team = inOne(await teamsReadAsActing(req)) ?? inOne(await teamsReadIn(req));
+      if (!team) throw new NotFoundError(AI_RECORD[record].label);
+      await enforce(req, team, 'private');
+      next();
+    } catch (err) { next(err); }
+  };
+}
+
+/** The keys that mean one thing wherever a request carries them, and the row each names. */
+const ROW_KEYS: ReadonlyArray<readonly [NamedRow, string]> = [
+  ['player', 'playerId'], ['match', 'matchId'], ['trainingSession', 'trainingSessionId'],
+];
+
+/**
+ * The same rule for every player, match and training session a request names in
+ * its query or its body, whichever of the router's routes it is for. The path is
+ * the parameter guards' (`guardTeamScopedRouter`).
+ *
+ * Not for the routers that work across clubs by design (the transfer market, the
+ * league), where another club's player is what the request is about, nor for a
+ * record somebody keeps as a player's guardian: that is asked where it is kept.
+ */
+export function requireNamedRows(): RequestHandler[] {
+  return [requireTeamPrivate({ keys: ['teamId'] }), ...ROW_KEYS.map(([row, key]) => requireRowTeamPrivate(row, key))];
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Installing the boundary on a whole router
@@ -386,12 +573,13 @@ export function requireMatchTeamAccess(param = 'id') {
 //                       and a team-pinned membership must match the row's team.
 //   the team boundary   private sight to read, an assignment to write.
 //
-// `queryAndBody` adds the check for a team id that arrives as `?teamId=` or in
-// a JSON body. That one needs no route parameter, so it is a plain `use`.
+// `queryAndBody` adds the check for a team, a player, a match or a training
+// session that arrives in the query string or in a JSON body. That one needs no
+// route parameter, so it is a plain `use`.
 
 export interface GuardOptions {
-  /** Also check a team id arriving in the query string or the body. Default true. */
-  queryAndBody?: boolean;
+  /** Also check what arrives in the query string or the body. Default true; 'team' leaves the rows to the router. */
+  queryAndBody?: boolean | 'team';
   /** Parameter names to guard. Defaults to teamId, playerId and matchId. */
   params?: Array<'teamId' | 'playerId' | 'matchId'>;
 }
@@ -426,9 +614,9 @@ export function guardTeamScopedRouter(router: Router, opts: GuardOptions = {}): 
   }
 
   if (opts.queryAndBody !== false) {
-    // Only acts when a team is actually named: a club-wide read that names no
-    // team is left exactly as it was.
-    router.use(requireTeamPrivate({ keys: ['teamId'] }));
+    // Only acts on what is actually named: a club-wide read that names no team
+    // and no row is left exactly as it was.
+    router.use(...(opts.queryAndBody === 'team' ? [requireTeamPrivate({ keys: ['teamId'] })] : requireNamedRows()));
   }
 
   return router;

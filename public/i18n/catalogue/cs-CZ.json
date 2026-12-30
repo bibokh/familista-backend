@@ -141,7 +141,7 @@
   "Ended": "Ukončeno",
   "Erase": "Guma",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Každá věková kategorie je kompletní tým. Otevřete kartu a vstupte do celého jejího pracovního prostoru — Kádr, Sestava, Rozestavení, Taktika, Trénink, Zdraví, Zprávy a Video Intelligence. A-tým se řídí zvlášť v sekci Kádr.",
-  "Every team on the platform and the staff working in it": "Každý tým na platformě a realizační tým, který v něm pracuje",
+  "Every team and the staff working in it": "Každý tým a realizační tým, který v něm pracuje",
   "Excellent": "Výborné",
   "Excellent positional balance": "Výborná vyváženost postů",
   "Experience": "Zkušenosti",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Váš klub zatím nemá žádné akce.",
   "Familista has not published an event for your club yet.": "Familista zatím pro váš klub nezveřejnila žádnou akci.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Vytvořte ji tlačítkem Nová akce. Zůstane konceptem, který vidí jen organizátoři klubu, dokud ji nezveřejníte.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš."
+  "Events Familista publishes for every club, or for yours, appear here.": "Zde se zobrazují akce, které Familista zveřejňuje pro všechny kluby nebo pro ten váš.",
+  "Restricted": "Omezeno",
+  "Injury details are restricted to medical staff and administrators.": "Podrobnosti o zraněních jsou vyhrazeny lékařskému týmu a správcům.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Tréninkové zatížení a připravenost jsou vyhrazeny technickému a zdravotnickému personálu.",
+  "Contract details are restricted to administrators and finance.": "Podrobnosti smluv jsou vyhrazeny správcům a finančnímu oddělení.",
+  "This view is not open to your role in this club.": "Tento pohled není pro vaši roli v tomto klubu přístupný.",
+  "No active membership for the current club": "Žádné aktivní členství v aktuálním klubu",
+  "No active membership for the requested club": "Žádné aktivní členství v požadovaném klubu",
+  "Your role in this club does not allow this": "Vaše role v tomto klubu to neumožňuje",
+  "That belongs to another club": "To patří jinému klubu",
+  "Open draft": "Otevřít koncept",
+  "Message sent": "Zpráva odeslána",
+  "Your club already has a draft for this staff member. Open it to continue.": "Váš klub už má pro tohoto člena týmu koncept. Otevřete ho a pokračujte.",
+  "This draft was sent or withdrawn in the meantime.": "Tento koncept byl mezitím odeslán nebo stažen."
 }

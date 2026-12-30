@@ -122,7 +122,7 @@ describe('1 · an academy player\'s photo reaches the record', () => {
     // And the route it uses is the one that was already there, with the guard
     // it already had.
     const routes = fs.readFileSync(path.join(ROOT, 'src/routes/player.routes.ts'), 'utf8');
-    expect(routes).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);");
+    expect(routes).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);");
   });
 
   it('and the server still persists that field, and still reads it back', () => {

@@ -1,4 +1,4 @@
-import { UserRole } from '@prisma/client';
+import { MembershipRole, UserRole } from '@prisma/client';
 
 declare global {
   namespace Express {
@@ -6,8 +6,18 @@ declare global {
       user?: {
         id:    string;
         email: string;
+        /** What this person is in `clubId`, from their active membership there; the account role for the platform owner. */
         role:  UserRole;
-        clubId: string;                  // Effective clubId (currentClubId ?? primaryClubId)
+        clubId: string;                  // The club the request acts in (identity/club-standing.ts)
+
+        /** The membership roles held in `clubId`, as the club granted them. */
+        clubRoles?: MembershipRole[];
+        /** The same memberships with the team each was given for (null: the whole club). */
+        clubAssignments?: Array<{ role: MembershipRole; teamId: string | null }>;
+        /** The teams of `clubId` the memberships are pinned to; null when one covers the whole club. */
+        clubTeamIds?: string[] | null;
+        /** The role the administrators' second-factor rule is asked about: of any club, not of `clubId`. */
+        mfaRole?: UserRole;
 
         // ── Phase A: multi-tenant context ──
         primaryClubId?: string;          // Original User.clubId — kept for back-compat

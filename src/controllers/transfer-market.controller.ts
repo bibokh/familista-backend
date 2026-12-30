@@ -10,6 +10,7 @@ import * as con from '../transfer-market/transfer-contract.service';
 import * as opm from '../transfer-market/transfer-open-market.service';
 import { sendSuccess, sendCreated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { CLUB_STAFF, holdsClubRole } from '../security/club-roles';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function requireUUID(id: string | undefined, name: string): string {
@@ -19,6 +20,9 @@ function requireUUID(id: string | undefined, name: string): string {
 function actor(req: Request): svc.MarketActor {
   return { userId: req.user!.id, clubId: req.user!.clubId, role: req.user!.role };
 }
+
+/** Whether the reader is one of the club's staff, whom its transfer business is for. */
+const desk = (req: Request): { desk: boolean } => ({ desk: holdsClubRole(req.user, CLUB_STAFF) });
 
 export async function readMarket(req: Request, res: Response, next: NextFunction) {
   try {
@@ -163,7 +167,7 @@ export async function readOwnNeeds(req: Request, res: Response, next: NextFuncti
   catch (err) { return next(err); }
 }
 export async function readMarketNeeds(req: Request, res: Response, next: NextFunction) {
-  try { return sendSuccess(res, await neg.readMarketNeeds(actor(req))); }
+  try { return sendSuccess(res, await neg.readMarketNeeds(actor(req), desk(req))); }
   catch (err) { return next(err); }
 }
 
@@ -181,7 +185,7 @@ export async function matchesForPlayer(req: Request, res: Response, next: NextFu
 export async function matchesForNeed(req: Request, res: Response, next: NextFunction) {
   try {
     const id = requireUUID(req.params.needId, 'needId');
-    return sendSuccess(res, await neg.matchesForNeed(actor(req), id));
+    return sendSuccess(res, await neg.matchesForNeed(actor(req), id, desk(req)));
   } catch (err) { return next(err); }
 }
 
@@ -244,7 +248,7 @@ export async function cancelAuction(req: Request, res: Response, next: NextFunct
 // to the caller's own club — the request cannot ask for another club's side.
 export async function readMarketFeed(req: Request, res: Response, next: NextFunction) {
   try {
-    return sendSuccess(res, await neg.readMarketFeed(actor(req)));
+    return sendSuccess(res, await neg.readMarketFeed(actor(req), desk(req)));
   } catch (err) { return next(err); }
 }
 
@@ -337,14 +341,14 @@ export async function renewPlayerContract(req: Request, res: Response, next: Nex
 export async function readOpenMarket(req: Request, res: Response, next: NextFunction) {
   try {
     const includeClosed = String(req.query.includeClosed || '') === 'true';
-    return sendSuccess(res, await opm.readOpenMarket(actor(req), { includeClosed }));
+    return sendSuccess(res, await opm.readOpenMarket(actor(req), { includeClosed, ...desk(req) }));
   } catch (err) { return next(err); }
 }
 
 export async function readOpenListing(req: Request, res: Response, next: NextFunction) {
   try {
     const id = requireUUID(req.params.listingId, 'listingId');
-    return sendSuccess(res, await opm.readOpenListing(actor(req), id));
+    return sendSuccess(res, await opm.readOpenListing(actor(req), id, desk(req)));
   } catch (err) { return next(err); }
 }
 

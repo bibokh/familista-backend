@@ -294,18 +294,16 @@ describe('9-10 · and an empty list still means empty', () => {
     // and cannot be cleared. It must not conjure a membership.
     expect(state.users.find((u) => u.id === NOBODY)!.clubId).toBe(CLUB);
     const ctx = await getContext(NOBODY);
-    expect(ctx.availableClubs.map((c: Row) => c.id)).toEqual([CLUB]);
-    // The legacy fallback is deliberate and predates memberships; what matters
-    // is that it grants nothing beyond appearing.
-    expect(ctx.availableClubs[0].roles).toEqual([]);
+    expect(ctx.availableClubs).toEqual([]);
+    expect(ctx.currentClubId).toBeNull();
     expect(ctx.currentClubRole).toBeNull();
   });
 
   it('10 · a suspended or removed membership makes no club visible', async () => {
     const ctx = await getContext(GONE);
-    // Their only membership is inactive, so it contributes no club. What is
-    // left is the legacy column alone, with no role attached to it.
-    expect(ctx.availableClubs[0]?.roles ?? []).toEqual([]);
+    // Their only membership is inactive, so it contributes no club, and the
+    // legacy column is not a way back to one.
+    expect(ctx.availableClubs).toEqual([]);
     expect(ctx.currentClubRole).toBeNull();
 
     // And a suspension takes the club away again for somebody who had it.

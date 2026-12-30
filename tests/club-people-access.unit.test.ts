@@ -192,6 +192,7 @@ import * as ctx from '../src/services/context.service';
 import * as teamAccess from '../src/identity/team-access.service';
 import { isPlatformOwner } from '../src/platform/access-levels';
 import { assertPlatformOwner } from '../src/platform/system.service';
+import { accountRoleFor } from '../src/identity/club-standing';
 
 const ROOT = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -702,11 +703,9 @@ describe('the platform owner is untouched by any of this', () => {
 
   it('and no invitation can mint one', () => {
     const svc = read('src/identity/invitation.service.ts');
-    expect(svc).toContain('function accountRoleFor');
+    expect(svc).toContain("import { accountRoleFor } from './club-standing'");
     expect(svc).not.toMatch(/platformAdmin\.(create|upsert|update)/);
     // The one branch that could have produced it, explicitly closed.
-    expect(svc).toMatch(/Nobody gets SUPER_ADMIN/);
-    const acct = svc.slice(svc.indexOf('function accountRoleFor'));
-    expect(acct).toContain("String(role) !== 'SUPER_ADMIN'");
+    expect(Object.values(MembershipRole).map((r) => accountRoleFor(r))).not.toContain('SUPER_ADMIN');
   });
 });

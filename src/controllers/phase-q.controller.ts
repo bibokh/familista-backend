@@ -35,6 +35,9 @@ import * as SuccessionSvc  from '../intelligence/succession.service';
 import * as CompetitionSvc from '../competition/competition.service';
 // Algorithms Step 2 — production telemetry of the registered algorithms
 import { observedAsync } from '../algorithms/telemetry';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
+import { FINANCE_ROLES, MEDICAL_ROLES, VIDEO_PUBLISHING_ROLES, holdsClubRole } from '../security/club-roles';
+import { WHOLE_CLUB } from '../security/role-reach';
 import { observeMatchRatings } from '../player-stats/rating-observation';
 
 // ─── Actor helpers ────────────────────────────────────────────────────────────
@@ -45,6 +48,14 @@ function actor(req: Request): { userId: string; clubId: string; role?: string } 
     clubId: (req as any).user?.clubId  ?? '',
     role:   (req as any).user?.role,
   };
+}
+
+/** A clip's public link is for the people who may make one. */
+function presentClip<T extends { shareToken?: string | null; teamId?: string | null }>(req: Request, clip: T): T {
+  return holdsClubRole(req.user, VIDEO_PUBLISHING_ROLES, clip.teamId) ? clip : { ...clip, shareToken: null };
+}
+function presentClips<T extends { shareToken?: string | null; teamId?: string | null }>(req: Request, page: { items: T[]; total: number }): { items: T[]; total: number } {
+  return { ...page, items: page.items.map((c) => presentClip(req, c)) };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -144,8 +155,9 @@ export async function getPlayerProfile(req: Request, res: Response, next: NextFu
 
 export async function rollupSeasonStats(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { playerId, clubId, season, competitionId } = req.body;
-    const result = await PlayerStatsSvc.rollupSeasonStats(playerId, clubId, season, competitionId);
+    // The club whose figures are rebuilt is the caller's, never one they name.
+    const { playerId, season, competitionId } = req.body;
+    const result = await PlayerStatsSvc.rollupSeasonStats(playerId, actor(req).clubId, season, competitionId);
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -235,6 +247,7 @@ export async function listInjuries(req: Request, res: Response, next: NextFuncti
       playerId:   req.query.playerId  as string | undefined,
       teamId:     req.query.teamId    as string | undefined,
       activeOnly: req.query.active === 'true' ? true : undefined,
+      teamScope:  await teamsReadIn(req),
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -305,6 +318,7 @@ export async function listVideoAssets(req: Request, res: Response, next: NextFun
       status:     req.query.status     as string | undefined,
       limit:      req.query.limit      ? +req.query.limit  : undefined,
       offset:     req.query.offset     ? +req.query.offset : undefined,
+      teamScope:  await teamsReadIn(req),
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -357,14 +371,14 @@ export async function createVideoClip(req: Request, res: Response, next: NextFun
 export async function updateVideoClip(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const result = await VideoClipSvc.updateClip(actor(req), req.params.clipId, req.body);
-    res.json(result);
+    res.json(presentClip(req, result));
   } catch (err) { next(err); }
 }
 
 export async function getVideoClip(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const result = await VideoClipSvc.getClip(actor(req), req.params.clipId);
-    res.json(result);
+    res.json(presentClip(req, result));
   } catch (err) { next(err); }
 }
 
@@ -376,8 +390,9 @@ export async function listVideoClips(req: Request, res: Response, next: NextFunc
       matchId:  req.query.matchId  as string | undefined,
       limit:    req.query.limit    ? +req.query.limit  : undefined,
       offset:   req.query.offset   ? +req.query.offset : undefined,
+      teamScope: await teamsReadIn(req),
     });
-    res.json(result);
+    res.json(presentClips(req, result));
   } catch (err) { next(err); }
 }
 
@@ -430,6 +445,7 @@ export async function listVideoPlaylists(req: Request, res: Response, next: Next
       teamId: req.query.teamId as string | undefined,
       limit:  req.query.limit  ? +req.query.limit  : undefined,
       offset: req.query.offset ? +req.query.offset : undefined,
+      teamScope: await teamsReadIn(req),
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -620,7 +636,7 @@ export async function squadValuationSummary(req: Request, res: Response, next: N
 // Contract status
 export async function upsertContractStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await MarketSvc.upsertContractStatus(actor(req), req.body);
+    const result = await MarketSvc.upsertContractStatus(actor(req), { ...req.body, playerId: req.params.playerId });
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -635,7 +651,7 @@ export async function getContractStatus(req: Request, res: Response, next: NextF
 export async function getExpiringContracts(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const withinDays = req.query.withinDays ? +req.query.withinDays : undefined;
-    const result = await MarketSvc.getExpiringContracts(actor(req), withinDays);
+    const result = await MarketSvc.getExpiringContracts(actor(req), withinDays, await teamsReadIn(req));
     res.json(result);
   } catch (err) { next(err); }
 }
@@ -773,11 +789,12 @@ export async function rebuildStandings(req: Request, res: Response, next: NextFu
 export async function getVideoDashboard(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const a = actor(req);
+    const teamScope = await teamsReadIn(req);
     // Fetch assets (up to 100 most recent) + clip total + playlist total in parallel.
     const [assetsRes, clipsRes, playlistsRes] = await Promise.all([
-      VideoAssetSvc.listAssets(a, { limit: 100 }),
-      VideoClipSvc.listClips(a, { limit: 1 }),
-      VideoClipSvc.listPlaylists(a, { limit: 1 }),
+      VideoAssetSvc.listAssets(a, { limit: 100, teamScope }),
+      VideoClipSvc.listClips(a, { limit: 1, teamScope }),
+      VideoClipSvc.listPlaylists(a, { limit: 1, teamScope }),
     ]);
 
     // Build status breakdown from returned items.
@@ -816,7 +833,7 @@ export async function getMatchVideoSummary(req: Request, res: Response, next: Ne
       MatchEventSvc.getEventSummary(a, matchId),
     ]);
 
-    res.json({ videoAssets, clips, eventSummary });
+    res.json({ videoAssets, clips: presentClips(req, clips), eventSummary });
   } catch (err) { next(err); }
 }
 
@@ -836,11 +853,18 @@ export async function getPlayerTransferIntelligence(req: Request, res: Response,
     const a = actor(req);
     const { playerId } = req.params;
 
+    // The card gathers what several desks keep. A part this reader's role does
+    // not cover is not read at all, and is named so the screen can say so.
+    const his = await prisma.player.findUnique({ where: { id: playerId }, select: { teamId: true } });
+    const readsContract = holdsClubRole(req.user, FINANCE_ROLES, his?.teamId);
+    const readsMedical  = holdsClubRole(req.user, MEDICAL_ROLES, his?.teamId);
+    const restricted = [...(readsContract ? [] : ['contract']), ...(readsMedical ? [] : ['medical'])];
+
     const [reports, marketHistory, contract, medical, clips] = await Promise.allSettled([
       ScoutingSvc.listScoutingReports(a, { playerId, limit: 50 }),
       MarketSvc.getMarketValueHistory(a, playerId),
-      MarketSvc.getContractStatus(a, playerId),
-      WorkloadSvc.getPlayerMedicalProfile(a, playerId),
+      readsContract ? MarketSvc.getContractStatus(a, playerId) : null,
+      readsMedical ? WorkloadSvc.getPlayerMedicalProfile(a, playerId) : null,
       VideoClipSvc.listClips(a, { playerId, limit: 20 }),
     ]);
 
@@ -850,7 +874,8 @@ export async function getPlayerTransferIntelligence(req: Request, res: Response,
       marketHistory: marketHistory.status === 'fulfilled' ? marketHistory.value : [],
       contract:      contract.status      === 'fulfilled' ? contract.value      : null,
       medical:       medical.status       === 'fulfilled' ? medical.value       : null,
-      clips:         clips.status         === 'fulfilled' ? clips.value         : { items: [], total: 0 },
+      clips:         clips.status         === 'fulfilled' ? presentClips(req, clips.value) : { items: [], total: 0 },
+      restricted,
     });
   } catch (err) { next(err); }
 }
@@ -865,13 +890,15 @@ export async function getSquadTransferIntelligence(req: Request, res: Response, 
   try {
     const a = actor(req);
 
+    // The figures are the whole club's, so they are for who keeps its accounts as a whole.
+    const readsContracts = holdsClubRole(req.user, FINANCE_ROLES, WHOLE_CLUB);
     const [players, valuations, expiringContracts] = await Promise.all([
       prisma.player.findMany({
         where:  { clubId: a.clubId, isActive: true },
         select: { id: true, position: true, dateOfBirth: true, weeklyWage: true, isInjured: true },
       }),
       MarketSvc.squadValuationSummary(a),
-      MarketSvc.getExpiringContracts(a, 365),
+      readsContracts ? MarketSvc.getExpiringContracts(a, 365) : [],
     ]);
 
     // Age distribution
@@ -904,10 +931,11 @@ export async function getSquadTransferIntelligence(req: Request, res: Response, 
       injuredCount:       players.filter((p) => p.isInjured).length,
       ageBands,
       positionCounts,
-      annualWageBillEur,
+      annualWageBillEur: readsContracts ? annualWageBillEur : null,
       totalSquadValueMEur: +totalSquadValueMEur.toFixed(2),
       valuations,
       expiringContracts,
+      restricted: readsContracts ? [] : ['wages', 'contracts'],
     });
   } catch (err) { next(err); }
 }
@@ -968,7 +996,8 @@ export async function getUnifiedPlayerIntelligence(req: Request, res: Response, 
   try {
     const { playerId } = req.params;
     if (!playerId) { res.status(400).json({ error: 'playerId required' }); return; }
-    const result = await UnifiedSvc.getUnifiedPlayerIntelligence(actor(req), playerId);
+    const his = await prisma.player.findUnique({ where: { id: playerId }, select: { teamId: true } });
+    const result = await UnifiedSvc.getUnifiedPlayerIntelligence(actor(req), playerId, { medicalDetail: holdsClubRole(req.user, MEDICAL_ROLES, his?.teamId) });
     res.json(result);
   } catch (err) { next(err); }
 }

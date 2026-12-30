@@ -16,6 +16,7 @@ import { quantumRegistry } from '../quantum/quantum-interfaces';
 import * as obs    from '../observability-l/health-aggregator.service';
 import { sendSuccess, sendCreated, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { teamsReadAsActing } from '../middleware/team-scope.middleware';
 
 const COACH_KINDS = ['TACTICAL','INJURY_RISK','SUBSTITUTION','TACTICAL_ADAPTATION','MATCH_ADJUSTMENT','FORMATION_OPTIMIZATION','CUSTOM'] as const;
 const AGENT_KINDS = ['CLUB_MANAGER','TACTICAL','MEDICAL','SCOUTING','FINANCE','TRAINING','MATCH_OPS','COMMS','DEVICE_MGMT','BIG_DATA'] as const;
@@ -219,7 +220,7 @@ export async function issueRecommendation(req: Request, res: Response, next: Nex
 
 export async function listRecommendations(req: Request, res: Response, next: NextFunction) {
   try {
-    const out = await coach.listRecommendations(actor(req), {
+    const out = await coach.listRecommendations({ ...actor(req), teamIds: await teamsReadAsActing(req) }, {
       matchId:  typeof req.query.matchId  === 'string' ? req.query.matchId  : undefined,
       kind:     typeof req.query.kind     === 'string' ? req.query.kind as never : undefined,
       playerId: typeof req.query.playerId === 'string' ? req.query.playerId : undefined,

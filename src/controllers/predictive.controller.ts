@@ -6,6 +6,7 @@ import { predictAll, listPredictions } from '../intel/predictive.service';
 import { sendSuccess } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { readablePredictionKinds } from '../security/biometric-telemetry';
+import { teamsReadAsActing } from '../middleware/team-scope.middleware';
 
 const KINDS = ['TACTICAL_COLLAPSE','INJURY_RISK','FATIGUE_TRAJECTORY','POSITIONING_DEGRADATION','MOMENTUM_SHIFT','SUBSTITUTION_WINDOW'] as const;
 
@@ -46,7 +47,7 @@ export async function listPredictionsCtl(req: Request, res: Response, next: Next
   try {
     const parsed = listSchema.safeParse({ query: req.query });
     if (!parsed.success) throw zerr(parsed.error);
-    const out = await listPredictions(req.user!.clubId, { ...parsed.data.query, readableKinds: readablePredictionKinds(req.user!.role, KINDS) });
+    const out = await listPredictions(req.user!.clubId, { ...parsed.data.query, readableKinds: readablePredictionKinds(req.user!.role, KINDS), teamIds: await teamsReadAsActing(req) });
     return sendSuccess(res, out);
   } catch (err) { return next(err); }
 }

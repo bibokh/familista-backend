@@ -23,12 +23,15 @@ import { Prisma } from '@prisma/client';
 import { prisma }  from '../config/database';
 import { NotFoundError } from '../utils/errors';
 import { accessTier, assertAIReader, listConditions, presentJob, presentList, tierOf } from '../security/ai-read-policy';
+import { jobsOfTeams } from '../security/ai-record-teams';
 import { publishAIRequestCreated } from '../fabric/producers/ai.producer';
 
 export interface IntelligenceActor {
   userId: string;
   clubId: string;
   role?:  string;
+  /** The teams a list covers for this reader; undefined for the whole club. */
+  teamIds?: string[];
 }
 
 // ─── Domain constants ─────────────────────────────────────────────────────────
@@ -111,7 +114,7 @@ export async function triggerMatchAnalysis(
     eventSummary,
   };
 
-  return _createJob(actor, 'MATCH_OPS', KIND.MATCH_ANALYSIS, context, matchId);
+  return _createJob(actor, 'MATCH_OPS', KIND.MATCH_ANALYSIS, context, matchId, match.teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -138,7 +141,7 @@ export async function triggerTacticalAdvisor(
   if (!team) throw new NotFoundError('Team');
 
   const recentMatches = await prisma.match.findMany({
-    where:   { clubId: actor.clubId },
+    where:   { clubId: actor.clubId, ...ofTeam(teamId) },
     orderBy: { createdAt: 'desc' },
     take:    5,
     select: {
@@ -170,20 +173,21 @@ export async function triggerTacticalAdvisor(
     request: 'Analyse current squad composition, recent results, and recommend tactical system + formation with rationale.',
   };
 
-  return _createJob(actor, 'TACTICAL', KIND.TACTICAL_ADVISOR, context, teamId);
+  return _createJob(actor, 'TACTICAL', KIND.TACTICAL_ADVISOR, context, teamId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. Recruitment Advisor
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function triggerRecruitmentAdvisor(actor: IntelligenceActor) {
-  const recent = await _findRecentJob(actor.clubId, KIND.RECRUITMENT, actor.clubId);
+/** For one team, or for the whole club when none is given. */
+export async function triggerRecruitmentAdvisor(actor: IntelligenceActor, teamId: string | null) {
+  const recent = await _findRecentJob(actor.clubId, KIND.RECRUITMENT, teamId ?? actor.clubId);
   if (recent) return recent;
 
   // Squad composition — understand what positions are thin.
   const players = await prisma.player.findMany({
-    where:  { clubId: actor.clubId, isActive: true },
+    where:  { clubId: actor.clubId, ...(teamId && { teamId }), isActive: true },
     select: { firstName: true, lastName: true, position: true, dateOfBirth: true, nationality: true },
     take:   50,
   });
@@ -238,7 +242,7 @@ export async function triggerRecruitmentAdvisor(actor: IntelligenceActor) {
     })),
   };
 
-  return _createJob(actor, 'SCOUTING', KIND.RECRUITMENT, context, actor.clubId);
+  return _createJob(actor, 'SCOUTING', KIND.RECRUITMENT, context, teamId ?? actor.clubId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -285,6 +289,7 @@ export async function triggerTrainingPlanner(
   const upcomingMatches = await prisma.match.findMany({
     where: {
       clubId:    actor.clubId,
+      ...ofTeam(teamId),
       createdAt: { lte: nextWeek },
       status:    'SCHEDULED' as any,
     },
@@ -310,7 +315,7 @@ export async function triggerTrainingPlanner(
     request: 'Generate a 7-day training microcycle (Mon-Sun) with session types, intensities, durations, and focus areas. Account for upcoming matches and player workload where available.',
   };
 
-  return _createJob(actor, 'TRAINING', KIND.TRAINING_PLANNER, context, teamId);
+  return _createJob(actor, 'TRAINING', KIND.TRAINING_PLANNER, context, teamId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -353,7 +358,7 @@ export async function triggerInjuryRiskScan(
   let activeInjuries: unknown[] = [];
   try {
     const injuries = await (prisma as any).injuryRecord?.findMany?.({
-      where:   { clubId: actor.clubId, actualReturn: null },
+      where:   { clubId: actor.clubId, playerId: { in: team.players.map((p: { id: string }) => p.id) }, actualReturn: null },
       orderBy: { dateOccurred: 'desc' },
       take:    20,
     });
@@ -385,7 +390,7 @@ export async function triggerInjuryRiskScan(
     request: 'Identify players at elevated injury risk, explain the mechanism, and recommend protective measures (load reduction, rest, targeted conditioning).',
   };
 
-  return _createJob(actor, 'MEDICAL', KIND.INJURY_RISK, context, teamId);
+  return _createJob(actor, 'MEDICAL', KIND.INJURY_RISK, context, teamId, teamId);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -415,7 +420,7 @@ export async function listJobs(
     where: {
       clubId: actor.clubId,
       ...(kind ? { kind } : { kind: { startsWith: 'INTELLIGENCE.' } }),
-      AND: readable,
+      AND: [...readable, ...jobsOfTeams(actor.teamIds)],
     } as Prisma.AIAgentJobWhereInput,
     orderBy: { createdAt: 'desc' },
     take:    Math.min(limit, 50),
@@ -452,10 +457,13 @@ async function _createJob(
   kind:     string,
   context:  unknown,
   entityId: string,
+  /** The team the job is about: its answer is read by that team's people. */
+  teamId:   string | null,
 ) {
   const job = await prisma.aIAgentJob.create({
     data: {
       clubId: actor.clubId,
+      teamId,
       agent:  agent as any,
       kind,
       input: {
@@ -477,6 +485,9 @@ async function _createJob(
   );
   return job;
 }
+
+/** The matches a team's job is told about: its own, and those of no team in particular. */
+const ofTeam = (teamId: string) => ({ OR: [{ teamId }, { teamId: null }] });
 
 async function _findRecentJob(clubId: string, kind: string, entityId: string) {
   const cutoff = new Date(Date.now() - DEDUP_WINDOW_MS);

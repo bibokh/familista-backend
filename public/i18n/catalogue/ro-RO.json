@@ -141,7 +141,7 @@
   "Ended": "Încheiat",
   "Erase": "Radieră",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Fiecare categorie de vârstă este o echipă completă. Deschide un card pentru a intra în tot spațiul ei de lucru — Lot, Primul unsprezece, Sistem, Tactică, Antrenament, Medical, Rapoarte și Video Intelligence. Prima echipă se gestionează separat, în secțiunea Lot.",
-  "Every team on the platform and the staff working in it": "Fiecare echipă de pe platformă și stafful care lucrează în ea",
+  "Every team and the staff working in it": "Fiecare echipă și stafful care lucrează în ea",
   "Excellent": "Excelent",
   "Excellent positional balance": "Echilibru excelent al posturilor",
   "Experience": "Experiență",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Clubul tău nu are încă evenimente.",
   "Familista has not published an event for your club yet.": "Familista nu a publicat încă niciun eveniment pentru clubul tău.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Creează unul cu Eveniment nou. Rămâne ciornă, vizibilă doar organizatorilor clubului, până când îl publici.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Aici apar evenimentele pe care Familista le publică pentru toate cluburile sau pentru clubul tău."
+  "Events Familista publishes for every club, or for yours, appear here.": "Aici apar evenimentele pe care Familista le publică pentru toate cluburile sau pentru clubul tău.",
+  "Restricted": "Restricționat",
+  "Injury details are restricted to medical staff and administrators.": "Detaliile accidentărilor sunt rezervate personalului medical și administratorilor.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Încărcarea la antrenament și starea de pregătire sunt rezervate personalului tehnic și medical.",
+  "Contract details are restricted to administrators and finance.": "Detaliile contractelor sunt rezervate administratorilor și departamentului financiar.",
+  "This view is not open to your role in this club.": "Această vizualizare nu este disponibilă pentru rolul dumneavoastră în acest club.",
+  "No active membership for the current club": "Nicio apartenență activă la clubul curent",
+  "No active membership for the requested club": "Nicio apartenență activă la clubul solicitat",
+  "Your role in this club does not allow this": "Rolul tău în acest club nu permite acest lucru",
+  "That belongs to another club": "Aceasta aparține altui club",
+  "Open draft": "Deschide ciorna",
+  "Message sent": "Mesaj trimis",
+  "Your club already has a draft for this staff member. Open it to continue.": "Clubul tău are deja o ciornă pentru această persoană. Deschide-o pentru a continua.",
+  "This draft was sent or withdrawn in the meantime.": "Această ciornă a fost între timp trimisă sau retrasă."
 }

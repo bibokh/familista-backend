@@ -2015,6 +2015,21 @@ function _access(capability) {
   } catch (_) { return false; }
 }
 
+/** A part of a record this reader's role does not cover: said plainly, never shown as "none recorded". */
+function _restrictedNote(text) {
+  return '<div class="empty" data-restricted><div class="empty-ttl">' + _esc(text) + '</div></div>';
+}
+var _RESTRICTED_MEDICAL = 'Injury details are restricted to medical staff and administrators.';
+var _RESTRICTED_LOAD = 'Training load and readiness are restricted to the technical and medical staff.';
+var _RESTRICTED_VIEW = 'This view is not open to your role in this club.';
+var _RESTRICTED_CONTRACT = 'Contract details are restricted to administrators and finance.';
+/** Whether a withheld part of a server record is the reason a value is missing. */
+function _isRestricted(record, part) {
+  return !!(record && Array.isArray(record.restricted) && record.restricted.indexOf(part) >= 0);
+}
+/** What a field says: its value, or that it was withheld from this reader. */
+function _orRestricted(record, part, shown) { return _isRestricted(record, part) ? 'Restricted' : shown; }
+
 /**
  * The controls that perform a write the server gates, by the capability that
  * gates it.
@@ -5505,9 +5520,14 @@ function _ownerHomeForClubMember(user) {
         <h1 class="oh-title"><span>${_esc(_greeting())}</span>${user.firstName ? ', <span data-user-content>' + _esc(user.firstName) + '</span>' : ''}</h1>
         <div class="oh-sub">${one ? 'Your club' : (clubs.length ? 'Your clubs' : (answered ? 'Welcome to Familista' : 'Something went wrong'))}</div>
       </div>
-      <div class="oh-cards${one ? ' oh-cards--single' : ''}">
+      <div class="oh-cards${clubs.length < 2 ? ' oh-cards--single' : ''}">
         ${cards}
       </div>
+      ${clubs.length ? '' : `
+      <div class="oh-account">
+        <button class="btn btn-outline" type="button" data-action="navTo" data-page="settings">Settings</button>
+        <button class="btn btn-outline" type="button" data-action="doLogout">Logout</button>
+      </div>`}
       <div class="oh-footer">
         Familista · ${_esc((user.email || '') + '')}
       </div>
@@ -21642,7 +21662,7 @@ function renderMedicalCenter() {
           <!-- 4) Workload Monitor -->
           <div class="md-tile">
             <div class="md-tile-lbl">Workload Monitor — Top Loaded</div>
-            ${wlList.length === 0
+            ${wlList.some(x => _isRestricted(x.p, 'load')) ? _restrictedNote(_RESTRICTED_LOAD) : wlList.length === 0
               ? `<div style="font-size:11px;color:var(--tx-3);padding:8px 0;">No workload data available.</div>`
               : wlList.map((x, i) => {
                   const g = _pcLatestGps(x.p);
@@ -37922,6 +37942,9 @@ const AppContext = (function () {
           // What they may reach here. Read by the workspace navigation.
           effectiveAccess: _ctx.effectiveAccess || null,
         };
+        // The server answers as the role held in this club, not as the account's
+        // own field, so the controls ask the same thing the routes will.
+        if (State.user && _ctx.actingRole) State.user.role = _ctx.actingRole;
         // The sidebar was painted from the account field at boot, before this
         // answered. This is the authoritative answer, so the label is rewritten.
         _paintUserRole();
@@ -38528,9 +38551,9 @@ function playerModalTab(tab, el) {
       ['Weight',         p.weight ? p.weight + ' kg' : '—'],
       ['Preferred Foot', p.preferredFoot || '—'],
       ['Joined',         p.joinedAt ? new Date(p.joinedAt).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'],
-      ['Contract Until', p.contractUntil ? new Date(p.contractUntil).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '—'],
-      ['Market Value',   p.marketValue != null ? fmtCurrency(p.marketValue) : '—'],
-      ['Weekly Wage',    p.weeklyWage != null ? fmtCurrency(p.weeklyWage) : '—'],
+      ['Contract Until', p.contractUntil ? new Date(p.contractUntil).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : (_isRestricted(p, 'terms') ? 'Restricted' : '—')],
+      ['Market Value',   p.marketValue != null ? fmtCurrency(p.marketValue) : (_isRestricted(p, 'terms') ? 'Restricted' : '—')],
+      ['Weekly Wage',    p.weeklyWage != null ? fmtCurrency(p.weeklyWage) : (_isRestricted(p, 'wage') ? 'Restricted' : '—')],
       ['Potential',      p.potential != null ? p.potential : '—'],
     ];
     c.innerHTML = '<div class="pm2-content">'
@@ -38591,20 +38614,26 @@ function playerModalTab(tab, el) {
     c.innerHTML = '<div class="pm2-content">'
                 + '  <h3 class="pm2-section-title">FITNESS &amp; LOAD</h3>'
                 + '  <div class="pm2-fitness-grid">'
-                +      tiles.map(t => '<div class="pm2-fitness-tile"><div class="pm2-fitness-lbl">' + t.lbl + '</div><div class="pm2-fitness-val" style="color:' + t.col + ';">' + _esc(String(t.val)) + '</div></div>').join('')
+                +      (_isRestricted(p, 'load') ? tiles.slice(0, 2) : tiles).map(t => '<div class="pm2-fitness-tile"><div class="pm2-fitness-lbl">' + t.lbl + '</div><div class="pm2-fitness-val" style="color:' + t.col + ';">' + _esc(String(t.val)) + '</div></div>').join('')
                 + '  </div>'
+                + (_isRestricted(p, 'load') ? _restrictedNote(_RESTRICTED_LOAD) : '')
                 + '</div>';
     return;
   }
 
   if (tab === 'injuries') {
     const inj = Array.isArray(p.injuries) ? p.injuries : [];
+    const restrictedNote = _isRestricted(p, 'injuries') ? _restrictedNote(_RESTRICTED_MEDICAL) : '';
+    if (!inj.length && restrictedNote) {
+      c.innerHTML = '<div class="pm2-content">' + restrictedNote + '</div>';
+      return;
+    }
     if (!inj.length) {
       c.innerHTML = '<div class="pm2-content"><div class="pm2-empty">No injury history recorded.</div></div>';
       return;
     }
     c.innerHTML = '<div class="pm2-content">'
-                + '  <h3 class="pm2-section-title">INJURY HISTORY · ' + inj.length + '</h3>'
+                + '  <h3 class="pm2-section-title">INJURY HISTORY · ' + inj.length + '</h3>' + restrictedNote
                 + '  <div class="pm2-inj-list">'
                 +      inj.map(i => {
                         const active = !i.returnedAt;
@@ -38749,6 +38778,11 @@ const PlayerEditModal = (function () {
     set('pe-potential',    p && p.potential);
     set('pe-mvalue',       p && p.marketValue);
     set('pe-wage',         p && p.weeklyWage);
+    const wageEl = $('pe-wage');
+    if (wageEl) {
+      wageEl.disabled = !_access('canReadContracts');
+      wageEl.placeholder = wageEl.disabled ? 'Restricted' : '';
+    }
     set('pe-contract',     p ? isoDate(p.contractUntil) : '');
     set('pe-email',        p && p.email);
     set('pe-joined',       p ? isoDate(p.joinedAt) : '');
@@ -39819,7 +39853,8 @@ function _renderIntelligenceBundle(c, d) {
         <td style="font-size:12px;color:var(--tx-2);">${f.pressureSuccess}%</td>
         <td><span style="font-size:10px;font-weight:700;color:${fatRiskColor[f.riskLevel] || 'var(--tx-3)'};">${f.riskLevel}</span></td>
       </tr>`).join('');
-  const fatiguePanelHTML = `
+  // How tired each player is belongs to the staff who act on it: for anybody else there is no such panel.
+  const fatiguePanelHTML = _isRestricted(d, 'load') ? '' : `
     <div class="card" style="padding:12px;margin-bottom:12px;">
       <div style="font-size:11px;font-weight:700;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;">Fatigue & Pressure Indicators</div>
       <div style="overflow-x:auto;">
@@ -40176,8 +40211,8 @@ function _renderPredictionPanels(el, pred, d) {
 
   // ── P4: Fatigue Risk Forecast ─────────────────────────────────────────────
   const fr      = pred.fatigueRisk;
-  const frColor = RISK_COLOR[fr.peakRisk];
-  const fatigueHTML = `
+  const frColor = fr ? RISK_COLOR[fr.peakRisk] : '';
+  const fatigueHTML = !fr ? '' : `
   <div style="${CARD_STYLE}background:var(--glass);">
     ${HDR('Fatigue Risk Forecast')}
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
@@ -41272,6 +41307,10 @@ let _analyticsReadiness  = null;
 let _analyticsRisks      = null;
 let _analyticsPlayerData = null;
 let _analyticsPlayerId   = null;
+// The server refused load, readiness and risk to this reader's role: said on the panels, not left loading.
+let _analyticsLoadRestricted = false;
+let _analyticsRiskRestricted = false;
+let _analyticsTeamRestricted = false;
 
 function renderAnalyticsHTML() {
   return `<div class="page" id="pg-analytics">
@@ -41347,6 +41386,7 @@ function _renderAnalyticsDashboard(el) {
           <div class="bar-val" style="font-family:var(--mono);color:var(--blue);">${g.avgLoad.toFixed(0)}</div>
         </div>`;
       }).join('')
+    : _analyticsLoadRestricted ? _restrictedNote(_RESTRICTED_LOAD)
     : '<div style="color:var(--tx-3);font-size:12px;">No GPS data in last 14 days</div>';
 
   // BUG 4 FIX: bars built from real team attribute averages (no hardcoded values)
@@ -41514,8 +41554,9 @@ function _renderAnalyticsPlayers(el) {
              ['Days Absent', inj.totalDaysAbsent, 'var(--amber)'],
              ['Active', inj.activeInjury ? 'Yes' : 'No', inj.activeInjury ? 'var(--red)' : 'var(--green-l)']].map(([l, v, c]) =>
           `<div><div style="font-size:9px;color:var(--tx-3);text-transform:uppercase;letter-spacing:.5px;font-family:var(--mono);">${l}</div><div style="font-size:16px;font-weight:700;color:${c};font-family:var(--mono);">${v}</div></div>`).join('')}
-        </div>`
-      : '<div style="color:var(--tx-3);font-size:12px;margin-bottom:10px;">No injury history</div>';
+        </div>${_isRestricted(pd, 'injuries') ? _restrictedNote(_RESTRICTED_MEDICAL) : ''}`
+      : _isRestricted(pd, 'injuries') && !inj ? _restrictedNote(_RESTRICTED_MEDICAL)
+        : '<div style="color:var(--tx-3);font-size:12px;margin-bottom:10px;">No injury history</div>';
 
     el.innerHTML = `
       <button class="btn btn-ghost btn-sm" style="margin-bottom:14px;" type="button" data-action="analyticsBackToList">${_dirArrow()} Back to Players</button>
@@ -41552,6 +41593,7 @@ function _renderAnalyticsPlayers(el) {
 
   // List view — readiness cards
   const rd = _analyticsReadiness;
+  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_VIEW); return; }
   if (!rd) { el.innerHTML = loadingHTML('Loading player analytics…'); return; }
   if (!rd.length) {
     el.innerHTML = '<div style="padding:24px;text-align:center;color:var(--tx-3);">No active players found</div>';
@@ -41609,6 +41651,7 @@ async function openPlayerAnalytics(playerId) {
 
 function _renderAnalyticsTeam(el) {
   const td = _analyticsTeam;
+  if (!td && _analyticsTeamRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_VIEW); return; }
   if (!td) { el.innerHTML = loadingHTML('Loading team analytics…'); return; }
 
   const s  = td.summary || {};
@@ -41704,7 +41747,8 @@ function _renderAnalyticsTeam(el) {
               <span style="font-size:12px;color:var(--tx);">${loc}</span>
               <span style="font-size:12px;font-weight:700;color:var(--red);font-family:var(--mono);">${cnt}</span>
             </div>`).join('')
-          : '<div style="color:var(--tx-3);font-size:12px;">No injury data recorded</div>'
+          : _isRestricted(td, 'injuries') ? _restrictedNote(_RESTRICTED_MEDICAL)
+            : '<div style="color:var(--tx-3);font-size:12px;">No injury data recorded</div>'
         }
       </div>
     </div>`;
@@ -41712,6 +41756,7 @@ function _renderAnalyticsTeam(el) {
 
 function _renderAnalyticsRisks(el) {
   const rd = _analyticsRisks;
+  if (!rd && _analyticsRiskRestricted) { el.innerHTML = _restrictedNote(_RESTRICTED_VIEW); return; }
   if (!rd) { el.innerHTML = loadingHTML('Loading risk alerts…'); return; }
 
   const alerts = rd.alerts || [];
@@ -41783,6 +41828,10 @@ async function loadAnalyticsData() {
     if (readR.status === 'fulfilled' && readR.value?.data)    _analyticsReadiness= readR.value.data;
     if (risksR.status=== 'fulfilled' && risksR.value?.data)   _analyticsRisks    = risksR.value.data;
     if (teamR.status === 'fulfilled' && teamR.value?.data)    _analyticsTeam     = teamR.value.data;
+    const refused = (r) => r.status === 'rejected' && !!r.reason && r.reason.status === 403;
+    _analyticsLoadRestricted = refused(gpsR);
+    _analyticsTeamRestricted = refused(teamR);
+    _analyticsRiskRestricted = refused(readR) || refused(risksR);
 
     // Refresh overview if not already loaded
     if (!_analyticsOverview) {
@@ -44279,7 +44328,7 @@ function renderMedicalHTML() {
           <button class="filter-btn"        type="button" data-action="medicalTab" data-tab="injuries">Injuries</button>
           <button class="filter-btn"        type="button" data-action="medicalTab" data-tab="players">Players</button>
         </div>
-        <button class="btn btn-primary btn-sm" id="med-record-btn" data-call="openRecordInjuryModal">+ Record Injury</button>
+        <button class="btn btn-primary btn-sm" id="med-record-btn" data-cap="canReadMedicalRecords" data-call="openRecordInjuryModal">+ Record Injury</button>
       </div>
     </div>
     <div style="overflow-y:auto;flex:1;padding:16px 20px;" id="medical-content">${loadingHTML('Loading medical data…')}</div>
@@ -44329,26 +44378,28 @@ function _renderMedDashboard(el) {
   const readiness = _MedData.readiness;
   const analytics = State.analytics;
   const activeInj = injuries.filter(i => !i.returnDate);
+  // Without the medical file the count is still known: the squad list says who is unavailable.
+  const activeCount = _MedData.restricted ? (State.players || []).filter(p => p.isInjured).length : activeInj.length;
   const hrCount   = (readiness && readiness.highRisk && readiness.highRisk.length) || 0;
   const available = readiness ? readiness.available : (analytics ? (analytics.overview && (analytics.overview.playerCount - analytics.overview.injuredCount)) : '—');
   const total     = readiness ? readiness.total      : (analytics ? (analytics.overview && analytics.overview.playerCount) : '—');
 
   const sub = document.getElementById('medical-sub');
-  if (sub) sub.textContent = `${activeInj.length} active injur${activeInj.length !== 1 ? 'ies' : 'y'} · ${hrCount} high-risk workload`;
+  if (sub) sub.textContent = `${activeCount} active injur${activeCount !== 1 ? 'ies' : 'y'} · ${hrCount} high-risk workload`;
 
   // KPI grid
   const kpis = `
-    <div class="card metric"><div class="metric-icon" style="background:var(--red-bg);">🏥</div><div class="metric-val" style="color:var(--red);">${activeInj.length}</div><div class="metric-lbl">Active Injuries</div></div>
+    <div class="card metric"><div class="metric-icon" style="background:var(--red-bg);">🏥</div><div class="metric-val" style="color:var(--red);">${activeCount}</div><div class="metric-lbl">Active Injuries</div></div>
     <div class="card metric"><div class="metric-icon" style="background:var(--amber-bg);">⚡</div><div class="metric-val" style="color:var(--amber);">${hrCount}</div><div class="metric-lbl">High Workload Risk</div></div>
     <div class="card metric"><div class="metric-icon" style="background:var(--green-bg);">✅</div><div class="metric-val" style="color:var(--green-l);">${available}</div><div class="metric-lbl">Available</div></div>
     <div class="card metric"><div class="metric-icon" style="background:var(--blue-bg);">👥</div><div class="metric-val">${total}</div><div class="metric-lbl">Squad Size</div></div>`;
 
   // Active injuries list
   const role    = State.user && State.user.role;
-  const canEdit = ['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
-  const canDel  = ['CLUB_ADMIN','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
+  const canEdit = _access('canReadMedicalRecords');
+  const canDel  = canEdit;
 
-  const injHTML = activeInj.length === 0
+  const injHTML = _MedData.restricted ? _restrictedNote(_RESTRICTED_MEDICAL) : activeInj.length === 0
     ? '<div class="empty"><div class="empty-ico">✅</div><div class="empty-ttl">No active injuries</div></div>'
     : activeInj.map(inj => {
         const daysSince = inj.injuryDate ? Math.round((Date.now() - new Date(inj.injuryDate).getTime()) / 86400000) : '—';
@@ -44464,10 +44515,15 @@ function _renderReadinessSide(readiness) {
 function _renderMedInjuries(el) {
   const injuries = _MedData.injuries || [];
   const role     = State.user && State.user.role;
-  const canEdit  = ['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
-  const canDel   = ['CLUB_ADMIN','SUPER_ADMIN','MEDICAL_STAFF'].includes(role);
+  const canEdit  = _access('canReadMedicalRecords');
+  const canDel   = canEdit;
 
   const sub = document.getElementById('medical-sub');
+  if (_MedData.restricted) {
+    if (sub) sub.textContent = '';
+    el.innerHTML = _restrictedNote(_RESTRICTED_MEDICAL);
+    return;
+  }
   if (sub) sub.textContent = injuries.length + ' injur' + (injuries.length !== 1 ? 'ies' : 'y') + ' total';
 
   if (injuries.length === 0) {
@@ -44547,6 +44603,11 @@ async function _renderMedPlayers(el) {
 }
 
 async function _renderPlayerMedProfile(playerId, el) {
+  if (_MedData.restricted) {
+    el.innerHTML = '<button class="btn btn-outline btn-sm" type="button" data-action="medBackToList">' + _dirArrow() + ' Players</button>'
+      + _restrictedNote(_RESTRICTED_MEDICAL);
+    return;
+  }
   el.innerHTML = loadingHTML('Loading player profile…');
   try {
     const res = await MedicalAPI.playerProfile(playerId);
@@ -44591,8 +44652,7 @@ async function _renderPlayerMedProfile(playerId, el) {
 }
 
 function openRecordInjuryModal() {
-  const role = State.user && State.user.role;
-  if (!['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role)) {
+  if (!_access('canReadMedicalRecords')) {
     showToast('Not authorized to record injuries', 'error'); return;
   }
   _populateInjuryPlayerSelect('');
@@ -44626,8 +44686,7 @@ function _populateInjuryPlayerSelect(selectedId) {
 }
 
 function openEditInjuryModal(id) {
-  const role = State.user && State.user.role;
-  if (!['CLUB_ADMIN','HEAD_COACH','SUPER_ADMIN','MEDICAL_STAFF'].includes(role)) {
+  if (!_access('canReadMedicalRecords')) {
     showToast('Not authorized to edit injuries', 'error'); return;
   }
   const inj = (_MedData.injuries || []).find(i => i.id === id);
@@ -44722,8 +44781,7 @@ async function submitInjuryForm(ev) {
 
 async function confirmDeleteInjury(id) {
   if (!id) return;
-  const role = State.user && State.user.role;
-  if (!['CLUB_ADMIN','SUPER_ADMIN','MEDICAL_STAFF'].includes(role)) {
+  if (!_access('canReadMedicalRecords')) {
     showToast('Not authorized to delete injuries', 'error'); return;
   }
   const inj   = (_MedData.injuries || []).find(i => i.id === id);
@@ -44757,6 +44815,7 @@ async function loadMedicalData() {
     const readiness = readinessRes.status === 'fulfilled' ? readinessRes.value : null;
 
     _MedData.injuries  = injuries;
+    _MedData.restricted = injuriesRes.status === 'rejected' && !!injuriesRes.reason && injuriesRes.reason.status === 403;
     _MedData.readiness = readiness;
 
     renderMedicalPage();
@@ -47198,6 +47257,7 @@ function _taiRenderRecs() {
 function _taiRenderWorkload() {
   var tai = State.tacticalAI;
   var risks = tai.teamAnalysis ? tai.teamAnalysis.playerWorkloadRisk : null;
+  if (_isRestricted(tai.teamAnalysis, 'load')) return _restrictedNote(_RESTRICTED_LOAD);
   if (!risks) return '<div class="card" style="padding:24px;text-align:center;color:var(--tx-3);">No workload data — load team analysis first.</div>';
   if (risks.length === 0) return '<div class="card" style="padding:24px;text-align:center;color:var(--green-l);">✓ No players in high ACWR risk zone this week.</div>';
 
@@ -47278,8 +47338,8 @@ async function loadTacticalAIData() {
       var sub = document.getElementById('tai-sub');
       if (sub && res) {
         sub.textContent = res.matchesAnalyzed + ' matches analysed · ' +
-          res.topRecommendations.length + ' recommendations · ' +
-          res.playerWorkloadRisk.length + ' workload risk';
+          res.topRecommendations.length + ' recommendations' +
+          (_isRestricted(res, 'load') ? '' : ' · ' + res.playerWorkloadRisk.length + ' workload risk');
       }
     } catch (e) {
       State.tacticalAI.teamAnalysis = null;
@@ -47379,6 +47439,12 @@ function showQuantumTab(tab, el) {
   if (!content) return;
 
   const players = State.players || [];
+
+  // Read from the players' sensors: somebody who does not see those is told so, and shown no figure in their place.
+  if ((tab === 'energy' || tab === 'radar' || tab === 'training') && players.some(p => _isRestricted(p, 'load'))) {
+    content.innerHTML = _restrictedNote(_RESTRICTED_LOAD);
+    return;
+  }
 
   if (tab === 'energy') {
     content.innerHTML = `
@@ -48928,6 +48994,7 @@ async function loadStatsData() {
 
   State.stats.competitions = (compRes.status === 'fulfilled' && compRes.value && compRes.value.items) ? compRes.value.items : [];
   State.stats.injuries     = (injRes.status  === 'fulfilled' && Array.isArray(injRes.value)) ? injRes.value : [];
+  State.stats.injuriesRestricted = injRes.status === 'rejected' && !!injRes.reason && injRes.reason.status === 403;
 
   // Try readiness for the first team found in State.players
   const firstTeamId = (State.players || []).find(function(p) { return p.teamId; });
@@ -48935,7 +49002,7 @@ async function loadStatsData() {
     State.stats._selectedTeamId = firstTeamId.teamId;
     try {
       State.stats.squadReadiness = await api('/phase-q/workload/teams/' + firstTeamId.teamId + '/readiness');
-    } catch (_) { State.stats.squadReadiness = null; }
+    } catch (err) { State.stats.squadReadiness = null; State.stats.readinessRestricted = !!err && err.status === 403; }
   }
 
   State.stats._loading = false;
@@ -48977,7 +49044,9 @@ function _siDashboard() {
   var comps     = State.stats.competitions;
   var injuries  = State.stats.injuries;
   var readiness = State.stats.squadReadiness;
-  var activeInj = injuries.filter(function(i) { return !i.returnDate; }).length;
+  var activeInj = State.stats.injuriesRestricted
+    ? (State.players || []).filter(function(p) { return p.isInjured; }).length
+    : injuries.filter(function(i) { return !i.returnDate; }).length;
   var available = readiness ? readiness.available : null;
   var total     = readiness ? readiness.total : null;
   var highRisk  = readiness ? readiness.highRisk.length : 0;
@@ -49266,6 +49335,8 @@ function _siWorkload() {
   var body = '';
   if (!selTeam) {
     body = '<div class="si-no-data">Select a team to load workload data.</div>';
+  } else if (!readiness && State.stats.readinessRestricted) {
+    body = _restrictedNote(_RESTRICTED_LOAD);
   } else if (!readiness) {
     body = loadingHTML('Loading readiness…');
   } else if (readiness.highRisk.length === 0) {
@@ -49303,8 +49374,10 @@ async function siLoadReadiness(teamId) {
   siRenderTab();
   try {
     State.stats.squadReadiness = await api('/phase-q/workload/teams/' + teamId + '/readiness');
+    State.stats.readinessRestricted = false;
   } catch (err) {
-    showToast('Failed to load workload: ' + ((err && err.userMessage) || (err && err.message) || 'Error'), 'error');
+    State.stats.readinessRestricted = !!err && err.status === 403;
+    if (!State.stats.readinessRestricted) showToast('Failed to load workload: ' + ((err && err.userMessage) || (err && err.message) || 'Error'), 'error');
   }
   siRenderTab();
 }
@@ -49312,6 +49385,7 @@ async function siLoadReadiness(teamId) {
 // ── Injury Risk ────────────────────────────────────────────────────────────
 
 function _siInjury() {
+  if (State.stats.injuriesRestricted) return _restrictedNote(_RESTRICTED_MEDICAL);
   var injuries   = State.stats.injuries || [];
   var search     = State.stats._injSearch || '';
   var activeOnly = State.stats._injActiveOnly || false;
@@ -49745,6 +49819,7 @@ async function loadTransferData() {
   State.transfer.pipeline       = (pipeRes.status  === 'fulfilled' && pipeRes.value && typeof pipeRes.value === 'object') ? pipeRes.value : {};
   State.transfer.reports        = (repRes.status   === 'fulfilled' && Array.isArray(repRes.value?.items))   ? repRes.value.items   : [];
   State.transfer.contracts      = (contrRes.status === 'fulfilled' && Array.isArray(contrRes.value))        ? contrRes.value       : [];
+  State.transfer.contractsRestricted = contrRes.status === 'rejected' && !!contrRes.reason && contrRes.reason.status === 403;
   State.transfer.squadVal       = (valRes.status   === 'fulfilled' && Array.isArray(valRes.value))          ? valRes.value         : [];
   State.transfer.squadIntel     = (sqRes.status    === 'fulfilled' && sqRes.value)                          ? sqRes.value          : null;
   State.transfer._rankedTargets = (rankRes.status  === 'fulfilled' && Array.isArray(rankRes.value?.items))  ? rankRes.value.items  : null;
@@ -50030,13 +50105,14 @@ function _tiMarket() {
   }
 
   // Squad overview KPIs
-  const wageBillM = (si.annualWageBillEur / 1_000_000).toFixed(1);
+  const wageBill = _isRestricted(si, 'wages') ? 'Restricted' : (si.annualWageBillEur / 1_000_000).toFixed(1) + 'M€';
+  const expiring = _isRestricted(si, 'contracts') ? 'Restricted' : si.expiringContracts.length;
   const kpis = `<div class="ti-kpi-row" style="margin-bottom:16px;">
     <div class="ti-kpi"><div class="ti-kpi-val">${si.squadSize}</div><div class="ti-kpi-label">Squad Size</div></div>
     <div class="ti-kpi"><div class="ti-kpi-val">${si.totalSquadValueMEur.toFixed(1)}M€</div><div class="ti-kpi-label">Total Squad Value</div></div>
-    <div class="ti-kpi"><div class="ti-kpi-val">${wageBillM}M€</div><div class="ti-kpi-label">Annual Wage Bill</div></div>
+    <div class="ti-kpi"><div class="ti-kpi-val">${wageBill}</div><div class="ti-kpi-label">Annual Wage Bill</div></div>
     <div class="ti-kpi"><div class="ti-kpi-val" style="color:${si.injuredCount > 3 ? 'var(--red)' : 'var(--amber)'}">${si.injuredCount}</div><div class="ti-kpi-label">Injured</div></div>
-    <div class="ti-kpi"><div class="ti-kpi-val" style="color:var(--red)">${si.expiringContracts.length}</div><div class="ti-kpi-label">Contracts Expiring (1yr)</div></div>
+    <div class="ti-kpi"><div class="ti-kpi-val" style="color:var(--red)">${expiring}</div><div class="ti-kpi-label">Contracts Expiring (1yr)</div></div>
   </div>`;
 
   // Age distribution
@@ -50171,6 +50247,7 @@ function _tiMarket() {
 
 function _tiContracts() {
   const T = State.transfer;
+  if (T.contractsRestricted) return _restrictedNote(_RESTRICTED_CONTRACT);
   const contracts = T.contracts.slice().sort(function(a, b) {
     return new Date(a.contractExpiry) - new Date(b.contractExpiry);
   });
@@ -50293,7 +50370,7 @@ function _tiVideoAnalytics() {
           </div>
           ${ct.isExpiringSoon ? '<div style="margin-top:8px;padding:6px;background:rgba(251,191,36,.15);border-radius:4px;font-size:11px;color:var(--amber);font-weight:600;">⚠ Expiring Soon</div>' : ''}
         </div>`
-      : '';
+      : _isRestricted(intel, 'contract') ? '<div class="ti-card ti-card-restricted">' + _restrictedNote(_RESTRICTED_CONTRACT) + '</div>' : '';
 
     // Medical
     var med = intel.medical;
@@ -50307,7 +50384,7 @@ function _tiVideoAnalytics() {
             <div style="color:var(--tx);">${(med.injuries||[]).length} recorded</div>
           </div>
         </div>`
-      : '';
+      : _isRestricted(intel, 'medical') ? '<div class="ti-card ti-card-restricted">' + _restrictedNote(_RESTRICTED_MEDICAL) + '</div>' : '';
 
     // Video clips
     var clips = (intel.clips && intel.clips.items) ? intel.clips.items.slice(0,5) : [];
@@ -55536,6 +55613,7 @@ function _tfSubSwitchHtml() {
   var mode = _tfWsMode();
   return '<div class="sq-sub-header tf-sub-header">'
     + '<div class="sql-tabs">' + TF_MODES.map(function (m) {
+      if ((m[0] === 'business' || m[0] === 'mine') && !_tfHasDesk()) return '';
       // m[2] is the translation key; m[1] remains the English fallback.
       var lbl = m[2] ? t(m[2]) : m[1];
       return m[0] === mode
@@ -56522,12 +56600,13 @@ function _tfViewHtml(C) {
 // ── the toolbar: Lineup's own meta line, search and segmented chips ─────────
 function _tfToolbarHtml(mode, chip, d) {
   var chips = (TF_CHIPS[mode] || []).map(function (c) {
+    if ((c[0] === 'short' || c[0] === 'offered') && !_tfHasDesk()) return '';
     var n = d.counts && d.counts[c[0]];
     return '<button class="sqlu-seg' + (chip === c[0] ? ' is-active' : '') + '"'
       + ' type="button" data-tf-chip="' + c[0] + '">' + _tfEsc(c[1])
       + (n != null ? ' <i class="tf-lu-n">' + n + '</i>' : '') + '</button>';
   }).join('');
-  var acts = mode === 'market'
+  var acts = !_tfHasDesk() ? '' : mode === 'market'
     ? '<button class="sq-mbtn sq-mbtn--add" data-om-publish type="button">'
       + '<svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Publish a player</button>'
     : mode === 'business'
@@ -57285,6 +57364,7 @@ function _tfMkStatusTone(s) {
   return s === 'AUCTION' ? 'auc' : s === 'OFFERED' ? 'o2c' : s === 'FOR SALE' ? 'sale' : 'open';
 }
 function _tfMkAct(r) {
+  if (!_tfHasDesk()) return '';
   // What this row lets a club do comes from which read it came from and whether
   // the club owns it — the same rule each board applied on its own page. Every
   // one of these hands off to the flow that already exists.
@@ -58697,6 +58777,14 @@ function _tfLiveListingCount(C) {
     return s === 'ACTIVE' || s === 'AVAILABLE' || s === 'ENDING SOON';
   }).length;
 }
+// The club's transfer desk — its budget, its negotiations, its shortlist — is
+// its staff's. A player or a parent reads the market, and is shown no figure
+// and no control of a desk the server does not open for them. Until the server
+// has said who is reading, the page is drawn as it always was.
+function _tfHasDesk() {
+  var a = window.State && State.context && State.context.effectiveAccess;
+  return !a || a.canUseTransferDesk !== false;
+}
 function _tfHeaderHtml(C) {
   var eco = _tfEconomy(C), reg = _tfTeamRegistry(), me = _tfCtxId(C);
   var live = _tfLiveListingCount(C);
@@ -58724,6 +58812,14 @@ function _tfHeaderHtml(C) {
       + '<span class="sqlu-stat-l">' + _tfEsc(label) + '</span>'
       + '<span class="sqlu-stat-v">' + val + (sub ? '<i>' + sub + '</i>' : '') + '</span></div>';
   };
+  // A signed-in club's budget is the server's figure or none: never the demo one.
+  var money = function (v) { return eco.source === 'demo' && _tfHasSession() ? '—' : _tfMoney(v); };
+  var desk = !_tfHasDesk() ? '' :
+        stat('Transfer budget', money(eco.total != null ? eco.total : eco.available), '', 'blue')
+    +   stat('Committed', money(eco.committed), '', 'amber')
+    +   stat('Available', money(eco.available), '', 'green')
+    +   stat('Active negotiations', _tfActivitySignals().live, '', 'violet')
+    +   stat('Shortlisted', shortN, '', 'teal');
   return '<header class="tf-head">'
     + '<div class="tf-head-top">'
     +   '<div class="tf-title">'
@@ -58734,11 +58830,7 @@ function _tfHeaderHtml(C) {
     +   '<div class="tf-head-right">' + teamSel + '</div>'
     + '</div>'
     + '<div class="sqlu-dash">'
-    +   stat('Transfer budget', _tfMoney(eco.total != null ? eco.total : eco.available), '', 'blue')
-    +   stat('Committed', _tfMoney(eco.committed), '', 'amber')
-    +   stat('Available', _tfMoney(eco.available), '', 'green')
-    +   stat('Active negotiations', _tfActivitySignals().live, '', 'violet')
-    +   stat('Shortlisted', shortN, '', 'teal')
+    +   desk
     +   stat('Live listings', live, '', live ? 'green' : 'muted')
     +   stat('Active needs', _tfNeedCounts().active, '', 'blue')
     + '</div>'
@@ -60867,7 +60959,7 @@ function _tfDiscAction(action, playerId, listingId) {
         .then(function () {
           _TF_ST.ext = null;
           _tfToast('Candidate added as a free agent', 'success');
-          return _stSyncAll();
+          return _stSyncAll(true);
         })
         .then(_stRepaint)
         .catch(function (err) {
@@ -60894,13 +60986,21 @@ function _tfDiscAction(action, playerId, listingId) {
         startDate: '', bonuses: '', releaseClause: '',
         mode: el.getAttribute('data-st-mode') || 'offer', error: null
       };
+      // A draft this club saved is what it goes on writing, whole: whoever sends it has read every term in it.
+      var _own = (((_TF_ST.activity || {}).outgoing) || []).filter(function (x) { return x.staffUserId === _aid && x.status === 'DRAFT'; })[0];
+      if (_own) {
+        _TF_ST.approach.approachId = _own.id; _TF_ST.approach.mode = 'offer';
+        _TF_ST.approach.role = _own.proposedRole || _TF_ST.approach.role;
+        ['salary', 'durationMonths', 'compensation', 'message', 'bonuses', 'releaseClause'].forEach(function (k) { if (_own[k] != null) _TF_ST.approach[k] = _own[k]; });
+        if (_own.startDate) _TF_ST.approach.startDate = String(_own.startDate).slice(0, 10);
+      }
       _stRepaintOverlay();
       // Opened from the board, where the record has not been read yet: the form
       // needs his role and whether anybody holds him.
       if (!_TF_ST.detail[_aid]) {
         _stLoadOne(_aid).then(function () {
           var dd = _TF_ST.detail[_aid];
-          if (_TF_ST.approach && _TF_ST.approach.staffUserId === _aid && dd && dd.role) _TF_ST.approach.role = dd.role;
+          if (!_own && _TF_ST.approach && _TF_ST.approach.staffUserId === _aid && dd && dd.role) _TF_ST.approach.role = dd.role;
           _stRepaintOverlay();
         });
       }
@@ -60914,6 +61014,10 @@ function _tfDiscAction(action, playerId, listingId) {
       var a = _TF_ST.approach; if (!a) return;
       el.disabled = true;
       var body = { staffUserId: a.staffUserId, proposedRole: a.role };
+      if (a.approachId) body.approachId = a.approachId;
+      // A message carries what its form shows: the role and the words.
+      var _contact = a.mode === 'contact';
+      if (_contact) a = { message: a.message };
       if (a.salary) body.salary = parseInt(a.salary, 10);
       if (a.durationMonths) body.durationMonths = parseInt(a.durationMonths, 10);
       if (a.compensation) body.compensation = parseInt(a.compensation, 10);
@@ -60931,15 +61035,17 @@ function _tfDiscAction(action, playerId, listingId) {
       if (_draft) body.submit = false;
       _stApi('POST', '/approaches', body)
         .then(function () {
-          _tfToast(_draft ? 'Draft saved' : 'Offer sent', 'success');
+          _tfToast(_draft ? 'Draft saved' : _contact ? 'Message sent' : 'Offer sent', 'success');
           _TF_ST.approach = null; _TF_ST.open = null;
-          return _stSyncAll();
+          return _stSyncAll(true);
         })
         .then(_stRepaint)
         .catch(function (err) {
           el.disabled = false;
           _TF_ST.approach.error = (err && (err.userMessage || err.message)) || 'The approach was refused';
           _stRepaintOverlay();
+          // A colleague may have begun this offer meanwhile: opened again, the form shows theirs.
+          _stSyncAll(true);
         });
       return;
     }
@@ -60950,7 +61056,7 @@ function _tfDiscAction(action, playerId, listingId) {
       var _apid = el.getAttribute('data-st-' + _act);
       el.disabled = true;
       _stApi('POST', '/approaches/' + _apid + '/' + _act)
-        .then(function () { _tfToast('Approach ' + _act + 'ed', 'success'); return _stSyncAll(); })
+        .then(function () { _tfToast('Approach ' + _act + 'ed', 'success'); return _stSyncAll(true); })
         .then(_stRepaint)
         .catch(function (err) {
           el.disabled = false;
@@ -62791,7 +62897,7 @@ function _stDealHtml(d) {
     +     '<span class="cx-tk-st cx-tk-st--' + stage[0].toLowerCase() + '">' + stage[1] + '</span>'
     +   '</span>'
     +   '<span class="cx-tk-f">'
-    +     kv('Salary', d.salary == null ? null : _stMoney(d.salary) + ' / yr')
+    +     kv('Salary', _orRestricted(d, 'terms', d.salary == null ? null : _stMoney(d.salary) + ' / yr'))
     +     kv('Length', d.durationMonths ? d.durationMonths + ' months' : null)
     +     kv('Start', d.startDate ? _stDate(d.startDate) : null)
     +     kv('Last update', d.updatedAt ? _stDate(d.updatedAt) : null)
@@ -62810,7 +62916,8 @@ function _stDealPanelHtml(d) {
   var dash = '<i class="st-unknown">—</i>';
   var kv = function (l, v) { return '<div class="cx-kv"><i>' + l + '</i><b>' + v + '</b></div>'; };
   var live = ['SUBMITTED', 'SENT', 'VIEWED', 'NEGOTIATING'].indexOf(d.status) >= 0;
-  var steps = [
+  var draft = d.status === 'DRAFT';
+  var steps = draft ? [['Draft', d.createdAt]] : [
     ['Contacted', d.createdAt],
     ['Interested', ['SENT', 'SUBMITTED', 'VIEWED', 'NEGOTIATING', 'ACCEPTED'].indexOf(d.status) >= 0 ? d.createdAt : null],
     ['Terms opened', d.viewedAt],
@@ -62826,12 +62933,12 @@ function _stDealPanelHtml(d) {
     + '<span class="st-offer--' + String(d.status).toLowerCase() + ' cx-dr-state">'
     +   _stEsc(_stDealStage(d.status)[1]) + '</span>'
     + '<div class="cx-kvs">'
-    +   kv('Salary', d.salary == null ? dash : _stMoney(d.salary))
+    +   kv('Salary', _orRestricted(d, 'terms', d.salary == null ? dash : _stMoney(d.salary)))
     +   kv('Contract', d.durationMonths ? d.durationMonths + ' months' : dash)
-    +   kv('Bonus', d.bonuses ? _stEsc(d.bonuses) : dash)
+    +   kv('Bonus', _orRestricted(d, 'terms', d.bonuses ? _stEsc(d.bonuses) : dash))
     +   kv('Start date', d.startDate ? _stDate(d.startDate) : dash)
-    +   kv('Release clause', d.releaseClause == null ? dash : _stMoney(d.releaseClause))
-    +   kv('Compensation', d.compensation == null ? dash : _stMoney(d.compensation))
+    +   kv('Release clause', _orRestricted(d, 'terms', d.releaseClause == null ? dash : _stMoney(d.releaseClause)))
+    +   kv('Compensation', _orRestricted(d, 'terms', d.compensation == null ? dash : _stMoney(d.compensation)))
     + '</div>'
     + '<section class="cx-dr-tl"><h5>How it got here</h5>'
     +   steps.map(function (x) {
@@ -62848,6 +62955,9 @@ function _stDealPanelHtml(d) {
                 + '<button type="button" class="cx-act cx-act--bad" data-st-reject="' + d.id + '">Reject</button>'
               : '<button type="button" class="cx-act cx-act--bad" data-st-withdraw="' + d.id + '">Withdraw</button>'
                 + (d.currentClub ? '' : '<button type="button" class="cx-act cx-act--go" data-st-accept="' + d.id + '">Complete hire</button>'))
+        : draft
+        ? '<button type="button" class="cx-act cx-act--bad" data-st-withdraw="' + d.id + '">Withdraw</button>'
+          + '<button type="button" class="cx-act cx-act--go" data-st-approach="' + _stEsc(d.staffUserId) + '">Open draft</button>'
         : '<span class="cx-inote">This deal is closed.</span>')
     + '</div>'
     + '</div>';
@@ -63255,8 +63365,8 @@ function _stOverviewPanel(d) {
           + kv([
             ['Club', _stEsc(c.club.name)],
             ['Until', c.endsAt ? _stDate(c.endsAt) : null],
-            ['Salary', c.salary == null ? null : _stMoney(c.salary)],
-            ['Release clause', c.releaseClause == null ? null : _stMoney(c.releaseClause)]
+            ['Salary', _orRestricted(c, 'terms', c.salary == null ? null : _stMoney(c.salary))],
+            ['Release clause', _orRestricted(c, 'terms', c.releaseClause == null ? null : _stMoney(c.releaseClause))]
           ])
         : '<p class="cx-inote">No contract recorded — he is held as a free agent, and no club has to agree.</p>'))
     + mod('Qualifications', ((d.licences && d.licences.length)
@@ -63473,7 +63583,7 @@ function _stMarketActivityPanel(d) {
         ? '<div class="st-apprs">' + mine.map(function (x) {
             return '<div class="st-appr"><b>' + _stEsc(ST_ROLE_LABEL[x.proposedRole] || x.proposedRole) + '</b>'
               + '<em><span class="st-offer st-offer--' + String(x.status).toLowerCase() + '">'
-              + _stEsc(ST_OFFER_LABEL[x.status] || x.status) + '</span> · ' + _stMoney(x.salary)
+              + _stEsc(ST_OFFER_LABEL[x.status] || x.status) + '</span> · ' + _orRestricted(x, 'terms', _stMoney(x.salary))
               + (x.durationMonths ? ' · ' + x.durationMonths + ' mo' : '') + '</em>'
               + '<span class="st-tl-meta">' + (x.createdAt ? _stDate(x.createdAt) : '')
               + (x.viewedAt ? ' · viewed ' + _stDate(x.viewedAt) : '') + '</span></div>';
@@ -63530,10 +63640,10 @@ function _stContractPanel(d) {
       ['Contract start', _stDate(c.startedAt)],
       ['Contract end', c.endsAt ? _stDate(c.endsAt) : '<i class="st-unknown">Not recorded</i>'],
       ['Duration', c.durationMonths != null ? c.durationMonths + ' months' : '<i class="st-unknown">Not recorded</i>'],
-      ['Salary', c.salary == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.salary)],
+      ['Salary', _orRestricted(c, 'terms', c.salary == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.salary))],
       ['Salary expectation', d.wageExpectation == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(d.wageExpectation)],
-      ['Release clause', c.releaseClause == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.releaseClause)],
-      ['Renewal status', _stVal(c.renewalStatus)],
+      ['Release clause', _orRestricted(c, 'terms', c.releaseClause == null ? '<i class="st-unknown">Not recorded</i>' : _stMoney(c.releaseClause))],
+      ['Renewal status', _orRestricted(c, 'terms', _stVal(c.renewalStatus))],
       ['Availability date', d.availableFrom ? _stDate(d.availableFrom) : (c.endsAt ? 'From ' + _stDate(c.endsAt) : '<i class="st-unknown">Not recorded</i>')]
     ]) + '</section>';
 }
@@ -63635,8 +63745,9 @@ function _stApproachHtml() {
       + _stDlgSec('Performance bonuses',
           _stField('Terms', '<textarea data-st-a="bonuses" rows="2" placeholder="Promotion, cup run, points per match\u2026">'
             + _stEsc(a.bonuses || '') + '</textarea>', true)))
-    + _stDlgSec(contactOnly ? 'Message' : 'Notes',
-        _stField(contactOnly ? 'What to say' : 'Internal notes',
+    // The other club reads this with the offer.
+    + _stDlgSec('Message',
+        _stField('What to say',
           '<textarea data-st-a="message" rows="3">' + _stEsc(a.message || '') + '</textarea>', true));
 
   var foot = '<button type="button" class="cx-btn" data-st-appr-close>Cancel</button>'
@@ -63646,7 +63757,7 @@ function _stApproachHtml() {
 
   return _stDlg({
     id: 'data-st-appr-modal', close: 'data-st-appr-close',
-    title: contactOnly ? 'Contact' : 'New offer',
+    title: contactOnly ? 'Contact' : a.approachId ? 'Draft' : 'New offer',
     sub: _stEsc(d.name || 'Staff') + (sub ? '<span>' + sub + '</span>' : ''),
     body: body, foot: foot, err: a.error
   });
@@ -64158,7 +64269,7 @@ function _coHeaderHtml() {
     +   '</svg>'
     + '</span>'
     + '<div class="co-head-id"><h1>Technical Staff</h1>'
-    +   '<p>Every team on the platform and the staff working in it</p></div>'
+    +   '<p>Every team and the staff working in it</p></div>'
     + '</header>';
 }
 
@@ -64358,8 +64469,10 @@ function _coTeamCardHtml(g) {
         : '<span class="co-lead-av co-lead-av--none">!</span>'
           + '<span class="co-lead-id"><i>Head coach</i><b class="co-unknown">Vacant</b></span>')
     +   '<span class="co-tc-mini">'
-    +     '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending</i></span>'
-    +     '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>Market</i></span>'
+    // who is leaving or looking is for the club's staff: withheld, it is left out rather than drawn as a nought
+    +     (_isRestricted(g, 'employment') ? ''
+          : '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending</i></span>'
+            + '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>Market</i></span>')
     +     '<span' + (vacant ? ' class="is-bad"' : '') + '><b>' + vacant + '</b><i>Vacant</i></span>'
     +   '</span>'
     + '</div>'
@@ -64429,9 +64542,10 @@ function _coTeamViewHtml() {
     +     '<div class="co-th-figs">'
     +       '<span><b>' + (g.headCoach ? _coEsc(g.headCoach.name) : '<i class="co-unknown">Vacant</i>') + '</b><i>Head coach</i></span>'
     +       '<span><b>' + g.staffCount + '</b><i>Staff</i></span>'
-    +       '<span><b>' + g.activeContracts + '</b><i>Contracts</i></span>'
-    +       '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending soon</i></span>'
-    +       '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>On market</i></span>'
+    +       (_isRestricted(g, 'employment') ? ''
+            : '<span><b>' + g.activeContracts + '</b><i>Contracts</i></span>'
+              + '<span' + (g.contractsEndingSoon ? ' class="is-warn"' : '') + '><b>' + g.contractsEndingSoon + '</b><i>Ending soon</i></span>'
+              + '<span' + (g.onTheMarket ? ' class="is-info"' : '') + '><b>' + g.onTheMarket + '</b><i>On market</i></span>')
     +       '<span><b>' + (g.completeness || 0) + '%</b><i>Staffed</i></span>'
     +     '</div>'
     +     '<button type="button" class="co-btn co-btn--go" data-co-add="' + _coEsc(g.teamId || '') + '">+ Add staff member</button>'
@@ -64498,15 +64612,18 @@ function _coBackHtml(label, to) {
 // away in the record.
 function _coStaffCardHtml(m) {
   var st = m.employmentStatus || 'EMPLOYED';
+  // Somebody who does not work for the club reads who he is. His record and
+  // where he stands are not theirs to open, so neither is offered.
+  var open = !_isRestricted(m, 'employment');
   var sub = [
     m.nationality ? _coEsc(m.nationality) : 'Nationality —',
     (m.age != null ? m.age + ' yrs' : null),
     (m.yearsExperience != null ? m.yearsExperience + 'y exp' : null)
   ].filter(Boolean).join(' · ');
 
-  return '<div class="co-sc co-sc--' + String(st).toLowerCase() + '">'
+  return '<div class="co-sc' + (open ? ' co-sc--' + String(st).toLowerCase() : '') + '">'
     // zone 1 · portrait and licence · zone 2 · who he is — both open the record
-    + '<button type="button" class="co-sc-main" data-st-open="' + _coEsc(m.staffUserId) + '">'
+    + (open ? '<button type="button" class="co-sc-main" data-st-open="' + _coEsc(m.staffUserId) + '">' : '<div class="co-sc-main">')
     +   '<span class="co-sc-por">'
     +     (m.avatar ? '<img src="' + _coEsc(m.avatar) + '" alt="">' : '<span>' + _coEsc((m.name || '?').slice(0, 1)) + '</span>')
     +     (m.highestLicence ? '<span class="co-sc-lic" title="' + _coEsc(m.highestLicence.name) + '">'
@@ -64520,10 +64637,10 @@ function _coStaffCardHtml(m) {
     +     '<em>' + _coEsc(ST_ROLE_LABEL[m.role] || m.role) + '</em>'
     +     '<span class="co-sc-sub">' + sub + '</span>'
     +   '</span>'
-    + '</button>'
+    + (open ? '</button>' : '</div>')
     // zone 3 · where he stands, and the way into it. The status is the market's
     // own — pressing it opens this person's market panel, not a second record.
-    + '<div class="co-sc-mkt">'
+    + (!open ? '' : '<div class="co-sc-mkt">'
     +   '<button type="button" class="co-flag co-flag--' + String(st).toLowerCase() + '"'
     +     ' data-st-open="' + _coEsc(m.staffUserId) + '" data-co-tabto="market"'
     +     ' title="' + _coEsc(CO_STATUS[st] || st) + ' — open his market status">'
@@ -64531,7 +64648,7 @@ function _coStaffCardHtml(m) {
     +   '<span class="co-sc-c">'
     +     (m.contractEndsAt ? 'to ' + _stDate(m.contractEndsAt).slice(0, 7) : 'No contract')
     +   '</span>'
-    + '</div>'
+    + '</div>')
     + '</div>';
 }
 
@@ -64785,10 +64902,10 @@ function _coPanel(d) {
       +   (c && c.endsAt ? '<em>Expires ' + _stDate(c.endsAt) + '</em>' : '<em>No end date recorded</em>')
       + '</div>'
       + '<div class="co-cdash-figs">'
-      +   _coStat(c && c.salary != null ? _stMoney(c.salary) : null, 'Salary')
-      +   _coStat(c && c.releaseClause != null ? _stMoney(c.releaseClause) : null, 'Release clause')
+      +   _coStat(_orRestricted(c, 'terms', c && c.salary != null ? _stMoney(c.salary) : null), 'Salary')
+      +   _coStat(_orRestricted(c, 'terms', c && c.releaseClause != null ? _stMoney(c.releaseClause) : null), 'Release clause')
       +   _coStat(c && c.durationMonths != null ? c.durationMonths : null, 'Term (months)')
-      +   _coStat(c && c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null, 'Renewal')
+      +   _coStat(_orRestricted(c, 'terms', c && c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null), 'Renewal')
       + '</div>'
       + (c && c.startedAt && c.endsAt
           ? '<div class="co-cdash-bar">'
@@ -64804,9 +64921,12 @@ function _coPanel(d) {
       + _coF('Contract start', 'contractStart', iso(c && c.startedAt), { type: 'date' })
       + _coF('Contract end', 'contractEnd', iso(c && c.endsAt), { type: 'date' })
       + _coF('Duration', null, c && c.durationMonths != null ? c.durationMonths + ' months' : null)
-      + _coF('Salary', 'salary', c && c.salary != null ? c.salary : '', { type: 'number', money: true })
-      + _coF('Release clause (contract)', 'contractReleaseClause', c && c.releaseClause != null ? c.releaseClause : '', { type: 'number', money: true })
-      + _coF('Renewal status', 'renewalStatus', c && c.renewalStatus));
+      + (_isRestricted(c, 'terms')
+          // Withheld, so said and not offered for editing: an empty box would read as "nothing agreed".
+          ? _coF('Salary', null, 'Restricted') + _coF('Release clause (contract)', null, 'Restricted') + _coF('Renewal status', null, 'Restricted')
+          : _coF('Salary', 'salary', c && c.salary != null ? c.salary : '', { type: 'number', money: true })
+            + _coF('Release clause (contract)', 'contractReleaseClause', c && c.releaseClause != null ? c.releaseClause : '', { type: 'number', money: true })
+            + _coF('Renewal status', 'renewalStatus', c && c.renewalStatus)));
   }
   if (t === 'market') return _coMarketPanel(d);
   if (t === 'intent') {
@@ -64879,8 +64999,8 @@ function _coOverviewHtml(d) {
                   _stDate(c.startedAt).slice(0, 4) + '–' + _stDate(c.endsAt).slice(0, 4))
               : '')
           + '<div class="co-statrow">'
-          +   _coStat(c.salary != null ? _stMoney(c.salary) : null, 'Salary')
-          +   _coStat(c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null, 'Renewal')
+          +   _coStat(_orRestricted(c, 'terms', c.salary != null ? _stMoney(c.salary) : null), 'Salary')
+          +   _coStat(_orRestricted(c, 'terms', c.renewalStatus ? _coEsc(_coWords(c.renewalStatus)) : null), 'Renewal')
           + '</div>'
         : '<p class="co-none">No contract recorded. He is held as a free agent.</p>'), { to: 'contract' })
     // qualification
@@ -65710,7 +65830,8 @@ function _tfRtFlush() {
   var open = typeof document !== 'undefined' && document.getElementById('pg-transfers');
   var tab = _TF.tab;
 
-  if (d.market)   jobs.push(_tfSyncServerMarket().then(function () { return _tfSyncMyListings(); }));
+  if (!_tfHasDesk()) d.balance = d.shortlist = d.activity = d.offers = false;   // the desk's own reads
+  if (d.market)   jobs.push(_tfSyncServerMarket().then(function () { return _tfHasDesk() ? _tfSyncMyListings() : null; }));
   if (d.auctions) jobs.push(_tfAucLoad().then(function () { _TF_AUC.detail = {}; }));
   if (d.balance)  jobs.push(_tfSyncBalance());
   if (d.notifications) jobs.push(_tfNotifLoad());
@@ -65971,6 +66092,8 @@ function _tfOMWatching(playerId) { try { return _tfIsShort(playerId); } catch (_
 var _TF_O2C = { board: null, mine: null, byPlayer: {}, loading: false };
 function _tfO2CForget() { _TF_O2C = { board: null, mine: null, byPlayer: {}, loading: false }; }
 async function _tfO2CLoadBoard() {
+  // What other clubs offered this one is for its staff: the server answers nobody else.
+  if (!_tfHasDesk()) { _TF_O2C.board = { items: [], total: 0 }; return _TF_O2C.board; }
   try { _TF_O2C.board = _thUnwrap(await _thApi('GET', '/transfer-market/offered-to-clubs')); }
   catch (e) { _TF_O2C.board = { items: [], total: 0, error: (e && (e.userMessage || e.message)) || 'unavailable' }; }
   return _TF_O2C.board;
@@ -68842,9 +68965,10 @@ async function _tfSyncAllNow() {
   // The header states how many needs are open and how many negotiations are
   // live. Both were read only when their own tab was opened, so a manager
   // landing on Auctions saw zero for them however much the server held.
-  await Promise.all([_tfSyncServerMarket(), _tfSyncMyListings(), _tfSyncBalance(), _tfNotifLoad(),
-    _tfScoutLoadShortlist(), _tfDeskLoad(),
-    _tfNegLoadNeeds(), _tfNegLoadActivity(),
+  // The desk's own reads are asked for by its staff: the server answers nobody else.
+  const desk = _tfHasDesk();
+  await Promise.all([_tfSyncServerMarket(), _tfNotifLoad(), _tfNegLoadNeeds(),
+    ...(desk ? [_tfSyncMyListings(), _tfSyncBalance(), _tfScoutLoadShortlist(), _tfDeskLoad(), _tfNegLoadActivity()] : []),
     // The staff market used to be read here too — six more requests, fired by
     // the player market's hydration, for a board nobody had asked for. Nothing
     // the Transfers page draws comes from them, so this was Coach Market being

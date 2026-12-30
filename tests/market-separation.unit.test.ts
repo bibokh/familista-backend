@@ -200,7 +200,7 @@ describe('the directory is read from what the platform holds', () => {
 
   it('and the status it shows is the market\'s own, from the same function', () => {
     const f = svcFn('coachesDirectory');
-    expect(f).toContain('employmentStatus: employmentStatus({');
+    expect(f).toContain('employmentStatus: readsJob ? employmentStatus({');
   });
 });
 

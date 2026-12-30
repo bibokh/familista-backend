@@ -141,7 +141,7 @@
   "Ended": "הסתיים",
   "Erase": "מחק",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "כל שכבת גיל היא קבוצה שלמה. פתח כרטיס כדי להיכנס לסביבת העבודה המלאה שלה — סגל, הרכב, מערך, טקטיקה, אימון, רפואה, דוחות ו-Video Intelligence. הקבוצה הבוגרת מנוהלת בנפרד במדור הסגל.",
-  "Every team on the platform and the staff working in it": "כל קבוצה בפלטפורמה והצוות שעובד בה",
+  "Every team and the staff working in it": "כל קבוצה והצוות שעובד בה",
   "Excellent": "מצוין",
   "Excellent positional balance": "איזון עמדות מצוין",
   "Experience": "ניסיון",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "למועדון שלך עדיין אין אירועים.",
   "Familista has not published an event for your club yet.": "Familista עדיין לא פרסמה אירוע למועדון שלך.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "צרו אירוע באמצעות \"אירוע חדש\". הוא יישאר טיוטה שרק מארגני המועדון רואים, עד שתפרסמו אותו.",
-  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך."
+  "Events Familista publishes for every club, or for yours, appear here.": "כאן מופיעים אירועים ש-Familista מפרסמת לכל המועדונים או למועדון שלך.",
+  "Restricted": "מוגבל",
+  "Injury details are restricted to medical staff and administrators.": "פרטי פציעות זמינים לצוות הרפואי ולמנהלים בלבד.",
+  "Training load and readiness are restricted to the technical and medical staff.": "עומס האימונים והמוכנות מוגבלים לצוות המקצועי ולצוות הרפואי.",
+  "Contract details are restricted to administrators and finance.": "פרטי חוזים זמינים למנהלים ולמחלקת הכספים בלבד.",
+  "This view is not open to your role in this club.": "התצוגה הזו אינה פתוחה לתפקידך במועדון זה.",
+  "No active membership for the current club": "אין חברות פעילה במועדון הנוכחי",
+  "No active membership for the requested club": "אין חברות פעילה במועדון המבוקש",
+  "Your role in this club does not allow this": "התפקיד שלך במועדון הזה אינו מאפשר זאת",
+  "That belongs to another club": "זה שייך למועדון אחר",
+  "Open draft": "פתיחת הטיוטה",
+  "Message sent": "ההודעה נשלחה",
+  "Your club already has a draft for this staff member. Open it to continue.": "למועדון שלך כבר יש טיוטה עבור איש הצוות הזה. יש לפתוח אותה כדי להמשיך.",
+  "This draft was sent or withdrawn in the meantime.": "הטיוטה הזו נשלחה או בוטלה בינתיים."
 }

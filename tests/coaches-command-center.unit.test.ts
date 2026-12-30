@@ -87,7 +87,9 @@ describe('the fill never touches a real record', () => {
 
   it('and removing the samples is that one flag, nothing more', () => {
     const f = svcFn('removeDemoStaff');
-    expect(f).toContain('where: { isDemo: true }');
+    expect(f).toContain('isDemo: true,');
+    // and of the clubs the person administers, not of the platform
+    expect(f).toContain('user: { clubId: { in: administers }');
     expect(f).toContain('prisma.$transaction');
     // it deletes only the ids that flag returned
     expect(f).toContain('where: { userId: { in: ids } }');
@@ -160,7 +162,7 @@ describe('the lifecycle keeps one person', () => {
 describe('one market status, shared with the market', () => {
   it('the directory derives it from the same function the market does', () => {
     const f = svcFn('coachesDirectory');
-    expect(f).toContain('employmentStatus: employmentStatus({');
+    expect(f).toContain('employmentStatus: readsJob ? employmentStatus({');
     expect(f).not.toMatch(/function .*coachEmploymentStatus/);
   });
 

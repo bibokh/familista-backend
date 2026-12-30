@@ -11,6 +11,7 @@ import path from 'path';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import type { Application } from 'express';
+import { membershipFor } from './helpers/memberships';
 
 const ADMIN_URL = process.env.PRODUCT_DESIGN_DB_DATABASE_URL ?? '';
 if (!ADMIN_URL && process.env.PRODUCT_DESIGN_DB_REQUIRED === '1') throw new Error('PRODUCT_DESIGN_DB_REQUIRED=1 but PRODUCT_DESIGN_DB_DATABASE_URL is not set');
@@ -82,7 +83,7 @@ suite('Design Studio completion, on real PostgreSQL', () => {
       await tx.$executeRaw`SELECT set_config('familista.rls_mode', 'system', true)`;
       await tx.club.create({ data: { id: A, name: 'Alpha FC', city: 'X' } });
       await tx.club.create({ data: { id: B, name: 'Beta FC', city: 'Y' } });
-      for (const u of Object.values(USERS)) await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role } });
+      for (const u of Object.values(USERS)) await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role, memberships: { create: membershipFor(u.role, u.clubId) } } });
     });
     process.env.DATABASE_URL = url; process.env.DIRECT_URL = url; process.env.DB_RLS_CONTEXT = 'on';
     /* eslint-disable @typescript-eslint/no-var-requires */

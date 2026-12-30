@@ -12,11 +12,14 @@ import { NotFoundError, ForbiddenError, BadRequestError } from '../utils/errors'
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 import { requestApproval, classifyRisk } from '../security/ai-approval.service';
 import { assertAIReader, coachListKinds, presentCoachRecommendation, presentList } from '../security/ai-read-policy';
+import { recordsOfTeams } from '../security/ai-record-teams';
 
 export interface CoachActor {
   userId: string;
   clubId: string;
   role?:  string;
+  /** The teams a list covers for this reader; undefined for the whole club. */
+  teamIds?: string[];
 }
 
 const HIGH_RISK_KINDS: CoachRecommendationKind[] = [
@@ -129,7 +132,7 @@ export async function listRecommendations(actor: CoachActor, opts: { matchId?: s
     ...(opts.matchId  ? { matchId: opts.matchId } : {}),
     ...(opts.kind     ? { kind: opts.kind } : {}),
     ...(opts.playerId ? { playerId: opts.playerId } : {}),
-    AND: [{ kind: { in: kinds } }],
+    AND: [{ kind: { in: kinds } }, ...await recordsOfTeams(actor.clubId, actor.teamIds, { match: true, player: true })],
   };
   const [rows, total] = await Promise.all([
     prisma.coachRecommendation.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: Math.min(limit, 500) }),

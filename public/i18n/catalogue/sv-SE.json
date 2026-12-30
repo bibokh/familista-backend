@@ -141,7 +141,7 @@
   "Ended": "Avslutad",
   "Erase": "Sudda",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Varje åldersgrupp är ett komplett lag. Öppna ett kort för att gå in i hela dess arbetsyta — Trupp, Startelva, Formation, Taktik, Träning, Medicin, Rapporter och Video Intelligence. A-laget sköts separat under Trupp.",
-  "Every team on the platform and the staff working in it": "Alla lag på plattformen och den stab som arbetar i dem",
+  "Every team and the staff working in it": "Alla lag och den stab som arbetar i dem",
   "Excellent": "Utmärkt",
   "Excellent positional balance": "Utmärkt positionsbalans",
   "Experience": "Erfarenhet",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Din klubb har inga evenemang ännu.",
   "Familista has not published an event for your club yet.": "Familista har inte publicerat något evenemang för din klubb ännu.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Skapa ett med Nytt evenemang. Det förblir ett utkast som bara klubbens arrangörer ser tills du publicerar det.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Evenemang som Familista publicerar för alla klubbar, eller för din, visas här."
+  "Events Familista publishes for every club, or for yours, appear here.": "Evenemang som Familista publicerar för alla klubbar, eller för din, visas här.",
+  "Restricted": "Begränsat",
+  "Injury details are restricted to medical staff and administrators.": "Skadedetaljer är förbehållna den medicinska personalen och administratörer.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Träningsbelastning och beredskap är förbehållna den tekniska och medicinska staben.",
+  "Contract details are restricted to administrators and finance.": "Kontraktsdetaljer är förbehållna administratörer och ekonomi.",
+  "This view is not open to your role in this club.": "Den här vyn är inte öppen för din roll i den här klubben.",
+  "No active membership for the current club": "Inget aktivt medlemskap i den aktuella klubben",
+  "No active membership for the requested club": "Inget aktivt medlemskap i den begärda klubben",
+  "Your role in this club does not allow this": "Din roll i den här klubben tillåter inte detta",
+  "That belongs to another club": "Det tillhör en annan klubb",
+  "Open draft": "Öppna utkast",
+  "Message sent": "Meddelande skickat",
+  "Your club already has a draft for this staff member. Open it to continue.": "Din klubb har redan ett utkast för den här personen. Öppna det för att fortsätta.",
+  "This draft was sent or withdrawn in the meantime.": "Utkastet har under tiden skickats eller dragits tillbaka."
 }

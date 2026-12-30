@@ -141,7 +141,7 @@
   "Ended": "已結束",
   "Erase": "橡皮擦",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "每個年齡組都是一支完整的球隊。開啟卡片即可進入其完整工作區——陣容、先發、陣型、戰術、訓練、醫療、報告與 Video Intelligence。一線隊在「陣容」區塊中單獨管理。",
-  "Every team on the platform and the staff working in it": "平台上的每支球隊及其技術人員",
+  "Every team and the staff working in it": "每支球隊及其技術人員",
   "Excellent": "優秀",
   "Excellent positional balance": "出色的位置平衡",
   "Experience": "經驗",
@@ -2455,5 +2455,18 @@
   "Your club has no events yet.": "你的俱樂部還沒有活動。",
   "Familista has not published an event for your club yet.": "Familista 尚未為你的俱樂部發布活動。",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "透過「新活動」建立。在你發布之前，它會維持草稿狀態，只有俱樂部的主辦人看得到。",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista 為所有俱樂部或你的俱樂部發布的活動會顯示在這裡。"
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista 為所有俱樂部或你的俱樂部發布的活動會顯示在這裡。",
+  "Restricted": "受限",
+  "Injury details are restricted to medical staff and administrators.": "傷病詳情僅限醫療人員和管理員查看。",
+  "Training load and readiness are restricted to the technical and medical staff.": "訓練負荷與備戰狀態僅限技術團隊與醫療團隊查看。",
+  "Contract details are restricted to administrators and finance.": "合約詳情僅限管理員和財務人員查看。",
+  "This view is not open to your role in this club.": "您在此俱樂部的角色無法檢視此頁面。",
+  "No active membership for the current club": "在目前的俱樂部沒有有效的成員身分",
+  "No active membership for the requested club": "在所要求的俱樂部沒有有效的成員身分",
+  "Your role in this club does not allow this": "您在此俱樂部的角色不允許此操作",
+  "That belongs to another club": "這屬於另一家俱樂部",
+  "Open draft": "開啟草稿",
+  "Message sent": "訊息已傳送",
+  "Your club already has a draft for this staff member. Open it to continue.": "您的俱樂部已有該工作人員的草稿。請開啟草稿繼續。",
+  "This draft was sent or withdrawn in the meantime.": "此草稿已在此期間送出或撤回。"
 }

@@ -141,7 +141,7 @@
   "Ended": "Selesai",
   "Erase": "Penghapus",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Setiap kelompok usia adalah tim yang lengkap. Buka kartu untuk masuk ke seluruh ruang kerjanya — Skuad, Susunan, Formasi, Taktik, Latihan, Medis, Laporan, dan Video Intelligence. Tim utama dikelola terpisah di bagian Skuad.",
-  "Every team on the platform and the staff working in it": "Setiap tim di platform dan staf yang bekerja di dalamnya",
+  "Every team and the staff working in it": "Setiap tim dan staf yang bekerja di dalamnya",
   "Excellent": "Sangat baik",
   "Excellent positional balance": "Keseimbangan posisi sangat baik",
   "Experience": "Pengalaman",
@@ -2455,5 +2455,18 @@
   "Your club has no events yet.": "Klub Anda belum memiliki acara.",
   "Familista has not published an event for your club yet.": "Familista belum mempublikasikan acara untuk klub Anda.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Buat dengan Acara baru. Acara tetap menjadi draf yang hanya dilihat penyelenggara klub hingga Anda mempublikasikannya.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang dipublikasikan Familista untuk semua klub, atau untuk klub Anda, muncul di sini."
+  "Events Familista publishes for every club, or for yours, appear here.": "Acara yang dipublikasikan Familista untuk semua klub, atau untuk klub Anda, muncul di sini.",
+  "Restricted": "Dibatasi",
+  "Injury details are restricted to medical staff and administrators.": "Detail cedera hanya untuk staf medis dan administrator.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Beban latihan dan kesiapan hanya untuk staf teknis dan medis.",
+  "Contract details are restricted to administrators and finance.": "Detail kontrak hanya untuk administrator dan bagian keuangan.",
+  "This view is not open to your role in this club.": "Tampilan ini tidak terbuka untuk peran Anda di klub ini.",
+  "No active membership for the current club": "Tidak ada keanggotaan aktif di klub saat ini",
+  "No active membership for the requested club": "Tidak ada keanggotaan aktif di klub yang diminta",
+  "Your role in this club does not allow this": "Peran Anda di klub ini tidak mengizinkan hal ini",
+  "That belongs to another club": "Ini milik klub lain",
+  "Open draft": "Buka draf",
+  "Message sent": "Pesan terkirim",
+  "Your club already has a draft for this staff member. Open it to continue.": "Klub Anda sudah memiliki draf untuk staf ini. Buka draf itu untuk melanjutkan.",
+  "This draft was sent or withdrawn in the meantime.": "Draf ini sudah dikirim atau ditarik sementara itu."
 }

@@ -5,10 +5,14 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/player.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
-import { requirePlayerTeamAccess } from '../middleware/team-scope.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF, PERFORMANCE_ROLES } from '../security/club-roles';
+import { requirePlayerTeamAccess, requireTeamManage } from '../middleware/team-scope.middleware';
 
 const router = Router();
+
+/** Putting a player into a team takes an assignment to manage that team too. */
+const namedTeam = requireTeamManage({ keys: ['teamId'] });
 
 router.use(authenticate);
 
@@ -30,9 +34,9 @@ router.get('/:id/attendance', ctrl.getPlayerAttendance);
 router.get('/:id/audit',      authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.getPlayerAudit);
 
 // ── Writes ───────────────────────────────────────────────────────────────
-router.post('/',                authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.createPlayer);
-router.put('/:id',              authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);
-router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);
+router.post('/',                authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.createPlayer);
+router.put('/:id',              authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);
+router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);
 
 // DELETE = soft-delete (sets isActive=false, audited).
 router.delete('/:id',           authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.deletePlayer);
@@ -42,8 +46,8 @@ router.post('/:id/reactivate',  authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.react
 router.delete('/:id/hard',      authorize('CLUB_ADMIN'),              ctrl.deletePlayerHard);
 
 // ── GPS + AI (existing) ──────────────────────────────────────────────────
-router.post('/:id/gps',         ctrl.addGpsData);
-router.post('/:id/ai-analysis', ctrl.analyzePlayer);
+router.post('/:id/gps',         authorizeClub(PERFORMANCE_ROLES), ctrl.addGpsData);
+router.post('/:id/ai-analysis', authorizeClub(CLUB_STAFF), ctrl.analyzePlayer);
 
 // ── Performance / Attributes ─────────────────────────────────────────────
 // IMPORTANT: /performance/squad must be registered before /:id to prevent

@@ -6,6 +6,7 @@
 
 import { AttendanceMark, ClubCalendarEntry, ClubEventKind, MatchAttendanceRecord, OperationsInvoiceLine, OperationsPayment, OperationsPaymentState, PlayerGuardianLink, Prisma, TrainingAttendanceRecord } from '@prisma/client';
 import { prisma } from '../config/database';
+import { playersOfTeams } from '../identity/team-access.service';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 
@@ -195,12 +196,14 @@ export async function setPaymentState(actor: OpsActor, id: string, state: Operat
   return updated;
 }
 
-export async function listPayments(actor: OpsActor, opts: { state?: OperationsPaymentState; payerPlayerId?: string; limit?: number; page?: number } = {}) {
+export async function listPayments(actor: OpsActor, opts: { state?: OperationsPaymentState; payerPlayerId?: string; teamIds?: string[]; limit?: number; page?: number } = {}) {
   const { page = 1, limit = 50 } = opts;
   const where: Prisma.OperationsPaymentWhereInput = {
     clubId: actor.clubId,
     ...(opts.state         ? { state: opts.state } : {}),
     ...(opts.payerPlayerId ? { payerPlayerId: opts.payerPlayerId } : {}),
+    // Who keeps the accounts of some teams reads the bills of their players.
+    ...(opts.teamIds       ? { AND: [{ payerPlayerId: { in: await playersOfTeams(actor.clubId, opts.teamIds) } }] } : {}),
   };
   const [items, total] = await Promise.all([
     prisma.operationsPayment.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: Math.min(limit, 200) }),

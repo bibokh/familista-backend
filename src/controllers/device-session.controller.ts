@@ -6,8 +6,8 @@ import * as svc from '../services/device-session.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { presentSensorPackets } from '../security/biometric-telemetry';
-import { actorOfRequest } from '../middleware/team-scope.middleware';
-import { assertCanViewTeamPrivate } from '../identity/team-access.service';
+import { isDeviceAccount } from '../security/club-roles';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 
 const SENSOR_KIND = ['GPS','IMU','ECG','HEART_RATE','HEALTH_BUNDLE','EVENT','VISION_FRAME','TURF_NODE','POWER','DIAGNOSTIC'] as const;
 const DEVICE_MODELS = [
@@ -86,6 +86,12 @@ function parseDateMaybe(s?: string): Date | null {
 
 // ── Sessions ─────────────────────────────────────────────────────────────
 
+/** The key a session's packets are signed with is told once, to whoever opens it. A session that is read says nothing of it. */
+function withoutKey<T extends { sessionKey?: string | null }>(session: T): Omit<T, 'sessionKey'> {
+  const { sessionKey: _key, ...rest } = session;
+  return rest;
+}
+
 export async function openSession(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = openSchema.safeParse({ body: req.body });
@@ -99,7 +105,7 @@ export async function openSession(req: Request, res: Response, next: NextFunctio
 export async function closeSession(req: Request, res: Response, next: NextFunction) {
   try {
     const s = await svc.closeSession(actorOf(req), req.params.id);
-    return sendSuccess(res, s, 'Device session closed');
+    return sendSuccess(res, withoutKey(s), 'Device session closed');
   } catch (err) { return next(err); }
 }
 
@@ -115,15 +121,17 @@ export async function listSessions(req: Request, res: Response, next: NextFuncti
       activeOnly:  q.activeOnly === 'true',
       page:        q.page,
       limit:       q.limit,
+      // The sessions of the reader's teams, and those recorded for no team; a device account reads the club's.
+      teamIds:     isDeviceAccount(req.user) ? undefined : await teamsReadIn(req),
     });
-    return sendPaginated(res, out.items, out.total, out.page, out.limit);
+    return sendPaginated(res, out.items.map(withoutKey), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
 
 export async function getSession(req: Request, res: Response, next: NextFunction) {
   try {
     const s = await svc.getSession(req.params.id, req.user!.clubId);
-    return sendSuccess(res, s);
+    return sendSuccess(res, withoutKey(s));
   } catch (err) { return next(err); }
 }
 
@@ -152,10 +160,6 @@ export async function listPackets(req: Request, res: Response, next: NextFunctio
     const parsed = packetsQuerySchema.safeParse({ query: req.query });
     if (!parsed.success) throw zerr(parsed.error);
     const q = parsed.data.query;
-    // A session recorded for a team is that team's private data, as its
-    // matches are (team-scope.middleware.ts): the club, then the team.
-    const session = await svc.getSession(req.params.id, req.user!.clubId);
-    if (session.teamId) await assertCanViewTeamPrivate(actorOfRequest(req), session.teamId);
     const items = await svc.listPackets(req.params.id, req.user!.clubId, {
       kind:  q.kind,
       from:  parseDateMaybe(q.from),

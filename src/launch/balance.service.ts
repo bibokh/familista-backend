@@ -6,11 +6,36 @@
 
 import { OperationsPaymentState, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
+import { WHOLE_CLUB } from '../security/role-reach';
+import { ForbiddenError } from '../utils/errors';
 
 export interface LaunchActor {
   userId: string;
   clubId: string;
   role?:  string;
+}
+
+/** A reader, and whether they keep the accounts of the people of this team (`WHOLE_CLUB`: of everybody in the club). */
+export interface PaymentReader extends LaunchActor { keepsAccountsOf?: (team: string) => boolean }
+
+/**
+ * A bill is between the club and whoever pays it: the people who keep the
+ * club's accounts read everybody's, everybody else their own and those of the
+ * player whose guardian the club has recorded them as. Answers whether the
+ * reader is one of the first.
+ */
+async function paymentsReadAsAccountant(actor: PaymentReader, payer: { payerPlayerId?: string; payerUserId?: string }): Promise<boolean> {
+  if (actor.keepsAccountsOf?.(WHOLE_CLUB)) return true;
+  if (actor.keepsAccountsOf && payer.payerPlayerId) {
+    const player = await prisma.player.findFirst({ where: { id: payer.payerPlayerId, clubId: actor.clubId }, select: { teamId: true } });
+    if (player?.teamId && actor.keepsAccountsOf(player.teamId)) return true;
+  }
+  if (payer.payerUserId === actor.userId) return false;
+  const asGuardian = !payer.payerUserId && !!payer.payerPlayerId && !!await prisma.playerGuardianLink.findFirst({
+    where: { clubId: actor.clubId, playerId: payer.payerPlayerId, guardianUserId: actor.userId }, select: { id: true },
+  });
+  if (!asGuardian) throw new ForbiddenError('Your role in this club does not allow this');
+  return false;
 }
 
 export interface PayerBalance {
@@ -30,7 +55,8 @@ export interface PayerBalance {
 
 const OUTSTANDING: OperationsPaymentState[] = ['PENDING', 'OVERDUE'];
 
-export async function payerBalance(actor: LaunchActor, opts: { payerPlayerId?: string; payerUserId?: string }): Promise<PayerBalance> {
+export async function payerBalance(actor: PaymentReader, opts: { payerPlayerId?: string; payerUserId?: string }): Promise<PayerBalance> {
+  await paymentsReadAsAccountant(actor, opts);
   const where: Prisma.OperationsPaymentWhereInput = {
     clubId: actor.clubId,
     ...(opts.payerPlayerId ? { payerPlayerId: opts.payerPlayerId } : {}),
@@ -67,9 +93,10 @@ export async function payerBalance(actor: LaunchActor, opts: { payerPlayerId?: s
   };
 }
 
-export async function paymentHistory(actor: LaunchActor, opts: { payerPlayerId?: string; payerUserId?: string; limit?: number }) {
+export async function paymentHistory(actor: PaymentReader, opts: { payerPlayerId?: string; payerUserId?: string; limit?: number }) {
+  const accountant = await paymentsReadAsAccountant(actor, opts);
   const limit = Math.min(opts.limit ?? 100, 500);
-  return prisma.operationsPayment.findMany({
+  const rows = await prisma.operationsPayment.findMany({
     where: {
       clubId: actor.clubId,
       ...(opts.payerPlayerId ? { payerPlayerId: opts.payerPlayerId } : {}),
@@ -78,6 +105,8 @@ export async function paymentHistory(actor: LaunchActor, opts: { payerPlayerId?:
     orderBy: { createdAt: 'desc' },
     take: limit,
   });
+  // What the office wrote beside a bill is the office's.
+  return accountant ? rows : rows.map((r) => ({ ...r, notes: null }));
 }
 
 /** Mark payments overdue when dueDate passes — safe to call as a cron. */

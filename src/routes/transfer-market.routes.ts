@@ -6,7 +6,8 @@
 
 import { Router } from 'express';
 import { MembershipRole } from '@prisma/client';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 import { requireMembership } from '../middleware/tenant.middleware';
 import { requireClubWideManage, requireActingClubMembership } from '../middleware/team-scope.middleware';
 import * as ctrl from '../controllers/transfer-market.controller';
@@ -46,10 +47,14 @@ const tradeGuard = [requireMembership(MembershipRole.HEAD_COACH), requireClubWid
 // below for why this asks only how senior the membership is.
 const shortlistGuard = [requireActingClubMembership(MembershipRole.HEAD_COACH)];
 
+// The club's own desk: its balance, listings, offers, needs and watchlist. The
+// people the club appoints read it; a player or a parent reads the market.
+const deskGuard = [authorizeClub(CLUB_STAFF)];
+
 // ── read: every authenticated club sees other clubs' active listings ─────────
 router.get('/market',       ctrl.readMarket);
-router.get('/my-listings',  ctrl.readOwnListings);
-router.get('/balance',      ctrl.getBalance);
+router.get('/my-listings',  deskGuard, ctrl.readOwnListings);
+router.get('/balance',      deskGuard, ctrl.getBalance);
 
 // ── write: owner-only ────────────────────────────────────────────────────────
 router.post('/listings',              tradeGuard, ctrl.listPlayer);
@@ -88,19 +93,19 @@ router.post('/interest',                        tradeGuard, ctrl.registerInteres
 router.patch('/interest/:interestId',           tradeGuard, ctrl.respondToInterest);
 
 router.post('/offers',                          tradeGuard, ctrl.makeOffer);
-router.get('/offers/activity',                              ctrl.readActivity);
-router.get('/offers/player/:playerId',                      ctrl.readOffersForPlayer);
-router.get('/offers/:offerId',                              ctrl.readOffer);
+router.get('/offers/activity',                              deskGuard, ctrl.readActivity);
+router.get('/offers/player/:playerId',                      deskGuard, ctrl.readOffersForPlayer);
+router.get('/offers/:offerId',                              deskGuard, ctrl.readOffer);
 router.post('/offers/:offerId/accept',          tradeGuard, ctrl.acceptOffer);
 router.post('/offers/:offerId/reject',          tradeGuard, ctrl.rejectOffer);
 router.post('/offers/:offerId/withdraw',        tradeGuard, ctrl.withdrawOffer);
 router.post('/offers/:offerId/counter',         tradeGuard, ctrl.counterOffer);
 // The conversation itself, oldest offer first. Readable only by the two clubs
 // in it — the service checks that before it reads anything.
-router.get('/offers/:offerId/negotiation',                  ctrl.readNegotiation);
+router.get('/offers/:offerId/negotiation',                  deskGuard, ctrl.readNegotiation);
 
 // Completed moves this club was part of, in or out.
-router.get('/completed',                                    ctrl.readCompletedDeals);
+router.get('/completed',                                    deskGuard, ctrl.readCompletedDeals);
 
 // ── the market's activity ───────────────────────────────────────────────────
 // The feed mixes what the market publishes with what this club is negotiating,
@@ -129,12 +134,12 @@ router.post('/players/:playerId/contract/renew', tradeGuard, ctrl.renewPlayerCon
 // ── the club's own transfer desk ────────────────────────────────────────────
 // One read replacing four. Scoped to the caller inside the service, so it can
 // only ever describe the club whose session asked.
-router.get('/my-club',                                      ctrl.readMyClub);
+router.get('/my-club',                                      deskGuard, ctrl.readMyClub);
 
 // ── shortlist: the club's own TransferTarget pipeline ───────────────────────
 // Club-scoped inside the service on every call, so one club can neither read
 // nor change another's list.
-router.get('/shortlist',                                    ctrl.readShortlist);
+router.get('/shortlist',                                    deskGuard, ctrl.readShortlist);
 // Shortlisting is not trading. Putting a player on the club's own list sends
 // nothing out of the club — no bid, no offer, no approach, no money, and
 // nothing his club can see — so it asks for the rank and deliberately not for
@@ -146,7 +151,7 @@ router.delete('/shortlist/:playerId',       shortlistGuard, ctrl.removeFromShort
 
 // ── recruitment needs: a club publishes what it is looking for ──────────────
 router.get('/needs',                                        ctrl.readMarketNeeds);
-router.get('/needs/mine',                                   ctrl.readOwnNeeds);
+router.get('/needs/mine',                                   deskGuard, ctrl.readOwnNeeds);
 router.post('/needs',                           tradeGuard, ctrl.createNeed);
 router.patch('/needs/:needId',                  tradeGuard, ctrl.updateNeed);
 router.delete('/needs/:needId',                 tradeGuard, ctrl.deleteNeed);
@@ -158,12 +163,12 @@ router.get('/matches/:playerId',                            ctrl.matchesForPlaye
 router.get('/needs/:needId/matches',                        ctrl.matchesForNeed);
 router.post('/offer-to-clubs',                  tradeGuard, ctrl.offerPlayerToClubs);
 // ── offered to clubs: the board, the desk, and managing a publication ────────
-// Reading the board is open to the same tier that may read the market — it is
-// how a club learns a player has been offered to it. Changing a publication is
+// The board is what other clubs wrote to this one, so the club's staff reads it:
+// it is how they learn a player has been offered. Changing a publication is
 // a trade action, and the service refuses a player this club does not own.
-router.get('/offered-to-clubs',                             ctrl.readOfferedToClubs);
-router.get('/offered-to-clubs/mine',                        ctrl.readMyOffersToClubs);
-router.get('/offered-to-clubs/player/:playerId',            ctrl.readMyOfferForPlayer);
+router.get('/offered-to-clubs',                             deskGuard, ctrl.readOfferedToClubs);
+router.get('/offered-to-clubs/mine',                        deskGuard, ctrl.readMyOffersToClubs);
+router.get('/offered-to-clubs/player/:playerId',            deskGuard, ctrl.readMyOfferForPlayer);
 router.patch('/offer-to-clubs/:playerId',       tradeGuard, ctrl.updateOfferToClubs);
 router.delete('/offer-to-clubs/:playerId',      tradeGuard, ctrl.withdrawOfferToClubs);
 // Answering a published need with a player this club owns.

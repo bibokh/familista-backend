@@ -141,7 +141,7 @@
   "Ended": "Završeno",
   "Erase": "Gumica",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Svaka uzrasna kategorija je kompletan tim. Otvori karticu da uđeš u ceo njen radni prostor — Sastav, Postava, Formacija, Taktika, Trening, Medicina, Izveštaji i Video Intelligence. Prvi tim se vodi posebno, u odeljku Sastav.",
-  "Every team on the platform and the staff working in it": "Svaki tim na platformi i štab koji u njemu radi",
+  "Every team and the staff working in it": "Svaki tim i štab koji u njemu radi",
   "Excellent": "Odlično",
   "Excellent positional balance": "Odlična ravnoteža pozicija",
   "Experience": "Iskustvo",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Vaš klub još nema događaja.",
   "Familista has not published an event for your club yet.": "Familista još nije objavila nijedan događaj za vaš klub.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Napravite ga dugmetom Novi događaj. Ostaje nacrt, vidljiv samo organizatorima kluba, dok ga ne objavite.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš."
+  "Events Familista publishes for every club, or for yours, appear here.": "Ovde se prikazuju događaji koje Familista objavljuje za sve klubove ili za vaš.",
+  "Restricted": "Ograničeno",
+  "Injury details are restricted to medical staff and administrators.": "Detalji povreda dostupni su samo medicinskom osoblju i administratorima.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Trenažno opterećenje i spremnost dostupni su samo stručnom i medicinskom štabu.",
+  "Contract details are restricted to administrators and finance.": "Detalji ugovora dostupni su samo administratorima i finansijama.",
+  "This view is not open to your role in this club.": "Ovaj prikaz nije dostupan za vašu ulogu u ovom klubu.",
+  "No active membership for the current club": "Nema aktivnog članstva u trenutnom klubu",
+  "No active membership for the requested club": "Nema aktivnog članstva u traženom klubu",
+  "Your role in this club does not allow this": "Vaša uloga u ovom klubu to ne dozvoljava",
+  "That belongs to another club": "To pripada drugom klubu",
+  "Open draft": "Otvori nacrt",
+  "Message sent": "Poruka je poslata",
+  "Your club already has a draft for this staff member. Open it to continue.": "Vaš klub već ima nacrt za ovu osobu. Otvorite ga da biste nastavili.",
+  "This draft was sent or withdrawn in the meantime.": "Ovaj nacrt je u međuvremenu poslat ili povučen."
 }

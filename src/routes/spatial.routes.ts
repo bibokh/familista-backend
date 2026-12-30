@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import * as ctrl from '../controllers/spatial.controller';
 import { authenticate } from '../middleware/auth.middleware';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { guardTeamScopedRouter, requireMatchTeamAccess } from '../middleware/team-scope.middleware';
 
 const router = Router();
 router.use(authenticate);
@@ -18,6 +18,7 @@ router.use(authenticate);
 // player or match id from another team or another club is refused with 403
 // before the handler runs.
 guardTeamScopedRouter(router);
+router.param('id', (req, res, next) => requireMatchTeamAccess()(req, res, next)); // here `:id` is a match
 
 // Real-time cognitive spatial frame for a match.
 router.get('/matches/:id/frame',         ctrl.getSpatialFrame);

@@ -490,7 +490,7 @@
   "Every match this club plays — league, cup, friendly or pre-season — appears here as soon as the fixture exists.": "Every match this club plays — league, cup, friendly or pre-season — appears here as soon as the fixture exists.",
   "Every request and every decision on this fixture is kept here.": "Every request and every decision on this fixture is kept here.",
   "Every state change from here is recorded with who made it, when, and why.": "Every state change from here is recorded with who made it, when, and why.",
-  "Every team on the platform and the staff working in it": "Every team on the platform and the staff working in it",
+  "Every team and the staff working in it": "Every team and the staff working in it",
   "Every team, now and in future. Give this only to people who run the club.": "Every team, now and in future. Give this only to people who run the club.",
   "Excellent": "Excellent",
   "Excellent positional balance": "Excellent positional balance",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Your club has no events yet.",
   "Familista has not published an event for your club yet.": "Familista has not published an event for your club yet.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here."
+  "Events Familista publishes for every club, or for yours, appear here.": "Events Familista publishes for every club, or for yours, appear here.",
+  "Restricted": "Restricted",
+  "Injury details are restricted to medical staff and administrators.": "Injury details are restricted to medical staff and administrators.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Training load and readiness are restricted to the technical and medical staff.",
+  "Contract details are restricted to administrators and finance.": "Contract details are restricted to administrators and finance.",
+  "This view is not open to your role in this club.": "This view is not open to your role in this club.",
+  "No active membership for the current club": "No active membership for the current club",
+  "No active membership for the requested club": "No active membership for the requested club",
+  "Your role in this club does not allow this": "Your role in this club does not allow this",
+  "That belongs to another club": "That belongs to another club",
+  "Open draft": "Open draft",
+  "Message sent": "Message sent",
+  "Your club already has a draft for this staff member. Open it to continue.": "Your club already has a draft for this staff member. Open it to continue.",
+  "This draft was sent or withdrawn in the meantime.": "This draft was sent or withdrawn in the meantime."
 }

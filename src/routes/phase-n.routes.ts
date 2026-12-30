@@ -2,11 +2,17 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-n.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { requireNamedRows } from '../middleware/team-scope.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
 router.use(authenticate);
+// The staff's own work: a player, a parent or a device reads none of it.
+router.use(authorizeClub(CLUB_STAFF));
+// An identity is linked to, and written for, one of the club's own players: asked for with the caller's role for his team.
+router.use('/identity', ...requireNamedRows());
 
 // Knowledge graph
 router.post('/kg/nodes',            authorize('CLUB_ADMIN','SUPER_ADMIN','HEAD_COACH','ANALYST'), ctrl.createNode);

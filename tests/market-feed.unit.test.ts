@@ -108,7 +108,7 @@ const kinds = (items: Array<{ kind: string }>) => items.map((i) => i.kind);
 
 describe('what the market publishes about itself', () => {
   it('a completed transfer names both clubs and the fee', async () => {
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     const move = feed.items.find((i) => i.kind === 'TRANSFER_COMPLETED') as never as
       { fromClub: { name: string }; toClub: { name: string }; feeEur: number; scope: string };
     expect(move.fromClub.name).toBe('FC Familista');
@@ -118,7 +118,7 @@ describe('what the market publishes about itself', () => {
   });
 
   it('a published need and a listing are public too', async () => {
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     expect(kinds(feed.items)).toEqual(expect.arrayContaining(['NEED_PUBLISHED', 'PLAYER_LISTED']));
     for (const i of feed.items.filter((x) => x.kind !== 'TRANSFER_COMPLETED')) {
       if (i.scope === 'PUBLIC') expect(['NEED_PUBLISHED', 'PLAYER_LISTED']).toContain(i.kind);
@@ -126,7 +126,7 @@ describe('what the market publishes about itself', () => {
   });
 
   it('the need carries its criteria and never its note', async () => {
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     const ev = feed.items.find((i) => i.kind === 'NEED_PUBLISHED') as never as
       { need: { positions: string[]; ratingMin: number } };
     expect(ev.need.positions).toEqual(['ST']);
@@ -136,7 +136,7 @@ describe('what the market publishes about itself', () => {
   });
 
   it('every club in the feed comes from the club table', async () => {
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     const names = JSON.stringify(feed).match(/"name":"([^"]+)"/g) ?? [];
     const known = CLUBS.map((c) => `"name":"${c.name}"`);
     for (const n of names) expect(known).toContain(n);
@@ -148,27 +148,35 @@ describe('what the market publishes about itself', () => {
 
   it('a club reference that no longer resolves is named as unavailable', async () => {
     historyFindMany.mockResolvedValue([{ ...HISTORY, fromClubRef: 'club-deleted' }]);
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     const move = feed.items.find((i) => i.kind === 'TRANSFER_COMPLETED') as never as { fromClub: { name: string } };
     expect(move.fromClub.name).toBe('Unknown / unavailable club');
   });
 });
 
 describe('what stays between the two clubs', () => {
+  it('a member of the club who does not work at its desk reads the public half only', async () => {
+    for (const club of [A, B]) {
+      const feed = await readMarketFeed(actor(club), { desk: false });
+      expect(feed.items.length).toBeGreaterThan(0);
+      expect(feed.items.every((i) => i.scope === 'PUBLIC')).toBe(true);
+    }
+  });
+
   it('an uninvolved club sees no negotiation at all', async () => {
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     expect(feed.items.every((i) => i.scope === 'PUBLIC')).toBe(true);
     expect(kinds(feed.items)).not.toContain('OFFER_ACCEPTED');
   });
 
   it('and never the message inside one', async () => {
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     expect(JSON.stringify(feed)).not.toContain('he travels tonight');
   });
 
   it('the two clubs in it do see it, marked as theirs', async () => {
     for (const club of [A, B]) {
-      const feed = await readMarketFeed(actor(club));
+      const feed = await readMarketFeed(actor(club), { desk: true });
       const priv = feed.items.filter((i) => i.scope === 'CLUB');
       expect(priv.length).toBeGreaterThan(0);
       expect(priv.every((i) => i.mine)).toBe(true);
@@ -177,7 +185,7 @@ describe('what stays between the two clubs', () => {
   });
 
   it('the club stream is asked for by the caller’s own id, never a parameter', async () => {
-    await readMarketFeed(actor(C));
+    await readMarketFeed(actor(C), { desk: true });
     for (const call of offerFindMany.mock.calls) {
       const ids = call[0].where.OR.map((o: Record<string, string>) => Object.values(o)[0]);
       expect(ids).toEqual([C, C]);
@@ -185,7 +193,7 @@ describe('what stays between the two clubs', () => {
   });
 
   it('a public event involving my club is marked, but stays public', async () => {
-    const feed = await readMarketFeed(actor(A));
+    const feed = await readMarketFeed(actor(A), { desk: true });
     const move = feed.items.find((i) => i.kind === 'TRANSFER_COMPLETED') as never as { mine: boolean; scope: string };
     expect(move.mine).toBe(true);
     expect(move.scope).toBe('PUBLIC');
@@ -194,7 +202,7 @@ describe('what stays between the two clubs', () => {
 
 describe('the feed is read, not written', () => {
   it('is bounded, and asks each source once', async () => {
-    const feed = await readMarketFeed(actor(A));
+    const feed = await readMarketFeed(actor(A), { desk: true });
     expect(needFindMany).toHaveBeenCalledTimes(1);
     // twice on this one: the feed settles auctions whose deadline has passed
     // before it reads, so the market it reports is never one settlement behind
@@ -212,7 +220,7 @@ describe('the feed is read, not written', () => {
   });
 
   it('is newest first', async () => {
-    const feed = await readMarketFeed(actor(A));
+    const feed = await readMarketFeed(actor(A), { desk: true });
     const times = feed.items.map((i) => new Date(i.at).getTime());
     expect(times).toEqual([...times].sort((x, y) => y - x));
   });
@@ -220,19 +228,19 @@ describe('the feed is read, not written', () => {
   it('an empty market produces an empty feed, not an invented one', async () => {
     needFindMany.mockResolvedValue([]); itemFindMany.mockResolvedValue([]);
     historyFindMany.mockResolvedValue([]); offerFindMany.mockResolvedValue([]); p2cFindMany.mockResolvedValue([]);
-    const feed = await readMarketFeed(actor(C));
+    const feed = await readMarketFeed(actor(C), { desk: true });
     expect(feed.items).toEqual([]);
   });
 
   it('a transfer is completed because history says so, not because an offer was accepted', async () => {
     historyFindMany.mockResolvedValue([]);                 // settlement never wrote one
-    const feed = await readMarketFeed(actor(A));
+    const feed = await readMarketFeed(actor(A), { desk: true });
     expect(kinds(feed.items)).not.toContain('TRANSFER_COMPLETED');
     expect(kinds(feed.items)).toContain('OFFER_ACCEPTED');  // the offer still shows, privately
   });
 
   it('one settlement is one completed event', async () => {
-    const feed = await readMarketFeed(actor(A));
+    const feed = await readMarketFeed(actor(A), { desk: true });
     expect(feed.items.filter((i) => i.kind === 'TRANSFER_COMPLETED')).toHaveLength(1);
   });
 });

@@ -133,8 +133,9 @@ export async function upsertContractStatus(
   actor: MarketActor,
   dto: UpsertContractStatusDto,
 ): Promise<PlayerContractStatus> {
-  const player = await prisma.player.findUnique({ where: { id: dto.playerId }, select: { id: true } });
-  if (!player) throw new NotFoundError('Player');
+  // A club keeps the contracts of its own players; the record follows the player when he moves.
+  const player = await prisma.player.findUnique({ where: { id: dto.playerId }, select: { id: true, clubId: true } });
+  if (!player || player.clubId !== actor.clubId) throw new NotFoundError('Player');
 
   const alertDays    = dto.expiryAlertDays ?? 180;
   const expiryDate   = new Date(dto.contractExpiry);
@@ -182,6 +183,7 @@ export async function getContractStatus(
 export async function getExpiringContracts(
   actor: MarketActor,
   withinDays = 180,
+  teamIds?: string[],
 ): Promise<PlayerContractStatus[]> {
   const threshold = new Date(Date.now() + withinDays * 86_400_000);
   return prisma.playerContractStatus.findMany({
@@ -189,6 +191,7 @@ export async function getExpiringContracts(
       clubId:                 actor.clubId,
       contractExpiry:         { lte: threshold },
       isAvailableForTransfer: false,   // already in transfer mode — exclude
+      ...(teamIds ? { player: { teamId: { in: teamIds } } } : {}),
     },
     orderBy: { contractExpiry: 'asc' },
   });

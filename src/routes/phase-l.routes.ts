@@ -2,7 +2,8 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-l.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { CLUB_STAFF, DEVICE_KEEPING_ROLES } from '../security/club-roles';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
@@ -15,15 +16,19 @@ router.use(authenticate);
 // another club is refused with 403 before the handler runs.
 guardTeamScopedRouter(router);
 
+// Attestation: whoever keeps the club's devices reports for one, or the device does.
+// A failed report takes the device out of service, so it is not every member's to send.
+router.post('/security/attestation',                    authorizeClub(DEVICE_KEEPING_ROLES), ctrl.recordAttestation);
+
+// Everything below is the staff's own work: a player, a parent or a device reads none of it.
+router.use(authorizeClub(CLUB_STAFF));
+
 // Hardware
 router.post('/hardware/sessions',                       authorize('CLUB_ADMIN','SUPER_ADMIN'), ctrl.createHwSession);
 router.get('/hardware/sessions',                        ctrl.listHwSessions);
 router.post('/hardware/sessions/:id/steps',             tenantParam('hardwareProvisioningSession'), authorize('CLUB_ADMIN','SUPER_ADMIN'), ctrl.recordHwStep);
 router.post('/hardware/capabilities',                   authorize('SUPER_ADMIN','CLUB_ADMIN'), ctrl.publishCapability);
 router.post('/hardware/trust-anchors',                  authorize('SUPER_ADMIN','CLUB_ADMIN'), ctrl.publishTrustAnchor);
-
-// Attestation
-router.post('/security/attestation',                    ctrl.recordAttestation);
 
 // Federated
 router.post('/federated/privacy-boundary',              authorize('SUPER_ADMIN','CLUB_ADMIN'), ctrl.publishBoundary);

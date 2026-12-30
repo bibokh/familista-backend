@@ -63,6 +63,10 @@ jest.mock('../src/config/database', () => ({
         update: async () => ({}),
       };
       if (k === 'refreshToken') return { create: async () => ({}), findUnique: async () => null, deleteMany: async () => ({ count: 0 }) };
+      if (k === 'membership') return {
+        count: async (q: { where: { userId: string; role: { in: string[] } } }) =>
+          ((Object.values(USERS).find((u) => u.id === q.where.userId)?.memberships ?? []) as Array<{ role: string }>).filter((m) => q.where.role.in.includes(m.role)).length,
+      };
       if (k === 'loginAttempt') return {
         count: async (q: { where: Row }) => ATTEMPTS.filter((a) => matches(a, q.where)).length,
         create: async (q: { data: Row }) => { ATTEMPTS.push({ ...q.data, createdAt: new Date() }); return {}; },
@@ -116,11 +120,12 @@ import { totpFor, base32Decode } from '../src/auth-prod/mfa.service';
 import { signToken } from '../src/security/jwt-tokens';
 import { sessionMfaState, assertSessionMayProceed, SETUP_ONLY_ROUTES } from '../src/auth-prod/admin-mfa';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
+import { withMembership } from './helpers/memberships';
 
 const app = createApp();
 const ADMIN = 'u-club-admin';
 const SUPER = 'u-super';
-const COACH = 'u-coach';
+const COACH = 'u-coach', BOTH = 'u-coac9';
 const token = (id: string, role: string, extra: Row = {}) => signToken('access', { sub: id, role, tv: 0, ...extra }, { expiresIn: '10m' });
 const as = (t: string) => ({
   get: (p: string) => request(app).get(`/api/v1${p}`).set('Authorization', `Bearer ${t}`),
@@ -132,9 +137,9 @@ const login = (email: string, password = 'right-password') => request(app).post(
 beforeAll(async () => {
   const passwordHash = await hashPassword('right-password');
   const base = { passwordHash, isActive: true, clubId: 'c-1', currentClubId: null, currentTeamId: null, tokenVersion: 0, club: { name: 'C' }, platformAdmin: null };
-  USERS.admin = { ...base, id: ADMIN, email: 'admin@familista.test', role: 'CLUB_ADMIN', firstName: 'A', lastName: 'Admin' };
-  USERS.super = { ...base, id: SUPER, email: 'super@familista.test', role: 'SUPER_ADMIN', firstName: 'S', lastName: 'Super' };
-  USERS.coach = { ...base, id: COACH, email: 'coach@familista.test', role: 'COACH', firstName: 'C', lastName: 'Coach' };
+  USERS.admin = withMembership({ ...base, id: ADMIN, email: 'admin@familista.test', role: 'CLUB_ADMIN', firstName: 'A', lastName: 'Admin' });
+  USERS.super = withMembership({ ...base, id: SUPER, email: 'super@familista.test', role: 'SUPER_ADMIN', firstName: 'S', lastName: 'Super' });
+  USERS.coach = withMembership({ ...base, id: COACH, email: 'coach@familista.test', role: 'COACH', firstName: 'C', lastName: 'Coach' });
 });
 
 beforeEach(() => {
@@ -250,6 +255,18 @@ describe('switched on', () => {
     const res = await as(token(ADMIN, 'CLUB_ADMIN', { mfa: true })).post('/auth/mfa/disable', { code: codeIn(base32, 1) });
     expect(res.status).toBe(403);
     expect(MFA.get(ADMIN)?.enabledAt).toBeTruthy();
+  });
+
+  it('nor while another club is open in which they are a parent, whatever their account role says', async () => {
+    USERS.both = { ...USERS.coach, id: BOTH, email: 'both@familista.test', role: 'PARENT', clubId: 'c-1', currentClubId: 'c-1',
+      memberships: [{ clubId: 'c-1', teamId: null, role: 'PARENT' }, { clubId: 'c-2', teamId: null, role: 'CLUB_ADMIN' }] };
+    // The administrator's rule holds for them at sign-in and in the session …
+    expect((await login('both@familista.test')).body.data.mfaEnrolmentRequired).toBe(true);
+    const base32 = await enrol(BOTH, 'PARENT');
+    // … and at the one place a second factor is removed.
+    const res = await as(token(BOTH, 'PARENT', { mfa: true })).post('/auth/mfa/disable', { code: codeIn(base32, 1) });
+    expect(res.status).toBe(403);
+    expect(MFA.get(BOTH)?.enabledAt).toBeTruthy();
   });
 
   it('other roles are untouched', async () => {

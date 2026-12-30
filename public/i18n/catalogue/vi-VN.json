@@ -141,7 +141,7 @@
   "Ended": "Đã kết thúc",
   "Erase": "Tẩy",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Mỗi nhóm tuổi là một đội bóng hoàn chỉnh. Mở một thẻ để vào toàn bộ không gian làm việc của nhóm — Đội hình, Đá chính, Sơ đồ, Chiến thuật, Tập luyện, Y tế, Báo cáo và Video Intelligence. Đội một được quản lý riêng trong mục Đội hình.",
-  "Every team on the platform and the staff working in it": "Mọi đội trên nền tảng và đội ngũ chuyên môn làm việc ở đó",
+  "Every team and the staff working in it": "Mọi đội và đội ngũ chuyên môn làm việc ở đó",
   "Excellent": "Xuất sắc",
   "Excellent positional balance": "Cân bằng vị trí rất tốt",
   "Experience": "Kinh nghiệm",
@@ -2455,5 +2455,18 @@
   "Your club has no events yet.": "Câu lạc bộ của bạn chưa có sự kiện nào.",
   "Familista has not published an event for your club yet.": "Familista chưa công bố sự kiện nào cho câu lạc bộ của bạn.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Hãy tạo bằng nút Sự kiện mới. Sự kiện vẫn là bản nháp, chỉ ban tổ chức câu lạc bộ thấy được, cho đến khi bạn công bố.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây."
+  "Events Familista publishes for every club, or for yours, appear here.": "Các sự kiện Familista công bố cho mọi câu lạc bộ, hoặc cho câu lạc bộ của bạn, sẽ xuất hiện ở đây.",
+  "Restricted": "Bị hạn chế",
+  "Injury details are restricted to medical staff and administrators.": "Chi tiết chấn thương chỉ dành cho nhân viên y tế và quản trị viên.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Tải tập luyện và mức độ sẵn sàng chỉ dành cho ban huấn luyện và đội ngũ y tế.",
+  "Contract details are restricted to administrators and finance.": "Chi tiết hợp đồng chỉ dành cho quản trị viên và bộ phận tài chính.",
+  "This view is not open to your role in this club.": "Chế độ xem này không mở cho vai trò của bạn trong câu lạc bộ này.",
+  "No active membership for the current club": "Không có tư cách thành viên đang hoạt động trong câu lạc bộ hiện tại",
+  "No active membership for the requested club": "Không có tư cách thành viên đang hoạt động trong câu lạc bộ được yêu cầu",
+  "Your role in this club does not allow this": "Vai trò của bạn trong câu lạc bộ này không cho phép điều này",
+  "That belongs to another club": "Mục này thuộc về một câu lạc bộ khác",
+  "Open draft": "Mở bản nháp",
+  "Message sent": "Đã gửi tin nhắn",
+  "Your club already has a draft for this staff member. Open it to continue.": "Câu lạc bộ của bạn đã có bản nháp cho nhân sự này. Hãy mở để tiếp tục.",
+  "This draft was sent or withdrawn in the meantime.": "Bản nháp này đã được gửi hoặc rút lại trong lúc đó."
 }

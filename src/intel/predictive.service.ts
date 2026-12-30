@@ -21,6 +21,7 @@ import { buildMatchBrain } from '../realtime/match-brain';
 import { getSportAdapter } from '../sports';
 import { getState } from '../realtime/tactical-state';
 import * as aiOps from '../services/ai-ops.service';
+import { recordsOfTeams } from '../security/ai-record-teams';
 
 export type PredictionKindLocal =
   | 'TACTICAL_COLLAPSE'
@@ -351,9 +352,9 @@ async function safeAlert(
 
 export async function listPredictions(
   clubId: string,
-  opts: { matchId?: string; playerId?: string; kind?: PredictionKindLocal; page?: number; limit?: number; readableKinds?: readonly PredictionKindLocal[] } = {},
+  opts: { matchId?: string; playerId?: string; kind?: PredictionKindLocal; page?: number; limit?: number; readableKinds?: readonly PredictionKindLocal[]; teamIds?: string[] } = {},
 ) {
-  const { matchId, playerId, kind, page = 1, limit = 50, readableKinds } = opts;
+  const { matchId, playerId, kind, page = 1, limit = 50, readableKinds, teamIds } = opts;
   // The kinds the reader may see, decided by the database so totals and pages
   // stay right; a named kind outside them matches nothing.
   const kindWhere = readableKinds
@@ -364,6 +365,7 @@ export async function listPredictions(
     ...(matchId  && { matchId }),
     ...(playerId && { playerId }),
     ...kindWhere,
+    AND: await recordsOfTeams(clubId, teamIds, { match: true, player: true }),
   };
   const [items, total] = await Promise.all([
     prisma.prediction.findMany({

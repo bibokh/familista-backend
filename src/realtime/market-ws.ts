@@ -28,6 +28,7 @@ import { type RealtimeSession } from '../middleware/auth.middleware';
 import { redeemWsTicket } from './ws-ticket';
 import { subscribeClub, subscribePublic, marketSubscriberCount, MarketEvent } from './market-channel';
 import { watchSession } from './session-watch';
+import { CLUB_STAFF, holdsClubRole } from '../security/club-roles';
 
 
 const HEARTBEAT_MS = 25_000;
@@ -74,7 +75,7 @@ function wireMarketSocket(ws: WebSocket, session: RealtimeSession) {
   const { clubId, userId } = session;
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId, tokenVersion: session.tokenVersion, channel: 'market-ws',
+    userId, tokenVersion: session.tokenVersion, channel: 'market-ws', opened: session,
     close: () => { try { ws.close(4401, 'session ended'); } catch (_) {} },
   });
   ws.send(JSON.stringify({ type: 'hello', clubId, ts: new Date().toISOString() }));
@@ -85,7 +86,8 @@ function wireMarketSocket(ws: WebSocket, session: RealtimeSession) {
   };
   // Two streams, one socket: what the market may see, and what this club may.
   const offPublic = subscribePublic(send);
-  const offClub = subscribeClub(clubId, send);
+  // What passes between two clubs is their staff's business, as the desk and its news are.
+  const offClub = holdsClubRole(session, CLUB_STAFF) ? subscribeClub(clubId, send) : () => {};
 
   let alive = true;
   const heartbeat = setInterval(() => {

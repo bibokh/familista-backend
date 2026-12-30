@@ -115,7 +115,7 @@ export async function getClip(actor: ClipActor, clipId: string): Promise<VideoCl
 
 export async function listClips(
   actor: ClipActor,
-  opts: { assetId?: string; playerId?: string; matchId?: string; limit?: number; offset?: number } = {},
+  opts: { assetId?: string; playerId?: string; matchId?: string; limit?: number; offset?: number; teamScope?: string[] } = {},
 ): Promise<{ items: VideoClip[]; total: number }> {
   const { limit = 50, offset = 0 } = opts;
   const where: Prisma.VideoClipWhereInput = {
@@ -123,8 +123,16 @@ export async function listClips(
     ...(opts.assetId  ? { assetId:  opts.assetId }  : {}),
     ...(opts.playerId ? { playerId: opts.playerId } : {}),
     ...(opts.matchId  ? { matchId:  opts.matchId }  : {}),
+    // Narrowed to the caller's own teams, and to what belongs to no team. A
+    // clip that names no team of its own has its recording's.
+    ...(opts.teamScope ? { AND: [{ OR: [
+      { teamId: { in: opts.teamScope } },
+      { teamId: null, asset: { OR: [{ teamId: { in: opts.teamScope } }, { teamId: null }] } },
+    ] }] } : {}),
   };
-  const [items, total] = await Promise.all([
+  // One transaction, because it says who is asking before it reads: the filter
+  // reaches the recordings' table, which answers nobody who does not.
+  const [items, total] = await prisma.$transaction([
     prisma.videoClip.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -189,6 +197,8 @@ export async function createPlaylist(
   actor: ClipActor,
   dto: CreatePlaylistDto,
 ): Promise<VideoPlaylist> {
+  // The same question as for a clip added later: is it the club's.
+  for (const clipId of new Set(dto.clipIds ?? [])) await _assertClipOwner(actor, clipId);
   const playlist = await prisma.videoPlaylist.create({
     data: {
       clubId:      actor.clubId,
@@ -272,12 +282,14 @@ export async function getPlaylist(
 
 export async function listPlaylists(
   actor: ClipActor,
-  opts: { teamId?: string; limit?: number; offset?: number } = {},
+  opts: { teamId?: string; limit?: number; offset?: number; teamScope?: string[] } = {},
 ): Promise<{ items: VideoPlaylist[]; total: number }> {
   const { limit = 20, offset = 0 } = opts;
   const where: Prisma.VideoPlaylistWhereInput = {
     clubId: actor.clubId,
     ...(opts.teamId ? { teamId: opts.teamId } : {}),
+    // Narrowed to the caller's own teams, and to what belongs to no team.
+    ...(opts.teamScope ? { AND: [{ OR: [{ teamId: { in: opts.teamScope } }, { teamId: null }] }] } : {}),
   };
   const [items, total] = await Promise.all([
     prisma.videoPlaylist.findMany({

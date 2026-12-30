@@ -26,8 +26,8 @@ import { type RealtimeSession } from '../middleware/auth.middleware';
 import { redeemWsTicket } from './ws-ticket';
 import { subscribe, subscriberCount, MatchChannelEvent } from './match-channel';
 import { watchSession } from './session-watch';
-import { presentLiveEvent } from '../security/biometric-telemetry';
-import { mayWatchMatchLive } from './live-access';
+import { presentLiveEvent, type LiveView } from '../security/biometric-telemetry';
+import { liveViewOf, mayWatchMatchLive } from './live-access';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -71,7 +71,7 @@ export function mountMatchWebSocket(httpServer: http.Server): WebSocketServer {
 
         // Cleared — complete the WS handshake and hand off to our handler.
         wss.handleUpgrade(req, socket, head, (ws) => {
-          wireSocket(ws, matchId, session);
+          wireSocket(ws, matchId, session, liveViewOf(session, match.teamId));
         });
       }).catch((err) => {
         logger.warn('[match-ws] upgrade failed', { err: err && err.message });
@@ -86,20 +86,21 @@ export function mountMatchWebSocket(httpServer: http.Server): WebSocketServer {
   return wss;
 }
 
-function wireSocket(ws: WebSocket, matchId: string, session: RealtimeSession) {
+function wireSocket(ws: WebSocket, matchId: string, session: RealtimeSession, view: LiveView) {
   const userId = session.userId;
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId, tokenVersion: session.tokenVersion, channel: 'match-ws',
+    userId, tokenVersion: session.tokenVersion, channel: 'match-ws', opened: session,
     close: () => { try { ws.close(4401, 'session ended'); } catch (_) {} },
   });
   ws.send(JSON.stringify({ type: 'hello', matchId, ts: new Date().toISOString() }));
 
   const unsubscribe = subscribe(matchId, (event: MatchChannelEvent) => {
     if (ws.readyState !== WebSocket.OPEN) return;
-    // Filtered for this subscriber's role: AI records by the AI read policy,
-    // biometric telemetry by the field registry (biometric-telemetry.ts).
-    const visible = presentLiveEvent(session.role, event);
+    // Filtered for what this subscriber is for the match's team: AI records by
+    // the AI read policy, biometric telemetry by the field registry, the players'
+    // load by the performance roles (biometric-telemetry.ts).
+    const visible = presentLiveEvent(view, event);
     if (!visible) return;
     try {
       ws.send(JSON.stringify({ type: 'event', event: visible }));

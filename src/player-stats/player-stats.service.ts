@@ -313,6 +313,13 @@ export async function rollupSeasonStats(
   season: string,
   competitionId?: string,
 ): Promise<PlayerSeasonStats> {
+  // The figures belong to the club the player was playing for: one that never
+  // had him has none to roll up, and must not open a row in his name.
+  const player = await prisma.player.findUnique({ where: { id: playerId }, select: { clubId: true } });
+  if (player?.clubId !== clubId
+      && !(await prisma.playerMatchStats.findFirst({ where: { playerId, clubId }, select: { id: true } }))) {
+    throw new NotFoundError('Player');
+  }
   return withStatsLock(
     `stats:season:${playerId}:${clubId}:${season}:${competitionId ?? ''}`,
     (tx) => _rollupSeasonStats(tx, playerId, clubId, season, competitionId),

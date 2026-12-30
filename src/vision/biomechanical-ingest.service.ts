@@ -77,12 +77,14 @@ export async function ingestBiomechPacket(actor: BiomechActor, deviceId: string,
   });
 }
 
-export async function listBiomechPackets(actor: BiomechActor, opts: { matchId?: string; playerId?: string; deviceId?: string; fromMs?: number; toMs?: number; limit?: number } = {}) {
+export async function listBiomechPackets(actor: BiomechActor, opts: { matchId?: string; playerId?: string; deviceId?: string; fromMs?: number; toMs?: number; limit?: number; /** The reader's teams; undefined for the whole club. */ teamIds?: string[] } = {}) {
+  const theirs = opts.teamIds && (await prisma.player.findMany({ where: { clubId: actor.clubId, teamId: { in: opts.teamIds } }, select: { id: true } })).map((p) => p.id);
   return prisma.biomechanicalPacket.findMany({
     where: {
       clubId: actor.clubId,
       ...(opts.matchId  ? { matchId: opts.matchId } : {}),
       ...(opts.playerId ? { playerId: opts.playerId } : {}),
+      ...(theirs ? { AND: { playerId: { in: theirs } } } : {}),
       ...(opts.deviceId ? { deviceId: opts.deviceId } : {}),
       ...(opts.fromMs   ? { monotonicMs: { gte: BigInt(opts.fromMs) } } : {}),
       ...(opts.toMs     ? { monotonicMs: { lte: BigInt(opts.toMs) } }   : {}),

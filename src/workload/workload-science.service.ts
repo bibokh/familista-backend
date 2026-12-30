@@ -477,7 +477,7 @@ export async function deleteInjury(actor: WorkloadActor, id: string): Promise<vo
 // Bug fixed: added include: { player } so callers don't need a separate player lookup.
 export async function listInjuries(
   actor: WorkloadActor,
-  opts: { playerId?: string; teamId?: string; activeOnly?: boolean } = {},
+  opts: { playerId?: string; teamId?: string; activeOnly?: boolean; teamScope?: string[] } = {},
 ): Promise<(InjuryRecord & { player: { id: string; firstName: string; lastName: string; number: number | null; position: string | null } })[]> {
   let playerIds: string[] | undefined;
   if (opts.teamId) {
@@ -490,6 +490,8 @@ export async function listInjuries(
       ...(opts.playerId   ? { playerId: opts.playerId }     : {}),
       ...(playerIds       ? { playerId: { in: playerIds } } : {}),
       ...(opts.activeOnly ? { returnDate: null }            : {}),
+      // The caller's own teams, and the players who are on none.
+      ...(opts.teamScope  ? { player: { OR: [{ teamId: { in: opts.teamScope } }, { teamId: null }] } } : {}),
     },
     include: { player: { select: { id: true, firstName: true, lastName: true, number: true, position: true } } },
     orderBy: { injuryDate: 'desc' },
@@ -517,7 +519,7 @@ export async function getPlayerMedicalProfile(
       orderBy: { injuryDate: 'desc' },
     }),
     prisma.workloadRecord.findFirst({
-      where: { playerId },
+      where: { playerId, clubId: player.clubId },
       orderBy: { weekStart: 'desc' },
       select: { acwr: true, isHighRisk: true, injuryRiskScore: true },
     }),

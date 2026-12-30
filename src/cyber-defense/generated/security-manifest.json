@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T09:47:02.760Z",
+  "generatedAt": "2026-12-28T09:54:32.084Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -24,7 +24,7 @@
       {
         "route": "GET /billing/plans",
         "file": "src/routes/billing.routes.ts",
-        "line": 16
+        "line": 17
       },
       {
         "route": "GET /creator/auth/terms",
@@ -44,12 +44,12 @@
       {
         "route": "GET /matches/:id/live",
         "file": "src/routes/match.routes.ts",
-        "line": 31
+        "line": 37
       },
       {
         "route": "GET /phase-q/video/shared/:shareToken",
         "file": "src/routes/phase-q.routes.ts",
-        "line": 38
+        "line": 66
       },
       {
         "route": "GET /training/:trainingId/live",
@@ -99,7 +99,7 @@
       {
         "route": "POST /billing/webhook",
         "file": "src/routes/billing.routes.ts",
-        "line": 9
+        "line": 10
       },
       {
         "route": "POST /creator/auth/forgot-password",
@@ -139,27 +139,27 @@
       {
         "route": "POST /device-infra/devices/by-serial/:serial/activate",
         "file": "src/routes/device-infra.routes.ts",
-        "line": 15
+        "line": 17
       },
       {
         "route": "POST /devices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/packet",
         "file": "src/routes/device-session.routes.ts",
-        "line": 32
+        "line": 46
       },
       {
         "route": "POST /devices/auth/token",
         "file": "src/routes/device-session.routes.ts",
-        "line": 19
+        "line": 31
       },
       {
         "route": "POST /devices/sessions/:id/packets",
         "file": "src/routes/device-session.routes.ts",
-        "line": 24
+        "line": 38
       },
       {
         "route": "POST /devices/sessions/:id/packets/batch",
         "file": "src/routes/device-session.routes.ts",
-        "line": 25
+        "line": 39
       },
       {
         "route": "POST /invitations/accept-with-account",
@@ -179,12 +179,12 @@
       {
         "route": "POST /neuro/streams/:id/event-batch",
         "file": "src/routes/neuro.routes.ts",
-        "line": 11
+        "line": 13
       },
       {
         "route": "POST /vision/cameras/:id/frame",
         "file": "src/routes/vision.routes.ts",
-        "line": 14
+        "line": 18
       }
     ],
     "appLevelRoutes": [
@@ -745,8 +745,8 @@
     ],
     "tenancy": {
       "idParameters": 530,
-      "guarded": 219,
-      "exempt": 311,
+      "guarded": 248,
+      "exempt": 282,
       "unguarded": [],
       "staleExemptions": [],
       "routerWideTenantGuardMounts": [],
@@ -933,8 +933,8 @@
           "unguarded": 0
         },
         "phase-q.routes": {
-          "guarded": 15,
-          "exempt": 48,
+          "guarded": 41,
+          "exempt": 22,
           "unguarded": 0
         },
         "player.routes": {
@@ -973,8 +973,8 @@
           "unguarded": 0
         },
         "spatial.routes": {
-          "guarded": 0,
-          "exempt": 3,
+          "guarded": 3,
+          "exempt": 0,
           "unguarded": 0
         },
         "staff-market.routes": {
@@ -1018,9 +1018,9 @@
       "handlers": 1031,
       "byKind": {
         "public": 35,
-        "member": 365,
-        "scoped": 71,
-        "roles": 292,
+        "member": 164,
+        "scoped": 61,
+        "roles": 503,
         "platform-owner": 206,
         "creator": 62
       },
@@ -1039,18 +1039,17 @@
           "roles": 1
         },
         "ai-ops.routes": {
-          "member": 9,
-          "roles": 6
+          "roles": 15
         },
         "ai.routes": {
-          "member": 3
+          "roles": 3
         },
         "algorithms.routes": {
           "platform-owner": 9
         },
         "analytics.routes": {
-          "member": 4,
-          "roles": 3
+          "member": 3,
+          "roles": 4
         },
         "architecture.routes": {
           "platform-owner": 2
@@ -1061,16 +1060,16 @@
           "scoped": 6
         },
         "automation.routes": {
-          "member": 5,
-          "roles": 7
+          "roles": 12
         },
         "billing-j.routes": {
-          "member": 4,
-          "roles": 5
+          "member": 1,
+          "roles": 8
         },
         "billing.routes": {
           "public": 2,
-          "member": 3
+          "member": 1,
+          "roles": 2
         },
         "club-admin.routes": {
           "member": 3
@@ -1108,22 +1107,19 @@
         },
         "device-infra.routes": {
           "public": 1,
-          "member": 6,
-          "roles": 4,
+          "roles": 10,
           "platform-owner": 1
         },
         "device-session.routes": {
           "public": 4,
-          "member": 4,
-          "roles": 2
+          "roles": 6
         },
         "distributed.routes": {
           "member": 3,
           "roles": 1
         },
         "edge.routes": {
-          "member": 2,
-          "roles": 5
+          "roles": 7
         },
         "events.routes": {
           "platform-owner": 7,
@@ -1141,13 +1137,14 @@
           "member": 20
         },
         "home.routes": {
-          "member": 1
+          "roles": 1
         },
         "infrastructure.routes": {
           "platform-owner": 9
         },
         "intelligence.routes": {
-          "member": 7
+          "roles": 4,
+          "member": 3
         },
         "invitation.routes": {
           "public": 2,
@@ -1178,65 +1175,58 @@
         },
         "neuro.routes": {
           "public": 1,
-          "roles": 13,
-          "member": 9
+          "roles": 22
         },
         "observability.routes": {
-          "roles": 4,
-          "member": 1
+          "roles": 5
         },
         "owner-trace.routes": {
           "platform-owner": 6
         },
         "phase-l.routes": {
-          "roles": 17,
-          "member": 9,
+          "roles": 26,
           "platform-owner": 1
         },
         "phase-m.routes": {
-          "roles": 30,
-          "member": 9
+          "roles": 39
         },
         "phase-n.routes": {
-          "roles": 19,
-          "member": 10
+          "roles": 29
         },
         "phase-o.routes": {
-          "member": 22,
-          "roles": 29,
+          "member": 12,
+          "roles": 39,
           "platform-owner": 2
         },
         "phase-p.routes": {
-          "roles": 5,
-          "member": 10
+          "roles": 8,
+          "member": 7
         },
         "phase-q.routes": {
           "public": 1,
-          "member": 88,
-          "scoped": 1
+          "roles": 67,
+          "scoped": 5,
+          "member": 17
         },
         "player.routes": {
-          "member": 8,
-          "roles": 8
+          "member": 6,
+          "roles": 10
         },
         "predictive.routes": {
-          "member": 1,
-          "roles": 1
+          "roles": 2
         },
         "product-design.routes": {
           "platform-owner": 40
         },
         "provisioning.routes": {
-          "roles": 7,
-          "member": 2,
+          "roles": 9,
           "platform-owner": 3
         },
         "realtime.routes": {
           "member": 1
         },
         "scouting.routes": {
-          "member": 6,
-          "roles": 5
+          "roles": 11
         },
         "security.routes": {
           "roles": 9
@@ -1248,8 +1238,7 @@
           "member": 3
         },
         "staff-market.routes": {
-          "member": 11,
-          "scoped": 15
+          "roles": 26
         },
         "system-updates.routes": {
           "platform-owner": 1
@@ -1274,13 +1263,15 @@
           "roles": 9
         },
         "transfer-market.routes": {
-          "member": 25,
+          "member": 12,
+          "roles": 13,
           "scoped": 28
         },
         "vision.routes": {
           "public": 1,
-          "member": 5,
-          "roles": 3
+          "member": 1,
+          "roles": 6,
+          "scoped": 1
         }
       },
       "perHandler": {
@@ -1304,21 +1295,21 @@
         "DELETE /phase-o/auth/users/:userId/sessions": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "DELETE /phase-o/ops/guardians/:id": "roles:CLUB_ADMIN,MANAGER,SUPER_ADMIN",
         "DELETE /phase-p/notifications/inbox/:id": "member",
-        "DELETE /phase-q/competitions/:competitionId/teams/:teamId": "member",
-        "DELETE /phase-q/events/:id": "member",
-        "DELETE /phase-q/transfer/reports/:reportId": "member",
-        "DELETE /phase-q/video/annotations/:annotationId": "member",
-        "DELETE /phase-q/video/assets/:assetId": "member",
-        "DELETE /phase-q/video/clips/:clipId": "member",
-        "DELETE /phase-q/video/clips/:clipId/share": "member",
-        "DELETE /phase-q/video/playlists/:playlistId": "member",
-        "DELETE /phase-q/video/playlists/:playlistId/clips/:clipId": "member",
-        "DELETE /phase-q/workload/injuries/:injuryId": "member",
+        "DELETE /phase-q/competitions/:competitionId/teams/:teamId": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/events/:id": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/transfer/reports/:reportId": "roles:RECRUITMENT_ROLES",
+        "DELETE /phase-q/video/annotations/:annotationId": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/video/assets/:assetId": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/video/clips/:clipId": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/video/clips/:clipId/share": "roles:VIDEO_PUBLISHING_ROLES",
+        "DELETE /phase-q/video/playlists/:playlistId": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/video/playlists/:playlistId/clips/:clipId": "roles:TECHNICAL_ROLES",
+        "DELETE /phase-q/workload/injuries/:injuryId": "roles:MEDICAL_ROLES",
         "DELETE /players/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "DELETE /players/:id/hard": "roles:CLUB_ADMIN",
         "DELETE /scouting/:prospectId": "roles:...SCOUT_ROLES",
-        "DELETE /staff-market/needs/:needId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "DELETE /staff-market/shortlist/:staffUserId": "scoped:requireActingClubMembership(HEAD_COACH)",
+        "DELETE /staff-market/needs/:needId": "roles:CLUB_STAFF",
+        "DELETE /staff-market/shortlist/:staffUserId": "roles:CLUB_STAFF",
         "DELETE /system/clubs/:clubId": "platform-owner",
         "DELETE /system/manufacturing/requests/:requestId/quotes/:quoteId": "platform-owner",
         "DELETE /teams/:id": "roles:CLUB_ADMIN",
@@ -1328,14 +1319,14 @@
         "DELETE /transfer-market/offer-to-clubs/:playerId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
         "DELETE /transfer-market/shortlist/:playerId": "scoped:requireActingClubMembership(HEAD_COACH)",
         "GET /ai-data-policy": "member",
-        "GET /ai-ops/alerts": "member",
-        "GET /ai-ops/anomalies": "member",
-        "GET /ai-ops/jobs/:id": "member",
-        "GET /ai-ops/recommendations": "member",
-        "GET /ai-ops/reports": "member",
-        "GET /ai-ops/reports/:id": "member",
-        "GET /ai/history": "member",
-        "GET /analytics/gps-load": "member",
+        "GET /ai-ops/alerts": "roles:CLUB_STAFF",
+        "GET /ai-ops/anomalies": "roles:CLUB_STAFF",
+        "GET /ai-ops/jobs/:id": "roles:CLUB_STAFF",
+        "GET /ai-ops/recommendations": "roles:CLUB_STAFF",
+        "GET /ai-ops/reports": "roles:CLUB_STAFF",
+        "GET /ai-ops/reports/:id": "roles:CLUB_STAFF",
+        "GET /ai/history": "roles:CLUB_STAFF",
+        "GET /analytics/gps-load": "roles:PERFORMANCE_ROLES",
         "GET /analytics/overview": "member",
         "GET /analytics/performance-trend": "member",
         "GET /analytics/player/:playerId": "member",
@@ -1345,16 +1336,16 @@
         "GET /auth/me": "member",
         "GET /auth/mfa": "scoped:requireMfaSelfService",
         "GET /auth/reset-password/:token/validate": "public",
-        "GET /automation/agents/jobs": "member",
-        "GET /automation/agents/jobs/:id": "member",
-        "GET /automation/tasks": "member",
-        "GET /automation/tasks/:id": "member",
-        "GET /automation/tasks/:id/runs": "member",
-        "GET /billing-j/account": "member",
-        "GET /billing-j/devices/:deviceId/plans": "member",
-        "GET /billing-j/invoices": "roles:CLUB_ADMIN,SUPER_ADMIN,HEAD_COACH",
+        "GET /automation/agents/jobs": "roles:CLUB_STAFF",
+        "GET /automation/agents/jobs/:id": "roles:CLUB_STAFF",
+        "GET /automation/tasks": "roles:CLUB_STAFF",
+        "GET /automation/tasks/:id": "roles:CLUB_STAFF",
+        "GET /automation/tasks/:id/runs": "roles:CLUB_STAFF",
+        "GET /billing-j/account": "roles:FINANCE_ROLES",
+        "GET /billing-j/devices/:deviceId/plans": "roles:FINANCE_ROLES",
+        "GET /billing-j/invoices": "roles:FINANCE_ROLES",
         "GET /billing-j/tiers": "member",
-        "GET /billing-j/usage": "member",
+        "GET /billing-j/usage": "roles:FINANCE_ROLES",
         "GET /billing/plans": "public",
         "GET /billing/subscription": "member",
         "GET /club-admin/audit-log": "member",
@@ -1412,22 +1403,22 @@
         "GET /creator/shared": "creator",
         "GET /creator/shared/:sharedProjectId": "creator",
         "GET /creator/shared/:sharedProjectId/review": "creator",
-        "GET /device-infra/devices": "member",
-        "GET /device-infra/devices/:id": "member",
-        "GET /device-infra/devices/:id/calibration": "member",
-        "GET /device-infra/devices/:id/calibration/history": "member",
-        "GET /device-infra/devices/:id/firmware": "member",
-        "GET /device-infra/firmware": "member",
-        "GET /devices/gps-status": "member",
-        "GET /devices/sessions": "member",
-        "GET /devices/sessions/:id": "member",
-        "GET /devices/sessions/:id/packets": "member",
+        "GET /device-infra/devices": "roles:DEVICE_READING_ROLES",
+        "GET /device-infra/devices/:id": "roles:DEVICE_READING_ROLES",
+        "GET /device-infra/devices/:id/calibration": "roles:DEVICE_READING_ROLES",
+        "GET /device-infra/devices/:id/calibration/history": "roles:DEVICE_READING_ROLES",
+        "GET /device-infra/devices/:id/firmware": "roles:DEVICE_READING_ROLES",
+        "GET /device-infra/firmware": "roles:DEVICE_READING_ROLES",
+        "GET /devices/gps-status": "roles:DEVICE_READING_ROLES",
+        "GET /devices/sessions": "roles:DEVICE_READING_ROLES",
+        "GET /devices/sessions/:id": "roles:DEVICE_READING_ROLES",
+        "GET /devices/sessions/:id/packets": "roles:DEVICE_READING_ROLES",
         "GET /distributed/region/resolve": "member",
         "GET /distributed/regions": "member",
         "GET /distributed/regions/health": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
         "GET /distributed/whoami": "member",
-        "GET /edge/nodes": "member",
-        "GET /edge/nodes/:id": "member",
+        "GET /edge/nodes": "roles:DEVICE_READING_ROLES",
+        "GET /edge/nodes/:id": "roles:DEVICE_READING_ROLES",
         "GET /events": "scoped:requireMembership",
         "GET /events/:id": "scoped:requireMembership",
         "GET /events/:id/leaderboard": "scoped:requireMembership",
@@ -1472,7 +1463,7 @@
         "GET /familista-vision/sessions/:id/tracks": "member",
         "GET /familista-vision/sources": "member",
         "GET /familista-vision/status": "member",
-        "GET /home/dashboard": "member",
+        "GET /home/dashboard": "roles:CLUB_STAFF",
         "GET /invitations": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "GET /invitations/preview": "public",
         "GET /live-video/play/*": "public",
@@ -1504,103 +1495,103 @@
         "GET /me/settings": "member",
         "GET /memberships": "member",
         "GET /memberships/audit": "roles:CLUB_ADMIN,HEAD_COACH",
-        "GET /neuro/biomech": "member",
-        "GET /neuro/rigs": "member",
-        "GET /neuro/rigs/:id": "member",
-        "GET /neuro/runtimes": "member",
-        "GET /neuro/streams": "member",
-        "GET /neuro/streams/:id/batches": "member",
-        "GET /observability/devices/:deviceId/health": "member",
+        "GET /neuro/biomech": "roles:PERFORMANCE_ROLES",
+        "GET /neuro/rigs": "roles:DEVICE_READING_ROLES",
+        "GET /neuro/rigs/:id": "roles:DEVICE_READING_ROLES",
+        "GET /neuro/runtimes": "roles:DEVICE_READING_ROLES",
+        "GET /neuro/streams": "roles:DEVICE_READING_ROLES",
+        "GET /neuro/streams/:id/batches": "roles:DEVICE_READING_ROLES",
+        "GET /observability/devices/:deviceId/health": "roles:DEVICE_READING_ROLES",
         "GET /observability/matches/:matchId/integrity": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
         "GET /observability/metrics": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
         "GET /observability/snapshot": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
-        "GET /phase-l/catalog/plugins": "member",
-        "GET /phase-l/coaching/agents": "member",
-        "GET /phase-l/coaching/recommendations": "member",
-        "GET /phase-l/cognitive/matches/:matchId/graph": "member",
-        "GET /phase-l/federated/jobs": "member",
-        "GET /phase-l/hardware/sessions": "member",
-        "GET /phase-l/quantum/posture": "member",
-        "GET /phase-l/simulation/sessions": "member",
+        "GET /phase-l/catalog/plugins": "roles:CLUB_STAFF",
+        "GET /phase-l/coaching/agents": "roles:CLUB_STAFF",
+        "GET /phase-l/coaching/recommendations": "roles:CLUB_STAFF",
+        "GET /phase-l/cognitive/matches/:matchId/graph": "roles:CLUB_STAFF",
+        "GET /phase-l/federated/jobs": "roles:CLUB_STAFF",
+        "GET /phase-l/hardware/sessions": "roles:CLUB_STAFF",
+        "GET /phase-l/quantum/posture": "roles:CLUB_STAFF",
+        "GET /phase-l/simulation/sessions": "roles:CLUB_STAFF",
         "GET /phase-l/snapshot": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
-        "GET /phase-m/councils/:councilId": "member",
-        "GET /phase-m/executive/agents": "member",
-        "GET /phase-m/executive/decisions": "member",
-        "GET /phase-m/knowledge/documents": "member",
-        "GET /phase-m/marketplace/listings": "member",
-        "GET /phase-m/recruitment/targets": "member",
-        "GET /phase-m/scouting/scouts": "member",
+        "GET /phase-m/councils/:councilId": "roles:CLUB_STAFF",
+        "GET /phase-m/executive/agents": "roles:CLUB_STAFF",
+        "GET /phase-m/executive/decisions": "roles:CLUB_STAFF",
+        "GET /phase-m/knowledge/documents": "roles:CLUB_STAFF",
+        "GET /phase-m/marketplace/listings": "roles:CLUB_STAFF",
+        "GET /phase-m/recruitment/targets": "roles:CLUB_STAFF",
+        "GET /phase-m/scouting/scouts": "roles:CLUB_STAFF",
         "GET /phase-m/snapshot": "roles:CLUB_ADMIN,SUPER_ADMIN,HEAD_COACH,ANALYST",
-        "GET /phase-m/training/plans": "member",
-        "GET /phase-m/twins": "member",
-        "GET /phase-n/kg/anchors": "member",
-        "GET /phase-n/kg/anchors/:anchorId/verify": "member",
-        "GET /phase-n/kg/edges": "member",
-        "GET /phase-n/kg/nodes": "member",
-        "GET /phase-n/reasoning/rules": "member",
-        "GET /phase-n/reasoning/traces": "member",
-        "GET /phase-n/scouting/discoveries": "member",
-        "GET /phase-n/scouting/nodes": "member",
-        "GET /phase-n/scouting/rankings": "member",
+        "GET /phase-m/training/plans": "roles:PERFORMANCE_ROLES",
+        "GET /phase-m/twins": "roles:CLUB_STAFF",
+        "GET /phase-n/kg/anchors": "roles:CLUB_STAFF",
+        "GET /phase-n/kg/anchors/:anchorId/verify": "roles:CLUB_STAFF",
+        "GET /phase-n/kg/edges": "roles:CLUB_STAFF",
+        "GET /phase-n/kg/nodes": "roles:CLUB_STAFF",
+        "GET /phase-n/reasoning/rules": "roles:CLUB_STAFF",
+        "GET /phase-n/reasoning/traces": "roles:CLUB_STAFF",
+        "GET /phase-n/scouting/discoveries": "roles:CLUB_STAFF",
+        "GET /phase-n/scouting/nodes": "roles:CLUB_STAFF",
+        "GET /phase-n/scouting/rankings": "roles:CLUB_STAFF",
         "GET /phase-n/snapshot": "roles:CLUB_ADMIN,SUPER_ADMIN,HEAD_COACH,ANALYST",
-        "GET /phase-n/trust": "member",
+        "GET /phase-n/trust": "roles:CLUB_STAFF",
         "GET /phase-o/auth/sessions": "member",
         "GET /phase-o/governance/consent": "roles:CLUB_ADMIN,MANAGER,MEDICAL_STAFF,SUPER_ADMIN",
         "GET /phase-o/governance/gdpr/requests": "roles:CLUB_ADMIN,MANAGER,SUPER_ADMIN",
-        "GET /phase-o/governance/retention": "member",
+        "GET /phase-o/governance/retention": "roles:CLUB_ADMINISTRATORS",
         "GET /phase-o/hw/diagnostics/:deviceId": "roles:CLUB_ADMIN,MANAGER,ANALYST,SUPER_ADMIN",
         "GET /phase-o/hw/inventory": "roles:CLUB_ADMIN,MANAGER,ANALYST,SUPER_ADMIN",
-        "GET /phase-o/lifecycle/contracts": "member",
-        "GET /phase-o/lifecycle/evaluations/:playerId": "member",
-        "GET /phase-o/lifecycle/onboarding/:playerId": "member",
-        "GET /phase-o/monitoring/alert-rules": "member",
+        "GET /phase-o/lifecycle/contracts": "roles:FINANCE_ROLES",
+        "GET /phase-o/lifecycle/evaluations/:playerId": "roles:CLUB_STAFF",
+        "GET /phase-o/lifecycle/onboarding/:playerId": "roles:CLUB_STAFF",
+        "GET /phase-o/monitoring/alert-rules": "roles:CLUB_ADMINISTRATORS",
         "GET /phase-o/monitoring/backups": "platform-owner",
         "GET /phase-o/monitoring/health/snapshot": "roles:SUPER_ADMIN",
         "GET /phase-o/notifications/channels": "member",
-        "GET /phase-o/ops/attendance/match/:matchId": "member",
-        "GET /phase-o/ops/attendance/training/:sessionId": "member",
+        "GET /phase-o/ops/attendance/match/:matchId": "roles:CLUB_STAFF",
+        "GET /phase-o/ops/attendance/training/:sessionId": "roles:CLUB_STAFF",
         "GET /phase-o/ops/calendar": "member",
-        "GET /phase-o/ops/guardians/:playerId": "member",
-        "GET /phase-o/ops/invoices/:invoiceDraftId/lines": "member",
-        "GET /phase-o/ops/payments": "member",
+        "GET /phase-o/ops/guardians/:playerId": "roles:CLUB_STAFF",
+        "GET /phase-o/ops/invoices/:invoiceDraftId/lines": "roles:FINANCE_ROLES",
+        "GET /phase-o/ops/payments": "roles:FINANCE_ROLES",
         "GET /phase-o/snapshot": "roles:CLUB_ADMIN,MANAGER,ANALYST,HEAD_COACH,SUPER_ADMIN",
         "GET /phase-p/finance/balance": "member",
         "GET /phase-p/finance/club-summary": "roles:CLUB_ADMIN,MANAGER,SUPER_ADMIN",
         "GET /phase-p/finance/history": "member",
         "GET /phase-p/notifications/inbox": "member",
         "GET /phase-p/notifications/inbox/counts": "member",
-        "GET /phase-p/reports/attendance/match": "member",
-        "GET /phase-p/reports/attendance/players/:playerId": "member",
-        "GET /phase-p/reports/attendance/training": "member",
+        "GET /phase-p/reports/attendance/match": "roles:CLUB_STAFF",
+        "GET /phase-p/reports/attendance/players/:playerId": "roles:CLUB_STAFF",
+        "GET /phase-p/reports/attendance/training": "roles:CLUB_STAFF",
         "GET /phase-p/status": "roles:CLUB_ADMIN,MANAGER,ANALYST,SUPER_ADMIN",
         "GET /phase-q/competitions": "member",
         "GET /phase-q/competitions/:competitionId": "member",
         "GET /phase-q/competitions/:competitionId/fixtures": "member",
         "GET /phase-q/competitions/:competitionId/standings": "member",
         "GET /phase-q/competitions/:competitionId/teams": "member",
-        "GET /phase-q/events/match/:matchId": "member",
-        "GET /phase-q/events/match/:matchId/summary": "member",
-        "GET /phase-q/stats/matches/:matchId": "member",
-        "GET /phase-q/stats/matches/:matchId/players/:playerId": "member",
+        "GET /phase-q/events/match/:matchId": "scoped:requireRowTeamPrivate",
+        "GET /phase-q/events/match/:matchId/summary": "scoped:requireRowTeamPrivate",
+        "GET /phase-q/stats/matches/:matchId": "scoped:requireRowTeamPrivate",
+        "GET /phase-q/stats/matches/:matchId/players/:playerId": "scoped:requireRowTeamPrivate",
         "GET /phase-q/stats/players/:playerId/profile": "member",
         "GET /phase-q/stats/players/:playerId/seasons": "member",
-        "GET /phase-q/transfer/contracts-expiring": "member",
-        "GET /phase-q/transfer/contracts/:playerId": "member",
-        "GET /phase-q/transfer/intelligence/player/:playerId": "member",
-        "GET /phase-q/transfer/intelligence/squad": "member",
-        "GET /phase-q/transfer/intelligence/squad-future": "member",
-        "GET /phase-q/transfer/intelligence/squad-summary": "member",
-        "GET /phase-q/transfer/intelligence/succession/:position": "member",
-        "GET /phase-q/transfer/intelligence/unified/:playerId": "member",
-        "GET /phase-q/transfer/market-values/:playerId": "member",
-        "GET /phase-q/transfer/market-values/:playerId/latest": "member",
-        "GET /phase-q/transfer/market-values/squad": "member",
-        "GET /phase-q/transfer/pipeline": "member",
-        "GET /phase-q/transfer/reports": "member",
-        "GET /phase-q/transfer/reports/:reportId": "member",
-        "GET /phase-q/transfer/scoring/ranked": "member",
-        "GET /phase-q/transfer/scoring/squad-depth": "member",
-        "GET /phase-q/transfer/targets": "member",
+        "GET /phase-q/transfer/contracts-expiring": "roles:FINANCE_ROLES",
+        "GET /phase-q/transfer/contracts/:playerId": "roles:FINANCE_ROLES",
+        "GET /phase-q/transfer/intelligence/player/:playerId": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/intelligence/squad": "roles:VALUATION_ROLES",
+        "GET /phase-q/transfer/intelligence/squad-future": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/intelligence/squad-summary": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/intelligence/succession/:position": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/intelligence/unified/:playerId": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/market-values/:playerId": "roles:VALUATION_ROLES",
+        "GET /phase-q/transfer/market-values/:playerId/latest": "roles:VALUATION_ROLES",
+        "GET /phase-q/transfer/market-values/squad": "roles:VALUATION_ROLES",
+        "GET /phase-q/transfer/pipeline": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/reports": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/reports/:reportId": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/scoring/ranked": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/scoring/squad-depth": "roles:RECRUITMENT_ROLES",
+        "GET /phase-q/transfer/targets": "roles:RECRUITMENT_ROLES",
         "GET /phase-q/video/assets": "member",
         "GET /phase-q/video/assets/:assetId": "member",
         "GET /phase-q/video/assets/:assetId/hls/:filename": "member",
@@ -1609,16 +1600,16 @@
         "GET /phase-q/video/clips/:clipId": "member",
         "GET /phase-q/video/clips/:clipId/annotations": "member",
         "GET /phase-q/video/dashboard": "member",
-        "GET /phase-q/video/match/:matchId/summary": "member",
+        "GET /phase-q/video/match/:matchId/summary": "scoped:requireRowTeamPrivate",
         "GET /phase-q/video/playlists": "member",
         "GET /phase-q/video/playlists/:playlistId": "member",
         "GET /phase-q/video/shared/:shareToken": "public",
-        "GET /phase-q/workload/injuries": "member",
-        "GET /phase-q/workload/injuries/:injuryId": "member",
-        "GET /phase-q/workload/players/:playerId/medical": "member",
-        "GET /phase-q/workload/teams/:teamId/readiness": "scoped:requireTeamPrivate+required",
-        "GET /phase-s/intelligence/jobs": "member",
-        "GET /phase-s/intelligence/jobs/:jobId": "member",
+        "GET /phase-q/workload/injuries": "roles:MEDICAL_ROLES",
+        "GET /phase-q/workload/injuries/:injuryId": "roles:MEDICAL_ROLES",
+        "GET /phase-q/workload/players/:playerId/medical": "roles:MEDICAL_ROLES",
+        "GET /phase-q/workload/teams/:teamId/readiness": "roles:PERFORMANCE_ROLES",
+        "GET /phase-s/intelligence/jobs": "roles:CLUB_STAFF",
+        "GET /phase-s/intelligence/jobs/:jobId": "roles:CLUB_STAFF",
         "GET /players": "member",
         "GET /players/:id": "member",
         "GET /players/:id/attendance": "member",
@@ -1626,18 +1617,18 @@
         "GET /players/:id/audit": "roles:CLUB_ADMIN,HEAD_COACH",
         "GET /players/:id/stats": "member",
         "GET /players/performance/squad": "member",
-        "GET /predictive/predictions": "member",
+        "GET /predictive/predictions": "roles:CLUB_STAFF",
         "GET /provisioning/batches": "roles:SUPER_ADMIN,CLUB_ADMIN",
         "GET /provisioning/batches/:id": "roles:SUPER_ADMIN,CLUB_ADMIN",
         "GET /provisioning/devices/:deviceId/certificates": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
-        "GET /provisioning/firmware/manifests": "member",
-        "GET /provisioning/firmware/releases": "member",
-        "GET /scouting": "member",
-        "GET /scouting/:prospectId": "member",
-        "GET /scouting/compare": "member",
-        "GET /scouting/dashboard": "member",
-        "GET /scouting/pipeline": "member",
-        "GET /scouting/watchlist": "member",
+        "GET /provisioning/firmware/manifests": "roles:DEVICE_READING_ROLES",
+        "GET /provisioning/firmware/releases": "roles:DEVICE_READING_ROLES",
+        "GET /scouting": "roles:CLUB_STAFF",
+        "GET /scouting/:prospectId": "roles:CLUB_STAFF",
+        "GET /scouting/compare": "roles:CLUB_STAFF",
+        "GET /scouting/dashboard": "roles:CLUB_STAFF",
+        "GET /scouting/pipeline": "roles:CLUB_STAFF",
+        "GET /scouting/watchlist": "roles:CLUB_STAFF",
         "GET /security/approvals": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST,MEDICAL_STAFF",
         "GET /security/audit": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
         "GET /security/audit/head": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH,ANALYST",
@@ -1648,16 +1639,16 @@
         "GET /spatial/matches/:id/frame": "member",
         "GET /spatial/matches/:id/twin": "member",
         "GET /spatial/matches/:id/twin/anchors": "member",
-        "GET /staff-market/activity": "member",
-        "GET /staff-market/approaches/:approachId": "member",
-        "GET /staff-market/clubs": "member",
-        "GET /staff-market/compare": "member",
-        "GET /staff-market/discover": "member",
-        "GET /staff-market/my-staff": "member",
-        "GET /staff-market/needs": "member",
-        "GET /staff-market/shortlist": "member",
-        "GET /staff-market/staff/:staffUserId": "member",
-        "GET /staff-market/summary": "member",
+        "GET /staff-market/activity": "roles:CLUB_STAFF",
+        "GET /staff-market/approaches/:approachId": "roles:CLUB_STAFF",
+        "GET /staff-market/clubs": "roles:CLUB_STAFF",
+        "GET /staff-market/compare": "roles:CLUB_STAFF",
+        "GET /staff-market/discover": "roles:CLUB_STAFF",
+        "GET /staff-market/my-staff": "roles:CLUB_STAFF",
+        "GET /staff-market/needs": "roles:CLUB_STAFF",
+        "GET /staff-market/shortlist": "roles:CLUB_STAFF",
+        "GET /staff-market/staff/:staffUserId": "roles:CLUB_STAFF",
+        "GET /staff-market/summary": "roles:CLUB_STAFF",
         "GET /system/agents": "platform-owner",
         "GET /system/agents/:agentId": "platform-owner",
         "GET /system/agents/office": "platform-owner",
@@ -1785,34 +1776,34 @@
         "GET /training/reports": "member",
         "GET /transfer-market/auctions": "member",
         "GET /transfer-market/auctions/:listingId": "member",
-        "GET /transfer-market/balance": "member",
-        "GET /transfer-market/completed": "member",
+        "GET /transfer-market/balance": "roles:CLUB_STAFF",
+        "GET /transfer-market/completed": "roles:CLUB_STAFF",
         "GET /transfer-market/completed/market": "member",
         "GET /transfer-market/discover": "member",
         "GET /transfer-market/feed": "member",
         "GET /transfer-market/market": "member",
         "GET /transfer-market/matches/:playerId": "member",
-        "GET /transfer-market/my-club": "member",
-        "GET /transfer-market/my-listings": "member",
+        "GET /transfer-market/my-club": "roles:CLUB_STAFF",
+        "GET /transfer-market/my-listings": "roles:CLUB_STAFF",
         "GET /transfer-market/needs": "member",
         "GET /transfer-market/needs/:needId/matches": "member",
-        "GET /transfer-market/needs/mine": "member",
-        "GET /transfer-market/offered-to-clubs": "member",
-        "GET /transfer-market/offered-to-clubs/mine": "member",
-        "GET /transfer-market/offered-to-clubs/player/:playerId": "member",
-        "GET /transfer-market/offers/:offerId": "member",
-        "GET /transfer-market/offers/:offerId/negotiation": "member",
-        "GET /transfer-market/offers/activity": "member",
-        "GET /transfer-market/offers/player/:playerId": "member",
+        "GET /transfer-market/needs/mine": "roles:CLUB_STAFF",
+        "GET /transfer-market/offered-to-clubs": "roles:CLUB_STAFF",
+        "GET /transfer-market/offered-to-clubs/mine": "roles:CLUB_STAFF",
+        "GET /transfer-market/offered-to-clubs/player/:playerId": "roles:CLUB_STAFF",
+        "GET /transfer-market/offers/:offerId": "roles:CLUB_STAFF",
+        "GET /transfer-market/offers/:offerId/negotiation": "roles:CLUB_STAFF",
+        "GET /transfer-market/offers/activity": "roles:CLUB_STAFF",
+        "GET /transfer-market/offers/player/:playerId": "roles:CLUB_STAFF",
         "GET /transfer-market/open-market": "member",
         "GET /transfer-market/open-market/:listingId": "member",
         "GET /transfer-market/players/:playerId": "member",
         "GET /transfer-market/players/:playerId/contract": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "GET /transfer-market/shortlist": "member",
-        "GET /vision/cameras": "member",
-        "GET /vision/cameras/:id": "member",
-        "GET /vision/cameras/:id/calibration": "member",
-        "GET /vision/matches/:id/frames": "member",
+        "GET /transfer-market/shortlist": "roles:CLUB_STAFF",
+        "GET /vision/cameras": "roles:DEVICE_READING_ROLES",
+        "GET /vision/cameras/:id": "roles:DEVICE_READING_ROLES",
+        "GET /vision/cameras/:id/calibration": "roles:DEVICE_READING_ROLES",
+        "GET /vision/matches/:id/frames": "scoped:requireMatchTeamAccess",
         "GET /vision/sports": "member",
         "PATCH /automation/tasks/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PATCH /clubs/:clubId": "roles:CLUB_ADMIN,SUPER_ADMIN",
@@ -1832,19 +1823,19 @@
         "PATCH /phase-o/ops/payments/:id/state": "roles:CLUB_ADMIN,MANAGER,SUPER_ADMIN",
         "PATCH /phase-p/notifications/inbox/:id/read": "member",
         "PATCH /phase-p/notifications/inbox/read-all": "member",
-        "PATCH /phase-q/competitions/fixtures/:fixtureId": "member",
-        "PATCH /phase-q/transfer/reports/:reportId": "member",
-        "PATCH /phase-q/transfer/targets/:targetId": "member",
-        "PATCH /phase-q/video/annotations/:annotationId": "member",
-        "PATCH /phase-q/video/clips/:clipId": "member",
-        "PATCH /phase-q/workload/injuries/:injuryId": "member",
-        "PATCH /phase-q/workload/injuries/:injuryId/return": "member",
+        "PATCH /phase-q/competitions/fixtures/:fixtureId": "roles:TECHNICAL_ROLES",
+        "PATCH /phase-q/transfer/reports/:reportId": "roles:RECRUITMENT_ROLES",
+        "PATCH /phase-q/transfer/targets/:targetId": "roles:RECRUITMENT_ROLES",
+        "PATCH /phase-q/video/annotations/:annotationId": "roles:TECHNICAL_ROLES",
+        "PATCH /phase-q/video/clips/:clipId": "roles:TECHNICAL_ROLES",
+        "PATCH /phase-q/workload/injuries/:injuryId": "roles:MEDICAL_ROLES",
+        "PATCH /phase-q/workload/injuries/:injuryId/return": "roles:MEDICAL_ROLES",
         "PATCH /players/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PATCH /scouting/:prospectId": "roles:...SCOUT_ROLES",
         "PATCH /scouting/:prospectId/pipeline": "roles:...SCOUT_ROLES",
         "PATCH /scouting/:prospectId/watchlist": "roles:...SCOUT_ROLES",
-        "PATCH /staff-market/shortlist/:staffUserId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "PATCH /staff-market/staff/:staffUserId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
+        "PATCH /staff-market/shortlist/:staffUserId": "roles:CLUB_STAFF",
+        "PATCH /staff-market/staff/:staffUserId": "roles:CLUB_STAFF",
         "PATCH /teams/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PATCH /training/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PATCH /transfer-market/interest/:interestId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
@@ -1852,15 +1843,15 @@
         "PATCH /transfer-market/offer-to-clubs/:playerId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
         "POST /ai-ops/agents/:agent/run": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST,ASSISTANT_COACH,MEDICAL_STAFF",
         "POST /ai-ops/alerts": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST,ASSISTANT_COACH,MEDICAL_STAFF",
-        "POST /ai-ops/alerts/:id/ack": "member",
+        "POST /ai-ops/alerts/:id/ack": "roles:CLUB_STAFF",
         "POST /ai-ops/alerts/:id/mute": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST,MEDICAL_STAFF",
-        "POST /ai-ops/alerts/:id/resolve": "member",
+        "POST /ai-ops/alerts/:id/resolve": "roles:CLUB_STAFF",
         "POST /ai-ops/anomalies/materialise": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /ai-ops/recommendations": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST,ASSISTANT_COACH,MEDICAL_STAFF",
-        "POST /ai-ops/recommendations/:id/ack": "member",
+        "POST /ai-ops/recommendations/:id/ack": "roles:CLUB_STAFF",
         "POST /ai-ops/reports": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
-        "POST /ai/analyze": "member",
-        "POST /ai/analyze-player/:id": "member",
+        "POST /ai/analyze": "roles:CLUB_STAFF",
+        "POST /ai/analyze-player/:id": "roles:CLUB_STAFF",
         "POST /auth/forgot-password": "public",
         "POST /auth/login": "public",
         "POST /auth/login/mfa": "public",
@@ -1881,8 +1872,8 @@
         "POST /billing-j/account/plan": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "POST /billing-j/devices/plans": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "POST /billing-j/invoices": "roles:CLUB_ADMIN,SUPER_ADMIN",
-        "POST /billing/checkout": "member",
-        "POST /billing/portal": "member",
+        "POST /billing/checkout": "roles:FINANCE_ROLES",
+        "POST /billing/portal": "roles:FINANCE_ROLES",
         "POST /billing/webhook": "public",
         "POST /club-design/assist": "roles:CLUB_ADMIN,MANAGER",
         "POST /club-design/billing/invoices/:invoiceId/checkout": "roles:CLUB_ADMIN,MANAGER",
@@ -2015,9 +2006,9 @@
         "POST /memberships": "roles:CLUB_ADMIN",
         "POST /memberships/:id/reactivate": "roles:CLUB_ADMIN",
         "POST /memberships/:id/suspend": "roles:CLUB_ADMIN",
-        "POST /neuro/biomech/:deviceId/packet": "member",
+        "POST /neuro/biomech/:deviceId/packet": "roles:PERFORMANCE_ROLES",
         "POST /neuro/matches/:id/detect/:kind": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST,ASSISTANT_COACH",
-        "POST /neuro/metrics/snapshot": "member",
+        "POST /neuro/metrics/snapshot": "roles:DEVICE_READING_ROLES",
         "POST /neuro/models/manifests": "roles:SUPER_ADMIN,CLUB_ADMIN",
         "POST /neuro/models/versions": "roles:SUPER_ADMIN,CLUB_ADMIN",
         "POST /neuro/rigs": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
@@ -2025,7 +2016,7 @@
         "POST /neuro/rigs/:id/sync-sessions": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /neuro/rigs/sync-sessions/:sessionId/observations": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /neuro/runtimes": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
-        "POST /neuro/runtimes/:id/health": "member",
+        "POST /neuro/runtimes/:id/health": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /neuro/runtimes/:id/inference": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /neuro/streams": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /neuro/streams/:id/close": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
@@ -2046,7 +2037,7 @@
         "POST /phase-l/hardware/sessions": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "POST /phase-l/hardware/sessions/:id/steps": "roles:CLUB_ADMIN,SUPER_ADMIN",
         "POST /phase-l/hardware/trust-anchors": "roles:SUPER_ADMIN,CLUB_ADMIN",
-        "POST /phase-l/security/attestation": "member",
+        "POST /phase-l/security/attestation": "roles:DEVICE_KEEPING_ROLES",
         "POST /phase-l/simulation/sessions": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /phase-l/simulation/sessions/:sessionId/branches": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "POST /phase-l/simulation/sessions/:sessionId/state": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
@@ -2126,41 +2117,41 @@
         "POST /phase-p/notifications": "roles:CLUB_ADMIN,MANAGER,HEAD_COACH,ASSISTANT_COACH,COACH,ANALYST,MEDICAL_STAFF,SUPER_ADMIN",
         "POST /phase-p/notifications/batch": "roles:CLUB_ADMIN,MANAGER,HEAD_COACH,SUPER_ADMIN",
         "POST /phase-p/seed/fc-familista": "roles:SUPER_ADMIN",
-        "POST /phase-q/competitions": "member",
-        "POST /phase-q/competitions/:competitionId/fixtures": "member",
-        "POST /phase-q/competitions/:competitionId/fixtures/generate-round-robin": "member",
-        "POST /phase-q/competitions/:competitionId/standings/rebuild": "member",
-        "POST /phase-q/competitions/:competitionId/teams": "member",
-        "POST /phase-q/competitions/fixtures/:fixtureId/cancel": "member",
-        "POST /phase-q/competitions/fixtures/:fixtureId/result": "member",
-        "POST /phase-q/events": "member",
-        "POST /phase-q/events/batch": "member",
-        "POST /phase-q/stats/matches/:matchId/rebuild": "member",
-        "POST /phase-q/stats/season-rollup": "member",
-        "POST /phase-q/transfer/market-values": "member",
-        "POST /phase-q/transfer/reports": "member",
-        "POST /phase-q/transfer/scoring/scorecard": "member",
-        "POST /phase-q/transfer/targets": "member",
-        "POST /phase-q/transfer/targets/:targetId/advance": "member",
-        "POST /phase-q/video/annotations": "member",
-        "POST /phase-q/video/assets/confirm-upload": "member",
-        "POST /phase-q/video/assets/request-upload": "member",
-        "POST /phase-q/video/clips": "member",
-        "POST /phase-q/video/clips/:clipId/share": "member",
-        "POST /phase-q/video/playlists": "member",
-        "POST /phase-q/video/playlists/:playlistId/clips": "member",
-        "POST /phase-q/workload/gps": "member",
-        "POST /phase-q/workload/injuries": "member",
-        "POST /phase-q/workload/players/:playerId/recompute": "member",
-        "POST /phase-s/intelligence/jobs/match/:matchId/analysis": "member",
-        "POST /phase-s/intelligence/jobs/recruitment": "member",
+        "POST /phase-q/competitions": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/competitions/:competitionId/fixtures": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/competitions/:competitionId/fixtures/generate-round-robin": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/competitions/:competitionId/standings/rebuild": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/competitions/:competitionId/teams": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/competitions/fixtures/:fixtureId/cancel": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/competitions/fixtures/:fixtureId/result": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/events": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/events/batch": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/stats/matches/:matchId/rebuild": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/stats/season-rollup": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/transfer/market-values": "roles:VALUATION_ROLES",
+        "POST /phase-q/transfer/reports": "roles:RECRUITMENT_ROLES",
+        "POST /phase-q/transfer/scoring/scorecard": "roles:RECRUITMENT_ROLES",
+        "POST /phase-q/transfer/targets": "roles:RECRUITMENT_ROLES",
+        "POST /phase-q/transfer/targets/:targetId/advance": "roles:RECRUITMENT_ROLES",
+        "POST /phase-q/video/annotations": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/video/assets/confirm-upload": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/video/assets/request-upload": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/video/clips": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/video/clips/:clipId/share": "roles:VIDEO_PUBLISHING_ROLES",
+        "POST /phase-q/video/playlists": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/video/playlists/:playlistId/clips": "roles:TECHNICAL_ROLES",
+        "POST /phase-q/workload/gps": "roles:PERFORMANCE_ROLES",
+        "POST /phase-q/workload/injuries": "roles:MEDICAL_ROLES",
+        "POST /phase-q/workload/players/:playerId/recompute": "roles:PERFORMANCE_ROLES",
+        "POST /phase-s/intelligence/jobs/match/:matchId/analysis": "roles:TECHNICAL_ROLES",
+        "POST /phase-s/intelligence/jobs/recruitment": "roles:RECRUITMENT_ROLES",
         "POST /phase-s/intelligence/jobs/teams/:teamId/injury-risk": "member",
         "POST /phase-s/intelligence/jobs/teams/:teamId/tactical": "member",
         "POST /phase-s/intelligence/jobs/teams/:teamId/training": "member",
         "POST /players": "roles:CLUB_ADMIN,HEAD_COACH",
-        "POST /players/:id/ai-analysis": "member",
+        "POST /players/:id/ai-analysis": "roles:CLUB_STAFF",
         "POST /players/:id/attributes": "roles:CLUB_ADMIN,HEAD_COACH",
-        "POST /players/:id/gps": "member",
+        "POST /players/:id/gps": "roles:PERFORMANCE_ROLES",
         "POST /players/:id/reactivate": "roles:CLUB_ADMIN,HEAD_COACH",
         "POST /predictive/matches/:id/run": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST,ASSISTANT_COACH,MEDICAL_STAFF",
         "POST /provisioning/batches": "roles:SUPER_ADMIN,CLUB_ADMIN",
@@ -2174,16 +2165,16 @@
         "POST /scouting": "roles:...SCOUT_ROLES",
         "POST /security/approvals/:approvalId/approve": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH",
         "POST /security/approvals/:approvalId/reject": "roles:SUPER_ADMIN,CLUB_ADMIN,HEAD_COACH",
-        "POST /staff-market/approaches": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/approaches/:approachId/accept": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/approaches/:approachId/counter": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/approaches/:approachId/interview": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/approaches/:approachId/reject": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/approaches/:approachId/viewed": "member",
-        "POST /staff-market/approaches/:approachId/withdraw": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/bootstrap": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/external": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "POST /staff-market/needs": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
+        "POST /staff-market/approaches": "roles:CLUB_STAFF",
+        "POST /staff-market/approaches/:approachId/accept": "roles:CLUB_STAFF",
+        "POST /staff-market/approaches/:approachId/counter": "roles:CLUB_STAFF",
+        "POST /staff-market/approaches/:approachId/interview": "roles:CLUB_STAFF",
+        "POST /staff-market/approaches/:approachId/reject": "roles:CLUB_STAFF",
+        "POST /staff-market/approaches/:approachId/viewed": "roles:CLUB_STAFF",
+        "POST /staff-market/approaches/:approachId/withdraw": "roles:CLUB_STAFF",
+        "POST /staff-market/bootstrap": "roles:CLUB_STAFF",
+        "POST /staff-market/external": "roles:CLUB_STAFF",
+        "POST /staff-market/needs": "roles:CLUB_STAFF",
         "POST /system/agents/kill-switch": "platform-owner",
         "POST /system/agents/office/decisions/:approvalId": "platform-owner",
         "POST /system/agents/office/objectives": "platform-owner",
@@ -2297,12 +2288,12 @@
         "PUT /events/manage/:id/results": "member",
         "PUT /matches/:id": "roles:CLUB_ADMIN,HEAD_COACH,ANALYST",
         "PUT /matches/:id/lineups": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,ANALYST",
-        "PUT /phase-q/transfer/contracts/:playerId": "member",
-        "PUT /phase-q/video/clips/:clipId/annotations": "member",
-        "PUT /phase-q/video/playlists/:playlistId/order": "member",
+        "PUT /phase-q/transfer/contracts/:playerId": "roles:FINANCE_ROLES",
+        "PUT /phase-q/video/clips/:clipId/annotations": "roles:TECHNICAL_ROLES",
+        "PUT /phase-q/video/playlists/:playlistId/order": "roles:TECHNICAL_ROLES",
         "PUT /players/:id": "roles:CLUB_ADMIN,HEAD_COACH",
-        "PUT /staff-market/notes/:staffUserId": "scoped:requireMembership(HEAD_COACH)+requireClubWideManage",
-        "PUT /staff-market/shortlist/:staffUserId": "scoped:requireActingClubMembership(HEAD_COACH)",
+        "PUT /staff-market/notes/:staffUserId": "roles:CLUB_STAFF",
+        "PUT /staff-market/shortlist/:staffUserId": "roles:CLUB_STAFF",
         "PUT /system/manufacturing/suppliers/:supplierId": "platform-owner",
         "PUT /system/product-design/catalogue/materials/:key": "platform-owner",
         "PUT /system/product-design/catalogue/products/:templateKey": "platform-owner",
@@ -2509,7 +2500,7 @@
       "id": "tenant-guard",
       "status": "PRESENT",
       "evidence": "src/middleware/tenant-guard.middleware.ts",
-      "note": "219 of 530 route id parameter(s) checked against the caller's club before the handler; 311 exempted by name with a reason; 0 unguarded."
+      "note": "248 of 530 route id parameter(s) checked against the caller's club before the handler; 282 exempted by name with a reason; 0 unguarded."
     },
     {
       "id": "franchise-club-attach-authorised",
@@ -2739,7 +2730,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1031 handler(s) classified: 35 public, 365 member, 71 scoped, 292 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1031 handler(s) classified: 35 public, 164 member, 61 scoped, 503 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

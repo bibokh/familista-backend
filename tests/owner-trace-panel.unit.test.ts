@@ -465,12 +465,12 @@ describe('14-15 · and it grants nothing and changes nothing', () => {
 
     const scope = fs.readFileSync(path.join(__dirname, '..', 'src/middleware/team-scope.middleware.ts'), 'utf8');
     expect(scope).toContain('await teamAccess.assertClubWideManageAuthority(actorOfRequest(req));');
-    expect(scope).toContain('await enforce(actorOfRequest(req), player.teamId, write ? \'manage\' : \'private\');');
+    expect(scope).toContain('await enforceRow(req, player, write ? \'manage\' : \'private\');');
   });
 
   it('and the club routes still carry exactly the guards they carried', () => {
     const players = fs.readFileSync(path.join(__dirname, '..', 'src/routes/player.routes.ts'), 'utf8');
-    expect(players).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);");
+    expect(players).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);");
     const tm = fs.readFileSync(path.join(__dirname, '..', 'src/routes/transfer-market.routes.ts'), 'utf8');
     expect(tm).toContain('const tradeGuard = [requireMembership(MembershipRole.HEAD_COACH), requireClubWideManage()];');
     const sm = fs.readFileSync(path.join(__dirname, '..', 'src/routes/staff-market.routes.ts'), 'utf8');

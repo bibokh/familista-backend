@@ -31,7 +31,7 @@
    "id": "production-slices",
    "path": "public",
    "label": "The slices of production source each component owns (render function and CSS rules)",
-   "sha256": "56d71a6e9fb4815ef79078a158f850a9f253150e7daa0f8ec2b2d4e78bbdb078",
+   "sha256": "d6b69c84da63c4122aa72867a4c91a6eed44793d347979cfcdadb63bafc09722",
    "bytes": 7196,
    "basis": "derived"
   }
@@ -1699,15 +1699,15 @@
    "depth": "full",
    "source": {
     "js": null,
-    "css": [{"file":"public/app.css","rules":17,"sha256":"769959c6185d1dc5a21e7afb66fbaf5da4686fd22f0aeb723ed9a25ad3c2a95d","bytes":1715}],
+    "css": [{"file":"public/app.css","rules":18,"sha256":"cea1f10aff595d2f0430394e3070ca1086f59aa7c5f5316632a394b1bb5814bd","bytes":1810}],
     "presence": []
    },
    "styling": {
-    "selectors": [".btn",".btn-danger",".btn-ghost",".btn-ghost:hover",".btn-outline",".btn-outline:hover",".btn-primary",".btn-primary:active",".btn-primary:disabled",".btn-primary:focus-visible",".btn-primary:hover",".btn-sm",".btn-xs",".card.clickable:hover, .match-row:hover, .login-btn:hover, .btn-primary:hover, [class*=\"-tile\"]:hover, [class*=\"-shield\"]:hover, [class*=\"-node\"]:hover, [class*=\"-kpi\"]:hover, [class*=\"-row\"]:hover","body.club-theme .set-mfa-row a.btn"],
-    "selectorsTotal": 15,
-    "rules": 17,
+    "selectors": [".btn",".btn-danger",".btn-ghost",".btn-ghost:hover",".btn-outline",".btn-outline:hover",".btn-primary",".btn-primary:active",".btn-primary:disabled",".btn-primary:focus-visible",".btn-primary:hover",".btn-sm",".btn-xs",".card.clickable:hover, .match-row:hover, .login-btn:hover, .btn-primary:hover, [class*=\"-tile\"]:hover, [class*=\"-shield\"]:hover, [class*=\"-node\"]:hover, [class*=\"-kpi\"]:hover, [class*=\"-row\"]:hover","body.club-theme .oh-account .btn","body.club-theme .set-mfa-row a.btn"],
+    "selectorsTotal": 16,
+    "rules": 18,
     "states": [":active",":disabled",":focus-visible",":hover"],
-    "mediaQueries": [],
+    "mediaQueries": ["@media (pointer: coarse)"],
     "customProperties": ["--bd","--bd-2","--bg-3","--font","--green","--green-700","--green-800","--radius","--red","--red-bg","--trans","--tx","--tx-2","--tx-3"],
     "customPropertiesTotal": 14,
     "focusVisible": true,

@@ -141,7 +141,7 @@
   "Ended": "Sona erdi",
   "Erase": "Silgi",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Her yaş grubu eksiksiz bir takımdır. Tam çalışma alanına girmek için bir kartı aç — Kadro, İlk 11, Diziliş, Taktik, Antrenman, Sağlık, Raporlar ve Video Intelligence. A takım, Kadro bölümünde ayrıca yönetilir.",
-  "Every team on the platform and the staff working in it": "Platformdaki her takım ve orada çalışan teknik personel",
+  "Every team and the staff working in it": "Her takım ve orada çalışan teknik personel",
   "Excellent": "Mükemmel",
   "Excellent positional balance": "Mükemmel mevki dengesi",
   "Experience": "Deneyim",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Kulübünüzün henüz etkinliği yok.",
   "Familista has not published an event for your club yet.": "Familista henüz kulübünüz için etkinlik yayımlamadı.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Yeni etkinlik ile oluşturun. Siz yayımlayana kadar yalnızca kulübün organizatörlerinin görebildiği bir taslak olarak kalır.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür."
+  "Events Familista publishes for every club, or for yours, appear here.": "Familista'nın tüm kulüpler veya sizin kulübünüz için yayımladığı etkinlikler burada görünür.",
+  "Restricted": "Kısıtlı",
+  "Injury details are restricted to medical staff and administrators.": "Sakatlık ayrıntıları yalnızca sağlık ekibine ve yöneticilere açıktır.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Antrenman yükü ve hazır olma durumu teknik ve sağlık ekibiyle sınırlıdır.",
+  "Contract details are restricted to administrators and finance.": "Sözleşme ayrıntıları yalnızca yöneticilere ve finans birimine açıktır.",
+  "This view is not open to your role in this club.": "Bu görünüm, bu kulüpteki rolünüze açık değildir.",
+  "No active membership for the current club": "Mevcut kulüpte etkin üyelik yok",
+  "No active membership for the requested club": "İstenen kulüpte etkin üyelik yok",
+  "Your role in this club does not allow this": "Bu kulüpteki rolünüz buna izin vermiyor",
+  "That belongs to another club": "Bu başka bir kulübe ait",
+  "Open draft": "Taslağı aç",
+  "Message sent": "Mesaj gönderildi",
+  "Your club already has a draft for this staff member. Open it to continue.": "Kulübünüzün bu kişi için zaten bir taslağı var. Devam etmek için açın.",
+  "This draft was sent or withdrawn in the meantime.": "Bu taslak bu arada gönderildi veya geri çekildi."
 }

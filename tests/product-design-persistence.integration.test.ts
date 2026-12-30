@@ -53,6 +53,7 @@ import path from 'path';
 import { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import type { Application } from 'express';
+import { membershipFor } from './helpers/memberships';
 
 const ADMIN_URL = process.env.PRODUCT_DESIGN_DB_DATABASE_URL ?? '';
 if (!ADMIN_URL && process.env.PRODUCT_DESIGN_DB_REQUIRED === '1') {
@@ -168,7 +169,7 @@ suite('Design Studio persistence, on real PostgreSQL', () => {
       await tx.featureFlag.create({ data: { key: 'club_design_studio', name: 'Club Design Studio', defaultEnabled: false, enabledForPlans: [] } });
       await tx.organizationLimits.create({ data: { clubId: C1, featuresEnabled: ['club_design_studio'] } });
       for (const u of Object.values(USERS)) {
-        await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role } });
+        await tx.user.create({ data: { id: u.id, clubId: u.clubId, email: `${u.id}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: u.id, role: u.role, memberships: { create: membershipFor(u.role, u.clubId) } } });
       }
       await tx.platformAdmin.create({ data: { userId: USERS.formerAdmin.id, role: 'PLATFORM_ADMIN', isActive: false } });
     });

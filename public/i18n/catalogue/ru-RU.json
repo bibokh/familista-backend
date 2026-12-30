@@ -141,7 +141,7 @@
   "Ended": "Завершено",
   "Erase": "Ластик",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Каждая возрастная группа — полноценная команда. Откройте карточку, чтобы войти в её рабочее пространство: состав, стартовый состав, схема, тактика, тренировки, медицина, отчёты и Video Intelligence. Основная команда ведётся отдельно в разделе «Состав».",
-  "Every team on the platform and the staff working in it": "Каждая команда на платформе и работающий в ней штаб",
+  "Every team and the staff working in it": "Каждая команда и работающий в ней штаб",
   "Excellent": "Отлично",
   "Excellent positional balance": "Отличный баланс по позициям",
   "Experience": "Опыт",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "У вашего клуба пока нет мероприятий.",
   "Familista has not published an event for your club yet.": "Familista пока не опубликовала мероприятий для вашего клуба.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Создайте его кнопкой «Новое мероприятие». Оно останется черновиком, видимым только организаторам клуба, пока вы его не опубликуете.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Здесь появляются мероприятия, которые Familista публикует для всех клубов или для вашего."
+  "Events Familista publishes for every club, or for yours, appear here.": "Здесь появляются мероприятия, которые Familista публикует для всех клубов или для вашего.",
+  "Restricted": "Ограничено",
+  "Injury details are restricted to medical staff and administrators.": "Подробности травм доступны только медицинскому персоналу и администраторам.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Тренировочная нагрузка и готовность доступны только тренерскому и медицинскому штабу.",
+  "Contract details are restricted to administrators and finance.": "Подробности контрактов доступны только администраторам и финансовому отделу.",
+  "This view is not open to your role in this club.": "Этот раздел недоступен для вашей роли в этом клубе.",
+  "No active membership for the current club": "Нет активного членства в текущем клубе",
+  "No active membership for the requested club": "Нет активного членства в запрошенном клубе",
+  "Your role in this club does not allow this": "Ваша роль в этом клубе этого не позволяет",
+  "That belongs to another club": "Это принадлежит другому клубу",
+  "Open draft": "Открыть черновик",
+  "Message sent": "Сообщение отправлено",
+  "Your club already has a draft for this staff member. Open it to continue.": "У вашего клуба уже есть черновик для этого сотрудника. Откройте его, чтобы продолжить.",
+  "This draft was sent or withdrawn in the meantime.": "Этот черновик тем временем был отправлен или отозван."
 }

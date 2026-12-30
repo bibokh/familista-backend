@@ -141,7 +141,7 @@
   "Ended": "منتهٍ",
   "Erase": "ممحاة",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "كل فئة سنية فريق متكامل. افتح البطاقة للدخول إلى مساحة عملها كاملة — الفريق والتشكيلة والخطة والتكتيك والتدريب والطب والتقارير وتحليل الفيديو. يُدار الفريق الأول بشكل منفصل في قسم الفريق.",
-  "Every team on the platform and the staff working in it": "كل فريق على المنصة والجهاز الفني العامل فيه",
+  "Every team and the staff working in it": "كل فريق والجهاز الفني العامل فيه",
   "Excellent": "ممتاز",
   "Excellent positional balance": "توازن ممتاز في المراكز",
   "Experience": "الخبرة",
@@ -3247,5 +3247,18 @@
   "Your club has no events yet.": "لا توجد فعاليات لناديك بعد.",
   "Familista has not published an event for your club yet.": "لم تنشر Familista أي فعالية لناديك بعد.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "أنشئ واحدة عبر «فعالية جديدة». تبقى مسودة لا يراها إلا منظمو النادي حتى تنشرها.",
-  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك."
+  "Events Familista publishes for every club, or for yours, appear here.": "تظهر هنا الفعاليات التي تنشرها Familista لكل الأندية أو لناديك.",
+  "Restricted": "مقيّد",
+  "Injury details are restricted to medical staff and administrators.": "تفاصيل الإصابات مقصورة على الطاقم الطبي والمسؤولين.",
+  "Training load and readiness are restricted to the technical and medical staff.": "الحمل التدريبي والجاهزية مقصوران على الطاقم الفني والطبي.",
+  "Contract details are restricted to administrators and finance.": "تفاصيل العقود مقصورة على المسؤولين والإدارة المالية.",
+  "This view is not open to your role in this club.": "هذا العرض غير متاح لدورك في هذا النادي.",
+  "No active membership for the current club": "لا توجد عضوية نشطة في النادي الحالي",
+  "No active membership for the requested club": "لا توجد عضوية نشطة في النادي المطلوب",
+  "Your role in this club does not allow this": "دورك في هذا النادي لا يسمح بذلك",
+  "That belongs to another club": "هذا يخص ناديًا آخر",
+  "Open draft": "فتح المسودة",
+  "Message sent": "تم إرسال الرسالة",
+  "Your club already has a draft for this staff member. Open it to continue.": "لدى ناديك مسودة لهذا العضو بالفعل. افتحها للمتابعة.",
+  "This draft was sent or withdrawn in the meantime.": "تم إرسال هذه المسودة أو سحبها في هذه الأثناء."
 }

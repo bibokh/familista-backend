@@ -174,12 +174,13 @@ export interface PredictiveIntelligence {
     windowMin:   number;               // prediction window (minutes)
     drivers:     string[];
   };
+  /** Null for a reader who does not work with the players' load (`withoutPlayerLoad`). */
   fatigueRisk: {
     peakRisk:    'HIGH' | 'MEDIUM' | 'LOW';
     riskyCount:  number;
     riskPlayers: Array<{ name: string; fatigueIndex: number; minutesPlayed: number }>;
     peakMinute:  number | null;
-  };
+  } | null;
   counterThreat: {
     level:      'HIGH' | 'MEDIUM' | 'LOW';
     likelyZone: 'LEFT' | 'CENTER' | 'RIGHT' | null;
@@ -219,6 +220,8 @@ export interface LiveIntelligenceBundle {
   fatigueIndicators:    FatigueRow[];
   spatialAnalysis:      SpatialAnalysis;
   predictions:          PredictiveIntelligence;
+  /** Named when it was left out for this reader. */
+  restricted?:          Array<'load'>;
 }
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -689,7 +692,7 @@ export function predictGoalWindow(
 export function predictFatigueEscalation(
   fatigueIndicators: FatigueRow[],
   liveMinute:        number | null,
-): PredictiveIntelligence['fatigueRisk'] {
+): NonNullable<PredictiveIntelligence['fatigueRisk']> {
   const minute = liveMinute ?? 45;
 
   if (fatigueIndicators.length === 0) {
@@ -933,7 +936,7 @@ function buildCoachRecommendations(
   const highFatigue = fatigue.filter(r => r.riskLevel === 'HIGH');
   if (highFatigue.length > 0) {
     recs.push({
-      priority: 'HIGH', area: 'Fitness',
+      priority: 'HIGH', area: LOAD_AREA,
       finding:  `${highFatigue.length} player(s) at high fatigue risk: ${highFatigue.map(r => r.name.split(' ').pop() ?? r.name).join(', ')}`,
       action:   'Consider substitution. Reduce high-intensity pressing duties for affected players.',
     });
@@ -960,6 +963,28 @@ function buildCoachRecommendations(
     const order: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
     return order[a.priority] - order[b.priority];
   });
+}
+
+// ── Who sees what ──────────────────────────────────────────────────────────────
+
+/** The area of the recommendations that names tired players. */
+const LOAD_AREA = 'Fitness';
+
+/**
+ * The bundle without the players' load: how tired each is, who is at risk, the
+ * advice that names them and their part in the reading of the shape. The rest
+ * is the match as everybody assigned to the team follows it.
+ */
+export function withoutPlayerLoad(b: LiveIntelligenceBundle): LiveIntelligenceBundle {
+  return {
+    ...b,
+    fatigueIndicators: [],
+    coachRecommendations: (b.coachRecommendations ?? []).filter((r) => r.area !== LOAD_AREA),
+    predictions: b.predictions && {
+      ...b.predictions, fatigueRisk: null, shapeCollapse: detectShapeCollapse(b.spatialAnalysis, b.momentum, []),
+    },
+    restricted: ['load'],
+  };
 }
 
 // ── Main DB query + composition ────────────────────────────────────────────────

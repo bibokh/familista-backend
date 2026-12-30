@@ -317,7 +317,9 @@ export async function offerPlayerToNeed(
 export type FeedScope = 'PUBLIC' | 'CLUB';
 const FEED_TAKE = 30;
 
-export async function readMarketFeed(actor: MarketActor) {
+// `desk`: whether the reader works at this club's transfer desk. A member who
+// does not reads the public half and never learns what the club negotiates.
+export async function readMarketFeed(actor: MarketActor, reader: { desk: boolean }) {
   // Anything whose deadline has passed is settled first, so the feed never
   // reports a market one settlement behind.
   await settleDueAuctions();
@@ -335,14 +337,14 @@ export async function readMarketFeed(actor: MarketActor) {
     // a player changed clubs
     prisma.athleteTransferHistory.findMany({ orderBy: { occurredAt: 'desc' }, take: FEED_TAKE }),
     // and, for this club alone, the negotiations it is part of
-    prisma.transferOffer.findMany({
+    reader.desk ? prisma.transferOffer.findMany({
       where: { OR: [{ sellerClubId: actor.clubId }, { buyerClubId: actor.clubId }] },
       orderBy: { updatedAt: 'desc' }, take: FEED_TAKE,
-    }),
-    prisma.playerOfferToClub.findMany({
+    }) : [],
+    reader.desk ? prisma.playerOfferToClub.findMany({
       where: { OR: [{ fromClubId: actor.clubId }, { toClubId: actor.clubId }] },
       orderBy: { createdAt: 'desc' }, take: FEED_TAKE,
-    }),
+    }) : [],
   ]);
 
   // one lookup per distinct club and player, not one per event
@@ -971,7 +973,7 @@ export async function readOwnNeeds(actor: MarketActor) {
 
 // The public board: what every club is looking for. A need is a public
 // statement — the club chose to publish it — but its private note is not.
-export async function readMarketNeeds(actor: MarketActor) {
+export async function readMarketNeeds(actor: MarketActor, reader: { desk: boolean } = { desk: true }) {
   const rows = await prisma.clubRecruitmentNeed.findMany({
     where: { isActive: true, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }], take: 200,
@@ -983,7 +985,7 @@ export async function readMarketNeeds(actor: MarketActor) {
     where: { clubId: actor.clubId, isActive: true }, select: publicPlayerSelect, take: 500,
   })).map(scoringShape);
   const items = await Promise.all(rows.map(async (n) => ({
-    ...needShape(n, n.clubId === actor.clubId),
+    ...needShape(n, reader.desk && n.clubId === actor.clubId),
     club: await publicClub(n.clubId),
     isMine: n.clubId === actor.clubId,
     myMatches: n.clubId === actor.clubId ? 0 : scoreSquadAgainstNeed(squad, n).filter((r) => r.eligible).length,
@@ -1157,7 +1159,7 @@ function scoreSquadAgainstNeed(
   });
 }
 
-export async function matchesForNeed(actor: MarketActor, needId: string) {
+export async function matchesForNeed(actor: MarketActor, needId: string, reader: { desk: boolean } = { desk: true }) {
   const need = await prisma.clubRecruitmentNeed.findUnique({ where: { id: needId } });
   if (!need) throw new NotFoundError('Need');
   // A need that has lapsed or been withdrawn is not something to match against.
@@ -1182,7 +1184,7 @@ export async function matchesForNeed(actor: MarketActor, needId: string) {
     criteria: scored[i].m.criteria,
   })).filter((r) => r.eligible).sort((a, b) => b.matchPct - a.matchPct);
 
-  return { needId: need.id, club, need: needShape(need, mine), isMine: mine, items };
+  return { needId: need.id, club, need: needShape(need, reader.desk && mine), isMine: mine, items };
 }
 
 // ── the owner takes his player to those clubs ────────────────────────────────
@@ -1321,7 +1323,7 @@ async function hydrateApproach(r: {
   askingPriceEur: bigint | null; minAcceptableEur: bigint | null; allowNegotiation: boolean | null;
   preferredDate: Date | null; expiresAt: Date | null; message: string | null;
   matchPct: number | null; createdAt: Date;
-}) {
+}, readerClubId: string) {
   const [player, from, to] = await Promise.all([
     prisma.player.findUnique({ where: { id: r.playerId }, select: publicPlayerSelect }),
     publicClub(r.fromClubId),
@@ -1354,7 +1356,9 @@ async function hydrateApproach(r: {
     state,
     negotiationId: live?.id ?? agreed?.id ?? null,
     askingPriceEur: r.askingPriceEur === null ? null : Number(r.askingPriceEur),
-    minAcceptableEur: r.minAcceptableEur === null ? null : Number(r.minAcceptableEur),
+    // The floor is the seller's business: it goes back to the club that set it,
+    // never to the club it is offered to.
+    minAcceptableEur: r.minAcceptableEur === null || r.fromClubId !== readerClubId ? null : Number(r.minAcceptableEur),
     allowNegotiation: r.allowNegotiation,
     preferredDate: r.preferredDate,
     expiresAt: r.expiresAt,
@@ -1376,7 +1380,7 @@ export async function readOfferedToClubs(actor: MarketActor) {
     },
     orderBy: { createdAt: 'desc' }, take: 120,
   });
-  const items = await Promise.all(rows.map(hydrateApproach));
+  const items = await Promise.all(rows.map((r) => hydrateApproach(r, actor.clubId)));
   // A player whose transfer has completed is no longer an opportunity. His
   // approach is closed by settlement; this also drops anything settlement has
   // not reached yet, by asking who owns him now rather than who offered him.
@@ -1405,7 +1409,7 @@ export async function readMyOffersToClubs(actor: MarketActor) {
     list.push(r); byPlayer.set(r.playerId, list);
   });
   const items = await Promise.all(Array.from(byPlayer.values()).map(async (list) => {
-    const head = await hydrateApproach(list[0]);
+    const head = await hydrateApproach(list[0], actor.clubId);
     return { ...head, clubCount: list.length, clubIds: list.map((r) => r.toClubId) };
   }));
   return { items, total: items.length };
@@ -1420,7 +1424,7 @@ export async function readMyOfferForPlayer(actor: MarketActor, playerId: string)
     orderBy: { createdAt: 'desc' },
   });
   if (!rows.length) return { published: false };
-  const head = await hydrateApproach(rows[0]);
+  const head = await hydrateApproach(rows[0], actor.clubId);
   return { published: true, ...head, clubCount: rows.length, clubIds: rows.map((r) => r.toClubId) };
 }
 

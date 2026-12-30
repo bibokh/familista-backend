@@ -26,13 +26,13 @@ import {
 } from '@prisma/client';
 import { prisma } from '../config/database';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
-import { UserRole } from '@prisma/client';
 import { assertMayAppointPresident, assertMayManageRoles, grantMembership, type MembershipActor } from '../services/membership.service';
 import { registerInvitedUser } from '../services/auth.service';
 import { deliverInvitation, type DeliveryOutcome } from './invitation-mail.service';
 import { consume } from './invitation-throttle';
 import { policyValue } from '../platform/people-access/policies';
 import { allTeamIds } from './invitation-teams';
+import { accountRoleFor } from './club-standing';
 import { runInClubContext } from '../security/db-context';
 
 /** Seven days: long enough for somebody on holiday, short enough to expire. */
@@ -567,25 +567,3 @@ export async function registerAndAccept(
 
   return { user: created.user, tokens: created.tokens, ...accepted };
 }
-
-/**
- * The account-level role an invited membership implies.
- *
- * `Membership` is what actually grants authority over a club — that is settled
- * elsewhere and unchanged. `User.role` is the older account-level field that
- * some club routes still check, so it has to be something coherent rather than
- * a default that locks the invited person out of the very club they were
- * invited to run.
- *
- * A president gets CLUB_ADMIN, which is what administering one club means.
- * Nobody gets SUPER_ADMIN: platform authority is a PlatformAdmin row, it is
- * never implied by a club invitation, and there is no branch here that could
- * produce it.
- */
-function accountRoleFor(role: MembershipRole): UserRole {
-  if (role === MembershipRole.CLUB_OWNER) return UserRole.CLUB_ADMIN;
-  const names = Object.values(UserRole) as string[];
-  if (names.includes(String(role)) && String(role) !== 'SUPER_ADMIN') return String(role) as UserRole;
-  return UserRole.COACH;
-}
-

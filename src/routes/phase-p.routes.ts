@@ -7,8 +7,9 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/phase-p.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { guardTeamScopedRouter, requireClubWideManage, requireRowTeamPrivate } from '../middleware/team-scope.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 
 const router = Router();
 router.use(authenticate);
@@ -19,18 +20,22 @@ router.use(authenticate);
 // another club is refused with 403 before the handler runs.
 guardTeamScopedRouter(router);
 
+/** Who was there, who was injured: for the staff, and for a named player the staff of his team. */
+const staff = authorizeClub(CLUB_STAFF);
+const attendedPlayer = requireRowTeamPrivate('player', 'playerId');
+
 // ── Production status ──────────────────────────────────────────────────
 router.get('/status', authorize('CLUB_ADMIN','MANAGER','ANALYST','SUPER_ADMIN'), ctrl.status);
 
 // ── Attendance reports ─────────────────────────────────────────────────
-router.get('/reports/attendance/training',                                                                                              ctrl.trainingAttendance);
-router.get('/reports/attendance/match',                                                                                                 ctrl.matchAttendance);
-router.get('/reports/attendance/players/:playerId',                                                                                     ctrl.combinedAttendance);
+router.get('/reports/attendance/training',         staff, attendedPlayer, ctrl.trainingAttendance);
+router.get('/reports/attendance/match',            staff, attendedPlayer, ctrl.matchAttendance);
+router.get('/reports/attendance/players/:playerId', staff, ctrl.combinedAttendance);
 
 // ── Balance + history + ops summary ────────────────────────────────────
 router.get('/finance/balance',                                                                                                          ctrl.balanceFor);
 router.get('/finance/history',                                                                                                          ctrl.history);
-router.get('/finance/club-summary',                authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'),                                       ctrl.opsSummary);
+router.get('/finance/club-summary',                authorize('CLUB_ADMIN','MANAGER','SUPER_ADMIN'), requireClubWideManage(), ctrl.opsSummary);
 
 // ── In-app notification inbox ──────────────────────────────────────────
 router.post('/notifications',                      authorize('CLUB_ADMIN','MANAGER','HEAD_COACH','ASSISTANT_COACH','COACH','ANALYST','MEDICAL_STAFF','SUPER_ADMIN'), ctrl.sendNotification);

@@ -141,7 +141,7 @@
   "Ended": "Zakończony",
   "Erase": "Gumka",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Każda kategoria wiekowa to pełna drużyna. Otwórz kartę, aby wejść do jej przestrzeni roboczej — Kadra, Skład, Ustawienie, Taktyka, Trening, Medyczne, Raporty i Video Intelligence. Pierwszy zespół prowadzony jest osobno w sekcji Kadra.",
-  "Every team on the platform and the staff working in it": "Każda drużyna na platformie i sztab, który w niej pracuje",
+  "Every team and the staff working in it": "Każda drużyna i sztab, który w niej pracuje",
   "Excellent": "Doskonały",
   "Excellent positional balance": "Doskonała równowaga pozycji",
   "Experience": "Doświadczenie",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Twój klub nie ma jeszcze wydarzeń.",
   "Familista has not published an event for your club yet.": "Familista nie opublikowała jeszcze wydarzenia dla Twojego klubu.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Utwórz je przyciskiem Nowe wydarzenie. Pozostanie szkicem widocznym tylko dla organizatorów klubu, dopóki go nie opublikujesz.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Tutaj pojawiają się wydarzenia, które Familista publikuje dla wszystkich klubów lub dla Twojego."
+  "Events Familista publishes for every club, or for yours, appear here.": "Tutaj pojawiają się wydarzenia, które Familista publikuje dla wszystkich klubów lub dla Twojego.",
+  "Restricted": "Ograniczone",
+  "Injury details are restricted to medical staff and administrators.": "Szczegóły kontuzji są zastrzeżone dla personelu medycznego i administratorów.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Obciążenie treningowe i gotowość są dostępne tylko dla sztabu technicznego i medycznego.",
+  "Contract details are restricted to administrators and finance.": "Szczegóły kontraktów są zastrzeżone dla administratorów i działu finansów.",
+  "This view is not open to your role in this club.": "Ten widok nie jest dostępny dla Twojej roli w tym klubie.",
+  "No active membership for the current club": "Brak aktywnego członkostwa w bieżącym klubie",
+  "No active membership for the requested club": "Brak aktywnego członkostwa w żądanym klubie",
+  "Your role in this club does not allow this": "Twoja rola w tym klubie na to nie pozwala",
+  "That belongs to another club": "To należy do innego klubu",
+  "Open draft": "Otwórz szkic",
+  "Message sent": "Wiadomość wysłana",
+  "Your club already has a draft for this staff member. Open it to continue.": "Twój klub ma już szkic dla tej osoby. Otwórz go, aby kontynuować.",
+  "This draft was sent or withdrawn in the meantime.": "Ten szkic został w międzyczasie wysłany lub wycofany."
 }

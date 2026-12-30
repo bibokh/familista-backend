@@ -23,22 +23,27 @@
 // Failure mode: SSE is best-effort. Any subscriber write failure
 // disconnects this single client but cannot affect other subscribers.
 
+import type { UserRole } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
-import { verifySessionToken } from '../middleware/auth.middleware';
+import { assignmentsKey, verifySessionToken } from '../middleware/auth.middleware';
 import { subscribe, subscriberCount, trainingTopic, MatchChannelEvent } from './match-channel';
 import { getState } from './tactical-state';
 import { endStream, watchSession } from './session-watch';
-import { presentLiveEvent, presentTacticalState } from '../security/biometric-telemetry';
-import { mayWatchMatchLive, mayWatchTrainingLive } from './live-access';
+import { presentLiveEvent, presentTacticalState, type LiveView } from '../security/biometric-telemetry';
+import type { HeldRole } from '../security/club-roles';
+import { liveViewOf, mayWatchMatchLive, mayWatchTrainingLive } from './live-access';
 
 const HEARTBEAT_MS = 25_000;
 
 interface LiveViewerSession {
   userId: string;
   clubId: string | undefined;
-  role: string | undefined;
+  role: UserRole | undefined;
+  holds?: string;
+  clubAssignments?: HeldRole[];
+  isPlatformOwner?: boolean;
   tokenVersion: number | null;
 }
 
@@ -49,12 +54,15 @@ interface LiveViewerSession {
  * the refusal itself and returns null.
  */
 async function liveViewer(req: Request, res: Response): Promise<LiveViewerSession | null> {
-  const reqUser = (req as Request & { user?: { id: string; clubId?: string; currentClubId?: string | null; role?: string } }).user;
+  const reqUser = req.user;
   if (reqUser?.id) {
     return {
       userId: reqUser.id,
       clubId: reqUser.currentClubId ?? reqUser.clubId,
       role: reqUser.role,
+      holds: reqUser.clubAssignments && assignmentsKey(reqUser.clubAssignments),
+      clubAssignments: reqUser.clubAssignments,
+      isPlatformOwner: reqUser.isPlatformOwner,
       tokenVersion: (req as Request & { sessionTokenVersion?: number | null }).sessionTokenVersion ?? null,
     };
   }
@@ -64,8 +72,7 @@ async function liveViewer(req: Request, res: Response): Promise<LiveViewerSessio
     return null;
   }
   try {
-    const session = await verifySessionToken(token);
-    return { userId: session.userId, clubId: session.clubId, role: session.role, tokenVersion: session.tokenVersion };
+    return await verifySessionToken(token);
   } catch (err) {
     const msg = (err as Error)?.message ?? '';
     const error = /deactivated/.test(msg) ? 'inactive user' : /Session ended/.test(msg) ? 'session ended' : 'invalid token';
@@ -94,9 +101,10 @@ async function cleared(res: Response, label: string, gate: () => Promise<boolean
  */
 async function openLiveStream(
   req: Request, res: Response, viewer: LiveViewerSession,
-  target: { topic: string; hello: Record<string, unknown>; bootstrap?: () => Promise<unknown> },
+  target: { topic: string; teamId: string | null; hello: Record<string, unknown>; bootstrap?: (role: LiveView['role']) => Promise<unknown> },
 ): Promise<void> {
-  const { role, userId } = viewer;
+  const { userId } = viewer;
+  const view = liveViewOf(viewer, target.teamId);
   res.status(200);
   res.setHeader('Content-Type',  'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -110,15 +118,16 @@ async function openLiveStream(
   writeEvent(res, 'hello', { ...target.hello, userId, ts: new Date().toISOString() });
 
   if (target.bootstrap) {
-    try { writeEvent(res, 'LIVE_STATE_UPDATE', await target.bootstrap()); }
+    try { writeEvent(res, 'LIVE_STATE_UPDATE', await target.bootstrap(view.role)); }
     catch (err) { logger.warn('[match-sse] state bootstrap failed', { topic: target.topic, err: (err as Error).message }); }
   }
 
   const unsubscribe = subscribe(target.topic, (event: MatchChannelEvent) => {
     if (res.writableEnded) return;
-    // Filtered for this subscriber's role: AI records by the AI read policy,
-    // biometric telemetry by the field registry (biometric-telemetry.ts).
-    const visible = presentLiveEvent(role, event);
+    // Filtered for what this subscriber is for the topic's team: AI records by
+    // the AI read policy, biometric telemetry by the field registry, the players'
+    // load by the performance roles (biometric-telemetry.ts).
+    const visible = presentLiveEvent(view, event);
     if (!visible) return;
     try { writeEvent(res, visible.kind, visible); }
     catch (err) { logger.warn('[match-sse] write failed', { topic: target.topic, err: (err as Error)?.message }); }
@@ -131,7 +140,7 @@ async function openLiveStream(
 
   // Held to the session it opened under for as long as it stays open (R1c).
   const unwatch = watchSession({
-    userId, tokenVersion: viewer.tokenVersion, channel: 'match-sse',
+    userId, tokenVersion: viewer.tokenVersion, channel: 'match-sse', opened: viewer,
     close: () => endStream(res),
   });
 
@@ -165,9 +174,10 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
 
   await openLiveStream(req, res, viewer, {
     topic: matchId,
+    teamId: match.teamId,
     hello: { matchId },
     // Bootstrap with current TacticalState — one bounded read, presented for this role.
-    bootstrap: async () => presentTacticalState(viewer.role, await getState(matchId, match.clubId)),
+    bootstrap: async (role) => presentTacticalState(role, await getState(matchId, match.clubId)),
   });
 }
 
@@ -193,7 +203,7 @@ export async function trainingLiveSse(req: Request, res: Response): Promise<void
   if (!session) { res.status(404).json({ error: 'Training session not found' }); return; }
   if (!(await cleared(res, trainingSessionId, () => mayWatchTrainingLive({ userId: viewer.userId, clubId: viewer.clubId, role: viewer.role }, session)))) return;
 
-  await openLiveStream(req, res, viewer, { topic: trainingTopic(trainingSessionId), hello: { trainingSessionId } });
+  await openLiveStream(req, res, viewer, { topic: trainingTopic(trainingSessionId), teamId: session.teamId, hello: { trainingSessionId } });
 }
 
 function writeEvent(res: Response, kind: string, payload: unknown): void {

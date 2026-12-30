@@ -3,11 +3,15 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/vision.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
-import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { DEVICE_READING_ROLES } from '../security/club-roles';
+import { guardTeamScopedRouter, requireMatchTeamAccess } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
+
+/** The club's cameras: its staff, and the devices themselves. */
+const reading = authorizeClub(DEVICE_READING_ROLES);
 
 // Frame ingest is HMAC-signed (the camera's hmacSecret IS the auth).
 // No user JWT required — registered BEFORE `authenticate`.
@@ -29,16 +33,16 @@ guardTeamScopedRouter(router);
 router.get('/sports', ctrl.listSportAdapters);
 
 // Cameras
-router.get('/cameras',                ctrl.listCameras);
+router.get('/cameras',                reading, ctrl.listCameras);
 router.post('/cameras',               authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.registerCamera);
-router.get('/cameras/:id',            tenantParam('camera'), ctrl.getCamera);
+router.get('/cameras/:id',            tenantParam('camera'), reading, ctrl.getCamera);
 router.post('/cameras/:id/retire',    tenantParam('camera'), authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.retireCamera);
 
 // Calibration
-router.get('/cameras/:id/calibration', tenantParam('camera'), ctrl.getCalibration);
+router.get('/cameras/:id/calibration', tenantParam('camera'), reading, ctrl.getCalibration);
 router.post('/cameras/:id/calibration', tenantParam('camera'), authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'), ctrl.applyCalibration);
 
 // Frame log (read)
-router.get('/matches/:id/frames', ctrl.listFrames);
+router.get('/matches/:id/frames', requireMatchTeamAccess(), ctrl.listFrames);
 
 export default router;

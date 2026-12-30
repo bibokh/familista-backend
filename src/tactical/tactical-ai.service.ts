@@ -52,7 +52,7 @@ export interface MatchTacticalAnalysis {
   formation:       FormationAnalysis | null;
   scores:          TacticalScores;
   recommendations: TacticalRecommendation[];
-  workloadFlags:   number;   // count of high-risk players (0 at match level; set at team level)
+  workloadFlags:   number | null;   // count of high-risk players (0 at match level; set at team level; null when withheld)
   dataQuality:     DataQuality;
 }
 
@@ -71,6 +71,8 @@ export interface TeamTacticalSummary {
   topRecommendations:   TacticalRecommendation[];
   playerWorkloadRisk:   PlayerWorkloadRisk[];
   recentMatches:        MatchTacticalAnalysis[];
+  /** Named when it was left out for this reader. */
+  restricted?:          Array<'load'>;
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -520,5 +522,12 @@ export async function analyzeTeam(
     topRecommendations,
     playerWorkloadRisk,
     recentMatches,
+  };
+}
+
+/** A team's analysis without the players at risk from their training load. */
+export function withoutWorkload(a: TeamTacticalSummary): TeamTacticalSummary {
+  return {
+    ...a, playerWorkloadRisk: [], recentMatches: a.recentMatches.map((m) => ({ ...m, workloadFlags: null })), restricted: ['load'],
   };
 }

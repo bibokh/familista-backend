@@ -5,6 +5,7 @@ import { z } from 'zod';
 import * as svc from '../services/automation.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { teamOfJobStarted, teamsReadAsActing } from '../middleware/team-scope.middleware';
 
 const KINDS  = ['SCHEDULE_REPORT','INJURY_RISK_SCAN','TRAINING_PLAN','MATCH_PREVIEW','MATCH_RECAP','FATIGUE_SCAN','FINANCE_SUMMARY','COMMS_BROADCAST','DEVICE_HEALTHCHECK','DATA_PIPELINE','CUSTOM'] as const;
 const STATUS = ['PENDING','RUNNING','SUCCESS','FAILED','CANCELLED'] as const;
@@ -152,7 +153,8 @@ export async function enqueueAgentJob(req: Request, res: Response, next: NextFun
   try {
     const parsed = agentEnqueueSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
-    const job = await svc.enqueueAgentJob(actorOf(req), parsed.data.body as never);
+    const { agent, teamId, input } = parsed.data.body;
+    const job = await svc.enqueueAgentJob(actorOf(req), { ...parsed.data.body, teamId: await teamOfJobStarted(req, agent, { teamId }, input) } as never);
     return sendCreated(res, job, 'AI agent job enqueued');
   } catch (err) { return next(err); }
 }
@@ -162,7 +164,7 @@ export async function listAgentJobs(req: Request, res: Response, next: NextFunct
     const parsed = agentListQuerySchema.safeParse({ query: req.query });
     if (!parsed.success) throw zerr(parsed.error);
     const q = parsed.data.query;
-    const out = await svc.listAgentJobs(actorOf(req), {
+    const out = await svc.listAgentJobs({ ...actorOf(req), teamIds: await teamsReadAsActing(req) }, {
       agent:  q.agent,
       status: q.status,
       page:   q.page,

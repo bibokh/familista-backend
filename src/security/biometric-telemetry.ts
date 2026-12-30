@@ -19,6 +19,8 @@
 // "restricted" instead of drawing a measured zero or a made-up level. Nothing
 // is ever replaced by an estimate.
 
+import type { UserRole } from '@prisma/client';
+import { withoutPlayerLoad, type LiveIntelligenceBundle } from '../live-intelligence/live-intelligence.service';
 import { roleCanRead } from './sensitive-fields';
 import { presentAlert, presentMatchEvent, tierFor, tierOf } from './ai-read-policy';
 import type { AIReadTier } from './ai-read-policy';
@@ -131,6 +133,13 @@ export function presentTacticalState<S extends StateLike>(role: string | null | 
 
 interface ChannelEventLike { kind: string; payload: unknown }
 
+/** What a subscriber is for the team whose channel this is. */
+export interface LiveView {
+  role: UserRole | null | undefined;
+  /** Whether they work with the players' load: the technical and the medical staff (`PERFORMANCE_ROLES`). */
+  readsLoad: boolean;
+}
+
 const BIG_DATA_AI_TYPES: Readonly<Record<string, 'alert' | 'recommendation'>> = Object.freeze({
   AI_ALERT: 'alert', AI_RECOMMENDATION: 'recommendation',
 });
@@ -142,7 +151,7 @@ function packetKindOf(payload: Row): string | null {
 }
 
 /**
- * One live-channel event as a subscriber with `role` may see it, or null when
+ * One live-channel event as this subscriber may see it, or null when
  * the event is withheld. Applied per subscriber by the match WebSocket and the
  * match SSE stream.
  *
@@ -152,9 +161,10 @@ function packetKindOf(payload: Row): string | null {
  *     as a sensor insight or relayed raw by the big-data publisher: withheld.
  *   - A batch summary: the biometric kinds leave the counts.
  *   - A state update: presentTacticalState.
+ *   - The live intelligence bundle: without the players' load.
  *   - Anything else: biometric keys removed, at any depth.
  */
-export function presentLiveEvent<E extends ChannelEventLike>(role: string | null | undefined, event: E): E | null {
+export function presentLiveEvent<E extends ChannelEventLike>({ role, readsLoad }: LiveView, event: E): E | null {
   const visible = presentMatchEvent(role, event);
   if (!visible) return null;
   const p = (visible.payload && typeof visible.payload === 'object' ? visible.payload : null) as Row | null;
@@ -168,6 +178,9 @@ export function presentLiveEvent<E extends ChannelEventLike>(role: string | null
   }
   if (visible.kind === 'LIVE_STATE_UPDATE' && p) {
     return { ...visible, payload: presentTacticalState(role, p as StateLike) };
+  }
+  if (visible.kind === 'INTEL_UPDATE' && p && !readsLoad) {
+    return { ...visible, payload: withoutPlayerLoad(p as unknown as LiveIntelligenceBundle) };
   }
   if (mayReadBiometrics(role) || !p) return visible;
 

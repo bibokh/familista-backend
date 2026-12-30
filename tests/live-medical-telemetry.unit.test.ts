@@ -27,6 +27,7 @@ import http from 'http';
 import express from 'express';
 import WebSocket from 'ws';
 import type { AddressInfo } from 'net';
+import type { MembershipRole, UserRole } from '@prisma/client';
 
 const CLUB_A = '11111111-1111-4111-8111-111111111111';
 const CLUB_B = '11111111-1111-4111-8111-bbbbbbbbbbbb';
@@ -37,6 +38,7 @@ const MATCH_CLUB = '22222222-2222-4222-8222-222222222222';   // club A, no team
 const MATCH_B = '22222222-2222-4222-8222-22222222222b';      // club B
 const TRAINING_TEAM = '55555555-5555-4555-8555-555555555551';  // club A, TEAM_1
 const TRAINING_CLUB = '55555555-5555-4555-8555-555555555552';  // club A, no team
+const SESSION_TEAM = '44444444-4444-4444-8444-444444444444';   // club A, a sensor session of TEAM_1
 const TRAININGS: Record<string, { id: string; clubId: string; teamId: string | null }> = {
   [TRAINING_TEAM]: { id: TRAINING_TEAM, clubId: CLUB_A, teamId: TEAM_1 },
   [TRAINING_CLUB]: { id: TRAINING_CLUB, clubId: CLUB_A, teamId: null },
@@ -64,12 +66,16 @@ jest.mock('../src/config/database', () => ({
     user: {
       findFirst: async ({ where }: { where: { id: string; isActive?: boolean } }) => {
         const u = users.get(where.id);
-        return u && (where.isActive === undefined || u.isActive === where.isActive) ? { ...u } : null;
+        return u && (where.isActive === undefined || u.isActive === where.isActive) 
+          ? { ...u, memberships: (memberships.get(u.id) ?? []).map((m) => ({ clubId: u.clubId, ...m })) } : null;
       },
     },
-    match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null },
+    match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null, findMany: async () => [] },
+    player: { findMany: async () => [] },
     trainingSession: { findUnique: async ({ where }: { where: { id: string } }) => TRAININGS[where.id] ?? null },
     team: { findUnique: async ({ where }: { where: { id: string } }) => TEAMS[where.id] ?? null },
+    club: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, lifecycle: 'ACTIVE' }) },
+    deviceSession: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === SESSION_TEAM ? { clubId: CLUB_A, teamId: TEAM_1, matchId: null, trainingSessionId: null } : null) },
     membership: {
       findMany: async ({ where }: { where: { userId: string; clubId: string } }) =>
         users.get(where.userId)?.clubId === where.clubId ? (memberships.get(where.userId) ?? []) : [],
@@ -141,9 +147,11 @@ import { emitSensorPacket, emitSensorBatch } from '../src/fusion/realtime-ingest
 import { signToken } from '../src/security/jwt-tokens';
 import { forgetIdentity } from '../src/middleware/auth.middleware';
 import { mayReadBiometrics, presentLiveEvent, presentTacticalState } from '../src/security/biometric-telemetry';
+import { liveViewOf } from '../src/realtime/live-access';
 import { getTacticalState, getMatchBrain, getReplay } from '../src/controllers/realtime.controller';
 import { getFusionFrame } from '../src/controllers/fusion.controller';
-import { listPackets } from '../src/controllers/device-session.controller';
+import deviceSessionRoutes from '../src/routes/device-session.routes';
+import { errorHandler } from '../src/middleware/error.middleware';
 import { listPredictionsCtl, runPredictors } from '../src/controllers/predictive.controller';
 
 // ── People ──────────────────────────────────────────────────────────────────
@@ -176,6 +184,8 @@ beforeAll(async () => {
   const app = express();
   app.get('/api/v1/matches/:id/live', matchLiveSse);
   app.get('/api/v1/training/:trainingId/live', trainingLiveSse);
+  app.use('/api/v1/devices', deviceSessionRoutes);
+  app.use(errorHandler);
   server = http.createServer(app);
   mountMatchWebSocket(server);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -379,9 +389,30 @@ describe('S1 — the two existing policies, each on its own records', () => {
 
   it('a big-data AI alert relay follows the AI policy for every role', () => {
     const ev = { kind: 'BIG_DATA_PUBLISH', payload: { type: 'AI_ALERT', payload: { agent: 'MEDICAL', kind: 'X' } } };
-    expect(presentLiveEvent('CLUB_ADMIN', ev)).toBeNull();
-    expect(presentLiveEvent('HEAD_COACH', ev)).toBeNull();
-    expect(presentLiveEvent('MEDICAL_STAFF', ev)).not.toBeNull();
+    const as = (role: UserRole) => presentLiveEvent({ role, readsLoad: true }, ev);
+    expect(as('CLUB_ADMIN')).toBeNull();
+    expect(as('HEAD_COACH')).toBeNull();
+    expect(as('MEDICAL_STAFF')).not.toBeNull();
+  });
+
+  it('the match picture goes out without the players’ load to a subscriber who does not work with it', () => {
+    const calm = { spacingAnomalies: [], width: 40, depth: 40, compactness: 60 };
+    const bundle = {
+      fatigueIndicators: [{ playerId: 'p-9', name: 'Test Nine', fatigueIndex: 81 }],
+      coachRecommendations: [{ priority: 'HIGH', area: 'Fitness', suggestion: 'Rest Test Nine' }, { priority: 'LOW', area: 'Shape', suggestion: 'Narrow' }],
+      spatialAnalysis: { homeShape: calm, awayShape: calm, overloadZones: [] }, momentum: { index: 0 }, predictions: { fatigueRisk: { peakRisk: 'HIGH', riskPlayers: [{ name: 'Test Nine' }] } },
+    };
+    const ev = { kind: 'INTEL_UPDATE', payload: bundle };
+    expect(presentLiveEvent({ role: 'HEAD_COACH', readsLoad: true }, ev)!.payload).toEqual(bundle);
+    const seen = presentLiveEvent({ role: 'PLAYER', readsLoad: false }, ev)!.payload as unknown as typeof bundle & { restricted: string[] };
+    expect(JSON.stringify(seen)).not.toContain('Test Nine');
+    expect([seen.restricted, seen.predictions.fatigueRisk, seen.coachRecommendations.map((r) => r.area)]).toEqual([['load'], null, ['Shape']]);
+  });
+
+  it('a subscriber sees a team’s channel in the role held for that team', () => {
+    const reader = { role: 'MEDICAL_STAFF' as UserRole, clubRoles: ['MEDICAL_STAFF', 'PARENT'] as MembershipRole[], clubAssignments: [{ role: 'MEDICAL_STAFF' as MembershipRole, teamId: TEAM_1 }, { role: 'PARENT' as MembershipRole, teamId: TEAM_2 }] };
+    expect([liveViewOf(reader, TEAM_1), liveViewOf(reader, TEAM_2)]).toEqual([{ role: 'MEDICAL_STAFF', readsLoad: true }, { role: 'PARENT', readsLoad: false }]);
+    expect(liveViewOf({ role: 'SUPER_ADMIN', isPlatformOwner: true, clubRoles: [] }, TEAM_2)).toEqual({ role: 'SUPER_ADMIN', readsLoad: true });
   });
 });
 
@@ -440,14 +471,14 @@ describe('S1 — REST exits are presented for the reader', () => {
   });
 
   it('raw packets: team assignment first, then biometric packets only for a medic role', async () => {
-    const params = { id: '44444444-4444-4444-8444-444444444444' };
-    const coach = await call(listPackets, 'coach-on-team', { params });
-    const medic = await call(listPackets, 'medic-on-team', { params });
-    const elsewhere = await call(listPackets, 'coach-elsewhere', { params });
+    const read = async (who: string) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/v1/devices/sessions/${SESSION_TEAM}/packets`, { headers: { Authorization: `Bearer ${token(who)}` } });
+      return { status: res.status, body: await res.json() as any };
+    };
+    const [coach, medic, elsewhere] = await Promise.all(['coach-on-team', 'medic-on-team', 'coach-elsewhere'].map(read));
     expect(coach.body.data.map((p: { kind: string }) => p.kind)).toEqual(['GPS']);
     expect(medic.body.data.map((p: { kind: string }) => p.kind)).toEqual(['GPS', 'HEART_RATE', 'ECG', 'HEALTH_BUNDLE']);
-    expect(elsewhere.error).toBeDefined();
-    expect((elsewhere.error as { statusCode?: number }).statusCode).toBe(403);
+    expect([elsewhere.status, elsewhere.body.data]).toEqual([403, undefined]);
   });
 
   it('predictions: injury risk and fatigue trajectory only for a role that may read them', async () => {
@@ -455,7 +486,9 @@ describe('S1 — REST exits are presented for the reader', () => {
     await call(listPredictionsCtl, 'coach-on-team');
     await call(listPredictionsCtl, 'coach-on-team', { query: { kind: 'INJURY_RISK' } });
     await call(listPredictionsCtl, 'medic-on-team');
-    const [coachAll, coachNamed, medicAll] = predictionWheres as Array<{ kind: { in: string[] } }>;
+    const [coachAll, coachNamed, medicAll] = predictionWheres as Array<{ kind: { in: string[] }; AND: Array<{ OR: unknown[] }> }>;
+    // And only what is about their own team, or the club's.
+    for (const where of [coachAll, coachNamed, medicAll]) expect(where.AND[0].OR[0]).toEqual({ teamId: { in: [TEAM_1] } });
     expect(coachAll.kind.in).toEqual(['TACTICAL_COLLAPSE', 'POSITIONING_DEGRADATION', 'MOMENTUM_SHIFT', 'SUBSTITUTION_WINDOW']);
     expect(coachNamed.kind.in).toEqual([]);
     expect(medicAll.kind.in).toEqual(expect.arrayContaining(['INJURY_RISK', 'FATIGUE_TRAJECTORY']));

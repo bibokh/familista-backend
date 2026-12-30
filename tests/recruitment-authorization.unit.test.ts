@@ -96,7 +96,13 @@ jest.mock('../src/middleware/auth.middleware', () => {
       const id = req.headers['x-test-user'];
       if (id) {
         const u = state.users.find((x) => x.id === id);
-        if (u) req.user = { id: u.id, email: u.email, role: u.role, clubId: CLUB, isActive: true };
+        if (u) {
+          const held = state.memberships.filter((m) => m.userId === u.id && m.clubId === CLUB && m.isActive);
+          req.user = {
+            id: u.id, email: u.email, role: u.role, clubId: CLUB, isActive: true,
+            clubRoles: held.map((m) => m.role), clubAssignments: held.map((m) => ({ role: m.role, teamId: m.teamId })),
+          };
+        }
       }
       next();
     },
@@ -121,6 +127,7 @@ const ASSISTANT = 'u-assistant';      // ASSISTANT_COACH, club-wide
 const CLUB_HEAD = 'u-club-head';      // HEAD_COACH membership, club-wide
 const ADMIN = 'u-admin';              // CLUB_ADMIN, club-wide
 const PRESIDENT = 'u-president';      // CLUB_OWNER, club-wide
+const PARENT = 'u-parent';            // PARENT, club-wide
 const OWNER = 'u-owner';              // SUPER_ADMIN account
 
 beforeEach(() => {
@@ -139,6 +146,7 @@ beforeEach(() => {
     user(CLUB_HEAD, UserRole.HEAD_COACH),
     user(ADMIN, UserRole.CLUB_ADMIN),
     user(PRESIDENT, UserRole.CLUB_ADMIN),
+    user(PARENT, UserRole.CLUB_ADMIN),
     user(OWNER, UserRole.SUPER_ADMIN),
   ];
   const m = (id: string, userId: string, teamId: string | null, role: MembershipRole) => ({
@@ -152,6 +160,7 @@ beforeEach(() => {
     m('m-club-head', CLUB_HEAD, null, MembershipRole.HEAD_COACH),
     m('m-admin', ADMIN, null, MembershipRole.CLUB_ADMIN),
     m('m-president', PRESIDENT, null, MembershipRole.CLUB_OWNER),
+    m('m-parent', PARENT, null, MembershipRole.PARENT),
   ];
 });
 
@@ -399,11 +408,17 @@ describe('3b · the shortlist is the one recruitment write the coach may make', 
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('4 · reading is unchanged, and so is the coach\'s own workspace', () => {
-  it('the market is still readable by the whole club', async () => {
+  it('the markets are still readable by every coach', async () => {
     for (const url of ['/transfers/market', '/transfers/discover', '/transfers/feed',
       '/staff-market/discover', '/staff-market/summary', '/coaches/directory']) {
       const res = await request(app).get(url).set('x-test-user', COACH);
       expect(`GET ${url} → ${res.status}`).toBe(`GET ${url} → 200`);
+    }
+  });
+
+  it('the player market by every member, the staff market by the club\'s staff', async () => {
+    for (const [url, status] of [['/transfers/market', 200], ['/coaches/directory', 200], ['/staff-market/discover', 403], ['/staff-market/my-staff', 403]] as const) {
+      expect([url, (await request(app).get(url).set('x-test-user', PARENT)).status]).toEqual([url, status]);
     }
   });
 

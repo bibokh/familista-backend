@@ -125,6 +125,28 @@ export async function closeSession(actor: DeviceSessionActor, sessionId: string)
   return closed;
 }
 
+/**
+ * The sessions of these teams, and those of the club that are no team's. One
+ * that names no team is that of the match it recorded, else of the training: it
+ * is left out only where that is another team's.
+ */
+async function recordedFor(clubId: string, teamIds: string[]): Promise<Prisma.DeviceSessionWhereInput[]> {
+  const attached = await prisma.deviceSession.findMany({
+    where: { clubId, teamId: null, OR: [{ matchId: { not: null } }, { trainingSessionId: { not: null } }] },
+    select: { matchId: true, trainingSessionId: true }, distinct: ['matchId', 'trainingSessionId'],
+  });
+  const named = (ids: Array<string | null>) => ({ clubId, id: { in: ids.filter((id): id is string => id !== null) }, teamId: { notIn: teamIds } });
+  const [matches, trainings] = attached.length ? await Promise.all([
+    prisma.match.findMany({ where: named(attached.map((a) => a.matchId)), select: { id: true } }),
+    prisma.trainingSession.findMany({ where: named(attached.map((a) => a.trainingSessionId)), select: { id: true } }),
+  ]) : [[], []];
+  return [
+    { teamId: { in: teamIds } },
+    { teamId: null, matchId: { not: null, notIn: matches.map((m) => m.id) } },
+    { teamId: null, matchId: null, OR: [{ trainingSessionId: null }, { trainingSessionId: { notIn: trainings.map((t) => t.id) } }] },
+  ];
+}
+
 export async function listSessions(
   clubId: string,
   filters: {
@@ -134,15 +156,18 @@ export async function listSessions(
     activeOnly?:  boolean;
     page?:        number;
     limit?:       number;
+    /** The reader's teams; undefined for the whole club. */
+    teamIds?:     string[];
   } = {},
 ) {
-  const { deviceModel, teamId, matchId, activeOnly, page = 1, limit = 50 } = filters;
+  const { deviceModel, teamId, matchId, activeOnly, page = 1, limit = 50, teamIds } = filters;
   const where: Prisma.DeviceSessionWhereInput = {
     clubId,
     ...(deviceModel && { deviceModel }),
     ...(teamId      && { teamId }),
     ...(matchId     && { matchId }),
     ...(activeOnly  && { endedAt: null }),
+    ...(teamIds     && { OR: await recordedFor(clubId, teamIds) }),
   };
   const [items, total] = await Promise.all([
     prisma.deviceSession.findMany({

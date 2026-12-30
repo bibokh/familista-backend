@@ -6,6 +6,7 @@
 import { createHash } from 'crypto';
 import { ConsentScope, DataRetentionPolicy, GdprDataRequest, GdprRequestKind, GdprRequestState, Prisma, UserConsentRecord } from '@prisma/client';
 import { prisma } from '../config/database';
+import { WHOLE_CLUB } from '../security/role-reach';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 
@@ -13,6 +14,35 @@ export interface GovActor {
   userId: string;
   clubId: string;
   role?:  string;
+  /** Whether they keep the files on the people of this team (`WHOLE_CLUB`: on everybody the club has). */
+  keepsRecordsOf?: (team: string) => boolean;
+}
+
+/**
+ * Consent and requests about somebody's data are that person's to give and to
+ * make. Everybody speaks for themselves and for the player whose guardian the
+ * club has recorded them as. For anybody else — a signed form, a player without
+ * an account — it takes the people who keep the club's files, and then only for
+ * the club's own people.
+ */
+async function assertMaySpeakFor(actor: GovActor, about: { userId?: string; playerId?: string }): Promise<void> {
+  if (actor.role === 'SUPER_ADMIN') return;
+  const { clubId } = actor;
+  const forThemselves = !about.userId || about.userId === actor.userId;
+  const asGuardian = !about.playerId || !!await prisma.playerGuardianLink.findFirst({
+    where: { clubId, playerId: about.playerId, guardianUserId: actor.userId }, select: { id: true },
+  });
+  if (forThemselves && asGuardian) return;
+  const keeps = (person: { teamId: string | null }): boolean => actor.keepsRecordsOf?.(person.teamId ?? WHOLE_CLUB) === true;
+  const refused = (): ForbiddenError => new ForbiddenError('Your role in this club does not allow this');
+  // Whoever keeps nobody's files is told so before anything is looked up.
+  if (!actor.keepsRecordsOf) throw refused();
+  const [memberships, player] = await Promise.all([
+    forThemselves ? [] : prisma.membership.findMany({ where: { userId: about.userId, clubId }, select: { teamId: true } }),
+    asGuardian ? null : prisma.player.findFirst({ where: { id: about.playerId, clubId }, select: { teamId: true } }),
+  ]);
+  if ((!forThemselves && !memberships.length) || (!asGuardian && !player)) throw new ForbiddenError('That belongs to another club');
+  if ((!forThemselves && !memberships.some(keeps)) || (player && !keeps(player))) throw refused();
 }
 
 // ── Retention policies ──────────────────────────────────────────────────
@@ -52,6 +82,7 @@ export interface OpenRequestDto {
 export async function openRequest(actor: GovActor, dto: OpenRequestDto): Promise<GdprDataRequest> {
   if (!dto.kind) throw new BadRequestError('kind required');
   if (!dto.subjectUserId && !dto.subjectPlayerId) throw new BadRequestError('subjectUserId or subjectPlayerId required');
+  await assertMaySpeakFor(actor, { userId: dto.subjectUserId, playerId: dto.subjectPlayerId });
   const payloadHash = createHash('sha256').update(JSON.stringify({ kind: dto.kind, subjectUserId: dto.subjectUserId ?? null, subjectPlayerId: dto.subjectPlayerId ?? null, scope: dto.scope ?? null })).digest('hex');
   const row = await prisma.gdprDataRequest.create({
     data: {
@@ -110,6 +141,7 @@ export interface GrantConsentDto {
 export async function recordConsent(actor: GovActor, dto: GrantConsentDto): Promise<UserConsentRecord> {
   if (!dto.scope) throw new BadRequestError('scope required');
   if (!dto.userId && !dto.playerId) throw new BadRequestError('userId or playerId required');
+  await assertMaySpeakFor(actor, { userId: dto.userId, playerId: dto.playerId });
   const granted = dto.granted !== false;
   const row = await prisma.userConsentRecord.create({
     data: {

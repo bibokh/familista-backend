@@ -8,6 +8,7 @@ import * as edge      from '../vision/edge-vision-runtime.service';
 import * as tactical  from '../vision/visual-tactical-engine';
 import * as biomech   from '../vision/biomechanical-ingest.service';
 import { neuroMetricSnapshot, NEURO_METRICS_VERSION } from '../vision/neuro-metrics';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 import { sendSuccess, sendCreated, sendPaginated } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 
@@ -401,6 +402,7 @@ export async function listBiomech(req: Request, res: Response, next: NextFunctio
       fromMs:   typeof req.query.fromMs   === 'string' ? parseInt(req.query.fromMs, 10) : undefined,
       toMs:     typeof req.query.toMs     === 'string' ? parseInt(req.query.toMs, 10)   : undefined,
       limit:    typeof req.query.limit    === 'string' ? parseInt(req.query.limit, 10)  : undefined,
+      teamIds:  await teamsReadIn(req),
     });
     return sendSuccess(res, out);
   } catch (err) { return next(err); }

@@ -141,7 +141,7 @@
   "Ended": "สิ้นสุดแล้ว",
   "Erase": "ยางลบ",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "ทุกรุ่นอายุคือทีมที่สมบูรณ์ เปิดการ์ดเพื่อเข้าสู่พื้นที่ทำงานทั้งหมด — ผู้เล่น ตัวจริง แผนการเล่น แทคติก การฝึกซ้อม การแพทย์ รายงาน และ Video Intelligence ทีมชุดใหญ่บริหารแยกต่างหากในส่วนผู้เล่น",
-  "Every team on the platform and the staff working in it": "ทุกทีมบนแพลตฟอร์มและทีมงานที่ทำงานอยู่ในนั้น",
+  "Every team and the staff working in it": "ทุกทีมและทีมงานที่ทำงานอยู่ในนั้น",
   "Excellent": "ยอดเยี่ยม",
   "Excellent positional balance": "ความสมดุลของตำแหน่งยอดเยี่ยม",
   "Experience": "ประสบการณ์",
@@ -2455,5 +2455,18 @@
   "Your club has no events yet.": "สโมสรของคุณยังไม่มีกิจกรรม",
   "Familista has not published an event for your club yet.": "Familista ยังไม่ได้เผยแพร่กิจกรรมสำหรับสโมสรของคุณ",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "สร้างได้ที่ กิจกรรมใหม่ กิจกรรมจะเป็นฉบับร่างที่มีเพียงผู้จัดของสโมสรเห็น จนกว่าคุณจะเผยแพร่",
-  "Events Familista publishes for every club, or for yours, appear here.": "กิจกรรมที่ Familista เผยแพร่ให้ทุกสโมสรหรือสโมสรของคุณจะแสดงที่นี่"
+  "Events Familista publishes for every club, or for yours, appear here.": "กิจกรรมที่ Familista เผยแพร่ให้ทุกสโมสรหรือสโมสรของคุณจะแสดงที่นี่",
+  "Restricted": "จำกัดสิทธิ์",
+  "Injury details are restricted to medical staff and administrators.": "รายละเอียดการบาดเจ็บดูได้เฉพาะทีมแพทย์และผู้ดูแลระบบ",
+  "Training load and readiness are restricted to the technical and medical staff.": "ภาระการฝึกซ้อมและความพร้อมจำกัดเฉพาะทีมงานเทคนิคและทีมแพทย์",
+  "Contract details are restricted to administrators and finance.": "รายละเอียดสัญญาดูได้เฉพาะผู้ดูแลระบบและฝ่ายการเงิน",
+  "This view is not open to your role in this club.": "มุมมองนี้ไม่เปิดให้บทบาทของคุณในสโมสรนี้",
+  "No active membership for the current club": "ไม่มีสมาชิกภาพที่ใช้งานอยู่ในสโมสรปัจจุบัน",
+  "No active membership for the requested club": "ไม่มีสมาชิกภาพที่ใช้งานอยู่ในสโมสรที่ร้องขอ",
+  "Your role in this club does not allow this": "บทบาทของคุณในสโมสรนี้ไม่อนุญาตให้ทำสิ่งนี้",
+  "That belongs to another club": "สิ่งนี้เป็นของสโมสรอื่น",
+  "Open draft": "เปิดฉบับร่าง",
+  "Message sent": "ส่งข้อความแล้ว",
+  "Your club already has a draft for this staff member. Open it to continue.": "สโมสรของคุณมีฉบับร่างสำหรับทีมงานคนนี้แล้ว เปิดเพื่อดำเนินการต่อ",
+  "This draft was sent or withdrawn in the meantime.": "ฉบับร่างนี้ถูกส่งหรือถอนไปแล้วในระหว่างนี้"
 }

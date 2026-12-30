@@ -8,6 +8,7 @@ import { LoadDistributionPlan, MicrocyclePlan, Prisma, RecoveryPlan, SeasonPlan,
 import { prisma } from '../config/database';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
+import { playersOfOtherTeams } from '../security/ai-record-teams';
 
 export interface TrainingActor {
   userId: string;
@@ -123,20 +124,23 @@ export async function upsertSeasonPlan(actor: TrainingActor, dto: { season: stri
   });
 }
 
-export async function listPlans(actor: TrainingActor): Promise<{
+/** `teamIds`: the reader's teams, whose plans are listed with the club's own; undefined for the whole club. */
+export async function listPlans(actor: TrainingActor, teamIds?: string[]): Promise<{
   optimization: TrainingOptimizationPlan[];
   recovery:     RecoveryPlan[];
   load:         LoadDistributionPlan[];
   microcycle:   MicrocyclePlan[];
   season:       SeasonPlan[];
 }> {
-  const where = { clubId: actor.clubId };
+  const club = { clubId: actor.clubId };
+  const where = teamIds ? { ...club, OR: [{ teamId: null }, { teamId: { in: teamIds } }] } : club;
+  const others = teamIds ? await playersOfOtherTeams(actor.clubId, teamIds) : [];
   const [optimization, recovery, load, microcycle, season] = await Promise.all([
     prisma.trainingOptimizationPlan.findMany({ where, orderBy: { weekStart: 'desc' }, take: 20 }),
-    prisma.recoveryPlan.findMany({ where, orderBy: { fromDate: 'desc' }, take: 20 }),
+    prisma.recoveryPlan.findMany({ where: { ...club, playerId: { notIn: others } }, orderBy: { fromDate: 'desc' }, take: 20 }),
     prisma.loadDistributionPlan.findMany({ where, orderBy: { weekStart: 'desc' }, take: 20 }),
     prisma.microcyclePlan.findMany({ where, orderBy: { weekStart: 'desc' }, take: 20 }),
-    prisma.seasonPlan.findMany({ where, orderBy: { season: 'desc' }, take: 5 }),
+    prisma.seasonPlan.findMany({ where: club, orderBy: { season: 'desc' }, take: 5 }),
   ]);
   return { optimization, recovery, load, microcycle, season };
 }

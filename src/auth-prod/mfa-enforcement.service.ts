@@ -38,7 +38,7 @@ import { BadRequestError, UnauthorizedError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 import { tagSecuritySignal } from '../cyber-defense/collectors';
 import * as mfa from './mfa.service';
-import { isEnrolled, roleRequiresMfa } from './admin-mfa';
+import { isEnrolled, mfaRoleOf, roleRequiresMfa } from './admin-mfa';
 
 export const LOGIN_CHALLENGE_TTL_MS = 5 * 60_000;
 export const LOGIN_CHALLENGE_MAX_ATTEMPTS = 5;
@@ -149,7 +149,8 @@ export async function completeLoginSecondFactor(challenge: string, code: string)
   // Still required? If enforcement was switched off or MFA removed since the
   // password step, this challenge is void: sign in again. Never a pass-through.
   const before = await prisma.mFASetting.findUnique({ where: { userId } });
-  if (!codeRequiredAtSignIn(before, String(user.role))) throw new LoginChallengeInvalidError();
+  const mfaRole = await mfaRoleOf(userId, user.role);
+  if (!codeRequiredAtSignIn(before, mfaRole)) throw new LoginChallengeInvalidError();
 
   const actor: mfa.MfaActor = { userId, clubId: user.clubId, role: String(user.role) };
   const ok = await mfa.verifyLogin(actor, String(code ?? '').trim());
@@ -159,7 +160,7 @@ export async function completeLoginSecondFactor(challenge: string, code: string)
   // `verifyLogin` accepts anything for an account that is not enrolled. Read
   // again after it, so a removal racing this request cannot turn into a pass.
   const after = await prisma.mFASetting.findUnique({ where: { userId } });
-  if (!codeRequiredAtSignIn(after, String(user.role))) throw new LoginChallengeInvalidError();
+  if (!codeRequiredAtSignIn(after, mfaRole)) throw new LoginChallengeInvalidError();
 
   const consumed = await prisma.mFAChallenge.updateMany({
     where: { id, consumedAt: null },

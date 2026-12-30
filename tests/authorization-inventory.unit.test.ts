@@ -38,7 +38,7 @@ jest.mock('../src/middleware/auth.middleware', () => {
       const role = String(req.headers['x-role'] ?? 'CLUB_ADMIN');
       (req as unknown as { user: unknown }).user = {
         id: 'u-1', email: 'u@test.invalid', role, clubId: 'club-a',
-        isPlatformOwner: req.headers['x-owner'] === '1',
+        isPlatformOwner: req.headers['x-owner'] === '1', clubRoles: role === 'SUPER_ADMIN' ? [] : [role],
       };
       next();
     },
@@ -81,9 +81,10 @@ describe('platform-wide firmware is written by the platform only', () => {
     }
   });
 
-  it('reading firmware stays open to club members', async () => {
-    const res = await request(appWith('/provisioning', 'provisioning.routes')).get('/provisioning/firmware/releases').set('x-role', 'HEAD_COACH');
-    expect(res.status).not.toBe(403);
+  it('reading firmware stays open to the club’s staff', async () => {
+    const read = (role: string) => request(appWith('/provisioning', 'provisioning.routes')).get('/provisioning/firmware/releases').set('x-role', role);
+    expect((await read('HEAD_COACH')).status).not.toBe(403);
+    expect((await read('PARENT')).status).toBe(403);
   });
 });
 

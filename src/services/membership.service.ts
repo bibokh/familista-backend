@@ -168,6 +168,8 @@ export async function grantMembership(
 
     return { membership, reactivated: action === MembershipAuditAction.REACTIVATE };
   });
+  // The identity carries the memberships, so a granted one is in force now.
+  forgetIdentity(dto.userId);
 
   // Outside the transaction, after it has committed. Inside it, a later failure
   // would roll the membership back and leave an event claiming somebody has
@@ -289,7 +291,9 @@ export async function assertNotLastOwner(clubId: string, membershipId: string): 
  */
 export async function endClubSession(userId: string, clubId: string): Promise<void> {
   const stillIn = await prisma.membership.count({ where: { userId, clubId, isActive: true } });
-  if (stillIn > 0) return;
+  // Still in the club, with less than before: the next request is asked about
+  // what is left, not about what was held a moment ago.
+  if (stillIn > 0) { forgetIdentity(userId); return; }
 
   await prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
@@ -449,6 +453,8 @@ export async function reactivateMembership(
     return row;
   });
 
+  forgetIdentity(existing.userId);
+
   // After the commit, and never reached for a membership that was already
   // active — the early return above sees to that. NOT `membership.granted`:
   // nobody was given access here, access somebody already had was restored,
@@ -499,6 +505,8 @@ export async function changeTeam(
     });
     return row;
   });
+
+  forgetIdentity(existing.userId);
 
   // After the commit, and only where one happened: the equality check above
   // returns early when the requested team is the one it already has, so this
@@ -560,6 +568,8 @@ export async function changeRole(
     });
     return row;
   });
+
+  forgetIdentity(existing.userId);
 
   // The early return above — when the role is already what it is being set to —
   // never reaches here, so a no-op change produces no event. An access event

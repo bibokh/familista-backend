@@ -5,6 +5,7 @@
 
 import { AttendanceMark, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
+import { playersOfTeams } from '../identity/team-access.service';
 import { BadRequestError } from '../utils/errors';
 
 export interface LaunchActor {
@@ -24,20 +25,37 @@ export interface AttendanceRollup {
   recent:     Array<{ id: string; mark: AttendanceMark; recordedAt: string; sessionOrMatchId: string }>;
 }
 
+export interface ReportOptions {
+  /** One team, named by the caller. */
+  teamId?: string;
+  playerId?: string;
+  windowDays?: number;
+  /** The teams the reader may see, when that is not the whole club. */
+  teamIds?: string[];
+}
+
+/** The players a report counts: the one named, the team named, and never beyond the teams the reader may see. */
+async function countedPlayers(clubId: string, opts: ReportOptions): Promise<{ playerId?: string | { in: string[] } }> {
+  if (opts.playerId) return { playerId: opts.playerId };
+  const { teamId, teamIds } = opts;
+  if (!teamId && !teamIds) return {};
+  const teams = teamId ? [teamId].filter((t) => !teamIds || teamIds.includes(t)) : teamIds;
+  return { playerId: { in: await playersOfTeams(clubId, teams ?? []) } };
+}
+
 function startOfWindow(days: number): Date {
   const d = new Date(); d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - days);
   return d;
 }
 
-export async function trainingAttendanceReport(actor: LaunchActor, opts: { teamId?: string; playerId?: string; windowDays?: number } = {}): Promise<AttendanceRollup> {
+export async function trainingAttendanceReport(actor: LaunchActor, opts: ReportOptions = {}): Promise<AttendanceRollup> {
   const windowDays = Math.min(Math.max(opts.windowDays ?? 30, 1), 365);
   const since = startOfWindow(windowDays);
   const where: Prisma.TrainingAttendanceRecordWhereInput = {
     clubId: actor.clubId,
     recordedAt: { gte: since },
-    ...(opts.playerId ? { playerId: opts.playerId } : {}),
-    ...(opts.teamId ? { trainingSession: { is: { clubId: actor.clubId } } } : {}),
+    ...await countedPlayers(actor.clubId, opts),
   };
   const [rows, byMark] = await Promise.all([
     prisma.trainingAttendanceRecord.findMany({ where, orderBy: { recordedAt: 'desc' }, take: 200 }),
@@ -56,13 +74,13 @@ export async function trainingAttendanceReport(actor: LaunchActor, opts: { teamI
   };
 }
 
-export async function matchAttendanceReport(actor: LaunchActor, opts: { teamId?: string; playerId?: string; windowDays?: number } = {}): Promise<AttendanceRollup> {
+export async function matchAttendanceReport(actor: LaunchActor, opts: ReportOptions = {}): Promise<AttendanceRollup> {
   const windowDays = Math.min(Math.max(opts.windowDays ?? 90, 1), 365);
   const since = startOfWindow(windowDays);
   const where: Prisma.MatchAttendanceRecordWhereInput = {
     clubId: actor.clubId,
     recordedAt: { gte: since },
-    ...(opts.playerId ? { playerId: opts.playerId } : {}),
+    ...await countedPlayers(actor.clubId, opts),
   };
   const [rows, byMark] = await Promise.all([
     prisma.matchAttendanceRecord.findMany({ where, orderBy: { recordedAt: 'desc' }, take: 200 }),

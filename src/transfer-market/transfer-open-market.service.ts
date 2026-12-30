@@ -153,7 +153,7 @@ export async function publish(actor: MarketActor, dto: OpenMarketDto): Promise<M
 // listing is returned too — it is public, and hiding it would mean the seller
 // could not see what everybody else sees — but flagged, and the bidding engine
 // refuses a bid from the owning club regardless of what any screen shows.
-export async function readOpenMarket(actor: MarketActor, opts: { includeClosed?: boolean } = {}) {
+export async function readOpenMarket(actor: MarketActor, opts: { includeClosed?: boolean; desk?: boolean } = {}) {
   await settleDueAuctions();
   const rows = await prisma.marketplaceItem.findMany({
     where: {
@@ -194,8 +194,8 @@ export async function readOpenMarket(actor: MarketActor, opts: { includeClosed?:
       sellerClub: club(o.clubId),
       askingPriceEur: t.askingPriceEur,
       // The floor is the seller's business, not the market's: it is returned to
-      // the club that set it and to nobody else.
-      minAcceptableEur: o.clubId === actor.clubId ? t.minAcceptableEur : null,
+      // the club that set it and to nobody else, and there to its staff.
+      minAcceptableEur: opts.desk && o.clubId === actor.clubId ? t.minAcceptableEur : null,
       biddingEnabled: t.biddingEnabled,
       negotiationAllowed: t.negotiationAllowed,
       note: t.note,
@@ -217,7 +217,7 @@ export async function readOpenMarket(actor: MarketActor, opts: { includeClosed?:
 }
 
 // One listing with its bid history, oldest first — the drawer's read.
-export async function readOpenListing(actor: MarketActor, listingId: string) {
+export async function readOpenListing(actor: MarketActor, listingId: string, opts: { desk?: boolean } = {}) {
   const item = await prisma.marketplaceItem.findUnique({ where: { id: listingId } });
   if (!item || item.kind !== KIND || !isOpenMarket(item)) throw new NotFoundError('Open market listing');
   const t = terms(item);
@@ -236,7 +236,7 @@ export async function readOpenListing(actor: MarketActor, listingId: string) {
     player: player ? toPublicPlayer(player) : null,
     sellerClub: seller ?? UNKNOWN_CLUB(item.clubId),
     askingPriceEur: t.askingPriceEur,
-    minAcceptableEur: item.clubId === actor.clubId ? t.minAcceptableEur : null,
+    minAcceptableEur: opts.desk && item.clubId === actor.clubId ? t.minAcceptableEur : null,
     biddingEnabled: t.biddingEnabled,
     negotiationAllowed: t.negotiationAllowed,
     note: t.note,

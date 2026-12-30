@@ -6,6 +6,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import * as Svc from '../intelligence/intelligence.service';
+import { teamOfJobStarted, teamsReadAsActing } from '../middleware/team-scope.middleware';
 
 // ─── Actor helper ─────────────────────────────────────────────────────────────
 
@@ -37,7 +38,7 @@ export async function triggerTacticalAdvisor(req: Request, res: Response, next: 
 
 export async function triggerRecruitmentAdvisor(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const job = await Svc.triggerRecruitmentAdvisor(actor(req));
+    const job = await Svc.triggerRecruitmentAdvisor(actor(req), await teamOfJobStarted(req, 'SCOUTING', { teamId: req.body?.teamId }, null));
     res.status(202).json(Svc.presentTriggered(actor(req), job));
   } catch (err) { next(err); }
 }
@@ -64,7 +65,7 @@ export async function listJobs(req: Request, res: Response, next: NextFunction):
   try {
     const domain = (req.query.domain as string) ?? '';
     const limit  = parseInt((req.query.limit as string) ?? '20', 10);
-    const jobs   = await Svc.listJobs(actor(req), domain, limit);
+    const jobs   = await Svc.listJobs({ ...actor(req), teamIds: await teamsReadAsActing(req) }, domain, limit);
     res.json({ items: jobs, total: jobs.length });
   } catch (err) { next(err); }
 }

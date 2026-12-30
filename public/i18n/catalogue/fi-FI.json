@@ -141,7 +141,7 @@
   "Ended": "Päättynyt",
   "Erase": "Pyyhi",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Jokainen ikäluokka on kokonainen joukkue. Avaa kortti päästäksesi sen koko työtilaan — Kokoonpano, Avauskokoonpano, Pelijärjestelmä, Taktiikka, Harjoittelu, Lääkintä, Raportit ja Video Intelligence. Edustusjoukkuetta hallitaan erikseen Kokoonpano-osiossa.",
-  "Every team on the platform and the staff working in it": "Jokainen alustan joukkue ja siinä työskentelevä valmennus",
+  "Every team and the staff working in it": "Jokainen joukkue ja siinä työskentelevä valmennus",
   "Excellent": "Erinomainen",
   "Excellent positional balance": "Erinomainen pelipaikkojen tasapaino",
   "Experience": "Kokemus",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Seurallasi ei ole vielä tapahtumia.",
   "Familista has not published an event for your club yet.": "Familista ei ole vielä julkaissut tapahtumaa seurallesi.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Luo sellainen painikkeella Uusi tapahtuma. Se pysyy luonnoksena, jonka vain seuran järjestäjät näkevät, kunnes julkaiset sen.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Tässä näkyvät tapahtumat, jotka Familista julkaisee kaikille seuroille tai sinun seurallesi."
+  "Events Familista publishes for every club, or for yours, appear here.": "Tässä näkyvät tapahtumat, jotka Familista julkaisee kaikille seuroille tai sinun seurallesi.",
+  "Restricted": "Rajoitettu",
+  "Injury details are restricted to medical staff and administrators.": "Loukkaantumistiedot näkyvät vain lääkintähenkilöstölle ja ylläpitäjille.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Harjoituskuormitus ja valmius näkyvät vain valmennus- ja lääkintähenkilöstölle.",
+  "Contract details are restricted to administrators and finance.": "Sopimustiedot näkyvät vain ylläpitäjille ja taloushallinnolle.",
+  "This view is not open to your role in this club.": "Tämä näkymä ei ole avoinna roolillesi tässä seurassa.",
+  "No active membership for the current club": "Ei aktiivista jäsenyyttä nykyisessä seurassa",
+  "No active membership for the requested club": "Ei aktiivista jäsenyyttä pyydetyssä seurassa",
+  "Your role in this club does not allow this": "Roolisi tässä seurassa ei salli tätä",
+  "That belongs to another club": "Tämä kuuluu toiselle seuralle",
+  "Open draft": "Avaa luonnos",
+  "Message sent": "Viesti lähetetty",
+  "Your club already has a draft for this staff member. Open it to continue.": "Seurallasi on jo luonnos tälle henkilölle. Avaa se jatkaaksesi.",
+  "This draft was sent or withdrawn in the meantime.": "Luonnos on sillä välin lähetetty tai peruttu."
 }

@@ -7,6 +7,7 @@
 import { createHash } from 'crypto';
 import { PlayerContractRecord, PlayerContractState, PlayerEvaluationRecord, PlayerOnboardingStep, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
+import { playersOfTeams } from '../identity/team-access.service';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 import { requestApproval } from '../security/ai-approval.service';
@@ -166,9 +167,14 @@ export async function transitionContractState(actor: LifecycleActor, id: string,
   return updated;
 }
 
-export async function listContracts(actor: LifecycleActor, opts: { playerId?: string; state?: PlayerContractState; limit?: number } = {}): Promise<PlayerContractRecord[]> {
+export async function listContracts(actor: LifecycleActor, opts: { playerId?: string; teamIds?: string[]; state?: PlayerContractState; limit?: number } = {}): Promise<PlayerContractRecord[]> {
   return prisma.playerContractRecord.findMany({
-    where: { clubId: actor.clubId, ...(opts.playerId ? { playerId: opts.playerId } : {}), ...(opts.state ? { state: opts.state } : {}) },
+    where: {
+      clubId: actor.clubId,
+      ...(opts.playerId ? { playerId: opts.playerId } : {}),
+      ...(opts.state ? { state: opts.state } : {}),
+      ...(opts.teamIds ? { AND: [{ playerId: { in: await playersOfTeams(actor.clubId, opts.teamIds) } }] } : {}),
+    },
     orderBy: { createdAt: 'desc' },
     take: Math.min(opts.limit ?? 100, 1000),
   });

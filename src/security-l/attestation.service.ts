@@ -27,11 +27,13 @@ export interface RecordAttestationDto {
   sigB64:         string;
 }
 
-export async function recordAttestation(_actor: AttestationActor, dto: RecordAttestationDto): Promise<DeviceAttestation> {
+export async function recordAttestation(actor: AttestationActor, dto: RecordAttestationDto): Promise<DeviceAttestation> {
   if (!dto.deviceId || !dto.nonce || !dto.sigB64) throw new BadRequestError('deviceId + nonce + sigB64 required');
 
   const dev = await prisma.device.findUnique({ where: { id: dto.deviceId } });
   if (!dev)                                throw new NotFoundError('Device');
+  // Before anything is recorded: a device reports to the club that owns it.
+  if (dev.clubId !== actor.clubId && actor.role !== 'SUPER_ADMIN') throw new ForbiddenError('Device not in club');
   if (dev.status === 'REVOKED' || dev.status === 'RETIRED') throw new ForbiddenError('Device retired/revoked');
 
   // Anti-replay.

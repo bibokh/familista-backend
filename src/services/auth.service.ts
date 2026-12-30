@@ -20,7 +20,7 @@ import { assertNotLocked, recordAttempt } from '../security/login-attempt.servic
 import {
   completeLoginSecondFactor, loginSecondFactor, LoginChallengeInvalidError, type LoginChallenge,
 } from '../auth-prod/mfa-enforcement.service';
-import { resolveSessionMfaState } from '../auth-prod/admin-mfa';
+import { mfaRoleOf, resolveSessionMfaState } from '../auth-prod/admin-mfa';
 import { policyValue } from '../platform/people-access/policies';
 
 export interface TokenPair {
@@ -231,7 +231,8 @@ export async function loginUser(
   // requirement cannot be read or a code cannot be checked, this throws.
   recordAttempt({ email, success: true, ipAddress: ctx.ipAddress, userAgent: ctx.userAgent, actorId: user.id, clubId: user.clubId });
 
-  const challenge = await loginSecondFactor(user.id, user.role);
+  const mfaRole = await mfaRoleOf(user.id, user.role);
+  const challenge = await loginSecondFactor(user.id, mfaRole);
   if (challenge) return challenge;
 
   // Update last login
@@ -248,7 +249,7 @@ export async function loginUser(
   // on which a refused attempt is recorded as a login.
   publishUserLogin({ userId: user.id, clubId: user.clubId });
 
-  const setupOnly = (await resolveSessionMfaState(user.id, user.role, false)) === 'setup-only';
+  const setupOnly = (await resolveSessionMfaState(user.id, mfaRole, false)) === 'setup-only';
   return { user: mapAuthUser(user, user.club.name), tokens, ...(setupOnly && { mfaEnrolmentRequired: true as const }) };
 }
 

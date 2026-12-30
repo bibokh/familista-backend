@@ -31,7 +31,7 @@ declare global {
 const SCOPE_CACHE_TTL_MS = 30 * 1000;
 const cache = new Map<string, { scope: AIAccessScope; expiresAt: number }>();
 
-const USER_TO_AI_ROLE: Record<UserRole, AIActorRole> = {
+const USER_TO_AI_ROLE: Record<UserRole, AIActorRole | null> = {
   SUPER_ADMIN: 'PLATFORM_ADMIN',
   CLUB_ADMIN: 'CLUB_ADMIN',
   HEAD_COACH: 'HEAD_COACH',
@@ -42,8 +42,9 @@ const USER_TO_AI_ROLE: Record<UserRole, AIActorRole> = {
   // Phase O additions — map to the closest existing AI access role.
   MANAGER: 'CLUB_ADMIN',
   COACH: 'ASSISTANT_COACH',
-  PARENT: 'ANALYST',
-  PLAYER: 'ANALYST',
+  // In the club without working for it: neither reads nor writes here.
+  PARENT: null,
+  PLAYER: null,
 };
 
 function clientIp(req: Request): string | null {
@@ -52,8 +53,10 @@ function clientIp(req: Request): string | null {
   return req.ip ?? null;
 }
 
-async function deriveScope(userId: string, platformRole: PlatformRole | null): Promise<AIAccessScope> {
-  const cacheKey = `${userId}:${platformRole ?? 'none'}`;
+/** The club and role are the request's own (`authenticate`): what this person is where they are acting. */
+async function deriveScope(acting: { id: string; clubId: string; role: UserRole }, platformRole: PlatformRole | null): Promise<AIAccessScope> {
+  const userId = acting.id;
+  const cacheKey = `${userId}:${platformRole ?? 'none'}:${acting.clubId}:${acting.role}`;
   const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.scope;
 
@@ -72,8 +75,7 @@ async function deriveScope(userId: string, platformRole: PlatformRole | null): P
     return scope;
   }
 
-  const [user, investor, owner] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { clubId: true, role: true } }),
+  const [investor, owner] = await Promise.all([
     prisma.investorProfile.findUnique({ where: { userId }, select: { id: true, isActive: true } }),
     prisma.franchiseOwner.findUnique({
       where: { userId },
@@ -106,8 +108,8 @@ async function deriveScope(userId: string, platformRole: PlatformRole | null): P
     isPlatformAdmin: false,
     platformRole: null,
     userId,
-    clubId: user?.clubId ?? null,
-    userRole: user ? USER_TO_AI_ROLE[user.role] : null,
+    clubId: acting.clubId,
+    userRole: USER_TO_AI_ROLE[acting.role],
     investorId: investor?.isActive ? investor.id : null,
     franchiseUnitIds,
     entityIds,
@@ -124,7 +126,7 @@ export async function attachAIContext(req: Request, _res: Response, next: NextFu
   try {
     if (!req.user) throw new UnauthorizedError('Authentication required');
     const platformRole = req.platformActor?.role ?? null;
-    const scope = await deriveScope(req.user.id, platformRole);
+    const scope = await deriveScope(req.user, platformRole);
     req.aiActor = { userId: req.user.id, scope, ipAddress: clientIp(req), userAgent: req.headers['user-agent'] ?? null };
     return next();
   } catch (err) {

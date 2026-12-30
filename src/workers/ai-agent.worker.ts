@@ -90,7 +90,7 @@ function pickSystemPrompt(agent: AIAgent, kind: string): string {
 // A claimed job. `triggeredBy` is the row's column, written from the
 // authenticated session by every enqueue path; `input` is caller-supplied JSON.
 // `createdAt` is when it was queued: an emergency stop engaged at or after it covers the job for good (FLEAO L1).
-type ClaimedJob = { id: string; agent: AIAgent; kind: string; input: Prisma.JsonValue; clubId: string; triggeredBy: string | null; createdAt: Date };
+type ClaimedJob = { id: string; agent: AIAgent; kind: string; input: Prisma.JsonValue; clubId: string; teamId: string | null; triggeredBy: string | null; createdAt: Date };
 
 async function pickOneJob(): Promise<ClaimedJob | null> {
   // Atomic claim — single SQL update guarded by status=PENDING.
@@ -120,7 +120,7 @@ async function pickOneJob(): Promise<ClaimedJob | null> {
     j.agent,
   );
 
-  return { id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy, createdAt: j.createdAt };
+  return { id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, teamId: j.teamId, triggeredBy: j.triggeredBy, createdAt: j.createdAt };
 }
 
 async function reapStalled(): Promise<void> {
@@ -260,6 +260,7 @@ async function runOne(job: ClaimedJob): Promise<void> {
     const deterministic = await withEffectScope(scope, () => runInClubContext(job.clubId, null, async () => await runDeterministicHandler({
       jobId:  job.id,
       clubId: job.clubId,
+      teamId: job.teamId,
       agent:  job.agent,
       kind:   job.kind,
       input:  job.input,
@@ -469,7 +470,7 @@ export async function runAgentJobNow(jobId: string): Promise<boolean> {
   const j = await prisma.aIAgentJob.findUnique({ where: { id: jobId } });
   if (!j) return false;
   publishAIAgentStarted({ runId: j.id, clubId: j.clubId, teamId: j.teamId, correlationId: j.id, sourceType: 'USER' }, j.agent);
-  await runOne({ id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, triggeredBy: j.triggeredBy, createdAt: j.createdAt });
+  await runOne({ id: j.id, agent: j.agent, kind: j.kind, input: j.input, clubId: j.clubId, teamId: j.teamId, triggeredBy: j.triggeredBy, createdAt: j.createdAt });
   return true;
 }
 

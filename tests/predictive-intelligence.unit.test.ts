@@ -431,7 +431,7 @@ describe('computePredictiveIntelligence', () => {
   });
 
   test('fatigueRisk peakRisk is valid', () => {
-    expect(['HIGH', 'MEDIUM', 'LOW']).toContain(bundle.fatigueRisk.peakRisk);
+    expect(['HIGH', 'MEDIUM', 'LOW']).toContain(bundle.fatigueRisk?.peakRisk);
   });
 
   test('counterThreat level is valid', () => {

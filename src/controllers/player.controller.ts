@@ -10,7 +10,17 @@ import * as playerService from '../services/player.service';
 import * as teamAccess from '../identity/team-access.service';
 import * as aiService from '../services/ai.service';
 import { sendSuccess, sendCreated, sendNoContent, sendPaginated } from '../utils/response';
-import { BadRequestError } from '../utils/errors';
+import { BadRequestError, ForbiddenError } from '../utils/errors';
+import { presentPlayer, presentPlayerAudit, presentSeasonStats, withoutStaffNotes } from '../security/player-record';
+import { FINANCE_ROLES } from '../security/club-roles';
+import { holdsForTeamsNamed } from '../security/role-reach';
+
+/** Somebody who may not read a wage does not set one. */
+function assertMayWriteWage(req: Request, dto: { weeklyWage?: number }): void {
+  if (dto.weeklyWage !== undefined && !holdsForTeamsNamed(req, FINANCE_ROLES)) {
+    throw new ForbiddenError('Your role in this club does not allow this');
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 // Enums (mirrored — keep in lockstep with prisma/schema.prisma)
@@ -183,7 +193,7 @@ export async function getPlayers(req: Request, res: Response, next: NextFunction
       limit:         q.limit,
       teamId:        q.teamId === 'NULL' ? 'NULL' : (q.teamId || undefined),
     });
-    return sendPaginated(res, result.players, result.total, result.page, result.limit);
+    return sendPaginated(res, result.players.map((p) => presentPlayer(req.user, p)), result.total, result.page, result.limit);
   } catch (err) { return next(err); }
 }
 
@@ -193,7 +203,7 @@ export async function getPlayer(req: Request, res: Response, next: NextFunction)
     // handler runs — see player.routes.ts — so by here the record is one this
     // caller is allowed to have.
     const player = await playerService.getPlayerById(req.params.id, req.user!.clubId);
-    return sendSuccess(res, player);
+    return sendSuccess(res, presentPlayer(req.user, player));
   } catch (err) { return next(err); }
 }
 
@@ -202,8 +212,9 @@ export async function createPlayer(req: Request, res: Response, next: NextFuncti
     const parsed = createPlayerSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const dto    = stripEmptyStrings(parsed.data.body) as playerService.CreatePlayerDto;
+    assertMayWriteWage(req, dto);
     const player = await playerService.createPlayer(actorOf(req), dto);
-    return sendCreated(res, player, 'Player created');
+    return sendCreated(res, presentPlayer(req.user, player), 'Player created');
   } catch (err) { return next(err); }
 }
 
@@ -212,8 +223,9 @@ export async function updatePlayer(req: Request, res: Response, next: NextFuncti
     const parsed = updatePlayerSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const dto    = stripEmptyStrings(parsed.data.body) as playerService.UpdatePlayerDto;
+    assertMayWriteWage(req, dto);
     const player = await playerService.updatePlayer(actorOf(req), req.params.id, dto);
-    return sendSuccess(res, player, 'Player updated');
+    return sendSuccess(res, presentPlayer(req.user, player), 'Player updated');
   } catch (err) { return next(err); }
 }
 
@@ -233,7 +245,7 @@ export async function reactivatePlayer(req: Request, res: Response, next: NextFu
     const parsed = reasonSchema.safeParse({ body: req.body || {} });
     const reason = parsed.success ? parsed.data.body.reason : undefined;
     const player = await playerService.reactivatePlayer(actorOf(req), req.params.id, reason);
-    return sendSuccess(res, player, 'Player reactivated');
+    return sendSuccess(res, presentPlayer(req.user, player), 'Player reactivated');
   } catch (err) { return next(err); }
 }
 
@@ -247,24 +259,39 @@ export async function deletePlayerHard(req: Request, res: Response, next: NextFu
   } catch (err) { return next(err); }
 }
 
+// What a sensor session measured. Whose it is comes from the path, never from the body.
+const reading = (max: number) => z.number().min(0).max(max);
+const gpsDataSchema = z.object({
+  topSpeed:     reading(100),
+  avgSpeed:     reading(100),
+  distance:     reading(200_000),
+  sprintCount:  reading(10_000).int(),
+  heartRateAvg: reading(300).int(),
+  heartRateMax: reading(300).int(),
+  playerLoad:   reading(100_000),
+  riskScore:    reading(100).optional(),
+  sessionType:  z.string().trim().min(1).max(60).optional(),
+  sessionId:    z.string().trim().min(1).max(64).optional(),
+});
+
 export async function addGpsData(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await playerService.addGpsData(req.params.id, req.user!.clubId, req.body);
+    const data = await playerService.addGpsData(req.params.id, req.user!.clubId, await gpsDataSchema.parseAsync(req.body));
     return sendCreated(res, data, 'GPS data recorded');
   } catch (err) { return next(err); }
 }
 
 export async function getPlayerStats(req: Request, res: Response, next: NextFunction) {
   try {
-    const stats = await playerService.getPlayerSeasonStats(req.params.id, req.user!.clubId);
-    return sendSuccess(res, stats);
+    const { teamId, stats } = await playerService.getPlayerSeasonStats(req.params.id, req.user!.clubId);
+    return sendSuccess(res, presentSeasonStats(req.user, teamId, stats));
   } catch (err) { return next(err); }
 }
 
 export async function getPlayerAttendance(req: Request, res: Response, next: NextFunction) {
   try {
-    const data = await playerService.getPlayerAttendance(req.params.id, req.user!.clubId);
-    return sendSuccess(res, data);
+    const { teamId, attendance } = await playerService.getPlayerAttendance(req.params.id, req.user!.clubId);
+    return sendSuccess(res, { ...attendance, recent: withoutStaffNotes(req.user, teamId, attendance.recent) });
   } catch (err) { return next(err); }
 }
 
@@ -286,7 +313,7 @@ export async function getPlayerAudit(req: Request, res: Response, next: NextFunc
       page:   q.page,
       limit:  q.limit,
     });
-    return sendPaginated(res, out.items, out.total, out.page, out.limit);
+    return sendPaginated(res, out.items.map((row) => presentPlayerAudit(req.user, out.teamId, row)), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }
 

@@ -313,8 +313,8 @@ describe('6 · every player-photo path prepares, persists and reloads the same w
     expect(src).not.toMatch(/CLUB_ADMIN|HEAD_COACH|SUPER_ADMIN|CLUB_OWNER|effectiveAccess|currentClubRole|Membership/);
     // The route and its guard are exactly what they were.
     const routes = fs.readFileSync(path.join(ROOT, 'src/routes/player.routes.ts'), 'utf8');
-    expect(routes).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);");
-    expect(routes).toContain("router.put('/:id',              authorize('CLUB_ADMIN','HEAD_COACH'), ctrl.updatePlayer);");
+    expect(routes).toContain("router.patch('/:id',            authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);");
+    expect(routes).toContain("router.put('/:id',              authorize('CLUB_ADMIN','HEAD_COACH'), namedTeam, ctrl.updatePlayer);");
   });
 
   it('and no delay was added to make any of it feel different', () => {

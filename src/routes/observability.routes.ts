@@ -2,12 +2,15 @@
 
 import { Router } from 'express';
 import * as ctrl from '../controllers/observability.controller';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
+import { DEVICE_READING_ROLES } from '../security/club-roles';
 import { guardTeamScopedRouter } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 const router = Router();
 router.use(authenticate);
+// The club's equipment: its staff, and the devices themselves.
+router.use(authorizeClub(DEVICE_READING_ROLES));
 
 // Team scope. A match's telemetry belongs to the team that played it.
 // The same access service the Squad, Training, the Match Center and the

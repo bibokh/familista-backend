@@ -128,6 +128,7 @@ import {
   OPERATIONAL_MUTE_ROLES, READERS, ROLES, SPECS, SUMMARY_KEYS, buildRecords, expectTier, intelligenceOnly, itemsOf, mayAct,
   secret, spec, specsOf, totalOf, uid, type Role, type Spec,
 } from './helpers/ai-read-fixtures';
+import { withMembership } from './helpers/memberships';
 
 const app = createApp();
 const ROOT = path.join(__dirname, '..');
@@ -139,7 +140,9 @@ const OTHER_CLUB_ADMIN = { id: uid('CLUB_ADMIN', C2), role: 'CLUB_ADMIN' };
 function seed() {
   TABLES.clear(); forgetIdentity();
   const base = { isActive: true, currentClubId: null, currentTeamId: null, tokenVersion: 0, platformAdmin: null };
-  for (const club of [C1, C2]) for (const r of ROLES) rows('user').push({ ...base, id: uid(r, club), email: `${uid(r, club)}@x.test`, role: r, clubId: club });
+  for (const club of [C1, C2]) for (const r of ROLES) rows('user').push(withMembership({ ...base, id: uid(r, club), email: `${uid(r, club)}@x.test`, role: r, clubId: club }));
+  // The same memberships as rows: which teams somebody works with is read from the table.
+  for (const u of rows('user')) rows('membership').push(...u.memberships.map((m: Row) => ({ ...m, userId: u.id, isActive: true })));
   for (const [model, list] of Object.entries(buildRecords())) rows(model).push(...list.map((x) => ({ ...x })));
   for (const r of ['HEAD_COACH', 'CLUB_ADMIN'] as Role[]) {
     rows('aiInsight').push({ id: `insight-${r}`, clubId: C1, userId: uid(r), type: 'medical', prompt: secret('insight', r, 'prompt'), response: secret('insight', r, 'response'), model: 'm', createdAt: new Date() });
@@ -524,10 +527,11 @@ describe('the live match channel', () => {
   });
 
   it('is applied by both match streams, and the alert event names its agent', () => {
-    // Both streams present each event through presentLiveEvent, which applies
+    // Both streams present each event for what the subscriber is for the team
+    // (liveViewOf), through presentLiveEvent, which applies
     // this policy first and the biometric field registry after it (S1).
-    expect(read('src/realtime/match-sse.ts')).toContain('const visible = presentLiveEvent(role, event);');
-    expect(read('src/realtime/match-ws.ts')).toContain('const visible = presentLiveEvent(session.role, event);');
+    expect(read('src/realtime/match-sse.ts')).toContain('const visible = presentLiveEvent(view, event);');
+    expect(read('src/realtime/match-ws.ts')).toContain('const visible = presentLiveEvent(view, event);');
     expect(read('src/security/biometric-telemetry.ts')).toContain('const visible = presentMatchEvent(role, event);');
     expect(read('src/services/ai-ops.service.ts')).toContain('payload: { id: row.id, kind: row.kind, agent: row.agent, severity: row.severity');
   });
@@ -575,8 +579,8 @@ describe('the source', () => {
   });
 
   it('the mute and cancel routes admit medical staff; the service limits them to medical or unclassified records', () => {
-    expect(read('src/routes/ai-ops.routes.ts')).toContain("router.post('/alerts/:id/mute',      authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','MEDICAL_STAFF'), ctrl.muteAlert);");
-    expect(read('src/routes/automation.routes.ts')).toContain("router.post('/agents/jobs/:id/cancel', authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF'), ctrl.cancelAgentJob);");
+    expect(read('src/routes/ai-ops.routes.ts')).toContain("router.post('/alerts/:id/mute',      authorize('CLUB_ADMIN','HEAD_COACH','ANALYST','MEDICAL_STAFF'), requireAIRecordTeam('alert'), ctrl.muteAlert);");
+    expect(read('src/routes/automation.routes.ts')).toContain("router.post('/agents/jobs/:id/cancel', authorize('CLUB_ADMIN','HEAD_COACH','MEDICAL_STAFF'), requireAIRecordTeam('job'), ctrl.cancelAgentJob);");
   });
 
   it('every AI read path goes through the policy module', () => {

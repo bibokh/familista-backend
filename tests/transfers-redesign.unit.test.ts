@@ -93,6 +93,34 @@ describe('Transfers is built on the Squad → Lineup shell', () => {
      'Shortlisted', 'Live listings', 'Active needs'].forEach((k) => expect(h).toContain(`'${k}'`));
   });
 
+  it('the club\'s own desk is drawn for its staff; a member reads the market without a figure of it', () => {
+    const run = (effectiveAccess: object | undefined, src: string) => {
+      /* eslint-disable-next-line no-new-func */
+      const make = new Function('window', 'State', 'deps', `with (deps) {
+        function _tfHasDesk() ${fnBody('_tfHasDesk')}}
+        function _tfHeaderHtml(C) ${fnBody('_tfHeaderHtml')}}
+        function _tfMkAct(r) ${fnBody('_tfMkAct')}}
+        return { head: _tfHeaderHtml({}), act: _tfMkAct({ src: 'lot', lotId: 'x' }) };
+      }`);
+      const State = { context: { effectiveAccess }, club: { name: 'C' } };
+      return make({ State }, State, {
+        _tfEconomy: () => ({ source: src, total: 48_000_000, committed: 0, available: 48_000_000 }), _tfTeamRegistry: () => [], _tfCtxId: () => 'c',
+        _tfLiveListingCount: () => 2, _TF_SCOUT: { shortIds: {} }, _tfEsc: String, _tfMoney: (v: number) => `EUR ${v}`,
+        _tfHasSession: () => true, _tfActivitySignals: () => ({ live: 3 }), _tfNeedCounts: () => ({ active: 1 }),
+      }) as { head: string; act: string };
+    };
+    const own = ['Transfer budget', 'Committed', 'Available', 'Active negotiations', 'Shortlisted'];
+    const member = run({ canUseTransferDesk: false }, 'demo');
+    for (const label of own) expect(member.head).not.toContain(label);
+    expect(member.head).toContain('Live listings');
+    expect([member.head.includes('EUR'), member.act]).toEqual([false, '']);
+    const staff = run({ canUseTransferDesk: true }, 'server');
+    for (const label of own) expect(staff.head).toContain(label);
+    expect([staff.head.includes('EUR 48000000'), staff.act.includes('Make offer')]).toEqual([true, true]);
+    // The server has not answered, or could not: nothing is made up in its place.
+    expect(run({ canUseTransferDesk: true }, 'demo').head).not.toContain('EUR');
+  });
+
   it('and Lineup itself is not touched — only its classes are scoped in', () => {
     // every adjustment lives under #pg-transfers
     const block = CSS.slice(CSS.indexOf('TRANSFERS · THE LINEUP SHELL'));

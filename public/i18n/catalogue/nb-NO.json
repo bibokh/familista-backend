@@ -141,7 +141,7 @@
   "Ended": "Afsluttet",
   "Erase": "Viskelæder",
   "Every age group is a complete team. Open a card to enter its full workspace — Squad, Lineup, Formation, Tactics, Training, Medical, Reports & Video Intelligence. The First Team is managed separately in the Squad section.": "Hver aldersgruppe er et komplet lag. Åpne et kort for at komme ind i hele arbejdsområdet — Trup, Startopstilling, Formation, Taktik, Trening, Medicinsk, Rapporter og Video Intelligence. Førstelaget styres separat under Trup.",
-  "Every team on the platform and the staff working in it": "Alle lag på platformen og den stab, der arbejder i dem",
+  "Every team and the staff working in it": "Alle lag og støtteapparatet som jobber i dem",
   "Excellent": "Fremragende",
   "Excellent positional balance": "Fremragende positionsbalance",
   "Experience": "Erfaring",
@@ -2465,5 +2465,18 @@
   "Your club has no events yet.": "Klubben din har ingen arrangementer ennå.",
   "Familista has not published an event for your club yet.": "Familista har ikke publisert et arrangement for klubben din ennå.",
   "Create one with New event. It stays a draft, seen only by the club's organisers, until you publish it.": "Opprett et med Nytt arrangement. Det forblir et utkast som bare klubbens arrangører ser, til du publiserer det.",
-  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer Familista publiserer for alle klubber, eller for din, vises her."
+  "Events Familista publishes for every club, or for yours, appear here.": "Arrangementer Familista publiserer for alle klubber, eller for din, vises her.",
+  "Restricted": "Begrenset",
+  "Injury details are restricted to medical staff and administrators.": "Skadedetaljer er forbeholdt det medisinske personalet og administratorer.",
+  "Training load and readiness are restricted to the technical and medical staff.": "Treningsbelastning og beredskap er forbeholdt det tekniske og medisinske støtteapparatet.",
+  "Contract details are restricted to administrators and finance.": "Kontraktdetaljer er forbeholdt administratorer og økonomi.",
+  "This view is not open to your role in this club.": "Denne visningen er ikke åpen for rollen din i denne klubben.",
+  "No active membership for the current club": "Ingen aktivt medlemskap i den aktuelle klubben",
+  "No active membership for the requested club": "Ingen aktivt medlemskap i den forespurte klubben",
+  "Your role in this club does not allow this": "Rollen din i denne klubben tillater ikke dette",
+  "That belongs to another club": "Det tilhører en annen klubb",
+  "Open draft": "Åpne utkast",
+  "Message sent": "Melding sendt",
+  "Your club already has a draft for this staff member. Open it to continue.": "Klubben din har allerede et utkast til denne personen. Åpne det for å fortsette.",
+  "This draft was sent or withdrawn in the meantime.": "Utkastet er sendt eller trukket tilbake i mellomtiden."
 }

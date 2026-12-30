@@ -159,6 +159,7 @@ import { resetInvitationThrottle } from '../src/identity/invitation-throttle';
 import { setEmailProvider } from '../src/platform/email/service';
 import invitationRoutes from '../src/routes/invitation.routes';
 import { errorHandler } from '../src/middleware/error.middleware';
+import { accountRoleFor } from '../src/identity/club-standing';
 
 const ROOT = path.join(__dirname, '..');
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -561,7 +562,7 @@ describe('the president can actually get into Familista afterwards', () => {
     // and this flow cannot create one.
     const service = read('src/identity/invitation.service.ts');
     expect(service).not.toContain('platformAdmin');
-    expect(service).toContain("if (role === MembershipRole.CLUB_OWNER) return UserRole.CLUB_ADMIN;");
+    expect(accountRoleFor('CLUB_OWNER')).toBe('CLUB_ADMIN');
   });
 
   it('sends them to the APPLICATION host, not to the API host that served the page', async () => {

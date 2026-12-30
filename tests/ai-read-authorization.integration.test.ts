@@ -32,6 +32,7 @@ import { randomBytes } from 'crypto';
 import { PrismaClient } from '@prisma/client';
 import type { Application } from 'express';
 import request from 'supertest';
+import { membershipFor } from './helpers/memberships';
 import {
   C1, C2, CANCEL_ROUTE_ROLES, DETAILS, ID, LISTS, MUTE_ROUTE_ROLES, NO_ACCESS, OPERATIONAL_CANCEL_ROLES, OPERATIONAL_MUTE_ROLES,
   READERS, ROLES, SPECS, SUMMARY_KEYS, buildRecords, expectTier, intelligenceOnly, itemsOf, mayAct, secret, spec, specsOf,
@@ -114,7 +115,7 @@ suite('AI read authorization, on real PostgreSQL', () => {
     await asSystem(async (db) => {
       for (const [id, name] of [[C1, 'Home FC'], [C2, 'Other FC']]) await db.club.create({ data: { id, name, city: 'X' } });
       for (const club of [C1, C2]) for (const r of ROLES) {
-        await db.user.create({ data: { id: uid(r, club), clubId: club, email: `${uid(r, club)}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: r, role: r } });
+        await db.user.create({ data: { id: uid(r, club), clubId: club, email: `${uid(r, club)}@test.invalid`, passwordHash: 'x', firstName: 'T', lastName: r, role: r, memberships: { create: membershipFor(r, club) } } });
       }
     });
     await reseed();

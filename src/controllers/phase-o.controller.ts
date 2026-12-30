@@ -1,6 +1,7 @@
 // Familista — Phase O bundled controller.
 
 import type { Request, Response, NextFunction } from 'express';
+import type { MembershipRole } from '@prisma/client';
 import { z } from 'zod';
 import * as sess  from '../auth-prod/session.service';
 import * as mfa   from '../auth-prod/mfa.service';
@@ -10,8 +11,10 @@ import * as hwd   from '../hardware-deploy/hardware-deploy.service';
 import * as notif from '../notifications/notifications.service';
 import * as gov   from '../governance/governance.service';
 import * as mon   from '../monitoring/monitoring.service';
+import { teamsReadIn } from '../middleware/team-scope.middleware';
 import { sendSuccess, sendCreated, sendPaginated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
+import { CLUB_ADMINISTRATORS, MEDICAL_ROLES, holdsClubRole } from '../security/club-roles';
 
 const ATTENDANCE     = ['PRESENT','ABSENT','LATE','EXCUSED'] as const;
 const PAYMENT_STATE  = ['PENDING','PAID','OVERDUE','REFUNDED','CANCELED'] as const;
@@ -189,6 +192,7 @@ export async function listPayments(req: Request, res: Response, next: NextFuncti
     const out = await ops.listPayments(actor(req), {
       state:         typeof req.query.state         === 'string' ? req.query.state as never : undefined,
       payerPlayerId: typeof req.query.payerPlayerId === 'string' ? req.query.payerPlayerId : undefined,
+      teamIds:       await teamsReadIn(req),
     });
     return sendPaginated(res, out.items.map(bigintSafe), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
@@ -289,6 +293,7 @@ export async function listContracts(req: Request, res: Response, next: NextFunct
     const out = await life.listContracts(actor(req), {
       playerId: typeof req.query.playerId === 'string' ? req.query.playerId : undefined,
       state:    typeof req.query.state    === 'string' ? req.query.state as never : undefined,
+      teamIds:  await teamsReadIn(req),
     });
     return sendSuccess(res, out.map(bigintSafe));
   } catch (err) { return next(err); }
@@ -379,12 +384,18 @@ export async function listRetention(req: Request, res: Response, next: NextFunct
   catch (err) { return next(err); }
 }
 
+/** The caller, and whose files they keep in one of these roles: a role given for one team is not one for the next. */
+function recordKeeper(req: Request, roles: readonly MembershipRole[]): gov.GovActor {
+  const keeper = holdsClubRole(req.user, roles);
+  return { ...actor<gov.GovActor>(req), keepsRecordsOf: keeper ? (team) => holdsClubRole(req.user, roles, team) : undefined };
+}
+
 const gdprSchema = z.object({ body: z.object({ kind: z.enum(GDPR_KIND), subjectUserId: z.string().guid().optional(), subjectPlayerId: z.string().guid().optional(), scope: z.any().optional() }) });
 
 export async function openGdprRequest(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = gdprSchema.safeParse({ body: req.body }); if (!parsed.success) throw zerr(parsed.error);
-    return sendCreated(res, bigintSafe(await gov.openRequest(actor(req), parsed.data.body as never)));
+    return sendCreated(res, bigintSafe(await gov.openRequest(recordKeeper(req, CLUB_ADMINISTRATORS), parsed.data.body as never)));
   } catch (err) { return next(err); }
 }
 
@@ -412,7 +423,7 @@ const consentSchema = z.object({ body: z.object({ scope: z.enum(CONSENT_SCOPE), 
 export async function recordConsent(req: Request, res: Response, next: NextFunction) {
   try {
     const parsed = consentSchema.safeParse({ body: req.body }); if (!parsed.success) throw zerr(parsed.error);
-    return sendCreated(res, bigintSafe(await gov.recordConsent(actor(req), parsed.data.body as never)));
+    return sendCreated(res, bigintSafe(await gov.recordConsent(recordKeeper(req, MEDICAL_ROLES), parsed.data.body as never)));
   } catch (err) { return next(err); }
 }
 

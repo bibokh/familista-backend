@@ -320,6 +320,8 @@ export async function getStreamUrl(
 export interface ListAssetsOpts {
   matchId?:    string;
   teamId?:     string;
+  /** The caller's teams, when they may not read all of the club's. */
+  teamScope?:  string[];
   sourceKind?: string;
   status?:     string;
   limit?:      number;
@@ -335,6 +337,8 @@ export async function listAssets(
     clubId: actor.clubId,
     ...(opts.matchId    ? { matchId:    opts.matchId }          : {}),
     ...(opts.teamId     ? { teamId:     opts.teamId }           : {}),
+    // Narrowed to the caller's own teams, and to what belongs to no team.
+    ...(opts.teamScope ? { AND: [{ OR: [{ teamId: { in: opts.teamScope } }, { teamId: null }] }] } : {}),
     ...(opts.sourceKind ? { sourceKind: opts.sourceKind as any } : {}),
     ...(opts.status     ? { status:     opts.status as any }    : {}),
   };

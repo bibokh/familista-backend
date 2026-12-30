@@ -98,10 +98,10 @@ describe('control follows the assignment, not the account role', () => {
     // A role-name allow-list could only ever disagree with the assignment it
     // was meant to describe, so there is not one any more.
     expect(GUARD).not.toContain('TEAM_BOUND_ROLES');
-    expect(GUARD).toContain("return role !== ('SUPER_ADMIN' as UserRole);");
-    // A legacy account with no memberships stays club-wide: this is a boundary
-    // for people who HAVE been assigned, not a lockout for people who have not.
-    expect(GUARD).toContain('memberships.length === 0 || memberships.some((m) => !m.teamId)');
+    expect(GUARD).toContain('hasPlatformAuthority');
+    // The teams come from the memberships the session holds, and one that covers
+    // the whole club is the only thing that lifts the boundary.
+    expect(GUARD).toContain('teamsReached');
   });
 });
 
