@@ -27,7 +27,7 @@ import { prisma } from '../config/database';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { appendAuditEventAsync } from '../security/audit-chain.service';
 import { getBalance, activeAuctionForPlayer, closeCompetingState, assertCanSpend,
-         archiveShortlistAfterTransfer } from './transfer-market.service';
+         archiveShortlistAfterTransfer, NO_BUDGET } from './transfer-market.service';
 import { settleDueAuctions, leadingCommitmentFor, cancelAuctionForSettlement,
          notifyCancelled } from './transfer-auction.service';
 import {
@@ -651,13 +651,13 @@ async function acceptOfferUnscoped(actor: MarketActor, offerId: string) {
     await tx.clubTransferBalance.upsert({
       where: { clubId: offer.buyerClubId },
       update: { spentEur: { increment: BigInt(feeEur) } },
-      create: { clubId: offer.buyerClubId, spentEur: BigInt(feeEur) },
+      create: { clubId: offer.buyerClubId, ...NO_BUDGET, spentEur: BigInt(feeEur) },
     });
     // 3 · the seller is paid, once
     await tx.clubTransferBalance.upsert({
       where: { clubId: offer.sellerClubId },
       update: { earnedEur: { increment: BigInt(feeEur) } },
-      create: { clubId: offer.sellerClubId, earnedEur: BigInt(feeEur) },
+      create: { clubId: offer.sellerClubId, ...NO_BUDGET, earnedEur: BigInt(feeEur) },
     });
 
     // 4 · everything else open on this player closes with it — the same cleanup

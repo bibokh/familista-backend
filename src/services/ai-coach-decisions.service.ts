@@ -4,6 +4,7 @@
 // The 6 coach decisions. All decisions are scoped to a Match (tactical,
 // formation, opponent, prep, substitution) or a Club (training plan).
 
+import { lowestRecorded, meanRecorded } from '../utils/recorded';
 import { prisma } from '../lib/prisma';
 import { NotFoundError } from '../utils/errors';
 import { extractPlayerFeatures, extractMatchFeatures } from './ai-feature-extraction.service';
@@ -130,7 +131,7 @@ export async function prepareMatch(
       matchId,
       squadSize: squad.length,
       injured: squad.filter((p) => p.isInjured).length,
-      fatigued: squad.filter((p) => p.condition < 70).length,
+      fatigued: squad.filter((p) => p.condition !== null && p.condition < 70).length,
       daysToMatch: matchFeatures.daysToMatch,
     },
     deterministic,
@@ -152,7 +153,7 @@ export async function recommendSubstitution(
     domain: 'COACH',
     decisionType: 'SUBSTITUTION_RECOMMENDATION',
     subject: { type: 'Match', id: matchId },
-    features: { matchId, squadSize: squad.length, minCondition: Math.min(...squad.map((p) => p.condition)) },
+    features: { matchId, squadSize: squad.length, minCondition: lowestRecorded(squad.map((p) => p.condition)) },
     deterministic,
     scopeContext: scope,
     options: { useLlm: opts.useLlm, persist: opts.persist, cacheTtlSec: opts.cacheTtlSec ?? 60 * 60 },
@@ -180,7 +181,7 @@ export async function generateTrainingPlan(
     features: {
       clubId,
       squadSize: squad.length,
-      avgCondition: squad.length > 0 ? squad.reduce((s, p) => s + p.condition, 0) / squad.length : 0,
+      avgCondition: meanRecorded(squad.map((p) => p.condition)),
       injured: squad.filter((p) => p.isInjured).length,
     },
     deterministic,

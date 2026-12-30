@@ -1,7 +1,7 @@
 {
-  "name": "Familista — FC Familista",
+  "name": "Familista",
   "short_name": "Familista",
-  "description": "Premium football management platform for FC Familista.",
+  "description": "Football club management and intelligence platform.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -168,21 +168,30 @@ describe('the gate detects what it exists to detect', () => {
   });
 
   it('ratchets the backlog: growth fails, and the pre-existing figure does not', () => {
-    // The real inventory scan needs the real source, so the ratchet is exercised
-    // against the repository rather than the fixture. Recorded ≥ actual passes;
-    // a baseline one lower than reality is the same shape as new untranslated
-    // text arriving, and must fail.
-    const baseline = path.join(ROOT, 'scripts/i18n-baseline.json');
-    const saved = fs.readFileSync(baseline, 'utf8');
+    // The real inventory scan needs the real source, so the ratchet reads the
+    // repository's own files — linked, never written — beside a baseline of its
+    // own. The repository's baseline is not touched, not even for a moment:
+    // suites run side by side, and the release rehearsal
+    // (algorithms-release.unit.test.ts) fails when a file of the repository
+    // changes while it runs. Recorded ≥ actual passes; a baseline one lower
+    // than reality is the same shape as new untranslated text arriving, and
+    // must fail.
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'familista-i18n-ratchet-'));
     try {
-      const recorded = JSON.parse(saved);
-      expect(run(CHECK, ['--quiet'], undefined).status).toBe(0);
+      for (const d of ['src', 'public']) fs.symlinkSync(path.join(ROOT, d), path.join(root, d), 'dir');
+      fs.mkdirSync(path.join(root, 'scripts'));
+      const [baseline, same] = ['i18n-baseline.json', 'i18n-same-as-english.json'].map((f) => path.join(root, 'scripts', f));
+      fs.copyFileSync(path.join(ROOT, 'scripts/i18n-baseline.json'), baseline);
+      fs.copyFileSync(path.join(ROOT, 'scripts/i18n-same-as-english.json'), same);
+
+      const recorded = JSON.parse(fs.readFileSync(baseline, 'utf8'));
+      expect(run(CHECK, ['--quiet'], root).status).toBe(0);
       fs.writeFileSync(baseline, JSON.stringify({ ...recorded, backlog: recorded.backlog - 1 }, null, 2) + '\n');
-      const r = run(CHECK, ['--quiet'], undefined);
+      const r = run(CHECK, ['--quiet'], root);
       expect(r.status).toBe(1);
       expect(r.stderr).toMatch(/uncatalogued strings, up from the recorded/);
     } finally {
-      fs.writeFileSync(baseline, saved);
+      fs.rmSync(root, { recursive: true, force: true });
     }
   }, 60000);
 });

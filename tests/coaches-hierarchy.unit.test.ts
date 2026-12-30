@@ -234,6 +234,8 @@ describe('the sample fill covers every club it may see', () => {
     expect(APP).toContain('data-co-seed');
     expect(APP).toMatch(/_coApi\('POST', '\/demo-staff\?scope=all'\)/);
     expect(APP).toMatch(/_coApi\('POST', '\/demo-staff\?scope=club'\)/);
+    // It is the Platform Owner's demonstration tool; a club is never offered invented staff.
+    for (const b of ['data-co-seed-all>', 'data-co-seed>']) expect(APP.split('\n').filter((l) => l.includes(b)).every((l) => l.includes('_platformOwnerKnown === true ?'))).toBe(true);
   });
 
   it('the sample staff vary rather than being cloned', () => {

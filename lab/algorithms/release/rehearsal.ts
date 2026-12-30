@@ -58,6 +58,8 @@ export interface RehearsalReport {
   /** Files that differ after rollback (the candidate evidence only when its deterministic content differs). */
   leftovers: string[];
   repositoryUntouched: boolean;
+  /** Files of the repository that changed or went away while the rehearsal ran: whoever wrote them, it was not in the copy. */
+  repositoryChanges: string[];
   workspace: string | null;
 }
 
@@ -110,7 +112,7 @@ export async function rehearse(candidate: string, opts: { keep?: boolean; approv
   const files = repositoryFiles(root);
   const repoBefore = new Map(files.map((f) => [f, hashOf(path.join(root, f))]));
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'familista-rehearsal-'));
-  const report: RehearsalReport = { ok: false, candidate, steps: [], promotion: null, leftovers: [], repositoryUntouched: false, workspace: opts.keep ? ws : null };
+  const report: RehearsalReport = { ok: false, candidate, steps: [], promotion: null, leftovers: [], repositoryUntouched: false, repositoryChanges: [], workspace: opts.keep ? ws : null };
   const step = (name: string, fn: () => { ok: boolean; detail: unknown }) => {
     const t = Date.now();
     let r: { ok: boolean; detail: unknown };
@@ -183,7 +185,8 @@ export async function rehearse(candidate: string, opts: { keep?: boolean; approv
     });
 
     const repoAfter = new Map(files.map((f) => [f, fs.existsSync(path.join(root, f)) ? hashOf(path.join(root, f)) : '']));
-    report.repositoryUntouched = [...repoBefore].every(([f, h]) => repoAfter.get(f) === h);
+    report.repositoryChanges = [...repoBefore].filter(([f, h]) => repoAfter.get(f) !== h).map(([f]) => f);
+    report.repositoryUntouched = report.repositoryChanges.length === 0;
     report.ok = ran && report.repositoryUntouched;
     return report;
   } finally {

@@ -8,6 +8,7 @@
 
 import { prisma } from '../lib/prisma';
 import { NotFoundError } from '../utils/errors';
+import { withRecordedOne } from './player-recorded';
 import { getDescendantUnitIds } from './franchise-unit.service';
 import type {
   PlayerFeatures,
@@ -116,7 +117,7 @@ export async function extractPlayerFeatures(playerId: string): Promise<PlayerFea
     position: player.position,
     overallRating: player.overallRating,
     potential: player.potential,
-    condition: player.condition,
+    condition: (await withRecordedOne({ id: player.id, condition: player.condition })).condition,
     isInjured: player.isInjured,
     contractDaysLeft,
     marketValue: player.marketValue,

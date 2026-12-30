@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T09:54:32.157Z",
+  "generatedAt": "2026-12-29T09:37:48.032Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -302,7 +302,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "src/services/",
-      "sourceEvidence": "src/services/ — 102 modules",
+      "sourceEvidence": "src/services/ — 103 modules",
       "dependencies": [
         "api-gateway",
         "prisma-orm"
@@ -1121,7 +1121,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 310 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 315 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1181,7 +1181,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "744 TypeScript modules under src/."
+      "note": "746 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1646,11 +1646,11 @@
   ],
   "surface": {
     "routeModules": 76,
-    "serviceModules": 102,
+    "serviceModules": 103,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 744,
-    "testSuites": 310,
+    "totalTypeScript": 746,
+    "testSuites": 315,
     "migrations": 71,
     "prismaModels": 380,
     "prismaEnums": 240
@@ -2203,7 +2203,7 @@
       "path": "/transfer-market",
       "router": "transferMarketRoutes",
       "file": "src/routes/transfer-market.routes.ts",
-      "writes": 27,
+      "writes": 28,
       "reads": 26
     },
     {

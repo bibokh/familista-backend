@@ -80,16 +80,14 @@ describe('what a market read is allowed to require', () => {
   });
 });
 
-describe('the boot path reads the market either way', () => {
-  it('_tfSyncAll is no longer inside the branch that runs only when the roster loaded', () => {
-    const failed = APP.indexOf("showToast('Squad is running locally");
-    expect(failed).toBeGreaterThan(-1);
-    const sync = APP.indexOf('_tfSyncAll === \'function\') _tfSyncAll();', failed);
-    // It appears AFTER the failure branch, so both outcomes reach it.
-    expect(sync).toBeGreaterThan(failed);
-    // and the ready-only branch no longer holds a copy of its own
-    const ready = APP.slice(APP.indexOf("if (_hs === 'ready')"), failed);
-    expect(ready).not.toContain('_tfSyncAll');
+describe('the market does not wait for the roster', () => {
+  it('reading the roster at boot holds no market read, on either outcome', () => {
+    const boot = APP.slice(APP.indexOf('async function _famBootRoster() {'), APP.indexOf('async function bootApp() {'));
+    expect(boot).toContain('_thHydrate()');
+    expect(boot).toContain("showToast('Your squad has not loaded from the server.', 'error')");
+    expect(boot).not.toContain('_tfSyncAll');
+    // Transfers reads the market itself, where Transfers is opened.
+    expect(APP).toContain("_tfSyncAll === 'function') _tfSyncAll();");
   });
 });
 

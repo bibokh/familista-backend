@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T09:54:32.084Z",
+  "generatedAt": "2026-12-28T19:37:20.723Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -8,7 +8,7 @@
   },
   "apiSurface": {
     "mountedRouters": 67,
-    "handlers": 1031,
+    "handlers": 1032,
     "publicHandlers": 35,
     "publicRoutes": [
       {
@@ -633,7 +633,7 @@
       {
         "path": "/transfer-market",
         "module": "transfer-market.routes",
-        "handlers": 53,
+        "handlers": 54,
         "public": 0,
         "routerWideAuth": true
       },
@@ -1015,12 +1015,12 @@
       }
     },
     "authorization": {
-      "handlers": 1031,
+      "handlers": 1032,
       "byKind": {
         "public": 35,
         "member": 164,
         "scoped": 61,
-        "roles": 503,
+        "roles": 504,
         "platform-owner": 206,
         "creator": 62
       },
@@ -1264,7 +1264,7 @@
         },
         "transfer-market.routes": {
           "member": 12,
-          "roles": 13,
+          "roles": 14,
           "scoped": 28
         },
         "vision.routes": {
@@ -2305,7 +2305,8 @@
         "PUT /teams/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PUT /training/:id": "roles:CLUB_ADMIN,HEAD_COACH",
         "PUT /training/:id/attendance": "roles:CLUB_ADMIN,HEAD_COACH",
-        "PUT /training/:id/performance": "roles:CLUB_ADMIN,HEAD_COACH"
+        "PUT /training/:id/performance": "roles:CLUB_ADMIN,HEAD_COACH",
+        "PUT /transfer-market/budget": "roles:FINANCE_ROLES"
       }
     }
   },
@@ -2730,7 +2731,7 @@
       "id": "authz-declared-per-handler",
       "status": "PRESENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1031 handler(s) classified: 35 public, 164 member, 61 scoped, 503 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1032 handler(s) classified: 35 public, 164 member, 61 scoped, 504 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",

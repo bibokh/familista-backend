@@ -35,6 +35,7 @@
 
   var api = function () { return window.FamilistaAPI; };
   var esc = function (s) {
+    if (s === 0) return '0';   // the shared helper reads a zero as nothing
     return (typeof window._esc === 'function') ? window._esc(s)
       : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -190,7 +191,7 @@
     if (!v) return '—';
     var d = new Date(v);
     if (isNaN(d.getTime())) return '—';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString((window.I18N && window.I18N.locale && window.I18N.locale()) || undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
   function relative(v) {
     if (!v) return 'Never signed in';

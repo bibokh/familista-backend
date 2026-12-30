@@ -93,7 +93,8 @@
     '[data-no-i18n]', '[data-user-content]', '[contenteditable]',
     // Club, team and person names, wherever they are shown.
     '.club-ident-name', '.cp-card-name', '.chd-hero-name', '.hero-club-name',
-    '.club-name', '.club-meta', '#nav-club-name', '#nav-club-meta',
+    // The line under the club's name says the reader's role there, which is interface text.
+    '.club-name', '#nav-club-name',
     // The club selector lists club names and is skipped whole. The team
     // selector is not: "All teams", "First Team" and the age groups are
     // interface text, and a club's own custom team name is not in any
@@ -116,6 +117,8 @@
     // (app.js, _paintUserRole), which is interface text, never an address.
     '.user-name', '#user-name', '.user-av',
     '.brand-name', '.brand-version', '.logo-text',
+    // The transfer market: player names and the clubs they belong to.
+    '.tf-lu-c-club', '.mkc-name', '.mkc-club', '.omc-id b', '.tf-ct-id b', '.tf-pd-name h2', '.tfx-c-name', '.tf-rc-id h3', '.tf-o2c-id b',
   ].join(',');
 
   // Position codes are conventional in every language and are left alone.

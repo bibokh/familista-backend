@@ -68,11 +68,11 @@ describe('an edit reaches the server at all', () => {
 
   it('the save path builds that patch before it mutates the player', () => {
     const save = bodyOf('sqFormSave');
-    expect(save).toContain('_sqServerPatch(p, data, photo)');
+    expect(save).toContain('_sqServerPatch(p || {}, data, photo)');
     expect(save).toContain('_sqPersistPlayer(p, patch)');
-    // built from the player as he was, so "changed" means changed
-    expect(save!.indexOf('_sqServerPatch(p, data, photo)'))
-      .toBeLessThan(save!.indexOf('for (var k in data)'));
+    // The page changes nothing itself: the squad on screen is read back from the server.
+    expect(save).not.toMatch(/\bp\[|SQUAD\.push|_sqSave\(/);
+    expect(bodyOf('_sqPersistPlayer')).toContain('.then(_sqReadBack)');
   });
 });
 
@@ -92,15 +92,22 @@ describe('what the patch contains', () => {
     expect(build(PLAYER, formData({ qual: 86 }), '')).toEqual({ overallRating: 86 });
   });
 
-  it('a changed name as the two columns that hold it', () => {
-    const patch = build(PLAYER, formData({ name: 'Diego Alberto Marán' }), '');
-    expect(patch).toEqual({ firstName: 'Diego', lastName: 'Alberto Marán' });
+  it('a changed name as the column that holds it', () => {
+    const was = { ...PLAYER, firstName: 'Diego', lastName: 'Marán' };
+    expect(build(was, formData({ firstName: 'Diego Alberto', lastName: 'Marán' }), '')).toEqual({ firstName: 'Diego Alberto' });
   });
 
-  it('never the date of birth — the form has a whole-number age, and a birthday is not recoverable from it', () => {
-    const patch = build({ ...PLAYER, age: 30 }, formData({ age: 31 } as never), 'data:image/jpeg;base64,AAAA');
-    expect(patch.dateOfBirth).toBeUndefined();
-    expect(Object.keys(patch)).toEqual(['avatar']);
+  it('the date of birth as the date itself, and only when it is another day', () => {
+    const was = { ...PLAYER, dob: '1996-04-02T00:00:00.000Z' };
+    expect(build(was, formData({ dob: '1996-04-02' }), '')).toEqual({});
+    expect(build(was, formData({ dob: '1996-04-03' }), '')).toEqual({ dateOfBirth: '1996-04-03' });
+  });
+
+  it('a figure nobody filled in is not made up, and one that was emptied is cleared', () => {
+    const empty = { form: null, morale: null, secondary: null, valueEur: null, cond: null };
+    expect(build({ ...PLAYER, cond: undefined } as never, formData(empty), '')).toEqual({});
+    const was = { ...PLAYER, form: 7, morale: 'Good', secondary: 'BBM', valueEur: 500000 };
+    expect(build(was, formData(empty), '')).toEqual({ form: null, morale: null, roles: null, marketValue: 0 });
   });
 
   it('removing the photograph is a change too', () => {
@@ -119,14 +126,10 @@ describe('and the picture comes back', () => {
     expect(bodyOf('_sqAdaptBackendPlayer')).toContain('photo: bp.avatar || undefined');
   });
 
-  it('a photo the browser already held goes up with the first lift', () => {
-    expect(bodyOf('_thPlayerPayload')).toContain('avatar: p.photo || undefined');
-  });
-
-  it('and the lift writes it to the row it creates', () => {
-    const svc = readFileSync(join(__dirname, '..', 'src', 'transfer-market', 'transfer-market.service.ts'), 'utf8');
-    expect(svc).toContain('avatar: p.avatar ?? null');
-    // declared on the shape the endpoint accepts, or it never arrives
-    expect(svc).toContain('avatar?: string;');
+  it('and a new player is created with the picture that was chosen for him', () => {
+    expect(loadPatchBuilder()({} as never, { firstName: 'A' } as never, 'data:image/jpeg;base64,AAAA'))
+      .toEqual({ firstName: 'A', avatar: 'data:image/jpeg;base64,AAAA' });
+    const svc = readFileSync(join(__dirname, '..', 'src', 'services', 'player.service.ts'), 'utf8');
+    expect(svc.slice(svc.indexOf('export async function createPlayer'))).toMatch(/avatar: {7}dto\.avatar/);
   });
 });

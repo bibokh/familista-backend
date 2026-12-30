@@ -22,6 +22,7 @@
 // the handler's return.
 
 import { AIAgent, Prisma } from '@prisma/client';
+import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import * as aiOps from '../services/ai-ops.service';
@@ -206,7 +207,7 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
   // The job's own team first: its answer is read by that team's people.
   const teamId = ctx.teamId ?? (typeof inp.teamId === 'string' ? inp.teamId : null);
 
-  const players = await prisma.player.findMany({
+  const players = await withRecorded(await prisma.player.findMany({
     where: { clubId: ctx.clubId, ...(teamId ? { teamId } : {}), isActive: true },
     select: {
       id: true, firstName: true, lastName: true, number: true, position: true,
@@ -214,12 +215,12 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
     },
     orderBy: { condition: 'asc' },
     take: 40,
-  });
+  }));
 
   const at_risk = players
     .map((p) => ({
       ...p,
-      score: scoreInjuryRisk(p.condition ?? 80, p.isInjured, p.medicalStatus as string | null),
+      score: scoreInjuryRisk(p.condition, p.isInjured, p.medicalStatus as string | null),
     }))
     .filter((p) => p.score >= 0.5)
     .slice(0, 8);
@@ -227,7 +228,7 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
   const lines = at_risk.length === 0
     ? ['No players in elevated injury-risk band at this time.']
     : at_risk.map((p) =>
-        `- **#${p.number ?? '?'} ${p.firstName} ${p.lastName}** (${p.position ?? '—'}) — risk ${(p.score * 100).toFixed(0)}%, condition ${p.condition ?? '—'}, ${p.isInjured ? 'INJURED' : p.medicalStatus ?? 'HEALTHY'}. Recommend ${p.score > 0.8 ? '48h rest + reassessment' : 'reduced load this microcycle'}.`);
+        `- **#${p.number ?? '?'} ${p.firstName} ${p.lastName}** (${p.position ?? '—'}) — risk ${(p.score * 100).toFixed(0)}%, condition ${p.condition ?? '—'}, ${p.isInjured ? 'INJURED' : p.medicalStatus ?? 'not recorded'}. Recommend ${p.score > 0.8 ? '48h rest + reassessment' : 'reduced load this microcycle'}.`);
 
   const text = [
     `### Medical Risk Scan`,
@@ -246,7 +247,7 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
         kind:     'INJURY_RISK',
         severity: 'CRITICAL',
         title:    `${p.firstName} ${p.lastName} — high injury risk`,
-        message:  `Composite risk score ${(p.score * 100).toFixed(0)}% (condition ${p.condition ?? '—'}, status ${p.isInjured ? 'INJURED' : p.medicalStatus ?? 'HEALTHY'}).`,
+        message:  `Composite risk score ${(p.score * 100).toFixed(0)}% (condition ${p.condition ?? '—'}, status ${p.isInjured ? 'INJURED' : p.medicalStatus ?? 'not recorded'}).`,
         payload:  { score: p.score, condition: p.condition, isInjured: p.isInjured, medicalStatus: p.medicalStatus } as Prisma.InputJsonValue,
       }, db));
     } catch (_) {/* swallow */}
@@ -256,9 +257,9 @@ async function runMedicalHandler(ctx: AgentJobContext): Promise<AgentHandlerResu
 }
 
 /** Combine the available player wellness signals into a 0..1 risk score. */
-function scoreInjuryRisk(condition: number, isInjured: boolean, medicalStatus: string | null): number {
-  const c = Math.max(0, Math.min(100, condition));
-  const conditionGap = 1 - c / 100;
+function scoreInjuryRisk(condition: number | null, isInjured: boolean, medicalStatus: string | null): number {
+  // A condition nobody recorded adds nothing: the score then rests on the medical status alone.
+  const conditionGap = condition === null ? 0 : 1 - Math.max(0, Math.min(100, condition)) / 100;
   let medicalLoad = 0;
   if (isInjured)                medicalLoad = 1.0;
   else if (medicalStatus === 'RECOVERING')  medicalLoad = 0.7;

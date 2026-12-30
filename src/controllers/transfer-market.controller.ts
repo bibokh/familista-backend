@@ -38,7 +38,12 @@ export async function readOwnListings(req: Request, res: Response, next: NextFun
 }
 
 export async function getBalance(req: Request, res: Response, next: NextFunction) {
-  try { return sendSuccess(res, await svc.getBalance(req.user!.clubId)); }
+  try { return sendSuccess(res, await svc.deskBalance(req.user!.clubId)); }
+  catch (err) { return next(err); }
+}
+
+export async function setBudget(req: Request, res: Response, next: NextFunction) {
+  try { return sendSuccess(res, await svc.setBudget(actor(req), (req.body as { budgetEur?: number })?.budgetEur as number), 'Transfer budget saved'); }
   catch (err) { return next(err); }
 }
 
@@ -66,8 +71,7 @@ export async function purchase(req: Request, res: Response, next: NextFunction) 
 
 export async function bootstrapRoster(req: Request, res: Response, next: NextFunction) {
   try {
-    const teams = (req.body?.teams ?? []) as svc.BootstrapTeamDto[];
-    return sendSuccess(res, await svc.bootstrapRoster(actor(req), teams));
+    return sendSuccess(res, await svc.bootstrapRoster(actor(req)));
   } catch (err) { return next(err); }
 }
 

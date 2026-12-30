@@ -94,7 +94,7 @@ describe('Transfers is built on the Squad → Lineup shell', () => {
   });
 
   it('the club\'s own desk is drawn for its staff; a member reads the market without a figure of it', () => {
-    const run = (effectiveAccess: object | undefined, src: string) => {
+    const run = (effectiveAccess: { canSetTransferBudget?: boolean; canUseTransferDesk?: boolean }, src: string, budget: object = { total: 48_000_000 }) => {
       /* eslint-disable-next-line no-new-func */
       const make = new Function('window', 'State', 'deps', `with (deps) {
         function _tfHasDesk() ${fnBody('_tfHasDesk')}}
@@ -104,7 +104,8 @@ describe('Transfers is built on the Squad → Lineup shell', () => {
       }`);
       const State = { context: { effectiveAccess }, club: { name: 'C' } };
       return make({ State }, State, {
-        _tfEconomy: () => ({ source: src, total: 48_000_000, committed: 0, available: 48_000_000 }), _tfTeamRegistry: () => [], _tfCtxId: () => 'c',
+        _access: (k: 'canSetTransferBudget') => !!effectiveAccess[k],
+        _tfEconomy: () => ({ source: src, committed: 0, available: 0, ...budget }), _tfTeamRegistry: () => [], _tfCtxId: () => 'c',
         _tfLiveListingCount: () => 2, _TF_SCOUT: { shortIds: {} }, _tfEsc: String, _tfMoney: (v: number) => `EUR ${v}`,
         _tfHasSession: () => true, _tfActivitySignals: () => ({ live: 3 }), _tfNeedCounts: () => ({ active: 1 }),
       }) as { head: string; act: string };
@@ -119,6 +120,11 @@ describe('Transfers is built on the Squad → Lineup shell', () => {
     expect([staff.head.includes('EUR 48000000'), staff.act.includes('Make offer')]).toEqual([true, true]);
     // The server has not answered, or could not: nothing is made up in its place.
     expect(run({ canUseTransferDesk: true }, 'demo').head).not.toContain('EUR');
+    // A budget nobody at the club entered is a dash, and only the people who keep its accounts are offered to enter one.
+    const none = run({ canUseTransferDesk: true }, 'server', { total: 0, entered: false }).head, older = run({ canUseTransferDesk: true }, 'server', { total: 7, entered: false }).head;
+    expect(none).toMatch(/Transfer budget<\/span><span class="sqlu-stat-v">—</);
+    expect(older).toMatch(/EUR 7<i>Not recorded<\/i>/);
+    expect([none, run({ canUseTransferDesk: true, canSetTransferBudget: true }, 'server').head].map((h) => h.includes('data-action="tfBudget"'))).toEqual([false, true]);
   });
 
   it('and Lineup itself is not touched — only its classes are scoped in', () => {
@@ -344,7 +350,10 @@ describe('the header is compact and premium, and the yellow is gone', () => {
   it('it names the module and the club, and states the five figures', () => {
     const f = fnBody('_tfHeaderHtml');
     expect(f).toContain('<h1>Transfers</h1>');
-    expect(f).toContain('State.club && State.club.name');
+    // the club's own name, from the one place that reads it; never a constant
+    expect(f).toContain('_tfHomeClubName()');
+    expect(f).not.toContain('FC Familista');
+    expect(fnBody('_tfHomeClubName')).toContain('State.club && State.club.name');
     // the figures are now stated in Lineup's own metric cards
     ["stat('Transfer budget'", "stat('Committed'", "stat('Available'",
      "stat('Active negotiations'", "stat('Shortlisted'", "stat('Live listings'",

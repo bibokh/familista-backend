@@ -97,7 +97,7 @@
       "public/app.css": 0
     },
     "sidebar-nav": {
-      "public/app.css": 39
+      "public/app.css": 36
     },
     "skeleton": {
       "public/app.css": 3
@@ -112,11 +112,11 @@
       "public/app.css": 3
     },
     "topbar": {
-      "public/app.css": 4
+      "public/app.css": 3
     }
   },
   "files": {
-    "public/app.css": 6980,
+    "public/app.css": 6975,
     "public/design-system/design-system.css": 0,
     "public/events/events.css": 199,
     "public/ui/fam-dialog.css": 0,

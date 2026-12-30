@@ -589,6 +589,7 @@ describe('the rollback rehearsal', () => {
       removed: [CANDIDATE_FILE],
     });
     expect(r.leftovers).toEqual([]);
+    expect(r.repositoryChanges).toEqual([]);
     expect(r.repositoryUntouched).toBe(true);
     expect(r.ok).toBe(true);
   }, 600_000);
