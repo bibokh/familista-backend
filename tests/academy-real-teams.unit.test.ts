@@ -46,6 +46,7 @@ function academy(o: { teams?: unknown[]; full?: Row[]; players?: Row[]; role?: s
     var _access = E.access, _thIsHydrated = function () { return _TH.state === 'ready'; }, _thRosterIsCurrent = function () { return E.current; };
     var _sqFlag = function () { return 'flag'; }, _lgPanel = E.panel, _lgEmpty = E.empty, _dirArrow = function () { return ''; }, _mcLocale = function () { return 'en-GB'; };
     var t = function (k) { return k; }, _famInlineToData = function (h) { return h; }, _famActiveClubId = function () { return 'club-a'; };
+    var _famOwn = function (k) { return k; };   // whose the boards are: tests/session-lifecycle.unit.test.ts
     ${CODES}\n${BLOCK}
     return { TA: _TA, F: _ACF, AT: AT, stage: _acStage, ages: _acAges, access: _acAccess, write: _acCanWrite, roster: _atRoster, ready: _atRosterReady, from: _atFromServer,
       portal: _acPortal, injured: _acInjured, ahead: _acAhead, lineup: _atLineup, team: _atTeam, shape: _atChosenFormation, responsible: _acResponsible, body: _atProfileBody, age: _atAgeFromDob, staffCount: _acStaffCount };`);

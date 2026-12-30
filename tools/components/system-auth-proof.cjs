@@ -258,8 +258,9 @@ module.exports = async function proofSystemAuth({ browser, check, OUT, ROOT, BAS
     const s = await session(DESKTOP, { token: TOKENS.clubAdmin });
     await s.page.waitForSelector('#sy-root [data-sy-auth="denied"]', { timeout: 15000 }).catch(() => {});
     const signOut = async () => {
-      await Promise.all([s.page.waitForResponse((r) => /\/auth\/logout$/.test(new URL(r.url()).pathname), { timeout: 10000 }).catch(() => null),
-        s.page.evaluate(() => { window.doLogout(); })]);
+      // Signing out ends with the page being replaced (FamSession, app.js; proved in P41): the next person starts in the new one.
+      await s.page.evaluate(() => { window.__signedOut = true; window.doLogout(); });
+      await s.page.waitForFunction(() => !window.__signedOut && document.readyState === 'complete' && typeof window._completeSignIn === 'function', null, { timeout: 15000 });
     };
     const signIn = async (who) => {
       await s.ctx.addCookies([{ name: 'access_token', value: TOKENS[who.token], domain: '127.0.0.1', path: '/', httpOnly: true }]);

@@ -883,13 +883,13 @@ describe('Owner Home: the ninth card, DESIGN SYSTEM CONTROL', () => {
     // The Owner Control mind map is markup in app.js styled by app.css, so the two moved on together
     // (as they did when model text began to be drawn as nodes styled by app.css).
     // The player card's note about parts a role may not read is the latest of the same kind.
-    expect(html).toContain('/app.css?v=20261228-staff-terms');
+    expect(html).toContain('/app.css?v=20261230-session-isolation');
     expect(html).not.toContain('/app.css?v=20261103-owner-visual');
     expect(html).not.toContain('/app.css?v=20261101-owner-control-map');
     expect(html).not.toContain('/app.css?v=20261020-ai-safe-text');
     // The AI Agents Operations Room's loader and entry moved app.js on again; app.css did not change.
     // Then the Chrome 156 CSP remediation (inline handlers moved to listeners) moved it on once more.
-    expect(html).toContain('/app.js?v=20261228-staff-terms');
+    expect(html).toContain('/app.js?v=20261230-session-isolation');
     expect(html).not.toContain('/app.js?v=20261103-owner-visual');
     expect(html).not.toContain('/app.js?v=20261101-owner-control-map');
     expect(html).not.toContain('/app.js?v=20261028-provenance');

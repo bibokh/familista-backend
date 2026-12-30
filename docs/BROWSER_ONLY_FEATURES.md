@@ -9,8 +9,14 @@ Being in the browser has three consequences for a club:
 
 - **Nobody else sees it.** A second coach, or the same coach on a phone, starts from nothing.
 - **It can disappear.** Clearing the browser's data, or a private window, removes it. It is in no backup.
-- **It outlives the session.** Signing out clears the account, not these entries. The next person who signs in on the
-  same computer finds them.
+- **It outlives the session.** Signing out does not remove these entries, because they are the only copy. They are filed
+  under the account that wrote them (`<key>@<account id>`, `_famOwn` in `public/app.js`), so the next person who signs in
+  on the same computer is not shown them, and the writer finds them again. That is a rule of the page, not encryption:
+  the text is still on that computer's disk.
+
+An entry saved before entries had an owner goes to the account that is already signed in when this version is first
+opened in that browser. If nobody is, nobody can say whose it is: it stays stored under its old key and is shown to
+nobody.
 
 ## Not kept at all
 
@@ -37,7 +43,7 @@ This is the largest gap, and the cheapest one to close for a lineup that belongs
 
 1. **Medical notes are health data outside the server's access rules, audit trail and backups.** They should move first,
    or the field should be removed. Since the change that added this page they are not shown to a reader who is not told
-   who is fit (a parent or a player who signs in on the coach's computer). That is a screen rule: the text is still in
+   who is fit, and no other account in the same browser is shown them. Those are rules of the page: the text is still in
    that browser's storage, and only moving it to the server protects it.
 2. **The first team's notes and templates are not filed by club.** Their keys carry a team id for an academy team and
    nothing for the first team, so somebody who works for two clubs in one browser reads the match notes and templates of
@@ -63,7 +69,7 @@ positions (`fam.sim.panels`, `familista.training.workspace.v1`), and the view se
 | MVP | First team lineup and formation: save them to the match through the existing route | No |
 | MVP | One record of formation, tactics and lineup per team, for the first team and the academy alike; the opponent's tactics belong to the match | Yes |
 | Phase 2 | Match notes, session templates and tactic presets, filed by club and team | Yes |
-| Phase 2 | File the remaining browser keys by club, and remove them at sign-out | No |
+| Phase 2 | File the first team's notes and templates by club as well as by account | No |
 
 The migrations are not part of this change. They stay in the separate migration proposal and need the owner's approval.
 
