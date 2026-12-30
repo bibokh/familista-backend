@@ -38,7 +38,7 @@
 
   var C = window.FamilistaProductDesignCore;
   var LIMITS = C.LIMITS;
-  var VERSION = '20261124-product-design-m7b';
+  var VERSION = '20261230-product-design-m7b1';
   // The released garments: templates/index.json names each one's reviewed template file; the server reads the same index.
   var TEMPLATE_DIR = '/product-design/templates/';
   var INDEX_URL = TEMPLATE_DIR + 'index.json?v=' + VERSION;
@@ -67,7 +67,7 @@
       // M7a: what the club's plan includes, as the session says (the server enforces it; this only offers it). Missing is
       // taken as included, so an older shell never hides a part the server would serve.
       var p = w.parts && typeof w.parts === 'object' ? w.parts : {};
-      return Object.freeze({ kind: 'CLUB', clubId: w.clubId, clubName: typeof w.clubName === 'string' ? w.clubName.slice(0, 120) : '',
+      return Object.freeze({ kind: 'CLUB', clubId: w.clubId, account: typeof w.account === 'string' ? w.account : '', clubName: typeof w.clubName === 'string' ? w.clubName.slice(0, 120) : '',
         role: w.role === 'MANAGER' || w.role === 'CLUB_ADMIN' ? w.role : '',
         parts: Object.freeze({ teamKit: p.teamKit !== false, brandKit: p.brandKit !== false, manufacturing: p.manufacturing !== false, reviews: p.reviews !== false, assistant: p.assistant !== false }) });
     }
@@ -3889,7 +3889,7 @@
     host.appendChild(h('div', { class: 'pd-shell pd-shell--loading' }, [h('p', { class: 'pd-loading', role: 'alert', text: T('The Design Studio could not open this workspace.') })]));
   }
   function mountRoom(host, verification) {
-    STORE_KEY = WS.kind === 'CLUB' ? STORE_BASE + '_club_' + WS.clubId : WS.kind === 'PERSONAL' ? STORE_BASE + '_creator_' + WS.creatorId : STORE_BASE;
+    STORE_KEY = WS.kind === 'CLUB' ? STORE_BASE + SERVER.clubRecord(WS) : WS.kind === 'PERSONAL' ? STORE_BASE + '_creator_' + WS.creatorId : STORE_BASE;
     STORE_UNREADABLE = STORE_KEY + '_unreadable';
     S = fresh(host);
     var mine = S;

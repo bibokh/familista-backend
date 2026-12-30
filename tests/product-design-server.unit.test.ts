@@ -201,6 +201,21 @@ describe('in a club (M2): the club’s own routes, and a record of its own', () 
     expect(A.readLink()).not.toBeNull();
   });
 
+  it('a club\'s record names the account that made it: a colleague\'s is another, and one from before accounts were named is not read and not touched', () => {
+    const { P, store } = load();
+    const of = (account?: unknown) => P.forWorkspace({ kind: 'CLUB', clubId: 'club-1', account });
+    const old = P.LINK_KEY + '_club_club-1';
+    of('u-1').writeLink({ projectId: id, revision: 2, fp: '0123abcd' });
+    expect(of('u-1').readLink()).toEqual({ projectId: id, revision: 2, fp: '0123abcd' });
+    expect(of('u-2').readLink()).toBeNull();
+    store[old] = store[old + '@u-1'];
+    expect([of('u-2').readLink(), of(undefined).readLink()]).toEqual([null, null]);
+    of('u-2').clearLink();
+    expect(store[old]).toBe(store[old + '@u-1']);
+    // the draft is filed under the same name as its link, and a name that is no account's is nobody's
+    expect(['u-1', '', undefined, 'a b', 7].map((account) => P.clubRecord({ clubId: 'club-1', account }))).toEqual(['_club_club-1@u-1', ...Array(4).fill('_club_club-1@nobody')]);
+  });
+
   it('sends a logo as its own bytes with its image type, reads an image as bytes, and offers the brand kit to clubs alone', async () => {
     const { P, calls } = load({ token: 'tkn', fetch: (url: string) => Promise.resolve(url.endsWith('/image')
       ? { ok: true, status: 200, blob: () => Promise.resolve('PNG-BYTES'), json: () => Promise.reject(new Error('not json')) }

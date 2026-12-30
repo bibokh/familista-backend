@@ -285,22 +285,41 @@ module.exports = async function proofSessionIsolation({ browser, check, OUT, ROO
     const again = await notes();
     check('P41 a medical note kept in this browser is shown to its writer (control), not to the next person, and is still there for the writer',
       wrote.join() === NOTE && coach.length === 0 && again.join() === NOTE, { wrote, coach, again });
-    // An entry from before notes had owners: nobody can say whose it is, so a person signing in is not handed it.
+    // Everything the version before this one kept here, as it filed it: nothing names its writer, so nobody can say whose it is.
+    const M = 'Legacymark';
+    const board = { teams: { [TEAM.a]: { id: TEAM.a, formation: { name: M } } } };
+    const own = { 'familista.training.mednotes.v1': [{ pid: PLAYER.a, text: M, ts: 1 }], 'familista.training.matchnotes.v1': [{ text: M, ts: 1 }], 'familista.training.templates.v1': [{ name: M }],
+      'familista.squad.tactics.v1': { clubId: CLUB.a, mentality: M }, 'familista.squad.tactics.opp.v1': { mentality: M }, 'familista.squad.tacpresets.v1': { [M]: { mentality: M } }, 'familista.squad.setups.v1': [{ name: M }], 'familista.academy.teams.v1': board };
+    const old = { ...own, 'familista.training.data.v2': { [M]: 1 }, 'familista.squad.lineup.v1': [{ name: M }], 'familista.transfers.listings.v1': [{ name: M }], 'familista.transfers.rivalclub.v1': [{ name: M }],
+      'familista.academy.v1': { [M]: 1 }, 'familista.academy.playerhistory.v1': { [M]: 1 },
+      ...Object.fromEntries(['mednotes.v1', 'matchnotes.v1', 'templates.v1', 'data.v2', 'workspace.v1'].flatMap((k) => ['elite', 'discovery'].map((band) => ['familista.training.' + k + '::academy:' + band, [{ text: M }]]))) };
+    const put = (all, owner) => s.page.evaluate(([x, o]) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(o ? k + '@' + o : k, JSON.stringify(v)); }, [all, owner || null]);
+    const restored = async () => { await s.page.reload({ waitUntil: 'load' }); await s.page.waitForFunction(() => State.user && State.user.id && State.context, null, { timeout: 15000 }); await sleep(500); };
+    // What the application itself reads back, by the functions its pages use, and what it draws or holds.
+    const reads = async () => {
+      const by = await s.page.evaluate((m) => Object.entries({ mednotes: _trMedNLoad(), matchnotes: _trMnLoad(), templates: _trTplLoad(), tactics: SQ_TACTICS, opponent: SQ_TACTICS_OPP, presets: SQ_TAC_PRESETS, setups: SQ_SETUPS, boards: _atLoad(),
+        listings: _tfListings(), rival: _tfRivalStore(), sessions: TR_DB }).filter(([, v]) => JSON.stringify(v || null).includes(m)).map(([k]) => k), M);
+      return by.concat((await holds(s.page, { legacy: M }, false)).filter((x) => !x.endsWith('localStorage')));
+    };
+    const untouched = () => s.page.evaluate((x) => Object.entries(x).filter(([k, v]) => localStorage.getItem(k) !== JSON.stringify(v)).map(([k]) => k), old);
+    await put(own, PEOPLE.adminA6.id);
+    await restored();
+    const mine = await reads();
+    await s.page.evaluate((keys) => keys.forEach((k) => localStorage.removeItem(k)), Object.keys(own).map((k) => k + '@' + PEOPLE.adminA6.id));
+    await put(old);
+    await restored();                                  // signed in when this version first opens over the old entries
+    const first = await reads();
+    await work(s.page);
     await markDocument(s.page);
     await signOut(s.page);
-    await s.page.evaluate(([pid, text]) => { localStorage.setItem('familista.training.mednotes.v1', JSON.stringify([{ pid, text: text + ' (old)', ts: 1 }])); localStorage.removeItem('familista.kept.owners'); }, [PLAYER.a, NOTE]);
-    await signIn(s.page, 'coachA');
-    const handed = await notes();
-    await s.page.reload({ waitUntil: 'load' });
-    await s.page.waitForFunction(() => State.user && State.user.id, null, { timeout: 15000 });
-    const later = await notes();
-    const kept = await s.page.evaluate(() => !!localStorage.getItem('familista.training.mednotes.v1'));
-    check('P41 a note without an owner is handed to nobody who signs in, then or after a reload, and is not deleted', handed.length === 0 && later.length === 0 && kept, { handed, later, kept });
-    await s.page.evaluate(() => localStorage.removeItem('familista.kept.owners'));
-    await s.page.reload({ waitUntil: 'load' });
-    await s.page.waitForFunction(() => State.user && State.user.id, null, { timeout: 15000 });
-    const claimed = await notes();
-    check('P41 the account already signed in when this version is first opened keeps what it wrote', claimed.join() === NOTE + ' (old)', { claimed });
+    await signIn(s.page, 'coachA');                    // …and somebody who signs in afterwards
+    const next = await reads();
+    await restored();
+    const again2 = await reads();
+    const changed = await untouched();
+    check('P41 control: the same records, filed under his account, are read back by every page that keeps one', ['mednotes', 'matchnotes', 'templates', 'tactics', 'opponent', 'presets', 'setups', 'boards'].every((k) => mine.includes(k)), { mine });
+    check('P41 records without an owner are given to nobody: not to the account signed in when this version first opens, not to the next one', first.length === 0 && next.length === 0 && again2.length === 0, { first, next, again: again2 });
+    check('P41 …and all of them stay in this browser exactly as they were', Object.keys(old).length === 24 && changed.length === 0, { records: Object.keys(old).length, changed });
     await s.page.screenshot({ path: path.join(OUT, 'session-isolation-last.png') });
     await s.ctx.close();
   }

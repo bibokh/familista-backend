@@ -183,14 +183,20 @@ describe('who may do what is the server\'s answer', () => {
   });
 });
 
-describe('nothing invented is stored, and what was stored before is removed', () => {
-  it('drops the old stores of players, history and sessions, and leaves everybody else\'s alone', () => {
-    const A = academy({ store: {
-      'familista.academy.v1': '{}', 'familista.academy.playerhistory.v1': '{}', 'familista.training.v1::academy:elite': '{}',
+describe('nothing invented is stored, and what was stored before is neither read nor deleted', () => {
+  it('a team\'s board keeps the board\'s own fields, and the old stores stay as they were: somebody may have typed notes there', () => {
+    const old = {
+      'familista.academy.v1': '{"players":["Invented Name"]}', 'familista.academy.playerhistory.v1': '{}', 'familista.training.data.v2::academy:elite': '{}',
+      'familista.training.mednotes.v1::academy:elite': '[{"text":"typed"}]', 'familista.training.matchnotes.v1::academy:elite': '[{"text":"typed"}]',
       'familista.training.templates.v1::academy:elite': '[]', 'familista.squad.lineup.v1': 'mine',
+    };
+    const A = academy({ store: {
+      ...old,
       'familista.academy.teams.v1': JSON.stringify({ teams: { performance: { id: 'performance', players: { ac1: {} }, staff: [{}], formation: { name: '3-3-2' } } } }),
     } });
-    expect([...A.store.keys()].sort()).toEqual(['familista.academy.teams.v1', 'familista.squad.lineup.v1', 'familista.training.templates.v1::academy:elite']);
+    expect([...A.store.keys()].sort()).toEqual([...Object.keys(old), 'familista.academy.teams.v1'].sort());
+    expect(Object.fromEntries(Object.keys(old).map((k) => [k, A.store.get(k)]))).toEqual(old);
+    expect(JSON.stringify([A.TA, A.team('performance')])).not.toMatch(/Invented Name|typed/);
     expect(JSON.parse(A.store.get('familista.academy.teams.v1')!).teams.performance).toEqual({ id: 'performance', formation: { name: '3-3-2' } });
   });
 

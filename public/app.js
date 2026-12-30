@@ -918,25 +918,13 @@ const FamSession = (function () {
 // Notes, templates, tactics and academy boards have no place on the server yet (docs/BROWSER_ONLY_FEATURES.md), so this
 // browser holds the only copy and signing out cannot delete it. It is filed under the account instead, and an account
 // reads its own. With nobody signed in, and in a page whose session has ended, the owner is "nobody".
+//
+// Entries from before this rule carry no owner, and nothing in them says who wrote them. Being signed in when this version
+// first opens does not make them that person's: the computer may be shared. So they are in quarantine where they are:
+// nothing in this application reads, assigns, renames or deletes an entry without an owner.
 function _famOwn(key) {
   var id = !FamSession.ended() && State.user && State.user.id;
   return key + '@' + (id || 'nobody');
-}
-var _FAM_KEPT = /^familista\.(training|squad|academy|transfers)\.[^@]+$/;   // written before entries named their owner
-/**
- * Entries from before this rule do not say whose they are. The account already signed in when this version is first
- * opened here keeps them; if nobody is, they are left where they are and shown to nobody. Decided once per browser, so
- * the next person to sign in is never handed them.
- */
-function _famClaimKept(user) {
-  try {
-    var L = window.localStorage, DONE = 'familista.kept.owners', i, k, old = [];
-    if (L.getItem(DONE)) return;
-    L.setItem(DONE, '1');
-    if (!user || !user.id) return;
-    for (i = 0; i < L.length; i++) { k = L.key(i); if (_FAM_KEPT.test(k)) old.push(k); }
-    old.forEach(function (x) { L.setItem(x + '@' + user.id, L.getItem(x)); L.removeItem(x); });
-  } catch (_) { /* private mode: nothing was kept */ }
 }
 /** Read when the script loads, before anybody is known, and again here for the person who is. */
 function _famLoadKept() {
@@ -1033,7 +1021,6 @@ async function _completeSignIn(data, err) {
 
   // What this page still had under way was asked for nobody, or for somebody else.
   if (!FamSession.begin(user)) return;
-  _famClaimKept(null);
   State.token = at;   // in-memory for WS/SSE ?token= param
   State.user  = user;
   // Who this is, as far as the platform is concerned, belonged to the session that just ended.
@@ -1634,7 +1621,6 @@ async function tryAutoLogin() {
       if (user && user.id) {
         State.user = user;
         FamSession.restored(user);
-        _famClaimKept(user);
         // Populate the in-memory access token so the Authorization: Bearer
         // header is attached to subsequent cross-site API calls. The SPA
         // (familista-v5) and API (familista-backend) are different origins, so
@@ -1684,7 +1670,6 @@ async function tryAutoLogin() {
           State.user = (mb && (mb.data || mb)) || null;
           if (State.user && State.user.id) {
             FamSession.restored(State.user);
-            _famClaimKept(State.user);
             if (State.user.mfaEnrolmentRequired === true) { _famShowMfaSetup(); return; }
             bootApp(); return;
           }
@@ -3536,11 +3521,11 @@ var _PD_ROOM = { state: 'idle', waiting: [] };
 // boundary: every club design route checks the role, the entitlement and each project's club on the server
 // (src/routes/club-design.routes.ts), and the database holds each club to its own rows.
 function _loadClubDesign(done) {
-  _famLoadRoom(_PD_ROOM, '20261124-product-design-m7b', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-collections.js', '/product-design/pd-requests.js', '/product-design/pd-review.js', '/product-design/pd-present.js', '/product-design/pd-team.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done,
+  _famLoadRoom(_PD_ROOM, '20261230-product-design-m7b1', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-collections.js', '/product-design/pd-requests.js', '/product-design/pd-review.js', '/product-design/pd-present.js', '/product-design/pd-team.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done,
     function () { return _access('canDesignClubKits'); });
 }
 function _loadProductDesign(done) {
-  _famLoadOwnerRoom(_PD_ROOM, '20261124-product-design-m7b', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-manufacturing.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done);
+  _famLoadOwnerRoom(_PD_ROOM, '20261230-product-design-m7b1', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-manufacturing.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done);
 }
 
 // ── NAVIGATION ──
@@ -4050,6 +4035,8 @@ function navTo(page, el, _opts) {
       var _club = (_ctx.availableClubs || []).filter(function (c) { return c && c.id === _ctx.clubId; })[0];
       window.renderFamilistaProductDesign(_pdClub, { workspace: {
         kind: 'CLUB', clubId: String(_ctx.clubId),
+        // Whose draft it is: a draft in this browser belongs to the account that made it, not to the club's next administrator.
+        account: String((window.State.user && State.user.id) || ''),
         clubName: (_club && _club.name) || '',
         role: String((window.State.user && State.user.role) || ''),
         // M7a: the parts of the studio the club's plan includes, as the session says (the server enforces them).
@@ -52376,14 +52363,13 @@ var _AT_DB = null;
 var AT_BOARD_KEYS = ['id', 'formation', 'tactics', 'tactics2', 'tacticsSet', 'formationSet', 'lineup', 'board'];
 
 // Per-team scoped store on this device: teams[<team id>] holds that team's boards and nothing else.
-// Stores of players, staff and records that were invented in the browser are dropped here.
+// The stores of players, staff and records an earlier version kept in the browser are not read. They stay where they are:
+// beside what was invented, somebody may have typed notes there (see _famOwn).
 function _atLoad() {
   if (_AT_DB) return _AT_DB;
   _AT_DB = { teams: {} };
   try {
-    var L = window.localStorage, i, k, gone = [];
-    for (i = 0; i < L.length; i++) { k = L.key(i); if (/^familista\.academy\.(v1|playerhistory\.v1)(@|$)/.test(k) || (/::academy:(discovery|development|performance|elite|propath)(@|$)/.test(k) && k.indexOf('.templates.') < 0)) gone.push(k); }
-    gone.forEach(function (x) { L.removeItem(x); });
+    var L = window.localStorage;
     var raw = L.getItem(_famOwn(AT_KEY)); if (raw) { var o = JSON.parse(raw); if (o && o.teams) _AT_DB = o; }
     Object.keys(_AT_DB.teams).forEach(function (x) { Object.keys(_AT_DB.teams[x]).forEach(function (f) { if (AT_BOARD_KEYS.indexOf(f) < 0) delete _AT_DB.teams[x][f]; }); });
     if (raw) L.setItem(_famOwn(AT_KEY), JSON.stringify(_AT_DB));

@@ -14,9 +14,10 @@ Being in the browser has three consequences for a club:
   on the same computer is not shown them, and the writer finds them again. That is a rule of the page, not encryption:
   the text is still on that computer's disk.
 
-An entry saved before entries had an owner goes to the account that is already signed in when this version is first
-opened in that browser. If nobody is, nobody can say whose it is: it stays stored under its old key and is shown to
-nobody.
+**Entries from before they named an owner are in quarantine.** No record of that time says who wrote it (a medical note is
+a player's id, a text and a time), and being signed in when this version first opens proves nothing on a shared computer.
+So no account is given them. They stay under their old keys, exactly as they were: nothing in the application reads,
+assigns, renames or deletes them. Anybody who needs one copies it out of the version before this one.
 
 ## Not kept at all
 

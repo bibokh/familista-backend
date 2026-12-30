@@ -331,13 +331,19 @@
   function creatorMe() { return client(CREATOR_BASE, LINK_KEY + '_creator_probe').api.me(); }
   var platform = client(BASE, LINK_KEY);
   /**
+   * What names a club's record in this browser: the club and the account that made it. The draft and the link to its saved
+   * design carry the same name, so one is never opened with the other's. A record from before accounts were named belongs
+   * to nobody that can be told: it is not read, and it stays where it is.
+   */
+  function clubRecord(w) { return '_club_' + w.clubId + '@' + (typeof w.account === 'string' && CLUB_ID.test(w.account) ? w.account : 'nobody'); }
+  /**
    * The client of the workspace the room is open in: { kind: 'PLATFORM' }, or { kind: 'CLUB', clubId } — the club the
    * session has open, which only names the record kept in this browser; the server serves the session's own club, never
    * one a request names. Anything else is refused (null), never guessed.
    */
   function forWorkspace(w) {
     if (!w || w.kind === 'PLATFORM') return platform;
-    if (w.kind === 'CLUB' && typeof w.clubId === 'string' && CLUB_ID.test(w.clubId)) return client(CLUB_BASE, LINK_KEY + '_club_' + w.clubId);
+    if (w.kind === 'CLUB' && typeof w.clubId === 'string' && CLUB_ID.test(w.clubId)) return client(CLUB_BASE, LINK_KEY + clubRecord(w));
     // P3: a creator's own workspace; the id only names the record kept in this browser, the server serves the session's.
     if (w.kind === 'PERSONAL' && typeof w.creatorId === 'string' && UUID.test(w.creatorId)) return client(CREATOR_BASE, LINK_KEY + '_creator_' + w.creatorId);
     return null;
@@ -346,7 +352,7 @@
   /** The Platform Owner's manufacturing console's client (M4), made once. */
   function manufacturing() { if (!mfg) mfg = client(MFG_BASE, LINK_KEY + '_manufacturing').api; return mfg; }
   return Object.freeze({ BASE: platform.BASE, LINK_KEY: platform.LINK_KEY, ORIGINS: ORIGINS, api: platform.api, fingerprint: fingerprint,
-    readLink: platform.readLink, writeLink: platform.writeLink, clearLink: platform.clearLink, CLUB_BASE: CLUB_BASE, forWorkspace: forWorkspace,
+    readLink: platform.readLink, writeLink: platform.writeLink, clearLink: platform.clearLink, CLUB_BASE: CLUB_BASE, clubRecord: clubRecord, forWorkspace: forWorkspace,
     CREATOR_BASE: CREATOR_BASE, creator: creator, creatorMe: creatorMe,
     MFG_BASE: MFG_BASE, manufacturing: manufacturing });
 }));

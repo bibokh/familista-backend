@@ -62,8 +62,8 @@ module.exports = async function p18(H) {
     await page.waitForFunction(() => { const s = window.__familistaProductDesignMetrics().server; return s.state === 'saved' && s.linked && !s.busy; }, null, { timeout: 30000 });
     const srv = (await M(page)).server;
     const row = await db.designProject.findUnique({ where: { id: srv.projectId || '' } });
-    const stored = await page.evaluate(() => ({ club: !!localStorage.getItem('familista_product_design_draft_v1_club_club-1'), platform: localStorage.getItem('familista_product_design_draft_v1'),
-      link: !!localStorage.getItem('familista_product_design_link_v1_club_club-1'), platformLink: localStorage.getItem('familista_product_design_link_v1') }));
+    const stored = await page.evaluate(() => ({ club: !!localStorage.getItem('familista_product_design_draft_v1_club_club-1@' + State.user.id), platform: localStorage.getItem('familista_product_design_draft_v1'),
+      link: !!localStorage.getItem('familista_product_design_link_v1_club_club-1@' + State.user.id), platformLink: localStorage.getItem('familista_product_design_link_v1') }));
     const calls = log.requests.filter((r) => /\/api\/v1\/(club-design|system\/product-design)\//.test(r.path)).map((r) => r.method + ' ' + r.path);
     check('P18 a save lands in the club’s workspace: the club’s route only, a CLUB project of this club, the club’s own draft and record in this browser, the platform’s untouched',
       !!row && row.ownerKind === 'CLUB' && row.clubId === 'club-1' && calls.length > 0 && calls.every((c) => c.includes('/api/v1/club-design/'))
@@ -162,6 +162,31 @@ module.exports = async function p18(H) {
       check('P18 the administrator of a club that is not entitled is not offered it, and the server says why (negative control)',
         !offered && r.status === 403 && r.body.code === 'DESIGN_STUDIO_NOT_ENABLED', { offered, status: r.status, code: r.body.code });
     } finally { await c3.close(); }
+  }
+
+  // ── a draft from before drafts named their maker ─────────────────────────────────────────────────────────────────
+  {
+    const { ctx: c5, page: p5 } = await open({ width: 1672, height: 941 }, 'en-GB', { as: 'clubAdmin', hash: '/#club-design', wait: false });
+    try {
+      const name = () => p5.evaluate(() => (document.querySelector('#pd-club-root .pd-docname') || {}).value);
+      const shown = async () => { await p5.reload({ waitUntil: 'load' }); await metricsReady(p5); await p5.waitForSelector('#pd-club-root .pd-docname', { timeout: 30000 }); return { name: await name(), linked: (await M(p5)).server.linked }; };
+      await metricsReady(p5);
+      await p5.fill('#pd-club-root .pd-docname', 'Legacymark kit');
+      await p5.waitForFunction(() => /Legacymark kit/.test(localStorage.getItem('familista_product_design_draft_v1_club_club-1@' + State.user.id) || ''), null, { timeout: 15000 });
+      const mine = await shown();
+      // The same draft and a link to a saved design, as the version before this one filed them: by the club alone.
+      const old = await p5.evaluate(() => {
+        const D = 'familista_product_design_draft_v1_club_club-1', L = 'familista_product_design_link_v1_club_club-1', me = '@' + State.user.id;
+        window.FamilistaProductDesignServer.forWorkspace({ kind: 'CLUB', clubId: 'club-1', account: State.user.id }).writeLink({ projectId: '41c00000-0000-4000-8000-000000000001', revision: 1, fp: '0123abcd' });
+        for (const k of [D, L]) { localStorage.setItem(k, localStorage.getItem(k + me)); }
+        window.addEventListener('pagehide', () => { for (const k of [D, L]) localStorage.removeItem(k + me); });
+        return [localStorage.getItem(D), localStorage.getItem(L)];
+      });
+      const after = await shown();
+      const kept = await p5.evaluate(() => ['draft', 'link'].map((k) => localStorage.getItem('familista_product_design_' + k + '_v1_club_club-1')));
+      check('P18 a club draft that does not say who made it is opened for nobody, nor is its link to a saved design, and both stay as they were; control: his own draft opens',
+        mine.name === 'Legacymark kit' && old.every(Boolean) && after.name !== 'Legacymark kit' && !!after.name && after.linked === false && kept.join('|') === old.join('|'), { mine, after, untouched: kept.join('|') === old.join('|') });
+    } finally { await c5.close(); }
   }
 
   // ── in German ────────────────────────────────────────────────────────────────────────────────────────────────────

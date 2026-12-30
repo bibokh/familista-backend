@@ -65,8 +65,8 @@ function page(o: { user?: { id: string } | null; stored?: Record<string, string>
   };
   win.State = State;
   vm.createContext(sandbox);
-  vm.runInContext(`${CLIENT}\n${RESTORE}\n;this.__o = { api: FamilistaAPI, session: FamSession, own: _famOwn, claim: _famClaimKept, restore: tryAutoLogin };`, sandbox);
-  const out = sandbox.__o as { api: Api; session: Session; own: (k: string) => string; claim: (u: unknown) => void; restore: () => Promise<void> };
+  vm.runInContext(`${CLIENT}\n${RESTORE}\n;this.__o = { api: FamilistaAPI, session: FamSession, own: _famOwn, restore: tryAutoLogin };`, sandbox);
+  const out = sandbox.__o as { api: Api; session: Session; own: (k: string) => string; restore: () => Promise<void> };
   const L = win.localStorage as ReturnType<typeof storage>;
   if (o.user) { out.session.begin(o.user); State.user = o.user; State.token = 'token-of-' + o.user.id; }
   const to = (url: string) => calls.filter((c) => c.url === url);
@@ -310,14 +310,27 @@ describe('what a page keeps in the browser is filed under its writer', () => {
     p.session.end();
     expect(p.own(NOTES)).toBe(NOTES + '@nobody');
   });
-  it('an entry without an owner goes to the account already signed in, once; signing in later is handed nothing, and nothing is deleted', () => {
-    const old = { [NOTES]: 'note', 'familista.locale': 'ar' };
+  it('an entry without an owner is given to nobody: not to the person restored, not to one who signs in, and it is not touched', async () => {
+    const old = { [NOTES]: 'note', [NOTES + '::academy:elite']: 'note', 'familista.academy.v1': '{}', 'familista.squad.tactics.v1': '{}' };
+    const kept = (p: ReturnType<typeof page>) => Object.fromEntries(Array.from({ length: p.L.length }, (_, i) => p.L.key(i)!).filter((k) => k !== ACCOUNT).map((k) => [k, p.L.getItem(k)]));
     const here = page({ stored: { ...old } });
-    here.claim(ALICE);
-    expect([here.L.getItem(NOTES), here.L.getItem(NOTES + '@alice'), here.L.getItem('familista.locale')]).toEqual([null, 'note', 'ar']);
+    const restoring = here.restore();
+    await settle();
+    here.to('/auth/me')[0].answer({ data: ALICE });
+    await settle();
+    here.to('/auth/refresh')[0].answer({ data: { accessToken: 'a-token' } });
+    await restoring;
+    expect([here.State.user, here.L.getItem(here.own(NOTES))]).toEqual([ALICE, null]);
+    expect(kept(here)).toEqual(old);
     const later = page({ stored: { ...old } });
-    later.claim(null); later.claim(BOB);
-    expect([later.L.getItem(NOTES), later.L.getItem(NOTES + '@bob')]).toEqual(['note', null]);
+    later.session.begin(BOB); later.State.user = BOB;
+    expect(later.L.getItem(later.own(NOTES))).toBeNull();
+    later.session.end();
+    expect(kept(later)).toEqual(old);
+  });
+  it('and nothing in the application renames or deletes one', () => {
+    const removals = APP.split('\n').filter((l) => /\bL\.removeItem\(|localStorage\.(removeItem|clear)\(/.test(l)).map((l) => (/(?:removeItem|clear)\(([^)]*)\)/.exec(l) || [])[1]);
+    expect(removals).toEqual(["'familista.locale'", "'fam_token'", "'fam_refresh'", "'fam_user'"]);
   });
   it('every note, template, tactic, board and listing is read and written through that rule', () => {
     const direct = APP.split('\n').filter((l) => /(localStorage|\bL)\.(getItem|setItem)\((SQ_|TR_|_TR_|MN_|MEDN_|AT_|TF_)/.test(l));
