@@ -453,6 +453,23 @@ const FamilistaAPI = (function () {
     return _gen;
   }
 
+  // A request belongs to the session it was sent in. `_session` moves when somebody signs in or out, and an answer that
+  // comes back to a different number is dropped here, whatever became of the abort, so no caller ever sees it. Once this
+  // page's session has ended (`_over`) nothing more is sent in its name: the cookies outlive it by a moment. A request
+  // that carries no session (auth: false: signing in, the health check) is outside all of this.
+  let _session = 0;
+  let _over = false;
+  // Which club the server answers for. It moves with every accepted change of club or team, so a read asked for the
+  // club just left is neither joined nor kept for the one now open.
+  let _scope = 0;
+  function _assertSession(session, url) {
+    if (!_over && session === _session && !(typeof FamSession !== 'undefined' && FamSession.check())) return;
+    throw new ApiError({ code: 'ABORTED', status: 0, url, message: 'Request cancelled', userMessage: 'Request cancelled' });
+  }
+  function beginSession() { _session++; _cache.clear(); _inflight.clear(); }
+  /** Ends the session for every request. Returns the token refresh still under way, if there is one. */
+  function endSession() { _over = true; beginSession(); newGeneration(); return _refreshing; }
+
   /** A correlation id for one call. A label, and nothing more. */
   function _famNextRequestId() {
     try {
@@ -463,6 +480,8 @@ const FamilistaAPI = (function () {
 
   async function rawFetch(method, url, opts) {
     opts = opts || {};
+    const session = opts._session === undefined ? _session : opts._session;
+    if (opts.auth !== false) _assertSession(session, url);
     const controller = new AbortController();
     const cancellable = method === 'GET' && opts.cancelOnNav !== false && opts.auth !== false;
     if (cancellable) _live.add(controller);
@@ -518,6 +537,7 @@ const FamilistaAPI = (function () {
       const text = await res.text().catch(() => '');
       if (text) { try { body = JSON.parse(text); } catch (_) { body = { message: text }; } }
     }
+    if (opts.auth !== false) _assertSession(session, url);
 
     if (!res.ok) {
       const apiErr = mapHttpStatus(res.status, body, url);
@@ -530,16 +550,25 @@ const FamilistaAPI = (function () {
     return body;
   }
 
+  /** The account an access token was issued to, or null when it cannot be read. */
+  function _subjectOf(token) {
+    try { return String(JSON.parse(atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || '') || null; } catch (_) { return null; }
+  }
+
   function refreshTokens() {
     // refresh_token HttpOnly cookie is sent automatically — no manual token.
     if (_refreshing) return _refreshing;
+    const session = _session;
     _refreshing = (async () => {
       try {
         const body = await rawFetch('POST', FAM_CONFIG.API_BASE + '/auth/refresh',
           { auth: false });
         const data = body && (body.data || body);
         const at   = data && (data.accessToken || (data.tokens && data.tokens.accessToken));
-        if (!at) return false;
+        if (!at || _over || session !== _session) return false;
+        // The cookie belongs to the browser, not to this page: another tab may have signed somebody else in since.
+        const subject = _subjectOf(at);
+        if (subject && State.user && State.user.id && subject !== String(State.user.id)) { FamSession.end({ elsewhere: true }); return false; }
         State.token = at;   // update in-memory token for WS/SSE
         return true;
       } catch (_) {
@@ -569,7 +598,7 @@ const FamilistaAPI = (function () {
   const READ_TTL_MS = 4000;
 
   function _cacheKey(method, url, opts) {
-    return method + ' ' + url + (opts && opts.auth === false ? ' |anon' : '');
+    return _session + '.' + _scope + ' ' + method + ' ' + url + (opts && opts.auth === false ? ' |anon' : '');
   }
   function invalidateReadCache() { _cache.clear(); }
   function _sweep(now) {
@@ -601,6 +630,8 @@ const FamilistaAPI = (function () {
       try {
         return await rawFetch(method, url, opts);
       } catch (err) {
+        // The session went while this was out: no refresh and no second attempt, which would go out as somebody else.
+        if (opts.auth !== false) _assertSession(opts._session, url);
         // R7: this session may only enrol in two-step sign-in.
         if (err.status === 403 && err.body && err.body.code === 'MFA_ENROLMENT_REQUIRED') {
           try { if (window._famShowMfaSetup) window._famShowMfaSetup(); } catch (_) {}
@@ -638,13 +669,13 @@ const FamilistaAPI = (function () {
   }
 
   async function request(method, urlOrPath, opts) {
-    opts = opts || {};
+    opts = Object.assign({}, opts, { _session: _session });
     const url = /^https?:/.test(urlOrPath) ? urlOrPath : (FAM_CONFIG.API_BASE + (urlOrPath.startsWith('/') ? '' : '/') + urlOrPath);
 
     // A write changes what every read would answer, so the held reads go.
     if (method !== 'GET') {
       const out = attemptRequest(method, url, opts);
-      out.then(function () { invalidateReadCache(); }, function () {});
+      out.then(function () { if (/\/me\/context$/.test(url)) _scope++; invalidateReadCache(); }, function () {});
       return out;
     }
     if (opts.fresh) return attemptRequest(method, url, opts);
@@ -670,6 +701,9 @@ const FamilistaAPI = (function () {
     request,
     invalidateReadCache,
     newGeneration,
+    beginSession,
+    endSession,
+    sessionNumber: () => _session,
     inflightCount: () => _inflight.size,
     liveCount: () => _live.size,
     get:    (path, opts) => request('GET',    path, opts),
@@ -785,6 +819,119 @@ const BackendHealth = (function () {
   return { start, stop, ping, check, notifyOffline, retryNow };
 })();
 
+// ── Session lifecycle ────────────────────────────────────────────────────
+//
+// One page load serves one session. What a session loads ends up in State, in the caches of this file and of every page
+// module, in timers, in sockets and in the drawn pages. No list of things to empty stays complete, so ending a session
+// closes the request layer, empties what is shared, has the server revoke the session, and then REPLACES THE PAGE:
+// whatever was missed goes with the document that held it, and the next person starts in a new one.
+//
+// The cookies belong to the browser and not to one tab, so the account the browser is signed in as is written where its
+// other tabs see it: an account id, 'ending' until the server has confirmed a sign-out, 'out' after. Never a token, a
+// name or an address. A tab holding another account's page sees the change, or meets it on its next request, and ends.
+const FamSession = (function () {
+  const KEY = 'familista.session.account';
+  const NOTICE = 'familista.session.signedout';
+  const REVOKE_MS = 3000;            // how long a sign-out waits for the server before the page goes anyway
+  const EMPTY = JSON.stringify(State);
+  let _ended = false;
+
+  function mark() { try { return window.localStorage.getItem(KEY); } catch (_) { return null; } }
+  function setMark(v) { try { window.localStorage.setItem(KEY, v); } catch (_) { /* private mode: this tab only */ } }
+  function account() { return State.user && State.user.id ? String(State.user.id) : null; }
+  // The address goes too: it names the page the last person was on. replace() leaves no entry to come back to.
+  function leave() { window.location.replace(window.location.pathname); }
+
+  /** Asks the server to revoke this browser's session. True once it has. */
+  async function revoke() {
+    try { await FamilistaAPI.rawFetch('POST', FAM_CONFIG.API_BASE + '/auth/logout', { auth: false, timeoutMs: REVOKE_MS }); } catch (_) { return false; }
+    if (mark() === 'ending') setMark('out');   // unless somebody has signed in meanwhile
+    return true;
+  }
+
+  /**
+   * Ends this page's session, once. `elsewhere`: another tab already signed out or signed somebody else in, so there is
+   * nothing to revoke here, and revoking would sign that person out.
+   */
+  function end(opts) {
+    if (_ended) return;
+    _ended = true;
+    const elsewhere = !!(opts && opts.elsewhere);
+    const refreshing = FamilistaAPI.endSession();
+    if (!elsewhere) setMark('ending');
+    document.documentElement.classList.add('fam-session-over');   // app.css: nothing but the sign-in screen is drawn
+    const login = document.getElementById('login-screen');
+    if (login) { login.style.display = 'flex'; login.inert = true; }   // not usable until the new page is there
+    const blank = JSON.parse(EMPTY);
+    Object.keys(State).forEach(function (k) { if (k in blank) State[k] = blank[k]; else delete State[k]; });
+    try { window.sessionStorage.clear(); window.sessionStorage.setItem(NOTICE, '1'); } catch (_) { /* private mode */ }
+    if (elsewhere) { leave(); return; }
+    // A refresh already on its way would set new cookies after the sign-out cleared them, so it is let finish first.
+    Promise.race([Promise.resolve(refreshing), new Promise(function (ok) { setTimeout(ok, REVOKE_MS); })]).then(revoke).then(leave, leave);
+  }
+
+  /** Somebody signed in. False when this page belonged to another account, or is on its way out: it is being replaced. */
+  function begin(user) {
+    const id = String((user && user.id) || '');
+    const was = account();
+    if (_ended) return false;
+    if (id) setMark(id);
+    if (was && was !== id) { end({ elsewhere: true }); return false; }
+    FamilistaAPI.beginSession();
+    return true;
+  }
+
+  /** The session this load restored is whose the browser is; the other tabs are told. */
+  function restored(user) { if (user && user.id) setMark(String(user.id)); }
+
+  /** True when this page's session is over, noticing first whether another tab has changed the account. */
+  function check() {
+    if (_ended) return true;
+    const id = account(), now = mark();
+    if (!id || !now || now === id) return false;
+    end({ elsewhere: true });
+    return true;
+  }
+
+  /** A sign-out the server never confirmed (no network, a closed tab) is finished before anything is restored. */
+  async function finishSignOut() {
+    if (mark() !== 'ending') return false;
+    await revoke();
+    return true;
+  }
+
+  function notice() {
+    let said = null;
+    try { said = window.sessionStorage.getItem(NOTICE); window.sessionStorage.removeItem(NOTICE); } catch (_) { /* private mode */ }
+    if (said && !account()) showToast('Logged out successfully', 'info');
+  }
+
+  window.addEventListener('storage', function (e) { if (e.key === KEY) check(); });
+  // A page the browser kept whole and brings back with Back was asleep while the account changed.
+  window.addEventListener('pageshow', function (e) { if (e.persisted && check()) leave(); });
+
+  return { begin, end, check, restored, finishSignOut, notice, ended: function () { return _ended; } };
+})();
+
+// ── What a page keeps in this browser belongs to the account that wrote it ─
+//
+// Notes, templates, tactics and academy boards have no place on the server yet (docs/BROWSER_ONLY_FEATURES.md), so this
+// browser holds the only copy and signing out cannot delete it. It is filed under the account instead, and an account
+// reads its own. With nobody signed in, and in a page whose session has ended, the owner is "nobody".
+//
+// Entries from before this rule carry no owner, and nothing in them says who wrote them. Being signed in when this version
+// first opens does not make them that person's: the computer may be shared. So they are in quarantine where they are:
+// nothing in this application reads, assigns, renames or deletes an entry without an owner.
+function _famOwn(key) {
+  var id = !FamSession.ended() && State.user && State.user.id;
+  return key + '@' + (id || 'nobody');
+}
+/** Read when the script loads, before anybody is known, and again here for the person who is. */
+function _famLoadKept() {
+  _sqSetupsLoad(); _sqTacticsLoad(); _sqTacOppLoad(); _sqTacPresetsLoad();
+  _AT_DB = null; _atLoad();
+}
+
 // ── Legacy helpers — kept so the rest of the file works unchanged ────────
 async function api(endpoint, options) {
   options = options || {};
@@ -872,6 +1019,8 @@ async function _completeSignIn(data, err) {
     return err('Login succeeded but token missing — please retry.');
   }
 
+  // What this page still had under way was asked for nobody, or for somebody else.
+  if (!FamSession.begin(user)) return;
   State.token = at;   // in-memory for WS/SSE ?token= param
   State.user  = user;
   // Who this is, as far as the platform is concerned, belonged to the session that just ended.
@@ -914,16 +1063,13 @@ function _famShowMfaSetup() {
 window._famShowMfaSetup = _famShowMfaSetup;
 
 function famMfaSetupDone() {
-  try { FamilistaAPI.invalidateReadCache(); } catch (_) {}
-  api('/auth/logout', { method: 'POST' }).catch(() => {});
-  State.token = null;
-  State.user  = null;
   // Who this is, as far as the platform is concerned, belonged to the session that just ended.
   _famPlatformAuthorityReset();
   _famMfaSetupShown = false;
   try { if (window.SettingsMfa) window.SettingsMfa.unmountRequired(); } catch (_) {}
   try { famClearLoginForm(); } catch (_) {}
   showAuthView('login');
+  FamSession.end();
 }
 
 /** POST /auth/login/mfa — the second step. Never retried: each try is counted. */
@@ -985,6 +1131,7 @@ async function _famBootRoster() {
 }
 
 async function bootApp() {
+  _famLoadKept();
   // Hide login, show app
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'flex';
@@ -1409,16 +1556,12 @@ function doLogout() {
   // Nothing this session read may survive it — the next person to sign in on
   // this browser must not be answered from the last one's cache.
   try { FamilistaAPI.invalidateReadCache(); } catch (_) {}
-  // POST to /auth/logout: server clears both HttpOnly cookies.
-  api('/auth/logout', { method: 'POST' }).catch(() => {});
   // Close any open match WebSocket on logout.
   if (typeof _matchModalWS !== 'undefined' && _matchModalWS) {
     try { _matchModalWS.close(); } catch (_) {}
     _matchModalWS = null;
   }
   if (typeof _tfRtReset === 'function') { try { _tfRtReset(); } catch (_) {} }
-  State.token = null;
-  State.user  = null;
   // Who this is, as far as the platform is concerned, belonged to the session that just ended.
   _famPlatformAuthorityReset();
   // Which clubs exist, and what they look like, was this user's to know. The
@@ -1427,11 +1570,11 @@ function doLogout() {
   try { _clubIdentReset(); } catch (_) {}
 
   document.getElementById('main-app').style.display = 'none';
-  document.getElementById('login-screen').style.display = 'flex';
   // The next person to use this browser must not find the last one's address
   // sitting in the form.
   try { famClearLoginForm(); } catch (_) {}
-  showToast('Logged out successfully', 'info');
+  // The server clears both HttpOnly cookies, and this page is replaced with everything it holds.
+  FamSession.end();
 }
 
 // ── COOKIE SESSION RESTORE ──
@@ -1461,7 +1604,12 @@ async function tryAutoLogin() {
     localStorage.removeItem('fam_refresh');
     localStorage.removeItem('fam_user');
   } catch (_) {}
+  // The sign-in form is usable while this asks. Somebody who signs in meanwhile is not replaced by the session that was
+  // being restored: once the number has moved, what the restore still hears is about the past.
+  const asked = FamilistaAPI.sessionNumber();
+  const overtaken = () => FamilistaAPI.sessionNumber() !== asked || FamSession.ended();
   try {
+    if (await FamSession.finishSignOut()) return;
     const res = await fetch(API_BASE + '/auth/me', {
       credentials: 'include',
       headers: { 'Accept': 'application/json' },
@@ -1469,8 +1617,10 @@ async function tryAutoLogin() {
     if (res.ok) {
       const body = await res.json();
       const user = (body && (body.data || body)) || null;
+      if (overtaken()) return;
       if (user && user.id) {
         State.user = user;
+        FamSession.restored(user);
         // Populate the in-memory access token so the Authorization: Bearer
         // header is attached to subsequent cross-site API calls. The SPA
         // (familista-v5) and API (familista-backend) are different origins, so
@@ -1488,9 +1638,10 @@ async function tryAutoLogin() {
           if (rr.ok) {
             const rd = await rr.json();
             const d  = (rd && (rd.data || rd)) || {};
-            if (d.accessToken) State.token = d.accessToken;
+            if (d.accessToken && !overtaken()) State.token = d.accessToken;
           }
         } catch (_) { /* non-fatal: fall back to cookie auth */ }
+        if (overtaken()) return;
         console.log('[AutoLogin] Session valid:', user.email, State.token ? '(bearer ready)' : '(cookie only)');
         if (user.mfaEnrolmentRequired === true) { _famShowMfaSetup(); return; }
         bootApp();
@@ -1507,6 +1658,7 @@ async function tryAutoLogin() {
       if (rr.ok) {
         const rd = await rr.json();
         const d  = (rd && (rd.data || rd)) || {};
+        if (overtaken()) return;
         if (d.accessToken) State.token = d.accessToken;
         const mr = await fetch(API_BASE + '/auth/me', {
           credentials: 'include',
@@ -1514,8 +1666,10 @@ async function tryAutoLogin() {
         });
         if (mr.ok) {
           const mb = await mr.json();
+          if (overtaken()) return;
           State.user = (mb && (mb.data || mb)) || null;
           if (State.user && State.user.id) {
+            FamSession.restored(State.user);
             if (State.user.mfaEnrolmentRequired === true) { _famShowMfaSetup(); return; }
             bootApp(); return;
           }
@@ -1527,6 +1681,7 @@ async function tryAutoLogin() {
     console.warn('[AutoLogin] Network error.', err.message);
   } finally {
     // Every way out of the restore — a session, none, an error — settles it, once.
+    FamSession.notice();
     _famSessionRestoreSettled();
   }
 }
@@ -3366,11 +3521,11 @@ var _PD_ROOM = { state: 'idle', waiting: [] };
 // boundary: every club design route checks the role, the entitlement and each project's club on the server
 // (src/routes/club-design.routes.ts), and the database holds each club to its own rows.
 function _loadClubDesign(done) {
-  _famLoadRoom(_PD_ROOM, '20261124-product-design-m7b', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-collections.js', '/product-design/pd-requests.js', '/product-design/pd-review.js', '/product-design/pd-present.js', '/product-design/pd-team.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done,
+  _famLoadRoom(_PD_ROOM, '20261230-product-design-m7b1', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-collections.js', '/product-design/pd-requests.js', '/product-design/pd-review.js', '/product-design/pd-present.js', '/product-design/pd-team.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done,
     function () { return _access('canDesignClubKits'); });
 }
 function _loadProductDesign(done) {
-  _famLoadOwnerRoom(_PD_ROOM, '20261124-product-design-m7b', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-manufacturing.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done);
+  _famLoadOwnerRoom(_PD_ROOM, '20261230-product-design-m7b1', '/product-design/product-design.css', ['/product-design/pd-core.js', '/product-design/pd-server.js', '/product-design/pd-garment.js', '/product-design/pd-3d.js', '/product-design/pd-roster.js', '/product-design/pd-manufacturing.js', '/product-design/pd-plan.js', '/product-design/product-design.js'], done);
 }
 
 // ── NAVIGATION ──
@@ -3880,6 +4035,8 @@ function navTo(page, el, _opts) {
       var _club = (_ctx.availableClubs || []).filter(function (c) { return c && c.id === _ctx.clubId; })[0];
       window.renderFamilistaProductDesign(_pdClub, { workspace: {
         kind: 'CLUB', clubId: String(_ctx.clubId),
+        // Whose draft it is: a draft in this browser belongs to the account that made it, not to the club's next administrator.
+        account: String((window.State.user && State.user.id) || ''),
         clubName: (_club && _club.name) || '',
         role: String((window.State.user && State.user.role) || ''),
         // M7a: the parts of the studio the club's plan includes, as the session says (the server enforces them).
@@ -5884,7 +6041,7 @@ function _sqHubLoad() {
 // in and for no other.
 function _sqSavedTactics() {
   var t = null;
-  try { t = JSON.parse(window.localStorage.getItem(SQ_TACTICS_KEY) || 'null'); } catch (e) {}
+  try { t = JSON.parse(window.localStorage.getItem(_famOwn(SQ_TACTICS_KEY)) || 'null'); } catch (e) {}
   return t && t.clubId && t.clubId === _famActiveClubId() ? t : {};
 }
 function _sqHubPaint() {
@@ -6681,8 +6838,8 @@ function _sqSave() {
   // After the server owns this club's roster, the browser copy is a cache and
   // nothing more. Writing it back would let a sold player reappear on reload,
   // so once hydrated we simply do not keep one.
-  if (typeof _thIsHydrated === 'function' && _thIsHydrated()) return;
-  try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_LS_KEY, JSON.stringify(SQ_DEMO_PLAYERS)); } catch (e) {}
+  if (_sqSignedIn() || (typeof _thIsHydrated === 'function' && _thIsHydrated())) return;
+  try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_famOwn(SQ_LS_KEY), JSON.stringify(SQ_DEMO_PLAYERS)); } catch (e) {}
 }
 // ── Backend Squad adapter ──────────────────────────────────────────────────
 // Once the Squad has been imported into the backend (real Player rows), the
@@ -6794,7 +6951,7 @@ function _sqLoad() {
     }
     if (typeof window === 'undefined' || !window.localStorage) return;
     // 2) Last-saved squad, then 3) the built-in demo (fallback until the backend Squad exists).
-    var raw = window.localStorage.getItem(SQ_LS_KEY);
+    var raw = window.localStorage.getItem(_famOwn(SQ_LS_KEY));
     if (raw) {
       var arr = JSON.parse(raw);
       if (Array.isArray(arr) && arr.length) {
@@ -7353,11 +7510,11 @@ var SQ_TACTICS = {
   team: {},      // Section 5 — global team instructions (key → true)
   players: {}    // Section 6 — per-position player instructions (roleKey → instruction label)
 };
-function _sqTacticsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_TACTICS_KEY, JSON.stringify(Object.assign({}, SQ_TACTICS, { clubId: _famActiveClubId() }))); } catch (e) {} }
+function _sqTacticsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_famOwn(SQ_TACTICS_KEY), JSON.stringify(Object.assign({}, SQ_TACTICS, { clubId: _famActiveClubId() }))); } catch (e) {} }
 function _sqTacticsLoad() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) { _sqTacSyncMentality(); return; }
-    var raw = window.localStorage.getItem(SQ_TACTICS_KEY);
+    var raw = window.localStorage.getItem(_famOwn(SQ_TACTICS_KEY));
     if (raw) { var o = JSON.parse(raw); if (o && typeof o === 'object') { for (var k in SQ_TACTICS) if (o[k] !== undefined) SQ_TACTICS[k] = o[k]; if (!SQ_TACTICS.team) SQ_TACTICS.team = {}; if (!SQ_TACTICS.players) SQ_TACTICS.players = {}; } }
   } catch (e) {}
   _sqTacSyncMentality();
@@ -7372,8 +7529,8 @@ function _sqTacSyncMentality() {
 // teams can be controlled during a tactical explanation. Persisted separately; never touches my side.
 var SQ_TACTICS_OPP_KEY = 'familista.squad.tactics.opp.v1';
 var SQ_TACTICS_OPP = { mentality: 'Balanced', style: 'Balanced', width: 'Balanced', tempo: 'Normal', buildUp: 'Mixed', finalThird: 'Mixed', crossing: 'Mixed', defLine: 'Standard', pressLine: 'Medium', compactness: 'Balanced', offsideTrap: false, transWon: 'Counter Attack', transLost: 'Counter Press', gkDist: 'Mixed', team: {}, players: {} };
-function _sqTacOppSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_TACTICS_OPP_KEY, JSON.stringify(SQ_TACTICS_OPP)); } catch (e) {} }
-function _sqTacOppLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var raw = window.localStorage.getItem(SQ_TACTICS_OPP_KEY); if (raw) { var o = JSON.parse(raw); if (o && typeof o === 'object') { for (var k in SQ_TACTICS_OPP) if (o[k] !== undefined) SQ_TACTICS_OPP[k] = o[k]; if (!SQ_TACTICS_OPP.team) SQ_TACTICS_OPP.team = {}; if (!SQ_TACTICS_OPP.players) SQ_TACTICS_OPP.players = {}; } } } } catch (e) {} }
+function _sqTacOppSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_famOwn(SQ_TACTICS_OPP_KEY), JSON.stringify(SQ_TACTICS_OPP)); } catch (e) {} }
+function _sqTacOppLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var raw = window.localStorage.getItem(_famOwn(SQ_TACTICS_OPP_KEY)); if (raw) { var o = JSON.parse(raw); if (o && typeof o === 'object') { for (var k in SQ_TACTICS_OPP) if (o[k] !== undefined) SQ_TACTICS_OPP[k] = o[k]; if (!SQ_TACTICS_OPP.team) SQ_TACTICS_OPP.team = {}; if (!SQ_TACTICS_OPP.players) SQ_TACTICS_OPP.players = {}; } } } } catch (e) {} }
 
 // Section options
 var _SQ_TAC_MENT = ['Very Defensive', 'Defensive', 'Balanced', 'Positive', 'Attacking', 'All Out Attack'];
@@ -7430,8 +7587,8 @@ var SQ_MENTALITY = {};
 var _sqDragInit = false;
 var _sqDrag = null;
 
-function _sqSetupsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_SETUPS_KEY, JSON.stringify(SQ_SETUPS)); } catch (e) {} }
-function _sqSetupsLoad() { try { if (typeof window === 'undefined' || !window.localStorage) return; var raw = window.localStorage.getItem(SQ_SETUPS_KEY); if (raw) { var a = JSON.parse(raw); if (Array.isArray(a)) { for (var i = 0; i < 4; i++) SQ_SETUPS[i] = a[i] || null; } } } catch (e) {} }
+function _sqSetupsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_famOwn(SQ_SETUPS_KEY), JSON.stringify(SQ_SETUPS)); } catch (e) {} }
+function _sqSetupsLoad() { try { if (typeof window === 'undefined' || !window.localStorage) return; var raw = window.localStorage.getItem(_famOwn(SQ_SETUPS_KEY)); if (raw) { var a = JSON.parse(raw); if (Array.isArray(a)) { for (var i = 0; i < 4; i++) SQ_SETUPS[i] = a[i] || null; } } } catch (e) {} }
 
 var SQ_ZONES = {
   GK: { x: 50, y: 88, label: 'GK' },
@@ -8743,8 +8900,8 @@ var _SQ_TAC_PRESETS = {
   'Direct Counter': { mentality: 'Positive', style: 'Direct Play', width: 'Wide', tempo: 'Fast', buildUp: 'Direct', finalThird: 'Shoot On Sight', crossing: 'High', defLine: 'Standard', pressLine: 'Medium', compactness: 'Balanced', transWon: 'Counter Attack', transLost: 'Regroup' },
   'Balanced':       { mentality: 'Balanced', style: 'Balanced', width: 'Balanced', tempo: 'Normal', buildUp: 'Mixed', finalThird: 'Mixed', crossing: 'Mixed', defLine: 'Standard', pressLine: 'Medium', compactness: 'Balanced', transWon: 'Counter Attack', transLost: 'Counter Press' }
 };
-function _sqTacPresetsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(SQ_TAC_PRESETS_KEY, JSON.stringify(SQ_TAC_PRESETS)); } catch (e) {} }
-function _sqTacPresetsLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var raw = window.localStorage.getItem(SQ_TAC_PRESETS_KEY); if (raw) { var o = JSON.parse(raw); if (o && typeof o === 'object') SQ_TAC_PRESETS = o; } } } catch (e) {} }
+function _sqTacPresetsSave() { try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.setItem(_famOwn(SQ_TAC_PRESETS_KEY), JSON.stringify(SQ_TAC_PRESETS)); } catch (e) {} }
+function _sqTacPresetsLoad() { try { if (typeof window !== 'undefined' && window.localStorage) { var raw = window.localStorage.getItem(_famOwn(SQ_TAC_PRESETS_KEY)); if (raw) { var o = JSON.parse(raw); if (o && typeof o === 'object') SQ_TAC_PRESETS = o; } } } catch (e) {} }
 
 // formation dropdown (both teams) — same behaviour as Overview
 function _sqTacFormNames() { return (typeof SQ_FORM_NAMES !== 'undefined' && SQ_FORM_NAMES && SQ_FORM_NAMES.length) ? SQ_FORM_NAMES : Object.keys(SQ_FORMATIONS); }
@@ -14555,7 +14712,7 @@ function _trXiLabel() { var c = _trCtx(); if (c.xiLabel) return c.xiLabel; var n
 // the components are shared, the data is not. The First Team keeps the exact
 // storage keys it has always used, so existing records are untouched.
 function _trCtxId() { var c = _trCtx(); return c.ctxId || c.teamId || 'first-team'; }
-function _trNs(base) { var id = _trCtxId(); return id === 'first-team' ? base : base + '::' + id; }
+function _trNs(base) { var id = _trCtxId(); return _famOwn(id === 'first-team' ? base : base + '::' + id); }
 function _trBucket(store, make) { var id = _trCtxId(); if (!store[id]) store[id] = make(); return store[id]; }
 var _TRN_UI = {};                       // ctxId -> workspace UI state (tab, windows, draft, filters)
 var _TR_DBS = {};                       // ctxId -> { sessions: [] }
@@ -52206,21 +52363,20 @@ var _AT_DB = null;
 var AT_BOARD_KEYS = ['id', 'formation', 'tactics', 'tactics2', 'tacticsSet', 'formationSet', 'lineup', 'board'];
 
 // Per-team scoped store on this device: teams[<team id>] holds that team's boards and nothing else.
-// Stores of players, staff and records that were invented in the browser are dropped here.
+// The stores of players, staff and records an earlier version kept in the browser are not read. They stay where they are:
+// beside what was invented, somebody may have typed notes there (see _famOwn).
 function _atLoad() {
   if (_AT_DB) return _AT_DB;
   _AT_DB = { teams: {} };
   try {
-    var L = window.localStorage, i, k, gone = [];
-    for (i = 0; i < L.length; i++) { k = L.key(i); if (/^familista\.academy\.(v1|playerhistory\.v1)$/.test(k) || (/::academy:(discovery|development|performance|elite|propath)$/.test(k) && k.indexOf('.templates.') < 0)) gone.push(k); }
-    gone.forEach(function (x) { L.removeItem(x); });
-    var raw = L.getItem(AT_KEY); if (raw) { var o = JSON.parse(raw); if (o && o.teams) _AT_DB = o; }
+    var L = window.localStorage;
+    var raw = L.getItem(_famOwn(AT_KEY)); if (raw) { var o = JSON.parse(raw); if (o && o.teams) _AT_DB = o; }
     Object.keys(_AT_DB.teams).forEach(function (x) { Object.keys(_AT_DB.teams[x]).forEach(function (f) { if (AT_BOARD_KEYS.indexOf(f) < 0) delete _AT_DB.teams[x][f]; }); });
-    if (raw) L.setItem(AT_KEY, JSON.stringify(_AT_DB));
+    if (raw) L.setItem(_famOwn(AT_KEY), JSON.stringify(_AT_DB));
   } catch (e) {}
   return _AT_DB;
 }
-function _atSave() { try { window.localStorage.setItem(AT_KEY, JSON.stringify(_atLoad())); } catch (e) {} }
+function _atSave() { try { window.localStorage.setItem(_famOwn(AT_KEY), JSON.stringify(_atLoad())); } catch (e) {} }
 if (typeof window !== 'undefined') _atLoad();
 // Get (creating if needed) the boards of one team.
 function _atTeam(id) {
@@ -64850,7 +65006,7 @@ function _tfRivalStore() {
   if (_TF_RIVAL) return _TF_RIVAL;
   var seeded = null;
   try {
-    var raw = window.localStorage && window.localStorage.getItem(TF_LS_RIVAL);
+    var raw = window.localStorage && window.localStorage.getItem(_famOwn(TF_LS_RIVAL));
     if (raw) { var arr = JSON.parse(raw); if (Array.isArray(arr)) seeded = arr; }
   } catch (_) {}
   if (!seeded) {
@@ -64866,7 +65022,7 @@ function _tfRivalStore() {
   return _TF_RIVAL;
 }
 function _tfRivalSave() {
-  try { if (window.localStorage) window.localStorage.setItem(TF_LS_RIVAL, JSON.stringify(_TF_RIVAL || [])); } catch (_) {}
+  try { if (window.localStorage) window.localStorage.setItem(_famOwn(TF_LS_RIVAL), JSON.stringify(_TF_RIVAL || [])); } catch (_) {}
 }
 // The counterparty answers the same capability questions every team answers.
 function _tfRivalCtx() {
@@ -64905,7 +65061,7 @@ function _tfListings() {
   if (_TF.listings) return _TF.listings;
   var arr = null;
   try {
-    var raw = window.localStorage && window.localStorage.getItem(TF_LS_LISTINGS);
+    var raw = window.localStorage && window.localStorage.getItem(_famOwn(TF_LS_LISTINGS));
     if (raw) { var v = JSON.parse(raw); if (Array.isArray(v)) arr = v; }
   } catch (_) {}
   _TF.listings = arr || [];
@@ -64916,7 +65072,7 @@ function _tfListings() {
 // backend already exposes; until then the same record is held locally, so the
 // record itself never has to change shape.
 function _tfListingPersist() {
-  try { if (window.localStorage) window.localStorage.setItem(TF_LS_LISTINGS, JSON.stringify(_tfListings())); } catch (_) {}
+  try { if (window.localStorage) window.localStorage.setItem(_famOwn(TF_LS_LISTINGS), JSON.stringify(_tfListings())); } catch (_) {}
   return _tfListings();
 }
 function _tfListingFor(playerId) {

@@ -61,6 +61,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);height:100vh;o
 ::-webkit-scrollbar-thumb{background:var(--bd-2);border-radius:4px;}
 
 /* ── LOGIN SCREEN ── */
+/* A session that has ended (FamSession, app.js): until the new page is there, only the sign-in screen is drawn, also over
+   panels and drawers that hang on <body>. */
+html.fam-session-over body > :not(#login-screen){ display:none !important; }
 #login-screen{
   position:fixed;inset:0;z-index:9999;
   background:var(--bg);
