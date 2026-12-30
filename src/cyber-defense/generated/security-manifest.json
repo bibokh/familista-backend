@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T19:37:20.723Z",
+  "generatedAt": "2026-12-29T18:39:25.910Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -2108,8 +2108,8 @@
         "POST /phase-o/notifications/channels": "member",
         "POST /phase-o/notifications/report-runs": "roles:CLUB_ADMIN,MANAGER,ANALYST,HEAD_COACH,SUPER_ADMIN",
         "POST /phase-o/notifications/report-templates": "roles:CLUB_ADMIN,MANAGER,ANALYST,SUPER_ADMIN",
-        "POST /phase-o/ops/attendance/match": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,COACH,MANAGER,ANALYST,SUPER_ADMIN",
-        "POST /phase-o/ops/attendance/training": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,COACH,MANAGER,SUPER_ADMIN",
+        "POST /phase-o/ops/attendance/match": "roles:MATCH_REGISTER_ROLES",
+        "POST /phase-o/ops/attendance/training": "roles:TRAINING_REGISTER_ROLES",
         "POST /phase-o/ops/calendar": "roles:CLUB_ADMIN,HEAD_COACH,ASSISTANT_COACH,COACH,MANAGER,SUPER_ADMIN",
         "POST /phase-o/ops/guardians": "roles:CLUB_ADMIN,MANAGER,SUPER_ADMIN",
         "POST /phase-o/ops/invoices/:invoiceDraftId/lines": "roles:CLUB_ADMIN,MANAGER,SUPER_ADMIN",

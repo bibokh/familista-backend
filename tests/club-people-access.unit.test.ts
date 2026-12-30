@@ -610,6 +610,20 @@ describe('the club screen shows what the server says, and offers only what it ma
     expect(PA).toContain("var MANAGING = ['CLUB_OWNER', 'CLUB_ADMIN'];");
   });
 
+  it('offers the administrator of one team only that team, and says why there is nothing to press elsewhere', () => {
+    // Whose people they manage is the server's answer (`managesPeopleOfTeams`), and naming no team is the whole club.
+    expect(PA).toContain('Array.isArray(ea.managesPeopleOfTeams) ? ea.managesPeopleOfTeams : null');
+    expect(PA).toContain('return !mine || (ids.length > 0 && ids.every(');
+    const row = PA.slice(PA.indexOf('function memberRow'), PA.indexOf('function btn'));
+    expect(row.indexOf('!mayManageTeams(m.teamId ? [m.teamId] : [])')).toBeGreaterThan(0);
+    expect(row.indexOf('SCOPE_PROTECTED')).toBeLessThan(row.indexOf('paChangeRole'));
+    const invitations = PA.slice(PA.indexOf('function invitationsTab'), PA.indexOf('function teamsTab'));
+    expect(invitations.indexOf('SCOPE_PROTECTED')).toBeLessThan(invitations.indexOf('paResend'));
+    // Neither the invitation nor a move offers the whole club, or a team that is not theirs.
+    expect(PA.match(/managedTeams\(\) \? /g)).toHaveLength(2);
+    expect(PA.match(/givableTeams\(\)\.map/g)).toHaveLength(2);
+  });
+
   it('offers no management action to somebody who may not manage', () => {
     const row = PA.slice(PA.indexOf('function memberRow'), PA.indexOf('function btn'));
     // Every action is built inside `if (manage)`, so an ordinary staff member

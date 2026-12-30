@@ -11,6 +11,8 @@
  *   · a record is answered without the parts the reader's role does not cover, and says which;
  *   · who is fit to play is told to the staff of that team of that club, on every route that carries it, and to nobody else;
  *   · what a club pays its staff is read by that club's administrators, finance and club-wide head coach, and by the person;
+ *   · an administrator appoints, changes and removes people within the teams he administers, and an invitation gives no more;
+ *   · a register is kept by the technical staff and the physiotherapist, not by finance;
  *   · platform authority is unchanged.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on; CI requires it.
  */
@@ -1391,5 +1393,208 @@ suite('Club role authorization on real PostgreSQL', () => {
       expect([p, (await owner('get', p)).status]).toEqual([p, 200]);
     }
     expect((await owner('get', `${V1}/players/${PLAYER.a1}`)).body.data.weeklyWage).toBe(4321);
+  });
+
+  // ── who appoints whom, and for which team ──────────────────────────────────
+
+  describe('an administrator appoints within the teams he administers', () => {
+    /** Administrators: of team 1, and of both teams one by one. The latter administers all of club B, which counts for nothing here. */
+    const ONE = id(), EACH = id();
+    /** Staff: the coach of each team and an analyst for the whole club. And somebody the club knows but has given nothing. */
+    const COACH_1 = id(), COACH_2 = id(), WIDE = id(), NEWCOMER = id();
+    /** The platform’s owner by its own record, who belongs to no club. */
+    const PLATFORM = id();
+    const NOT_YOUR_TEAM = 'You are not assigned to manage this team';
+    const NOT_YOUR_CLUB = 'That belongs to the club rather than to a team, and only a club administrator may change it';
+    const M = `${V1}/memberships`, I = `${V1}/invitations`;
+
+    const appointment = async (userId: string, teamId: string | null): Promise<Row> => system((tx) => tx.membership.findFirst({ where: { userId, clubId: A, teamId } }));
+    /** Everything the club has given out, and what is written about it. A refusal leaves both as they were. */
+    const given = () => system(async (tx) => ({
+      memberships: await tx.membership.findMany({ where: { clubId: A }, orderBy: { id: 'asc' }, select: { id: true, userId: true, role: true, teamId: true, isActive: true, status: true } }),
+      invitations: await tx.clubInvitation.findMany({ where: { clubId: A }, orderBy: { id: 'asc' }, select: { id: true, status: true, tokenHash: true } }),
+      log: await tx.membershipAuditLog.count({ where: { clubId: A } }),
+    }));
+    const refused = async (who: string, calls: Array<['post' | 'patch' | 'delete', string, Row, string?]>) => {
+      const before = await given();
+      for (const [method, url, body, message] of calls) {
+        const r = await as(who)(method, url, body);
+        expect([method, url, JSON.stringify(body), r.status, message ? r.body.message : undefined]).toEqual([method, url, JSON.stringify(body), 403, message]);
+      }
+      expect(await given()).toEqual(before);
+    };
+
+    beforeAll(() => system(async (tx) => {
+      const person = async (userId: string, role: string, held: Array<[string, MembershipRole, string | null]>) => {
+        await tx.user.create({ data: { id: userId, clubId: A, role, email: `${userId}@test.invalid`, passwordHash: 'unused', firstName: 'T', lastName: 'Appointed' } });
+        for (const [clubId, memberRole, teamId] of held) await tx.membership.create({ data: { userId, clubId, role: memberRole, teamId } });
+      };
+      await person(ONE, 'CLUB_ADMIN', [[A, R.CLUB_ADMIN, TEAM.a1]]);
+      await person(EACH, 'CLUB_ADMIN', [[A, R.CLUB_ADMIN, TEAM.a1], [A, R.CLUB_ADMIN, TEAM.a2], [B, R.CLUB_ADMIN, null]]);
+      await tx.user.update({ where: { id: EACH }, data: { currentClubId: A } });
+      await person(COACH_1, 'HEAD_COACH', [[A, R.HEAD_COACH, TEAM.a1]]);
+      await person(COACH_2, 'HEAD_COACH', [[A, R.HEAD_COACH, TEAM.a2]]);
+      await person(WIDE, 'ANALYST', [[A, R.ANALYST, null]]);
+      await person(NEWCOMER, 'PLAYER', []);
+      await person(PLATFORM, 'CLUB_ADMIN', []);
+      await tx.platformAdmin.create({ data: { userId: PLATFORM, role: 'PLATFORM_OWNER' } });
+    }));
+
+    it('he cannot make himself, or anybody, more than his own team allows', async () => {
+      // The way up this closes: head coach of the whole club, and from there every other team's players.
+      await refused(ONE, [
+        ['post', M, { userId: ONE, role: 'HEAD_COACH' }, NOT_YOUR_CLUB],
+        ['post', M, { userId: ONE, role: 'HEAD_COACH', teamId: TEAM.a2 }, NOT_YOUR_TEAM],
+        ['post', M, { userId: NEWCOMER, role: 'SCOUT' }, NOT_YOUR_CLUB],
+        ['post', M, { userId: NEWCOMER, role: 'PARENT', teamId: TEAM.a2 }, NOT_YOUR_TEAM],
+        ['post', M, { userId: NEWCOMER, role: 'CLUB_ADMIN', teamId: TEAM.a1 }, 'You can manage only roles below your own in this club'],
+        ['post', M, { userId: NEWCOMER, role: 'CLUB_OWNER', teamId: TEAM.a1 }],
+        ['post', M, { userId: NEWCOMER, role: 'SCOUT', teamId: TEAM.b1 }],
+      ]);
+      expect((await as(ONE)('get', `${V1}/players/${PLAYER.a2}`)).status).toBe(403);
+      expect((await as(ONE)('patch', `${V1}/players/${PLAYER.a2}`, { nationality: 'FR' })).status).toBe(403);
+      // Being head coach of the whole club as well does not make him its administrator.
+      await refused(ADMIN_OF_ONE, [
+        ['post', M, { userId: NEWCOMER, role: 'ANALYST' }, NOT_YOUR_CLUB],
+        ['post', M, { userId: NEWCOMER, role: 'ANALYST', teamId: TEAM.a2 }, NOT_YOUR_TEAM],
+      ]);
+      // Nor does administering all of another club.
+      await refused(EACH, [['post', M, { userId: NEWCOMER, role: 'ANALYST' }, NOT_YOUR_CLUB]]);
+    });
+
+    it('he cannot change, suspend, restore or end what somebody holds elsewhere in the club', async () => {
+      const [own, other, wide] = [await appointment(COACH_1, TEAM.a1), await appointment(COACH_2, TEAM.a2), await appointment(WIDE, null)];
+      for (const [m, message] of [[other, NOT_YOUR_TEAM], [wide, NOT_YOUR_CLUB]] as const) {
+        await refused(ONE, [
+          ['patch', `${M}/${m.id}/role`, { role: 'PARENT' }, message], ['patch', `${M}/${m.id}/team`, { teamId: TEAM.a1 }, message],
+          ['post', `${M}/${m.id}/suspend`, { reason: 'x' }, message], ['delete', `${M}/${m.id}`, { reason: 'x' }, message],
+        ]);
+        expect((await as(R.CLUB_ADMIN)('post', `${M}/${m.id}/suspend`, { reason: 'x' })).status).toBe(200);
+        await refused(ONE, [['post', `${M}/${m.id}/reactivate`, {}, message]]);
+        expect((await as(R.CLUB_ADMIN)('post', `${M}/${m.id}/reactivate`, {})).status).toBe(200);
+      }
+      // His own staff he does not send to another team, nor to the whole club.
+      await refused(ONE, [['patch', `${M}/${own.id}/team`, { teamId: TEAM.a2 }, NOT_YOUR_TEAM], ['patch', `${M}/${own.id}/team`, { teamId: null }, NOT_YOUR_CLUB]]);
+      // The technical staff's own doors ask for the whole club, and still do.
+      for (const [path, body] of [[`${COACH_2}/move`, { teamId: TEAM.a1 }], [`${COACH_1}/move`, { teamId: null }], [`${COACH_2}/release`, {}]] as const) {
+        await refused(ONE, [['post', `${V1}/coaches/staff/${path}`, body]]);
+        await refused(ADMIN_OF_ONE, [['post', `${V1}/coaches/staff/${path}`, body]]);
+      }
+      await refused(ONE, [['post', `${V1}/coaches/staff`, { firstName: 'N', lastName: 'N', role: 'HEAD_COACH' }]]);
+    });
+
+    it('for his own team he does all of it', async () => {
+      const one = as(ONE);
+      expect((await one('post', M, { userId: NEWCOMER, role: 'ANALYST', teamId: TEAM.a1 })).status).toBe(201);
+      const m = await appointment(NEWCOMER, TEAM.a1);
+      expect((await one('patch', `${M}/${m.id}/role`, { role: 'HEAD_COACH' })).status).toBe(200);
+      expect((await one('post', `${M}/${m.id}/suspend`, { reason: 'x' })).status).toBe(200);
+      expect((await one('post', `${M}/${m.id}/reactivate`, {})).status).toBe(200);
+      expect((await one('delete', `${M}/${m.id}`, { reason: 'x' })).status).toBeLessThan(300);
+      expect(await appointment(NEWCOMER, TEAM.a1)).toMatchObject({ role: 'HEAD_COACH', isActive: false });
+      // An administrator of both teams moves somebody from one to the other, and back.
+      const c = await appointment(COACH_1, TEAM.a1);
+      for (const teamId of [TEAM.a2, TEAM.a1]) expect((await as(EACH)('patch', `${M}/${c.id}/team`, { teamId })).status).toBe(200);
+    });
+
+    it('an invitation reaches no further than the person who sends it', async () => {
+      const to = (body: Row) => ({ email: `${id()}@test.invalid`, role: 'SCOUT', ...body });
+      await refused(ONE, [
+        ['post', I, to({}), NOT_YOUR_CLUB], ['post', I, to({ teamIds: [] }), NOT_YOUR_CLUB], ['post', I, to({ teamId: TEAM.a2 }), NOT_YOUR_TEAM],
+        ['post', I, to({ teamIds: [TEAM.a1, TEAM.a2] }), NOT_YOUR_TEAM], ['post', I, to({ teamIds: [TEAM.b1] })], ['post', I, to({ role: 'CLUB_ADMIN', teamId: TEAM.a1 })],
+      ]);
+      const sent = async (who: string, body: Row) => { const r = await as(who)('post', I, to(body)); expect(r.status).toBe(201); return r.body.data.invitation.id as string; };
+      for (const body of [{}, { teamId: TEAM.a2 }, { teamIds: [TEAM.a1, TEAM.a2] }]) {
+        const invitation = await sent(R.CLUB_ADMIN, body);
+        await refused(ONE, [['post', `${I}/${invitation}/resend`, {}], ['delete', `${I}/${invitation}`, {}]]);
+        expect((await as(R.CLUB_ADMIN)('delete', `${I}/${invitation}`, {})).status).toBe(200);
+      }
+      const own = await sent(ONE, { teamId: TEAM.a1 });
+      expect((await as(ONE)('post', `${I}/${own}/resend`, {})).status).toBe(200);
+      expect((await as(ONE)('delete', `${I}/${own}`, {})).status).toBe(200);
+    });
+
+    it('an invitation still open gives what its sender may give on the day it is accepted, all of it or nothing', async () => {
+      const invited = id();
+      await system((tx) => tx.user.create({ data: { id: invited, clubId: B, role: 'PLAYER', email: `${invited}@test.invalid`, passwordHash: 'unused', firstName: 'T', lastName: 'Invited' } }));
+      const r = await as(EACH)('post', I, { email: `${invited}@test.invalid`, role: 'ANALYST', teamIds: [TEAM.a1, TEAM.a2] });
+      expect(r.status).toBe(201);
+      const accept = () => as(invited)('post', `${I}/accept`, { token: r.body.data.token });
+      const second = await appointment(EACH, TEAM.a2);
+      const active = (isActive: boolean) => system((tx) => tx.membership.update({ where: { id: second.id }, data: { isActive } }));
+      await active(false);
+      expect((await accept()).status).toBe(403);
+      expect(await system((tx) => tx.membership.count({ where: { userId: invited } }))).toBe(0);
+      await active(true);
+      expect((await accept()).status).toBeLessThan(300);
+      expect(await system((tx) => tx.membership.count({ where: { userId: invited, clubId: A, role: 'ANALYST', isActive: true } }))).toBe(2);
+    });
+
+    it('who administers the whole club, and the platform’s owner, administer it as before', async () => {
+      const clear = () => system((tx) => tx.membership.deleteMany({ where: { userId: NEWCOMER } }));
+      await clear();
+      for (const [who, role] of [[R.CLUB_ADMIN, 'HEAD_COACH'], [R.CLUB_OWNER, 'CLUB_ADMIN'], [PLATFORM, 'CLUB_OWNER']] as const) {
+        for (const teamId of [null, TEAM.a2]) {
+          const made = await as(who)('post', M, { userId: NEWCOMER, role, teamId });
+          expect([who, teamId, made.status]).toEqual([who, teamId, 201]);
+          const at = `${M}/${(await system((tx) => tx.membership.findFirst({ where: { userId: NEWCOMER, clubId: A, role, teamId } }))).id}`;
+          const steps = [
+            await as(who)('patch', `${at}/team`, { teamId: TEAM.a1 }), await as(who)('patch', `${at}/team`, { teamId }), await as(who)('post', `${at}/suspend`, {}),
+            await as(who)('post', `${at}/reactivate`, {}), await as(who)('patch', `${at}/role`, { role: 'SCOUT' }), await as(who)('delete', at, {}),
+          ];
+          expect([who, teamId, ...steps.map((s) => s.status < 300)]).toEqual([who, teamId, true, true, true, true, true, true]);
+          await clear();
+        }
+      }
+      for (const who of [OWNER, PLATFORM, R.CLUB_ADMIN]) {
+        const sent = await as(who)('post', I, { email: `${id()}@test.invalid`, role: who === R.CLUB_ADMIN ? 'HEAD_COACH' : 'CLUB_OWNER' });
+        expect([who, sent.status]).toEqual([who, 201]);
+        const at = `${I}/${sent.body.data.invitation.id}`;
+        expect([(await as(who)('post', `${at}/resend`, {})).status, (await as(who)('delete', at, {})).status]).toEqual([200, 200]);
+      }
+      // The hierarchy stands: no peer, no president, and nobody of another club.
+      const peer = await appointment(ONE, TEAM.a1), president = await appointment(U.CLUB_OWNER, null);
+      await refused(R.CLUB_ADMIN, [['post', `${M}/${peer.id}/suspend`, {}], ['delete', `${M}/${president.id}`, {}], ['post', M, { userId: NEWCOMER, role: 'CLUB_ADMIN' }]]);
+      await refused(B_ADMIN, [['post', `${M}/${peer.id}/suspend`, {}], ['post', M, { userId: NEWCOMER, role: 'SCOUT', teamId: TEAM.a1 }]]);
+    });
+
+    it('the screen is told which teams’ people somebody manages', async () => {
+      const told = async (who: string) => { const e = (await as(who)('get', `${V1}/me/context`)).body.data.effectiveAccess; return [e.canManagePeople, e.managesPeopleOfTeams?.sort() ?? null]; };
+      expect(await told(ONE)).toEqual([true, [TEAM.a1]]);
+      expect(await told(ADMIN_OF_ONE)).toEqual([true, [TEAM.a1]]);
+      expect(await told(EACH)).toEqual([true, [TEAM.a1, TEAM.a2].sort()]);
+      for (const who of [R.CLUB_ADMIN, R.CLUB_OWNER, OWNER, PLATFORM]) expect(await told(who)).toEqual([true, null]);
+      expect(await told(R.HEAD_COACH)).toEqual([false, []]);
+    });
+  });
+
+  it('a register is kept by the technical staff and the physiotherapist, not by who keeps the accounts', async () => {
+    const training = { trainingSessionId: REC.training, playerId: PLAYER.a1, mark: 'LATE' }, match = { matchId: REC.match, playerId: PLAYER.a1, mark: 'LATE' };
+    const training2 = { trainingSessionId: REC.training2, playerId: PLAYER.a2, mark: 'LATE' }, match2 = { matchId: REC.match2, playerId: PLAYER.a2, mark: 'LATE' };
+    const mark = async (who: string, t: Row, m: Row) => [(await as(who)('post', `${PO}/ops/attendance/training`, t)).status, (await as(who)('post', `${PO}/ops/attendance/match`, m)).status];
+    const marks = () => system(async (tx) => [await tx.trainingAttendanceRecord.findMany({ orderBy: { id: 'asc' } }), await tx.matchAttendanceRecord.findMany({ orderBy: { id: 'asc' } })]);
+    const before = await marks();
+    // Finance, for the club or for one team, whatever the account says; and everybody else who never kept one.
+    for (const who of [R.FINANCE_MANAGER, ACCOUNTS_OF_ONE, R.SCOUT, R.MEDICAL_STAFF, R.PARENT, R.PLAYER, EQUIPMENT, OUTSIDER, B_ADMIN]) expect([who, ...await mark(who, training, match)]).toEqual([who, 403, 403]);
+    for (const account of ['COACH', 'CLUB_ADMIN'] as const) {
+      await system((tx) => tx.user.update({ where: { id: U.FINANCE_MANAGER }, data: { role: account } }));
+      require('../src/middleware/auth.middleware').forgetIdentity(U.FINANCE_MANAGER); // eslint-disable-line @typescript-eslint/no-var-requires
+      expect(await mark(R.FINANCE_MANAGER, training, match)).toEqual([403, 403]);
+    }
+    expect(await marks()).toEqual(before);
+    // Reading it, and the accounts, stay theirs.
+    for (const p of [`${PO}/ops/attendance/training/${REC.training}`, `${PO}/ops/attendance/match/${REC.match}`, `${PO}/ops/payments`]) expect([p, (await as(R.FINANCE_MANAGER)('get', p)).status]).toEqual([p, 200]);
+
+    // Who kept it still does. The analyst keeps the match's.
+    for (const who of [R.CLUB_OWNER, R.CLUB_ADMIN, R.HEAD_COACH, R.PHYSIO, A_COACH, OWNER]) expect([who, ...await mark(who, training, match)]).toEqual([who, 201, 201]);
+    expect(await mark(R.ANALYST, training, match)).toEqual([403, 201]);
+    // Somebody who keeps the accounts and coaches team 1 keeps the registers of team 1.
+    const BOTH_JOBS = id();
+    await system(async (tx) => {
+      await tx.user.create({ data: { id: BOTH_JOBS, clubId: A, role: 'COACH', email: `${BOTH_JOBS}@test.invalid`, passwordHash: 'unused', firstName: 'T', lastName: 'Both' } });
+      await tx.membership.create({ data: { userId: BOTH_JOBS, clubId: A, role: R.FINANCE_MANAGER } });
+      await tx.membership.create({ data: { userId: BOTH_JOBS, clubId: A, role: R.ASSISTANT_COACH, teamId: TEAM.a1 } });
+    });
+    expect([await mark(BOTH_JOBS, training, match), await mark(BOTH_JOBS, training2, match2)]).toEqual([[201, 201], [403, 403]]);
   });
 });

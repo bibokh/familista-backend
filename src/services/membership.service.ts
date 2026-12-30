@@ -16,6 +16,7 @@ import { NotFoundError, ConflictError, ForbiddenError, BadRequestError } from '.
 import { resolvePlatformAuthority } from '../platform/access-levels';
 import { forgetIdentity } from '../middleware/auth.middleware';
 import { ROLE_RANK } from '../middleware/tenant.middleware';
+import { CLUB_ADMINISTRATORS } from '../security/club-roles';
 
 export interface MembershipActor {
   userId:     string;
@@ -108,7 +109,7 @@ export async function grantMembership(
 ): Promise<Membership> {
   // Appointing a president is the Platform Owner's alone, whoever is named.
   if (dto.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
-  await assertMayManageRoles(actor, [dto.role]);
+  await assertMayManageRoles(actor, [dto.role], [dto.teamId ?? null]);
 
   // Sanity: the target user must exist
   const user = await prisma.user.findUnique({ where: { id: dto.userId }, select: { id: true, isActive: true } });
@@ -216,14 +217,16 @@ export async function assertMayAppointPresident(actor: MembershipActor): Promise
 
 /**
  * The guard every mutation of an existing membership passes first: a
- * president's membership is protected, whoever in the club asks.
+ * president's membership is protected, whoever in the club asks. A move is
+ * asked about at both ends, the team left and the team joined.
  */
 export async function assertMayAlterMembership(
   actor: MembershipActor,
-  target: Pick<Membership, 'role'>,
+  target: Pick<Membership, 'role' | 'teamId'>,
+  movedTo: string | null = target.teamId,
 ): Promise<void> {
   if (target.role === MembershipRole.CLUB_OWNER) await assertMayAppointPresident(actor);
-  await assertMayManageRoles(actor, [target.role]);
+  await assertMayManageRoles(actor, [target.role], [target.teamId, movedTo]);
 }
 
 /**
@@ -237,19 +240,31 @@ export async function assertMayAlterMembership(
  * their own. The Platform Owner is above the hierarchy and is the only one who
  * changes a presidency (`assertMayAppointPresident`).
  *
+ * And only where they administer. A club may appoint an administrator for one
+ * team; that person manages the staff of that team, not of the next one and not
+ * of the whole club (`null`, and what naming no team means). One appointment
+ * answers for both the role and the team: being head coach of the club as well
+ * does not make the administrator of one team the administrator of all.
+ *
  * The rank is read from live memberships of the club the request acts for, so
  * authority that was revoked a moment ago is gone on the next request.
  */
-export async function assertMayManageRoles(actor: MembershipActor, roles: MembershipRole[]): Promise<void> {
+export async function assertMayManageRoles(
+  actor: MembershipActor, roles: MembershipRole[], teams: ReadonlyArray<string | null>,
+): Promise<void> {
   if (await resolvePlatformAuthority({ userId: actor.userId, role: actor.role })) return;
   const held = await prisma.membership.findMany({
     where: { userId: actor.userId, clubId: actor.clubId, isActive: true },
-    select: { role: true },
+    select: { role: true, teamId: true },
   });
-  const own = held.reduce((max, m) => Math.max(max, ROLE_RANK[m.role] ?? 0), 0);
   for (const role of roles) {
-    if ((ROLE_RANK[role] ?? 0) >= own) {
-      throw new ForbiddenError('You can manage only roles below your own in this club');
+    const above = held.filter((m) => CLUB_ADMINISTRATORS.includes(m.role) && (ROLE_RANK[m.role] ?? 0) > (ROLE_RANK[role] ?? 0));
+    if (!above.length) throw new ForbiddenError('You can manage only roles below your own in this club');
+    for (const team of teams.length ? teams : [null]) {
+      if (above.some((m) => !m.teamId || m.teamId === team)) continue;
+      throw new ForbiddenError(team
+        ? 'You are not assigned to manage this team'
+        : 'That belongs to the club rather than to a team, and only a club administrator may change it');
     }
   }
 }
@@ -483,7 +498,7 @@ export async function changeTeam(
   reason?: string,
 ): Promise<Membership> {
   const existing = await getMembershipById(id, actor.clubId);
-  await assertMayAlterMembership(actor, existing);
+  await assertMayAlterMembership(actor, existing, teamId ?? null);
   if (teamId) {
     const team = await prisma.team.findUnique({ where: { id: teamId }, select: { clubId: true } });
     if (!team) throw new NotFoundError('Team');
@@ -543,7 +558,7 @@ export async function changeRole(
   }
   // Both ends of the change sit inside the hierarchy: the role somebody has
   // and the role they are given must each be below the actor's own.
-  await assertMayManageRoles(actor, [existing.role, dto.role]);
+  await assertMayManageRoles(actor, [existing.role, dto.role], [existing.teamId]);
 
   // Demoting the last owner leaves the club ownerless just as surely as
   // removing them does.
