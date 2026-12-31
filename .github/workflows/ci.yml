@@ -665,10 +665,11 @@ jobs:
           # GitHub's and production's recorded answers: a failed CI classified, a hostile title kept as text, and since
           # Office M4 a development brief for a recorded issue, a hostile issue kept as text, in four layouts, and since
           # Office M4b-1 the check runs a brief prepares and their results read back in place, and since Office M5-1 an
-          # approved brief handed off as text and its pull request read back, to the Owner's own closing) adds 182;
+          # approved brief handed off as text and its pull request read back, to the Owner's own closing, and the nine roles'
+          # standing computed from their records) adds 212;
           # P41 (tools/components/session-isolation-proof.cjs, nothing of one session left for the next person, and
           # nothing kept in the browser without an owner given to anybody) adds 52, and P18 one more for the same rule.
-          DESIGN_FLOOR: '848'
+          DESIGN_FLOOR: '878'
         run: |
           set -euo pipefail
           line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/design-proof.log" | tail -n 1)"
