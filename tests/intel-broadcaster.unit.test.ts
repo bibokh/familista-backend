@@ -11,6 +11,9 @@ jest.mock('../src/live-intelligence/live-intelligence.service', () => ({
   getLiveIntelligence: jest.fn().mockResolvedValue({ status: 'LIVE', computedAt: new Date().toISOString() }),
 }));
 
+// ── Whose lineups the bundle carries comes from the database as well ─────────
+jest.mock('../src/security/match-lineup', () => ({ lineupRules: jest.fn().mockResolvedValue(new Map()) }));
+
 // ── Mock logger ──────────────────────────────────────────────────────────────
 jest.mock('../src/utils/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },

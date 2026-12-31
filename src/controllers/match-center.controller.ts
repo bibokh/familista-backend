@@ -14,6 +14,7 @@ import { z } from 'zod';
 import * as mc from '../competition/match-center.service';
 import * as teamAccess from '../identity/team-access.service';
 import { presentMatchSquads } from '../security/player-record';
+import { presentMatchDetail } from '../security/match-lineup';
 
 function actorOf(req: Request): mc.MatchCenterActor {
   const u = (req as Request & {
@@ -65,7 +66,7 @@ export async function getFixture(req: Request, res: Response, next: NextFunction
   try {
     const { fixtureId } = fixtureSchema.parse(req.params);
     const data = await mc.getFixtureDetail(actorOf(req), fixtureId);
-    res.json({ success: true, data: presentMatchSquads(req.user, data) });
+    res.json({ success: true, data: presentMatchSquads(req.user, await presentMatchDetail(req.user, data)) });
   } catch (err) { next(err); }
 }
 

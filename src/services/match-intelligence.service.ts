@@ -22,6 +22,7 @@ import { logger } from '../utils/logger';
 import { matchContext, type MatchLike } from '../fabric/producers/match-context';
 import { publishMatchLineupUpdated } from '../fabric/producers/matches.producer';
 import { prisma } from '../config/database';
+import { otherTeamOf, ownSideOf } from '../security/match-lineup';
 import { NotFoundError, ForbiddenError, BadRequestError, ConflictError } from '../utils/errors';
 import type { MatchActor } from './match.service';
 import { publish } from '../realtime/match-channel';
@@ -141,11 +142,6 @@ async function validateLineupPositions(
   }
 }
 
-// "Our side" = HOME if Match.isHome=true, else AWAY.
-function ourSide(m: Match): MatchSide {
-  return m.isHome ? MatchSide.HOME : MatchSide.AWAY;
-}
-
 /** The lineup was written by somebody else between this save's reading and its writing. */
 class LineupMoved extends Error {}
 const moved = (code: string) => (err: unknown): never => {
@@ -161,14 +157,19 @@ const SAVE_ROUNDS = 10;
  * key of match and side — so the database decides between two saves, not the reading that came before them. A caller
  * who says which version they saw is refused when it is no longer the stored one; for a caller who does not, the save
  * is made on top of whatever is there, as it always was.
+ *
+ * On the other side the staff write down what they know of their opponent. A lineup the other team made for itself is
+ * not theirs to write over.
  */
 export async function setLineup(actor: MatchActor, matchId: string, dto: SetLineupDto) {
   const match = await assertMatchInClub(matchId, actor.clubId);
-  await validateLineupPositions(actor.clubId, dto.side, ourSide(match), dto.positions);
+  const fixture = await prisma.fixture.findFirst({ where: { matchId }, select: { homeTeamId: true, awayTeamId: true } });
+  await validateLineupPositions(actor.clubId, dto.side, ownSideOf(match, fixture), dto.positions);
 
   const { expectedUpdatedAt: expected } = dto;
   for (let round = 1; ; round++) {
     const existing = await prisma.matchLineup.findUnique({ where: { matchId_side: { matchId, side: dto.side } } });
+    if (existing && otherTeamOf(match, fixture, existing)) throw new ForbiddenError('This side has a lineup of its own team');
     const stale = expected !== undefined
       && (existing?.updatedAt.getTime() ?? null) !== (expected === null ? null : Date.parse(expected));
     if (!stale) {
@@ -224,8 +225,9 @@ function writeLineup(actor: MatchActor, match: Match, dto: SetLineupDto, existin
     );
     return lineup;
   }).then((lineup) => {
+    // That it was saved, not what is in it: everybody who follows the match hears this (match-lineup.ts).
     publish({ kind: 'LINEUP_SET', matchId, clubId: actor.clubId,
-      payload: { side: dto.side, formation: dto.formation, n: dto.positions.length } });
+      payload: { side: dto.side, n: dto.positions.length } });
 
     // After the commit. A COUNT of positions and which side — never the
     // positions themselves, which are player ids, and never the lineup's notes,
@@ -431,7 +433,7 @@ export async function takeSnapshot(actor: MatchActor, matchId: string, dto: Snap
     return snap;
   }).then((snap) => {
     publish({ kind: 'SNAPSHOT_TAKEN', matchId, clubId: actor.clubId,
-      payload: { id: snap.id, takenAtMin: snap.takenAtMin, phase: snap.phase, formation: snap.formation } });
+      payload: { id: snap.id, takenAtMin: snap.takenAtMin, phase: snap.phase } });
     return snap;
   });
 }

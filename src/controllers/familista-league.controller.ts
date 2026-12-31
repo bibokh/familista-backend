@@ -12,6 +12,7 @@ import * as league from '../competition/familista-league.service';
 import * as admin from '../competition/familista-league.admin.service';
 import * as teamAccess from '../identity/team-access.service';
 import { presentMatchSquads, presentTeamRecord } from '../security/player-record';
+import { presentMatchDetail } from '../security/match-lineup';
 import { NotFoundError } from '../utils/errors';
 
 const querySchema = z.object({
@@ -162,7 +163,7 @@ export async function getMatchDetail(req: Request, res: Response, next: NextFunc
     const found = await resolveLeague(req);
     const { fixtureId } = fixtureSchema.parse(req.params);
     const detail = await league.getMatchDetail(found.id, fixtureId, actorOf2(req));
-    res.json({ success: true, data: presentMatchSquads(req.user, detail) });
+    res.json({ success: true, data: presentMatchSquads(req.user, await presentMatchDetail(req.user, detail)) });
   } catch (err) { next(err); }
 }
 

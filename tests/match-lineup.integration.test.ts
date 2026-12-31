@@ -5,15 +5,20 @@
  *   · a lineup no team can field is refused, and what was stored before stays as it was;
  *   · a save made from a version that is no longer the stored one is refused, also when the two arrive together;
  *   · a caller who sends no version is served as before;
- *   · a lineup is read by the staff of that team and saved by those who manage it, and by nobody else.
+ *   · a lineup is read by the staff of that team and saved by those who manage it, and by nobody else;
+ *   · on every route and stream that answers with a match, a side's lineup is its own staff's until kick-off; from then
+ *     on whoever may open the match sees both sides' positions and formation, and the notes stay with the staff.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on.
  */
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
+import http from 'http';
+import type { AddressInfo } from 'net';
 import { randomBytes, randomUUID } from 'crypto';
 import { spawnSync } from 'child_process';
 import request from 'supertest';
+import WebSocket from 'ws';
 import type { Application } from 'express';
 import { MembershipRole as R, PrismaClient } from '@prisma/client';
 
@@ -55,6 +60,7 @@ const CALLED_UP = id(), ELSEWHERE = id();
 const ADMIN = id(), COACH = id(), ASSISTANT = id(), ANALYST = id(), SCOUT = id();
 const PARENT = id(), TEAM_PARENT = id(), PLAYER = id(), TEAM_PLAYER = id(), EQUIPMENT = id();
 const OTHER_COACH = id(), OTHER_CLUB = id(), COACH_WITH_CHILD = id(), FORMER_COACH = id();
+const THEIR_COACH = id(), THEIR_PARENT = id(), LEAGUE = id();
 const PASSWORD = `Test-${randomBytes(8).toString('hex')}!`;
 
 /** Eleven of the first team in a formation, as the board sends them; `change` puts something else in a place. */
@@ -127,6 +133,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
     signToken = require('../src/security/jwt-tokens').signToken;
     const passwordHash = await require('../src/utils/password').hashPassword(PASSWORD);
     app = require('../src/app').createApp();
+    const { LEAGUE_CODE } = require('../src/competition/familista-league.bootstrap');
     /* eslint-enable @typescript-eslint/no-var-requires */
 
     db = new PrismaClient({ datasources: { db: { url } } });
@@ -154,11 +161,15 @@ suite('The lineup of a match on real PostgreSQL', () => {
       await person(COACH_WITH_CHILD, A, 'HEAD_COACH', [R.HEAD_COACH, TEAM.a2], [R.PARENT, TEAM.a1]);
       await person(FORMER_COACH, A, 'HEAD_COACH', [R.HEAD_COACH, TEAM.a1, false]);
       await person(OTHER_CLUB, B, 'CLUB_ADMIN', [R.CLUB_ADMIN, null]);
+      await person(THEIR_COACH, B, 'PLAYER', [R.HEAD_COACH, TEAM.b1]);
+      await person(THEIR_PARENT, B, 'HEAD_COACH', [R.PARENT, TEAM.b1]);
       const player = (pid: string, clubId: string, teamId: string, n: number) => tx.player.create({ data: {
         id: pid, clubId, teamId, firstName: 'P', lastName: `N${n}`, number: n, position: 'ST', nationality: 'DE', flag: 'de', dateOfBirth: new Date('2000-01-01'), height: 180, weight: 75,
       } });
       for (const [i, pid] of SQUAD.entries()) await player(pid, A, TEAM.a1, i + 1);
       await player(CALLED_UP, A, TEAM.a2, 30); await player(ELSEWHERE, B, TEAM.b1, 1);
+      await tx.competition.create({ data: { id: LEAGUE, clubId: null, code: LEAGUE_CODE, name: 'League', season: '2026/27' } });
+      for (const [teamId, clubId] of [[TEAM.a1, A], [TEAM.a2, A], [TEAM.b1, B]]) await tx.competitionTeam.create({ data: { competitionId: LEAGUE, teamId, clubId } });
     });
   }, 240_000);
 
@@ -419,6 +430,253 @@ suite('The lineup of a match on real PostgreSQL', () => {
 
     it('a match that does not exist is not found', async () => {
       expect([(await load(COACH, id())).status, (await save(COACH, id(), lineup())).status]).toEqual([404, 404]);
+    });
+  });
+
+  // ── who reads it, wherever a match is answered ────────────────────────────
+
+  describe('until kick-off it is the staff’s, wherever a match is answered', () => {
+    /** What can be told of a match: of each side its positions, formation and notes, and the same of the staff's snapshot. */
+    const MARKS: Record<string, string> = {
+      P: '12.3456', F: '4-1-2-1-2', N: 'Home notes', p: '34.5678', f: '3-1-4-2', n: 'Away notes', S: '56.789', T: '5-2-1-2', U: 'Snapshot notes',
+    };
+    const told = (text: string): string => Object.keys(MARKS).filter((k) => text.includes(MARKS[k])).join('');
+    const REFUSED = 'refused';
+    interface Prepared { match: string; fixture: string }
+
+    /**
+     * A match of the first team at home, prepared by both sides: its own staff saved a lineup and a snapshot, and the other
+     * team has a lineup of its own players on the other side.
+     */
+    const prepared = async (away = TEAM.b1): Promise<Prepared> => {
+      const [match, fixture] = [await newMatch(), id()];
+      await system((tx) => tx.fixture.create({ data: { id: fixture, competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: away, scheduledAt: new Date(), matchId: match } }));
+      expect((await save(COACH, match, lineup(MARKS.F, { notes: MARKS.N, positions: eleven(MARKS.F, { 0: { x: Number(MARKS.P) } }) }))).status).toBe(201);
+      const at56 = { playerId: SQUAD[0], side: 'HOME', x: Number(MARKS.S), y: 20 };
+      await system(async (tx) => {
+        await tx.matchLineup.create({ data: { matchId: match, side: 'AWAY', formation: MARKS.f, notes: MARKS.n, positions: [away === TEAM.b1 ? ELSEWHERE : CALLED_UP].map((playerId) => ({ playerId, x: Number(MARKS.p), y: 20, isStarter: true })) } });
+        await tx.match.update({ where: { id: match }, data: { formationAway: MARKS.f } });
+        await tx.matchTacticalSnapshot.create({ data: { matchId: match, takenAtMin: 0, formation: MARKS.T, notes: MARKS.U, positions: [at56] } });
+        await tx.digitalTwinFrame.create({ data: { clubId: A, matchId: match, takenAtMs: BigInt(Date.now()), state: { players: [at56], phase: { formation: MARKS.T, notes: MARKS.U } } } });
+        await tx.aIRecommendation.create({ data: { clubId: A, matchId: match, agent: 'TACTICAL', kind: 'TACTICAL_ADJUSTMENT', title: 'Brief', content: { formation: MARKS.F } } });
+      });
+      return { match, fixture };
+    };
+    const put = (match: string, status: string) => system((tx) => tx.match.update({ where: { id: match }, data: { status } }));
+
+    /** Of each route: what the team's staff are told before kick-off and after it, and what others who may open it are told after; null where it is the staff's alone. */
+    const MATCHES: Record<string, [string, string, string | null]> = {
+      '/:id': ['PFNSTU', 'PFNpfSTU', 'PFpfST'],
+      '/:id/lineups': ['PFN', 'PFNpf', null],
+      '/:id/tactical': ['STU', 'STU', 'ST'],
+      '/:id/ai-features': ['PFNSTU', 'PFNpfSTU', 'PFpfST'],
+      '/:id/live-intelligence': ['PF', 'PFpf', 'PFpf'],
+      '/:id/tactical-state': ['STU', 'STU', 'ST'],
+      '/:id/brain': ['STU', 'STU', 'ST'],
+      '/:id/replay': ['STU', 'STU', 'ST'],
+      '/:id/audit': ['F', 'Ff', null],
+      '/:id/recommendations': ['F', 'F', null],
+      // These answer with what is measured or noted during a match, and with no lineup.
+      '/:id/timeline': ['', '', ''], '/:id/fusion': ['', '', ''], '/:id/annotations': ['', '', ''], '/:id/alerts': ['', '', null], '/:id/reports': ['', '', null],
+    };
+    const league = (p: Prepared) => `${V1}/familista-league/fixtures/${p.fixture}/match`;
+    const centre = (p: Prepared) => `${V1}/match-center/fixtures/${p.fixture}`;
+    const list = async (who: string, p: Prepared): Promise<string> => {
+      const r = await call(tokenOf(who), 'get', `${V1}/matches?limit=100`);
+      expect(r.status).toBe(200);
+      const row = r.body.data.find((m: Row) => m.id === p.match);
+      return row ? told(JSON.stringify(row)) : REFUSED;
+    };
+    const ask = async (who: string, url: string): Promise<string> => {
+      const r = await call(tokenOf(who), 'get', url);
+      expect([url, [200, 403].includes(r.status)]).toEqual([url, true]);
+      return r.status === 200 ? told(r.text) : REFUSED;
+    };
+    /** What this person is told of a match on every route, by route. */
+    const everywhere = async (who: string, p: Prepared): Promise<Row> => {
+      const out: Row = {};
+      for (const route of Object.keys(MATCHES)) out[route] = await ask(who, `${V1}/matches${route.replace(':id', p.match)}`);
+      return { ...out, list: await list(who, p), tactics: await ask(who, `${V1}/tactical-ai/matches/${p.match}`), league: await ask(who, league(p)), centre: await ask(who, centre(p)) };
+    };
+    const column = (i: 0 | 1 | 2, more: Row): Row => ({ ...Object.fromEntries(Object.entries(MATCHES).map(([route, of]) => [route, of[i] ?? REFUSED])), ...more });
+    /** The record of who changed what is for those who answer for the team. */
+    const audit = (who: string, told: string): Row => (who === ASSISTANT ? { '/:id/audit': REFUSED } : { '/:id/audit': told });
+    /** Those who may open a match of the team and are not of its staff. */
+    const OTHERS = { 'a parent of the team': TEAM_PARENT, 'a player of the team': TEAM_PLAYER, 'the team’s equipment': EQUIPMENT, 'the coach of another team with a child in this one': COACH_WITH_CHILD };
+    const STAFF = { 'the head coach': COACH, 'the assistant coach': ASSISTANT, 'the club’s administrator': ADMIN };
+
+    it('every route that reads one match is asked here', () => {
+      const routes = fs.readFileSync(path.join(ROOT, 'src/routes/match.routes.ts'), 'utf8');
+      const reading = [...routes.matchAll(/router\.get\('(\/:id[^']*)'/g)].map((m) => m[1]);
+      expect(reading.sort()).toEqual([...Object.keys(MATCHES), '/:id/live'].sort());
+    });
+
+    it('before kick-off: the staff of the team see their own side everywhere, and nobody else sees anything of it', async () => {
+      const p = await prepared();
+      const got: Row = {}, wanted: Row = {};
+      for (const [name, who] of Object.entries(STAFF)) { got[name] = await everywhere(who, p); wanted[name] = column(0, { ...audit(who, 'F'), list: 'F', tactics: 'F', league: 'PF', centre: 'PF' }); }
+      for (const [name, who] of Object.entries(OTHERS)) {
+        got[name] = await everywhere(who, p);
+        wanted[name] = { ...Object.fromEntries(Object.entries(MATCHES).map(([route, of]) => [route, of[2] === null ? REFUSED : ''])), list: '', tactics: '', league: '', centre: '' };
+      }
+      expect(got).toEqual(wanted);
+    }, 60_000);
+
+    it('from kick-off on: whoever may open the match sees both sides’ positions and formation, and the notes stay with the staff', async () => {
+      const p = await prepared();
+      const started = await call(tokenOf(COACH), 'post', `${V1}/matches/${p.match}/live/start`, {});
+      expect([started.status, told(started.text)]).toEqual([200, 'Ff']);
+      const got: Row = {}, wanted: Row = {};
+      for (const [name, who] of Object.entries(STAFF)) { got[name] = await everywhere(who, p); wanted[name] = column(1, { ...audit(who, 'Ff'), list: 'Ff', tactics: 'F', league: 'PFpf', centre: 'PFpf' }); }
+      for (const [name, who] of Object.entries(OTHERS)) { got[name] = await everywhere(who, p); wanted[name] = column(2, { list: 'Ff', tactics: 'F', league: 'PFpf', centre: 'PFpf' }); }
+      expect(got).toEqual(wanted);
+    }, 60_000);
+
+    it('the League and the Match Centre show the two clubs each its own side before kick-off, and everybody both after it', async () => {
+      const p = await prepared();
+      const people = { 'their coach': THEIR_COACH, 'their administrator': OTHER_CLUB, 'their parent': THEIR_PARENT, 'our coach': COACH, 'our parent': TEAM_PARENT, 'our coach of another team': OTHER_COACH };
+      const both = async (): Promise<Row> => {
+        const out: Row = {};
+        for (const [name, who] of Object.entries(people)) out[name] = [await ask(who, league(p)), await ask(who, centre(p))];
+        return out;
+      };
+      expect(await both()).toEqual({ 'their coach': ['pf', 'pf'], 'their administrator': ['pf', 'pf'], 'their parent': ['', ''], 'our coach': ['PF', 'PF'], 'our parent': ['', ''], 'our coach of another team': ['', REFUSED] });
+      await put(p.match, 'LIVE');
+      expect(await both()).toEqual({ ...Object.fromEntries(Object.keys(people).map((name) => [name, ['PFpf', 'PFpf']])), 'our coach of another team': ['PFpf', REFUSED] });
+    });
+
+    it('an opponent of the same club is an opponent too, and who runs the club is of both staffs', async () => {
+      const p = await prepared(TEAM.a2);
+      const both = async (): Promise<Row> => ({
+        home: [await ask(COACH, league(p)), await ask(COACH, centre(p)), await ask(COACH, `${V1}/matches/${p.match}`)],
+        away: [await ask(OTHER_COACH, league(p)), await ask(OTHER_COACH, centre(p)), await ask(OTHER_COACH, `${V1}/matches/${p.match}`)],
+        club: [await ask(ADMIN, league(p)), await ask(ADMIN, centre(p)), await ask(ADMIN, `${V1}/matches/${p.match}`)],
+      });
+      expect(await both()).toEqual({ home: ['PF', 'PF', 'PFNSTU'], away: ['pf', 'pf', REFUSED], club: ['PFpf', 'PFpf', 'PFNpfnSTU'] });
+      await put(p.match, 'FT');
+      expect(await both()).toEqual({ home: ['PFpf', 'PFpf', 'PFNpfSTU'], away: ['PFpf', 'PFpf', REFUSED], club: ['PFpf', 'PFpf', 'PFNpfnSTU'] });
+    });
+
+    it('kick-off is the recorded status, not the clock', async () => {
+      const p = await prepared();
+      const hour = 3_600_000;
+      const shown: Row = {};
+      for (const [status, scheduledAt] of [['SCHEDULED', -hour], ['POSTPONED', -hour], ['CANCELLED', -hour], ['LIVE', hour], ['HALFTIME', hour], ['FT', hour], ['ABANDONED', hour]] as const) {
+        await system((tx) => tx.match.update({ where: { id: p.match }, data: { status, scheduledAt: new Date(Date.now() + scheduledAt) } }));
+        shown[status] = [await ask(THEIR_PARENT, league(p)), await ask(TEAM_PARENT, `${V1}/matches/${p.match}`), await ask(COACH, `${V1}/matches/${p.match}`)];
+      }
+      const before = ['', '', 'PFNSTU'], after = ['PFpf', 'PFpfST', 'PFNpfSTU'];
+      expect(shown).toEqual({ SCHEDULED: before, POSTPONED: before, CANCELLED: before, LIVE: after, HALFTIME: after, FT: after, ABANDONED: after });
+    });
+
+    it('nothing worked out from a lineup tells of it either: the answers are those of a match nobody has prepared', async () => {
+      const [p, blank] = [await prepared(), await newMatch()];
+      const plain = async (who: string, match: string, url: string): Promise<unknown> => {
+        const r = await call(tokenOf(who), 'get', url.replace(':id', match));
+        expect(r.status).toBe(200);
+        const text = r.text.split(match).join('match');
+        return JSON.parse(text, (key, value) => (['computedAt', 'generatedAt', 'changedAtMs', 'haveSnapshot'].includes(key) ? undefined : value));
+      };
+      for (const url of ['/matches/:id/live-intelligence', '/matches/:id/tactical-state', '/matches/:id/brain', '/matches/:id/replay', '/matches/:id/tactical', '/tactical-ai/matches/:id'].map((u) => V1 + u)) {
+        for (const who of [TEAM_PARENT, COACH_WITH_CHILD]) expect([url, await plain(who, p.match, url)]).toEqual([url, await plain(who, blank, url)]);
+        expect(await plain(COACH, p.match, url)).not.toEqual(await plain(COACH, blank, url));
+      }
+    });
+
+    it('what the staff write down about the opponent is their own work: they read it back, and others from kick-off on', async () => {
+      const match = await newMatch();
+      expect((await save(COACH, match, { side: 'AWAY', formation: MARKS.f, notes: MARKS.n, positions: [{ name: 'Opponent', x: Number(MARKS.p), y: 20, isStarter: true }] })).status).toBe(201);
+      const one = (who: string) => ask(who, `${V1}/matches/${match}`);
+      expect([await one(ASSISTANT), await one(TEAM_PARENT)]).toEqual(['pfn', '']);
+      await put(match, 'LIVE');
+      expect([await one(ASSISTANT), await one(TEAM_PARENT)]).toEqual(['pfn', 'pf']);
+    });
+
+    it('the other team’s own lineup is not written over, nor told by the answer to a change', async () => {
+      const p = await prepared();
+      const edited = await call(tokenOf(COACH), 'patch', `${V1}/matches/${p.match}`, { venue: 'New ground' });
+      expect([edited.status, told(edited.text)]).toEqual([200, 'F']);
+      const before = await stored(p.match);
+      const over = await save(COACH, p.match, { side: 'AWAY', positions: [{ name: 'Opponent', isStarter: true }] });
+      expect([over.status, told(over.text), await stored(p.match)]).toEqual([403, '', before]);
+      // Turning the match round does not make the other side one's own: the fixture says who plays where.
+      expect((await call(tokenOf(COACH), 'patch', `${V1}/matches/${p.match}`, { isHome: false })).status).toBe(200);
+      expect((await save(COACH, p.match, lineup('4-4-2', { side: 'AWAY' }))).status).not.toBe(201);
+      expect([await ask(COACH, league(p)), (await save(COACH, p.match, lineup())).status]).toEqual(['PF', 201]);
+    });
+
+    it('a match filed against no team is the staff’s of the club', async () => {
+      const match = id();
+      await system((tx) => tx.match.create({ data: { id: match, clubId: A, homeTeam: 'A', awayTeam: 'Z', scheduledAt: new Date(), formationHome: MARKS.F } }));
+      const one = (who: string) => ask(who, `${V1}/matches/${match}`);
+      expect([await one(COACH), await one(OTHER_COACH), await one(TEAM_PARENT), await one(PARENT)]).toEqual(['F', 'F', '', '']);
+      await put(match, 'LIVE');
+      expect([await one(TEAM_PARENT), await one(PARENT)]).toEqual(['F', 'F']);
+    });
+
+    describe('live', () => {
+      let server: http.Server;
+      let port = 0;
+      let intel: { startIntelBroadcaster: () => void; stopIntelBroadcaster: () => void };
+      let sockets: { close: (done: () => void) => void };
+      beforeAll(async () => {
+        intel = require('../src/live-intelligence/intel-broadcaster'); // eslint-disable-line @typescript-eslint/no-var-requires
+        server = http.createServer(app);
+        sockets = require('../src/realtime/match-ws').mountMatchWebSocket(server); // eslint-disable-line @typescript-eslint/no-var-requires
+        await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+        port = (server.address() as AddressInfo).port;
+        intel.startIntelBroadcaster();
+      });
+      afterAll(async () => {
+        intel.stopIntelBroadcaster();
+        await new Promise<void>((done) => sockets.close(() => done()));
+        server.closeAllConnections();
+        await new Promise((done) => server.close(done));
+      });
+
+      interface Heard { text: () => string; close: () => void }
+      /** The event stream of a match as this person receives it, once it has said what the match is at. */
+      const listen = async (who: string, match: string): Promise<Heard> => {
+        let text = '';
+        const req = http.get({ host: '127.0.0.1', port, path: `${V1}/matches/${match}/live?token=${tokenOf(who)}` }, (res) => { res.setEncoding('utf8'); res.on('data', (d) => { text += d; }); });
+        req.on('error', () => undefined);
+        await until(() => text.includes('event: LIVE_STATE_UPDATE'));
+        return { text: () => text, close: () => req.destroy() };
+      };
+      /** The match socket, opened as the page opens it. */
+      const connect = async (who: string, match: string): Promise<Heard> => {
+        const { body } = await call(tokenOf(who), 'post', `${V1}/realtime/ticket`, {});
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/match/${match}?ticket=${body.data?.ticket ?? body.ticket}`);
+        let text = '';
+        ws.on('message', (d) => { text += String(d); });
+        await until(() => text.includes('hello'));
+        return { text: () => text, close: () => ws.terminate() };
+      };
+      const until = async (seen: () => boolean): Promise<void> => {
+        for (let i = 0; i < 400; i++) { if (seen()) return; await new Promise((r) => setTimeout(r, 25)); }
+        throw new Error('it did not arrive');
+      };
+
+      it('the streams follow the same rule: one save, told to each by what they are for the team', async () => {
+        const p = await prepared();
+        const round = async (): Promise<Row> => {
+          const heard: Record<string, Heard> = {
+            'the coach, events': await listen(COACH, p.match), 'a parent, events': await listen(TEAM_PARENT, p.match), 'the coach with a child, events': await listen(COACH_WITH_CHILD, p.match),
+            'the coach, socket': await connect(COACH, p.match), 'a parent, socket': await connect(TEAM_PARENT, p.match),
+          };
+          expect((await save(COACH, p.match, lineup(MARKS.F, { positions: eleven(MARKS.F, { 0: { x: Number(MARKS.P) } }) }))).status).toBe(201);
+          await until(() => Object.values(heard).every((h) => h.text().includes('INTEL_UPDATE') && h.text().includes('LINEUP_SET')));
+          await new Promise((r) => setTimeout(r, 100));
+          const out = Object.fromEntries(Object.entries(heard).map(([who, h]) => [who, told(h.text())]));
+          // Whose lineups a picture carries is for the way out, not for the page.
+          expect(Object.values(heard).filter((h) => h.text().includes('"begun"'))).toEqual([]);
+          Object.values(heard).forEach((h) => h.close());
+          return out;
+        };
+        expect(await round()).toEqual({ 'the coach, events': 'PFSTU', 'a parent, events': '', 'the coach with a child, events': '', 'the coach, socket': 'PF', 'a parent, socket': '' });
+        await put(p.match, 'LIVE');
+        expect(await round()).toEqual({ 'the coach, events': 'PFpfSTU', 'a parent, events': 'PFpfST', 'the coach with a child, events': 'PFpfST', 'the coach, socket': 'PFpf', 'a parent, socket': 'PFpf' });
+      }, 60_000);
     });
   });
 });

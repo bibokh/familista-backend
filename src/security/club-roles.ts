@@ -95,6 +95,20 @@ export function holdsClubRole(who: ClubRoleHolder | null | undefined, roles: rea
   return rolesOf(who).some((r) => roles.includes(r));
 }
 
+/** A reader of a club's screens: who they are, and the club they act in. */
+export type ClubReader = (ClubRoleHolder & { clubId?: string | null }) | null | undefined;
+/** A team and the club it belongs to; without a team, the club's own. */
+export interface ClubTeam { clubId: string | null; teamId: string | null }
+
+/**
+ * The same question about a team that may be another club's. An appointment to "every team" covers every team of the
+ * club that made it, so the club is asked as well as the team. Platform authority holds every role, the empty list included.
+ */
+export function holdsClubRoleAt(reader: ClubReader, roles: readonly R[], team: ClubTeam | null): boolean {
+  if (holdsClubRole(reader, [])) return true;
+  return !!team?.clubId && reader?.clubId === team.clubId && holdsClubRole(reader, roles, team.teamId);
+}
+
 /** The roles somebody holds in the club, for whichever team. A live connection carries the appointments alone. */
 const rolesOf = (who: ClubRoleHolder): readonly R[] => who.clubRoles ?? (who.clubAssignments ?? []).map((a) => a.role);
 

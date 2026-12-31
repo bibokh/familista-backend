@@ -15,6 +15,7 @@
 
 import { subscribeAll, publish, isTrainingTopic, MatchChannelEvent } from '../realtime/match-channel';
 import { getLiveIntelligence }                       from './live-intelligence.service';
+import { lineupRules }                               from '../security/match-lineup';
 import { logger }                                    from '../utils/logger';
 
 // ── Constants ──────────────────────────────────────────────────────────────
@@ -99,7 +100,9 @@ export async function handleMatchEvent(event: MatchChannelEvent): Promise<void> 
 
   try {
     const bundle = await getLiveIntelligence(event.matchId, event.clubId);
-    publish({ kind: 'INTEL_UPDATE', matchId: event.matchId, clubId: event.clubId, payload: bundle });
+    // One bundle for every subscriber: each is shown their part of it as it goes out (presentLiveEvent).
+    const lineups = (await lineupRules([event.matchId])).get(event.matchId);
+    publish({ kind: 'INTEL_UPDATE', matchId: event.matchId, clubId: event.clubId, payload: bundle, lineups });
   } catch (err) {
     // Non-fatal — next event will retry
     logger.warn('[intel-broadcaster] compute failed', {

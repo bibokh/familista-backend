@@ -8,6 +8,7 @@ import * as svc from '../services/match-intelligence.service';
 import { sendSuccess, sendCreated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { FORMATION, type MatchActor } from '../services/match.service';
+import { lineupSight, presentFormations, presentLineups, presentSnapshots } from '../security/match-lineup';
 
 const SIDE  = ['HOME','AWAY'] as const;
 const PHASE = ['OPEN_PLAY','ATTACKING_TRANSITION','DEFENSIVE_TRANSITION','ATTACKING_ORGANIZATION','DEFENSIVE_ORGANIZATION','SET_PIECE_FOR','SET_PIECE_AGAINST'] as const;
@@ -105,7 +106,7 @@ function actorOf(req: Request): MatchActor {
 export async function getLineups(req: Request, res: Response, next: NextFunction) {
   try {
     const items = await svc.getLineups(req.params.id, req.user!.clubId);
-    return sendSuccess(res, items);
+    return sendSuccess(res, presentLineups(await lineupSight(req.user, req.params.id), items));
   } catch (err) { return next(err); }
 }
 
@@ -163,7 +164,7 @@ export async function deleteTimeline(req: Request, res: Response, next: NextFunc
 export async function listSnapshots(req: Request, res: Response, next: NextFunction) {
   try {
     const items = await svc.listSnapshots(req.params.id, req.user!.clubId);
-    return sendSuccess(res, items);
+    return sendSuccess(res, presentSnapshots(await lineupSight(req.user, req.params.id), items));
   } catch (err) { return next(err); }
 }
 
@@ -181,6 +182,11 @@ export async function takeSnapshot(req: Request, res: Response, next: NextFuncti
 export async function getFeatureBundle(req: Request, res: Response, next: NextFunction) {
   try {
     const bundle = await svc.getMatchFeatureBundle(req.params.id, req.user!.clubId);
-    return sendSuccess(res, bundle);
+    const sight = await lineupSight(req.user, req.params.id);
+    const lineups = presentLineups(sight, bundle.lineups), snapshots = presentSnapshots(sight, bundle.snapshots);
+    return sendSuccess(res, {
+      ...bundle, match: presentFormations(sight, bundle.match), lineups, snapshots,
+      counts: { ...bundle.counts, lineups: lineups.length, snapshots: snapshots.length },
+    });
   } catch (err) { return next(err); }
 }

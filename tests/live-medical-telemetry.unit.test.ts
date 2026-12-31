@@ -58,6 +58,10 @@ const TEAMS: Record<string, { id: string; clubId: string }> = {
   [TEAM_2]: { id: TEAM_2, clubId: CLUB_A },
 };
 
+/** Whose lineups a live bundle carries, as its publisher says it: the first team's, in a match that has begun. */
+const OURS = { clubId: CLUB_A, teamId: TEAM_1 };
+const UNDER_WAY = { begun: true, own: OURS, HOME: OURS, AWAY: OURS };
+
 const replayRows = { timeline: [] as unknown[], snapshots: [] as unknown[], alerts: [] as unknown[], frames: [] as unknown[] };
 const predictionWheres: unknown[] = [];
 
@@ -70,7 +74,12 @@ jest.mock('../src/config/database', () => ({
           ? { ...u, memberships: (memberships.get(u.id) ?? []).map((m) => ({ clubId: u.clubId, ...m })) } : null;
       },
     },
-    match: { findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null, findMany: async () => [] },
+    match: {
+      findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null,
+      findMany: async ({ where }: { where: { id?: { in: string[] } } }) => (where.id?.in ?? []).map((id) => ({ ...MATCHES[id], isHome: true, status: 'LIVE' })),
+    },
+    fixture: { findMany: async () => [] },
+    matchLineup: { findMany: async () => [] },
     player: { findMany: async () => [] },
     trainingSession: { findUnique: async ({ where }: { where: { id: string } }) => TRAININGS[where.id] ?? null },
     team: { findUnique: async ({ where }: { where: { id: string } }) => TEAMS[where.id] ?? null },
@@ -252,8 +261,8 @@ async function publishTelemetry(matchId: string, wires: Wire[]): Promise<void> {
   publish({ kind: 'BIG_DATA_PUBLISH', matchId, clubId: CLUB_A, payload: { type: 'SENSOR_PACKET', clubId: CLUB_A, matchId, ts: now, payload: { sessionId: 's1', packet: { kind: 'ECG', capturedAt: now, payload: { playerId: 'p-9', ecg: [512, 530, 498] } } } } });
   publish({ kind: 'BIG_DATA_PUBLISH', matchId, clubId: CLUB_A, payload: { type: 'SENSOR_PACKET', clubId: CLUB_A, matchId, ts: now, payload: { sessionId: 's1', packet: { kind: 'GPS', capturedAt: now, payload: { playerId: 'p-9', x: 51, y: 41, hr: 171 } } } } });
   publish({ kind: 'RULES_ALERT', matchId, clubId: CLUB_A, payload: { agent: null, kind: 'FATIGUE_CRITICAL', title: '#9 heart rate 192', payload: { hr: 192 } } });
-  publish({ kind: 'LIVE_STATE_UPDATE', matchId, clubId: CLUB_A, payload: liveState() });
-  publish({ kind: 'INTEL_UPDATE', matchId, clubId: CLUB_A, payload: { fatigueRisk: { riskPlayers: [{ name: 'Test Nine', fatigueIndex: 81, minutesPlayed: 70 }] } } });
+  publish({ kind: 'LIVE_STATE_UPDATE', matchId, clubId: CLUB_A, lineups: UNDER_WAY, payload: liveState() });
+  publish({ kind: 'INTEL_UPDATE', matchId, clubId: CLUB_A, lineups: UNDER_WAY, payload: { fatigueRisk: { riskPlayers: [{ name: 'Test Nine', fatigueIndex: 81, minutesPlayed: 70 }] } } });
   publish({ kind: 'SCORE_CHANGED', matchId, clubId: CLUB_A, payload: { marker: true } });
   await until(() => wires.every((w) => w.messages.some((m) => m.kind === 'SCORE_CHANGED')));
 }
@@ -402,17 +411,28 @@ describe('S1 — the two existing policies, each on its own records', () => {
       coachRecommendations: [{ priority: 'HIGH', area: 'Fitness', suggestion: 'Rest Test Nine' }, { priority: 'LOW', area: 'Shape', suggestion: 'Narrow' }],
       spatialAnalysis: { homeShape: calm, awayShape: calm, overloadZones: [] }, momentum: { index: 0 }, predictions: { fatigueRisk: { peakRisk: 'HIGH', riskPlayers: [{ name: 'Test Nine' }] } },
     };
-    const ev = { kind: 'INTEL_UPDATE', payload: bundle };
+    const ev = { kind: 'INTEL_UPDATE', payload: bundle, lineups: UNDER_WAY };
     expect(presentLiveEvent({ role: 'HEAD_COACH', readsLoad: true }, ev)!.payload).toEqual(bundle);
     const seen = presentLiveEvent({ role: 'PLAYER', readsLoad: false }, ev)!.payload as unknown as typeof bundle & { restricted: string[] };
     expect(JSON.stringify(seen)).not.toContain('Test Nine');
     expect([seen.restricted, seen.predictions.fatigueRisk, seen.coachRecommendations.map((r) => r.area)]).toEqual([['load'], null, ['Shape']]);
   });
 
+  it('a live picture shows where the players stand to those its publisher says may see it, and to nobody when it does not say', () => {
+    const reader = { role: 'HEAD_COACH' as UserRole, clubId: CLUB_A, clubAssignments: [{ role: 'HEAD_COACH' as MembershipRole, teamId: TEAM_1 }] };
+    const parent = { role: 'PARENT' as UserRole, clubId: CLUB_A, clubAssignments: [{ role: 'PARENT' as MembershipRole, teamId: TEAM_1 }] };
+    const x = (who: typeof reader | typeof parent, lineups?: typeof UNDER_WAY) => {
+      const seen = presentLiveEvent({ ...liveViewOf(who, TEAM_1), readsLoad: true }, { kind: 'LIVE_STATE_UPDATE', payload: liveState(), ...(lineups && { lineups }) })!;
+      return [(seen.payload as ReturnType<typeof liveState>).players[0].x, 'lineups' in seen];
+    };
+    expect([x(reader, { ...UNDER_WAY, begun: false }), x(parent, { ...UNDER_WAY, begun: false }), x(parent, UNDER_WAY), x(reader)]).toEqual([[50, false], [null, false], [50, false], [null, false]]);
+  });
+
   it('a subscriber sees a team’s channel in the role held for that team', () => {
     const reader = { role: 'MEDICAL_STAFF' as UserRole, clubRoles: ['MEDICAL_STAFF', 'PARENT'] as MembershipRole[], clubAssignments: [{ role: 'MEDICAL_STAFF' as MembershipRole, teamId: TEAM_1 }, { role: 'PARENT' as MembershipRole, teamId: TEAM_2 }] };
-    expect([liveViewOf(reader, TEAM_1), liveViewOf(reader, TEAM_2)]).toEqual([{ role: 'MEDICAL_STAFF', readsLoad: true }, { role: 'PARENT', readsLoad: false }]);
-    expect(liveViewOf({ role: 'SUPER_ADMIN', isPlatformOwner: true, clubRoles: [] }, TEAM_2)).toEqual({ role: 'SUPER_ADMIN', readsLoad: true });
+    expect([liveViewOf(reader, TEAM_1), liveViewOf(reader, TEAM_2)]).toEqual([{ role: 'MEDICAL_STAFF', readsLoad: true, reader }, { role: 'PARENT', readsLoad: false, reader }]);
+    const owner = { role: 'SUPER_ADMIN' as UserRole, isPlatformOwner: true, clubRoles: [] };
+    expect(liveViewOf(owner, TEAM_2)).toEqual({ role: 'SUPER_ADMIN', readsLoad: true, reader: owner });
   });
 });
 

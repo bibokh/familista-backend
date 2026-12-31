@@ -3,6 +3,7 @@
 
 import { sheetWithRecorded } from '../services/player-recorded';
 import { presentTeamSheet } from '../security/player-record';
+import { lineupSight, presentMatch, presentMatchAudit, presentMatches } from '../security/match-lineup';
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import * as matchService from '../services/match.service';
@@ -150,14 +151,14 @@ export async function getMatches(req: Request, res: Response, next: NextFunction
       page:        q.page,
       limit:       q.limit,
     });
-    return sendPaginated(res, result.matches, result.total, result.page, result.limit);
+    return sendPaginated(res, await presentMatches(req.user, result.matches), result.total, result.page, result.limit);
   } catch (err) { return next(err); }
 }
 
 export async function getMatch(req: Request, res: Response, next: NextFunction) {
   try {
     const m = await matchService.getMatchById(req.params.id, req.user!.clubId);
-    return sendSuccess(res, presentTeamSheet(req.user, await sheetWithRecorded(m)));
+    return sendSuccess(res, await presentMatch(req.user, presentTeamSheet(req.user, await sheetWithRecorded(m))));
   } catch (err) { return next(err); }
 }
 
@@ -166,7 +167,7 @@ export async function createMatch(req: Request, res: Response, next: NextFunctio
     const parsed = createSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const m = await matchService.createMatch(actorOf(req), parsed.data.body as never);
-    return sendCreated(res, m, 'Match created');
+    return sendCreated(res, await presentMatch(req.user, m), 'Match created');
   } catch (err) { return next(err); }
 }
 
@@ -175,7 +176,7 @@ export async function updateMatch(req: Request, res: Response, next: NextFunctio
     const parsed = updateSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
     const m = await matchService.updateMatch(actorOf(req), req.params.id, parsed.data.body as matchService.UpdateMatchDto);
-    return sendSuccess(res, m, 'Match updated');
+    return sendSuccess(res, await presentMatch(req.user, m), 'Match updated');
   } catch (err) { return next(err); }
 }
 
@@ -202,19 +203,19 @@ export async function getResults(req: Request, res: Response, next: NextFunction
 export async function startLive(req: Request, res: Response, next: NextFunction) {
   try {
     const m = await matchService.startLive(actorOf(req), req.params.id);
-    return sendSuccess(res, m, 'Match started');
+    return sendSuccess(res, await presentMatch(req.user, m), 'Match started');
   } catch (err) { return next(err); }
 }
 export async function setHalftime(req: Request, res: Response, next: NextFunction) {
   try {
     const m = await matchService.setHalftime(actorOf(req), req.params.id);
-    return sendSuccess(res, m, 'Halftime');
+    return sendSuccess(res, await presentMatch(req.user, m), 'Halftime');
   } catch (err) { return next(err); }
 }
 export async function resumeSecondHalf(req: Request, res: Response, next: NextFunction) {
   try {
     const m = await matchService.resumeSecondHalf(actorOf(req), req.params.id);
-    return sendSuccess(res, m, 'Second half resumed');
+    return sendSuccess(res, await presentMatch(req.user, m), 'Second half resumed');
   } catch (err) { return next(err); }
 }
 export async function finalize(req: Request, res: Response, next: NextFunction) {
@@ -222,7 +223,7 @@ export async function finalize(req: Request, res: Response, next: NextFunction) 
     const parsed = finalizeSchema.safeParse({ body: req.body || {} });
     if (!parsed.success) throw zerr(parsed.error);
     const m = await matchService.finalize(actorOf(req), req.params.id, parsed.data.body.homeScore, parsed.data.body.awayScore);
-    return sendSuccess(res, m, 'Match finalized');
+    return sendSuccess(res, await presentMatch(req.user, m), 'Match finalized');
   } catch (err) { return next(err); }
 }
 export async function abandon(req: Request, res: Response, next: NextFunction) {
@@ -243,6 +244,7 @@ export async function listAudit(req: Request, res: Response, next: NextFunction)
     const page  = req.query.page  ? parseInt(req.query.page  as string) : undefined;
     const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
     const out = await matchService.listAudit(req.params.id, req.user!.clubId, page, limit);
-    return sendPaginated(res, out.items, out.total, out.page, out.limit);
+    const sight = await lineupSight(req.user, req.params.id);
+    return sendPaginated(res, out.items.map((entry) => presentMatchAudit(sight, entry)), out.total, out.page, out.limit);
   } catch (err) { return next(err); }
 }

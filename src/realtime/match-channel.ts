@@ -8,6 +8,8 @@
 // behind the same publish()/subscribe() facade for a Redis or NATS adapter
 // — no other code in the codebase needs to change.
 
+import type { LineupRule } from '../security/match-lineup';
+
 export type MatchChannelEvent =
   | { kind: 'TIMELINE_ADDED';      matchId: string; clubId: string; payload: unknown }
   | { kind: 'TIMELINE_EDITED';     matchId: string; clubId: string; payload: unknown }
@@ -21,11 +23,12 @@ export type MatchChannelEvent =
   | { kind: 'RULES_ALERT';         matchId: string; clubId: string; payload: unknown }
   | { kind: 'AI_RECOMMENDATION';   matchId: string; clubId: string; payload: unknown }
   | { kind: 'AI_REPORT';           matchId: string; clubId: string; payload: unknown }
-  | { kind: 'LIVE_STATE_UPDATE';   matchId: string; clubId: string; payload: unknown }
+  // `lineups` says whose lineups are in the payload; it is read on the way out and not sent (match-lineup.ts).
+  | { kind: 'LIVE_STATE_UPDATE';   matchId: string; clubId: string; payload: unknown; lineups?: LineupRule }
   | { kind: 'DEVICE_STATUS';       matchId: string; clubId: string; payload: unknown }
   | { kind: 'BIG_DATA_PUBLISH';    matchId: string; clubId: string; payload: unknown }
   // Phase 16 — live intelligence push (computed bundle → WS clients)
-  | { kind: 'INTEL_UPDATE';        matchId: string; clubId: string; payload: unknown }
+  | { kind: 'INTEL_UPDATE';        matchId: string; clubId: string; payload: unknown; lineups?: LineupRule }
   // Phase 16 — sensor possession tick (high-frequency, throttled by intel-broadcaster)
   | { kind: 'POSSESSION_TICK';     matchId: string; clubId: string; payload: unknown };
 
