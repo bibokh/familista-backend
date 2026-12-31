@@ -677,8 +677,9 @@ jobs:
           # standing computed from their records) adds 212;
           # P41 (tools/components/session-isolation-proof.cjs, nothing of one session left for the next person, and
           # nothing kept in the browser without an owner given to anybody) adds 52, and P18 one more for the same rule;
-          # P42 (tools/components/squad-lineup-proof.cjs, the first team's lineup saved from the board and opened again) adds 34.
-          DESIGN_FLOOR: '912'
+          # P42 (tools/components/squad-lineup-proof.cjs, the first team's lineup saved from the board and opened again) adds 34;
+          # P43 (tools/components/squad-lineup-phone-proof.cjs, the same board on a phone) adds 24.
+          DESIGN_FLOOR: '936'
         run: |
           set -euo pipefail
           line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/design-proof.log" | tail -n 1)"

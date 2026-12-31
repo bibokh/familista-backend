@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T22:18:22.337Z",
+  "generatedAt": "2026-12-31T23:58:56.084Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1181,7 +1181,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "750 TypeScript modules under src/."
+      "note": "751 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1649,7 +1649,7 @@
     "serviceModules": 103,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 750,
+    "totalTypeScript": 751,
     "testSuites": 320,
     "migrations": 71,
     "prismaModels": 380,
