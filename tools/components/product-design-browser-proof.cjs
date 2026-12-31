@@ -216,6 +216,7 @@ const budget = (name, values, ok, detail) => {
   async function proofAgentStop() { await require('./agent-stop-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofAgentsOffice() { await require('./agents-office-proof.cjs')({ open, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   async function proofSessionIsolation() { await require('./session-isolation-proof.cjs')({ browser, check, OUT, ROOT, BASE, db }); }
+  async function proofSquadLineup() { await require('./squad-lineup-proof.cjs')({ browser, check, OUT, ROOT, BASE, db }); }
   async function proofSystemAuth() { await require('./system-auth-proof.cjs')({ browser, check, OUT, ROOT, BASE, TOKENS, signToken }); }
   async function proofCreator() { await require('./product-design-creator-proof.cjs')({ open, M, check, fail, OUT, ROOT, db, BASE, TOKENS }); }
   const boxOf = (pg, sel) => pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
@@ -775,6 +776,8 @@ const budget = (name, values, ok, detail) => {
     if (want('P38')) await proofSystemAuth();
     // The person at the browser changes: nothing the last one loaded is left (P41).
     if (want('P41')) await proofSessionIsolation();
+    // The first team's lineup is saved from the Squad board and opened again (P42).
+    if (want('P42')) await proofSquadLineup();
     // Last: it engages and releases real stops, and leaves nothing engaged when it is done.
     if (want('P39')) await proofAgentStop();
     // After the stop: the AI Agents Office runs its section in the Lab and puts the environment back (Office M1).
