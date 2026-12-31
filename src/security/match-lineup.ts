@@ -8,6 +8,9 @@
 // Begun is what the match records about itself: under way or over. The clock
 // does not begin a match, and one that is postponed or called off has not begun.
 //
+// What the staff of the match's team note about their opponent on the match itself
+// is theirs alone, before kick-off and after it.
+//
 // Whose work a side is: a team's own lineup names that team's players and is
 // that team's. What the staff write down about their opponent carries names
 // alone and is their own work, like the snapshots they take. So the staff of
@@ -118,17 +121,18 @@ export function presentSnapshots<S extends object>({ preparation }: LineupSight,
   return preparation.notes ? snapshots : snapshots.map(withoutNotes);
 }
 
-/** The formations a match carries: each is a copy of its side's lineup. */
-export function presentFormations<M extends { formationHome?: string | null; formationAway?: string | null }>(sight: LineupSight, match: M): M {
+/** The columns of a match that are somebody's preparation: each formation is a copy of its side's lineup, the notes on the opponent are the staff's. */
+export function presentMatchRow<M extends { formationHome?: string | null; formationAway?: string | null; opponentNotes?: string | null }>(sight: LineupSight, match: M): M {
   return {
     ...match,
     ...('formationHome' in match && !sight.HOME.board && { formationHome: null }),
     ...('formationAway' in match && !sight.AWAY.board && { formationAway: null }),
+    ...('opponentNotes' in match && !sight.preparation.notes && { opponentNotes: null }),
   };
 }
 
 interface MatchLike {
-  id: string; formationHome?: string | null; formationAway?: string | null;
+  id: string; formationHome?: string | null; formationAway?: string | null; opponentNotes?: string | null;
   lineups?: Array<{ side: string }>; tacticalSnapshots?: object[];
 }
 
@@ -138,7 +142,7 @@ export async function presentMatches<M extends MatchLike>(reader: ClubReader, ma
   return matches.map((m) => {
     const sight = sightOf(reader, rules.get(m.id));
     return {
-      ...presentFormations(sight, m),
+      ...presentMatchRow(sight, m),
       ...(m.lineups && { lineups: presentLineups(sight, m.lineups) }),
       ...(m.tacticalSnapshots && { tacticalSnapshots: presentSnapshots(sight, m.tacticalSnapshots) }),
     };
@@ -151,15 +155,15 @@ export const presentMatch = async <M extends MatchLike>(reader: ClubReader, matc
 export async function presentMatchDetail<D extends { match: MatchLike | null; lineups: Array<{ side: string }> }>(reader: ClubReader, detail: D): Promise<D> {
   if (!detail.match) return detail;
   const sight = await lineupSight(reader, detail.match.id);
-  return { ...detail, match: presentFormations(sight, detail.match), lineups: presentLineups(sight, detail.lineups) };
+  return { ...detail, match: presentMatchRow(sight, detail.match), lineups: presentLineups(sight, detail.lineups) };
 }
 
-/** An entry of the record of who changed what: a formation is withheld from its history too. */
+/** An entry of the record of who changed what: what is withheld from a match is withheld from its history too. */
 export function presentMatchAudit<E extends { before?: unknown; after?: unknown }>(sight: LineupSight, entry: E): E {
   const shown = (value: unknown): unknown => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
     const side = sight[(value as { side?: MatchSide }).side as MatchSide];
-    return { ...presentFormations(sight, value), ...('formation' in value && side && !side.board && { formation: null }) };
+    return { ...presentMatchRow(sight, value), ...('formation' in value && side && !side.board && { formation: null }) };
   };
   return { ...entry, before: shown(entry.before), after: shown(entry.after) };
 }

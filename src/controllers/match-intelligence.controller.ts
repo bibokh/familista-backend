@@ -8,7 +8,7 @@ import * as svc from '../services/match-intelligence.service';
 import { sendSuccess, sendCreated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { FORMATION, type MatchActor } from '../services/match.service';
-import { lineupSight, presentFormations, presentLineups, presentSnapshots } from '../security/match-lineup';
+import { lineupSight, presentMatchRow, presentLineups, presentSnapshots } from '../security/match-lineup';
 
 const SIDE  = ['HOME','AWAY'] as const;
 const PHASE = ['OPEN_PLAY','ATTACKING_TRANSITION','DEFENSIVE_TRANSITION','ATTACKING_ORGANIZATION','DEFENSIVE_ORGANIZATION','SET_PIECE_FOR','SET_PIECE_AGAINST'] as const;
@@ -185,7 +185,7 @@ export async function getFeatureBundle(req: Request, res: Response, next: NextFu
     const sight = await lineupSight(req.user, req.params.id);
     const lineups = presentLineups(sight, bundle.lineups), snapshots = presentSnapshots(sight, bundle.snapshots);
     return sendSuccess(res, {
-      ...bundle, match: presentFormations(sight, bundle.match), lineups, snapshots,
+      ...bundle, match: presentMatchRow(sight, bundle.match), lineups, snapshots,
       counts: { ...bundle.counts, lineups: lineups.length, snapshots: snapshots.length },
     });
   } catch (err) { return next(err); }

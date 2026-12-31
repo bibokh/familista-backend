@@ -4,10 +4,11 @@
  *   · every formation the board offers is stored and read back by a colleague exactly as it was sent;
  *   · a lineup no team can field is refused, and what was stored before stays as it was;
  *   · a save made from a version that is no longer the stored one is refused, also when the two arrive together;
- *   · a caller who sends no version is served as before;
+ *   · a caller who sends no version is served as before, however many save at the same moment;
  *   · a lineup is read by the staff of that team and saved by those who manage it, and by nobody else;
  *   · on every route and stream that answers with a match, a side's lineup is its own staff's until kick-off; from then
- *     on whoever may open the match sees both sides' positions and formation, and the notes stay with the staff.
+ *     on whoever may open the match sees both sides' positions and formation, and the notes stay with the staff, those
+ *     on the opponent among them.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on.
  */
 import fs from 'fs';
@@ -40,7 +41,7 @@ function urlFor(database: string, user?: string, password?: string): string {
   return u.toString();
 }
 
-/** The formations of the board, read from the page itself: a formation added there is asked for here. */
+/** The formations of the first team's board, read from the page itself: a formation added there is asked for here. */
 function boardFormations(): Record<string, Array<{ x: number; y: number; r: string }>> {
   const page = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
   const from = page.indexOf('\nfunction _ln('), start = page.indexOf('\nvar SQ_FORMATIONS = {'), end = page.indexOf('\n};', start);
@@ -100,22 +101,22 @@ suite('The lineup of a match on real PostgreSQL', () => {
     match: await tx.match.findUnique({ where: { id: match }, select: { formationHome: true, formationAway: true } }),
     log: await tx.matchAuditLog.count({ where: { matchId: match } }),
   }));
-  /** Resolves once a statement in this database waits for a lock: the save under test has reached it. */
-  const somebodyWaits = async (): Promise<void> => {
+  /** Resolves once so many statements in this database wait for a lock: the saves under test have reached it. */
+  const somebodyWaits = async (many = 1): Promise<void> => {
     for (let i = 0; i < 200; i++) {
       const [{ n }] = await admin.$queryRawUnsafe<Array<{ n: number }>>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = '${DB}' AND wait_event_type = 'Lock'`);
-      if (n > 0) return;
+      if (n >= many) return;
       await new Promise((r) => setTimeout(r, 25));
     }
     throw new Error('nothing waited for the row');
   };
-  /** A save that starts while another transaction holds what it needs, and goes on once that one has committed. */
-  const overtaken = async (first: (tx: any) => Promise<unknown>, second: () => request.Test): Promise<request.Response> => { // eslint-disable-line @typescript-eslint/no-explicit-any
-    let answer: Promise<request.Response> | undefined;
+  /** A save, or many, that start while another transaction holds what they need, and go on once that one has committed. */
+  const overtaken = async <T>(first: (tx: any) => Promise<unknown>, second: () => PromiseLike<T>, many = 1): Promise<T> => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    let answer: Promise<T> | undefined;
     await system(async (tx) => {
       await first(tx);
       answer = Promise.resolve(second());
-      await somebodyWaits();
+      await somebodyWaits(many);
     });
     return answer!;
   };
@@ -123,6 +124,8 @@ suite('The lineup of a match on real PostgreSQL', () => {
   beforeAll(async () => {
     admin = new PrismaClient({ datasources: { db: { url: ADMIN_URL } } });
     await admin.$executeRawUnsafe(`CREATE ROLE "${ROLE}" LOGIN NOSUPERUSER NOBYPASSRLS CREATEDB PASSWORD '${DB_PASSWORD}'`);
+    // Not the time zone of the server that runs this: a time is stored as it was, whatever zone the database speaks in.
+    await admin.$executeRawUnsafe(`ALTER ROLE "${ROLE}" SET timezone TO 'Asia/Tokyo'`);
     await admin.$executeRawUnsafe(`CREATE DATABASE "${DB}" OWNER "${ROLE}"`);
     const url = urlFor(DB, ROLE, DB_PASSWORD);
     const m = spawnSync('npx', ['prisma', 'migrate', 'deploy', '--schema=prisma/schema.prisma'], { cwd: ROOT, env: { ...process.env, DATABASE_URL: url, DIRECT_URL: url }, encoding: 'utf8', timeout: 180_000 });
@@ -390,6 +393,73 @@ suite('The lineup of a match on real PostgreSQL', () => {
     });
   });
 
+  // ── a crowd ───────────────────────────────────────────────────────────────
+
+  describe('any number of saves that name no version', () => {
+    const CROWD = 40, HELD = 20; // so many save at once; the other transaction lets go once so many of them wait for it
+    const numbered = (n: number): Row => {
+      const formation = Object.keys(FORMATIONS)[n % Object.keys(FORMATIONS).length];
+      return lineup(formation, { notes: `by ${n}`, positions: eleven(formation, { 0: { x: n } }) });
+    };
+    const crowd = (match: string, more: (n: number) => Row = () => ({})) => () => Promise.all(Array.from({ length: CROWD }, (_, n) => save(n % 2 ? ASSISTANT : COACH, match, { ...numbered(n), ...more(n) })));
+    const statuses = (answers: request.Response[]): Row => answers.reduce((c: Row, a) => ({ ...c, [a.status]: (c[a.status] ?? 0) + 1 }), {});
+    const versionOf = (a: request.Response): string => a.body.data.updatedAt;
+    const holding = { lineup: (match: string) => (tx: any) => tx.$executeRaw`SELECT 1 FROM "MatchLineup" WHERE "matchId" = ${match} FOR UPDATE`, match: (match: string) => (tx: any) => tx.$executeRaw`SELECT 1 FROM "Match" WHERE "id" = ${match} FOR UPDATE` }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    it.each([
+      ['over a stored lineup, crossing each other', true, true], ['over a stored lineup, as they come', true, false],
+      ['as the first ones, crossing each other', false, true], ['as the first ones, as they come', false, false],
+    ])('forty at the same moment %s: all are served, and the last one is what is stored', async (_how, stands, crossing) => {
+      const match = await newMatch();
+      // The stored version stands ahead of the clock, as after a save from a server whose clock runs fast.
+      const ahead = new Date(Date.now() + (stands && crossing ? 3_600_000 : 0));
+      if (stands) {
+        expect((await save(COACH, match, lineup())).status).toBe(201);
+        await system((tx) => tx.matchLineup.updateMany({ where: { matchId: match }, data: { updatedAt: ahead } }));
+      }
+      const answers = crossing ? await overtaken(stands ? holding.lineup(match) : holding.match(match), crowd(match), HELD) : await crowd(match)();
+      expect(statuses(answers)).toEqual({ 201: CROWD });
+      expect(answers.map((a) => a.body.data)).toEqual(answers.map((_, n) => expect.objectContaining(numbered(n))));
+
+      const { rows, match: { formationHome }, log } = await stored(match);
+      const [row] = rows, last = answers.find((a) => versionOf(a) === row.updatedAt.toISOString())!;
+      expect([rows.length, last.body.data.notes, formationHome, log]).toEqual([1, row.notes, row.formation, CROWD + (stands ? 1 : 0)]);
+      expect(row).toMatchObject(numbered(Number(row.notes.slice(3))));
+
+      // Each got a version of its own, later than the one it wrote over, and only the last of them opens the door again.
+      const versions = answers.map(versionOf).sort();
+      expect([new Set(versions).size, versions[CROWD - 1]]).toEqual([CROWD, versionOf(last)]);
+      if (stands) expect(Date.parse(versions[0])).toBeGreaterThan(ahead.getTime());
+      for (const expectedUpdatedAt of [versions[0], versions[CROWD - 2]]) expect((await save(COACH, match, lineup('4-4-2', { expectedUpdatedAt }))).status).toBe(409);
+      expect((await save(COACH, match, lineup('4-4-2', { expectedUpdatedAt: versionOf(last) }))).status).toBe(201);
+    }, 60_000);
+
+    it('beside them, those who name the stored version: one at most is served, and only when nobody was before it', async () => {
+      for (let round = 0; round < 3; round++) {
+        const match = await newMatch();
+        const expectedUpdatedAt = versionOf(await save(COACH, match, lineup()));
+        const answers = await overtaken(holding.lineup(match), crowd(match, (n) => (n % 4 ? {} : { expectedUpdatedAt })), HELD);
+        const [free, naming] = [answers.filter((_, n) => n % 4), answers.filter((_, n) => n % 4 === 0)];
+        expect(statuses(free)).toEqual({ 201: free.length });
+        expect(naming.filter((a) => ![201, 409].includes(a.status))).toEqual([]);
+        const served = naming.filter((a) => a.status === 201), versions = answers.filter((a) => a.status === 201).map(versionOf).sort();
+        expect(served.map(versionOf)).toEqual(served.length ? [versions[0]] : []);
+        expect((await stored(match)).rows.map((r: Row) => r.updatedAt.toISOString())).toEqual([versions[versions.length - 1]]);
+      }
+    }, 60_000);
+
+    it('what such a save does not name stays as the one before it left it, and the version is the time it was saved', async () => {
+      const match = await newMatch();
+      const from = Date.now() - 2000;
+      const first = await save(COACH, match, { side: 'HOME', positions: eleven() });
+      expect(first.body.data).toMatchObject({ formation: null, notes: null });
+      await save(COACH, match, lineup('4-3-3', { notes: 'Press high' }));
+      const second = await save(COACH, match, { side: 'HOME', notes: '', positions: eleven() });
+      expect(second.body.data).toMatchObject({ id: first.body.data.id, createdAt: first.body.data.createdAt, formation: '4-3-3', notes: '' });
+      for (const time of [first.body.data.createdAt, versionOf(first), versionOf(second)]) expect([time, Date.parse(time) > from && Date.parse(time) < Date.now() + 2000]).toEqual([time, true]);
+    });
+  });
+
   // ── whose it is ───────────────────────────────────────────────────────────
 
   describe('whose it is', () => {
@@ -436,9 +506,9 @@ suite('The lineup of a match on real PostgreSQL', () => {
   // ── who reads it, wherever a match is answered ────────────────────────────
 
   describe('until kick-off it is the staff’s, wherever a match is answered', () => {
-    /** What can be told of a match: of each side its positions, formation and notes, and the same of the staff's snapshot. */
+    /** What can be told of a match: of each side its positions, formation and notes, the same of the staff's snapshot, and their notes on the opponent. */
     const MARKS: Record<string, string> = {
-      P: '12.3456', F: '4-1-2-1-2', N: 'Home notes', p: '34.5678', f: '3-1-4-2', n: 'Away notes', S: '56.789', T: '5-2-1-2', U: 'Snapshot notes',
+      P: '12.3456', F: '4-1-2-1-2', N: 'Home notes', p: '34.5678', f: '3-1-4-2', n: 'Away notes', S: '56.789', T: '5-2-1-2', U: 'Snapshot notes', O: 'Notes on them',
     };
     const told = (text: string): string => Object.keys(MARKS).filter((k) => text.includes(MARKS[k])).join('');
     const REFUSED = 'refused';
@@ -460,21 +530,23 @@ suite('The lineup of a match on real PostgreSQL', () => {
         await tx.digitalTwinFrame.create({ data: { clubId: A, matchId: match, takenAtMs: BigInt(Date.now()), state: { players: [at56], phase: { formation: MARKS.T, notes: MARKS.U } } } });
         await tx.aIRecommendation.create({ data: { clubId: A, matchId: match, agent: 'TACTICAL', kind: 'TACTICAL_ADJUSTMENT', title: 'Brief', content: { formation: MARKS.F } } });
       });
+      const noted = await call(tokenOf(COACH), 'patch', `${V1}/matches/${match}`, { opponentNotes: MARKS.O });
+      expect([noted.status, told(noted.text)]).toEqual([200, 'FO']);
       return { match, fixture };
     };
     const put = (match: string, status: string) => system((tx) => tx.match.update({ where: { id: match }, data: { status } }));
 
     /** Of each route: what the team's staff are told before kick-off and after it, and what others who may open it are told after; null where it is the staff's alone. */
     const MATCHES: Record<string, [string, string, string | null]> = {
-      '/:id': ['PFNSTU', 'PFNpfSTU', 'PFpfST'],
+      '/:id': ['PFNSTUO', 'PFNpfSTUO', 'PFpfST'],
       '/:id/lineups': ['PFN', 'PFNpf', null],
       '/:id/tactical': ['STU', 'STU', 'ST'],
-      '/:id/ai-features': ['PFNSTU', 'PFNpfSTU', 'PFpfST'],
+      '/:id/ai-features': ['PFNSTUO', 'PFNpfSTUO', 'PFpfST'],
       '/:id/live-intelligence': ['PF', 'PFpf', 'PFpf'],
       '/:id/tactical-state': ['STU', 'STU', 'ST'],
       '/:id/brain': ['STU', 'STU', 'ST'],
       '/:id/replay': ['STU', 'STU', 'ST'],
-      '/:id/audit': ['F', 'Ff', null],
+      '/:id/audit': ['FO', 'FfO', null],
       '/:id/recommendations': ['F', 'F', null],
       // These answer with what is measured or noted during a match, and with no lineup.
       '/:id/timeline': ['', '', ''], '/:id/fusion': ['', '', ''], '/:id/annotations': ['', '', ''], '/:id/alerts': ['', '', null], '/:id/reports': ['', '', null],
@@ -514,7 +586,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
     it('before kick-off: the staff of the team see their own side everywhere, and nobody else sees anything of it', async () => {
       const p = await prepared();
       const got: Row = {}, wanted: Row = {};
-      for (const [name, who] of Object.entries(STAFF)) { got[name] = await everywhere(who, p); wanted[name] = column(0, { ...audit(who, 'F'), list: 'F', tactics: 'F', league: 'PF', centre: 'PF' }); }
+      for (const [name, who] of Object.entries(STAFF)) { got[name] = await everywhere(who, p); wanted[name] = column(0, { ...audit(who, 'FO'), list: 'FO', tactics: 'F', league: 'PF', centre: 'PF' }); }
       for (const [name, who] of Object.entries(OTHERS)) {
         got[name] = await everywhere(who, p);
         wanted[name] = { ...Object.fromEntries(Object.entries(MATCHES).map(([route, of]) => [route, of[2] === null ? REFUSED : ''])), list: '', tactics: '', league: '', centre: '' };
@@ -525,9 +597,9 @@ suite('The lineup of a match on real PostgreSQL', () => {
     it('from kick-off on: whoever may open the match sees both sides’ positions and formation, and the notes stay with the staff', async () => {
       const p = await prepared();
       const started = await call(tokenOf(COACH), 'post', `${V1}/matches/${p.match}/live/start`, {});
-      expect([started.status, told(started.text)]).toEqual([200, 'Ff']);
+      expect([started.status, told(started.text)]).toEqual([200, 'FfO']);
       const got: Row = {}, wanted: Row = {};
-      for (const [name, who] of Object.entries(STAFF)) { got[name] = await everywhere(who, p); wanted[name] = column(1, { ...audit(who, 'Ff'), list: 'Ff', tactics: 'F', league: 'PFpf', centre: 'PFpf' }); }
+      for (const [name, who] of Object.entries(STAFF)) { got[name] = await everywhere(who, p); wanted[name] = column(1, { ...audit(who, 'FfO'), list: 'FfO', tactics: 'F', league: 'PFpf', centre: 'PFpf' }); }
       for (const [name, who] of Object.entries(OTHERS)) { got[name] = await everywhere(who, p); wanted[name] = column(2, { list: 'Ff', tactics: 'F', league: 'PFpf', centre: 'PFpf' }); }
       expect(got).toEqual(wanted);
     }, 60_000);
@@ -552,9 +624,9 @@ suite('The lineup of a match on real PostgreSQL', () => {
         away: [await ask(OTHER_COACH, league(p)), await ask(OTHER_COACH, centre(p)), await ask(OTHER_COACH, `${V1}/matches/${p.match}`)],
         club: [await ask(ADMIN, league(p)), await ask(ADMIN, centre(p)), await ask(ADMIN, `${V1}/matches/${p.match}`)],
       });
-      expect(await both()).toEqual({ home: ['PF', 'PF', 'PFNSTU'], away: ['pf', 'pf', REFUSED], club: ['PFpf', 'PFpf', 'PFNpfnSTU'] });
+      expect(await both()).toEqual({ home: ['PF', 'PF', 'PFNSTUO'], away: ['pf', 'pf', REFUSED], club: ['PFpf', 'PFpf', 'PFNpfnSTUO'] });
       await put(p.match, 'FT');
-      expect(await both()).toEqual({ home: ['PFpf', 'PFpf', 'PFNpfSTU'], away: ['PFpf', 'PFpf', REFUSED], club: ['PFpf', 'PFpf', 'PFNpfnSTU'] });
+      expect(await both()).toEqual({ home: ['PFpf', 'PFpf', 'PFNpfSTUO'], away: ['PFpf', 'PFpf', REFUSED], club: ['PFpf', 'PFpf', 'PFNpfnSTUO'] });
     });
 
     it('kick-off is the recorded status, not the clock', async () => {
@@ -565,7 +637,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
         await system((tx) => tx.match.update({ where: { id: p.match }, data: { status, scheduledAt: new Date(Date.now() + scheduledAt) } }));
         shown[status] = [await ask(THEIR_PARENT, league(p)), await ask(TEAM_PARENT, `${V1}/matches/${p.match}`), await ask(COACH, `${V1}/matches/${p.match}`)];
       }
-      const before = ['', '', 'PFNSTU'], after = ['PFpf', 'PFpfST', 'PFNpfSTU'];
+      const before = ['', '', 'PFNSTUO'], after = ['PFpf', 'PFpfST', 'PFNpfSTUO'];
       expect(shown).toEqual({ SCHEDULED: before, POSTPONED: before, CANCELLED: before, LIVE: after, HALFTIME: after, FT: after, ABANDONED: after });
     });
 
@@ -595,7 +667,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
     it('the other team’s own lineup is not written over, nor told by the answer to a change', async () => {
       const p = await prepared();
       const edited = await call(tokenOf(COACH), 'patch', `${V1}/matches/${p.match}`, { venue: 'New ground' });
-      expect([edited.status, told(edited.text)]).toEqual([200, 'F']);
+      expect([edited.status, told(edited.text)]).toEqual([200, 'FO']);
       const before = await stored(p.match);
       const over = await save(COACH, p.match, { side: 'AWAY', positions: [{ name: 'Opponent', isStarter: true }] });
       expect([over.status, told(over.text), await stored(p.match)]).toEqual([403, '', before]);
@@ -607,9 +679,9 @@ suite('The lineup of a match on real PostgreSQL', () => {
 
     it('a match filed against no team is the staff’s of the club', async () => {
       const match = id();
-      await system((tx) => tx.match.create({ data: { id: match, clubId: A, homeTeam: 'A', awayTeam: 'Z', scheduledAt: new Date(), formationHome: MARKS.F } }));
+      await system((tx) => tx.match.create({ data: { id: match, clubId: A, homeTeam: 'A', awayTeam: 'Z', scheduledAt: new Date(), formationHome: MARKS.F, opponentNotes: MARKS.O } }));
       const one = (who: string) => ask(who, `${V1}/matches/${match}`);
-      expect([await one(COACH), await one(OTHER_COACH), await one(TEAM_PARENT), await one(PARENT)]).toEqual(['F', 'F', '', '']);
+      expect([await one(COACH), await one(OTHER_COACH), await one(TEAM_PARENT), await one(PARENT)]).toEqual(['FO', 'FO', '', '']);
       await put(match, 'LIVE');
       expect([await one(TEAM_PARENT), await one(PARENT)]).toEqual(['F', 'F']);
     });
