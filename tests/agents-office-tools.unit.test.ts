@@ -84,6 +84,9 @@ describe('the office\'s read-only tools', () => {
       'platform.office-engineering': ['createReport', 'readModuleCatalogue', 'readSecurityPosture', 'readAgentRuntime', 'readCiResults', 'readDeployment', 'readCodebaseMap'],
       'platform.office-quality': ['createReport', 'readDispatchResult'],
       'platform.office-business': ['createReport', 'readCommercialPlans'],
+      // These two do recorded work as Claude Code agents: on the server they hold no tool that reads.
+      'platform.office-security': ['createReport'],
+      'platform.office-design': ['createReport'],
     });
     for (const m of OFFICE_AGENT_MANIFESTS) for (const t of m.tools) expect(['READ', 'DRAFT']).toContain(tool(t)?.effect);
     // Every tool an agent holds is one it reads with for some kind of objective: nothing granted and never used.

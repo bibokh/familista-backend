@@ -12,6 +12,10 @@
      · in the Lab: the objectives, each task's deliverable with its evidence and
        limits, the collaboration as a verified chain, the decisions waiting for
        the Owner, what each agent did and what it cost.
+     · recorded work: what the Claude Code agents really ran, each task as its
+       verified record says — commands, exit codes, checks, results and what
+       waits for the Owner. Published records everywhere, a task still running
+       in the Lab only. A record that does not verify is named, never shown.
 
    It has one writer and five calls: the Owner sets an objective, asks for the
    result of a check run they started on GitHub, hands off a brief they approved,
@@ -29,7 +33,7 @@
   var OF = {
     data: null, error: null, loading: false,
     section: 'work',
-    sel: null, detail: {}, detailError: {}, task: 'report',
+    sel: null, detail: {}, detailError: {}, task: 'report', record: null,
     form: false, busy: false, formError: null, notice: null,
     runOpen: {}, runBusy: null, runNotice: {}, handBusy: null, handNotice: {},
   };
@@ -55,7 +59,15 @@
 
   // ── vocabulary: tokens the server sends, in the Owner's language ─────────────
 
-  var SECTION_LABEL = { work: 'Work', organisation: 'Organisation', capabilities: 'Capabilities' };
+  var SECTION_LABEL = { work: 'Objectives', recorded: 'Recorded work', organisation: 'Organisation', capabilities: 'Capabilities' };
+  // A recorded task: its state, what it left behind and what only the Owner may do next (src/platform/office/work.ts).
+  var RECORD_KIND = { ASSIGNED: 'none', WORKING: 'info', SUCCEEDED: 'ok', FAILED: 'crit', BLOCKED: 'warn' };
+  var RECORD_LABEL = { ASSIGNED: 'Assigned', WORKING: 'Working', SUCCEEDED: 'Succeeded', FAILED: 'Failed', BLOCKED: 'Blocked' };
+  var ARTIFACT_LABEL = { COMMIT: 'Commit', BRANCH: 'Branch', PULL_REQUEST: 'Pull request', REPORT: 'Report', TEST_RESULT: 'Test result', SCREENSHOT: 'Screenshot', CODE: 'Code' };
+  var GATE_WAITS_LABEL = {
+    OPEN_PULL_REQUEST: 'Opening a pull request', MERGE: 'Merging', DEPLOY: 'Deploying', MIGRATE_PRODUCTION: 'Migrating the production database',
+    CHANGE_PERMISSIONS: 'Changing permissions', PUBLISH_FINDINGS: 'Publishing the findings',
+  };
   var STATE_KIND = { RUNNING: 'info', WAITING_APPROVAL: 'info', SUCCEEDED: 'ok', REJECTED: 'crit', STOPPED: 'warn', REFUSED: 'crit', BUDGET_EXHAUSTED: 'warn', EXPIRED: 'none' };
   var STATE_LABEL = {
     RUNNING: 'Running', WAITING_APPROVAL: 'Waiting for your decision', SUCCEEDED: 'Approved', REJECTED: 'Rejected',
@@ -531,7 +543,7 @@
   }
   /** The fields this screen cannot draw without. An absent field is reported, never drawn as empty. */
   function missing(d) {
-    return ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work'].filter(function (k) { return !d || !(k in d); });
+    return ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work', 'recorded'].filter(function (k) { return !d || !(k in d); });
   }
   function load() {
     OF.loading = true; OF.error = null;
@@ -561,13 +573,20 @@
       return '<button class="ar-of-seg' + (on ? ' is-on' : '') + '" type="button" data-of-section="' + key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(lbl(SECTION_LABEL, key)) + '</button>';
     };
     return '<div class="ar-of-head"><div class="ar-of-segs" role="group" aria-label="' + esc(T('AI Office sections')) + '">'
-      + seg('work') + seg('organisation') + seg('capabilities') + '</div><div class="ar-of-facts">'
+      + seg('work') + seg('recorded') + seg('organisation') + seg('capabilities') + '</div><div class="ar-of-facts">'
       + (d.lab ? chip('info', T('Runs in this Lab')) : chip('none', T('Work runs in the Lab only'), T('This server shows the office; objectives are set and run in the Lab.')))
       + chip('none', T('Pre-company stage'), T('Familista is not yet a legal company. The office prepares work; it does not represent a company.'))
       + (stop.stopped ? chip('warn', T('Emergency stop engaged'), stop.reason || '') : chip('none', T('Emergency stop: clear'), stop.scope))
-      + chip('none', cost ? tf('EUR %d · %d tokens', cost.eur, cost.tokens) : tf('EUR %d budget', 0), T('The agents apply rules; no language model is called.'))
+      // The objectives' cost is measured; a session's is not recorded here, and a zero would claim that it was.
+      + (OF.section === 'recorded' ? chip('none', T('Tokens: not recorded'), T('What a session used is counted by Claude Code, not by this record.'))
+        : chip('none', cost ? tf('EUR %d · %d tokens', cost.eur, cost.tokens) : tf('EUR %d budget', 0), T('The agents apply rules; no language model is called.')))
       + '</div></div>'
-      + '<p class="ar-wf-notice">' + esc(T('The five Lab agents read the platform through read-only tools and apply deterministic rules to what they read. No language model is called, nothing leaves the platform, and nothing is carried out without your decision.')) + '</p>';
+      + '<p class="ar-wf-notice">' + esc(T(OF.section === 'recorded'
+        ? 'Claude Code agents did this work in a session you opened. A recorder started each command itself and kept its time, exit code and output digest. The office shows the records: it starts no agent and calls no language model.'
+        : 'Five Lab agents work an objective: they read the platform through read-only tools and apply deterministic rules to what they read. No language model is called, nothing leaves the platform, and nothing is carried out without your decision.')) + '</p>';
+  }
+  function sectionHtml() {
+    return OF.section === 'organisation' ? organisationHtml() : OF.section === 'capabilities' ? capabilitiesHtml() : OF.section === 'recorded' ? recordedHtml() : workHtml();
   }
 
   function paint() {
@@ -578,13 +597,12 @@
       return;
     }
     if (!OF.data) { HOST.innerHTML = '<div class="ar-skel-map" role="status" aria-label="' + esc(T('Reading the AI Office…')) + '"></div>'; return; }
-    var body = OF.section === 'organisation' ? organisationHtml() : OF.section === 'capabilities' ? capabilitiesHtml() : workHtml();
-    HOST.innerHTML = headHtml() + '<div class="ar-of-body" id="ar-of-body">' + body + '</div>';
+    HOST.innerHTML = headHtml() + '<div class="ar-of-body" id="ar-of-body">' + sectionHtml() + '</div>';
   }
   function paintBody() {
     var b = HOST && HOST.querySelector('#ar-of-body');
     if (!b) return paint();
-    b.innerHTML = OF.section === 'organisation' ? organisationHtml() : OF.section === 'capabilities' ? capabilitiesHtml() : workHtml();
+    b.innerHTML = sectionHtml();
   }
   function paintMain() {
     var m = HOST && HOST.querySelector('#ar-of-main');
@@ -1241,6 +1259,94 @@
 
   // ── organisation and capabilities ───────────────────────────────────────────
 
+  // ── recorded work: what the agents really ran ───────────────────────────────
+
+  function shownRecord() {
+    var all = OF.data.recorded.records;
+    return all.filter(function (r) { return r.taskId === OF.record; })[0] || all[0] || null;
+  }
+  function recordedHtml() {
+    var d = OF.data.recorded, now = shownRecord();
+    if (!d.records.length && !d.invalid.length) {
+      return emptyState('No recorded work yet', T(d.live
+        ? 'A task appears here as soon as an agent is assigned it with the recorder in this Lab.'
+        : 'A record appears here once the change that carries it is merged. Work still running is shown in the Lab only.'));
+    }
+    var list = d.records.length ? panel('Tasks', '<ul class="ar-of-list">' + d.records.map(function (r) {
+      var on = !!now && r.taskId === now.taskId;
+      return '<li><button class="ar-wf-run' + (on ? ' is-on' : '') + '" type="button" data-of-record="' + esc(r.taskId) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-controls="ar-of-record">'
+        + '<span class="ar-wf-run-t">' + user(r.title) + '</span>'
+        + '<span class="ar-wf-run-m">' + chip(RECORD_KIND[r.state] || 'none', lbl(RECORD_LABEL, r.state), '', 'ar-chip--xs') + '</span>'
+        + '<span class="ar-wf-run-d">' + agentTitle(r.agentId) + ' · ' + esc(when(r.finishedAt || r.assignedAt)) + '</span></button></li>';
+    }).join('') + '</ul>', esc(num(d.records.length))) : '';
+    // A record that does not verify is named with what is wrong with it. Nothing it claims is shown.
+    var bad = d.invalid.length ? panel('Not shown: records that do not verify', '<ul class="ar-of-lines">' + d.invalid.map(function (x) {
+      return '<li>' + code(x.file) + ': ' + x.issues.map(code).join(' ') + '</li>';
+    }).join('') + '</ul>', esc(num(d.invalid.length))) : '';
+    return '<div class="ar-of-grid"><div class="ar-of-col">' + list + bad + '</div><div class="ar-of-main" id="ar-of-record">' + (now ? recordHtml(now) : '') + '</div></div>';
+  }
+  /** One task as its record says. Titles, labels and findings are the agent's own words, so they are data, never translated. */
+  function recordHtml(r) {
+    var failed = r.checks.filter(function (c) { return !c.ok; }).length;
+    var head = '<section class="ar-panel"><div class="ar-wf-head"><div><h2 class="ar-wf-title">' + user(r.title) + '</h2><div class="ar-wf-meta">'
+      + chip(RECORD_KIND[r.state] || 'none', lbl(RECORD_LABEL, r.state), '', 'ar-chip--sm') + '<span>' + agentTitle(r.agentId) + '</span><span>' + code(r.taskId) + '</span>'
+      + (r.source === 'LAB' ? '<span>' + esc(T('In this Lab only')) + '</span>' : '') + (r.confidential ? '<span>' + esc(T('Confidential')) + '</span>' : '') + '</div></div>'
+      + chip('ok', T('History verified'), tf('%d events, each hash-linked to the one before', r.events), 'ar-chip--sm') + '</div>'
+      + '<p class="ar-of-desc">' + user(r.assignment) + '</p>'
+      + (r.reason ? '<p class="ar-of-lead">' + user(r.reason) + '</p>' : '')
+      + '<div class="ar-of-cols"><div>' + kv('Assigned', esc(when(r.assignedAt))) + kv('Finished', r.finishedAt ? esc(when(r.finishedAt)) : '—')
+      + kv('Commands run', esc(num(r.commands.length))) + kv('Time in commands', esc(tf('%d s', Math.round(r.commandMs / 1000)))) + '</div><div>'
+      + kv('Executed by', esc(T('Claude Code agent'))) + kv('Identity', code(r.agentId))
+      + kv('Definition', r.definition ? cmd(r.definition.path) + ' ' + code(K.short(r.definition.sha256, 10)) : '—')
+      + kv('Started from', r.baseCommit ? commitLink(r.baseCommit) : '—') + '</div></div></section>';
+    var waits = r.gates.length ? panel('Waiting for you', '<ul class="ar-of-lines">' + r.gates.map(function (g) {
+      return '<li><strong>' + esc(lbl(GATE_WAITS_LABEL, g.gate)) + '</strong>: ' + user(g.about) + '</li>';
+    }).join('') + '</ul>', esc(num(r.gates.length))) : '';
+    var checks = panel('Checks', r.checks.length ? '<ul class="ar-of-checks">' + r.checks.map(function (c) {
+      return '<li class="ar-of-check ar-of-check--' + (c.ok ? 'ok' : 'crit') + '"><span class="ar-of-check-m" aria-hidden="true">' + (c.ok ? '✓' : '✕') + '</span><span class="ar-sr">' + esc(T(c.ok ? 'Passed' : 'Failed')) + '</span>'
+        + '<span class="ar-of-item-b">' + user(c.label) + '<span class="ar-of-item-m">' + esc(c.exitCode === null ? T('No exit code') : tf('Exit code %d', c.exitCode)) + ' · '
+        + esc(tf('Run %d', c.runs)) + ' · ' + esc(when(c.finishedAt)) + ' · ' + esc(tf('event %d', c.seq)) + '</span></span></li>';
+    }).join('') + '</ul>' : '<p class="ar-of-quiet">' + esc(T('No check has run yet.')) + '</p>',
+    r.checks.length ? esc(tf('%d of %d passed', r.checks.length - failed, r.checks.length)) : '');
+    var left = panel('What it left behind', r.artifacts.length ? '<ul class="ar-of-items">' + r.artifacts.map(function (a) {
+      return '<li class="ar-of-artifact"><span class="ar-of-item-n">' + esc(lbl(ARTIFACT_LABEL, a.kind)) + '</span><span class="ar-of-item-b">' + user(a.label)
+        + '<span class="ar-of-item-m">' + (a.ref ? refLink(a) : '') + (a.sha256 ? code('sha256 ' + K.short(a.sha256, 12)) : '') + '</span></span></li>';
+    }).join('') + '</ul>' : '<p class="ar-of-quiet">' + esc(T('Nothing yet.')) + '</p>', r.artifacts.length ? esc(num(r.artifacts.length)) : '');
+    var found = r.results.length ? panel('Results', '<div class="ar-of-results">' + r.results.map(function (x) {
+      return '<div class="ar-kv"><div class="ar-kv-k">' + user(x.label) + '</div><div class="ar-kv-v">' + user(x.value) + (x.severity ? ' ' + code(x.severity) : '') + '</div></div>';
+    }).join('') + '</div>', esc(num(r.results.length))) : '';
+    var refused = r.refused.length ? panel('Refused by the recorder', '<ul class="ar-of-lines">' + r.refused.map(function (x) {
+      return '<li>' + code(x.code) + ' ' + user(x.label) + '</li>';
+    }).join('') + '</ul>', esc(num(r.refused.length))) : '';
+    var log = r.commands.length ? panel('Every command, in order', '<ol class="ar-of-timeline">' + r.commands.map(function (c) {
+      var ok = c.exitCode === c.expect;
+      return '<li class="ar-of-ev"><span class="ar-of-ev-n">' + esc(num(c.seq)) + '</span><span class="ar-of-ev-b"><span class="ar-of-ev-t">' + user(c.label) + '</span>'
+        + (c.command ? cmd(c.command) : '') + '<span class="ar-of-ev-m">'
+        + esc(c.exitCode === null ? T('No exit code') : tf('Exit code %d', c.exitCode)) + (ok ? '' : ' · ' + esc(T('Not as expected'))) + (ok && c.expect !== 0 ? ' · ' + esc(T('As expected')) : '')
+        + ' · ' + esc(tf('%d s', Math.round(c.ms / 1000))) + ' · ' + esc(when(c.startedAt)) + ' · ' + code(K.short(c.outputSha256, 10)) + '</span></span></li>';
+    }).join('') + '</ol>', esc(T('The last value is the digest of the full output'))) : '';
+    return head + waits + '<div class="ar-of-pair">' + checks + left + '</div>' + found + refused + log;
+  }
+  function commitLink(sha) {
+    return /^[0-9a-f]{40}$/.test(sha) ? '<a class="ar-of-runlink" href="https://github.com/' + GITHUB_REPO + '/commit/' + sha + '" target="_blank" rel="noopener noreferrer">' + code(K.short(sha, 10)) + '</a>' : code(sha);
+  }
+  /** A commit or a pull request links to GitHub. Any other reference is printed as recorded: an address in a record is never followed. */
+  function refLink(a) {
+    if (a.kind === 'COMMIT') return commitLink(a.ref) + ' ';
+    var pr = a.kind === 'PULL_REQUEST' ? /(?:^#?|\/pull\/)(\d+)$/.exec(a.ref) : null;
+    return (pr ? '<a class="ar-of-runlink" href="https://github.com/' + GITHUB_REPO + '/pull/' + pr[1] + '" target="_blank" rel="noopener noreferrer">' + code('#' + pr[1]) + '</a>' : code(a.ref)) + ' ';
+  }
+  function selectRecord(id) {
+    OF.record = id;
+    var r = shownRecord(), box = HOST.querySelector('#ar-of-record');
+    if (r && box) box.innerHTML = recordHtml(r);
+    var items = HOST.querySelectorAll('[data-of-record]');
+    for (var i = 0; i < items.length; i++) {
+      var on = items[i].getAttribute('data-of-record') === id;
+      items[i].classList.toggle('is-on', on); items[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
   function organisationHtml() {
     var d = OF.data, depts = d.departments;
     var byParent = {};
@@ -1391,6 +1497,7 @@
       if (t.closest('[data-of-retry]')) { OF.error = null; paint(); load().then(paint); return; }
       if (t.closest('[data-of-new]')) { OF.form = !OF.form; OF.formError = null; paintBody(); var first = HOST.querySelector(OF.form ? '#ar-of-title' : '[data-of-new]'); if (first) first.focus(); return; }
       if (t.closest('[data-of-cancel]')) { OF.form = false; OF.formError = null; paintBody(); var nb = HOST.querySelector('[data-of-new]'); if (nb) nb.focus(); return; }
+      if ((b = t.closest('[data-of-record]'))) { selectRecord(b.getAttribute('data-of-record')); return; }
       if ((b = t.closest('[data-of-run]'))) { select(b.getAttribute('data-of-run')); return; }
       if ((b = t.closest('[data-of-copy]'))) { copyValue(b); return; }
       if ((b = t.closest('[data-of-handoff]'))) { handOff(b.getAttribute('data-of-handoff')); return; }
@@ -1422,6 +1529,6 @@
     /** The room's Refresh: read everything again next time it is drawn. */
     reset: function () { OF.data = null; OF.error = null; OF.detail = {}; OF.detailError = {}; OF.busy = false; OF.runBusy = null; OF.runNotice = {}; OF.handBusy = null; OF.handNotice = {}; },
     /** Leaving the room: the form and the selection are dropped; nothing keeps running. */
-    teardown: function () { OF.form = false; OF.formError = null; OF.notice = null; OF.section = 'work'; HOST = null; },
+    teardown: function () { OF.form = false; OF.formError = null; OF.notice = null; OF.section = 'work'; OF.record = null; HOST = null; },
   };
 })();

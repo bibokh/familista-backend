@@ -59,11 +59,11 @@ const runAll = (o: Objective, f: PlatformFacts): Required<StepOutputs> => {
 };
 
 describe('the organisation', () => {
-  it('has the eighteen departments, five staffed in the Lab, each mapped once', () => {
+  it('has the eighteen departments, seven staffed in the Lab, each mapped once', () => {
     expect(OFFICE_DEPARTMENTS).toHaveLength(18);
     expect(new Set(OFFICE_DEPARTMENTS.map((d) => d.id)).size).toBe(18);
     const active = OFFICE_DEPARTMENTS.filter((d) => d.status === 'LAB_ACTIVE');
-    expect(active.map((d) => d.id)).toEqual(['executive', 'project-management', 'software-engineering', 'quality-assurance', 'business-development']);
+    expect(active.map((d) => d.id)).toEqual(['executive', 'project-management', 'software-engineering', 'quality-assurance', 'business-development', 'cybersecurity', 'design']);
     expect(active.every((d) => d.agentId)).toBe(true);
     expect(OFFICE_DEPARTMENTS.filter((d) => d.status === 'PLANNED').every((d) => d.agentId === null)).toBe(true);
     const ids = new Set(OFFICE_DEPARTMENTS.map((d) => d.id));
@@ -79,7 +79,7 @@ describe('the organisation', () => {
     }
   });
 
-  it('staffs five Lab platform agents the registry validates: Owner-supervised, prepare-only, one draft tool and only read tools besides', () => {
+  it('staffs seven Lab platform agents the registry validates: Owner-supervised, prepare-only, one draft tool and only read tools besides', () => {
     const reg = officeAgentRegistry();
     expect(reg.list().map((a) => a.id).sort()).toEqual(OFFICE_AGENT_MANIFESTS.map((a) => a.id).sort());
     for (const a of reg.list()) {

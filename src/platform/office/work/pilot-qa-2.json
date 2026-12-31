@@ -1,0 +1,447 @@
+{
+ "contract": "familista.office-work/v1",
+ "taskId": "PILOT-QA-2",
+ "events": [
+  {
+   "seq": 1,
+   "type": "task.assigned",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"at\":\"2026-12-27T13:04:25.226Z\",\"title\":\"Second independent check of the restore drill change, after its corrections\",\"assignment\":\"Find out whether commit 29390a0 for issue 83 is wrong: check that defects D1 to D4 are really gone, that the correction broke nothing the first check passed, and give a verdict per criterion.\",\"executor\":\"CLAUDE_CODE_AGENT\",\"definition\":{\"path\":\".claude/agents/qa-engineer.md\",\"sha256\":\"3b48dea3c6b6d94da8244d779205ce68eef4114cf3ff0a0bd45645844aa1b68f\"},\"confidential\":false,\"baseCommit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "98273ba8ca6b23416a0e67b9f0ac0b3250ed6dea3c49de313a8b2b497e76c77b",
+   "hash": "1910304cdd34eaf5ff93ca2fee176248425073b673970a7c2c5f3bc2cf4e6790"
+  },
+  {
+   "seq": 2,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F self-test from a clean checkout of 29390a0, Node 24\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/selftest-job.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:06:23.855Z\",\"finishedAt\":\"2026-12-27T13:07:52.332Z\",\"ms\":88476,\"outputSha256\":\"f0db537bd0b2511ee727529a0b6e87bac6591c431c8a02680c2e7a65466d0f56\",\"outputBytes\":4675,\"log\":\"logs/20261227T130623855Z-900655.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "1910304cdd34eaf5ff93ca2fee176248425073b673970a7c2c5f3bc2cf4e6790",
+   "hash": "aaffb6e38c20afc934dcbd21637289402939cf9edcbf24cf21683e6d3eb58489"
+  },
+  {
+   "seq": 3,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D1 D2 reproduced on 41d4488: whole script\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/d1d2.sh old\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T13:07:11.046Z\",\"finishedAt\":\"2026-12-27T13:08:04.446Z\",\"ms\":53398,\"outputSha256\":\"06c89ece6e44b539e7fc8beeb0ba6a01d01c18704ac0fdeced5aabd806c24c4e\",\"outputBytes\":2226,\"log\":\"logs/20261227T130711046Z-2688c0.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "aaffb6e38c20afc934dcbd21637289402939cf9edcbf24cf21683e6d3eb58489",
+   "hash": "2b8d0f07f71dc41ed7b5d8edb19da9b7a5404c775bf4d03591e4307878aea0da"
+  },
+  {
+   "seq": 4,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D1 D2 gone on 29390a0: whole script, offline with an empty build cache\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/d1d2.sh new\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:08:13.515Z\",\"finishedAt\":\"2026-12-27T13:09:12.423Z\",\"ms\":58906,\"outputSha256\":\"834a928ece4de7b07bdf1fd9c29e446f39e0f1a916531a1ce0ff3fbe5213da47\",\"outputBytes\":1977,\"log\":\"logs/20261227T130813515Z-899c2e.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "2b8d0f07f71dc41ed7b5d8edb19da9b7a5404c775bf4d03591e4307878aea0da",
+   "hash": "85214e4a31781963be1ef6b7202690976e1ab41f6b3eae1610ad0e0c75ea284b"
+  },
+  {
+   "seq": 5,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"B manual script: stale, changed, forged, missing, failing image\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/edges.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:09:30.720Z\",\"finishedAt\":\"2026-12-27T13:11:01.474Z\",\"ms\":90753,\"outputSha256\":\"89ef8b6dd25c69d24c0fb64b594546bef03b9e9fa36b2171538c6bc9699ab5f9\",\"outputBytes\":5573,\"log\":\"logs/20261227T130930720Z-74c641.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "85214e4a31781963be1ef6b7202690976e1ab41f6b3eae1610ad0e0c75ea284b",
+   "hash": "7c778ab2e655daf5ce976d80fcfaa2e886859c8e754a78a18cc327e3feb3e271"
+  },
+  {
+   "seq": 6,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D5 a failed build on Docker Desktop shows a link, not Docker's reason (buildx's Desktop marker set)\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/desktop.sh desktop\",\"check\":false,\"expect\":3,\"exitCode\":3,\"startedAt\":\"2026-12-27T13:11:49.671Z\",\"finishedAt\":\"2026-12-27T13:11:54.148Z\",\"ms\":4476,\"outputSha256\":\"728e54b32d7f8ff84fc5852df076afce34877b478a08591d6dc0dec4d1008f06\",\"outputBytes\":689,\"log\":\"logs/20261227T131149671Z-53f2fa.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "7c778ab2e655daf5ce976d80fcfaa2e886859c8e754a78a18cc327e3feb3e271",
+   "hash": "88dfd568d3470922e22a22dd92ac606ab450a829b9915c2d4e5e26c4c5135f8c"
+  },
+  {
+   "seq": 7,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D6 D7 self-test on the workstation unlabels the image; the manual drill does not check Node\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/wedge.sh\",\"check\":false,\"expect\":5,\"exitCode\":5,\"startedAt\":\"2026-12-27T13:11:55.022Z\",\"finishedAt\":\"2026-12-27T13:13:20.192Z\",\"ms\":85169,\"outputSha256\":\"407a27dec5abbda564aa5ff35d8fbe95065ee4f62093d6a47bb516c3d4441039\",\"outputBytes\":2470,\"log\":\"logs/20261227T131155022Z-d6e5a1.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "88dfd568d3470922e22a22dd92ac606ab450a829b9915c2d4e5e26c4c5135f8c",
+   "hash": "8cbf2ca9ece4c39160ad1a7c29b95cf412ed80ddcfbe37da076b6053c978fbab"
+  },
+  {
+   "seq": 8,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D3 automated drill refuses a wrong Node, before the bucket, and cleans up\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/ci.sh\",\"check\":true,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T13:13:43.346Z\",\"finishedAt\":\"2026-12-27T13:13:49.278Z\",\"ms\":5931,\"outputSha256\":\"3b1c330e9554ae89e98768d027cbc99e3bd831faf1848d5ed31a25210ce4536c\",\"outputBytes\":1913,\"log\":\"logs/20261227T131343346Z-1f1971.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "8cbf2ca9ece4c39160ad1a7c29b95cf412ed80ddcfbe37da076b6053c978fbab",
+   "hash": "4df0d8dafb89da08532d39605b3af56b20a8780b19e5bab21c853397596afd87"
+  },
+  {
+   "seq": 9,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D3 automated drill refuses a wrong Node, before the bucket, and cleans up\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/ci.sh\",\"check\":true,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T13:13:57.908Z\",\"finishedAt\":\"2026-12-27T13:14:25.822Z\",\"ms\":27901,\"outputSha256\":\"d6ccb35dcbc9cee91e5a822000c3a25f6cb42162d344a0fead9d7e2b31e5ad49\",\"outputBytes\":4208,\"log\":\"logs/20261227T131357908Z-4ec34a.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "4df0d8dafb89da08532d39605b3af56b20a8780b19e5bab21c853397596afd87",
+   "hash": "b298ed51a4644f54f03e69c7f468debcb6b856c3c72b2f047340f5d7231d3f35"
+  },
+  {
+   "seq": 10,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D3 automated drill refuses a wrong Node, before the bucket, and cleans up\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/ci.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:14:39.157Z\",\"finishedAt\":\"2026-12-27T13:14:54.579Z\",\"ms\":15421,\"outputSha256\":\"fb0a9cb9c3d3785a0cfeeb0b5faf3e672c95b624dcdc8b40a3bcf2d2708c55c6\",\"outputBytes\":3838,\"log\":\"logs/20261227T131439157Z-afcba2.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "b298ed51a4644f54f03e69c7f468debcb6b856c3c72b2f047340f5d7231d3f35",
+   "hash": "fd9776b0d05b2a48b2e6a7ebf063ccda336a960210b85dcc67290f06b2239d5e"
+  },
+  {
+   "seq": 11,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D8 a labelled image of another platform is kept and fails every drill\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/arm.sh\",\"check\":false,\"expect\":6,\"exitCode\":6,\"startedAt\":\"2026-12-27T13:14:55.977Z\",\"finishedAt\":\"2026-12-27T13:15:04.425Z\",\"ms\":8446,\"outputSha256\":\"201559b278bd57723706715e6abe8395abffa8b610e069df392b6e5e93352f0d\",\"outputBytes\":2115,\"log\":\"logs/20261227T131455977Z-73db38.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "fd9776b0d05b2a48b2e6a7ebf063ccda336a960210b85dcc67290f06b2239d5e",
+   "hash": "9fbf635624626910a4210182ba137258fd88334edc83907d429ebd9ea9804ed5"
+  },
+  {
+   "seq": 12,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E new tests pass on 29390a0 with PowerShell 7\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/newtests.sh HEAD ps\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:15:17.245Z\",\"finishedAt\":\"2026-12-27T13:15:26.851Z\",\"ms\":9604,\"outputSha256\":\"38cb4636fc4764ba77aad6f5d703e21d0cdac21b8695a71216b0e588019a7edb\",\"outputBytes\":98,\"log\":\"logs/20261227T131517245Z-d9bd95.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "9fbf635624626910a4210182ba137258fd88334edc83907d429ebd9ea9804ed5",
+   "hash": "13e3eb41054eb7706428c44a975e69ca6524a776545e561bf5c29ec84b0d7585"
+  },
+  {
+   "seq": 13,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E new tests on 29390a0 without PowerShell\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/newtests.sh HEAD\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:15:28.630Z\",\"finishedAt\":\"2026-12-27T13:15:31.558Z\",\"ms\":2926,\"outputSha256\":\"dc0f88dd2284002fdf94e5500329594cf1948f98c29cab59e162afeaf26a7cbc\",\"outputBytes\":55,\"log\":\"logs/20261227T131528630Z-2d4614.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "13e3eb41054eb7706428c44a975e69ca6524a776545e561bf5c29ec84b0d7585",
+   "hash": "bef7c6a91e01ab150676124aa7d7bd94aa38dd056ace337de35252a344b9ce54"
+  },
+  {
+   "seq": 14,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E new tests fail on 41d4488's files, with PowerShell 7\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/newtests.sh 41d4488 ps\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T13:15:33.754Z\",\"finishedAt\":\"2026-12-27T13:15:47.523Z\",\"ms\":13768,\"outputSha256\":\"19a6b6dc8567dad847ca8fa9701a1b3bf390d59cb478bb03ebac279fb1e3c43c\",\"outputBytes\":2751,\"log\":\"logs/20261227T131533754Z-bb82e3.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "bef7c6a91e01ab150676124aa7d7bd94aa38dd056ace337de35252a344b9ce54",
+   "hash": "d1326a51009a07211e7027111cb0dab0367d79fd1f074145d1f0420f3bc392f0"
+  },
+  {
+   "seq": 15,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E new tests fail on 41d4488's files, without PowerShell\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/newtests.sh 41d4488\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T13:15:50.124Z\",\"finishedAt\":\"2026-12-27T13:15:53.212Z\",\"ms\":3086,\"outputSha256\":\"af0064ff369a25ab81e28ee5e31f5fe1f03d304f76846fb3ebd1bb97b552af43\",\"outputBytes\":1210,\"log\":\"logs/20261227T131550124Z-8a584c.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "d1326a51009a07211e7027111cb0dab0367d79fd1f074145d1f0420f3bc392f0",
+   "hash": "4dc881c58055882b378d1b2932770301be79a3afb1ca6137c2293d6d76a40cae"
+  },
+  {
+   "seq": 16,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E new breakages of the correction, with PowerShell 7\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/mutants2.js ps\",\"check\":false,\"expect\":3,\"exitCode\":3,\"startedAt\":\"2026-12-27T17:33:58.633Z\",\"finishedAt\":\"2026-12-27T17:35:44.861Z\",\"ms\":106227,\"outputSha256\":\"e8a7c2eb0de9a0bfee7d43b5fb32e0d065a20938b0e4976b4428c2b07e30fd8e\",\"outputBytes\":2592,\"log\":\"logs/20261227T173358633Z-b2155d.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "4dc881c58055882b378d1b2932770301be79a3afb1ca6137c2293d6d76a40cae",
+   "hash": "2e97773a270a8dddda81a4fc1ea637c6e7a6ec41470b625396bc8fe87458c676"
+  },
+  {
+   "seq": 17,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E new breakages of the correction, without PowerShell\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/mutants2.js\",\"check\":false,\"expect\":3,\"exitCode\":3,\"startedAt\":\"2026-12-27T17:35:46.690Z\",\"finishedAt\":\"2026-12-27T17:36:20.868Z\",\"ms\":34177,\"outputSha256\":\"711378871bd15d48ffc971c3fed2f8ebbfbf231bf4b04b17592fac6dca6bcecf\",\"outputBytes\":3067,\"log\":\"logs/20261227T173546690Z-91376e.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "2e97773a270a8dddda81a4fc1ea637c6e7a6ec41470b625396bc8fe87458c676",
+   "hash": "4d17106f50b77709673d72efe8abbb802e65bfbb1fce453c742d8b50b9c309cf"
+  },
+  {
+   "seq": 18,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"E the first check's 22 breakages (4 name lines the correction replaced: see A1 to A4)\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/mutants1.js\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T17:36:21.450Z\",\"finishedAt\":\"2026-12-27T17:36:40.016Z\",\"ms\":18565,\"outputSha256\":\"c6faeb98dbb9687063c0a986703ba3be570ace967f96f8f026dd83769114b020\",\"outputBytes\":3546,\"log\":\"logs/20261227T173621450Z-8c934a.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "4d17106f50b77709673d72efe8abbb802e65bfbb1fce453c742d8b50b9c309cf",
+   "hash": "58c7aba8aeea8a20cdf9c603354a3aab3a7886d89b4e8ea71420dca8f613cd22"
+  },
+  {
+   "seq": 19,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F workflow against main as parsed YAML, files changed\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/yamlcmp.js\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:36:58.160Z\",\"finishedAt\":\"2026-12-27T17:36:58.241Z\",\"ms\":80,\"outputSha256\":\"7adb671af82af345a0b4a42c0fe9d506a978f016ddfaaaf690b3712191114f99\",\"outputBytes\":1116,\"log\":\"logs/20261227T173658160Z-3be118.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "58c7aba8aeea8a20cdf9c603354a3aab3a7886d89b4e8ea71420dca8f613cd22",
+   "hash": "7180f9f9d8a2ef86445cc99c426722fe4112164a1f7ec8b1e128bc39daafde68"
+  },
+  {
+   "seq": 20,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F related unit suites, Node 20\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/suites.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:37:01.534Z\",\"finishedAt\":\"2026-12-27T17:37:54.676Z\",\"ms\":53141,\"outputSha256\":\"cb5f3d5d1631c31bdac0fc8e50b621e621bbe96f7ef6916d6136c71399c8ff98\",\"outputBytes\":185,\"log\":\"logs/20261227T173701534Z-12cd6c.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "7180f9f9d8a2ef86445cc99c426722fe4112164a1f7ec8b1e128bc39daafde68",
+   "hash": "0afa135f1afe01d8794438a26a5691620e9d6a4963ce3649e106ebf72eb9a7e4"
+  },
+  {
+   "seq": 21,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F typecheck\",\"command\":\"npm run -s typecheck\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:37:55.236Z\",\"finishedAt\":\"2026-12-27T17:38:38.845Z\",\"ms\":43608,\"outputSha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"outputBytes\":0,\"log\":\"logs/20261227T173755236Z-56996a.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "0afa135f1afe01d8794438a26a5691620e9d6a4963ce3649e106ebf72eb9a7e4",
+   "hash": "fbc1afc0584dac599135d7bba5a9c49611756632cf4284bf40a146c8cad7531a"
+  },
+  {
+   "seq": 22,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F infra:check\",\"command\":\"npm run -s infra:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:38:39.543Z\",\"finishedAt\":\"2026-12-27T17:38:39.679Z\",\"ms\":135,\"outputSha256\":\"c9f752228179f5de72d70091687c6b46c765b0d2baaeda46356768c8a0d0bf3a\",\"outputBytes\":89,\"log\":\"logs/20261227T173839543Z-a75fec.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "fbc1afc0584dac599135d7bba5a9c49611756632cf4284bf40a146c8cad7531a",
+   "hash": "b4a89ffdf1f16135fc779859d11ef199eb7d4d03042ec13a516407201d892327"
+  },
+  {
+   "seq": 23,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F security:check\",\"command\":\"npm run -s security:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:38:40.328Z\",\"finishedAt\":\"2026-12-27T17:38:41.867Z\",\"ms\":1538,\"outputSha256\":\"2286031b108ce8535a93fe9222da3694a62031706b6f0811ebbb9a09bbed103d\",\"outputBytes\":89,\"log\":\"logs/20261227T173840328Z-9cbd4b.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "b4a89ffdf1f16135fc779859d11ef199eb7d4d03042ec13a516407201d892327",
+   "hash": "5c8a796f623377b8144a50ba464d6f8e24ec47ae36e3bcab7a5bb4c5fb60703c"
+  },
+  {
+   "seq": 24,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F i18n:check\",\"command\":\"npm run -s i18n:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:38:42.529Z\",\"finishedAt\":\"2026-12-27T17:38:51.048Z\",\"ms\":8518,\"outputSha256\":\"641d50c2e4c635cd3f211aa6cb4034c78b15d51199aabc5c39579ca3df55170b\",\"outputBytes\":1316,\"log\":\"logs/20261227T173842529Z-b7f7f5.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "5c8a796f623377b8144a50ba464d6f8e24ec47ae36e3bcab7a5bb4c5fb60703c",
+   "hash": "eacb824e4ef94441364ffb3cb87639a86015e06708d807c218515caf1b44f468"
+  },
+  {
+   "seq": 25,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"D9 the PowerShell tests need dist/: they fail before a build\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/nodist.sh\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T17:39:04.852Z\",\"finishedAt\":\"2026-12-27T17:39:09.084Z\",\"ms\":4231,\"outputSha256\":\"a502cb6f05dece2c1a1919c04e4285922b02d18e55346fcc14f25695c68cfc6a\",\"outputBytes\":707,\"log\":\"logs/20261227T173904852Z-1ea892.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "eacb824e4ef94441364ffb3cb87639a86015e06708d807c218515caf1b44f468",
+   "hash": "6cb04c808145f401fbf6b464216b9eabc7d770bb6cdb985dbe4b780a37995b4d"
+  },
+  {
+   "seq": 26,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F backup-restore-drill-automated PRESENT, required controls\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/../qa/controls.js\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:39:09.943Z\",\"finishedAt\":\"2026-12-27T17:39:10.004Z\",\"ms\":59,\"outputSha256\":\"8b2f65ac8633e7525b7f62529c737739e1c74b361c4242e38215a3b073050284\",\"outputBytes\":210,\"log\":\"logs/20261227T173909943Z-7b28d8.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "6cb04c808145f401fbf6b464216b9eabc7d770bb6cdb985dbe4b780a37995b4d",
+   "hash": "0c66abfb32c816e1d49e7a0ee657e87261d5cdc99a62213c91b7740433bd534a"
+  },
+  {
+   "seq": 27,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"F backup-restore-drill-automated PRESENT, required controls\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa2/controls.js\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T17:39:25.507Z\",\"finishedAt\":\"2026-12-27T17:39:25.556Z\",\"ms\":48,\"outputSha256\":\"8fca1c6cc9927b735edf5cb9e684273e6f93fc9d7f1a03c1c7b2ce41103d7dab\",\"outputBytes\":210,\"log\":\"logs/20261227T173925507Z-5e1504.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "0c66abfb32c816e1d49e7a0ee657e87261d5cdc99a62213c91b7740433bd534a",
+   "hash": "4758395e8934c85609ded1dd5571c4c6fb158e8394ab8c84b3298dd37e459df5"
+  },
+  {
+   "seq": 28,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:18.066Z\",\"label\":\"D1 -Image used as given\",\"value\":\"tag untouched, tag and digest run; reproduced on 41d4488 first (events 3, 4)\"}",
+   "prev": "4758395e8934c85609ded1dd5571c4c6fb158e8394ab8c84b3298dd37e459df5",
+   "hash": "d524a757c561a639c760a2aabcc03306fd6d96fb84f586a9a25ea6e680a951f7"
+  },
+  {
+   "seq": 29,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:18.632Z\",\"label\":\"D2 current image needs no Docker Hub\",\"value\":\"whole script, Hub unreachable, build cache empty (events 3, 4)\"}",
+   "prev": "d524a757c561a639c760a2aabcc03306fd6d96fb84f586a9a25ea6e680a951f7",
+   "hash": "8084c07043011095d9a7574326bb5869276183bdbd7bc45a6d91485800170b36"
+  },
+  {
+   "seq": 30,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:19.191Z\",\"label\":\"D3 wrong Node digest refused by the automated drill\",\"value\":\"exit 1 naming both versions, self-test too; unit test fails (events 10, 16-18)\"}",
+   "prev": "8084c07043011095d9a7574326bb5869276183bdbd7bc45a6d91485800170b36",
+   "hash": "6f09da7d654aa5e95e1c2f723a1fa8a8a055515011a031182f0ca669b5665c48"
+  },
+  {
+   "seq": 31,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:19.768Z\",\"label\":\"D4 a condition around the build is seen\",\"value\":\"three forms caught with and without PowerShell (events 16-18)\"}",
+   "prev": "6f09da7d654aa5e95e1c2f723a1fa8a8a055515011a031182f0ca669b5665c48",
+   "hash": "2576721b555f33f8cd4102506490673030b2106214e27b0050be549ef6e4ab30"
+  },
+  {
+   "seq": 32,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:20.325Z\",\"label\":\"Correction: stale, changed, forged, missing, failing, other platform\",\"value\":\"right image or exit 1, nothing left, no bucket request before a refusal (events 5, 10, 11)\"}",
+   "prev": "2576721b555f33f8cd4102506490673030b2106214e27b0050be549ef6e4ab30",
+   "hash": "038a8489d7d5cbec21dec28b156639b346bf96dd4fae06c735f9e95c4e0533c8"
+  },
+  {
+   "seq": 33,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:20.892Z\",\"label\":\"New tests: negative controls\",\"value\":\"16 of 76 fail on 41d4488 with PowerShell 7, 8 without; gaps listed in the report (events 12-18)\"}",
+   "prev": "038a8489d7d5cbec21dec28b156639b346bf96dd4fae06c735f9e95c4e0533c8",
+   "hash": "488a13c905999657301c5b61a0e3243eb272486981d937229d0f7faef38ed396"
+  },
+  {
+   "seq": 34,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T17:40:21.482Z\",\"label\":\"Issue scope still holds\",\"value\":\"self-test 12/12, workflow 4 values, 82/82 controls, 1532 tests, 4 repository checks (events 2, 19-24, 27)\"}",
+   "prev": "488a13c905999657301c5b61a0e3243eb272486981d937229d0f7faef38ed396",
+   "hash": "4335166760237e3a931d1488b3962848754e3057360ab2160bfb7fc5913a5d7d"
+  },
+  {
+   "seq": 35,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "NOT_TESTED",
+   "detail": "{\"at\":\"2026-12-27T17:40:22.059Z\",\"label\":\"GitHub self-test, full CI, real drill after merge\",\"value\":\"needs a pull request, then the Owner\"}",
+   "prev": "4335166760237e3a931d1488b3962848754e3057360ab2160bfb7fc5913a5d7d",
+   "hash": "e67646ab7c42c8d2c1efdf22a53ac115fea9d79e2bde58273a8d9fddda602382"
+  },
+  {
+   "seq": 36,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "NOT_TESTED",
+   "detail": "{\"at\":\"2026-12-27T17:40:22.791Z\",\"label\":\"Windows, PowerShell 5.1, real Docker Desktop\",\"value\":\"PowerShell 7.4 on Linux only\"}",
+   "prev": "e67646ab7c42c8d2c1efdf22a53ac115fea9d79e2bde58273a8d9fddda602382",
+   "hash": "bfbee7af2c7f0741d9587ba9a90b1a2afda2d740c26b7126b52e96c028c6236d"
+  },
+  {
+   "seq": 37,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T17:40:23.701Z\",\"label\":\"D5\",\"value\":\"Docker Desktop: a failed build shows a link instead of the reason (event 6)\",\"severity\":\"low\"}",
+   "prev": "bfbee7af2c7f0741d9587ba9a90b1a2afda2d740c26b7126b52e96c028c6236d",
+   "hash": "fd7a617d1ea0e10b38a227ad338cf17cde8bb11b6ed4bf2482b6040f70261349"
+  },
+  {
+   "seq": 38,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T17:40:24.674Z\",\"label\":\"D6\",\"value\":\"the automated script builds the same tag without the label (event 7)\",\"severity\":\"low\"}",
+   "prev": "fd7a617d1ea0e10b38a227ad338cf17cde8bb11b6ed4bf2482b6040f70261349",
+   "hash": "02d5dfe4243910a0b4131ff7f8845306b38e8da0c7148846801eec0be2e34212"
+  },
+  {
+   "seq": 39,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T17:40:25.555Z\",\"label\":\"D7\",\"value\":\"the manual drill does not check the Node that runs; one document sentence says every drill does (event 7)\",\"severity\":\"low\"}",
+   "prev": "02d5dfe4243910a0b4131ff7f8845306b38e8da0c7148846801eec0be2e34212",
+   "hash": "2c37646e36eb9384c31ff686ae8e2f333765906a3e817c371bc7ea827217ae08"
+  },
+  {
+   "seq": 40,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T17:40:26.548Z\",\"label\":\"D8\",\"value\":\"a labelled image of another platform is kept until removed by hand (event 11)\",\"severity\":\"low\"}",
+   "prev": "2c37646e36eb9384c31ff686ae8e2f333765906a3e817c371bc7ea827217ae08",
+   "hash": "fb4291b370d1e986829710c17068dac260ced6e3705faaa7e78e7e019f1a0265"
+  },
+  {
+   "seq": 41,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T17:40:28.148Z\",\"label\":\"D9\",\"value\":\"the PowerShell tests need dist/ (event 25)\",\"severity\":\"low\"}",
+   "prev": "fb4291b370d1e986829710c17068dac260ced6e3705faaa7e78e7e019f1a0265",
+   "hash": "eedf3f22a2233df787352942cb60a9f59fc160a726362eaaf05978003c31df31"
+  },
+  {
+   "seq": 42,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "REPORT",
+   "detail": "{\"at\":\"2026-12-27T17:40:29.051Z\",\"label\":\"Verdict on 29390a0\",\"sha256\":\"8245ce8a5810e557ff238a71bfb5cdacfb25323da3246beaf3f423dabb8ea5bb\",\"bytes\":6514}",
+   "prev": "eedf3f22a2233df787352942cb60a9f59fc160a726362eaaf05978003c31df31",
+   "hash": "038a8879f240b1231771ec15ae76371015ae149f84065943757526affcf76a1a"
+  },
+  {
+   "seq": 43,
+   "type": "gate.waiting",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "MERGE",
+   "detail": "{\"at\":\"2026-12-27T17:40:30.024Z\",\"about\":\"Restore drill on Node 24 (issue #83), commit 29390a0: PASS with five low defects; GitHub self-test, full CI and a real drill are still to come\"}",
+   "prev": "038a8879f240b1231771ec15ae76371015ae149f84065943757526affcf76a1a",
+   "hash": "f69d9ddebb49e7852475c118c0ffccf912e3eddf9608fe8a3e38e3e7d0d52d97"
+  },
+  {
+   "seq": 44,
+   "type": "task.finished",
+   "taskId": "PILOT-QA-2",
+   "agentId": "platform.office-quality",
+   "code": "SUCCEEDED",
+   "detail": "{\"at\":\"2026-12-27T17:40:30.883Z\"}",
+   "prev": "f69d9ddebb49e7852475c118c0ffccf912e3eddf9608fe8a3e38e3e7d0d52d97",
+   "hash": "d346ee6bb403572f8690657d4a0fb1ee0c4b14bdd63053680d974b228b2aaaa2"
+  }
+ ],
+ "digest": "e012ab098dc11193bd818ba256d41fd66da6628c49083d0aa8ece86db81dc8b1"
+}

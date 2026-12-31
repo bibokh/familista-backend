@@ -1,0 +1,207 @@
+{
+ "contract": "familista.office-work/v1",
+ "taskId": "PILOT-ENG-2",
+ "events": [
+  {
+   "seq": 1,
+   "type": "task.assigned",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"at\":\"2026-12-27T12:39:24.185Z\",\"title\":\"Correct what QA found in the restore drill change\",\"assignment\":\"Correct defects D1 to D4 of PILOT-QA-1 with a failing check first, then the fix.\",\"executor\":\"CLAUDE_CODE_AGENT\",\"definition\":{\"path\":\".claude/agents/software-engineer.md\",\"sha256\":\"de4ebf04c557627d6428ef781723c9bc9cf1a0133fc252d471a9355bb733430d\"},\"confidential\":false,\"baseCommit\":\"34528abe3ddf8739bcf85b554835e54afac7118f\"}",
+   "prev": "98273ba8ca6b23416a0e67b9f0ac0b3250ed6dea3c49de313a8b2b497e76c77b",
+   "hash": "c3b72b5f1c1a8ab8a9b47f6f6f8800a76f5fbc319087623556bb6ab23791226b"
+  },
+  {
+   "seq": 2,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"D1 and D2 reproduced on 41d4488 with the whole script: the caller's image is built over, a digest is refused, and an offline drill stops although its image is there\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/image-rules.sh 41d4488\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:42:51.451Z\",\"finishedAt\":\"2026-12-27T12:44:39.827Z\",\"ms\":108374,\"outputSha256\":\"a5300a7c8d2740d635c9b5905a02708cb61a046f487ddb67fc9bb6c714047965\",\"outputBytes\":2019,\"log\":\"logs/20261227T124251451Z-9dbb65.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "c3b72b5f1c1a8ab8a9b47f6f6f8800a76f5fbc319087623556bb6ab23791226b",
+   "hash": "2d6670ccbf7256983ac0ab4676732b125cf8927ac6c24375c10a2432c4fa4b59"
+  },
+  {
+   "seq": 3,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"The new checks for D1 to D4 fail on the unfixed scripts\",\"command\":\"npx jest --ci tests/restore-drill-script.unit.test.ts tests/restore-drill-ci.unit.test.ts\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:45:16.495Z\",\"finishedAt\":\"2026-12-27T12:45:23.051Z\",\"ms\":6554,\"outputSha256\":\"8cb2135973682749fe7a35dd84fe855cfbbdd2e05c1b51f610bd7904f48f7593\",\"outputBytes\":15777,\"log\":\"logs/20261227T124516495Z-96d1e6.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "2d6670ccbf7256983ac0ab4676732b125cf8927ac6c24375c10a2432c4fa4b59",
+   "hash": "21f64763461dd8485757c772d2e2eaa08df58e8ff06675da79ac31715a95aa16"
+  },
+  {
+   "seq": 4,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"D3 reproduced on 41d4488: tag 24 with the old Node 20 digest passes the drill's self-test\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/wrong-digest.sh 41d4488\",\"check\":false,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:51:24.059Z\",\"finishedAt\":\"2026-12-27T12:51:38.170Z\",\"ms\":14110,\"outputSha256\":\"7a45f38dc8cf36b820d3c737076c8f62a9f88efeb2e09e14c444ef5f70d51fc3\",\"outputBytes\":259,\"log\":\"logs/20261227T125124059Z-05c63e.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "21f64763461dd8485757c772d2e2eaa08df58e8ff06675da79ac31715a95aa16",
+   "hash": "323481539214c3a2cdde106335eac9e9f575955ad2a39a4109d4b0a654554b46"
+  },
+  {
+   "seq": 5,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"D3: the drill's self-test refuses an image whose Node is not the recorded one\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/wrong-digest.sh 29390a0373bd0cb374e0bd74ccd0848454b9dcba\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:51:39.416Z\",\"finishedAt\":\"2026-12-27T12:51:40.394Z\",\"ms\":976,\"outputSha256\":\"7b15d7d04791afc62a192fc1d24e1ba5176705ce2ba0b0940b5333fa56bb30a9\",\"outputBytes\":333,\"log\":\"logs/20261227T125139416Z-481ef6.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "323481539214c3a2cdde106335eac9e9f575955ad2a39a4109d4b0a654554b46",
+   "hash": "c31ca7f76a478ab4446d7c6d14ed2a72666af2a4641126eeaf8b7a5be80534a5"
+  },
+  {
+   "seq": 6,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"The drill's own self-test on Node 24, from a fresh checkout of the second commit\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/drill-job.sh 29390a0373bd0cb374e0bd74ccd0848454b9dcba /tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/job\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:52:05.205Z\",\"finishedAt\":\"2026-12-27T12:53:39.410Z\",\"ms\":94204,\"outputSha256\":\"a4a8b39a61e3d617e1281ba8e40c5e27512826997cbaf3075c1a5de5fd7b22ab\",\"outputBytes\":4368,\"log\":\"logs/20261227T125205205Z-dd6d6c.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "c31ca7f76a478ab4446d7c6d14ed2a72666af2a4641126eeaf8b7a5be80534a5",
+   "hash": "26765798d7d1bdb5969682e4c5faeed14f0243aefa9ae673487a372393acf1bf"
+  },
+  {
+   "seq": 7,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"D1 and D2: the whole manual drill, online and with neither registry nor build cache\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/image-rules.sh 29390a0373bd0cb374e0bd74ccd0848454b9dcba\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:53:40.153Z\",\"finishedAt\":\"2026-12-27T12:55:44.107Z\",\"ms\":123952,\"outputSha256\":\"76c8b165b73e090ed4fbf266a02ecaea0e63b8ef4512edf036aedf41e97f8628\",\"outputBytes\":1435,\"log\":\"logs/20261227T125340153Z-fd3c2b.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "26765798d7d1bdb5969682e4c5faeed14f0243aefa9ae673487a372393acf1bf",
+   "hash": "97209f14937924ce32087ac0cf42fb2b5f2781fb5d292f2fae934558c856ce84"
+  },
+  {
+   "seq": 8,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"D3 and D4: 12 ways of breaking the new rules are caught, PowerShell 7 present\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/mutants2.sh with\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:55:45.336Z\",\"finishedAt\":\"2026-12-27T12:58:12.368Z\",\"ms\":147030,\"outputSha256\":\"eb29a772bbc60f5db410ac19757baa2b95ab11c2bbe7c31fd071d4c3d3976785\",\"outputBytes\":2796,\"log\":\"logs/20261227T125545336Z-a96dcf.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "97209f14937924ce32087ac0cf42fb2b5f2781fb5d292f2fae934558c856ce84",
+   "hash": "f38eeee983b01aedc321c487a7b36423e11dcaf9d3ad181655e2d20f5cf14c5c"
+  },
+  {
+   "seq": 9,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"D3 and D4: the same 12 are caught without PowerShell 7, by structure alone\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/mutants2.sh without\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:58:14.343Z\",\"finishedAt\":\"2026-12-27T12:59:01.178Z\",\"ms\":46830,\"outputSha256\":\"6ff2171469aea40acc9e2a13811ae111ffa5340f6c5ec88fef7187d9a6635337\",\"outputBytes\":1909,\"log\":\"logs/20261227T125814343Z-1ec505.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "f38eeee983b01aedc321c487a7b36423e11dcaf9d3ad181655e2d20f5cf14c5c",
+   "hash": "f6148aae687ada96687cd6ac95cfd078a7441cee2d4b13dfa6b17d76f709fa62"
+  },
+  {
+   "seq": 10,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"One place put back to Node 20 at a time is still caught\",\"command\":\"/tmp/claude-0/s/414271145756/scratchpad/pilot/engineering/one-major-negative.sh 29390a0373bd0cb374e0bd74ccd0848454b9dcba\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:59:03.612Z\",\"finishedAt\":\"2026-12-27T12:59:17.166Z\",\"ms\":13549,\"outputSha256\":\"fbfbac87d779f845b2a86c0ca52209e7c30cb0329a022e2c8e2f3fe00300b1ac\",\"outputBytes\":207,\"log\":\"logs/20261227T125903612Z-3593bb.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "f6148aae687ada96687cd6ac95cfd078a7441cee2d4b13dfa6b17d76f709fa62",
+   "hash": "312352414b3442c5ef1cd86ff10dcbbd2907e70695312bb148cb228c1a1ccf2e"
+  },
+  {
+   "seq": 11,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"Every unit test that reads a changed file or the generated manifests\",\"command\":\"npx jest --ci --maxWorkers=2 tests/agents-office-delivery.unit.test.ts tests/agents-office-development.unit.test.ts tests/agents-office-handoff.unit.test.ts tests/agents-office-reproduce.unit.test.ts tests/agents-office-tools.unit.test.ts tests/algorithm-telemetry-restore.unit.test.ts tests/algorithms-release.unit.test.ts tests/algorithms.unit.test.ts tests/architecture-coverage.unit.test.ts tests/architecture-view.unit.test.ts tests/authorization-inventory.unit.test.ts tests/backup-runner.unit.test.ts tests/backup-schedule.unit.test.ts tests/backup-trigger.unit.test.ts tests/ci-container-images.unit.test.ts tests/ci-hardening.unit.test.ts tests/cybersecurity.unit.test.ts tests/deploy-gate.unit.test.ts tests/design-system-lab.unit.test.ts tests/design-system.unit.test.ts tests/execution-evidence.unit.test.ts tests/github-governance.unit.test.ts tests/infrastructure-city.unit.test.ts tests/infrastructure-health-states.unit.test.ts tests/infrastructure-instrumentation.unit.test.ts tests/neural-twin-phase2.unit.test.ts tests/neural-twin.unit.test.ts tests/npm-audit-gate.unit.test.ts tests/office-reproduce-workflow.unit.test.ts tests/product-design-proof-timing.unit.test.ts tests/publication-provenance.unit.test.ts tests/restore-drill-audit.unit.test.ts tests/restore-drill-ci.unit.test.ts tests/restore-drill-script.unit.test.ts tests/security-alerts.unit.test.ts tests/security-posture.unit.test.ts tests/source-core.unit.test.ts tests/system-updates.unit.test.ts tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:59:19.741Z\",\"finishedAt\":\"2026-12-27T13:01:16.471Z\",\"ms\":116728,\"outputSha256\":\"2966a272af5c09c4b0bc66b52e49b0fa9a284a641b371189dc7164469b1deff4\",\"outputBytes\":1642,\"log\":\"logs/20261227T125919741Z-3302e6.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "312352414b3442c5ef1cd86ff10dcbbd2907e70695312bb148cb228c1a1ccf2e",
+   "hash": "a5123ece7f0c989cc257edf10ca0c0084c59a73a93689df2b7e1d5f4726fc854"
+  },
+  {
+   "seq": 12,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"Type check\",\"command\":\"npm run typecheck\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:01:18.375Z\",\"finishedAt\":\"2026-12-27T13:02:37.463Z\",\"ms\":79083,\"outputSha256\":\"f4e199b87af424813f31725e752e141195f65d14092ef74a0d311b7c2dc8aa35\",\"outputBytes\":75,\"log\":\"logs/20261227T130118375Z-b102d0.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "a5123ece7f0c989cc257edf10ca0c0084c59a73a93689df2b7e1d5f4726fc854",
+   "hash": "e297aeeace8b6129b1857f94a2b35a361adc24d28ff3ed522479594ab673f0c0"
+  },
+  {
+   "seq": 13,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"infra:check\",\"command\":\"npm run infra:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:02:39.159Z\",\"finishedAt\":\"2026-12-27T13:02:39.429Z\",\"ms\":268,\"outputSha256\":\"2fa059ff0aacf623e79469b4fdbe4dba6740d1378972f31489db0a8d32e59303\",\"outputBytes\":179,\"log\":\"logs/20261227T130239159Z-6ef226.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "e297aeeace8b6129b1857f94a2b35a361adc24d28ff3ed522479594ab673f0c0",
+   "hash": "fddd4d50d048a6808f11671bd5b9cf0edfbdea4d5ef49183939e0a406918f6e6"
+  },
+  {
+   "seq": 14,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"security:check\",\"command\":\"npm run security:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:02:40.849Z\",\"finishedAt\":\"2026-12-27T13:02:43.005Z\",\"ms\":2155,\"outputSha256\":\"3a9194db7bcb3b5ff413476081d52fc07a0915be54c9b52420f47510331ecf46\",\"outputBytes\":176,\"log\":\"logs/20261227T130240849Z-7d10e9.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "fddd4d50d048a6808f11671bd5b9cf0edfbdea4d5ef49183939e0a406918f6e6",
+   "hash": "a432f766118598997d98152c1c3ff6b680ef6a1843850667c26e00a35e247515"
+  },
+  {
+   "seq": 15,
+   "type": "command.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": null,
+   "detail": "{\"label\":\"i18n:check\",\"command\":\"npm run i18n:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T13:02:44.345Z\",\"finishedAt\":\"2026-12-27T13:02:57.221Z\",\"ms\":12874,\"outputSha256\":\"63ef92230a5f11ef4916f231433c1095923f06f94baefad51199197ebdb0c36b\",\"outputBytes\":1384,\"log\":\"logs/20261227T130244345Z-78fd38.log\",\"commit\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "a432f766118598997d98152c1c3ff6b680ef6a1843850667c26e00a35e247515",
+   "hash": "fdc90fb482e350c30725ab4557dca4e83f76ff91e9896884e228df31a40ccd10"
+  },
+  {
+   "seq": 16,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": "COMMIT",
+   "detail": "{\"at\":\"2026-12-27T13:03:07.686Z\",\"label\":\"Corrections of D1 to D4, second commit on claude/pilot-engineering, not pushed\",\"ref\":\"29390a0373bd0cb374e0bd74ccd0848454b9dcba\"}",
+   "prev": "fdc90fb482e350c30725ab4557dca4e83f76ff91e9896884e228df31a40ccd10",
+   "hash": "c57041496fcde6eb42e084339f631f05e79a85d248ef8d5e5b83c28ec76e74a8"
+  },
+  {
+   "seq": 17,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": "REPORT",
+   "detail": "{\"at\":\"2026-12-27T13:03:08.865Z\",\"label\":\"Draft pull request text for both commits\",\"sha256\":\"4357ad81e1122e6d4b1c261a84a9bd3554e93a75ae64576b0f29d791569dfad8\",\"bytes\":6182}",
+   "prev": "c57041496fcde6eb42e084339f631f05e79a85d248ef8d5e5b83c28ec76e74a8",
+   "hash": "f1fb5e07ad49d40809d4de07fc634a4e1eb212562f512ae3ec6d38be3799e708"
+  },
+  {
+   "seq": 18,
+   "type": "result.recorded",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": "NODE_CHOICE_OPEN",
+   "detail": "{\"at\":\"2026-12-27T13:03:09.947Z\",\"label\":\"Node 24 or Node 26\",\"value\":\"Node 24 kept: named by #83, maintenance LTS since 2026-10-20 with security fixes until 2028-04-30. Node 26 is the active LTS since 2026-10-28, until 2029-04-30, and was not tested. The Owner decides; the pull request text says so.\"}",
+   "prev": "f1fb5e07ad49d40809d4de07fc634a4e1eb212562f512ae3ec6d38be3799e708",
+   "hash": "8db0f89bb88008434717c6fb05f9debba433f6d84fbd8863d7f0be7b0d350689"
+  },
+  {
+   "seq": 19,
+   "type": "gate.waiting",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": "MERGE",
+   "detail": "{\"at\":\"2026-12-27T13:03:11.054Z\",\"about\":\"Draft pull request for #83 (41d4488 and 29390a0), with the choice between Node 24 and Node 26. The first real drill on main after a merge also waits for the Owner.\"}",
+   "prev": "8db0f89bb88008434717c6fb05f9debba433f6d84fbd8863d7f0be7b0d350689",
+   "hash": "bc5fe1e4b08c0792948b628c482263fe8d7f7d972fbc11f187af3e6b17b310cf"
+  },
+  {
+   "seq": 20,
+   "type": "task.finished",
+   "taskId": "PILOT-ENG-2",
+   "agentId": "platform.office-engineering",
+   "code": "SUCCEEDED",
+   "detail": "{\"at\":\"2026-12-27T13:03:12.173Z\"}",
+   "prev": "bc5fe1e4b08c0792948b628c482263fe8d7f7d972fbc11f187af3e6b17b310cf",
+   "hash": "ee3ef7a28377e700f3d74cc94f2a03d2434fe03efe1951e89ec3fd6b37ca526e"
+  }
+ ],
+ "digest": "b747ecad2d025edf94b8d206a9c4c65bbf5dbaefec72b1ba7cbfecd18260affa"
+}

@@ -28,6 +28,7 @@ import { FOLLOW_UPS_PER_HANDOFF, handoffRefusal } from './handoff';
 import { approvedBrief, detailOf, engineeringIn, FOLLOW_UP_EVENT, handoffsOf, objectiveIn } from './handoff-store';
 import { OBJECTIVE_KINDS, OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
 import { assertOfficeLab } from './runner';
+import { readRecordedWork } from './work-store';
 
 /** How many of the latest objectives the overview reads; its figures say they are over these. */
 export const OFFICE_WINDOW = 50;
@@ -138,7 +139,7 @@ async function work(db: PrismaClient) {
       objectives,
       queue: objectives.filter((o) => o.approval?.status === 'PENDING').map((o) => ({ ...o })),
       states: objectives.reduce<Record<string, number>>((m, o) => { m[o.state] = (m[o.state] ?? 0) + 1; return m; }, {}),
-      performance: officeAgentRegistry().list().map((a) => {
+      performance: officeAgentRegistry().list().filter((a) => officeLoop().steps.some((s) => s.agent === a.id)).map((a) => {
         const k = perAgent.get(a.id) ?? { completed: 0, refused: 0, ms: 0 };
         return { agentId: a.id, department: departmentOf(a.id), completed: k.completed, refused: k.refused,
           avgMs: k.completed ? Math.round((k.ms / k.completed) * 100) / 100 : null };
@@ -163,6 +164,7 @@ export async function officeOverview(db: PrismaClient) {
     loop: loopView(),
     stop: await stopView(),
     work: lab ? await work(db) : null,
+    recorded: readRecordedWork(),
   };
 }
 

@@ -1,0 +1,597 @@
+{
+ "contract": "familista.office-work/v1",
+ "taskId": "PILOT-QA-1",
+ "events": [
+  {
+   "seq": 1,
+   "type": "task.assigned",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"at\":\"2026-12-27T12:18:47.142Z\",\"title\":\"Independent check of the restore drill's move to Node 24\",\"assignment\":\"Find out whether commit 41d4488 for issue 83 is wrong: derive the criteria from the issue, prove or disprove each on your own copy with your own controls, and give a verdict per criterion.\",\"executor\":\"CLAUDE_CODE_AGENT\",\"definition\":{\"path\":\".claude/agents/qa-engineer.md\",\"sha256\":\"3b48dea3c6b6d94da8244d779205ce68eef4114cf3ff0a0bd45645844aa1b68f\"},\"confidential\":false,\"baseCommit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "98273ba8ca6b23416a0e67b9f0ac0b3250ed6dea3c49de313a8b2b497e76c77b",
+   "hash": "c12e533bbf08bad06db852e57039af31f06b3519ce243f2a74918c1aedee7803"
+  },
+  {
+   "seq": 2,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C1 pinned digests resolve to multi-platform indexes; Node version and support date\",\"command\":\"python3 -I /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/registry.py\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:20:31.324Z\",\"finishedAt\":\"2026-12-27T12:20:35.360Z\",\"ms\":4035,\"outputSha256\":\"0c8655c99c87afda7c5e032ad9350798813caec3c16106a4e7b797098503dca1\",\"outputBytes\":2755,\"log\":\"logs/20261227T122031324Z-a0f6c9.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "c12e533bbf08bad06db852e57039af31f06b3519ce243f2a74918c1aedee7803",
+   "hash": "f0f2402627dfa0485a89b405c273bcd6bb7e3b08a1849fcec45da79068c4c9ad"
+  },
+  {
+   "seq": 3,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C3 C4 C6 workflow compared as parsed YAML; only node-version and step names differ\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/yamlcmp.js\",\"check\":true,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:21:06.580Z\",\"finishedAt\":\"2026-12-27T12:21:06.670Z\",\"ms\":89,\"outputSha256\":\"50e715365242099c2206a2bca0112fe8cd2dcd6e1739e15eee36f78cdb4b91bf\",\"outputBytes\":874,\"log\":\"logs/20261227T122106580Z-25b8f0.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "f0f2402627dfa0485a89b405c273bcd6bb7e3b08a1849fcec45da79068c4c9ad",
+   "hash": "77956a6946c4f007080d720856e964225ee96fd1bcc4473a172f55380f82c9c2"
+  },
+  {
+   "seq": 4,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C3 C4 C6 workflow compared as parsed YAML; only node-version and step names differ\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/yamlcmp.js\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:21:14.062Z\",\"finishedAt\":\"2026-12-27T12:21:14.143Z\",\"ms\":80,\"outputSha256\":\"7adb671af82af345a0b4a42c0fe9d506a978f016ddfaaaf690b3712191114f99\",\"outputBytes\":1116,\"log\":\"logs/20261227T122114062Z-f36126.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "77956a6946c4f007080d720856e964225ee96fd1bcc4473a172f55380f82c9c2",
+   "hash": "07644ccca845dce19fa21f3fb5c4f1b7aafe3e99257c4ef2f22c656d32b12600"
+  },
+  {
+   "seq": 5,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C9 the three changed suites pass at the commit\",\"command\":\"npx jest --ci tests/restore-drill-ci.unit.test.ts tests/restore-drill-script.unit.test.ts tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:21:15.405Z\",\"finishedAt\":\"2026-12-27T12:21:18.158Z\",\"ms\":2751,\"outputSha256\":\"8e0cf08dc0f6f89589898e56674c98e1a4cab51116924b955e672d538c0f4e46\",\"outputBytes\":6602,\"log\":\"logs/20261227T122115405Z-56dfb4.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "07644ccca845dce19fa21f3fb5c4f1b7aafe3e99257c4ef2f22c656d32b12600",
+   "hash": "a035202002ca7635521315bc2705798067e84f49774a50a2dcccfcbf0364f6f5"
+  },
+  {
+   "seq": 6,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C9 negative control: the new tests fail on main's files\",\"command\":\"npx jest --ci tests/restore-drill-ci.unit.test.ts tests/restore-drill-script.unit.test.ts tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:21:19.438Z\",\"finishedAt\":\"2026-12-27T12:21:21.233Z\",\"ms\":1789,\"outputSha256\":\"2cda3e092761dae58f9ebd54669ec33587846d1d76f51bba8e4f7ec9e9c94a8c\",\"outputBytes\":25842,\"log\":\"logs/20261227T122119438Z-dd6d1e.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "a035202002ca7635521315bc2705798067e84f49774a50a2dcccfcbf0364f6f5",
+   "hash": "777ec5d94917f9e9c7ee9503ca91e5877b2b0b05ce1f1f74f5105e08f4240ac8"
+  },
+  {
+   "seq": 7,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C8 clean clone, Node 24: npm ci, build, self-test on the new image\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/selftest-job.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:21:06.707Z\",\"finishedAt\":\"2026-12-27T12:22:25.453Z\",\"ms\":78745,\"outputSha256\":\"92050b0e856ac1381ad1c51f4ed753c13586aa2be171c92f714c647a2babe6e4\",\"outputBytes\":6601,\"log\":\"logs/20261227T122106707Z-d0d681.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "777ec5d94917f9e9c7ee9503ca91e5877b2b0b05ce1f1f74f5105e08f4240ac8",
+   "hash": "8a82cb831e23fe31eb8699c19d6987c80990748db52b66b289c9bc10042948e6"
+  },
+  {
+   "seq": 8,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C9 the three changed suites pass at the commit\",\"command\":\"npx jest --ci tests/restore-drill-ci.unit.test.ts tests/restore-drill-script.unit.test.ts tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:22:43.733Z\",\"finishedAt\":\"2026-12-27T12:22:44.796Z\",\"ms\":1061,\"outputSha256\":\"fdfa92bfc16be097b79aacbc0c8c7d710c2f4f7c7745444a26fd535839a4db91\",\"outputBytes\":272,\"log\":\"logs/20261227T122243733Z-c40697.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "8a82cb831e23fe31eb8699c19d6987c80990748db52b66b289c9bc10042948e6",
+   "hash": "e95b505f023ac16b34722418d0b4f53e5295814e58209254d59ce709f5c4e781"
+  },
+  {
+   "seq": 9,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C9 negative control: the new tests fail on main's files\",\"command\":\"npx jest --ci tests/restore-drill-ci.unit.test.ts tests/restore-drill-script.unit.test.ts tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:22:45.575Z\",\"finishedAt\":\"2026-12-27T12:22:46.688Z\",\"ms\":1112,\"outputSha256\":\"0aef6e564bdb5347f7206bc853593c39afeb41c6cb40a34999eabb1f1cba80d8\",\"outputBytes\":19515,\"log\":\"logs/20261227T122245575Z-a64ced.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "e95b505f023ac16b34722418d0b4f53e5295814e58209254d59ce709f5c4e781",
+   "hash": "84e0cf4aaaeb48b49447f02e9c23e9f99b52141455296bdab892b401736f7576"
+  },
+  {
+   "seq": 10,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C9 mutants of the change, run against its tests (expected survivors listed as such)\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/mutants.js\",\"check\":true,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:23:25.887Z\",\"finishedAt\":\"2026-12-27T12:23:53.492Z\",\"ms\":27604,\"outputSha256\":\"2c4442908820896f8a45fe68a7e150df8e4aa39dcbd3567b8eafea69f5eeb14d\",\"outputBytes\":2893,\"log\":\"logs/20261227T122325887Z-edc06a.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "84e0cf4aaaeb48b49447f02e9c23e9f99b52141455296bdab892b401736f7576",
+   "hash": "e0a84048e6a00bdf10628b70c1604ba3d86bf8a58d9625b278a88ae92ccee47b"
+  },
+  {
+   "seq": 11,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C10 cache-isolation suites compared: main's against the commit's\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/cachecmp.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:23:25.907Z\",\"finishedAt\":\"2026-12-27T12:24:13.656Z\",\"ms\":47748,\"outputSha256\":\"4cef0745be9b4692388d5495abe81cd0d3b88e4081dc3eb87395b0e730d3c84b\",\"outputBytes\":1974,\"log\":\"logs/20261227T122325907Z-61f5e1.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "e0a84048e6a00bdf10628b70c1604ba3d86bf8a58d9625b278a88ae92ccee47b",
+   "hash": "f1f3e6f57ae57cd3682cae372e81199c01cd84278b5a00c48e3d5ed225c7ea3b"
+  },
+  {
+   "seq": 12,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C9 mutants of the change, run against its tests (expected survivors listed as such)\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/mutants.js\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:24:45.379Z\",\"finishedAt\":\"2026-12-27T12:25:14.180Z\",\"ms\":28799,\"outputSha256\":\"58abef846b69ab530879e1ab262c851dd9441c50dea5de6882c41e2170bf5be1\",\"outputBytes\":3138,\"log\":\"logs/20261227T122445379Z-3576bc.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "f1f3e6f57ae57cd3682cae372e81199c01cd84278b5a00c48e3d5ed225c7ea3b",
+   "hash": "0cc489e244aaa6c48640febff406cc11250aa5577cac3529f446dbd56cb05a8a"
+  },
+  {
+   "seq": 13,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C10 cache-isolation suites compared: main's against the commit's\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/cachecmp.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:24:45.311Z\",\"finishedAt\":\"2026-12-27T12:25:32.869Z\",\"ms\":47556,\"outputSha256\":\"958bc2e9eac6a343463b5aa3bd02472cbe8d5e2938dfdd1a40e241f521e06bf3\",\"outputBytes\":1974,\"log\":\"logs/20261227T122445311Z-4f54b4.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "0cc489e244aaa6c48640febff406cc11250aa5577cac3529f446dbd56cb05a8a",
+   "hash": "93803b3d523c4582e77b7a7af6497c7b9668c6dee88da2b0933c41cda897ec0f"
+  },
+  {
+   "seq": 14,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C11 self-test with node_modules and dist of another host major (22), Node 24 in the container\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/mixed.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:25:50.661Z\",\"finishedAt\":\"2026-12-27T12:26:03.033Z\",\"ms\":12371,\"outputSha256\":\"f3878e36b83264bc106f90474eb1b11d5d2f05356e6e402579c89f382501bf8f\",\"outputBytes\":4072,\"log\":\"logs/20261227T122550661Z-4df5bf.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "93803b3d523c4582e77b7a7af6497c7b9668c6dee88da2b0933c41cda897ec0f",
+   "hash": "84c80b5606fa3ee27cac2cbee8479e367a867988cee98bca9765f711a0901056"
+  },
+  {
+   "seq": 15,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C11 restore-drill.ps1 really run: new tag, stale Node 20 image, own -Image, image by digest; main against the commit\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/ps1.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:26:32.994Z\",\"finishedAt\":\"2026-12-27T12:27:21.275Z\",\"ms\":48279,\"outputSha256\":\"6b2a34d916ad6703d86155db38fe4d26997d2e76fae2ef48aa52aab9a561d886\",\"outputBytes\":1996,\"log\":\"logs/20261227T122632994Z-275248.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "84c80b5606fa3ee27cac2cbee8479e367a867988cee98bca9765f711a0901056",
+   "hash": "5087005cdc9fde518a5d65013f057e7c23d049e8a98dab916a307078489721e9"
+  },
+  {
+   "seq": 16,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 typecheck\",\"command\":\"npm run -s typecheck\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:28:47.234Z\",\"finishedAt\":\"2026-12-27T12:29:45.410Z\",\"ms\":58174,\"outputSha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"outputBytes\":0,\"log\":\"logs/20261227T122847234Z-dacbf3.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "5087005cdc9fde518a5d65013f057e7c23d049e8a98dab916a307078489721e9",
+   "hash": "66349967081ec946019dffccfb14f955f8c2cdaa685414e95d3f359aaf64f1f9"
+  },
+  {
+   "seq": 17,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 infra:check\",\"command\":\"npm run -s infra:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:29:46.273Z\",\"finishedAt\":\"2026-12-27T12:29:46.431Z\",\"ms\":157,\"outputSha256\":\"c9f752228179f5de72d70091687c6b46c765b0d2baaeda46356768c8a0d0bf3a\",\"outputBytes\":89,\"log\":\"logs/20261227T122946273Z-dfdef7.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "66349967081ec946019dffccfb14f955f8c2cdaa685414e95d3f359aaf64f1f9",
+   "hash": "79174536a1da9efe952923f880c8402aa4a3f0b1f087f8972b875908b9922e54"
+  },
+  {
+   "seq": 18,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C7 C13 security:check\",\"command\":\"npm run -s security:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:29:47.353Z\",\"finishedAt\":\"2026-12-27T12:29:49.140Z\",\"ms\":1785,\"outputSha256\":\"2286031b108ce8535a93fe9222da3694a62031706b6f0811ebbb9a09bbed103d\",\"outputBytes\":89,\"log\":\"logs/20261227T122947353Z-207304.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "79174536a1da9efe952923f880c8402aa4a3f0b1f087f8972b875908b9922e54",
+   "hash": "ac376cb7e4b8b77bba406c4f1a9c754647c9926da3a1948262be8fc27aa81650"
+  },
+  {
+   "seq": 19,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 i18n:check\",\"command\":\"npm run -s i18n:check\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:29:49.853Z\",\"finishedAt\":\"2026-12-27T12:30:00.765Z\",\"ms\":10911,\"outputSha256\":\"641d50c2e4c635cd3f211aa6cb4034c78b15d51199aabc5c39579ca3df55170b\",\"outputBytes\":1316,\"log\":\"logs/20261227T122949853Z-6e04c8.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "ac376cb7e4b8b77bba406c4f1a9c754647c9926da3a1948262be8fc27aa81650",
+   "hash": "f86846612d72ee36ca6dcaeb4ea23b0a847f9913aa5aff32be8a2521e0f70089"
+  },
+  {
+   "seq": 20,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C11 the always-build when Docker Hub is unreachable (nested daemon)\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/offline.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:29:23.078Z\",\"finishedAt\":\"2026-12-27T12:30:07.464Z\",\"ms\":44385,\"outputSha256\":\"0c22527dca324f407b91f182899039070774848f55cdd632630464a26870b118\",\"outputBytes\":1206,\"log\":\"logs/20261227T122923078Z-2d4af2.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "f86846612d72ee36ca6dcaeb4ea23b0a847f9913aa5aff32be8a2521e0f70089",
+   "hash": "2775abfd72464d8a17cebc33a0e0bebb695ea3d49fdea9fce09abc8e88f7cc29"
+  },
+  {
+   "seq": 21,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C7 required controls, main and the commit\",\"command\":\"node /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/controls.js\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:30:23.784Z\",\"finishedAt\":\"2026-12-27T12:30:23.851Z\",\"ms\":66,\"outputSha256\":\"8b2f65ac8633e7525b7f62529c737739e1c74b361c4242e38215a3b073050284\",\"outputBytes\":210,\"log\":\"logs/20261227T123023784Z-9c5e3e.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "2775abfd72464d8a17cebc33a0e0bebb695ea3d49fdea9fce09abc8e88f7cc29",
+   "hash": "990c96a11fccedbe7c4405c6af08093a141c990403ece596562d401b4b72e1f5"
+  },
+  {
+   "seq": 22,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 related unit suites, host Node 22\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/suites.sh /home/user/pilot/qa\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:30:48.775Z\",\"finishedAt\":\"2026-12-27T12:31:03.766Z\",\"ms\":14989,\"outputSha256\":\"b5af2d4ce6223774e5c8bbd74ddb10b8c1c2cd4af3fe55161b65ad7031c5748f\",\"outputBytes\":952,\"log\":\"logs/20261227T123048775Z-5f2ed6.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "990c96a11fccedbe7c4405c6af08093a141c990403ece596562d401b4b72e1f5",
+   "hash": "f88f2595da7347e2c982aa49f4b2a692946c08976ca8496bafaa882e403ca11e"
+  },
+  {
+   "seq": 23,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 related unit suites, Node 24.24.0\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/suites.sh /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/clean /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/node24/bin\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:31:04.663Z\",\"finishedAt\":\"2026-12-27T12:31:15.339Z\",\"ms\":10674,\"outputSha256\":\"0aaba9e2d96dc517261671cc322999dbe1dacd0221cdb2d0eb5ced087a7f4370\",\"outputBytes\":986,\"log\":\"logs/20261227T123104663Z-c46e21.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "f88f2595da7347e2c982aa49f4b2a692946c08976ca8496bafaa882e403ca11e",
+   "hash": "2e34865188062a3121071ba1594e416403b2ad1d837f4a7e1f6d743bd6a6203c"
+  },
+  {
+   "seq": 24,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C12 C13 backup and restore integration test, PostgreSQL 16, Node 22\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/integration.sh /home/user/pilot/qa\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:31:16.204Z\",\"finishedAt\":\"2026-12-27T12:31:25.150Z\",\"ms\":8945,\"outputSha256\":\"be8e7c1b2be5f6e9d82a0193888566bc9db087d773b099cf1e08eb1436a9386b\",\"outputBytes\":255,\"log\":\"logs/20261227T123116204Z-afd214.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "2e34865188062a3121071ba1594e416403b2ad1d837f4a7e1f6d743bd6a6203c",
+   "hash": "7ff69d14d41c4089833e967b3f8186460264b79ba46dcfb2767f63fcc0bbe876"
+  },
+  {
+   "seq": 25,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C12 C13 backup and restore integration test, PostgreSQL 16, Node 24.24.0\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/integration.sh /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/clean /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/node24/bin\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:31:26.026Z\",\"finishedAt\":\"2026-12-27T12:31:36.765Z\",\"ms\":10737,\"outputSha256\":\"a25bd77c3b6f32552613dda98a6d1a6586ac62f513283bc06011e6fe5a98ba36\",\"outputBytes\":255,\"log\":\"logs/20261227T123126026Z-64e25c.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "7ff69d14d41c4089833e967b3f8186460264b79ba46dcfb2767f63fcc0bbe876",
+   "hash": "84c6c2bb15ad54e7a16fa794baa52b3a5bffdd43eca271d0db113f3ef456453c"
+  },
+  {
+   "seq": 26,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C8 C12 a backup written by Node 20 is verified and restored by the Node 24 runner\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/cross.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:32:10.667Z\",\"finishedAt\":\"2026-12-27T12:32:24.537Z\",\"ms\":13868,\"outputSha256\":\"6bf415ae26aa869db55e11c2e330a1fd00a05bbd6dd1b54998c7f1703ea6ce62\",\"outputBytes\":4095,\"log\":\"logs/20261227T123210667Z-eefc19.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "84c6c2bb15ad54e7a16fa794baa52b3a5bffdd43eca271d0db113f3ef456453c",
+   "hash": "583f49bfd6f0b9881649d9751ddd6304c9cb6a0f84268feedd61e7f86e903c50"
+  },
+  {
+   "seq": 27,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 related unit suites, Node 20 as ci.yml runs them\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/suites.sh /home/user/pilot/qa /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/node20/bin\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:32:25.338Z\",\"finishedAt\":\"2026-12-27T12:32:30.506Z\",\"ms\":5167,\"outputSha256\":\"5fa0f02b1011802c9da53de596f4032a2ba8be59145d3dee2f798e87d545d55e\",\"outputBytes\":1395,\"log\":\"logs/20261227T123225338Z-23e6f9.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "583f49bfd6f0b9881649d9751ddd6304c9cb6a0f84268feedd61e7f86e903c50",
+   "hash": "b95b8b41def748ac2df6dea43ab0f44621679122ff9bb9fa3503a2ef1b5fd9ac"
+  },
+  {
+   "seq": 28,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C11 native modules: what the container loads, and Prisma and bcrypt on Node 24\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/native.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:32:58.853Z\",\"finishedAt\":\"2026-12-27T12:32:59.887Z\",\"ms\":1033,\"outputSha256\":\"9d805e6435f52a084ad1938a8a587e4884fe1c76aee85f204f27629da12cb20e\",\"outputBytes\":538,\"log\":\"logs/20261227T123258853Z-a29539.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "b95b8b41def748ac2df6dea43ab0f44621679122ff9bb9fa3503a2ef1b5fd9ac",
+   "hash": "35191f93c885c71fe85821dee3a57189e6331ca4524dbf2bed1b233cf0f88e45"
+  },
+  {
+   "seq": 29,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"finding: node:24 tag with the Node 20 digest passes every gate (exit 0 = unseen)\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/wrongdigest.sh\",\"check\":false,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:33:00.667Z\",\"finishedAt\":\"2026-12-27T12:33:15.924Z\",\"ms\":15255,\"outputSha256\":\"fd7978c559c9b24caccda41945b7f6e16e9d0a7fd652a9084b1d0faec058ca2c\",\"outputBytes\":508,\"log\":\"logs/20261227T123300667Z-ca556c.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "35191f93c885c71fe85821dee3a57189e6331ca4524dbf2bed1b233cf0f88e45",
+   "hash": "80a8e3c2037a1078a157f450090ed85e8a7ee9e1707ec4c0ff0ec45480ea8636"
+  },
+  {
+   "seq": 30,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C13 every other unit suite that reads the changed files or the workflows\",\"command\":\"bash /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/readers.sh\",\"check\":true,\"expect\":0,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:33:35.729Z\",\"finishedAt\":\"2026-12-27T12:34:21.192Z\",\"ms\":45461,\"outputSha256\":\"5a4b4cae144210862eeb4f9dfd4792824a9660bcbafc40288b009fe73a946d4a\",\"outputBytes\":1320,\"log\":\"logs/20261227T123335729Z-78f334.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "80a8e3c2037a1078a157f450090ed85e8a7ee9e1707ec4c0ff0ec45480ea8636",
+   "hash": "29555c4daa8f5673b75ea4f14e8efe06fa4e59da40caa87f910c0d429f386c65"
+  },
+  {
+   "seq": 31,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C5 no mention of Node 20 left in anything about the drill (no match = exit 1)\",\"command\":\"git grep -n -i -E node(\\\\.?js)?[ :@_-]*v?(>=)?20\\\\b|20\\\\.20\\\\.2|8f693eaa|Iron -- .github/workflows/restore-drill.yml scripts/restore-drill.ps1 scripts/restore-drill-ci.js scripts/restore-drill scripts/restore.sh docs/BACKUP_AND_RESTORE.md docs/security docs/launch src/scripts/backup.ts src/security/backup src/cyber-defense tests/restore-drill* tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":1,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:35:13.278Z\",\"finishedAt\":\"2026-12-27T12:35:13.305Z\",\"ms\":25,\"outputSha256\":\"839a0f92d58b86ad93709969820d4212cec1a077200b2df2ac21d466156a3df3\",\"outputBytes\":13140,\"log\":\"logs/20261227T123513278Z-1f7fd9.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "29555c4daa8f5673b75ea4f14e8efe06fa4e59da40caa87f910c0d429f386c65",
+   "hash": "547f82f98db6785e4c614a9cad83118073a2a7fd258ad13cb65c6a465ddb4eb4"
+  },
+  {
+   "seq": 32,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C1 both digests are on ECR Public too, as the document says\",\"command\":\"python3 -I /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/ecr.py\",\"check\":false,\"expect\":0,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:35:14.147Z\",\"finishedAt\":\"2026-12-27T12:35:14.992Z\",\"ms\":844,\"outputSha256\":\"bc87ba59acb331cbb68655cd3f26bd354fb6c26d8a46b1bc59f62750188b1b2a\",\"outputBytes\":80,\"log\":\"logs/20261227T123514147Z-e2d3f7.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "547f82f98db6785e4c614a9cad83118073a2a7fd258ad13cb65c6a465ddb4eb4",
+   "hash": "ce15ad01e37ed01a1294698289ce3ce9f92d53d421d0c6311cc938b4fcf88586"
+  },
+  {
+   "seq": 33,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C5 no mention of Node 20 left in anything about the drill (no match = exit 1)\",\"command\":\"git grep -n -i -E node(\\\\.?js)?[ :@_-]*v?(>=)?20\\\\b|20\\\\.20\\\\.2|8f693eaa -- .github/workflows/restore-drill.yml scripts/restore-drill.ps1 scripts/restore-drill-ci.js scripts/restore-drill scripts/restore.sh docs/BACKUP_AND_RESTORE.md docs/security docs/launch docs/CI_CONTAINER_IMAGES.md src/scripts/backup.ts src/security/backup src/cyber-defense tests/restore-drill* tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":1,\"exitCode\":0,\"startedAt\":\"2026-12-27T12:35:21.895Z\",\"finishedAt\":\"2026-12-27T12:35:21.912Z\",\"ms\":16,\"outputSha256\":\"943a5f5e8df23a86b121c9415aca17d5399049b07832680d5473e38235977595\",\"outputBytes\":109,\"log\":\"logs/20261227T123521895Z-73c0d1.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "ce15ad01e37ed01a1294698289ce3ce9f92d53d421d0c6311cc938b4fcf88586",
+   "hash": "09191c40debc4e87b851703df5888943d2276e664643e5ec2bc7efc5456b2ff0"
+  },
+  {
+   "seq": 34,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C1 both digests are on ECR Public too, as the document says\",\"command\":\"python3 -I /tmp/claude-0/s/414271145756/scratchpad/pilot/qa/ecr.py\",\"check\":false,\"expect\":0,\"exitCode\":2,\"startedAt\":\"2026-12-27T12:36:07.661Z\",\"finishedAt\":\"2026-12-27T12:36:08.398Z\",\"ms\":736,\"outputSha256\":\"46c38ea941d75cb3495f70d377eee0512eab1b85f3e75f51011dd809732b70be\",\"outputBytes\":82,\"log\":\"logs/20261227T123607661Z-f80018.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "09191c40debc4e87b851703df5888943d2276e664643e5ec2bc7efc5456b2ff0",
+   "hash": "7faf77528e55d27d9d659f4e74f0d3aa2862b811f4d950006562ca69d2a88ed1"
+  },
+  {
+   "seq": 35,
+   "type": "command.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": null,
+   "detail": "{\"label\":\"C5 no mention of Node 20 left in anything about the drill (no match = exit 1)\",\"command\":\"git grep -n -i -E node(\\\\.?js)?[ :@_-]*v?(>=)?20\\\\b|20\\\\.20\\\\.2|8f693eaa -- .github/workflows/restore-drill.yml scripts/restore-drill.ps1 scripts/restore-drill-ci.js scripts/restore-drill scripts/restore.sh docs/BACKUP_AND_RESTORE.md docs/security docs/launch src/scripts/backup.ts src/security/backup src/cyber-defense tests/restore-drill* tests/workflow-cache-isolation.unit.test.ts\",\"check\":true,\"expect\":1,\"exitCode\":1,\"startedAt\":\"2026-12-27T12:36:36.133Z\",\"finishedAt\":\"2026-12-27T12:36:36.157Z\",\"ms\":22,\"outputSha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\"outputBytes\":0,\"log\":\"logs/20261227T123636133Z-06c22a.log\",\"commit\":\"41d4488fa9b2cdece29989bbc1248a225bf70980\"}",
+   "prev": "7faf77528e55d27d9d659f4e74f0d3aa2862b811f4d950006562ca69d2a88ed1",
+   "hash": "a01725610c41ad35148f3336d99633a2162f051f713541249d29f69e0e50f6b5"
+  },
+  {
+   "seq": 36,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:00.280Z\",\"label\":\"1 supported LTS, multi-platform index digest\",\"value\":\"Docker Hub bytes hash to the pin; index amd64/arm64/ppc64le; Node 24.24.0; supported to 2028-04-30 (event 2)\"}",
+   "prev": "a01725610c41ad35148f3336d99633a2162f051f713541249d29f69e0e50f6b5",
+   "hash": "cbdea7039354a83947d7a541cf9867c6041b7fbbdb29bc7ee6545493daf30a45"
+  },
+  {
+   "seq": 37,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:01.213Z\",\"label\":\"2 PostgreSQL line unchanged, 18 on both sides\",\"value\":\"same digest as main; drill on PostgreSQL 18.6 (events 2, 7)\"}",
+   "prev": "cbdea7039354a83947d7a541cf9867c6041b7fbbdb29bc7ee6545493daf30a45",
+   "hash": "63bef12ef11d9cb404446e2b09e88edf47c57be2cd3e281c72c1db07bc64164b"
+  },
+  {
+   "seq": 38,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:01.977Z\",\"label\":\"3 both jobs and the container on one major\",\"value\":\"node-version 24 in both jobs; v24.24.0 in the image (events 4, 15, 26)\"}",
+   "prev": "63bef12ef11d9cb404446e2b09e88edf47c57be2cd3e281c72c1db07bc64164b",
+   "hash": "c7e543b3d014db39a9833f4a448e3652eda555b22e5f71fef28a3e9b05c241b1"
+  },
+  {
+   "seq": 39,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:02.841Z\",\"label\":\"4 no other workflow rule changed\",\"value\":\"parsed YAML differs in 2 step names and 2 node-versions only (event 4)\"}",
+   "prev": "c7e543b3d014db39a9833f4a448e3652eda555b22e5f71fef28a3e9b05c241b1",
+   "hash": "88fef01dd917d7d2c3608e9c753b8b54b95e1c83977614a12f7372a077f1d09a"
+  },
+  {
+   "seq": 40,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:03.631Z\",\"label\":\"5 every mention updated, out-of-scope files untouched\",\"value\":\"no Node 20 left about the drill (event 35); file list (event 4)\"}",
+   "prev": "88fef01dd917d7d2c3608e9c753b8b54b95e1c83977614a12f7372a077f1d09a",
+   "hash": "48b9ef6c28326b4bc02c48e94e9fe90a56da449edd7930246e4b113ff2476ece"
+  },
+  {
+   "seq": 41,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:04.436Z\",\"label\":\"6 self-test on the new image from a clean clone\",\"value\":\"12 of 12 with Node 24 npm ci and build (event 7)\"}",
+   "prev": "48b9ef6c28326b4bc02c48e94e9fe90a56da449edd7930246e4b113ff2476ece",
+   "hash": "28b7645acae207e921bddb0b733c95a08dd9020f48889d4a7560af4015464b11"
+  },
+  {
+   "seq": 42,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:05.159Z\",\"label\":\"7 a Node 20 backup restores on the Node 24 runner\",\"value\":\"12 of 12 (event 26)\"}",
+   "prev": "28b7645acae207e921bddb0b733c95a08dd9020f48889d4a7560af4015464b11",
+   "hash": "c5a4ef0db8582de2b983a25b0b2a364b487f7aa3a20899670980a7d4a53e1ef6"
+  },
+  {
+   "seq": 43,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:06.141Z\",\"label\":\"8 new tests fail on main\",\"value\":\"3 tests fail on main's files (event 9)\"}",
+   "prev": "c5a4ef0db8582de2b983a25b0b2a364b487f7aa3a20899670980a7d4a53e1ef6",
+   "hash": "281a53da8871500aaa655a9cc5ab3a65fec496a463141469b4a8e9977d53cc34"
+  },
+  {
+   "seq": 44,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:06.987Z\",\"label\":\"9 new tests fail when broken otherwise\",\"value\":\"19 of 22 mutants caught; survivors reported as D3, D4 and one older than this change (event 12)\"}",
+   "prev": "281a53da8871500aaa655a9cc5ab3a65fec496a463141469b4a8e9977d53cc34",
+   "hash": "cfc7b170ca873025d34c5e62f3db46b034949bf41a5d92aa867357040b8034fd"
+  },
+  {
+   "seq": 45,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:07.941Z\",\"label\":\"10 loosened cache-isolation tests catch what they caught\",\"value\":\"same inputs, same failures under 12 checker weakenings; another node-version is now caught in restore-drill-ci (events 12, 13)\"}",
+   "prev": "cfc7b170ca873025d34c5e62f3db46b034949bf41a5d92aa867357040b8034fd",
+   "hash": "08fe0054e0fc140d308f2f628c157fd27420a61999c12668a87bc23b8b546e24"
+  },
+  {
+   "seq": 46,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:08.880Z\",\"label\":\"11 nothing sharing node_modules or dist is on a wrong major\",\"value\":\"Node 22 tree passes 12 of 12; no native module loaded in the container (events 14, 28)\"}",
+   "prev": "08fe0054e0fc140d308f2f628c157fd27420a61999c12668a87bc23b8b546e24",
+   "hash": "6c71808a162e241c384b2075cf4714d3232980c6100afd36e2e205e2042ec7ae"
+  },
+  {
+   "seq": 47,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:10.024Z\",\"label\":\"12 a stale Node 20 image is no longer reused\",\"value\":\"main keeps v20.20.2, the commit rebuilds to v24.24.0 (event 15)\"}",
+   "prev": "6c71808a162e241c384b2075cf4714d3232980c6100afd36e2e205e2042ec7ae",
+   "hash": "cc906b9a0a309bb08434b0a5670f687ebc686763caff46bcda1cdbfb612d1024"
+  },
+  {
+   "seq": 48,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "FAIL",
+   "detail": "{\"at\":\"2026-12-27T12:37:10.938Z\",\"label\":\"13 existing use of the manual drill still works\",\"value\":\"D1: -Image is overwritten or refused (event 15); D2: fails without Docker Hub once the build cache is gone, though the image is there (event 20)\",\"severity\":\"MEDIUM\"}",
+   "prev": "cc906b9a0a309bb08434b0a5670f687ebc686763caff46bcda1cdbfb612d1024",
+   "hash": "26fd7ff749c516fd73548e3a09129c16e8d2a1c6dd629caba78d0779c3ccc5a3"
+  },
+  {
+   "seq": 49,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:11.767Z\",\"label\":\"14 security controls\",\"value\":\"backup-restore-drill-automated PRESENT; 82/82 required, as on main (event 21)\"}",
+   "prev": "26fd7ff749c516fd73548e3a09129c16e8d2a1c6dd629caba78d0779c3ccc5a3",
+   "hash": "ca8e0c6bb6e225c2ef93923938659cc9faa35435143baf226c40993dd9adf6e0"
+  },
+  {
+   "seq": 50,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "PASS",
+   "detail": "{\"at\":\"2026-12-27T12:37:12.585Z\",\"label\":\"15 repository checks and related tests\",\"value\":\"typecheck, infra, security, i18n; 721 tests on Node 20, 22, 24; 1495 tests; integration on PostgreSQL 16 (events 16-19, 22-25, 27, 30)\"}",
+   "prev": "ca8e0c6bb6e225c2ef93923938659cc9faa35435143baf226c40993dd9adf6e0",
+   "hash": "c0fe22cbdc071f74817a69fecf4ec702b6e732fac04d22ae71e899e4837e51f4"
+  },
+  {
+   "seq": 51,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "NOT_APPLICABLE",
+   "detail": "{\"at\":\"2026-12-27T12:37:13.336Z\",\"label\":\"16 accessibility\",\"value\":\"no file of the interface changed (event 4)\"}",
+   "prev": "c0fe22cbdc071f74817a69fecf4ec702b6e732fac04d22ae71e899e4837e51f4",
+   "hash": "7ba187d3ab1100715e8a831781e34a5a6247b59052511ffdffd98d5630b025f0"
+  },
+  {
+   "seq": 52,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "NOT_TESTED",
+   "detail": "{\"at\":\"2026-12-27T12:37:14.314Z\",\"label\":\"17 GitHub self-test, full CI, real drill after merge\",\"value\":\"the commit has no workflow run; needs a pull request and then the Owner\"}",
+   "prev": "7ba187d3ab1100715e8a831781e34a5a6247b59052511ffdffd98d5630b025f0",
+   "hash": "4c4b5237d08c752a0e90621e8f091706df7239ec640e6413113a431b65f70676"
+  },
+  {
+   "seq": 53,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T12:37:15.199Z\",\"label\":\"D1 -Image is rebuilt over, or refused by digest\",\"value\":\"restore-drill.ps1 builds onto the tag the caller named; main used the image as given (event 15)\",\"severity\":\"MEDIUM_LOW\"}",
+   "prev": "4c4b5237d08c752a0e90621e8f091706df7239ec640e6413113a431b65f70676",
+   "hash": "583a59dbd6873d46fad76177120f6e88ffa391d842ff73a08ca27b79a50a2c75"
+  },
+  {
+   "seq": 54,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T12:37:15.986Z\",\"label\":\"D2 manual drill can fail without Docker Hub\",\"value\":\"after the build cache is pruned the always-build fails although the image is there; main skipped the build (event 20)\",\"severity\":\"MEDIUM\"}",
+   "prev": "583a59dbd6873d46fad76177120f6e88ffa391d842ff73a08ca27b79a50a2c75",
+   "hash": "b3ed2e56440b5736d265294421b3170a05a1f1612a3f0fb00c319c21d588912d"
+  },
+  {
+   "seq": 55,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T12:37:16.758Z\",\"label\":\"D3 the Node major is read from the tag only\",\"value\":\"node:24 with the old Node 20 digest passes tests, controls and self-test while running v20.20.2 (event 29)\",\"severity\":\"LOW\"}",
+   "prev": "b3ed2e56440b5736d265294421b3170a05a1f1612a3f0fb00c319c21d588912d",
+   "hash": "18cf3f462c30ed3723bb772f97fa374ea02a764e1e1558254c2c839fc15b137d"
+  },
+  {
+   "seq": 56,
+   "type": "result.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "DEFECT",
+   "detail": "{\"at\":\"2026-12-27T12:37:17.662Z\",\"label\":\"D4 the always-build test matches text\",\"value\":\"the same lines inside an only-when-missing condition pass (event 12)\",\"severity\":\"LOW\"}",
+   "prev": "18cf3f462c30ed3723bb772f97fa374ea02a764e1e1558254c2c839fc15b137d",
+   "hash": "c66ac4267fa21a0d57849334ec10c629903230445d9d914b4e96a79cf795c889"
+  },
+  {
+   "seq": 57,
+   "type": "artifact.recorded",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "REPORT",
+   "detail": "{\"at\":\"2026-12-27T12:37:18.393Z\",\"label\":\"QA verdict on 41d4488\",\"sha256\":\"c68ea67eb1735262d24bca2fb3678ac8cd3e45b3d20c7ad71d42fe227fbb1d23\",\"bytes\":5884}",
+   "prev": "c66ac4267fa21a0d57849334ec10c629903230445d9d914b4e96a79cf795c889",
+   "hash": "123f362c23fd42ba58e09045e31429981fbfded5ba8f8b65a904ac13d3b87dec"
+  },
+  {
+   "seq": 58,
+   "type": "gate.waiting",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "MERGE",
+   "detail": "{\"at\":\"2026-12-27T12:37:19.186Z\",\"about\":\"QA recommends not merging 41d4488 as it is: correct D1 and D2 in scripts/restore-drill.ps1, or have the Owner accept both knowingly. The image, workflow, documents and self-test are sound. The pull request's own self-test and CI on GitHub must pass first; nobody has run them.\"}",
+   "prev": "123f362c23fd42ba58e09045e31429981fbfded5ba8f8b65a904ac13d3b87dec",
+   "hash": "b666d9a3bd7a7af5dcf569d45735c4e74094d0954c6e00b4cafddbc916700776"
+  },
+  {
+   "seq": 59,
+   "type": "task.finished",
+   "taskId": "PILOT-QA-1",
+   "agentId": "platform.office-quality",
+   "code": "SUCCEEDED",
+   "detail": "{\"at\":\"2026-12-27T12:37:19.974Z\"}",
+   "prev": "b666d9a3bd7a7af5dcf569d45735c4e74094d0954c6e00b4cafddbc916700776",
+   "hash": "0aa8a1ca40d0a66a3a61f16e81afbb3432734537043fd5a38a235f3d64d60d55"
+  }
+ ],
+ "digest": "f7a8398dc4a460f473bbbfa0b707141daaa86dda980876dd3464ae70ea62a8a6"
+}
