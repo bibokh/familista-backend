@@ -112,6 +112,8 @@ const ASSETS = [
 const DOSSIER_DIRS = [
   ['src/algorithms/approvals', 'dist/algorithms/approvals'],
   ['src/platform/agents/published', 'dist/platform/agents/published'],
+  // The records of the office's agents' real work (src/platform/office/work-store.ts), verified again on every read.
+  ['src/platform/office/work', 'dist/platform/office/work'],
 ];
 
 let copied = 0;

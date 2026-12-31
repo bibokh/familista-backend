@@ -28,6 +28,8 @@ import { FOLLOW_UPS_PER_HANDOFF, handoffRefusal } from './handoff';
 import { approvedBrief, detailOf, engineeringIn, FOLLOW_UP_EVENT, handoffsOf, objectiveIn } from './handoff-store';
 import { OBJECTIVE_KINDS, OFFICE_LOOP_ID, officeLoop, readsFor, type OfficeStepId } from './loop';
 import { assertOfficeLab } from './runner';
+import { ENGINEERING_TEAM, roleOf, roleOfAgent, standingOf } from './team';
+import { readRecordedWork, type RecordedWork } from './work-store';
 
 /** How many of the latest objectives the overview reads; its figures say they are over these. */
 export const OFFICE_WINDOW = 50;
@@ -36,7 +38,7 @@ const parse = (s: string | null): unknown => {
   if (!s) return null;
   try { return JSON.parse(s); } catch { return null; }
 };
-const departmentOf = (agentId: string | null): string | null => OFFICE_DEPARTMENTS.find((d) => d.agentId === agentId)?.id ?? null;
+const departmentOf = (agentId: string | null): string | null => OFFICE_DEPARTMENTS.find((d) => d.agentId === agentId)?.id ?? (agentId ? roleOfAgent(agentId)?.department : null) ?? null;
 
 function profiles() {
   const registry = officeAgentRegistry();
@@ -60,6 +62,15 @@ function organisation() {
       return { key, label: m?.label ?? null, readiness: m?.readiness ?? null };
     }),
   }));
+}
+
+/** The nine engineering roles, each with its limits and what the records shown beside it prove (team.ts). */
+function engineering(recorded: RecordedWork) {
+  return ENGINEERING_TEAM.map((r) => {
+    const s = standingOf(r, recorded.records);
+    return { role: r.role, title: r.title, agentId: r.agentId, department: r.department, definition: r.definition, writes: [...r.writes], carries: [...r.carries],
+      verifiedBy: roleOf(r.verifiedBy).title, status: s.status, evidence: s.evidence };
+  });
 }
 
 function loopView() {
@@ -138,7 +149,7 @@ async function work(db: PrismaClient) {
       objectives,
       queue: objectives.filter((o) => o.approval?.status === 'PENDING').map((o) => ({ ...o })),
       states: objectives.reduce<Record<string, number>>((m, o) => { m[o.state] = (m[o.state] ?? 0) + 1; return m; }, {}),
-      performance: officeAgentRegistry().list().map((a) => {
+      performance: officeAgentRegistry().list().filter((a) => officeLoop().steps.some((s) => s.agent === a.id)).map((a) => {
         const k = perAgent.get(a.id) ?? { completed: 0, refused: 0, ms: 0 };
         return { agentId: a.id, department: departmentOf(a.id), completed: k.completed, refused: k.refused,
           avgMs: k.completed ? Math.round((k.ms / k.completed) * 100) / 100 : null };
@@ -152,6 +163,7 @@ async function work(db: PrismaClient) {
 export async function officeOverview(db: PrismaClient) {
   const lab = isLab();
   const loop = officeLoop();
+  const recorded = readRecordedWork();
   return {
     contract: OFFICE_CONTRACT, environment: currentEnvironment(), lab,
     preCompany: true,
@@ -163,6 +175,8 @@ export async function officeOverview(db: PrismaClient) {
     loop: loopView(),
     stop: await stopView(),
     work: lab ? await work(db) : null,
+    engineering: engineering(recorded),
+    recorded,
   };
 }
 

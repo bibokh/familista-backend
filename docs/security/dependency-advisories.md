@@ -13,6 +13,16 @@ missing, malformed or inconsistent audit report, an exception that no longer
 matches, an expired exception, and an exception that matches nothing all fail
 the build.
 
+## 2026-12-31: `ws` and `js-yaml`
+
+Found by the gate on a pull request that changes no dependency; `main` has both.
+Fixed in the lockfile alone, nothing excepted.
+
+| Advisory | Package | Was | Now |
+|---|---|---|---|
+| [GHSA-rx28-c24h-x234](https://github.com/advisories/GHSA-rx28-c24h-x234), [GHSA-w7p6-25gg-jppr](https://github.com/advisories/GHSA-w7p6-25gg-jppr), [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w), [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525), rated HIGH together: denial of service by frames and buffers | `ws` (direct): the live match and market channels | 8.23.1 | 8.23.4 |
+| [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j), HIGH: uncontrolled resource use | `js-yaml`, a development tool's | 3.15.2 | 3.15.3 |
+
 ## 2026-10-25: two advisories found on `main`
 
 Both were published after the last green `main` run, against dependencies

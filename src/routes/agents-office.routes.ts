@@ -1,14 +1,15 @@
 // Familista — the AI Agents Office API (Owner Control Plane, FLEAO L2, Lab only for work)
 // ─────────────────────────────────────────────────────────────────────────────
-// The office inside the Agents Operations Room: eighteen departments, five of
+// The office inside the Agents Operations Room: eighteen departments, seven of
 // them staffed by platform agents that work in the Lab. Behind the SAME guard as
 // the room, SYSTEM and CYBERSECURITY: the platform Owner only, never a club role,
 // and no Club Workspace links here.
 //
 //   GET  /system/agents/office                     the organisation, the agents, the loop,
 //                                                  every capability's status; in the Lab,
-//                                                  the recorded work, the decisions waiting,
-//                                                  per-agent figures and cost
+//                                                  the objectives, the decisions waiting,
+//                                                  per-agent figures and cost; and the verified
+//                                                  records of what Claude Code agents really ran
 //   GET  /system/agents/office/objectives/:runId   one objective in full (Lab only)
 //   POST /system/agents/office/objectives          the Owner sets an objective; the office
 //                                                  runs it to the Owner's gate (Lab only)

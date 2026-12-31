@@ -321,7 +321,7 @@ describe('isolation', () => {
     // canonical form); they import nothing else of the agents module (pinned below with the Loop Registry's files).
     expect(users.sort()).toEqual(['src/platform/governance/platform-audit-chain.ts', 'src/platform/intelligence/agent-jobs.ts',
       'src/platform/loop-runs/run-store.ts', 'src/platform/loops/manifest.ts', 'src/platform/loops/registry.ts',
-      'src/platform/neural-twin/compose.ts', 'src/platform/office/handoff-store.ts', 'src/platform/office/loop.ts', 'src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/tools.ts', 'src/platform/office/views.ts',
+      'src/platform/neural-twin/compose.ts', 'src/platform/office/handoff-store.ts', 'src/platform/office/loop.ts', 'src/platform/office/organisation.ts', 'src/platform/office/runner.ts', 'src/platform/office/tools.ts', 'src/platform/office/views.ts', 'src/platform/office/work.ts',
       'src/routes/agents-room.routes.ts']);
     // Office M1: the AI Agents Office builds a registry of its own five Lab manifests (never the catalog's), hashes its
     // runs with the trace's rule, and reads the catalog only to name the club agents a department relates to. It never
@@ -331,6 +331,13 @@ describe('isolation', () => {
     expect([...read('src/platform/office/views.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1]).sort()).toEqual(['../agents/catalog', '../agents/trace-chain']);
     // Office M2: its read-only tools digest each reading with the trace's rule, and nothing else of the agents module.
     expect([...read('src/platform/office/tools.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
+    // Recorded work: a record is chained and checked with the trace's rule, and nothing else of the agents module. The
+    // server only reads records: what writes one, and starts a command, is the Lab's recorder.
+    expect([...read('src/platform/office/work.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
+    expect([...read('src/platform/office/team.ts').matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[0])).toEqual(["import type { WorkSummary } from './work'"]);
+    for (const f of ['src/platform/office/work.ts', 'src/platform/office/work-store.ts', 'src/platform/office/team.ts']) {
+      expect([f, /child_process|writeFile|\bfetch\(|authorizeAgentJob|platformAgentRegistry|\/lab\//.test(read(f))]).toEqual([f, false]);
+    }
     // Office M3: the delivery readers and their way out import nothing of the agents module at all.
     for (const f of ['src/platform/office/delivery.ts', 'src/platform/office/egress.ts']) {
       expect([f, /from '\.\.\/agents\//.test(read(f))]).toEqual([f, false]);

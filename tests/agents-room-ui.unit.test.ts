@@ -608,7 +608,7 @@ describe('English, German and Arabic — one catalogue each, in step', () => {
   const en = dict('en'); const de = dict('de'); const ar = dict('ar');
   const slots = (s: string) => (s.match(/%d/g) || []).length;
   // Identifiers and words that are the same in the target language.
-  const SAME = new Set(['LAB', 'Agent', 'Analyst', 'Big Data', 'Governance', 'Manager', 'Scout', 'Scouting', 'Training', 'Version', 'Vision', 'Marketing', 'DevOps', '%d ms']);
+  const SAME = new Set(['LAB', 'Agent', 'Analyst', 'Big Data', 'Governance', 'Manager', 'Scout', 'Scouting', 'Training', 'Version', 'Vision', 'Marketing', 'DevOps', '%d ms', 'Commit']);
 
   it('has the same keys in all three, and English maps each key to itself', () => {
     expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());

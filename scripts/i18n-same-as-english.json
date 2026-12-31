@@ -14,7 +14,8 @@
       "Version",
       "Vision",
       "DevOps",
-      "Marketing"
+      "Marketing",
+      "Commit"
     ],
     "agents-room/fr": [
       "%d min",
@@ -56,7 +57,8 @@
       "Documentation",
       "Configuration",
       "Issue",
-      "Pull request"
+      "Pull request",
+      "Commit"
     ],
     "agents-room/es": [
       "%d min",
@@ -71,7 +73,8 @@
       "Neutral",
       "Head",
       "Issue",
-      "Pull request"
+      "Pull request",
+      "Commit"
     ],
     "architecture-view/de": [
       "Details",

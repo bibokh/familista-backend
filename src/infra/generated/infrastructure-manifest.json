@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T09:37:48.032Z",
+  "generatedAt": "2026-12-31T17:13:23.362Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -830,7 +830,7 @@
       "district": "realtime",
       "category": "realtime",
       "type": "TRANSPORT",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "status": "ACTIVE",
       "runtime": null,
       "provider": null,
@@ -1121,7 +1121,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 315 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 318 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1181,7 +1181,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "746 TypeScript modules under src/."
+      "note": "749 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1449,7 +1449,7 @@
       "id": "ws",
       "name": "WebSocket (ws)",
       "category": "realtime",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "usedBy": [
         "realtime"
       ],
@@ -1649,8 +1649,8 @@
     "serviceModules": 103,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 746,
-    "testSuites": 315,
+    "totalTypeScript": 749,
+    "testSuites": 318,
     "migrations": 71,
     "prismaModels": 380,
     "prismaEnums": 240
@@ -2617,7 +2617,7 @@
     {
       "name": "ws",
       "declared": "^8.23.1",
-      "resolved": "8.23.1",
+      "resolved": "8.23.4",
       "classification": "RUNTIME",
       "technology": "WebSocket (ws)"
     },
