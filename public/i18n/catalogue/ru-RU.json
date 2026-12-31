@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Не сохранено: сервер не отвечает",
   "Open place": "Свободное место",
   "Now choose a place on the pitch": "Теперь выберите место на поле",
-  "drag onto a starter, or press a player and then a place": "перетащите на игрока основы или нажмите на игрока, а затем на место"
+  "drag onto a starter, or press a player and then a place": "перетащите на игрока основы или нажмите на игрока, а затем на место",
+  "touch and hold a player to move": "удерживайте игрока, чтобы переместить его",
+  "Out of position — reduced efficiency": "Не на своей позиции — эффективность ниже",
+  "⚠ Out of position — reduced efficiency": "⚠ Не на своей позиции — эффективность ниже"
 }

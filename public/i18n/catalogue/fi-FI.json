@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Ei tallennettu: palvelin ei vastaa",
   "Open place": "Avoin paikka",
   "Now choose a place on the pitch": "Valitse nyt paikka kentältä",
-  "drag onto a starter, or press a player and then a place": "vedä avauspelaajan päälle, tai paina pelaajaa ja sitten paikkaa"
+  "drag onto a starter, or press a player and then a place": "vedä avauspelaajan päälle, tai paina pelaajaa ja sitten paikkaa",
+  "touch and hold a player to move": "siirrä pelaajaa pitämällä sormea hänen päällään",
+  "Out of position — reduced efficiency": "Väärällä paikalla — heikompi teho",
+  "⚠ Out of position — reduced efficiency": "⚠ Väärällä paikalla — heikompi teho"
 }

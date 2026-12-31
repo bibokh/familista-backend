@@ -40,9 +40,9 @@ function sized(file: string) {
 
 const ROOMS: Record<string, { both?: string[]; height: string[] }> = {
   'public/app.css': {
-    both: ['.hdr-btn', '.mobile-menu-btn', 'body.club-theme .topbar-menu-btn', '.footer-btn', '.brand-collapse', '.owner-nav-btn', '.trn-bell', '.trnw-btn', '.trn-qa'],
+    both: ['.hdr-btn', '.mobile-menu-btn', 'body.club-theme .topbar-menu-btn', '.footer-btn', '.brand-collapse', '.owner-nav-btn', '.trn-bell', '.trnw-btn', '.trn-qa', '.sq-back-btn', '.sqcmp-x'],
     height: ['.topbar-back', '.lang-switch-toggle', '.nav-item', '.ctx-select', '.oh-agent', '.fam-back', '.trn-btn', '.mcc-seg', '.mcx-back', '.fl-tab', '.sq-mbtn',
-      '.mcc-sel select', '.tf-teamsel select', '.sqlu-search-input'],
+      '.mcc-sel select', '.tf-teamsel select', '.sqlu-search-input', '.sqtc-tab', '.sqtc-opp-toggle', '.sqcmp-ib', '.sqmd-bench-chip'],
   },
   'public/design-system/design-system.css': { height: ['.ds-btn', '.ds-lang-pick', '.ds-rail-item'] },
   'public/agents-room/agents-room.css': { height: ['.ar-back', '.ar-btn', '.ar-dom', '.ar-tab', '.ar-input', '.ar-view', '.ar-row-open'] },

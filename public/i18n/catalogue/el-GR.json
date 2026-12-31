@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Δεν αποθηκεύτηκε: χωρίς απάντηση",
   "Open place": "Κενή θέση",
   "Now choose a place on the pitch": "Διάλεξε τώρα μια θέση στο γήπεδο",
-  "drag onto a starter, or press a player and then a place": "σύρε πάνω σε βασικό, ή πάτησε έναν παίκτη και μετά μια θέση"
+  "drag onto a starter, or press a player and then a place": "σύρε πάνω σε βασικό, ή πάτησε έναν παίκτη και μετά μια θέση",
+  "touch and hold a player to move": "κράτησε πατημένο έναν παίκτη για να τον μετακινήσεις",
+  "Out of position — reduced efficiency": "Εκτός θέσης — μειωμένη απόδοση",
+  "⚠ Out of position — reduced efficiency": "⚠ Εκτός θέσης — μειωμένη απόδοση"
 }

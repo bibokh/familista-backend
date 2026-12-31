@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "No guardada: el servidor no responde",
   "Open place": "Puesto libre",
   "Now choose a place on the pitch": "Elige ahora un puesto en el campo",
-  "drag onto a starter, or press a player and then a place": "arrastra sobre un titular, o pulsa un jugador y luego un puesto"
+  "drag onto a starter, or press a player and then a place": "arrastra sobre un titular, o pulsa un jugador y luego un puesto",
+  "touch and hold a player to move": "mantén pulsado a un jugador para moverlo",
+  "Out of position — reduced efficiency": "Fuera de posición — menor rendimiento",
+  "⚠ Out of position — reduced efficiency": "⚠ Fuera de posición — menor rendimiento"
 }

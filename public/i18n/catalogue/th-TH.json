@@ -2729,5 +2729,8 @@
   "Not saved: no answer from the server": "ไม่ได้บันทึก: เซิร์ฟเวอร์ไม่ตอบ",
   "Open place": "ตำแหน่งว่าง",
   "Now choose a place on the pitch": "เลือกตำแหน่งในสนามได้เลย",
-  "drag onto a starter, or press a player and then a place": "ลากไปวางบนตัวจริง หรือกดผู้เล่นแล้วกดตำแหน่ง"
+  "drag onto a starter, or press a player and then a place": "ลากไปวางบนตัวจริง หรือกดผู้เล่นแล้วกดตำแหน่ง",
+  "touch and hold a player to move": "แตะค้างที่ผู้เล่นเพื่อย้ายตำแหน่ง",
+  "Out of position — reduced efficiency": "ผิดตำแหน่ง — ประสิทธิภาพลดลง",
+  "⚠ Out of position — reduced efficiency": "⚠ ผิดตำแหน่ง — ประสิทธิภาพลดลง"
 }

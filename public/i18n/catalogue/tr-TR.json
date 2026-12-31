@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Kaydedilmedi: sunucu yanıt vermiyor",
   "Open place": "Boş yer",
   "Now choose a place on the pitch": "Şimdi sahada bir yer seçin",
-  "drag onto a starter, or press a player and then a place": "bir ilk 11 oyuncusunun üstüne sürükleyin ya da önce oyuncuya, sonra yere basın"
+  "drag onto a starter, or press a player and then a place": "bir ilk 11 oyuncusunun üstüne sürükleyin ya da önce oyuncuya, sonra yere basın",
+  "touch and hold a player to move": "taşımak için bir oyuncuya basılı tutun",
+  "Out of position — reduced efficiency": "Mevki dışı — düşük verim",
+  "⚠ Out of position — reduced efficiency": "⚠ Mevki dışı — düşük verim"
 }

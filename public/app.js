@@ -9994,11 +9994,59 @@ function _sqMdCard(side, num, name, pos, ovr, badges, bad, photo, id, instrType,
     + '<span class="sqmd-label"><span class="sqmd-card-nm">' + _sqEsc(name) + '</span><span class="sqmd-card-pos">' + _sqEsc(pos) + '</span></span>'
     + '</div>';
 }
-function _sqMdField() {
+// ── which way the pitch lies ────────────────────────────────────────────────
+//
+// A player's place is kept as x, across the pitch, and y, from the opponent's goal to ours, both 0 to 100. The pitch lies
+// with our goal at the left; on a phone held upright it stands, with our goal at the bottom, because eleven players do not
+// fit across it lying down. On a small screen, either way it lies, the strip before our goal is drawn deeper: a defence that
+// sits deep stands 4 from its keeper, and there that is less than a marker. These two functions are the only ones that know:
+// what is stored never does. A drawn pitch carries the answers it was drawn with (sqmd-pitch--up, sqmd-pitch--near), and a drag
+// asks the pitch, not the screen.
+var SQ_PITCH_UP = (typeof window !== 'undefined' && window.matchMedia) ? window.matchMedia('(max-width:560px)') : null;
+var SQ_PITCH_NEAR = SQ_PITCH_UP ? window.matchMedia('(max-width:1024px)') : null;
+function _sqPitchUp() { return !!(SQ_PITCH_UP && SQ_PITCH_UP.matches); }
+function _sqPitchNear() { return !!(SQ_PITCH_NEAR && SQ_PITCH_NEAR.matches); }
+function _sqIsUp(pitch) { return !!(pitch && pitch.classList && pitch.classList.contains('sqmd-pitch--up')); }
+function _sqIsNear(pitch) { return !!(pitch && pitch.classList && pitch.classList.contains('sqmd-pitch--near')); }
+// How far from our goal line a place is, and how far it is drawn on a small screen: the keeper (12) by his line, the rest as they are from 30 on.
+var SQ_PITCH_FOOT = [[0, 0], [12, 6], [16, 17.2], [30, 30], [100, 100]];
+function _sqFoot(v, a, b) {
+  var F = SQ_PITCH_FOOT, i = 1; while (i < F.length - 1 && v > F[i][a]) i++;
+  return F[i - 1][b] + (v - F[i - 1][a]) * (F[i][b] - F[i - 1][b]) / (F[i][a] - F[i - 1][a]);
+}
+/** Where on the drawn pitch a place is: { L, T } in per cent, kept far enough from the edge for the marker to be whole. */
+function _sqPitchAt(pos, side, up, near) {
+  var deep = side === 'opp' ? pos.y : 100 - pos.y;                       // from our goal line
+  if (up || near) deep = _sqFoot(deep, 0, 1);
+  return up ? { L: Math.max(8, Math.min(92, pos.x)), T: Math.max(6, Math.min(94, 100 - deep)) }
+    : { L: Math.max(6, Math.min(94, deep)), T: Math.max(6, Math.min(94, pos.x)) };
+}
+/** And back: the place a point of the drawn pitch stands for. */
+function _sqPitchPlace(L, T, side, up, near) {
+  var deep = up ? 100 - T : L, keep = function (v) { return Math.max(0, Math.min(100, v)); };
+  if (up || near) deep = _sqFoot(deep, 1, 0);
+  return { x: keep(up ? L : T), y: keep(side === 'opp' ? deep : 100 - deep) };
+}
+/** On the standing pitch a player, his name and the place to touch him take the width his neighbours and the edge leave him: per cent of the pitch. */
+function _sqRoom(me, all) {
+  var room = Math.min(30, 2 * Math.max(8, Math.min(me.x, 100 - me.x))), high = function (o) { return _sqPitchAt(o, 'my', true).T; };
+  all.forEach(function (o) { if (o !== me && Math.abs(high(o) - high(me)) < 11) room = Math.min(room, Math.abs(o.x - me.x)); });
+  return Math.max(14, room);
+}
+// The phone was turned: a board that lies the wrong way now is drawn again, on whichever page it is.
+function _sqPitchTurned() {
+  var up = _sqPitchUp(), near = _sqPitchNear(), wrong = [].filter.call(document.querySelectorAll('.sqtc-shared-wrap .sqmd-pitch--shared'), function (p) { return _sqIsUp(p) !== up || _sqIsNear(p) !== near; });
+  if (!wrong.length) return;
+  _sqLetGo();
+  if (wrong.some(function (p) { return p.closest('#sq-sub-formation'); })) _sqBoardRepaint();
+  if (wrong.some(function (p) { return p.closest('.at-formation-cmd'); }) && typeof renderAcademyTeamPage === 'function') renderAcademyTeamPage();
+}
+[SQ_PITCH_UP, SQ_PITCH_NEAR].forEach(function (m) { if (m && m.addEventListener) m.addEventListener('change', _sqPitchTurned); });
+function _sqMdField(up) {
   var c = 'rgba(255,255,255,.26)';
   var s = 'fill="none" stroke="' + c + '" stroke-width="0.5"';
   var sp = 'fill="' + c + '"';
-  return '<svg class="sqmd-markings" viewBox="0 0 150 100" preserveAspectRatio="none">'
+  return '<svg class="sqmd-markings" viewBox="' + (up ? '0 0 100 150' : '0 0 150 100') + '" preserveAspectRatio="none">' + (up ? '<g transform="translate(0 150) rotate(-90)">' : '')
     // boundary, halfway line, center circle + spot
     + '<rect x="2" y="2" width="146" height="96" rx="1" ' + s + '/>'
     + '<line x1="75" y1="2" x2="75" y2="98" ' + s + '/>'
@@ -10020,7 +10068,7 @@ function _sqMdField() {
     + '<path d="M2 4 A2 2 0 0 0 4 2" ' + s + '/>'
     + '<path d="M146 2 A2 2 0 0 0 148 4" ' + s + '/>'
     + '<path d="M4 98 A2 2 0 0 0 2 96" ' + s + '/>'
-    + '<path d="M148 96 A2 2 0 0 0 146 98" ' + s + '/></svg>';
+    + '<path d="M148 96 A2 2 0 0 0 146 98" ' + s + '/>' + (up ? '</g>' : '') + '</svg>';
 }
 function _sqMdPitch(side) {
   var cards = '', oop = false;
@@ -10048,27 +10096,29 @@ function _sqMdPitch(side) {
   var warn = oop ? '<div class="sqmd-oop">⚠ Out of position — reduced efficiency</div>' : '';
   return '<div class="sqmd-pitch sqmd-pitch--' + side + '">' + _sqMdField() + zones + cards + warn + '</div>';
 }
-function _sqMdFieldShared() { return _sqMdField(); }
+function _sqMdFieldShared(up) { return _sqMdField(up); }
 function _sqMdPitchShared(ctx) {
   var C = _sqCtx(ctx);
   var cards = '', oop = false, so = _sqShowOpp(C) && C.hasOpponent;
   if (C.ensureBoard) C.ensureBoard();
-  var rm = C.recordedOnly ? {} : _sqRoleMap(C);
-  // My team — depth (pos.y) → horizontal L, width (pos.x) → vertical T. Always the full pitch
-  // (GK at left goal, attack toward right). The opponent overlays the same field when toggled on.
+  var rm = C.recordedOnly ? {} : _sqRoleMap(C), up = _sqPitchUp(), near = _sqPitchNear();
+  var spots = up ? (C.starterIds || []).map(function (id) { return C.posMy[id]; }).filter(Boolean).concat(C.openPlaces || []) : null;
+  var at = function (pos, side) {
+    var q = _sqPitchAt(pos, side, up, near);
+    return 'left:' + q.L + '%;top:' + q.T + '%' + (up ? ';width:' + (side === 'my' ? _sqRoom(pos, spots) : 14) + '%' : '');
+  };
+  // My team, always on the full pitch, attacking away from its own goal. The opponent overlays the same field when toggled on.
   (C.starterIds || []).forEach(function (id) {
     var p = _sqCtxP(id, C), pos = C.posMy[id]; if (!p || !pos) return;
-    var L = Math.max(6, Math.min(94, 100 - pos.y));
-    var T = Math.max(6, Math.min(94, pos.x));
     var d = _sqNearestAllowedDist(pos.x, pos.y, _sqAllowedZonesAny(p, C, (C.slotMy || {})[p.id || id]), C), q = C.recordedOnly ? null : _sqEffQual(p, d), bad = d > 16;
     if (bad) oop = true;
     if (C.recordedOnly && p.captain) rm[id] = ['C'];
     var it = (C.recordedOnly && !(C.instr || {})[id]) ? null : SQ_INSTR[_sqInstrOf(id, C)], itype = it ? it.type : (C.recordedOnly ? null : 'neutral');
-    cards += '<div class="sqmd-slot" data-cmdmove="1" data-id="' + id + '" style="left:' + L + '%;top:' + T + '%">' + _sqMdCard('my', p.num, _sqLastName(p.name), _sqActiveRole(id, p, C), q, rm[id], bad, _sqCtxPhoto(p, C), id, itype, _sqSelIdOf(C) === id, p.cat, _sqPlayerAllPos(p).join(' / '), C.recordedOnly ? null : p.cond) + '</div>';
+    cards += '<div class="sqmd-slot" data-cmdmove="1" data-id="' + id + '" style="' + at(pos, 'my') + '">' + _sqMdCard('my', p.num, _sqLastName(p.name), _sqActiveRole(id, p, C), q, rm[id], bad, _sqCtxPhoto(p, C), id, itype, _sqSelIdOf(C) === id, p.cat, _sqPlayerAllPos(p).join(' / '), C.recordedOnly ? null : p.cond) + '</div>';
   });
   // A place nobody stands in: the mark on the pitch, to put somebody on from the bench.
   (C.openPlaces || []).forEach(function (o) {
-    cards += '<div class="sqmd-slot sqmd-slot--open" style="left:' + Math.max(6, Math.min(94, 100 - o.y)) + '%;top:' + Math.max(6, Math.min(94, o.x)) + '%"><div class="sqmd-card sqmd-card--open" data-team="my" data-id="' + _sqEsc(o.id) + '"><span class="sqmd-open-ring" aria-hidden="true">+</span><span class="sqmd-label"><span class="sqmd-card-nm">Open place</span><span class="sqmd-card-pos">' + _sqEsc(o.slot.r) + '</span></span></div></div>';
+    cards += '<div class="sqmd-slot sqmd-slot--open" style="' + at(o, 'my') + '"><div class="sqmd-card sqmd-card--open" data-team="my" data-id="' + _sqEsc(o.id) + '"><span class="sqmd-open-ring" aria-hidden="true">+</span><span class="sqmd-label"><span class="sqmd-open-nm">Open place</span><span class="sqmd-card-pos">' + _sqEsc(o.slot.r) + '</span></span></div></div>';
   });
   // Opponent — only when toggled on. SAME full pitch as a transparent overlay (defends right goal,
   // attacks toward left), so the coach can read how My Team reacts to opponent movement. One field only.
@@ -10082,24 +10132,22 @@ function _sqMdPitchShared(ctx) {
     oppAssign.forEach(function (a) {
       if (!a.player) return; var p = a.player, s = a.slot || { x: 50, y: 50 };
       var pos = (C.posOpp || C.posOpp2 || {})[p.id] || { x: s.x, y: s.y };
-      var L = Math.max(6, Math.min(94, pos.y));
-      var T = Math.max(6, Math.min(94, pos.x));
       var d = _sqOppPenDist(p, s, pos);
       var q = C.hasOppRatings ? _sqEffQual(p, d) : null, bad = d > 16;
       if (bad) oop = true;
       var oSel = _sqSelIdOf(C) === p.id;
-      cards += '<div class="sqmd-slot" data-cmdmove-opp="1" data-id="' + p.id + '" style="left:' + L + '%;top:' + T + '%">' + _sqMdCard('opp', p.n, 'Rival', p.pos, q, null, bad, null, p.id, null, oSel, p.cat, (C.hasOppRatings ? _sqPlayerAllPos(p).join(' / ') : p.pos), null) + '</div>';
+      cards += '<div class="sqmd-slot" data-cmdmove-opp="1" data-id="' + p.id + '" style="' + at(pos, 'opp') + '">' + _sqMdCard('opp', p.n, 'Rival', p.pos, q, null, bad, null, p.id, null, oSel, p.cat, (C.hasOppRatings ? _sqPlayerAllPos(p).join(' / ') : p.pos), null) + '</div>';
     });
   }
   var selId = _sqSelIdOf(C);
   var zones = '', popup = '';
   if (selId) {
     var ss = C.sideOf ? C.sideOf(selId) : ((C.starterIds || []).indexOf(selId) >= 0 ? 'my' : 'opp');
-    zones = '<div class="sqmd-zonelayer">' + _sqMdZonesShared(selId, ss, C) + '</div>';
+    zones = '<div class="sqmd-zonelayer">' + _sqMdZonesShared(selId, ss, C, up) + '</div>';
     popup = C.recordedOnly ? _sqSlotPopup(selId, C) : _sqCmpPopup(selId, C);
   }
   var warn = oop ? '<div class="sqmd-oop">⚠ Out of position — reduced efficiency</div>' : '';
-  return '<div class="sqmd-pitch sqmd-pitch--shared' + (so ? ' sqmd-pitch--overlay' : ' sqmd-pitch--solo') + '">' + _sqMdFieldShared() + zones + cards + popup + warn + '</div>';
+  return '<div class="sqmd-pitch sqmd-pitch--shared' + (so ? ' sqmd-pitch--overlay' : ' sqmd-pitch--solo') + (up ? ' sqmd-pitch--up' : '') + (near ? ' sqmd-pitch--near' : '') + '">' + _sqMdFieldShared(up) + zones + cards + popup + warn + '</div>';
 }
 function _sqMdSummary(rep, side) {
   function stat(l, v, s) { return '<div class="sqmd-stat"><span>' + l + '</span><b>' + v + (s || '') + '</b></div>'; }
@@ -10118,7 +10166,8 @@ function _sqMdBench(side, ctx) {
         + '<span class="sqmd-bc-meta"><span class="sqmd-bc-nm">' + _sqEsc(_sqLastName(p.name)) + '</span><span class="sqmd-bc-sub">' + p.pos + (C.recordedOnly ? '' : ' · ' + p.qual) + '</span></span></div>';
     }).join('');
     var benchLbl = _sqEsc(C.benchLabel || C.label) + ' bench';
-    return '<div class="sqmd-bench"><span class="sqmd-bench-lbl">' + benchLbl + ' <em class="sqmd-bench-hint">' + (C.benchPick ? 'drag onto a starter, or press a player and then a place' : 'drag onto a starter to swap') + '</em></span><div class="sqmd-bench-row">' + (chips || '<span class="sqmd-bench-empty">No substitutes named</span>') + '</div></div>';
+    return '<div class="sqmd-bench"><span class="sqmd-bench-lbl">' + benchLbl + ' <em class="sqmd-bench-hint">' + (C.benchPick ? 'drag onto a starter, or press a player and then a place' : 'drag onto a starter to swap') + '</em>'
+      + (C.permissions && C.permissions.canEdit === false ? '' : '<em class="sqmd-bench-hint sqmd-hold-hint">touch and hold a player to move</em>') + '</span><div class="sqmd-bench-row">' + (chips || '<span class="sqmd-bench-empty">No substitutes named</span>') + '</div></div>';
   }
   if (!C.hasOppSquad) {
     // No opponent squad is recorded for this team, so the bench holds the
@@ -10770,10 +10819,11 @@ function _sqZoneRect(Z, side) {
   if (left + w > 99) w = 99 - left; if (top + h > 99) h = 99 - top;
   return 'left:' + left + '%;top:' + top + '%;width:' + w + '%;height:' + h + '%';
 }
-function _sqZoneRectShared(Z, side) {
+function _sqZoneRectShared(Z, side, up) {
   // Shared pitch is now a full-pitch overlay — zones use the same mapping as the individual board.
-  var cx = (side === 'opp') ? Z.y : (100 - Z.y), cy = Z.x;
-  var left = cx - SQ_ZONE_DY, top = cy - SQ_ZONE_DX, w = SQ_ZONE_DY * 2, h = SQ_ZONE_DX * 2;
+  var cx = (side === 'opp') ? Z.y : (100 - Z.y), cy = Z.x, dx = SQ_ZONE_DY, dy = SQ_ZONE_DX;
+  if (up) { cy = 100 - cx; cx = Z.x; dx = SQ_ZONE_DX; dy = SQ_ZONE_DY; }
+  var left = cx - dx, top = cy - dy, w = dx * 2, h = dy * 2;
   if (left < 1) { w += left - 1; left = 1; } if (top < 1) { h += top - 1; top = 1; }
   if (left + w > 99) w = 99 - left; if (top + h > 99) h = 99 - top;
   return 'left:' + left.toFixed(1) + '%;top:' + top.toFixed(1) + '%;width:' + w.toFixed(1) + '%;height:' + h.toFixed(1) + '%';
@@ -10785,13 +10835,13 @@ function _sqMdZones(id, side) {
     return '<div class="sqmd-zone" style="' + _sqZoneRect(Z, side) + '"><span>' + Z.label + '</span></div>';
   }).join('');
 }
-function _sqMdZonesShared(id, side, ctx) {
+function _sqMdZonesShared(id, side, ctx, up) {
   var C = _sqCtx(ctx);
   var p = (side === 'opp') ? _sqOppFind(id) : _sqCtxP(id, C); if (!p) return '';
   var M = _sqZoneMap(C);
   return (_sqAllowedZonesAny(p, C, (C.slotMy || {})[id]) || []).map(function (z) {
     var Z = M[z] || SQ_ZONES[z]; if (!Z) return '';
-    return '<div class="sqmd-zone" style="' + _sqZoneRectShared(Z, side) + '"><span>' + Z.label + '</span></div>';
+    return '<div class="sqmd-zone" style="' + _sqZoneRectShared(Z, side, up) + '"><span>' + Z.label + '</span></div>';
   }).join('');
 }
 function _sqOppPenDist(p, slot, pos) { var al = _sqAllowedZonesAny(p); return Math.max(0, _sqNearestAllowedDist(pos.x, pos.y, al) - _sqNearestAllowedDist(slot.x, slot.y, al)); }
@@ -10808,7 +10858,7 @@ function _sqCmdShowZones(pitch, id, side, ctx) {
   var ZM = _sqZoneMap(C);
   var isShared = pitch.classList && pitch.classList.contains('sqmd-pitch--shared');
   var wrap = document.createElement('div'); wrap.className = 'sqmd-zonelayer';
-  (_sqAllowedZonesAny(p, C, (C.slotMy || {})[id]) || []).forEach(function (z) { var Z = ZM[z] || SQ_ZONES[z]; if (!Z) return; var d = document.createElement('div'); d.className = 'sqmd-zone'; d.style.cssText = isShared ? _sqZoneRectShared(Z, side) : _sqZoneRect(Z, side); d.innerHTML = '<span>' + Z.label + '</span>'; wrap.appendChild(d); });
+  (_sqAllowedZonesAny(p, C, (C.slotMy || {})[id]) || []).forEach(function (z) { var Z = ZM[z] || SQ_ZONES[z]; if (!Z) return; var d = document.createElement('div'); d.className = 'sqmd-zone'; d.style.cssText = isShared ? _sqZoneRectShared(Z, side, _sqIsUp(pitch)) : _sqZoneRect(Z, side); d.innerHTML = '<span>' + Z.label + '</span>'; wrap.appendChild(d); });
   pitch.appendChild(wrap);
 }
 function _sqCmdHideZones(pitch) { if (!pitch) return; var w = pitch.querySelector('.sqmd-zonelayer'); if (w && w.parentNode) w.parentNode.removeChild(w); }
@@ -13433,9 +13483,31 @@ function _sqBoardRerender(ctx) {
   var C = _sqCtx(ctx);
   if (typeof C.rerender === 'function') C.rerender();
 }
+// A finger scrolls the page and the bench as well. So a touch takes a player only once it has rested on him; one that moves
+// before that is the browser's, which ends the pointer by itself (pointercancel). A mouse takes him at once.
+var SQ_HOLD_MS = 350, SQ_HOLD_SLOP = 10;
+function _sqTouched(e) { return e.pointerType === 'touch' || e.pointerType === 'pen'; }
+/** Waits for the finger to rest, then takes him. `d.wait` is set for as long as nobody is taken yet. */
+function _sqHold(d, e, take) { if (_sqTouched(e)) d.wait = setTimeout(function () { d.wait = 0; d.held = true; take(d); }, SQ_HOLD_MS); }
+function _sqTakeSlot(cm) { cm.slot.classList.add('is-moving'); _sqCmdShowZones(cm.pitch, cm.id, cm.side, cm.ctx); }
+/** The finger was not for the players, or the browser ended the touch: whoever was taken goes back to where he stood. */
+function _sqLetGo() {
+  var cm = _sqCmdMove, sd = _sqSubDrag; _sqCmdMove = null; _sqSubDrag = null;
+  if (cm) { clearTimeout(cm.wait); if (cm.held || cm.moved) { _sqCmdHideZones(cm.pitch); _sqBoardRerender(cm.ctx); } }
+  if (sd) { clearTimeout(sd.wait); if (sd.ghost) sd.ghost.remove(); _sqSubHighlight(null); }
+  if (!SQ_FORM.cmdSim && _sqLineupFollow()) _sqBoardRepaint();          // a saved lineup that arrived under the finger waited for it
+}
+/** While a player is held the page under him stands still. On the board's own host and nowhere else: a page with such a listener starts to scroll later. */
+function _sqHoldStill(host) {
+  if (!host || host._sqStill) return;
+  host._sqStill = true;
+  host.addEventListener('touchmove', function (e) { var d = _sqCmdMove || _sqSubDrag; if (d && d.held && e.cancelable) e.preventDefault(); }, { passive: false });
+}
 function _sqInitFormationDrag() {
   if (_sqDragInit || typeof document === 'undefined') return;
   _sqDragInit = true;
+  document.addEventListener('pointercancel', function (e) { if (e.isPrimary !== false) _sqLetGo(); });
+  document.addEventListener('contextmenu', function (e) { var d = _sqCmdMove || _sqSubDrag; if (d && (d.wait || d.held)) e.preventDefault(); });   // a long press opens no menu here
   document.addEventListener('change', function (e) { var s = e.target; if (s && s.classList && s.classList.contains('sq-instr-sel')) { if (typeof sqSetInstr === 'function') sqSetInstr(s.getAttribute('data-instr-player'), s.value); } });
   document.addEventListener('change', function (e) {
     var s = e.target; if (!s || !s.classList || !s.classList.contains('sqtc-form-sel')) return;
@@ -13462,9 +13534,11 @@ function _sqInitFormationDrag() {
     if (typeof sqPickFormation === 'function') sqPickFormation(s.value, s.getAttribute('data-side'));
   });
   document.addEventListener('pointerdown', function (e) {
+    if (e.isPrimary === false) return;                                  // a second finger is for the page
     var subc = e.target.closest && e.target.closest('.sqsub-chip[data-sub], .sqmd-bench-chip[data-sub], .sqmd-bench-chip[data-sub-opp]');
     var subCtx = subc ? _sqBoardHostCtx(subc) : null;
-    if (subc && subCtx) { var isOppSub = subc.hasAttribute('data-sub-opp'); _sqSubDrag = { id: subc.getAttribute(isOppSub ? 'data-sub-opp' : 'data-sub'), tier: subc.getAttribute('data-tier'), side: isOppSub ? 'opp' : 'my', ctx: subCtx, sx: e.clientX, sy: e.clientY, moved: false, ghost: null }; e.preventDefault(); return; }
+    if (subc && subCtx) { var isOppSub = subc.hasAttribute('data-sub-opp'); _sqSubDrag = { id: subc.getAttribute(isOppSub ? 'data-sub-opp' : 'data-sub'), tier: subc.getAttribute('data-tier'), side: isOppSub ? 'opp' : 'my', ctx: subCtx, sx: e.clientX, sy: e.clientY, moved: false, ghost: null };
+      _sqHold(_sqSubDrag, e, _sqSubStart); e.preventDefault(); return; }
     var slot = e.target.closest && e.target.closest('.sqmd-slot[data-cmdmove], .sqmd-slot[data-cmdmove-opp]');
     var slotCtx = slot ? _sqBoardHostCtx(slot) : null;
     if (slot && slotCtx) {
@@ -13473,6 +13547,8 @@ function _sqInitFormationDrag() {
       var pp = isOpp ? _sqCtxOppFind(sid, slotCtx) : _sqCtxP(sid, slotCtx); var hd = 0;
       if (isOpp && pp) { var asn = _sqAssignXI(_sqSlotsFor(slotCtx.oppFormation) || [], _sqCtxOppXi(slotCtx), slotCtx), hs = null; asn.forEach(function (x) { if (x.player && x.player.id === sid) hs = x.slot; }); if (hs) hd = _sqNearestAllowedDist(hs.x, hs.y, _sqAllowedZonesAny(pp)); }
       _sqCmdMove = { slot: slot, pitch: sp, id: sid, side: isOpp ? 'opp' : 'my', ctx: slotCtx, readOnly: readOnly, allowed: pp ? _sqAllowedZonesAny(pp, slotCtx, (slotCtx.slotMy || {})[sid]) : [], homeDist: hd, sx: e.clientX, sy: e.clientY, moved: false };
+      if (_sqTouched(e)) { var sr = slot.getBoundingClientRect(); _sqCmdMove.ox = sr.left + sr.width / 2 - e.clientX; _sqCmdMove.oy = sr.top + sr.height / 2 - e.clientY; }   // he moves with the finger, he does not jump under it
+      if (!readOnly) _sqHold(_sqCmdMove, e, _sqTakeSlot);
       e.preventDefault(); return;
     }
     var chip = e.target.closest && e.target.closest('.sqfp-chip[data-drag]');
@@ -13484,22 +13560,19 @@ function _sqInitFormationDrag() {
     _sqDrag = d; e.preventDefault();
   });
   document.addEventListener('pointermove', function (e) {
-    if (_sqSubDrag) { var sd = _sqSubDrag; if (!sd.moved) { if (Math.abs(e.clientX - sd.sx) + Math.abs(e.clientY - sd.sy) < 6) return; sd.moved = true; sd.ghost = _sqMakeGhost(sd.id); } if (sd.ghost) { sd.ghost.style.left = e.clientX + 'px'; sd.ghost.style.top = e.clientY + 'px'; } _sqSubHighlight(document.elementFromPoint(e.clientX, e.clientY)); return; }
+    if (e.isPrimary === false) return;
+    var w = _sqCmdMove || _sqSubDrag;
+    if (w && w.wait) { if (Math.abs(e.clientX - w.sx) + Math.abs(e.clientY - w.sy) > SQ_HOLD_SLOP) _sqLetGo(); return; }
+    if (_sqSubDrag) { var sd = _sqSubDrag; if (!sd.moved) { if (Math.abs(e.clientX - sd.sx) + Math.abs(e.clientY - sd.sy) < 6) return; sd.moved = true; _sqSubStart(sd); } if (sd.ghost) { sd.ghost.style.left = e.clientX + 'px'; sd.ghost.style.top = e.clientY + 'px'; } _sqSubHighlight(document.elementFromPoint(e.clientX, e.clientY)); return; }
     if (_sqCmdMove) {
       var cm = _sqCmdMove;
       if (cm.readOnly) return;          // a click still selects; a drag does not move
-      if (!cm.moved) { if (Math.abs(e.clientX - cm.sx) + Math.abs(e.clientY - cm.sy) < 6) return; cm.moved = true; cm.slot.classList.add('is-moving'); _sqCmdShowZones(cm.pitch, cm.id, cm.side, cm.ctx); }
-      var rc = cm.pitch.getBoundingClientRect();
-      var L = Math.max(4, Math.min(96, (e.clientX - rc.left) / rc.width * 100)), T = Math.max(6, Math.min(94, (e.clientY - rc.top) / rc.height * 100));
+      if (!cm.moved) { if (Math.abs(e.clientX - cm.sx) + Math.abs(e.clientY - cm.sy) < 6) return; cm.moved = true; _sqTakeSlot(cm); }
+      var rc = cm.pitch.getBoundingClientRect(), up = _sqIsUp(cm.pitch), wide = up ? 8 : 4;
+      var L = Math.max(wide, Math.min(100 - wide, (e.clientX + (cm.ox || 0) - rc.left) / rc.width * 100)), T = Math.max(6, Math.min(94, (e.clientY + (cm.oy || 0) - rc.top) / rc.height * 100));
       cm.L = L; cm.T = T; cm.slot.style.left = L + '%'; cm.slot.style.top = T + '%';
-      var isSharedPitch = cm.pitch && cm.pitch.classList && cm.pitch.classList.contains('sqmd-pitch--shared');
-      var bx, by;
-      if (isSharedPitch) {
-        // Full-pitch overlay: depth → horizontal L, width → vertical T. reverse-map to (x=width, y=depth)
-        bx = Math.max(0, Math.min(100, T));
-        by = Math.max(0, Math.min(100, (cm.side === 'opp') ? L : (100 - L)));
-      } else { bx = T; by = (cm.side === 'opp') ? L : (100 - L); }
-      var dcur = _sqNearestAllowedDist(bx, by, cm.allowed, cm.ctx);
+      cm.at = _sqPitchPlace(L, T, cm.side, up, _sqIsNear(cm.pitch));
+      var dcur = _sqNearestAllowedDist(cm.at.x, cm.at.y, cm.allowed, cm.ctx);
       var ok = (cm.side === 'opp') ? (Math.max(0, dcur - (cm.homeDist || 0)) <= 16) : (dcur <= 16);
       var card = cm.slot.querySelector('.sqmd-card'); if (card) card.classList.toggle('is-bad', !ok);
       return;
@@ -13513,17 +13586,14 @@ function _sqInitFormationDrag() {
     d.chip.classList.toggle('is-invalid', !ok);
   });
   document.addEventListener('pointerup', function (e) {
-    if (_sqSubDrag) { var sd = _sqSubDrag; _sqSubDrag = null; if (sd.ghost && sd.ghost.parentNode) sd.ghost.parentNode.removeChild(sd.ghost); _sqSubHighlight(null); if (sd.moved) { var el = document.elementFromPoint(e.clientX, e.clientY); var SC = _sqCtx(sd.ctx);
+    if (e.isPrimary === false) return;
+    if (_sqSubDrag) { var sd = _sqSubDrag; _sqSubDrag = null; clearTimeout(sd.wait); if (sd.ghost && sd.ghost.parentNode) sd.ghost.parentNode.removeChild(sd.ghost); _sqSubHighlight(null); if (sd.moved) { var el = document.elementFromPoint(e.clientX, e.clientY); var SC = _sqCtx(sd.ctx);
         if (sd.side === 'opp') { var ot = el && el.closest && el.closest('.sqmd-card[data-team="opp"]'); if (ot) { _sqSwapOpp(sd.id, ot.getAttribute('data-id'), SC); } }
         else { var tgt = el && el.closest && (el.closest('.sqfp-chip[data-team="my"]') || el.closest('.sqmd-card[data-team="my"]')); if (tgt) { _sqSwapMy(sd.id, tgt.getAttribute('data-id'), SC); } else { var bz = el && el.closest && el.closest('.sqsub-bench'); if (bz) { _sqBenchOut(sd.id, SC); } } } } return; }
     if (_sqCmdMove) {
-      var cm = _sqCmdMove; _sqCmdMove = null; _sqCmdHideZones(cm.pitch);
+      var cm = _sqCmdMove; _sqCmdMove = null; clearTimeout(cm.wait); _sqCmdHideZones(cm.pitch);
       if (cm.moved) {
-        var isSharedSave = cm.pitch && cm.pitch.classList && cm.pitch.classList.contains('sqmd-pitch--shared');
-        var W, D;
-        if (isSharedSave) { W = Math.max(0, Math.min(100, cm.T)); D = Math.max(0, Math.min(100, (cm.side === 'opp') ? cm.L : (100 - cm.L))); }
-        else { W = cm.T; D = (cm.side === 'opp') ? cm.L : (100 - cm.L); }
-        _sqBoardCommit(cm.ctx, cm.side, cm.id, W, D);
+        _sqBoardCommit(cm.ctx, cm.side, cm.id, cm.at.x, cm.at.y);
         _sqBoardRerender(cm.ctx);
       } else if (SQ_FORM.benchPick && cm.side === 'my' && _sqCtx(cm.ctx).benchPick) sqBenchPlace(cm.id);
       else if (typeof sqCmdSelect === 'function') { sqCmdSelect(cm.id, cm.ctx); }
@@ -13579,6 +13649,7 @@ function _sqBenchStripHtml() {
   return '<div class="sqsub-wrap"><div class="sqsub-col sqsub-bench"><div class="sqsub-hd">Substitute bench <span>' + bench.length + '</span></div><div class="sqsub-row">' + benchHtml + '</div></div>'
     + '<div class="sqsub-col sqsub-reserve"><div class="sqsub-hd">Reserve squad <span>' + res.length + '</span></div><div class="sqsub-row">' + resHtml + '</div></div></div>';
 }
+function _sqSubStart(sd) { if (!sd.ghost) { sd.ghost = _sqMakeGhost(sd.id); sd.ghost.style.left = sd.sx + 'px'; sd.ghost.style.top = sd.sy + 'px'; } }
 function _sqMakeGhost(id) { var p = _sqP(id) || _sqOppFind(id); var g = document.createElement('div'); g.className = 'sqsub-ghost sql-pos--' + (p ? p.cat : 'mf'); g.textContent = p ? (p.num != null ? p.num : p.n) : '?'; document.body.appendChild(g); return g; }
 function _sqSubHighlight(el) { var prev = document.querySelector('.sqfp-chip.sqsub-target, .sqmd-card.sqsub-target'); if (prev) prev.classList.remove('sqsub-target'); var side = (_sqSubDrag && _sqSubDrag.side === 'opp') ? 'opp' : 'my'; var t = el && el.closest && (el.closest('.sqfp-chip[data-team="' + side + '"]') || el.closest('.sqmd-card[data-team="' + side + '"]')); if (t) t.classList.add('sqsub-target'); }
 // Swapping a player, for whichever team owns the board. The First Team keeps
@@ -51832,6 +51903,7 @@ async function tosBoardSnapshot() {
             var _sv = document.getElementById('sq-sub-' + s);
             if (_sv) _sv.style.display = s === _sp ? '' : 'none';
           });
+          if (_sp === 'formation') _sqHoldStill(document.getElementById('sqfp-body'));
           break;
         }
         case 'squadNavHome': {
@@ -52941,6 +53013,7 @@ function renderAcademyTeamHTML() {
 }
 function renderAcademyTeamPage() {
   var el = document.getElementById('at-shell'); if (!el) return;
+  _sqHoldStill(el);
   var id = AT.active;
   // Guard: no team selected, or the current user is not allowed → bounce out.
   if (!id || !_acTeam(id) || !_acCanOpen(id)) { _atBack(); return; }

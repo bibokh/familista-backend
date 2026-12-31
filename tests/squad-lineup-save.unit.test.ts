@@ -41,7 +41,7 @@ function page(server: { matches?: any[]; rows?: Record<string, any[]>; put?: (id
   box._sqP = box._sqFind;
   box._sqSlotsFor = (n: string) => box.SQ_FORMATIONS[n] || null;
   vm.createContext(box);
-  vm.runInContext(between('function _ln(', 'function _sqBuildOpp() {') + between('// What is on record of', '// Tactics are kept in this browser'), box);
+  vm.runInContext(between('function _ln(', 'function _sqBuildOpp() {') + between('// What is on record of', '// Tactics are kept in this browser') + between('/** The finger was not for the players', '/** While a player is held'), box);
   return box;
 }
 /** What the server keeps of a save, and answers with. */
@@ -270,5 +270,80 @@ describe('the Academy draws with the same functions and is not changed by this',
     const box = page({ matches: [match('next', DAY, { awayTeam: '<img src=x>' })] }); await box._sqHubLoad();
     expect(box._sqLineupControl()).not.toContain('<img');
     expect(box._sqLineupControl()).toMatch(/data-user-content[^>]*>\?img/);
+  });
+});
+
+describe('a finger on the board', () => {
+  const finger = (more: any = {}) => ({ wait: 0, held: false, moved: false, ctx: 'board', ...more });
+  it('a saved lineup that arrives under a finger waits for it, and opens when the finger was only scrolling', async () => {
+    const { server } = await opened(), box = page(server);
+    box._sqBuildMy(); box._sqCmdMove = finger({ wait: 1 }); box.clearTimeout = () => 0; box._sqBoardRerender = () => box.painted.push('rerender');
+    await box._sqHubLoad();
+    expect([box.SQ_FORM.myFormation, box.painted]).toEqual(['4-3-3', []]);
+    box._sqLetGo();
+    expect([box.SQ_FORM.myFormation, box._sqLineupState(), box.painted, box._sqCmdMove]).toEqual(['4-4-2', 'saved', ['board'], null]);
+    box._sqCmdMove = finger({ wait: 1 }); box._sqLetGo();
+    expect(box.painted).toEqual(['board']);                              // nothing new: a scroll draws nothing
+  });
+  it('a player who was taken when the touch ended by itself is drawn where he stood', async () => {
+    const { box } = await opened(), before = where(box);
+    box.clearTimeout = () => 0; box._sqCmdHideZones = () => 0; box._sqBoardRerender = (c: any) => box.painted.push(c);
+    box._sqCmdMove = finger({ held: true, moved: true, at: { x: 1, y: 1 } }); box.painted.length = 0; box._sqLetGo();
+    expect([box.painted, where(box), box._sqLineupState()]).toEqual([['board'], before, 'saved']);
+  });
+});
+
+/**
+ * The pitch lies, or stands on a phone held upright; a place is stored as neither. What a coach meets on the screen is
+ * proved in tools/components/squad-lineup-phone-proof.cjs (P43).
+ */
+describe('the pitch lying down and standing up', () => {
+  const pitch = (wide = false) => {
+    const box: any = { window: { matchMedia: (q: string) => ({ q, matches: wide }) }, document: { querySelectorAll: () => [] } };
+    vm.createContext(box);
+    vm.runInContext(between('// ── which way the pitch lies', 'function _sqMdField(') + between('var SQ_ZONE_DX', 'function _sqMdZones('), box);
+    return box;
+  };
+  const spots = [0, 3.5, 8, 14, 26.25, 50, 62, 86, 94, 100].flatMap((x) => [0, 5, 22, 38.4, 52, 77, 88, 100].map((y) => ({ x, y })));
+  const cut = (v: number, lo: number) => Math.max(lo, Math.min(100 - lo, v));
+  it('lying down it is drawn exactly as it always was', () => {
+    const p = pitch();
+    for (const s of spots) {
+      expect(plain(p._sqPitchAt(s, 'my', false))).toEqual({ L: cut(100 - s.y, 6), T: cut(s.x, 6) });
+      expect(plain(p._sqPitchAt(s, 'opp', false))).toEqual({ L: cut(s.y, 6), T: cut(s.x, 6) });
+    }
+    expect(p._sqZoneRectShared({ x: 50, y: 76 }, 'my')).toBe('left:15.0%;top:38.0%;width:18.0%;height:24.0%');
+  });
+  it('standing up our goal is at the bottom and left stays left, for the player and for his zones', () => {
+    const p = pitch(), keeper = p._sqPitchAt({ x: 50, y: 88 }, 'my', true), leftBack = p._sqPitchAt({ x: 14, y: 76 }, 'my', true), theirs = p._sqPitchAt({ x: 50, y: 88 }, 'opp', true);
+    expect([keeper.L, keeper.T, leftBack.L, theirs.L, theirs.T]).toEqual([50, 94, 14, 50, 12]);
+    expect(p._sqZoneRectShared({ x: 50, y: 76 }, 'my', true)).toBe('left:38.0%;top:67.0%;width:24.0%;height:18.0%');
+  });
+  it('a point of the drawn pitch is the same place either way, for both teams', () => {
+    const p = pitch();
+    // On a phone our goal's side ends where a keeper stands: 88 for us, 12 for them. Beyond it he is drawn on that line and stays stored where he is.
+    for (const [up, near] of [[false, false], [true, true], [false, true]]) for (const side of ['my', 'opp']) for (const s of spots.concat([{ x: 50, y: 84 }, { x: 38, y: 83 }, { x: 50, y: 17 }]).filter((q) => q.x >= 8 && q.x <= 92 && q.y >= (near ? 12 : 6) && q.y <= (near ? 88 : 94))) {
+      const at = p._sqPitchAt(s, side, up, near), back = p._sqPitchPlace(at.L, at.T, side, up, near);
+      expect([back.x, back.y].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([s.x, s.y]);
+    }
+  });
+  it('on a phone the keeper stands clear of a defence that sits deep, in the same order from the goal, and only there', () => {
+    const p = pitch(), T = (y: number) => p._sqPitchAt({ x: 50, y }, 'my', true, true).T, L = (y: number, near: boolean) => p._sqPitchAt({ x: 50, y }, 'my', false, near).L;
+    expect([L(88, false), L(84, false)]).toEqual([12, 16]);              // the desktop, as before
+    expect(T(88) - T(84)).toBeGreaterThan(11); expect(L(84, true) - L(88, true)).toBeGreaterThan(11);
+    for (let y = 12; y < 88; y++) expect(T(y + 1)).toBeGreaterThan(T(y));
+    for (let y = 12; y <= 70; y++) expect(T(y)).toBeCloseTo(y, 9);
+  });
+  it('the screen’s width decides, and the pitch remembers with which answer it was drawn', () => {
+    expect([pitch(true)._sqPitchUp(), pitch(false)._sqPitchUp()]).toEqual([true, false]);
+    const drawn = (cls: string) => ({ classList: { contains: (c: string) => cls.split(' ').includes(c) } });
+    expect([pitch(false)._sqIsUp(drawn('sqmd-pitch sqmd-pitch--up')), pitch(true)._sqIsUp(drawn('sqmd-pitch')), pitch()._sqIsUp(null)]).toEqual([true, false, false]);
+  });
+  it('two players in one line never take more than there is between them, nor more than the edge leaves', () => {
+    const p = pitch(), line = [8, 26, 42, 58, 74, 92].map((x) => ({ x, y: 52 })), far = { x: 30, y: 76 }, all = [...line, far];
+    const room = line.map((s) => p._sqRoom(s, all));
+    for (let i = 0; i < 5; i++) expect((room[i] + room[i + 1]) / 2).toBeLessThanOrEqual(line[i + 1].x - line[i].x);
+    expect(room[0]).toBeLessThanOrEqual(16); expect(room[5]).toBeLessThanOrEqual(16);
+    expect(p._sqRoom(far, all)).toBe(30);
   });
 });

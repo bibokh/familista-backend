@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Nije sačuvano: server ne odgovara",
   "Open place": "Slobodno mesto",
   "Now choose a place on the pitch": "Sada izaberite mesto na terenu",
-  "drag onto a starter, or press a player and then a place": "prevucite na startera, ili pritisnite igrača pa mesto"
+  "drag onto a starter, or press a player and then a place": "prevucite na startera, ili pritisnite igrača pa mesto",
+  "touch and hold a player to move": "zadržite prst na igraču da biste ga pomerili",
+  "Out of position — reduced efficiency": "Van pozicije — manja efikasnost",
+  "⚠ Out of position — reduced efficiency": "⚠ Van pozicije — manja efikasnost"
 }

@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Inte sparad: servern svarar inte",
   "Open place": "Ledig plats",
   "Now choose a place on the pitch": "Välj nu en plats på planen",
-  "drag onto a starter, or press a player and then a place": "dra till en startspelare, eller tryck på en spelare och sedan på en plats"
+  "drag onto a starter, or press a player and then a place": "dra till en startspelare, eller tryck på en spelare och sedan på en plats",
+  "touch and hold a player to move": "håll fingret på en spelare för att flytta",
+  "Out of position — reduced efficiency": "Ur position — lägre effektivitet",
+  "⚠ Out of position — reduced efficiency": "⚠ Ur position — lägre effektivitet"
 }

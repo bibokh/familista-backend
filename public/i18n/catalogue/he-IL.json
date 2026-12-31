@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "לא נשמר: השרת לא עונה",
   "Open place": "מקום פנוי",
   "Now choose a place on the pitch": "עכשיו בחרו מקום במגרש",
-  "drag onto a starter, or press a player and then a place": "גררו אל שחקן בהרכב, או לחצו על שחקן ואז על מקום"
+  "drag onto a starter, or press a player and then a place": "גררו אל שחקן בהרכב, או לחצו על שחקן ואז על מקום",
+  "touch and hold a player to move": "לחיצה ארוכה על שחקן כדי להזיז אותו",
+  "Out of position — reduced efficiency": "מחוץ לעמדה — יעילות מופחתת",
+  "⚠ Out of position — reduced efficiency": "⚠ מחוץ לעמדה — יעילות מופחתת"
 }
