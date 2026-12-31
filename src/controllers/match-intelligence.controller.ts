@@ -7,7 +7,8 @@ import { partialUpdate } from '../config/zod';
 import * as svc from '../services/match-intelligence.service';
 import { sendSuccess, sendCreated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
-import type { MatchActor } from '../services/match.service';
+import { FORMATION, type MatchActor } from '../services/match.service';
+import { lineupSight, presentMatchRow, presentLineups, presentSnapshots } from '../security/match-lineup';
 
 const SIDE  = ['HOME','AWAY'] as const;
 const PHASE = ['OPEN_PLAY','ATTACKING_TRANSITION','DEFENSIVE_TRANSITION','ATTACKING_ORGANIZATION','DEFENSIVE_ORGANIZATION','SET_PIECE_FOR','SET_PIECE_AGAINST'] as const;
@@ -37,9 +38,11 @@ const positionSchema = z.union([
 const setLineupSchema = z.object({
   body: z.object({
     side:      z.enum(SIDE),
-    formation: z.string().regex(/^\d-\d(-\d){1,2}$/).optional(),
+    formation: z.string().regex(FORMATION).optional(),
     notes:     z.string().max(2000).optional(),
     positions: z.array(positionSchema).min(1).max(40),
+    // The `updatedAt` of the lineup the caller saw, null when they saw none. Absent: they do not say.
+    expectedUpdatedAt: z.string().datetime({ offset: true }).nullable().optional(),
   }),
 });
 
@@ -70,7 +73,7 @@ const snapshotSchema = z.object({
     takenAtMin: z.number().int().min(0).max(130),
     period:     z.number().int().min(1).max(5).optional(),
     phase:      z.enum(PHASE).optional(),
-    formation:  z.string().regex(/^\d-\d(-\d){1,2}$/).optional(),
+    formation:  z.string().regex(FORMATION).optional(),
     possession: z.number().min(0).max(100).optional(),
     positions:  z.any().optional(),
     notes:      z.string().max(2000).optional(),
@@ -103,7 +106,7 @@ function actorOf(req: Request): MatchActor {
 export async function getLineups(req: Request, res: Response, next: NextFunction) {
   try {
     const items = await svc.getLineups(req.params.id, req.user!.clubId);
-    return sendSuccess(res, items);
+    return sendSuccess(res, presentLineups(await lineupSight(req.user, req.params.id), items));
   } catch (err) { return next(err); }
 }
 
@@ -161,7 +164,7 @@ export async function deleteTimeline(req: Request, res: Response, next: NextFunc
 export async function listSnapshots(req: Request, res: Response, next: NextFunction) {
   try {
     const items = await svc.listSnapshots(req.params.id, req.user!.clubId);
-    return sendSuccess(res, items);
+    return sendSuccess(res, presentSnapshots(await lineupSight(req.user, req.params.id), items));
   } catch (err) { return next(err); }
 }
 
@@ -179,6 +182,11 @@ export async function takeSnapshot(req: Request, res: Response, next: NextFuncti
 export async function getFeatureBundle(req: Request, res: Response, next: NextFunction) {
   try {
     const bundle = await svc.getMatchFeatureBundle(req.params.id, req.user!.clubId);
-    return sendSuccess(res, bundle);
+    const sight = await lineupSight(req.user, req.params.id);
+    const lineups = presentLineups(sight, bundle.lineups), snapshots = presentSnapshots(sight, bundle.snapshots);
+    return sendSuccess(res, {
+      ...bundle, match: presentMatchRow(sight, bundle.match), lineups, snapshots,
+      counts: { ...bundle.counts, lineups: lineups.length, snapshots: snapshots.length },
+    });
   } catch (err) { return next(err); }
 }

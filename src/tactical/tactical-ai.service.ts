@@ -328,7 +328,8 @@ export function generateRecommendations(
 
 // ── Match-level tactical analysis ─────────────────────────────────────────────
 
-export async function analyzeMatch(matchId: string, clubId: string): Promise<MatchTacticalAnalysis> {
+/** `withLineup`: whether the reader is shown the lineup (security/match-lineup.ts). Without it nothing is said of the formation. */
+export async function analyzeMatch(matchId: string, clubId: string, { withLineup }: { withLineup: boolean }): Promise<MatchTacticalAnalysis> {
   const match = await prisma.match.findFirst({
     where:  { id: matchId, clubId },
     select: {
@@ -373,7 +374,7 @@ export async function analyzeMatch(matchId: string, clubId: string): Promise<Mat
     stats.reduce((s, r) => s + (Number(r[key]) || 0), 0) / n;
 
   // Formation: use HOME side (the club's lineup)
-  const homeLineup = match.lineups.find(l => l.side === 'HOME');
+  const homeLineup = withLineup ? match.lineups.find(l => l.side === 'HOME') : undefined;
   const formation  = homeLineup ? analyzeFormation(homeLineup) : null;
 
   const possession = match.possession ?? 50;
@@ -446,7 +447,8 @@ export async function analyzeTeam(
   });
 
   const analyses = await Promise.all(
-    matches.map(m => analyzeMatch(m.id, clubId).catch(() => null)),
+    // All of them have begun: whoever may open them sees the lineups.
+    matches.map(m => analyzeMatch(m.id, clubId, { withLineup: true }).catch(() => null)),
   );
   const valid = analyses.filter((a): a is MatchTacticalAnalysis => a !== null);
 

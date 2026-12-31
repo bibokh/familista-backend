@@ -33,6 +33,7 @@ import { getState } from './tactical-state';
 import { endStream, watchSession } from './session-watch';
 import { presentLiveEvent, presentTacticalState, type LiveView } from '../security/biometric-telemetry';
 import type { HeldRole } from '../security/club-roles';
+import { lineupSight, presentPicture } from '../security/match-lineup';
 import { liveViewOf, mayWatchMatchLive, mayWatchTrainingLive } from './live-access';
 
 const HEARTBEAT_MS = 25_000;
@@ -176,8 +177,8 @@ export async function matchLiveSse(req: Request, res: Response): Promise<void> {
     topic: matchId,
     teamId: match.teamId,
     hello: { matchId },
-    // Bootstrap with current TacticalState — one bounded read, presented for this role.
-    bootstrap: async (role) => presentTacticalState(role, await getState(matchId, match.clubId)),
+    // Bootstrap with current TacticalState — one bounded read, presented for this role and for what they are to the team.
+    bootstrap: async (role) => presentPicture(await lineupSight(viewer, matchId), presentTacticalState(role, await getState(matchId, match.clubId))),
   });
 }
 

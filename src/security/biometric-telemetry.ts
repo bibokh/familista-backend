@@ -20,7 +20,9 @@
 // is ever replaced by an estimate.
 
 import type { UserRole } from '@prisma/client';
-import { withoutPlayerLoad, type LiveIntelligenceBundle } from '../live-intelligence/live-intelligence.service';
+import { withLineups, withoutPlayerLoad, type LiveIntelligenceBundle } from '../live-intelligence/live-intelligence.service';
+import type { ClubReader } from './club-roles';
+import { presentPicture, sightOf, type LineupRule } from './match-lineup';
 import { roleCanRead } from './sensitive-fields';
 import { presentAlert, presentMatchEvent, tierFor, tierOf } from './ai-read-policy';
 import type { AIReadTier } from './ai-read-policy';
@@ -138,6 +140,8 @@ export interface LiveView {
   role: UserRole | null | undefined;
   /** Whether they work with the players' load: the technical and the medical staff (`PERFORMANCE_ROLES`). */
   readsLoad: boolean;
+  /** Who they are, for what depends on whose lineup it is (match-lineup.ts). Nobody: no lineup before kick-off, and no notes. */
+  reader?: ClubReader;
 }
 
 const BIG_DATA_AI_TYPES: Readonly<Record<string, 'alert' | 'recommendation'>> = Object.freeze({
@@ -150,6 +154,15 @@ function packetKindOf(payload: Row): string | null {
   return typeof k === 'string' ? k : null;
 }
 
+/** A bundle and a state are computed once for everybody and say whose lineups are in them; one that does not say shows none. */
+function withLineupsFor<E extends ChannelEventLike>(reader: ClubReader, event: E): E {
+  if (!event.payload || (event.kind !== 'INTEL_UPDATE' && event.kind !== 'LIVE_STATE_UPDATE')) return event;
+  const { lineups, ...sent } = event as E & { lineups?: LineupRule };
+  const sight = sightOf(reader, lineups);
+  const payload = event.kind === 'INTEL_UPDATE' ? withLineups(event.payload as LiveIntelligenceBundle, sight) : presentPicture(sight, event.payload);
+  return { ...sent, payload } as unknown as E;
+}
+
 /**
  * One live-channel event as this subscriber may see it, or null when
  * the event is withheld. Applied per subscriber by the match WebSocket and the
@@ -160,11 +173,13 @@ function packetKindOf(payload: Row): string | null {
  *   - A biometric packet (ECG, HEART_RATE, HEALTH_BUNDLE), whether announced
  *     as a sensor insight or relayed raw by the big-data publisher: withheld.
  *   - A batch summary: the biometric kinds leave the counts.
- *   - A state update: presentTacticalState.
- *   - The live intelligence bundle: without the players' load.
+ *   - A state update: presentPicture and presentTacticalState.
+ *   - The live intelligence bundle: with the lineups this subscriber sees, and
+ *     without the players' load.
  *   - Anything else: biometric keys removed, at any depth.
  */
-export function presentLiveEvent<E extends ChannelEventLike>({ role, readsLoad }: LiveView, event: E): E | null {
+export function presentLiveEvent<E extends ChannelEventLike>({ role, readsLoad, reader }: LiveView, published: E): E | null {
+  const event = withLineupsFor(reader, published);
   const visible = presentMatchEvent(role, event);
   if (!visible) return null;
   const p = (visible.payload && typeof visible.payload === 'object' ? visible.payload : null) as Row | null;

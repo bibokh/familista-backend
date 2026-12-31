@@ -26,7 +26,7 @@ export interface LiveMatch {
 }
 
 /** What the subscription belongs to and who opened it, as far as what is shown depends on it. */
-export interface LiveReader extends ClubRoleHolder { role?: UserRole | null }
+export interface LiveReader extends ClubRoleHolder { role?: UserRole | null; clubId?: string | null }
 
 /**
  * How `reader` sees what happens on a team's channel: in the role they hold
@@ -34,7 +34,7 @@ export interface LiveReader extends ClubRoleHolder { role?: UserRole | null }
  */
 export function liveViewOf(reader: LiveReader, teamId: string | null | undefined): LiveView {
   const role = reader.role && teamId && !reader.isPlatformOwner ? roleForTeams(reader.role, reader.clubAssignments ?? [], [teamId]) : reader.role;
-  return { role, readsLoad: holdsClubRole(reader, PERFORMANCE_ROLES, teamId) };
+  return { role, readsLoad: holdsClubRole(reader, PERFORMANCE_ROLES, teamId), reader };
 }
 
 const actorOf = (viewer: LiveViewer) => ({ userId: viewer.userId, clubId: viewer.clubId ?? '', role: viewer.role ?? undefined });

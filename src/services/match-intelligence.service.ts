@@ -8,9 +8,11 @@
 // Tenancy: every write asserts ownership of the parent Match by the actor's
 // clubId. Every write records one MatchAuditLog row in the same transaction.
 
+import { randomUUID } from 'crypto';
 import {
   Match,
   MatchAuditAction,
+  MatchLineup,
   MatchSide,
   MatchTimelineKind,
   MatchTacticalPhase,
@@ -21,7 +23,8 @@ import { logger } from '../utils/logger';
 import { matchContext, type MatchLike } from '../fabric/producers/match-context';
 import { publishMatchLineupUpdated } from '../fabric/producers/matches.producer';
 import { prisma } from '../config/database';
-import { NotFoundError, ForbiddenError, BadRequestError } from '../utils/errors';
+import { otherTeamOf, ownSideOf } from '../security/match-lineup';
+import { NotFoundError, ForbiddenError, BadRequestError, ConflictError } from '../utils/errors';
 import type { MatchActor } from './match.service';
 import { publish } from '../realtime/match-channel';
 // Phase E — best-effort hooks. Imported lazily-safe (services do not throw).
@@ -96,10 +99,15 @@ export interface SetLineupDto {
   formation?: string;
   notes?:     string;
   positions:  Array<LineupPositionOwn | LineupPositionOpp>;
+  /** The `updatedAt` of the lineup the caller saw; null when they saw none; absent when they do not say. */
+  expectedUpdatedAt?: string | null;
 }
 
+const STARTERS = 11;
+
 // Validate the positions array against the actor's club.
-// Own-team rows MUST reference players belonging to the same club.
+// Own-team rows MUST reference players belonging to the same club — any of its
+// teams: a club calls players up — and be a side that can take the field.
 async function validateLineupPositions(
   clubId: string,
   side: MatchSide,
@@ -117,6 +125,9 @@ async function validateLineupPositions(
       if (ids.has(p.playerId)) throw new BadRequestError('Duplicate player in lineup');
       ids.add(p.playerId);
     }
+    const own = positions as LineupPositionOwn[];
+    if (own.filter((p) => p.isStarter).length > STARTERS) throw new BadRequestError(`A lineup has at most ${STARTERS} starters`);
+    if (own.filter((p) => p.captainBand).length > 1) throw new BadRequestError('A lineup has one captain');
     // Bulk-verify clubId in one query
     const found = await prisma.player.findMany({
       where: { id: { in: [...ids] } },
@@ -132,40 +143,68 @@ async function validateLineupPositions(
   }
 }
 
-// "Our side" = HOME if Match.isHome=true, else AWAY.
-function ourSide(m: Match): MatchSide {
-  return m.isHome ? MatchSide.HOME : MatchSide.AWAY;
+/** What is stored is not the version this save was made from. */
+const changed = (code: string) => (err: unknown): never => {
+  throw err instanceof Prisma.PrismaClientKnownRequestError && err.code === code
+    ? new ConflictError('This lineup was changed by somebody else. Load it again before saving.') : err;
+};
+
+/**
+ * Write one side's lineup. `updatedAt` is its version, and the database decides between two saves, never a reading that
+ * came before them:
+ *
+ *   · a caller who names the version they saw writes over that one and no other;
+ *   · one who saw none makes the first one: the key of match and side allows one;
+ *   · one who does not say writes over whatever is there, in one statement that waits for its turn and cannot lose it,
+ *     however many come at once. What it does not name stays as the save before it left it.
+ *
+ * The version given is always later than the one it replaces, whatever the clock says, so none is given twice. The last
+ * statement takes it from the row as it is when its turn comes. `id` is what the first lineup of the side is stored under.
+ */
+async function writeLineup(tx: Prisma.TransactionClient, id: string, matchId: string, dto: SetLineupDto): Promise<MatchLineup> {
+  const { side, formation, notes, expectedUpdatedAt: seen } = dto;
+  const positions = dto.positions as unknown as Prisma.InputJsonValue;
+  const now = new Date();
+  // The columns hold UTC without saying so; a plain parameter would be read in the time zone of the session.
+  const utc = Prisma.sql`${now}::timestamptz AT TIME ZONE 'UTC'`;
+  if (seen) {
+    const version = new Date(seen);
+    return tx.matchLineup.update({
+      where: { matchId_side: { matchId, side }, updatedAt: version },
+      data:  { formation, notes, positions, updatedAt: new Date(Math.max(now.getTime(), version.getTime() + 1)) },
+    }).catch(changed('P2025'));
+  }
+  if (seen === null) {
+    return tx.matchLineup.create({ data: { id, matchId, side, formation, notes, positions } }).catch(changed('P2002'));
+  }
+  const [lineup] = await tx.$queryRaw<MatchLineup[]>`
+    INSERT INTO "MatchLineup" AS stored ("id", "matchId", "side", "formation", "notes", "positions", "createdAt", "updatedAt")
+    VALUES (${id}, ${matchId}, ${side}::"MatchSide", ${formation ?? null}, ${notes ?? null}, ${JSON.stringify(positions)}::jsonb, ${utc}, ${utc})
+    ON CONFLICT ("matchId", "side") DO UPDATE SET
+      "formation" = COALESCE(EXCLUDED."formation", stored."formation"),
+      "notes"     = COALESCE(EXCLUDED."notes", stored."notes"),
+      "positions" = EXCLUDED."positions",
+      "updatedAt" = GREATEST(EXCLUDED."updatedAt", stored."updatedAt" + interval '1 millisecond')
+    RETURNING *`;
+  return lineup;
 }
 
+/**
+ * Save one side's lineup, with the match's copy of its formation and the entry in its log.
+ *
+ * On the other side the staff write down what they know of their opponent. A lineup the other team made for itself is
+ * not theirs to write over.
+ */
 export async function setLineup(actor: MatchActor, matchId: string, dto: SetLineupDto) {
   const match = await assertMatchInClub(matchId, actor.clubId);
-  await validateLineupPositions(actor.clubId, dto.side, ourSide(match), dto.positions);
-
-  const existing = await prisma.matchLineup.findUnique({
-    where: { matchId_side: { matchId, side: dto.side } },
-  });
+  const fixture = await prisma.fixture.findFirst({ where: { matchId }, select: { homeTeamId: true, awayTeamId: true } });
+  await validateLineupPositions(actor.clubId, dto.side, ownSideOf(match, fixture), dto.positions);
 
   return prisma.$transaction(async (tx) => {
-    let lineup;
-    if (existing) {
-      lineup = await tx.matchLineup.update({
-        where: { id: existing.id },
-        data: {
-          formation: dto.formation ?? existing.formation,
-          notes:     dto.notes     ?? existing.notes,
-          positions: dto.positions as unknown as Prisma.InputJsonValue,
-        },
-      });
-    } else {
-      lineup = await tx.matchLineup.create({
-        data: {
-          matchId, side: dto.side,
-          formation: dto.formation,
-          notes:     dto.notes,
-          positions: dto.positions as unknown as Prisma.InputJsonValue,
-        },
-      });
-    }
+    const stands = await tx.matchLineup.findUnique({ where: { matchId_side: { matchId, side: dto.side } } });
+    if (stands && otherTeamOf(match, fixture, stands)) throw new ForbiddenError('This side has a lineup of its own team');
+    const first = randomUUID();
+    const lineup = await writeLineup(tx, first, matchId, dto);
 
     // Mirror formation onto Match for fast read.
     if (dto.formation) {
@@ -176,13 +215,15 @@ export async function setLineup(actor: MatchActor, matchId: string, dto: SetLine
     }
 
     await writeAudit(tx, actor, matchId, MatchAuditAction.LINEUP_SET,
-      existing ? { lineupId: existing.id, side: dto.side } : undefined,
+      lineup.id === first ? undefined : { lineupId: lineup.id, side: dto.side },
       { lineupId: lineup.id, side: dto.side, formation: dto.formation, n: dto.positions.length },
     );
     return lineup;
-  }).then((lineup) => {
+    // Saves of one side take turns, and more may come at once than there are connections: each is given time to wait.
+  }, { maxWait: 10_000, timeout: 20_000 }).then((lineup) => {
+    // That it was saved, not what is in it: everybody who follows the match hears this (match-lineup.ts).
     publish({ kind: 'LINEUP_SET', matchId, clubId: actor.clubId,
-      payload: { side: dto.side, formation: dto.formation, n: dto.positions.length } });
+      payload: { side: dto.side, n: dto.positions.length } });
 
     // After the commit. A COUNT of positions and which side — never the
     // positions themselves, which are player ids, and never the lineup's notes,
@@ -388,7 +429,7 @@ export async function takeSnapshot(actor: MatchActor, matchId: string, dto: Snap
     return snap;
   }).then((snap) => {
     publish({ kind: 'SNAPSHOT_TAKEN', matchId, clubId: actor.clubId,
-      payload: { id: snap.id, takenAtMin: snap.takenAtMin, phase: snap.phase, formation: snap.formation } });
+      payload: { id: snap.id, takenAtMin: snap.takenAtMin, phase: snap.phase } });
     return snap;
   });
 }

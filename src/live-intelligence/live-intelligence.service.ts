@@ -15,6 +15,7 @@
 
 import { prisma }           from '../config/database';
 import { buildMatchBrain }  from '../realtime/match-brain';
+import type { LineupSight } from '../security/match-lineup';
 import { ForbiddenError, NotFoundError } from '../utils/errors';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -562,6 +563,15 @@ export function computeFormationShiftSeries(
   }));
 }
 
+/** The part of the spatial bundle that is worked out from the positions alone. */
+const positionalAnalysis = (positions: TacticalBoardData['positions']) => ({
+  heatmap:        computeHeatmap(positions),
+  passingNetwork: computePassingNetwork(positions),
+  homeShape:      computeTeamShape(positions, 'HOME'),
+  awayShape:      computeTeamShape(positions, 'AWAY'),
+  overloadZones:  computeOverloads(positions),
+});
+
 /**
  * Top-level spatial bundle. Pure function — takes already-fetched data.
  */
@@ -571,12 +581,8 @@ export function computeSpatialAnalysis(
   maxMinute: number,
 ): SpatialAnalysis {
   return {
-    heatmap:              computeHeatmap(positions),
+    ...positionalAnalysis(positions),
     pressureMap:          computePressureMap(events, maxMinute),
-    passingNetwork:       computePassingNetwork(positions),
-    homeShape:            computeTeamShape(positions, 'HOME'),
-    awayShape:            computeTeamShape(positions, 'AWAY'),
-    overloadZones:        computeOverloads(positions),
     formationShiftSeries: computeFormationShiftSeries(events, positions, maxMinute),
   };
 }
@@ -984,6 +990,35 @@ export function withoutPlayerLoad(b: LiveIntelligenceBundle): LiveIntelligenceBu
       ...b.predictions, fatigueRisk: null, shapeCollapse: detectShapeCollapse(b.spatialAnalysis, b.momentum, []),
     },
     restricted: ['load'],
+  };
+}
+
+/**
+ * The bundle with the lineups this reader sees (security/match-lineup.ts). What is worked out from the positions is
+ * worked out again from those that are left, so it says nothing of the others.
+ */
+export function withLineups(b: LiveIntelligenceBundle, sight: Pick<LineupSight, 'HOME' | 'AWAY'>): LiveIntelligenceBundle {
+  const home = sight.HOME.board, away = sight.AWAY.board;
+  if (home && away) return b;
+  const formations = { formationHome: home ? b.formationHome : null, formationAway: away ? b.formationAway : null };
+  const positions = b.tacticalBoard.positions.filter((p) => (p.side === 'HOME' ? home : away));
+  const spatialAnalysis: SpatialAnalysis = {
+    ...b.spatialAnalysis,
+    ...positionalAnalysis(positions),
+    formationShiftSeries: b.spatialAnalysis.formationShiftSeries.map((s) => ({ ...s, homeWidth: home ? s.homeWidth : 0, awayWidth: away ? s.awayWidth : 0 })),
+  };
+  return {
+    ...b, ...formations,
+    tacticalBoard: {
+      ...b.tacticalBoard, positions,
+      formationHome: home ? b.tacticalBoard.formationHome : null, formationAway: away ? b.tacticalBoard.formationAway : null,
+    },
+    spatialAnalysis,
+    predictions: {
+      ...b.predictions,
+      counterThreat: predictCounterThreat(spatialAnalysis, b.momentum, b.timelineSummary),
+      shapeCollapse: detectShapeCollapse(spatialAnalysis, b.momentum, b.fatigueIndicators),
+    },
   };
 }
 

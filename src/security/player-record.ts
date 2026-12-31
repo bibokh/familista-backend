@@ -12,7 +12,7 @@
 
 import type { Prisma } from '@prisma/client';
 import { WHOLE_CLUB } from './role-reach';
-import { AVAILABILITY_ROLES, CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, PERFORMANCE_ROLES, holdsClubRole, teamsHeldFor, type ClubRoleHolder } from './club-roles';
+import { AVAILABILITY_ROLES, CLUB_STAFF, FINANCE_ROLES, MEDICAL_ROLES, PERFORMANCE_ROLES, holdsClubRole, holdsClubRoleAt, teamsHeldFor, type ClubReader, type ClubRoleHolder } from './club-roles';
 
 /** `terms`: when his contract ends, what he is worth, what is paid. `contact`: how to reach him and his family, and the staff's notes. `load`: what his sensors read. `fitness`: his condition, his medical status and whether he is injured. */
 export type RestrictedPart = 'wage' | 'injuries' | 'load' | 'terms' | 'contact' | 'fitness';
@@ -166,17 +166,9 @@ export function presentClubOverview<T extends { overview: object; topPerformers:
 
 /** One side of a league match: its club and its team. */
 interface Side { clubId: string; teamId: string }
-type ClubReader = (ClubRoleHolder & { clubId?: string | null }) | null | undefined;
 
-/**
- * Whether this reader is told who is fit in a team that may be another club's. An appointment to "every team" covers
- * every team of the club that made it, so the club is asked as well as the team. Platform authority holds every role,
- * the empty list included.
- */
-function readsSideFitness(reader: ClubReader, side: Side | null): boolean {
-  if (holdsClubRole(reader, [])) return true;
-  return !!side && !!reader && reader.clubId === side.clubId && holdsClubRole(reader, AVAILABILITY_ROLES, side.teamId);
-}
+/** Whether this reader is told who is fit in a team that may be another club's. */
+const readsSideFitness = (reader: ClubReader, side: Side | null): boolean => holdsClubRoleAt(reader, AVAILABILITY_ROLES, side);
 
 /** A league match is read by both clubs and by everybody in them. Who is fit in a squad is read by the staff of that squad's own club. */
 export function presentMatchSquads<T extends { home: Side | null; away: Side | null; squads: { home: object[]; away: object[] } }>(reader: ClubReader, detail: T): T {

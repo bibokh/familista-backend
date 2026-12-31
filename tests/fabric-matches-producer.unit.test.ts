@@ -161,6 +161,9 @@ const db: Row = {
   platformAuditEvent: { create: async ({ data }: Row) => data },
   auditEvent: { create: async ({ data }: Row) => data },
   $transaction: async (arg: any) => (typeof arg === 'function' ? arg(db) : Promise.all(arg)),
+  // The one statement of its own these services have: a lineup saved by somebody who names no version.
+  $queryRaw: async (_sql: TemplateStringsArray, id: string, matchId: string, side: string, formation: string | null, notes: string | null, positions: string) =>
+    [await db.matchLineup.create({ data: { id, matchId, side, formation, notes, positions: JSON.parse(positions) } })],
 };
 
 jest.mock('../src/config/database', () => ({ prisma: db }));

@@ -5,13 +5,15 @@ import type { Request, Response, NextFunction } from 'express';
 import { sendSuccess }   from '../utils/response';
 import { PERFORMANCE_ROLES } from '../security/club-roles';
 import { holdsForTeamsNamed } from '../security/role-reach';
+import { lineupSight }   from '../security/match-lineup';
 import * as svc          from '../tactical/tactical-ai.service';
 
 export async function getMatchAnalysis(
   req: Request, res: Response, next: NextFunction,
 ): Promise<void> {
   try {
-    const data = await svc.analyzeMatch(req.params['matchId']!, req.user!.clubId);
+    const { HOME } = await lineupSight(req.user, req.params['matchId']!);
+    const data = await svc.analyzeMatch(req.params['matchId']!, req.user!.clubId, { withLineup: HOME.board });
     sendSuccess(res, data);
   } catch (err) { next(err); }
 }
