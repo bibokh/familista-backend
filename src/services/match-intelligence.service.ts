@@ -11,6 +11,7 @@
 import {
   Match,
   MatchAuditAction,
+  MatchLineup,
   MatchSide,
   MatchTimelineKind,
   MatchTacticalPhase,
@@ -21,7 +22,7 @@ import { logger } from '../utils/logger';
 import { matchContext, type MatchLike } from '../fabric/producers/match-context';
 import { publishMatchLineupUpdated } from '../fabric/producers/matches.producer';
 import { prisma } from '../config/database';
-import { NotFoundError, ForbiddenError, BadRequestError } from '../utils/errors';
+import { NotFoundError, ForbiddenError, BadRequestError, ConflictError } from '../utils/errors';
 import type { MatchActor } from './match.service';
 import { publish } from '../realtime/match-channel';
 // Phase E — best-effort hooks. Imported lazily-safe (services do not throw).
@@ -96,10 +97,15 @@ export interface SetLineupDto {
   formation?: string;
   notes?:     string;
   positions:  Array<LineupPositionOwn | LineupPositionOpp>;
+  /** The `updatedAt` of the lineup the caller saw; null when they saw none; absent when they do not say. */
+  expectedUpdatedAt?: string | null;
 }
 
+const STARTERS = 11;
+
 // Validate the positions array against the actor's club.
-// Own-team rows MUST reference players belonging to the same club.
+// Own-team rows MUST reference players belonging to the same club — any of its
+// teams: a club calls players up — and be a side that can take the field.
 async function validateLineupPositions(
   clubId: string,
   side: MatchSide,
@@ -117,6 +123,9 @@ async function validateLineupPositions(
       if (ids.has(p.playerId)) throw new BadRequestError('Duplicate player in lineup');
       ids.add(p.playerId);
     }
+    const own = positions as LineupPositionOwn[];
+    if (own.filter((p) => p.isStarter).length > STARTERS) throw new BadRequestError(`A lineup has at most ${STARTERS} starters`);
+    if (own.filter((p) => p.captainBand).length > 1) throw new BadRequestError('A lineup has one captain');
     // Bulk-verify clubId in one query
     const found = await prisma.player.findMany({
       where: { id: { in: [...ids] } },
@@ -137,25 +146,59 @@ function ourSide(m: Match): MatchSide {
   return m.isHome ? MatchSide.HOME : MatchSide.AWAY;
 }
 
+/** The lineup was written by somebody else between this save's reading and its writing. */
+class LineupMoved extends Error {}
+const moved = (code: string) => (err: unknown): never => {
+  throw err instanceof Prisma.PrismaClientKnownRequestError && err.code === code ? new LineupMoved() : err;
+};
+/** Each round lost is a save somebody else made, so this many are lost only to as many colleagues at once. */
+const SAVE_ROUNDS = 10;
+
+/**
+ * Save one side's lineup.
+ *
+ * `updatedAt` is its version. Every write names the version it replaces — or, for the first one, relies on the unique
+ * key of match and side — so the database decides between two saves, not the reading that came before them. A caller
+ * who says which version they saw is refused when it is no longer the stored one; for a caller who does not, the save
+ * is made on top of whatever is there, as it always was.
+ */
 export async function setLineup(actor: MatchActor, matchId: string, dto: SetLineupDto) {
   const match = await assertMatchInClub(matchId, actor.clubId);
   await validateLineupPositions(actor.clubId, dto.side, ourSide(match), dto.positions);
 
-  const existing = await prisma.matchLineup.findUnique({
-    where: { matchId_side: { matchId, side: dto.side } },
-  });
+  const { expectedUpdatedAt: expected } = dto;
+  for (let round = 1; ; round++) {
+    const existing = await prisma.matchLineup.findUnique({ where: { matchId_side: { matchId, side: dto.side } } });
+    const stale = expected !== undefined
+      && (existing?.updatedAt.getTime() ?? null) !== (expected === null ? null : Date.parse(expected));
+    if (!stale) {
+      try {
+        return await writeLineup(actor, match, dto, existing);
+      } catch (err) {
+        if (!(err instanceof LineupMoved)) throw err;
+        if (expected === undefined && round < SAVE_ROUNDS) continue;
+      }
+    }
+    throw new ConflictError('This lineup was changed by somebody else. Load it again before saving.');
+  }
+}
 
+/** Write over `existing`, or as the first one, in one transaction; LineupMoved when that is no longer what is stored. */
+function writeLineup(actor: MatchActor, match: Match, dto: SetLineupDto, existing: MatchLineup | null): Promise<MatchLineup> {
+  const matchId = match.id;
   return prisma.$transaction(async (tx) => {
     let lineup;
     if (existing) {
       lineup = await tx.matchLineup.update({
-        where: { id: existing.id },
+        where: { id: existing.id, updatedAt: existing.updatedAt },
         data: {
           formation: dto.formation ?? existing.formation,
           notes:     dto.notes     ?? existing.notes,
           positions: dto.positions as unknown as Prisma.InputJsonValue,
+          // Always later than the version it replaces, whatever the clock says: no version is given twice.
+          updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)),
         },
-      });
+      }).catch(moved('P2025'));
     } else {
       lineup = await tx.matchLineup.create({
         data: {
@@ -164,7 +207,7 @@ export async function setLineup(actor: MatchActor, matchId: string, dto: SetLine
           notes:     dto.notes,
           positions: dto.positions as unknown as Prisma.InputJsonValue,
         },
-      });
+      }).catch(moved('P2002'));
     }
 
     // Mirror formation onto Match for fast read.

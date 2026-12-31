@@ -103,6 +103,9 @@ function emitMatchChange(
 // Types
 // ─────────────────────────────────────────────────────────────────────────
 
+/** A formation by its lines, three to five of them: 4-3-3, 4-2-3-1, 4-1-2-1-2. The board offers no other shape. */
+export const FORMATION = /^\d-\d(-\d){1,3}$/;
+
 export interface MatchActor {
   userId:     string;
   clubId:     string;

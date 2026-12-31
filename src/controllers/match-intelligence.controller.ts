@@ -7,7 +7,7 @@ import { partialUpdate } from '../config/zod';
 import * as svc from '../services/match-intelligence.service';
 import { sendSuccess, sendCreated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
-import type { MatchActor } from '../services/match.service';
+import { FORMATION, type MatchActor } from '../services/match.service';
 
 const SIDE  = ['HOME','AWAY'] as const;
 const PHASE = ['OPEN_PLAY','ATTACKING_TRANSITION','DEFENSIVE_TRANSITION','ATTACKING_ORGANIZATION','DEFENSIVE_ORGANIZATION','SET_PIECE_FOR','SET_PIECE_AGAINST'] as const;
@@ -37,9 +37,11 @@ const positionSchema = z.union([
 const setLineupSchema = z.object({
   body: z.object({
     side:      z.enum(SIDE),
-    formation: z.string().regex(/^\d-\d(-\d){1,2}$/).optional(),
+    formation: z.string().regex(FORMATION).optional(),
     notes:     z.string().max(2000).optional(),
     positions: z.array(positionSchema).min(1).max(40),
+    // The `updatedAt` of the lineup the caller saw, null when they saw none. Absent: they do not say.
+    expectedUpdatedAt: z.string().datetime({ offset: true }).nullable().optional(),
   }),
 });
 
@@ -70,7 +72,7 @@ const snapshotSchema = z.object({
     takenAtMin: z.number().int().min(0).max(130),
     period:     z.number().int().min(1).max(5).optional(),
     phase:      z.enum(PHASE).optional(),
-    formation:  z.string().regex(/^\d-\d(-\d){1,2}$/).optional(),
+    formation:  z.string().regex(FORMATION).optional(),
     possession: z.number().min(0).max(100).optional(),
     positions:  z.any().optional(),
     notes:      z.string().max(2000).optional(),

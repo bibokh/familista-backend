@@ -12,8 +12,9 @@ import * as si     from '../controllers/sensor-ingest.controller';
 import * as ann    from '../controllers/annotation.controller';
 import * as li     from '../controllers/live-intelligence.controller';
 import { matchLiveSse } from '../realtime/match-sse';
-import { authenticate, authorize } from '../middleware/auth.middleware';
+import { authenticate, authorize, authorizeClub } from '../middleware/auth.middleware';
 import { requireMatchTeamAccess, requireRowTeamPrivate, requireTeamManage } from '../middleware/team-scope.middleware';
+import { CLUB_STAFF } from '../security/club-roles';
 
 const router = Router();
 
@@ -55,7 +56,8 @@ router.post('/:id/live/finalize',  authorize('CLUB_ADMIN','HEAD_COACH','ANALYST'
 router.post('/:id/live/abandon',   authorize('CLUB_ADMIN','HEAD_COACH'),           ctrl.abandon);
 
 // ── Lineups ──────────────────────────────────────────────────────────────
-router.get('/:id/lineups',  mi.getLineups);
+// The staff's work, with the coach's notes: read by the staff of that team.
+router.get('/:id/lineups',  authorizeClub(CLUB_STAFF), mi.getLineups);
 router.put('/:id/lineups',  authorize('CLUB_ADMIN','HEAD_COACH','ASSISTANT_COACH','ANALYST'), mi.setLineup);
 
 // ── Timeline (live human-entered events) ─────────────────────────────────
