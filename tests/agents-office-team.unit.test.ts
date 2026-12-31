@@ -46,11 +46,13 @@ describe('the nine roles', () => {
     expect(fs.readdirSync(DIR).sort()).toEqual(ENGINEERING_TEAM.map((r) => path.basename(r.definition)).sort());
   });
 
-  it('are each held by the guard\'s hook before a tool runs, under their own name', () => {
-    for (const r of ENGINEERING_TEAM) {
-      expect(head(r.definition)).toContain('  PreToolUse:\n    - matcher: "Bash|Edit|Write|NotebookEdit"');
-      expect(head(r.definition)).toContain(`command: 'node "$CLAUDE_PROJECT_DIR"/lab/office/agent-hook.js ${nameOf(r.definition)}'`);
-    }
+  it('are held by the guard\'s hook before a tool runs, from the settings, where no session skips it', () => {
+    // A definition's own hooks are skipped where nobody accepted the workspace-trust dialog, and a cloud session never
+    // shows one: the first two agents ran a refused command. A definition that carries one again would only look held.
+    const { hooks } = JSON.parse(text('.claude/settings.json'));
+    expect(hooks.PreToolUse).toEqual([{ matcher: 'Bash|Edit|Write|NotebookEdit', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR"/lab/office/agent-hook.js', timeout: 30 }] }]);
+    for (const r of ENGINEERING_TEAM) expect(head(r.definition)).not.toMatch(/^hooks:/m);
+    expect(text(LEAD.definition)).toMatch(/run `git push --dry-run` once: the guard has to refuse it/);
   });
 
   it('are given tools by their role: only the lead delegates, and only to the other eight; who judges cannot edit', () => {
@@ -181,16 +183,22 @@ describe('what the guard refuses a role', () => {
   ] as const)('%s may run: %s', (role, line) => { expect(forbiddenFor(roleOf(role), line)).toBeNull(); });
 });
 
-describe('the hook in each definition', () => {
+describe('the hook every call passes', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'office-hook-')));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  const hook = (name: string, input: string) => { const r = spawnSync(process.execPath, [path.join(ROOT, 'lab/office/agent-hook.js'), name], { input, encoding: 'utf8', cwd: tmp }); return { code: r.status, why: r.stderr }; };
-  const call = (tool_name: string, tool_input: Record<string, unknown>, cwd = ROOT) => JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd });
+  const hook = (input: string) => { const r = spawnSync(process.execPath, [path.join(ROOT, 'lab/office/agent-hook.js')], { input, encoding: 'utf8', cwd: tmp }); return { code: r.status, why: r.stderr }; };
+  const call = (tool_name: string, tool_input: Record<string, unknown>, cwd = ROOT, agent_type?: string) => JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd, agent_type });
+  const bash = (agent_type: string | undefined, command?: string) => hook(call('Bash', { command }, ROOT, agent_type));
 
-  it('blocks with exit 2 and says why, lets the rest through, and blocks whatever it cannot read', () => {
-    expect(hook('backend-developer', call('Bash', { command: 'git push' }))).toMatchObject({ code: 2, why: expect.stringContaining('PUSH_IS_THE_LEADS') });
-    expect(hook('backend-developer', call('Bash', { command: 'npx jest tests/x' })).code).toBe(0);
-    for (const [name, input] of [['backend-developer', 'not json'], ['backend-developer', ''], ['someone-else', call('Bash', { command: 'ls' })], ['', call('Bash', { command: 'ls' })], ['backend-developer', call('Bash', {})]]) expect(hook(name, input).code).toBe(2);
+  it('blocks an agent with exit 2 and says why, lets the rest through, and blocks whatever it cannot read', () => {
+    for (const r of ENGINEERING_TEAM.filter((x) => x !== LEAD)) expect(bash(path.basename(r.definition, '.md'), 'cd /tmp && git push --dry-run')).toMatchObject({ code: 2, why: expect.stringContaining('PUSH_IS_THE_LEADS') });
+    expect(bash('backend-developer', 'npx jest tests/x').code).toBe(0);
+    expect(bash('backend-developer').code).toBe(2);
+    for (const input of ['not json', '']) expect(hook(input).code).toBe(2);
+  }, 60_000);
+
+  it('judges the nine and nobody else: the Owner\'s own session and other helpers pass', () => {
+    for (const who of [undefined, '', 'general-purpose', 'Explore', '../../etc/x']) expect(`${who} ${bash(who, 'git push').code}`).toBe(`${who} 0`);
   }, 60_000);
 
   it('holds each role to its files, in the main checkout, in a worktree, through a link, and outside both', () => {
