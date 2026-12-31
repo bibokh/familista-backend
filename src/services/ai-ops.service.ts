@@ -15,7 +15,7 @@ import {
   AIReader, accessTier, assertAIReader, assertMayAct, listConditions, presentAlert, presentList,
   presentRecommendation, presentReport,
 } from '../security/ai-read-policy';
-import { besidesClubAccounts, recordsOfTeams } from '../security/ai-record-teams';
+import { besidesClubAccounts, recordsOfTeams, teamOfAdvice } from '../security/ai-record-teams';
 import { publish } from '../realtime/match-channel';
 import { logger } from '../utils/logger';
 import { afterCommit } from '../infra/after-commit';
@@ -212,7 +212,7 @@ export async function createRecommendation(dto: CreateRecommendationDto, db: Pri
     data: {
       clubId:   dto.clubId,
       matchId:  dto.matchId ?? null,
-      teamId:   dto.teamId ?? null,
+      teamId:   await teamOfAdvice(dto, db),
       playerId: dto.playerId ?? null,
       agent:    dto.agent,
       kind:     dto.kind,
@@ -243,7 +243,8 @@ export async function createRecommendation(dto: CreateRecommendationDto, db: Pri
       {
         analysisKind: String(row.kind),
         agent: row.agent ? String(row.agent) : null,
-        scope: scopeOf(row),
+        // What it is about, as its writer said: the team it is filed under is not its subject.
+        scope: scopeOf(dto),
         confidence: confidenceBand(row.score),
       },
     );
@@ -305,7 +306,7 @@ export async function createReport(dto: CreateReportDto, db: Prisma.TransactionC
     data: {
       clubId:  dto.clubId,
       matchId: dto.matchId ?? null,
-      teamId:  dto.teamId ?? null,
+      teamId:  await teamOfAdvice(dto, db),
       agent:   dto.agent,
       kind:    dto.kind,
       title:   dto.title,

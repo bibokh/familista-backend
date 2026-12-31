@@ -15,10 +15,16 @@ const PHASE = ['OPEN_PLAY','ATTACKING_TRANSITION','DEFENSIVE_TRANSITION','ATTACK
 const KIND  = ['GOAL','OWN_GOAL','ASSIST','SHOT','SHOT_ON_TARGET','SHOT_OFF_TARGET','SAVE','YELLOW_CARD','SECOND_YELLOW','RED_CARD','SUBSTITUTION','INJURY','FOUL','CORNER','OFFSIDE','PENALTY_AWARDED','PENALTY_SCORED','PENALTY_MISSED','POSSESSION_TICK','TACTICAL_NOTE','AI_INSIGHT','CUSTOM'] as const;
 const SOURCE= ['MANUAL','AUTO_INTERVAL','AI_AGENT','VISION'] as const;
 
+/** Free text as PostgreSQL stores it: every character whole, and none of them NUL. */
+const text = (max: number) => z.string().max(max).refine((s) => !/[\0\p{Cs}]/u.test(s), { message: 'Contains a character that cannot be stored' });
+
+/** A version is followed by a later one, and no later time than this can be stored. */
+const LAST_TIME = Date.parse('9999-12-31T23:59:59.999Z');
+
 const positionSchema = z.union([
   z.object({
     playerId:     z.string().guid(),
-    position:     z.string().max(8).optional(),
+    position:     text(8).optional(),
     x:            z.number().min(0).max(100).optional(),
     y:            z.number().min(0).max(100).optional(),
     isStarter:    z.boolean(),
@@ -26,8 +32,8 @@ const positionSchema = z.union([
     jerseyNumber: z.number().int().min(0).max(99).optional(),
   }),
   z.object({
-    name:         z.string().min(1).max(120),
-    position:     z.string().max(8).optional(),
+    name:         text(120).min(1),
+    position:     text(8).optional(),
     x:            z.number().min(0).max(100).optional(),
     y:            z.number().min(0).max(100).optional(),
     isStarter:    z.boolean(),
@@ -39,10 +45,11 @@ const setLineupSchema = z.object({
   body: z.object({
     side:      z.enum(SIDE),
     formation: z.string().regex(FORMATION).optional(),
-    notes:     z.string().max(2000).optional(),
+    notes:     text(2000).optional(),
     positions: z.array(positionSchema).min(1).max(40),
     // The `updatedAt` of the lineup the caller saw, null when they saw none. Absent: they do not say.
-    expectedUpdatedAt: z.string().datetime({ offset: true }).nullable().optional(),
+    expectedUpdatedAt: z.string().datetime({ offset: true })
+      .refine((v) => !(Date.parse(v) >= LAST_TIME), { message: 'Is not the time of a save' }).nullable().optional(),
   }),
 });
 
@@ -55,10 +62,10 @@ const addTimelineSchema = z.object({
     side:              z.enum(SIDE),
     primaryPlayerId:   z.string().guid().nullable().optional(),
     secondaryPlayerId: z.string().guid().nullable().optional(),
-    opponentName:      z.string().max(120).nullable().optional(),
+    opponentName:      text(120).nullable().optional(),
     pitchX:            z.number().min(0).max(100).nullable().optional(),
     pitchY:            z.number().min(0).max(100).nullable().optional(),
-    notes:             z.string().max(1000).nullable().optional(),
+    notes:             text(1000).nullable().optional(),
     payload:           z.any().optional(),
   }),
 });
@@ -76,12 +83,12 @@ const snapshotSchema = z.object({
     formation:  z.string().regex(FORMATION).optional(),
     possession: z.number().min(0).max(100).optional(),
     positions:  z.any().optional(),
-    notes:      z.string().max(2000).optional(),
+    notes:      text(2000).optional(),
     source:     z.enum(SOURCE).optional(),
   }),
 });
 
-const reasonSchema = z.object({ body: z.object({ reason: z.string().max(500).optional() }) });
+const reasonSchema = z.object({ body: z.object({ reason: text(500).optional() }) });
 
 function zerr(err: z.ZodError): BadRequestError {
   return new BadRequestError(

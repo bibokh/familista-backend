@@ -23,7 +23,7 @@
 //   answer — the `present…` functions below, which leave out in the shape the
 //            route already has for "none"
 
-import { MatchSide, MatchStatus } from '@prisma/client';
+import { MatchSide, MatchStatus, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
 import { CLUB_STAFF, holdsClubRoleAt, type ClubReader, type ClubTeam } from './club-roles';
 
@@ -53,11 +53,24 @@ export function sightOf(reader: ClubReader, rule: LineupRule | null | undefined)
 
 interface Pairing { homeTeamId: string; awayTeamId: string }
 
+/** The two teams of the match's fixture, for the questions below; null for a match without one. */
+export const pairingOf = (matchId: string): Promise<Pairing | null> =>
+  prisma.fixture.findFirst({ where: { matchId }, select: { homeTeamId: true, awayTeamId: true } });
+
 /** The side the match's own team plays on: the fixture says it, and for a match without one the match does. */
 export function ownSideOf(match: { teamId: string | null; isHome: boolean }, fixture: Pairing | null | undefined): MatchSide {
   if (match.teamId && fixture?.homeTeamId === match.teamId) return MatchSide.HOME;
   if (match.teamId && fixture?.awayTeamId === match.teamId) return MatchSide.AWAY;
   return match.isHome ? MatchSide.HOME : MatchSide.AWAY;
+}
+
+/** When the match came to its team from another one, as its log has it: a snapshot from before then is that other team's work. */
+export async function withItsTeamSince(match: { id: string; teamId: string | null }): Promise<Date | undefined> {
+  if (!match.teamId) return undefined;
+  const team = (not: string | typeof Prisma.JsonNull): Prisma.MatchAuditLogWhereInput => ({ before: { path: ['teamId'], not } });
+  return (await prisma.matchAuditLog.findFirst({
+    where: { matchId: match.id, AND: [team(match.teamId), team(Prisma.JsonNull)] }, orderBy: { createdAt: 'desc' }, select: { createdAt: true },
+  }))?.createdAt;
 }
 
 const namesPlayers = (positions: unknown): boolean =>
