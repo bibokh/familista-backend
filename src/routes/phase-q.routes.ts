@@ -16,7 +16,7 @@
 import { Router } from 'express';
 import * as C from '../controllers/phase-q.controller';
 import { authenticate, authorizeClub } from '../middleware/auth.middleware';
-import { requirePlayerTeamAccess, requireRowTeamPrivate, requireTeamPrivate } from '../middleware/team-scope.middleware';
+import { requirePlayerTeamAccess, requireRowTeamManage, requireRowTeamPrivate, requireTeamPrivate } from '../middleware/team-scope.middleware';
 import { tenantParam } from '../middleware/tenant-guard.middleware';
 
 import {
@@ -233,10 +233,11 @@ router.post  ('/competitions/:competitionId/teams',  technical, C.addTeamToCompe
 router.get   ('/competitions/:competitionId/teams',  tenantParam('competition', 'competitionId'), C.listTeamsInCompetition);
 router.delete('/competitions/:competitionId/teams/:teamId', technical, C.removeTeamFromCompetition);
 
-// Fixtures
-router.post  ('/competitions/:competitionId/fixtures',         technical, C.createFixture);
+// Fixtures. One is tied to a match by who manages that match's team.
+const itsMatch = requireRowTeamManage('match', 'matchId');
+router.post  ('/competitions/:competitionId/fixtures',         technical, itsMatch, C.createFixture);
 router.get   ('/competitions/:competitionId/fixtures',         C.listFixtures);
-router.patch ('/competitions/fixtures/:fixtureId',             technical, C.updateFixture);
+router.patch ('/competitions/fixtures/:fixtureId',             technical, itsMatch, C.updateFixture);
 router.post  ('/competitions/fixtures/:fixtureId/result',      technical, C.recordResult);
 router.post  ('/competitions/fixtures/:fixtureId/cancel',      technical, C.cancelFixture);
 

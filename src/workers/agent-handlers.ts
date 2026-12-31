@@ -26,7 +26,8 @@ import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import * as aiOps from '../services/ai-ops.service';
-import { ownSideOf, pairingOf, withItsTeamSince } from '../security/match-lineup';
+import { isOfItsTeam, matchWork, ownSideOf } from '../security/match-lineup';
+import { withItsTeamSince } from '../security/match-teams';
 // FLEAO L1: each record a handler writes is checked against the emergency stop in the same transaction.
 import { guardedAgentWrite } from './agent-effects';
 
@@ -158,14 +159,15 @@ async function runTacticalHandler(ctx: AgentJobContext): Promise<AgentHandlerRes
   const matchId = typeof inp.matchId === 'string' ? inp.matchId : null;
   if (!matchId) return null;     // can't do tactical without a match
 
-  const [match, fixture, timeline, lineups] = await Promise.all([
+  const [match, works, timeline, lineups] = await Promise.all([
     prisma.match.findUnique({ where: { id: matchId } }),
-    pairingOf(matchId),
+    matchWork([matchId]),
     prisma.matchTimeline.findMany({ where: { matchId, isDeleted: false }, orderBy: { createdAt: 'asc' }, take: 200 }),
     prisma.matchLineup.findMany({ where: { matchId } }),
   ]);
-  if (!match || match.clubId !== ctx.clubId) return null;
-  const snapshot = await prisma.matchTacticalSnapshot.findFirst({ where: { matchId, createdAt: { gt: await withItsTeamSince(match) } }, orderBy: { createdAt: 'desc' } });
+  const work = works.get(matchId);
+  if (!match || !work || match.clubId !== ctx.clubId) return null;
+  const snapshot = await prisma.matchTacticalSnapshot.findFirst({ where: { matchId, createdAt: { gt: withItsTeamSince(work.teams) } }, orderBy: { createdAt: 'desc' } });
 
   // Count meaningful events per side.
   const counts = { HOME: 0, AWAY: 0 };
@@ -175,9 +177,10 @@ async function runTacticalHandler(ctx: AgentJobContext): Promise<AgentHandlerRes
     if (e.kind === 'GOAL' || e.kind === 'PENALTY_SCORED') (e.side === 'HOME' ? goalsFor++ : goalsAgainst++);
     if (e.kind === 'SHOT' || e.kind === 'SHOT_ON_TARGET' || e.kind === 'SHOT_OFF_TARGET') (e.side === 'HOME' ? shotsFor++ : shotsAgainst++);
   }
-  // The team's own formation, on whichever side it plays: never the one noted for its opponent.
-  const own = ownSideOf(match, fixture);
-  const formation = snapshot?.formation ?? lineups.find((l) => l.side === own)?.formation ?? '—';
+  // The team's own formation, on whichever side it plays: never its opponent's, nor that of a team that had the match before.
+  const own = ownSideOf(match, work.fixture);
+  const mine = isOfItsTeam(work.teams, work.rule[own]) ? lineups.find((l) => l.side === own) : undefined;
+  const formation = snapshot?.formation ?? mine?.formation ?? '—';
   const phase     = snapshot?.phase ?? 'OPEN_PLAY';
   const conversion = shotsFor === 0 ? 0 : Math.round((goalsFor / shotsFor) * 100);
 

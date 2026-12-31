@@ -35,6 +35,7 @@ import { logger } from '../utils/logger';
 import { announceReschedule, matchContext, type MatchLike } from '../fabric/producers/match-context';
 import { publishMatchDeleted, publishMatchFixturesGenerated } from '../fabric/producers/matches.producer';
 import { prisma } from '../config/database';
+import { fixturesPlayed } from '../security/match-teams';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { eligibilityFor, eligibleTeamWhereFor } from './league-eligibility';
 import {
@@ -314,8 +315,8 @@ export async function removeParticipant(
  * player statistic is somebody's work, and it is unlinked rather than deleted.
  */
 async function _deleteFixtureAndItsMatch(fixtureId: string, matchId: string | null): Promise<void> {
-  await prisma.fixture.delete({ where: { id: fixtureId } });
-  if (!matchId) return;
+  const fixture = await prisma.fixture.delete({ where: { id: fixtureId } });
+  if (!matchId || !(await fixturesPlayed([fixture])).length) return;
 
   const match = await prisma.match.findUnique({
     where: { id: matchId },
@@ -524,7 +525,7 @@ export async function rescheduleFixture(
 
   const fixture = await prisma.fixture.findUnique({
     where: { id: fixtureId },
-    select: { id: true, matchId: true, status: true, competitionId: true },
+    select: { id: true, matchId: true, status: true, competitionId: true, clubId: true, homeTeamId: true, awayTeamId: true },
   });
   if (!fixture) throw new NotFoundError('Fixture');
   await requirePlatformLeague(fixture.competitionId);
@@ -549,7 +550,7 @@ export async function rescheduleFixture(
     where: { id: fixtureId },
     data: { scheduledAt: when, ...(venue !== undefined ? { venue } : {}) },
   });
-  if (fixture.matchId) {
+  if (fixture.matchId && (await fixturesPlayed([fixture])).length) {
     await prisma.match.update({
       where: { id: fixture.matchId },
       data: { scheduledAt: when, ...(venue !== undefined ? { venue } : {}) },
@@ -583,8 +584,9 @@ export interface LeagueSyncOutcome {
  * here, and nobody enters the result twice.
  */
 export async function syncMatchToLeague(matchId: string): Promise<LeagueSyncOutcome> {
+  // The League's own fixture of it: a club may have entered the match in a competition of its own as well.
   const fixture = await prisma.fixture.findFirst({
-    where: { matchId },
+    where: { matchId, competition: { clubId: null } },
     select: { id: true, competitionId: true, status: true },
   });
   if (!fixture) return { competitionId: null };

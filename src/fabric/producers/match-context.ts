@@ -60,7 +60,8 @@ export async function matchContext(
     // typed, and a match whose competition exists only as free text is
     // described by its generic type and nothing else.
     prisma.fixture.findFirst({
-      where: { matchId: match.id },
+      // The platform's or the club's own: another club's competition may name the match, and says nothing about it.
+      where: { matchId: match.id, OR: [{ clubId: null }, { clubId: match.clubId }] },
       select: { competitionId: true, competition: { select: { code: true } } },
     }).catch(() => null),
   ]);

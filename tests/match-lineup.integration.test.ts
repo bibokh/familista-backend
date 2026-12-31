@@ -65,7 +65,7 @@ const CALLED_UP = id(), ELSEWHERE = id();
 const ADMIN = id(), COACH = id(), ASSISTANT = id(), ANALYST = id(), SCOUT = id();
 const PARENT = id(), TEAM_PARENT = id(), PLAYER = id(), TEAM_PLAYER = id(), EQUIPMENT = id();
 const OTHER_COACH = id(), OTHER_CLUB = id(), COACH_WITH_CHILD = id(), FORMER_COACH = id();
-const THEIR_COACH = id(), THEIR_PARENT = id(), LEAGUE = id();
+const THEIR_COACH = id(), THEIR_PARENT = id(), PLATFORM = id(), LEAGUE = id();
 const PASSWORD = `Test-${randomBytes(8).toString('hex')}!`;
 
 /** Eleven of the first team in a formation, as the board sends them; `change` puts something else in a place. */
@@ -94,7 +94,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
     return fn(tx);
   }, { timeout });
 
-  const newMatch = async (teamId = TEAM.a1, clubId = A): Promise<string> => {
+  const newMatch = async (teamId: string = TEAM.a1, clubId: string = A): Promise<string> => {
     const match = id();
     await system((tx) => tx.match.create({ data: { id: match, clubId, teamId, homeTeam: 'A', awayTeam: 'Z', scheduledAt: new Date(), venue: 'Ground' } }));
     return match;
@@ -170,6 +170,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
       await person(OTHER_CLUB, B, 'CLUB_ADMIN', [R.CLUB_ADMIN, null]);
       await person(THEIR_COACH, B, 'PLAYER', [R.HEAD_COACH, TEAM.b1]);
       await person(THEIR_PARENT, B, 'HEAD_COACH', [R.PARENT, TEAM.b1]);
+      await person(PLATFORM, A, 'SUPER_ADMIN');
       const player = (pid: string, clubId: string, teamId: string, n: number) => tx.player.create({ data: {
         id: pid, clubId, teamId, firstName: 'P', lastName: `N${n}`, number: n, position: 'ST', nationality: 'DE', flag: 'de', dateOfBirth: new Date('2000-01-01'), height: 180, weight: 75,
       } });
@@ -522,7 +523,7 @@ suite('The lineup of a match on real PostgreSQL', () => {
      * A match of the first team at home, prepared by both sides: its own staff saved a lineup and a snapshot, and the other
      * team has a lineup of its own players on the other side.
      */
-    const prepared = async (away = TEAM.b1): Promise<Prepared> => {
+    const prepared = async (away: string = TEAM.b1): Promise<Prepared> => {
       const [match, fixture] = [await newMatch(), id()];
       await system((tx) => tx.fixture.create({ data: { id: fixture, competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: away, scheduledAt: new Date(), matchId: match } }));
       expect((await save(COACH, match, lineup(MARKS.F, { notes: MARKS.N, positions: eleven(MARKS.F, { 0: { x: Number(MARKS.P) } }) }))).status).toBe(201);
@@ -659,6 +660,24 @@ suite('The lineup of a match on real PostgreSQL', () => {
       }
     });
 
+    it('the figures worked out from the positions are those of the sides one is shown', async () => {
+      const [both, own] = [await newMatch(), await newMatch()];
+      await system((tx) => tx.fixture.create({ data: { competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.a2, scheduledAt: new Date(), matchId: both } }));
+      // One's own team close together, and an opponent with a man at either end.
+      const close = eleven('4-4-2', Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i, { x: 60 + i, y: 45 + i }])));
+      for (const match of [both, own]) expect((await save(COACH, match, lineup('4-4-2', { positions: close }))).status).toBe(201);
+      await system((tx) => tx.matchLineup.create({ data: { matchId: both, side: 'AWAY', formation: MARKS.f, positions: Array.from({ length: 11 }, (_, i) => ({ playerId: i ? id() : CALLED_UP, x: i > 1 ? 40 : i * 80, y: 50, isStarter: true })) } }));
+      const figures = async (who: string, match: string): Promise<Row> => {
+        const { matchId, computedAt, predictions, ...rest } = (await call(tokenOf(who), 'get', `${V1}/matches/${match}/live-intelligence`)).body.data;
+        expect([matchId, typeof computedAt]).toEqual([match, 'string']);
+        return { ...rest, ...predictions };
+      };
+      const [ours, alone, all] = [await figures(COACH, both), await figures(COACH, own), await figures(ADMIN, both)];
+      expect(ours).toEqual(alone);
+      // Each of these is another one with the opponent in it.
+      for (const figure of ['spatialAnalysis', 'tacticalBoard', 'shapeCollapse', 'counterThreat']) expect([figure, all[figure]]).not.toEqual([figure, alone[figure]]);
+    });
+
     it('what the staff write down about the opponent is their own work: they read it back, and others from kick-off on', async () => {
       const match = await newMatch();
       expect((await save(COACH, match, { side: 'AWAY', formation: MARKS.f, notes: MARKS.n, positions: [{ name: 'Opponent', x: Number(MARKS.p), y: 20, isStarter: true }] })).status).toBe(201);
@@ -700,6 +719,295 @@ suite('The lineup of a match on real PostgreSQL', () => {
       expect([await one(COACH), await one(OTHER_COACH), await one(TEAM_PARENT), await one(PARENT)]).toEqual(['FO', 'FO', '', '']);
       await put(match, 'LIVE');
       expect([await one(TEAM_PARENT), await one(PARENT)]).toEqual(['F', 'F']);
+    });
+
+    // ── whatever the match is changed to ──────────────────────────────────────
+
+    describe('whose it is stays as it was written, whatever is changed on the match since', () => {
+      const change = async (who: string, match: string, body: Row): Promise<Row> => {
+        const r = await call(tokenOf(who), 'patch', `${V1}/matches/${match}`, body);
+        expect([body, r.status]).toEqual([body, 200]);
+        return r.body.data;
+      };
+      /** A picture taken now, which shows the last snapshot there was. */
+      const frame = (match: string) => system((tx) => tx.digitalTwinFrame.create({ data: { clubId: A, matchId: match, takenAtMs: BigInt(Date.now()), state: { players: [{ playerId: SQUAD[0], side: 'HOME', x: Number(MARKS.S), y: 20 }], phase: { formation: MARKS.T, notes: MARKS.U } } } }));
+      /** A match no fixture knows of, prepared by the first team through the application alone. */
+      const friendly = async (): Promise<Prepared> => {
+        const made = await call(tokenOf(COACH), 'post', `${V1}/matches`, { teamId: TEAM.a1, homeTeam: 'A', awayTeam: 'Z', isHome: true, competition: 'FRIENDLY', scheduledAt: new Date(Date.now() + 9e7).toISOString() });
+        expect(made.status).toBe(201);
+        const match = made.body.data.id;
+        expect((await save(COACH, match, lineup(MARKS.F, { notes: MARKS.N, positions: eleven(MARKS.F, { 0: { x: Number(MARKS.P) } }) }))).status).toBe(201);
+        await change(COACH, match, { opponentNotes: MARKS.O });
+        const at56 = { playerId: SQUAD[0], side: 'HOME', x: Number(MARKS.S), y: 20 };
+        expect((await call(tokenOf(COACH), 'post', `${V1}/matches/${match}/tactical`, { takenAtMin: 0, formation: MARKS.T, notes: MARKS.U, positions: [at56] })).status).toBe(201);
+        await frame(match);
+        return { match, fixture: id() };
+      };
+      /** The same as a fixture against the under 17, whose own coach saved their lineup while the match was in their hands. */
+      const savedByBoth = async (): Promise<Prepared> => {
+        const p = await friendly();
+        await system(async (tx) => {
+          await tx.fixture.create({ data: { id: p.fixture, competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.a2, scheduledAt: new Date(), matchId: p.match } });
+          await tx.aIRecommendation.create({ data: { clubId: A, matchId: p.match, teamId: TEAM.a1, agent: 'TACTICAL', kind: 'TACTICAL_ADJUSTMENT', title: 'Brief', content: { formation: MARKS.F } } });
+        });
+        await change(ADMIN, p.match, { teamId: TEAM.a2 });
+        expect((await save(OTHER_COACH, p.match, { side: 'AWAY', formation: MARKS.f, notes: MARKS.n, positions: [{ playerId: CALLED_UP, x: Number(MARKS.p), y: 20, isStarter: true }] })).status).toBe(201);
+        await change(ADMIN, p.match, { teamId: TEAM.a1 });
+        return p;
+      };
+      const OPPONENTS: Record<string, [string, boolean]> = { 'of another club': [TEAM.b1, false], 'of the same club': [TEAM.a2, false], 'of the same club, who saved it themselves': [TEAM.a2, true] };
+
+      it.each(Object.keys(OPPONENTS))('the team’s own staff change its team, its side and its status: they are told of their own work and not of the opponent’s, who is %s', async (name) => {
+        const [away, themselves] = OPPONENTS[name];
+        const p = themselves ? await savedByBoth() : await prepared(away);
+        const back = async () => { await put(p.match, 'SCHEDULED'); await change(COACH, p.match, { teamId: TEAM.a1, isHome: true }); };
+        const before = await everywhere(COACH, p);
+        expect(before).toEqual(column(0, { list: 'FO', tactics: 'F', league: 'PF', centre: 'PF' }));
+        for (const edit of [{ isHome: false }, { teamId: null }, { teamId: null, isHome: false }, { status: 'POSTPONED' }, { status: 'CANCELLED', teamId: null, isHome: false }]) {
+          const answer = await change(COACH, p.match, edit);
+          expect([edit, told(JSON.stringify(answer)), await everywhere(COACH, p)]).toEqual([edit, 'FO', before]);
+          // Without a team anybody of the club's staff may open it: they are told of their own team's work, and the parents of nothing.
+          if (edit.teamId === null) {
+            const theirs = away === TEAM.a2 ? 'pfn' : '';
+            expect([edit, await ask(OTHER_COACH, `${V1}/matches/${p.match}`), await ask(OTHER_COACH, `${V1}/matches/${p.match}/audit`), await ask(TEAM_PARENT, `${V1}/matches/${p.match}`)]).toEqual([edit, theirs, themselves ? 'f' : '', '']);
+          }
+          await back();
+        }
+        // Once it has begun the notes are still each staff's own.
+        await put(p.match, 'LIVE');
+        for (const edit of [{ isHome: false }, { teamId: null, isHome: false }]) {
+          await change(COACH, p.match, edit);
+          expect([edit, await ask(COACH, `${V1}/matches/${p.match}`), await ask(COACH, `${V1}/matches/${p.match}/lineups`)]).toEqual([edit, 'PFNpfSTUO', 'PFNpf']);
+          await change(COACH, p.match, { teamId: TEAM.a1, isHome: true });
+        }
+      }, 60_000);
+
+      it('the opponent’s lineup is not written over after such a change, and one’s own still is', async () => {
+        const p = await savedByBoth();
+        await change(COACH, p.match, { teamId: null, isHome: false });
+        const before = await stored(p.match);
+        expect((await save(COACH, p.match, lineup('4-4-2', { side: 'AWAY' }))).status).toBe(403);
+        await change(COACH, p.match, { isHome: true });
+        // Their coach is staff of the club too, and this is not his team's.
+        expect((await save(OTHER_COACH, p.match, { side: 'HOME', positions: [{ playerId: CALLED_UP, isStarter: true }] })).status).toBe(403);
+        expect((await stored(p.match)).rows).toEqual(before.rows);
+        expect((await save(COACH, p.match, lineup())).status).toBe(201);
+        // Nor is its formation taken for one's own in a snapshot.
+        await change(COACH, p.match, { isHome: false });
+        expect((await call(tokenOf(COACH), 'post', `${V1}/matches/${p.match}/tactical`, { takenAtMin: 1, positions: [] })).body.data.formation).toBeNull();
+      });
+
+      const routes = Object.keys(MATCHES).filter((r) => r !== '/:id/recommendations');
+      const one = async (who: string, match: string): Promise<Row> => {
+        const out: Row = {};
+        for (const route of routes) out[route] = await ask(who, `${V1}/matches${route.replace(':id', match)}`);
+        return { ...out, list: await list(who, { match, fixture: '' }), tactics: await ask(who, `${V1}/tactical-ai/matches/${match}`) };
+      };
+      const nothing = Object.fromEntries([...routes, 'list', 'tactics'].map((r) => [r, '']));
+
+      it('a match given to another team of the club carries nothing of what the team before it prepared, and gives it back whole', async () => {
+        const { match } = await friendly();
+        const ours = await one(COACH, match);
+        expect(ours).toEqual({ ...nothing, '/:id': 'PFNSTUO', '/:id/lineups': 'PFN', '/:id/tactical': 'STU', '/:id/ai-features': 'PFNSTUO', '/:id/live-intelligence': 'PF', '/:id/tactical-state': 'STU', '/:id/brain': 'STU', '/:id/replay': 'STU', '/:id/audit': 'FO', list: 'FO', tactics: 'F' });
+        const given = await change(ADMIN, match, { teamId: TEAM.a2 });
+        expect(told(JSON.stringify(given))).toBe('FO');
+        await frame(match);
+        expect([await one(OTHER_COACH, match), await ask(COACH, `${V1}/matches/${match}`)]).toEqual([nothing, REFUSED]);
+        await change(ADMIN, match, { teamId: TEAM.a1 });
+        expect(await one(COACH, match)).toEqual(ours);
+        // Without a team it is open to the staff of the club, and still the first team's work.
+        await change(COACH, match, { teamId: null });
+        expect([await one(OTHER_COACH, match), await one(COACH, match)]).toEqual([nothing, ours]);
+        await put(match, 'LIVE');
+        expect([await ask(OTHER_COACH, `${V1}/matches/${match}`), await ask(OTHER_COACH, `${V1}/matches/${match}/audit`)]).toEqual(['PFST', 'F']);
+      }, 60_000);
+
+      it('the answers to those who run the match are told by the same rule', async () => {
+        const { match } = await friendly();
+        await change(ADMIN, match, { teamId: TEAM.a2 });
+        const answers: Row = {};
+        for (const step of ['start', 'halftime', 'resume', 'finalize']) {
+          const r = await call(tokenOf(OTHER_COACH), 'post', `${V1}/matches/${match}/live/${step}`, {});
+          answers[step] = [r.status, told(r.text)];
+        }
+        // From kick-off on the formation is everybody's, and what the first team noted is still its own.
+        expect(answers).toEqual({ start: [200, 'F'], halftime: [200, 'F'], resume: [200, 'F'], finalize: [200, 'F'] });
+        // What is made is its maker's. No answer of the match's routes is sent past the rule.
+        const source = fs.readFileSync(path.join(ROOT, 'src/controllers/match.controller.ts'), 'utf8');
+        expect([...source.matchAll(/return send(?!NoContent)\w+\(res, (?!data\)|await presentMatch(?:es)?\(|out\.items\.map\(\(entry\) => presentMatchAudit\()(.*)/g)].map((m) => m[1])).toEqual([]);
+      });
+
+      it('the team it was given to prepares it anew, and each is told of its own', async () => {
+        const { match } = await friendly();
+        await change(ADMIN, match, { teamId: TEAM.a2 });
+        // Its page shows no lineup, and a save that saw none is the first one.
+        const theirs = { side: 'HOME', formation: MARKS.f, notes: MARKS.n, expectedUpdatedAt: null, positions: [{ playerId: CALLED_UP, x: Number(MARKS.p), y: 20, isStarter: true }] };
+        expect((await call(tokenOf(OTHER_COACH), 'post', `${V1}/matches/${match}/tactical`, { takenAtMin: 1, positions: [] })).body.data.formation).toBeNull();
+        expect((await save(OTHER_COACH, match, theirs)).status).toBe(201);
+        await change(OTHER_COACH, match, { venue: 'New ground' });
+        const shown = async (who: string) => [await ask(who, `${V1}/matches/${match}`), await ask(who, `${V1}/matches/${match}/lineups`), await ask(who, `${V1}/matches/${match}/audit`), await list(who, { match, fixture: '' }), await ask(who, `${V1}/matches/${match}/replay`)];
+        expect(await shown(OTHER_COACH)).toEqual(['pfn', 'pfn', 'f', 'f', '']);
+        await change(ADMIN, match, { teamId: TEAM.a1 });
+        expect(await shown(COACH)).toEqual(['STUO', '', 'FO', 'O', 'STU']);
+        expect((await save(COACH, match, lineup(MARKS.F, { expectedUpdatedAt: null }))).status).toBe(201);
+        expect(await shown(ADMIN)).toEqual(['FSTUO', 'F', 'FfO', 'FO', 'STU']);
+      }, 60_000);
+
+      it('called up, sold or gone since: the players of a lineup do not change whose it is', async () => {
+        const { match } = await friendly();
+        const all = await one(COACH, match);
+        await system((tx) => tx.player.updateMany({ where: { id: { in: SQUAD.slice(1) } }, data: { teamId: TEAM.a2 } }));
+        const calledUp = [await one(COACH, match)];
+        await system((tx) => tx.player.updateMany({ where: { id: { in: SQUAD.slice(1) } }, data: { clubId: B, teamId: TEAM.b1 } }));
+        calledUp.push(await one(COACH, match));
+        await system((tx) => tx.player.updateMany({ where: { id: { in: SQUAD.slice(1) } }, data: { clubId: A, teamId: TEAM.a1 } }));
+        expect(calledUp).toEqual([all, all]);
+        // One that names nobody known any more, and that the log does not know of: the staff of the match keep it, and nobody else has it.
+        const p = await prepared();
+        await system((tx) => tx.matchLineup.updateMany({ where: { matchId: p.match, side: 'AWAY' }, data: { positions: [{ playerId: id(), x: Number(MARKS.p), y: 20, isStarter: true }] } }));
+        expect([await ask(COACH, `${V1}/matches/${p.match}/lineups`), await ask(THEIR_COACH, league(p)), await ask(TEAM_PARENT, `${V1}/matches/${p.match}`)]).toEqual(['PFNpfn', '', '']);
+      }, 60_000);
+
+      it('the log tells each what it may, entry by entry', async () => {
+        const { match } = await friendly();
+        const log = async (who: string): Promise<string[]> => (await call(tokenOf(who), 'get', `${V1}/matches/${match}/audit?limit=50`)).body.data.map((e: Row) => `${e.action}: ${told(JSON.stringify(e.before))}>${told(JSON.stringify(e.after))}`).reverse();
+        await change(ADMIN, match, { teamId: TEAM.a2 });
+        await change(OTHER_COACH, match, { formationHome: MARKS.f });
+        await change(OTHER_COACH, match, { opponentNotes: MARKS.n });
+        const whole = ['CREATE: >', 'LINEUP_SET: >F', 'UPDATE: F>FO', 'SNAPSHOT_TAKEN: >', 'UPDATE: FO>FO', 'UPDATE: FO>fO', 'UPDATE: fO>fn'];
+        expect(await log(ADMIN)).toEqual(whole);
+        expect(await log(OTHER_COACH)).toEqual(['CREATE: >', 'LINEUP_SET: >', 'UPDATE: >', 'SNAPSHOT_TAKEN: >', 'UPDATE: >', 'UPDATE: >f', 'UPDATE: f>fn']);
+        await change(ADMIN, match, { teamId: TEAM.a1 });
+        expect(await log(COACH)).toEqual([...whole.slice(0, 5), 'UPDATE: FO>O', 'UPDATE: O>', 'UPDATE: >']);
+      });
+    });
+
+    // ── a fixture and the match it names ──────────────────────────────────────
+
+    describe('a fixture that names somebody else’s match', () => {
+      const cups: Record<string, string> = {};
+      beforeAll(async () => {
+        for (const [who, clubId] of [[ADMIN, A], [OTHER_CLUB, B]]) {
+          const made = await call(tokenOf(who), 'post', `${V1}/phase-q/competitions`, { name: 'Cup', shortName: 'C', code: `CUP${tag}`, season: '2026/27', format: 'LEAGUE' });
+          expect(made.status).toBe(201);
+          cups[clubId] = made.body.id;
+        }
+        await system(async (tx) => { for (const teamId of [TEAM.a1, TEAM.a2, TEAM.b1]) await tx.competitionTeam.create({ data: { competitionId: cups[A], teamId, clubId: teamId === TEAM.b1 ? B : A } }); });
+      });
+      const stray = (clubId: string, homeTeamId: string, awayTeamId: string, matchId: string | null): Promise<string> => system(async (tx) => (await tx.fixture.create({ data: { competitionId: cups[clubId], clubId, homeTeamId, awayTeamId, scheduledAt: new Date(), matchId } })).id);
+      const centreOf = async (who: string, fixture: string): Promise<Row> => (await call(tokenOf(who), 'get', `${V1}/match-center/fixtures/${fixture}`)).body.data;
+
+      it('shows nobody more of it than the match does, before kick-off and after it, and takes nothing from its own staff', async () => {
+        const p = await prepared();
+        await system((tx) => tx.playerMatchStats.create({ data: { matchId: p.match, playerId: SQUAD[0], clubId: A, teamId: TEAM.a1, goals: 3, minutesPlayed: 90 } }));
+        const before = await everywhere(COACH, p);
+        const theirs = await ask(THEIR_COACH, league(p));
+        // In the other club's own competition, against this very team; and in the club's own, between two teams the match was never of.
+        for (const [who, clubId, home, away] of [[THEIR_COACH, B, TEAM.b1, TEAM.a1], [OTHER_COACH, A, TEAM.a2, TEAM.b1]]) {
+          // The same page, before any fixture of the competition names the match.
+          const plain = await stray(clubId, home, away, null), page = await centreOf(who, plain);
+          const fixture = await stray(clubId, home, away, p.match);
+          for (const status of ['SCHEDULED', 'LIVE']) {
+            await put(p.match, status);
+            const [shown, blank] = [await centreOf(who, fixture), page].map((d, i) => JSON.parse(JSON.stringify(d).split([fixture, plain][i]).join('fixture')));
+            expect([status, shown]).toEqual([status, { ...blank, fixture: { ...blank.fixture, scheduledAt: shown.fixture.scheduledAt }, scheduling: { ...blank.scheduling, localKickoff: shown.scheduling.localKickoff } }]);
+            expect(shown.match).toBeNull();
+          }
+          await put(p.match, 'SCHEDULED');
+          expect([await everywhere(COACH, p), await ask(THEIR_COACH, league(p))]).toEqual([before, theirs]);
+          expect((await save(COACH, p.match, lineup(MARKS.F, { notes: MARKS.N, positions: eleven(MARKS.F, { 0: { x: Number(MARKS.P) } }) }))).status).toBe(201);
+        }
+      }, 60_000);
+
+      it('the League still follows the match, and nothing is done to it through the other fixture', async () => {
+        const [match, leagues] = [await newMatch(), id()];
+        const strayed = await stray(B, TEAM.b1, TEAM.a1, match);
+        await system((tx) => tx.fixture.create({ data: { id: leagues, competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.b1, scheduledAt: new Date(), matchId: match } }));
+        expect((await call(tokenOf(COACH), 'patch', `${V1}/matches/${match}`, { status: 'POSTPONED' })).status).toBe(200);
+        expect(await system(async (tx) => [(await tx.fixture.findUnique({ where: { id: leagues } })).status, (await tx.fixture.findUnique({ where: { id: strayed } })).status])).toEqual(['POSTPONED', 'SCHEDULED']);
+      });
+
+      it('a season’s figures take nothing from it either', async () => {
+        const [match, fixture] = [await newMatch(), id()], other = { competitionId: LEAGUE, homeTeamId: TEAM.a2, awayTeamId: TEAM.b1 };
+        await system(async (tx) => {
+          await tx.match.update({ where: { id: match }, data: { shots: 77, possession: 61 } });
+          await tx.playerMatchStats.create({ data: { matchId: match, playerId: SQUAD[1], clubId: A, teamId: TEAM.a1, goals: 55, minutesPlayed: 90 } });
+          await tx.standingsEntry.createMany({ data: [TEAM.a1, TEAM.a2].map((teamId, i) => ({ competitionId: LEAGUE, teamId, position: i + 1 })), skipDuplicates: true });
+          await tx.fixture.create({ data: { ...other, id: fixture, scheduledAt: new Date(), status: 'PLAYED', homeScore: 1, awayScore: 0 } });
+        });
+        const season = async (change: Row): Promise<string[]> => {
+          await system((tx) => tx.fixture.update({ where: { id: fixture }, data: change }));
+          const L = require('../src/competition/familista-league.service'); // eslint-disable-line @typescript-eslint/no-var-requires
+          return system(async () => [JSON.stringify(await L.getTeamStats(LEAGUE)), JSON.stringify(await L.getLeaderboards(LEAGUE))]);
+        };
+        const without = await season({});
+        expect(await season({ matchId: match })).toEqual(without);
+        // Beside it, a fixture of the match's own team: both tell of it.
+        expect((await season({ homeTeamId: TEAM.a1 })).map((said, i) => said.includes(['77', '55'][i]))).toEqual([true, true]);
+        await system(async (tx) => { await tx.fixture.delete({ where: { id: fixture } }); await tx.playerMatchStats.deleteMany({ where: { matchId: match } }); });
+      });
+
+      it('an agreed kick-off moves the match of the fixture, and nobody else’s', async () => {
+        const kickoff = new Date(Date.now() + 30 * 864e5); kickoff.setUTCHours(14, 0, 0, 0);
+        const moved = async (fixture: string, match: string): Promise<[number, boolean, boolean]> => {
+          const request = id();
+          await system((tx) => tx.fixtureChangeRequest.create({ data: { id: request, fixtureId: fixture, requestedByClubId: A, opponentClubId: B, currentKickoff: new Date(), proposedKickoff: kickoff, timeZone: 'UTC', reason: 'Ground', status: 'AWAITING_COMPETITION_APPROVAL' } }));
+          const r = await call(tokenOf(PLATFORM), 'post', `${V1}/match-center/change-requests/${request}/action`, { action: 'APPROVE' });
+          const at = await system(async (tx) => [await tx.fixture.findUnique({ where: { id: fixture } }), await tx.match.findUnique({ where: { id: match } })].map((x: Row) => x.scheduledAt.getTime() === kickoff.getTime()));
+          return [r.status, at[0], at[1]];
+        };
+        const [match, leagues] = [await newMatch(), id()];
+        const strayed = await stray(B, TEAM.b1, TEAM.a1, match);
+        await system((tx) => tx.fixture.create({ data: { id: leagues, competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.b1, scheduledAt: new Date(), matchId: match } }));
+        expect([await moved(strayed, match), await moved(leagues, match)]).toEqual([[200, true, false], [200, true, true]]);
+      });
+
+      it('is not made: a fixture is tied to a match of one of its teams by who manages that team', async () => {
+        const [ours, theirs, clubs] = [await newMatch(), await newMatch(TEAM.a2), await newMatch(null as unknown as string)];
+        const foreign = await newMatch(TEAM.b1, B);
+        const make = (who: string, clubId: string, homeTeamId: string, awayTeamId: string, matchId: unknown) => call(tokenOf(who), 'post', `${V1}/phase-q/competitions/${cups[clubId]}/fixtures`, { competitionId: cups[clubId], homeTeamId, awayTeamId, scheduledAt: new Date().toISOString(), matchId });
+        const count = () => system((tx) => tx.fixture.count());
+        const before = await count();
+        const answers: Row = {
+          'another club’s match': (await make(OTHER_CLUB, B, TEAM.b1, TEAM.a1, ours)).status,
+          'another club’s, asked the other way': (await make(ADMIN, A, TEAM.a1, TEAM.b1, foreign)).status,
+          'a match of a team not in it': (await make(ADMIN, A, TEAM.a1, TEAM.b1, theirs)).status,
+          'a match of no team': (await make(ADMIN, A, TEAM.a1, TEAM.a2, clubs)).status,
+          'a match of the other team, which he does not manage': (await make(COACH, A, TEAM.a1, TEAM.a2, theirs)).status,
+          'no match': (await make(ADMIN, A, TEAM.a1, TEAM.b1, id())).status,
+          'no id': (await make(ADMIN, A, TEAM.a1, TEAM.b1, { not: null })).status,
+        };
+        const refused = { 'another club’s match': 403, 'another club’s, asked the other way': 403, 'a match of a team not in it': 400, 'a match of no team': 400, 'a match of the other team, which he does not manage': 403, 'no match': 404, 'no id': 400 };
+        expect([answers, await count()]).toEqual([refused, before]);
+
+        const made = await make(COACH, A, TEAM.a1, TEAM.b1, undefined);
+        expect([made.status, made.body.matchId]).toEqual([201, null]);
+        const tie = (who: string, matchId: unknown, fixture = made.body.id) => call(tokenOf(who), 'patch', `${V1}/phase-q/competitions/fixtures/${fixture}`, { matchId });
+        const theirFixture = await stray(B, TEAM.b1, TEAM.a1, null);
+        expect([await tie(OTHER_CLUB, ours, theirFixture), await tie(ADMIN, theirs), await tie(ADMIN, foreign), await tie(COACH, theirs), await tie(ADMIN, id())].map((r) => r.status)).toEqual([403, 400, 403, 403, 404]);
+        expect(await system((tx) => tx.fixture.count({ where: { id: { in: [made.body.id, theirFixture] }, matchId: null } }))).toBe(2);
+
+        // Beside them, one's own: on making it, on changing it, and untied again.
+        expect([(await make(COACH, A, TEAM.a2, TEAM.a1, ours)).body.matchId, (await make(OTHER_CLUB, B, TEAM.b1, TEAM.a1, foreign)).body.matchId]).toEqual([ours, foreign]);
+        expect([await tie(COACH, ours), await tie(COACH, null)].map((r) => [r.status, r.body.matchId])).toEqual([[200, ours], [200, null]]);
+        // Many at once are made without a match, whatever the request says.
+        const many = await call(tokenOf(ADMIN), 'post', `${V1}/phase-q/competitions/${cups[A]}/fixtures/generate-round-robin`, { startDate: new Date().toISOString(), matchId: foreign, fixtures: [{ matchId: foreign }] });
+        expect([many.status, many.body.created]).toEqual([201, 6]);
+        expect(await system((tx) => tx.fixture.count({ where: { competitionId: cups[A], round: { not: null }, matchId: { not: null } } }))).toBe(0);
+      });
+
+      it('the platform ties its own as before: the League by itself, and an administrator by hand', async () => {
+        const [byItself, byHand] = [id(), await newMatch()];
+        await system((tx) => tx.fixture.create({ data: { id: byItself, competitionId: LEAGUE, homeTeamId: TEAM.a2, awayTeamId: TEAM.b1, scheduledAt: new Date() } }));
+        await system(() => require('../src/competition/familista-league.admin.service').ensureFixtureMatches(LEAGUE)); // eslint-disable-line @typescript-eslint/no-var-requires
+        const made = await system((tx) => tx.fixture.findUnique({ where: { id: byItself }, include: { match: true } }));
+        expect([made.match.clubId, made.match.teamId]).toEqual([A, TEAM.a2]);
+        expect((await save(OTHER_COACH, made.matchId, { side: 'HOME', formation: MARKS.F, positions: [{ playerId: CALLED_UP, isStarter: true }] })).status).toBe(201);
+        const p = { match: made.matchId, fixture: byItself };
+        expect([await ask(OTHER_COACH, league(p)), await ask(THEIR_COACH, league(p))]).toEqual(['F', '']);
+        const tied = await call(tokenOf(PLATFORM), 'post', `${V1}/phase-q/competitions/${LEAGUE}/fixtures`, { competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.b1, scheduledAt: new Date().toISOString(), matchId: byHand });
+        expect([tied.status, tied.body.matchId, tied.body.clubId]).toEqual([201, byHand, null]);
+      });
     });
 
     describe('live', () => {
@@ -938,6 +1246,17 @@ suite('The lineup of a match on real PostgreSQL', () => {
       // And back again: what the first team made before is its own.
       await patch(match, { teamId: TEAM.a1 });
       expect([await brief(COACH, match), await snapshot(COACH, match)]).toEqual([OURS, OURS]);
+    });
+
+    it('nor when both play it on the same side: the formation the team before noted there is not the present one’s', async () => {
+      const match = await newMatch();
+      await saved(COACH, match, lineup(OURS));
+      expect(await brief(COACH, match)).toBe(OURS);
+      await patch(match, { teamId: TEAM.a2 });
+      expect([await brief(OTHER_COACH, match), await snapshot(OTHER_COACH, match)]).toEqual(['—', null]);
+      await saved(OTHER_COACH, match, { side: 'HOME', formation: THEIRS, positions: [{ playerId: CALLED_UP, isStarter: true }] });
+      await patch(match, { venue: 'New ground' });
+      expect(await snapshot(OTHER_COACH, match)).toBe(THEIRS);
     });
 
     it('what the club’s staff took down while the match was filed against no team stays with it', async () => {

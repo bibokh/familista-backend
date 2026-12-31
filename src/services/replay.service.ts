@@ -17,7 +17,7 @@
 import { prisma } from '../config/database';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import type { TacticalState } from '../realtime/tactical-state';
-import { presentPicture, presentSnapshots, sightOf, type LineupSight } from '../security/match-lineup';
+import { presentPicture, presentSnapshots, type MatchSight } from '../security/match-lineup';
 import { mayReadBiometrics, presentReplayAlert, presentTacticalState, withoutBiometrics } from '../security/biometric-telemetry';
 
 export type ReplayKind =
@@ -48,14 +48,14 @@ export interface ReplayTimeline {
 export async function buildReplay(
   matchId: string,
   clubId: string,
-  opts: { fromMs?: number; toMs?: number; kinds?: ReplayKind[]; limit?: number; role?: string | null; sight?: LineupSight } = {},
+  opts: { fromMs?: number; toMs?: number; kinds?: ReplayKind[]; limit?: number; role?: string | null; sight?: Pick<MatchSight, 'at' | 'until'> } = {},
 ): Promise<ReplayTimeline> {
   // The reader's role decides what of the record it may see: AI alerts by the
   // AI read policy, biometric telemetry by the field registry. No role, no
   // medical content (biometric-telemetry.ts).
   const role = opts.role ?? null;
   // And what they are to the team decides what of its preparation they see (match-lineup.ts).
-  const sight = opts.sight ?? sightOf(null, null);
+  const nothing = () => ({ board: false, notes: false }), sight = opts.sight ?? { at: nothing, until: nothing };
   const match = await prisma.match.findUnique({
     where: { id: matchId },
     select: { id: true, clubId: true },
@@ -129,12 +129,13 @@ export async function buildReplay(
         payload: shown.payload,
       }] : [];
     }),
-    ...(sight.preparation.board ? frames : []).map((f) => ({
+    // A frame shows the last snapshot there was, which may be from before the match came to its team.
+    ...frames.map((f) => ({ f, picture: sight.until(f.createdAt) })).filter(({ picture }) => picture.board).map(({ f, picture }) => ({
       kind: 'TWIN_FRAME' as ReplayKind,
       id:   f.id,
       atMs: Number(f.takenAtMs),
       matchMin: null,
-      payload: { version: f.version, kind: f.kind, state: presentPicture(sight, presentTacticalState(role, (f.state ?? {}) as Partial<TacticalState>)) },
+      payload: { version: f.version, kind: f.kind, state: presentPicture({ picture }, presentTacticalState(role, (f.state ?? {}) as Partial<TacticalState>)) },
     })),
   ].sort((a, b) => a.atMs - b.atMs);
   // Alerts and frames were presented above; the recorded timeline and snapshots
