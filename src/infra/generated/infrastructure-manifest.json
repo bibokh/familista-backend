@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T08:51:10.047Z",
+  "generatedAt": "2026-12-31T17:13:23.362Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -830,7 +830,7 @@
       "district": "realtime",
       "category": "realtime",
       "type": "TRANSPORT",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "status": "ACTIVE",
       "runtime": null,
       "provider": null,
@@ -1449,7 +1449,7 @@
       "id": "ws",
       "name": "WebSocket (ws)",
       "category": "realtime",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "usedBy": [
         "realtime"
       ],
@@ -2617,7 +2617,7 @@
     {
       "name": "ws",
       "declared": "^8.23.1",
-      "resolved": "8.23.1",
+      "resolved": "8.23.4",
       "classification": "RUNTIME",
       "technology": "WebSocket (ws)"
     },
