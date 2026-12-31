@@ -23,7 +23,8 @@ import { logger } from '../utils/logger';
 import { matchContext, type MatchLike } from '../fabric/producers/match-context';
 import { publishMatchLineupUpdated } from '../fabric/producers/matches.producer';
 import { prisma } from '../config/database';
-import { otherTeamOf, ownSideOf, pairingOf } from '../security/match-lineup';
+import type { ClubTeam } from '../security/club-roles';
+import { isOfItsTeam, matchWork, namesPlayers, ownSideOf } from '../security/match-lineup';
 import { NotFoundError, ForbiddenError, BadRequestError, ConflictError } from '../utils/errors';
 import type { MatchActor } from './match.service';
 import { publish } from '../realtime/match-channel';
@@ -192,19 +193,27 @@ async function writeLineup(tx: Prisma.TransactionClient, id: string, matchId: st
 /**
  * Save one side's lineup, with the match's copy of its formation and the entry in its log.
  *
- * On the other side the staff write down what they know of their opponent. A lineup the other team made for itself is
- * not theirs to write over.
+ * On the other side the staff write down what they know of their opponent. A lineup another team made for itself is not
+ * theirs to write over: `isStaffOf` says whether the caller is of the staff of the team one belongs to. What a team that
+ * had the match before left where the present one has its own to write, gives way to it.
  */
-export async function setLineup(actor: MatchActor, matchId: string, dto: SetLineupDto) {
+export async function setLineup(actor: MatchActor, matchId: string, dto: SetLineupDto, isStaffOf: (team: ClubTeam) => boolean = () => false) {
   const match = await assertMatchInClub(matchId, actor.clubId);
-  const fixture = await pairingOf(matchId);
-  await validateLineupPositions(actor.clubId, dto.side, ownSideOf(match, fixture), dto.positions);
+  const own = ownSideOf(match, (await matchWork([matchId])).get(matchId)?.fixture ?? null);
+  await validateLineupPositions(actor.clubId, dto.side, own, dto.positions);
 
   return prisma.$transaction(async (tx) => {
-    // The saves of one match take turns from here on, so what stands is still what stands when this one is written.
-    await tx.$executeRaw`SELECT 1 FROM "Match" WHERE "id" = ${matchId} FOR NO KEY UPDATE`;
+    // The saves of one match take turns from here on, and it stays with its team until this one is written.
+    const [now] = await tx.$queryRaw<Array<{ teamId: string | null }>>`SELECT "teamId" FROM "Match" WHERE "id" = ${matchId} FOR NO KEY UPDATE`;
+    if (now?.teamId !== match.teamId) throw new ConflictError('This match was changed by somebody else. Load it again before saving.');
     const stands = await tx.matchLineup.findUnique({ where: { matchId_side: { matchId, side: dto.side } } });
-    if (stands && otherTeamOf(match, fixture, stands)) throw new ForbiddenError('This side has a lineup of its own team');
+    const work = stands && (await matchWork([matchId], tx)).get(matchId);
+    if (work && !isOfItsTeam(work.teams, work.rule[dto.side]) && !isStaffOf(work.rule[dto.side])) {
+      const plays = dto.side === MatchSide.HOME ? work.fixture?.homeTeamId : work.fixture?.awayTeamId;
+      const left = match.teamId !== null && plays !== work.rule[dto.side].teamId && (dto.side === own || !namesPlayers(stands.positions));
+      if (!left) throw new ForbiddenError('This side has a lineup of its own team');
+      await tx.matchLineup.delete({ where: { id: stands.id } });
+    }
     const first = randomUUID();
     const lineup = await writeLineup(tx, first, matchId, dto);
 
@@ -411,7 +420,10 @@ export interface SnapshotDto {
 
 export async function takeSnapshot(actor: MatchActor, matchId: string, dto: SnapshotDto) {
   const match = await assertMatchInClub(matchId, actor.clubId);
-  const ownFormation = ownSideOf(match, await pairingOf(matchId)) === MatchSide.HOME ? match.formationHome : match.formationAway;
+  const work = (await matchWork([matchId])).get(matchId);
+  const own = ownSideOf(match, work?.fixture ?? null) === MatchSide.HOME ? 'formationHome' as const : 'formationAway' as const;
+  // Only what the match's present team noted for itself: not what one before it did.
+  const ownFormation = work && isOfItsTeam(work.teams, work.rule[own]) ? match[own] : null;
   return prisma.$transaction(async (tx) => {
     const snap = await tx.matchTacticalSnapshot.create({
       data: {

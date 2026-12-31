@@ -997,10 +997,13 @@ export function withoutPlayerLoad(b: LiveIntelligenceBundle): LiveIntelligenceBu
  * The bundle with the lineups this reader sees (security/match-lineup.ts). What is worked out from the positions is
  * worked out again from those that are left, so it says nothing of the others.
  */
-export function withLineups(b: LiveIntelligenceBundle, sight: Pick<LineupSight, 'HOME' | 'AWAY'>): LiveIntelligenceBundle {
+export function withLineups(b: LiveIntelligenceBundle, sight: Pick<LineupSight, 'HOME' | 'AWAY' | 'formationHome' | 'formationAway'>): LiveIntelligenceBundle {
   const home = sight.HOME.board, away = sight.AWAY.board;
-  if (home && away) return b;
-  const formations = { formationHome: home ? b.formationHome : null, formationAway: away ? b.formationAway : null };
+  const homeNoted = sight.formationHome.board, awayNoted = sight.formationAway.board;
+  if (home && away && homeNoted && awayNoted) return b;
+  const formations = { formationHome: homeNoted ? b.formationHome : null, formationAway: awayNoted ? b.formationAway : null };
+  // The board takes the formation noted on the match, and where none is, the lineup's.
+  const onBoard = (noted: string | null, seen: { noted: boolean; lineup: boolean }, shown: string | null) => ((noted === null ? seen.lineup : seen.noted) ? shown : null);
   const positions = b.tacticalBoard.positions.filter((p) => (p.side === 'HOME' ? home : away));
   const spatialAnalysis: SpatialAnalysis = {
     ...b.spatialAnalysis,
@@ -1011,7 +1014,8 @@ export function withLineups(b: LiveIntelligenceBundle, sight: Pick<LineupSight, 
     ...b, ...formations,
     tacticalBoard: {
       ...b.tacticalBoard, positions,
-      formationHome: home ? b.tacticalBoard.formationHome : null, formationAway: away ? b.tacticalBoard.formationAway : null,
+      formationHome: onBoard(b.formationHome, { noted: homeNoted, lineup: home }, b.tacticalBoard.formationHome),
+      formationAway: onBoard(b.formationAway, { noted: awayNoted, lineup: away }, b.tacticalBoard.formationAway),
     },
     spatialAnalysis,
     predictions: {

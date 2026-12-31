@@ -60,7 +60,7 @@ const TEAMS: Record<string, { id: string; clubId: string }> = {
 
 /** Whose lineups a live bundle carries, as its publisher says it: the first team's, in a match that has begun. */
 const OURS = { clubId: CLUB_A, teamId: TEAM_1 };
-const UNDER_WAY = { begun: true, own: OURS, HOME: OURS, AWAY: OURS };
+const UNDER_WAY = { begun: true, HOME: OURS, AWAY: OURS, formationHome: OURS, formationAway: OURS, opponentNotes: OURS, picture: OURS };
 
 const replayRows = { timeline: [] as unknown[], snapshots: [] as unknown[], alerts: [] as unknown[], frames: [] as unknown[] };
 const predictionWheres: unknown[] = [];
@@ -78,6 +78,8 @@ jest.mock('../src/config/database', () => ({
       findUnique: async ({ where }: { where: { id: string } }) => MATCHES[where.id] ?? null,
       findMany: async ({ where }: { where: { id?: { in: string[] } } }) => (where.id?.in ?? []).map((id) => ({ ...MATCHES[id], isHome: true, status: 'LIVE' })),
     },
+    // The teams the match has left: none.
+    $queryRaw: async () => [],
     fixture: { findMany: async () => [] },
     matchLineup: { findMany: async () => [] },
     player: { findMany: async () => [] },

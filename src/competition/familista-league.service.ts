@@ -16,6 +16,7 @@
 
 import { withRecorded } from '../services/player-recorded';
 import { prisma } from '../config/database';
+import { fixturesPlayed } from '../security/match-teams';
 import { NotFoundError } from '../utils/errors';
 import { LEAGUE_CODE } from './familista-league.bootstrap';
 import { TeamActor, viewerSideOfFixture } from '../identity/team-access.service';
@@ -650,9 +651,9 @@ async function matchSides(
   // aggregation already wrote for its own fixtures. Read, never recomputed.
   const compFixtures = await prisma.fixture.findMany({
     where: { competitionId, matchId: { not: null } },
-    select: { matchId: true },
+    select: { matchId: true, clubId: true, homeTeamId: true, awayTeamId: true },
   });
-  const compMatchIds = compFixtures.map((f) => f.matchId).filter((id): id is string => !!id);
+  const compMatchIds = (await fixturesPlayed(compFixtures)).map((f) => f.matchId).filter((id): id is string => !!id);
 
   const [entries, squadRows, coaches, contributions] = await Promise.all([
     prisma.standingsEntry.findMany({ where: { competitionId, teamId: { in: [homeTeamId, awayTeamId] } } }),
@@ -847,6 +848,8 @@ export async function getMatchDetail(
     ...sides,
   };
   if (!fixture.matchId) return empty;
+  // A fixture that names a match of somebody else is played as none.
+  if (!(await fixturesPlayed([fixture])).length) return { ...empty, context: { ...context, matchId: null }, fixture: { ...row, matchId: null } };
 
   const match = await prisma.match.findUnique({ where: { id: fixture.matchId } });
   if (!match) return empty;
@@ -979,11 +982,11 @@ export async function getTeamStats(competitionId: string): Promise<LeagueTeamSta
     teamIdentities(competitionId),
     prisma.fixture.findMany({
       where: { competitionId, status: 'PLAYED' },
-      select: { homeTeamId: true, awayTeamId: true, homeScore: true, awayScore: true, matchId: true },
+      select: { homeTeamId: true, awayTeamId: true, homeScore: true, awayScore: true, matchId: true, clubId: true },
     }),
   ]);
 
-  const matchIds = fixtures.map((f) => f.matchId).filter((id): id is string => !!id);
+  const matchIds = (await fixturesPlayed(fixtures)).map((f) => f.matchId).filter((id): id is string => !!id);
   const matches = matchIds.length
     ? await prisma.match.findMany({
         where: { id: { in: matchIds } },
@@ -1132,9 +1135,9 @@ export async function getLeaderboards(competitionId: string, limit = 10): Promis
 
   const fixtures = await prisma.fixture.findMany({
     where: { competitionId, matchId: { not: null } },
-    select: { matchId: true },
+    select: { matchId: true, clubId: true, homeTeamId: true, awayTeamId: true },
   });
-  const matchIds = fixtures.map((f) => f.matchId).filter((id): id is string => !!id);
+  const matchIds = (await fixturesPlayed(fixtures)).map((f) => f.matchId).filter((id): id is string => !!id);
   const empty: LeagueLeaderboards = { goals: [], rating: [], assists: [], players: [] };
   if (matchIds.length === 0) return empty;
 

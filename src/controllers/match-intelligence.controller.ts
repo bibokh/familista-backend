@@ -2,13 +2,18 @@
 // Surfaces: lineups, timeline events, tactical snapshots, AI feature bundle.
 
 import { Request, Response, NextFunction } from 'express';
+import type { MembershipRole } from '@prisma/client';
 import { z } from 'zod';
 import { partialUpdate } from '../config/zod';
 import * as svc from '../services/match-intelligence.service';
 import { sendSuccess, sendCreated, sendNoContent } from '../utils/response';
 import { BadRequestError } from '../utils/errors';
 import { FORMATION, type MatchActor } from '../services/match.service';
+import { holdsClubRoleAt } from '../security/club-roles';
 import { lineupSight, presentMatchRow, presentLineups, presentSnapshots } from '../security/match-lineup';
+
+/** Who saves a team's lineup, as the route asks for it. */
+const SAVE_LINEUPS: MembershipRole[] = ['CLUB_ADMIN', 'HEAD_COACH', 'ASSISTANT_COACH', 'ANALYST'];
 
 const SIDE  = ['HOME','AWAY'] as const;
 const PHASE = ['OPEN_PLAY','ATTACKING_TRANSITION','DEFENSIVE_TRANSITION','ATTACKING_ORGANIZATION','DEFENSIVE_ORGANIZATION','SET_PIECE_FOR','SET_PIECE_AGAINST'] as const;
@@ -121,7 +126,7 @@ export async function setLineup(req: Request, res: Response, next: NextFunction)
   try {
     const parsed = setLineupSchema.safeParse({ body: req.body });
     if (!parsed.success) throw zerr(parsed.error);
-    const l = await svc.setLineup(actorOf(req), req.params.id, parsed.data.body);
+    const l = await svc.setLineup(actorOf(req), req.params.id, parsed.data.body, (team) => holdsClubRoleAt(req.user, SAVE_LINEUPS, team));
     return sendCreated(res, l, 'Lineup saved');
   } catch (err) { return next(err); }
 }

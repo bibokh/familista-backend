@@ -61,8 +61,8 @@ const COMPETITION_TEAMS = [
 ];
 
 const FIXTURES = [
-  { id: 'fx-first-1', competitionId: 'comp-first', matchId: 'm-first-1', homeTeamId: 'team-first', awayTeamId: 'team-other-first', round: 1, leg: null, scheduledAt: new Date('2026-09-12T13:00:00Z'), playedAt: null, venue: 'Harta Arena', status: 'SCHEDULED', homeScore: null, awayScore: null },
-  { id: 'fx-u17-1', competitionId: 'comp-u17', matchId: 'm-u17-1', homeTeamId: 'team-u17', awayTeamId: 'team-other-u17', round: 1, leg: null, scheduledAt: new Date('2026-09-13T09:00:00Z'), playedAt: null, venue: 'Harta Youth Pitch', status: 'SCHEDULED', homeScore: null, awayScore: null },
+  { id: 'fx-first-1', competitionId: 'comp-first', matchId: 'm-first-1', homeTeamId: 'team-first', awayTeamId: 'team-other-first', round: 1, leg: null, clubId: null, scheduledAt: new Date('2026-09-12T13:00:00Z'), playedAt: null, venue: 'Harta Arena', status: 'SCHEDULED', homeScore: null, awayScore: null },
+  { id: 'fx-u17-1', competitionId: 'comp-u17', matchId: 'm-u17-1', homeTeamId: 'team-u17', awayTeamId: 'team-other-u17', round: 1, leg: null, clubId: null, scheduledAt: new Date('2026-09-13T09:00:00Z'), playedAt: null, venue: 'Harta Youth Pitch', status: 'SCHEDULED', homeScore: null, awayScore: null },
 ];
 
 const MATCH_STATS = [
@@ -169,6 +169,9 @@ jest.mock('../src/config/database', () => ({
       count: async () => 0,
     },
     fixtureChangeRequest: { findMany: async () => [] },
+    // Each fixture's match is its home team's, and has never been given to another.
+    match: { findMany: async ({ where }: any) => FIXTURES.filter((f) => idIn(where.id, f.matchId)).map((f) => ({ id: f.matchId, clubId: CLUB, teamId: f.homeTeamId })) },
+    $queryRaw: async () => [],
     club: {
       findMany: async ({ where = {} }: any = {}) => [
         { id: CLUB, name: 'HARTA BERLIN', crestUrl: null, emblem: null, city: 'Berlin', country: 'DE', timezone: 'Europe/Berlin' },

@@ -500,13 +500,18 @@ const ROW_OWNER: Record<NamedRow, (id: string) => Promise<OwnedRow | null>> = {
  * same route: a physiotherapist amends an injury without managing the team, and
  * an analyst records a match event the same way.
  */
-export function requireRowTeamPrivate(row: NamedRow, key: string) {
+export const requireRowTeamPrivate = (row: NamedRow, key: string) => requireRowTeam(row, key, 'private');
+
+/** The same, for a row the request changes or ties something to: it asks for an assignment to manage its team. */
+export const requireRowTeamManage = (row: NamedRow, key: string) => requireRowTeam(row, key, 'manage');
+
+function requireRowTeam(row: NamedRow, key: string, mode: Mode) {
   return async function (req: Request, _res: Response, next: NextFunction): Promise<void> {
     try {
       for (const id of idsNamedIn(req, [key])) {
         const owned = await ROW_OWNER[row](id);
         // No such row: the handler answers that with a 404.
-        if (owned) await enforceRow(req, owned, 'private');
+        if (owned) await enforceRow(req, owned, mode);
       }
       next();
     } catch (err) { next(err); }

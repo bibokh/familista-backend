@@ -16,6 +16,7 @@
 
 import { Prisma, Competition, CompetitionTeam, Fixture, StandingsEntry } from '@prisma/client';
 import { prisma } from '../config/database';
+import { isFixtureOf, type FixtureOf } from '../security/match-teams';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 
 export interface CompActor {
@@ -171,6 +172,7 @@ export async function createFixture(actor: CompActor, dto: CreateFixtureDto): Pr
   if (dto.homeTeamId === dto.awayTeamId) {
     throw new BadRequestError('Home and away team cannot be the same');
   }
+  if (dto.matchId) await _assertPlayedAs(dto.matchId, { clubId: comp.clubId, homeTeamId: dto.homeTeamId, awayTeamId: dto.awayTeamId });
 
   return prisma.fixture.create({
     data: {
@@ -200,6 +202,7 @@ export async function updateFixture(
 ): Promise<Fixture> {
   const fixture = await _assertFixtureOwner(actor, fixtureId);
   if (fixture.status === 'PLAYED') throw new BadRequestError('Cannot edit a played fixture');
+  if (dto.matchId) await _assertPlayedAs(dto.matchId, fixture);
 
   return prisma.fixture.update({
     where: { id: fixtureId },
@@ -506,6 +509,18 @@ async function _assertCompOwner(actor: CompActor, competitionId: string): Promis
   if (!comp) throw new NotFoundError('Competition');
   if (comp.clubId !== actor.clubId && actor.role !== 'SUPER_ADMIN') throw new ForbiddenError();
   return comp;
+}
+
+/**
+ * A fixture is played as a match of one of its own two teams: of the club whose
+ * competition it is, or, in the platform's, of either club. WHO may tie the two
+ * together is the route's question: whoever manages the match's team.
+ */
+async function _assertPlayedAs(matchId: unknown, fixture: FixtureOf): Promise<void> {
+  if (typeof matchId !== 'string') throw new BadRequestError('matchId is the id of a match');
+  const match = await prisma.match.findUnique({ where: { id: matchId }, select: { clubId: true, teamId: true } });
+  if (!match) throw new NotFoundError('Match');
+  if (!isFixtureOf({ ...match, left: [] }, fixture)) throw new BadRequestError('A fixture is played as a match of one of its own teams');
 }
 
 async function _assertFixtureOwner(actor: CompActor, fixtureId: string): Promise<Fixture> {

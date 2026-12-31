@@ -313,7 +313,8 @@ describe('Familista League — a result arrives from the Match Centre', () => {
 
   it('answers "not mine" for a match that is not a league fixture', () => {
     const sync = ADMIN.slice(ADMIN.indexOf('export async function syncMatchToLeague'));
-    expect(sync).toMatch(/prisma\.fixture\.findFirst\(\{\s*\n?\s*where: \{ matchId \}/);
+    // The League's own fixture of it, whatever else names the match.
+    expect(sync).toMatch(/prisma\.fixture\.findFirst\(\{\s*\n?\s*where: \{ matchId, competition: \{ clubId: null \} \}/);
     expect(sync).toContain('if (!fixture) return { competitionId: null }');
     // …and a fixture belonging to a club's own competition is not one either.
     expect(sync).toMatch(/clubId: null[\s\S]{0,200}if \(!comp\) return \{ competitionId: null \}/);

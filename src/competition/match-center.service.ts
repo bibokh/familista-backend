@@ -20,6 +20,7 @@
 import { Prisma, TeamKind } from '@prisma/client';
 import { announceReschedule } from '../fabric/producers/match-context';
 import { prisma } from '../config/database';
+import { isFixtureOf, matchTeams } from '../security/match-teams';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { FIRST_TEAM_KINDS } from './league-eligibility';
 import {
@@ -800,8 +801,8 @@ export async function actOnRequest(
         where: { id: req.fixtureId },
         data: { scheduledAt: req.proposedKickoff },
       });
-      const fixture = await tx.fixture.findUnique({ where: { id: req.fixtureId }, select: { matchId: true } });
-      if (fixture?.matchId) {
+      const fixture = await tx.fixture.findUnique({ where: { id: req.fixtureId }, select: { matchId: true, clubId: true, homeTeamId: true, awayTeamId: true } });
+      if (fixture?.matchId && isFixtureOf((await matchTeams([fixture.matchId], tx)).get(fixture.matchId), fixture)) {
         // One canonical kickoff. The Match row the fixture is played as moves
         // with it, so the League and the Match Center cannot disagree.
         await tx.match.update({ where: { id: fixture.matchId }, data: { scheduledAt: req.proposedKickoff } });

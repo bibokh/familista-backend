@@ -55,6 +55,7 @@ const state = {
 
 const match = (row: Row, where: Row = {}): boolean =>
   Object.entries(where).every(([k, v]) => {
+    if (k === 'OR') return (v as Row[]).some((w) => match(row, w));
     if (v && typeof v === 'object' && !(v instanceof Date)) {
       if ('in' in v) return (v.in as unknown[]).includes(row[k]);
       if ('not' in v) return row[k] !== (v as Row).not;
@@ -161,10 +162,13 @@ const db: Row = {
   platformAuditEvent: { create: async ({ data }: Row) => data },
   auditEvent: { create: async ({ data }: Row) => data },
   $transaction: async (arg: any) => (typeof arg === 'function' ? arg(db) : Promise.all(arg)),
-  // The statements of their own these services have: taking a turn on the match, and a lineup saved by somebody who names no version.
-  $executeRaw: async () => 1,
-  $queryRaw: async (_sql: TemplateStringsArray, id: string, matchId: string, side: string, formation: string | null, notes: string | null, positions: string) =>
-    [await db.matchLineup.create({ data: { id, matchId, side, formation, notes, positions: JSON.parse(positions) } })],
+  // The statements of their own these services have: the teams the match has left (none), taking a turn on the match,
+  // which answers its team, and a lineup saved by somebody who names no version.
+  $queryRaw: async (sql: TemplateStringsArray, id: string, matchId: string, side: string, formation: string | null, notes: string | null, positions: string) => {
+    if (sql.join('').includes('"MatchAuditLog"')) return [];
+    if (sql.join('').includes('FOR NO KEY UPDATE')) return state.matches.filter((m) => m.id === id).map((m) => ({ teamId: m.teamId }));
+    return [await db.matchLineup.create({ data: { id, matchId, side, formation, notes, positions: JSON.parse(positions) } })];
+  },
 };
 
 jest.mock('../src/config/database', () => ({ prisma: db }));
@@ -597,7 +601,7 @@ describe('one source, four contexts', () => {
   });
 
   it('carries the Familista League competition id when played as a fixture', async () => {
-    state.fixtures.push({ id: 'f-1', matchId: MATCH, competitionId: COMP });
+    state.fixtures.push({ id: 'f-1', matchId: MATCH, competitionId: COMP, clubId: null });
     state.competitions.push({ id: COMP, clubId: null, code: 'FL-1', name: 'Familista League', season: '2026' });
     await matches.updateMatch(ACTOR_CTX, MATCH, { homeTeam: 'A' } as never);
     await settle();
@@ -618,7 +622,7 @@ describe('one source, four contexts', () => {
   });
 
   it('every event carries the full context, whatever it is', async () => {
-    state.fixtures.push({ id: 'f-1', matchId: MATCH, competitionId: COMP });
+    state.fixtures.push({ id: 'f-1', matchId: MATCH, competitionId: COMP, clubId: null });
     state.competitions.push({ id: COMP, clubId: null, code: 'FL-1', name: 'Familista League', season: '2026' });
     state.matches[0].status = 'LIVE';
     await matches.finalize(ACTOR_CTX, MATCH, 1, 0);
@@ -907,7 +911,7 @@ describe('a provider batch produces one event, not five thousand', () => {
 describe('competition identity is a code or a type, never a typed name', () => {
   it('carries the registered code when the match is played as a fixture', async () => {
     state.competitions.push({ id: COMP, clubId: null, code: 'FL-1', season: '2026', name: SECRETS.competitionName });
-    state.fixtures.push({ id: 'f-1', matchId: MATCH, competitionId: COMP });
+    state.fixtures.push({ id: 'f-1', matchId: MATCH, competitionId: COMP, clubId: null });
 
     await matches.updateMatch(ACTOR_CTX, MATCH, { homeTeam: 'A' } as never);
     await settle();
