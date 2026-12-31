@@ -23,7 +23,7 @@ import { logger } from '../utils/logger';
 import { matchContext, type MatchLike } from '../fabric/producers/match-context';
 import { publishMatchLineupUpdated } from '../fabric/producers/matches.producer';
 import { prisma } from '../config/database';
-import { otherTeamOf, ownSideOf } from '../security/match-lineup';
+import { otherTeamOf, ownSideOf, pairingOf } from '../security/match-lineup';
 import { NotFoundError, ForbiddenError, BadRequestError, ConflictError } from '../utils/errors';
 import type { MatchActor } from './match.service';
 import { publish } from '../realtime/match-channel';
@@ -197,10 +197,12 @@ async function writeLineup(tx: Prisma.TransactionClient, id: string, matchId: st
  */
 export async function setLineup(actor: MatchActor, matchId: string, dto: SetLineupDto) {
   const match = await assertMatchInClub(matchId, actor.clubId);
-  const fixture = await prisma.fixture.findFirst({ where: { matchId }, select: { homeTeamId: true, awayTeamId: true } });
+  const fixture = await pairingOf(matchId);
   await validateLineupPositions(actor.clubId, dto.side, ownSideOf(match, fixture), dto.positions);
 
   return prisma.$transaction(async (tx) => {
+    // The saves of one match take turns from here on, so what stands is still what stands when this one is written.
+    await tx.$executeRaw`SELECT 1 FROM "Match" WHERE "id" = ${matchId} FOR NO KEY UPDATE`;
     const stands = await tx.matchLineup.findUnique({ where: { matchId_side: { matchId, side: dto.side } } });
     if (stands && otherTeamOf(match, fixture, stands)) throw new ForbiddenError('This side has a lineup of its own team');
     const first = randomUUID();
@@ -219,7 +221,7 @@ export async function setLineup(actor: MatchActor, matchId: string, dto: SetLine
       { lineupId: lineup.id, side: dto.side, formation: dto.formation, n: dto.positions.length },
     );
     return lineup;
-    // Saves of one side take turns, and more may come at once than there are connections: each is given time to wait.
+    // More saves may come at once than there are connections: each is given time to wait for its turn.
   }, { maxWait: 10_000, timeout: 20_000 }).then((lineup) => {
     // That it was saved, not what is in it: everybody who follows the match hears this (match-lineup.ts).
     publish({ kind: 'LINEUP_SET', matchId, clubId: actor.clubId,
@@ -409,6 +411,7 @@ export interface SnapshotDto {
 
 export async function takeSnapshot(actor: MatchActor, matchId: string, dto: SnapshotDto) {
   const match = await assertMatchInClub(matchId, actor.clubId);
+  const ownFormation = ownSideOf(match, await pairingOf(matchId)) === MatchSide.HOME ? match.formationHome : match.formationAway;
   return prisma.$transaction(async (tx) => {
     const snap = await tx.matchTacticalSnapshot.create({
       data: {
@@ -416,7 +419,7 @@ export async function takeSnapshot(actor: MatchActor, matchId: string, dto: Snap
         takenAtMin:  dto.takenAtMin,
         period:      dto.period     ?? match.periodNow ?? 1,
         phase:       dto.phase      ?? MatchTacticalPhase.OPEN_PLAY,
-        formation:   dto.formation  ?? match.formationHome ?? null,
+        formation:   dto.formation  ?? ownFormation ?? null,
         possession:  dto.possession ?? null,
         positions:   dto.positions as Prisma.InputJsonValue,
         notes:       dto.notes     ?? null,

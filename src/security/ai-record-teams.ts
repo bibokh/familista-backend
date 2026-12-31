@@ -11,9 +11,10 @@
 // The same answer twice: as a condition for a list, and for one row by its id.
 // A job names no player and no match of its own; what its caller wrote into its
 // input places nothing afterwards, and a list of jobs carries none of it: a job
-// gets its team when it is started (`teamOfNewJob`). A medical scan or a scouting
-// shortlist without one went through the players of every team, and is read by
-// those whose role reaches the whole club.
+// gets its team when it is started (`teamOfNewJob`), and advice or a report when
+// it is written (`teamOfAdvice`). A medical scan or a scouting shortlist without
+// one went through the players of every team, and is read by those whose role
+// reaches the whole club.
 
 import type { AIAgent, Prisma } from '@prisma/client';
 import { prisma } from '../config/database';
@@ -96,6 +97,17 @@ export async function teamOfNewJob(named: { teamId?: string | null; matchId?: st
   const team = one([...ids(named.teamId, within.teamId), ...matches.map((m) => m.teamId)]);
   if (team) return team;
   return one((await prisma.player.findMany({ where: { id: { in: ids(within.playerId) } }, select: { teamId: true } })).map((p) => p.teamId));
+}
+
+/**
+ * The team that advice, or a report, is filed under when it is written: the one
+ * it names, else that of its match. It is that team's from then on, whatever
+ * becomes of the match. Advice about a player names none by itself: it is his
+ * team's and that of the match he was called up for.
+ */
+export async function teamOfAdvice(advice: PlacedRecord, db: Prisma.TransactionClient = prisma): Promise<string | null> {
+  if (advice.teamId || advice.playerId || !advice.matchId) return advice.teamId ?? null;
+  return (await db.match.findUnique({ where: { id: advice.matchId }, select: { teamId: true } }))?.teamId ?? null;
 }
 
 /** The teams whose people read this record; null among them when it is the club's own. */

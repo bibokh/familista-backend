@@ -8,7 +8,10 @@
  *   · a lineup is read by the staff of that team and saved by those who manage it, and by nobody else;
  *   · on every route and stream that answers with a match, a side's lineup is its own staff's until kick-off; from then
  *     on whoever may open the match sees both sides' positions and formation, and the notes stay with the staff, those
- *     on the opponent among them.
+ *     on the opponent among them;
+ *   · a text or a version that cannot be stored is a bad request, and nothing of what came with it is written down;
+ *   · the formation taken for a team's own is that of the side it plays on, and advice made from a match stays with the
+ *     staff of the team it was made for.
  * Runs when PRODUCT_DESIGN_DB_DATABASE_URL names a server it may create roles and databases on.
  */
 import fs from 'fs';
@@ -16,6 +19,7 @@ import path from 'path';
 import vm from 'vm';
 import http from 'http';
 import type { AddressInfo } from 'net';
+import { Writable } from 'stream';
 import { randomBytes, randomUUID } from 'crypto';
 import { spawnSync } from 'child_process';
 import request from 'supertest';
@@ -32,7 +36,7 @@ const ROLE = `fam_mlu_${tag}`, DB_PASSWORD = `pw_${randomBytes(12).toString('hex
 const ROOT = path.join(__dirname, '..');
 const V1 = '/api/v1';
 type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Method = 'get' | 'put' | 'patch' | 'post';
+type Method = 'get' | 'put' | 'patch' | 'post' | 'delete';
 
 function urlFor(database: string, user?: string, password?: string): string {
   const u = new URL(ADMIN_URL || 'postgresql://placeholder@localhost:5432/postgres');
@@ -677,6 +681,18 @@ suite('The lineup of a match on real PostgreSQL', () => {
       expect([await ask(COACH, league(p)), (await save(COACH, p.match, lineup())).status]).toEqual(['PF', 201]);
     });
 
+    it.each([['that names no version', {}], ['that saw no lineup', { expectedUpdatedAt: null }]] as Array<[string, Row]>)('nor written over when it is stored while a save %s is on its way', async (_way, version) => {
+      const match = await newMatch();
+      await system((tx) => tx.fixture.create({ data: { competitionId: LEAGUE, homeTeamId: TEAM.a1, awayTeamId: TEAM.a2, scheduledAt: new Date(), matchId: match } }));
+      const theirs = [{ playerId: CALLED_UP, isStarter: true }];
+      const answer = await overtaken(async (tx) => {
+        await tx.match.update({ where: { id: match }, data: { formationAway: MARKS.f } });
+        await tx.matchLineup.create({ data: { matchId: match, side: 'AWAY', formation: MARKS.f, notes: MARKS.n, positions: theirs } });
+      }, () => save(COACH, match, { side: 'AWAY', formation: MARKS.F, positions: [{ name: 'Opponent', isStarter: true }], ...version }));
+      const { rows, match: { formationAway }, log } = await stored(match);
+      expect([answer.status, told(answer.text), rows.map((r: Row) => [r.formation, r.notes, r.positions]), formationAway, log]).toEqual([403, '', [[MARKS.f, MARKS.n, theirs]], MARKS.f, 0]);
+    });
+
     it('a match filed against no team is the staff’s of the club', async () => {
       const match = id();
       await system((tx) => tx.match.create({ data: { id: match, clubId: A, homeTeam: 'A', awayTeam: 'Z', scheduledAt: new Date(), formationHome: MARKS.F, opponentNotes: MARKS.O } }));
@@ -749,6 +765,233 @@ suite('The lineup of a match on real PostgreSQL', () => {
         await put(p.match, 'LIVE');
         expect(await round()).toEqual({ 'the coach, events': 'PFpfSTU', 'a parent, events': 'PFpfST', 'the coach with a child, events': 'PFpfST', 'the coach, socket': 'PFpf', 'a parent, socket': 'PFpf' });
       }, 60_000);
+    });
+  });
+
+  // ── what cannot be stored ─────────────────────────────────────────────────
+
+  describe('what cannot be stored is a bad request, whatever is saved with it', () => {
+    const HALF = '\ud83d', NUL = '\u0000', NOTES = 'What the staff think', POSITION = 'QXZ';
+    /** A lineup with something in it that is told from everything else in the log. */
+    const plan = (more: Row = {}): Row => lineup('4-4-2', { notes: NOTES, positions: eleven('4-4-2', { 0: { position: POSITION } }), ...more });
+    const opponent = (row: Row): Row => ({ side: 'AWAY', notes: NOTES, positions: [{ name: 'Opponent', position: POSITION, isStarter: true, ...row }] });
+    const lines: string[] = [];
+    let ear: Row, level: string;
+
+    beforeAll(() => {
+      const winston = require('winston'), { logger } = require('../src/utils/logger'); // eslint-disable-line @typescript-eslint/no-var-requires
+      ear = new winston.transports.Stream({ level: 'silly', stream: new Writable({ write(line, _encoding, done) { lines.push(String(line)); done(); } }) });
+      level = logger.level; logger.level = 'silly'; logger.add(ear);
+    });
+    afterAll(() => {
+      const { logger } = require('../src/utils/logger'); // eslint-disable-line @typescript-eslint/no-var-requires
+      logger.remove(ear); logger.level = level;
+    });
+    /** The answer to a request, and which of these the log tells from its start to its end. */
+    const heard = async (ask: () => PromiseLike<request.Response>, of: string[], about: string): Promise<[number, string[]]> => {
+      lines.length = 0;
+      const { status } = await ask();
+      await new Promise((r) => setTimeout(r, 30));
+      const text = lines.join('');
+      expect(text).toContain(about);
+      return [status, of.filter((x) => text.includes(x))];
+    };
+    const VERSIONS: Record<string, (match: string, side: string) => Promise<Row>> = {
+      'that names no version': async () => ({}),
+      'that saw no lineup': async () => ({ expectedUpdatedAt: null }),
+      'that names the stored version': async (match, side) => ({ expectedUpdatedAt: (await save(COACH, match, side === 'HOME' ? lineup() : opponent({ name: 'Before' }))).body.data.updatedAt }),
+    };
+
+    it.each(Object.keys(VERSIONS))('in the notes, a name or a position of a save %s', async (way) => {
+      const answers: Row = {}, wanted: Row = {};
+      for (const [what, bad] of Object.entries({ 'half a character': HALF, 'a character with no place in a text': NUL })) {
+        const bodies: Record<string, Row> = {
+          notes: plan({ notes: `${NOTES} ${bad}` }), 'the position of a player': plan({ positions: eleven('4-4-2', { 0: { position: POSITION }, 1: { position: `A${bad}` } }) }),
+          'the notes on an opponent': { ...opponent({}), notes: `${NOTES} ${bad}` }, 'the name of an opponent': opponent({ name: `Name ${bad}` }), 'the position of an opponent': opponent({ position: `${POSITION}${bad}` }),
+        };
+        for (const [where, body] of Object.entries(bodies)) {
+          const match = await newMatch();
+          const version = await VERSIONS[way](match, body.side), before = await stored(match);
+          const answer = await heard(() => save(COACH, match, { ...body, ...version }), [NOTES, POSITION, SQUAD[0]], match);
+          answers[`${where}: ${what}`] = [...answer, await stored(match)];
+          wanted[`${where}: ${what}`] = [400, [], before];
+        }
+      }
+      expect(answers).toEqual(wanted);
+    }, 60_000);
+
+    it('a version that no date can follow', async () => {
+      const match = await newMatch();
+      expect((await save(COACH, match, lineup())).status).toBe(201);
+      const before = await stored(match);
+      const answers: Row = {};
+      const ask = async (expectedUpdatedAt: string) => { answers[expectedUpdatedAt] = await heard(() => save(COACH, match, plan({ expectedUpdatedAt })), [NOTES, POSITION, SQUAD[0]], match); };
+      for (const version of ['9999-12-31T23:59:59.999Z', '9999-12-31T23:59:59.999-14:00', '9999-12-31T23:59:59.9999Z', '9999-12-31T23:59:59.998Z', '0000-01-01T00:00:00Z']) await ask(version);
+      expect(answers).toEqual({
+        '9999-12-31T23:59:59.999Z': [400, []], '9999-12-31T23:59:59.999-14:00': [400, []], '9999-12-31T23:59:59.9999Z': [400, []],
+        // Beside them, those that are dates and not the stored one.
+        '9999-12-31T23:59:59.998Z': [409, []], '0000-01-01T00:00:00Z': [409, []],
+      });
+      expect(await stored(match)).toEqual(before);
+    });
+
+    it('beside them: every whole character is stored and read back as it was sent', async () => {
+      const match = await newMatch(), notes = 'Näher ran 🙂 — ﻿مرحبا\n\t\u0001\uffff', name = 'Ñandú 👩‍👩‍👧 \u2028';
+      expect([(await save(COACH, match, lineup('4-4-2', { notes }))).status, (await save(COACH, match, { side: 'AWAY', notes, positions: [{ name, position: '⚽', isStarter: true }] })).status]).toEqual([201, 201]);
+      const rows: Row[] = (await load(COACH, match)).body.data;
+      expect(rows.map((r) => [r.side, r.notes])).toEqual([['HOME', notes], ['AWAY', notes]]);
+      expect(rows[1].positions).toEqual([{ name, position: '⚽', isStarter: true }]);
+    });
+
+    it('the notes of a snapshot, and the notes and the name on an entry of the timeline', async () => {
+      const match = await newMatch(), at = `${V1}/matches/${match}`, coach = tokenOf(COACH);
+      const goal = { occurredAtMin: 1, kind: 'TACTICAL_NOTE', side: 'AWAY' };
+      const entry = (await call(coach, 'post', `${at}/timeline`, { ...goal, opponentName: 'Ñandú 🙂', notes: 'Kept 🙂' })).body.data;
+      const kept = () => system(async (tx) => [
+        (await tx.matchTimeline.findMany({ where: { matchId: match } })).map((e: Row) => [e.opponentName, e.notes]), await tx.matchTacticalSnapshot.count({ where: { matchId: match } }),
+      ]);
+      expect(await kept()).toEqual([[['Ñandú 🙂', 'Kept 🙂']], 0]);
+      for (const bad of [HALF, NUL]) {
+        const text = `${NOTES} ${bad}`;
+        const answers = [
+          await heard(() => call(coach, 'post', `${at}/tactical`, { takenAtMin: 1, positions: [], notes: text }), [NOTES], match),
+          await heard(() => call(coach, 'post', `${at}/timeline`, { ...goal, notes: text }), [NOTES], match),
+          await heard(() => call(coach, 'post', `${at}/timeline`, { ...goal, opponentName: text }), [NOTES], match),
+          await heard(() => call(coach, 'patch', `${at}/timeline/${entry.id}`, { notes: text }), [NOTES], match),
+        ];
+        expect(answers).toEqual(answers.map(() => [400, []]));
+      }
+      expect(await kept()).toEqual([[['Ñandú 🙂', 'Kept 🙂']], 0]);
+      expect((await call(coach, 'post', `${at}/tactical`, { takenAtMin: 1, positions: [], notes: 'Kept 🙂' })).body.data.notes).toBe('Kept 🙂');
+      // An entry is taken out whatever is said about it: a reason that cannot be kept is none, as one that is too long.
+      const gone = await heard(() => call(coach, 'delete', `${at}/timeline/${entry.id}`, { reason: `${NOTES} ${HALF}` }), [NOTES], match);
+      const [log] = await system((tx) => tx.matchAuditLog.findMany({ where: { matchId: match, action: 'TIMELINE_DELETED' } }));
+      expect([gone, log.reason]).toEqual([[204, []], null]);
+    });
+  });
+
+  // ── what is made from it ──────────────────────────────────────────────────
+
+  describe('what is made from it', () => {
+    const OURS = '4-1-2-1-2', THEIRS = '3-1-4-2', SEEN = '5-2-1-2';
+    const patch = async (match: string, change: Row): Promise<void> => { expect((await call(tokenOf(ADMIN), 'patch', `${V1}/matches/${match}`, change)).status).toBe(200); };
+    /** A match of the first team, on one side of a fixture against the club's under 17. */
+    const against17 = async (side: 'HOME' | 'AWAY'): Promise<string> => {
+      const match = await newMatch(), [homeTeamId, awayTeamId] = side === 'HOME' ? [TEAM.a1, TEAM.a2] : [TEAM.a2, TEAM.a1];
+      await system((tx) => tx.fixture.create({ data: { competitionId: LEAGUE, homeTeamId, awayTeamId, scheduledAt: new Date(), matchId: match } }));
+      return match;
+    };
+    const noted = (side: string, formation: string): Row => ({ side, formation, positions: [{ name: 'Opponent', isStarter: true }] });
+    const saved = async (who: string, match: string, body: Row): Promise<void> => { expect((await save(who, match, body)).status).toBe(201); };
+    const snapshot = async (who: string, match: string, more: Row = {}): Promise<string | null> => {
+      const r = await call(tokenOf(who), 'post', `${V1}/matches/${match}/tactical`, { takenAtMin: 0, positions: [], ...more });
+      expect(r.status).toBe(201);
+      return r.body.data.formation;
+    };
+    /** A job of an agent on a match, started and run: what it stored. */
+    const run = async (who: string, agent: string, match: string): Promise<Row> => {
+      const r = await call(tokenOf(who), 'post', `${V1}/ai-ops/agents/${agent}/run`, { matchId: match });
+      expect(r.status).toBe(201);
+      await require('../src/workers/ai-agent.worker').runAgentJobNow(r.body.data.id); // eslint-disable-line @typescript-eslint/no-var-requires
+      return system(async (tx) => ({
+        job: await tx.aIAgentJob.findUnique({ where: { id: r.body.data.id } }),
+        advice: await tx.aIRecommendation.findFirst({ where: { matchId: match }, orderBy: { createdAt: 'desc' } }),
+        report: await tx.aIReport.findFirst({ where: { matchId: match }, orderBy: { createdAt: 'desc' } }),
+      }));
+    };
+    /** The formation the tactical agent took for the team's, in its advice and in what the job answered. */
+    const brief = async (who: string, match: string): Promise<string> => {
+      const { job, advice } = await run(who, 'tactical', match);
+      expect([job.status, JSON.stringify(job.output).includes(`**Formation:** ${advice.content.formation} `)]).toEqual(['SUCCESS', true]);
+      return advice.content.formation;
+    };
+
+    it.each(['HOME', 'AWAY'] as const)('the formation taken for the team’s own is that of the side it plays on: %s', async (side) => {
+      const other = side === 'HOME' ? 'AWAY' : 'HOME';
+      const withFixture = await against17(side), without = await newMatch();
+      await patch(without, { isHome: side === 'HOME' });
+      const out: Row = {};
+      for (const [name, match] of Object.entries({ withFixture, without })) {
+        await saved(COACH, match, noted(other, THEIRS));
+        // Only the opponent is noted: there is no formation of the team's own yet. An agent reads the latest snapshot first.
+        const none = [await brief(COACH, match), await snapshot(COACH, match), await brief(COACH, match)];
+        await saved(COACH, match, lineup(OURS, { side }));
+        out[name] = [none, await brief(COACH, match), await snapshot(COACH, match), await snapshot(COACH, match, { formation: SEEN }), await brief(COACH, match)];
+      }
+      const wanted = [['—', null, '—'], OURS, OURS, SEEN, SEEN];
+      expect(out).toEqual({ withFixture: wanted, without: wanted });
+    });
+
+    it('a match moved to the club’s other team is that team’s from then on: its formation, not the one before', async () => {
+      const match = await against17('HOME');
+      await saved(COACH, match, lineup(OURS));
+      expect([await snapshot(COACH, match), await snapshot(COACH, match, { formation: SEEN }), await brief(COACH, match)]).toEqual([OURS, SEEN, SEEN]);
+      await patch(match, { teamId: TEAM.a2 });
+      // Changes that leave it with its team do not count as a move.
+      await patch(match, { venue: 'New ground' });
+      expect([await brief(OTHER_COACH, match), await snapshot(OTHER_COACH, match), await brief(OTHER_COACH, match)]).toEqual(['—', null, '—']);
+      await saved(OTHER_COACH, match, { side: 'AWAY', formation: THEIRS, positions: [{ playerId: CALLED_UP, isStarter: true }] });
+      expect([await brief(OTHER_COACH, match), await snapshot(OTHER_COACH, match)]).toEqual([THEIRS, THEIRS]);
+      expect(await snapshot(OTHER_COACH, match, { formation: SEEN })).toBe(SEEN);
+      await patch(match, { venue: 'Another ground' });
+      expect(await brief(OTHER_COACH, match)).toBe(SEEN);
+      // And back again: what the first team made before is its own.
+      await patch(match, { teamId: TEAM.a1 });
+      expect([await brief(COACH, match), await snapshot(COACH, match)]).toEqual([OURS, OURS]);
+    });
+
+    it('what the club’s staff took down while the match was filed against no team stays with it', async () => {
+      const match = await newMatch();
+      await patch(match, { teamId: null });
+      expect(await snapshot(COACH, match, { formation: SEEN })).toBe(SEEN);
+      await patch(match, { teamId: TEAM.a1 });
+      expect(await brief(COACH, match)).toBe(SEEN);
+    });
+
+    it('advice on a match stays with the staff of the team it was made for, when the match moves and when it is deleted', async () => {
+      const match = await against17('HOME');
+      await saved(COACH, match, lineup(OURS));
+      const { advice } = await run(COACH, 'tactical', match), { report } = await run(COACH, 'match_ops', match);
+      const made = { advice: advice.id, report: report.id };
+      const PEOPLE = { COACH, ASSISTANT, ADMIN, OTHER_COACH, COACH_WITH_CHILD, OTHER_CLUB, THEIR_COACH, TEAM_PARENT };
+      /** Which of the two each is told of, in the lists and by its own id. */
+      const readers = async (): Promise<Row> => {
+        const out: Row = {};
+        for (const [name, who] of Object.entries(PEOPLE)) {
+          const lists = await Promise.all(['recommendations', 'reports'].map((l) => call(tokenOf(who), 'get', `${V1}/ai-ops/${l}?limit=200`)));
+          const byId = [await call(tokenOf(who), 'post', `${V1}/ai-ops/recommendations/${made.advice}/ack`), await call(tokenOf(who), 'get', `${V1}/ai-ops/reports/${made.report}`)];
+          out[name] = [Object.entries(made).filter(([, one]) => lists.some((l) => l.text.includes(one))).map(([k]) => k), byId.map((r) => r.status)];
+        }
+        return out;
+      };
+      const all = ['advice', 'report'];
+      const theirs = { COACH: [all, [200, 200]], ASSISTANT: [all, [200, 200]], ADMIN: [all, [200, 200]] };
+      const others = { OTHER_COACH: [[], [404, 404]], COACH_WITH_CHILD: [[], [404, 404]], OTHER_CLUB: [[], [404, 404]], THEIR_COACH: [[], [404, 404]], TEAM_PARENT: [[], [403, 403]] };
+      const told = { made: await readers() } as Row;
+      await patch(match, { teamId: TEAM.a2 });
+      told.moved = await readers();
+      told.underTheMatch = (await call(tokenOf(OTHER_COACH), 'get', `${V1}/matches/${match}/recommendations`)).body.data;
+      expect((await call(tokenOf(ADMIN), 'delete', `${V1}/matches/${match}`)).status).toBeLessThan(300);
+      told.deleted = await readers();
+      expect(told).toEqual({ made: { ...theirs, ...others }, moved: { ...theirs, ...others }, underTheMatch: [], deleted: { ...theirs, ...others } });
+    });
+
+    it('what is written by hand is filed the same way: with the team it names, else with its match’s; about a player, with neither', async () => {
+      const match = await newMatch(), by = tokenOf(ADMIN);
+      const advice = { agent: 'TACTICAL', kind: 'BY_HAND', content: {} }, report = { agent: 'MATCH_OPS', kind: 'BY_HAND', title: 'T', content: 'C' };
+      const filed: Row = {};
+      for (const [name, to, body] of [
+        ['advice on the match', 'recommendations', { ...advice, matchId: match }], ['advice for a team', 'recommendations', { ...advice, teamId: TEAM.a2 }],
+        ['advice for nobody', 'recommendations', advice], ['advice on a player called up', 'recommendations', { ...advice, matchId: match, playerId: CALLED_UP }],
+        ['a report on the match', 'reports', { ...report, matchId: match }], ['a report for nobody', 'reports', report],
+      ] as Array<[string, string, Row]>) {
+        const r = await call(by, 'post', `${V1}/ai-ops/${to}`, body);
+        expect([name, r.status]).toEqual([name, 201]);
+        filed[name] = await system(async (tx) => (await tx[to === 'reports' ? 'aIReport' : 'aIRecommendation'].findUnique({ where: { id: r.body.data.id } })).teamId);
+      }
+      expect(filed).toEqual({
+        'advice on the match': TEAM.a1, 'advice for a team': TEAM.a2, 'advice for nobody': null, 'advice on a player called up': null, 'a report on the match': TEAM.a1, 'a report for nobody': null,
+      });
     });
   });
 });
