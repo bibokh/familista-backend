@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T08:51:09.744Z",
+  "generatedAt": "2026-12-31T18:17:26.184Z",
   "generator": "scripts/security-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -44,7 +44,7 @@
       {
         "route": "GET /matches/:id/live",
         "file": "src/routes/match.routes.ts",
-        "line": 37
+        "line": 38
       },
       {
         "route": "GET /phase-q/video/shared/:shareToken",
@@ -1018,14 +1018,16 @@
       "handlers": 1032,
       "byKind": {
         "public": 35,
-        "member": 164,
+        "member": 163,
         "scoped": 61,
-        "roles": 504,
+        "roles": 505,
         "platform-owner": 206,
         "creator": 62
       },
       "memberUnreviewed": [],
-      "memberStale": [],
+      "memberStale": [
+        "GET /matches/:id/lineups"
+      ],
       "ownerRoomViolations": [],
       "byRouter": {
         "agents-office.routes": {
@@ -1163,8 +1165,8 @@
         },
         "match.routes": {
           "public": 1,
-          "member": 16,
-          "roles": 21
+          "member": 15,
+          "roles": 22
         },
         "membership.routes": {
           "member": 1,
@@ -1480,7 +1482,7 @@
         "GET /matches/:id/audit": "roles:CLUB_ADMIN,HEAD_COACH",
         "GET /matches/:id/brain": "member",
         "GET /matches/:id/fusion": "member",
-        "GET /matches/:id/lineups": "member",
+        "GET /matches/:id/lineups": "roles:CLUB_STAFF",
         "GET /matches/:id/live": "public",
         "GET /matches/:id/live-intelligence": "member",
         "GET /matches/:id/recommendations": "member",
@@ -2380,7 +2382,9 @@
     "unmapped": [],
     "stale": [],
     "badRow": [],
-    "rowProblems": []
+    "rowProblems": [
+      "row 6: covered, but authz-declared-per-handler is ABSENT"
+    ]
   },
   "controls": [
     {
@@ -2729,9 +2733,9 @@
     },
     {
       "id": "authz-declared-per-handler",
-      "status": "PRESENT",
+      "status": "ABSENT",
       "evidence": "src/cyber-defense/posture-policy.json",
-      "note": "1032 handler(s) classified: 35 public, 164 member, 61 scoped, 504 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
+      "note": "1032 handler(s) classified: 35 public, 163 member, 61 scoped, 505 roles, 206 platform-owner, 62 creator; every member- and creator-level handler reviewed by name."
     },
     {
       "id": "owner-rooms-pinned",
@@ -2867,7 +2871,7 @@
     },
     {
       "id": "architecture-fully-mapped",
-      "status": "PRESENT",
+      "status": "ABSENT",
       "evidence": "src/cyber-defense/coverage-map.json",
       "note": "399 discovered component(s) across 12 kinds, each declared against the 40 trust-boundary rows; a covered row's controls are all present."
     },
@@ -3560,9 +3564,9 @@
     ]
   },
   "counts": {
-    "controlsPresent": 82,
+    "controlsPresent": 80,
     "controlsPartial": 1,
-    "controlsAbsent": 1,
+    "controlsAbsent": 3,
     "cryptoUses": 10
   }
 }

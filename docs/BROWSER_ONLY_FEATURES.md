@@ -19,13 +19,11 @@ a player's id, a text and a time), and being signed in when this version first o
 So no account is given them. They stay under their old keys, exactly as they were: nothing in the application reads,
 assigns, renames or deletes them. Anybody who needs one copies it out of the version before this one.
 
-## Not kept at all
+## Kept on the server when the coach says so
 
-| Feature | What happens today | What the server already has |
-|---|---|---|
-| First team: chosen eleven, bench, positions on the board, formation | In memory only (`SQ_MY_IDS`, `SQ_BENCH_IDS`, `SQ_FORM`). A reload builds the eleven again from ratings and goes back to 4-3-3 | `PUT /matches/:id/lineups` and the `MatchLineup` table. `MatchAPI.setLineup` exists in the page and **no screen calls it**; the Squad and Training pages only read a lineup |
-
-This is the largest gap, and the cheapest one to close for a lineup that belongs to a match: no migration is needed.
+| Feature | What happens today |
+|---|---|
+| First team: chosen eleven, their places on the board, formation | Saved from the Squad board to the nearest match ahead (`PUT /matches/:id/lineups`, `MatchLineup`) when a coach presses Save lineup, and opened again after a reload and by a colleague. Until then changes are in memory only, and the control says so. Nobody names a bench on the page, so none is stored |
 
 ## Kept in this browser only
 
@@ -67,7 +65,6 @@ positions (`fam.sim.panels`, `familista.training.workspace.v1`), and the view se
 | Phase | Work | Needs a migration |
 |---|---|---|
 | Immediate | Medical notes: a server record with the medical roles' access, an audit entry and a retention rule; then delete the browser copies | Yes. Personal data, so the owner decides first: who may write, who may read, how long |
-| MVP | First team lineup and formation: save them to the match through the existing route | No |
 | MVP | One record of formation, tactics and lineup per team, for the first team and the academy alike; the opponent's tactics belong to the match | Yes |
 | Phase 2 | Match notes, session templates and tactic presets, filed by club and team | Yes |
 | Phase 2 | File the first team's notes and templates by club as well as by account | No |

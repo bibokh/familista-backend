@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-31T17:13:23.362Z",
+  "generatedAt": "2026-12-31T18:17:26.252Z",
   "generator": "scripts/infrastructure-discover.js",
   "platform": {
     "name": "familista-backend",
@@ -1121,7 +1121,7 @@
       "provider": null,
       "region": null,
       "repositoryPath": "tests/",
-      "sourceEvidence": "tests/ — 318 suites; jest.config.ts",
+      "sourceEvidence": "tests/ — 320 suites; jest.config.ts",
       "dependencies": [
         "platform-core"
       ],
@@ -1181,7 +1181,7 @@
       "sourceEvidence": "tsconfig.json — target ES2020, strict true",
       "dependencies": [],
       "healthKey": "build",
-      "note": "749 TypeScript modules under src/."
+      "note": "750 TypeScript modules under src/."
     },
     {
       "id": "nodejs",
@@ -1649,8 +1649,8 @@
     "serviceModules": 103,
     "middleware": 24,
     "fabricModules": 53,
-    "totalTypeScript": 749,
-    "testSuites": 318,
+    "totalTypeScript": 750,
+    "testSuites": 320,
     "migrations": 71,
     "prismaModels": 380,
     "prismaEnums": 240

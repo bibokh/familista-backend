@@ -338,6 +338,14 @@ jobs:
           PRODUCT_DESIGN_DB_REQUIRED: '1'
         run: npx jest --runInBand --ci tests/club-role-authorization.integration.test.ts
 
+      # The lineup of a match: what may be saved, two people saving at once, and who sees it before kick-off and after,
+      # on every route and live stream that answers with a match.
+      - name: Match lineup (real PostgreSQL)
+        env:
+          PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
+          PRODUCT_DESIGN_DB_REQUIRED: '1'
+        run: npx jest --runInBand --ci tests/match-lineup.integration.test.ts
+
       - name: Events Center (real PostgreSQL)
         env:
           PRODUCT_DESIGN_DB_DATABASE_URL: postgresql://familista_ci:familista_ci_pw@localhost:5432/postgres
@@ -668,8 +676,9 @@ jobs:
           # approved brief handed off as text and its pull request read back, to the Owner's own closing, and the nine roles'
           # standing computed from their records) adds 212;
           # P41 (tools/components/session-isolation-proof.cjs, nothing of one session left for the next person, and
-          # nothing kept in the browser without an owner given to anybody) adds 52, and P18 one more for the same rule.
-          DESIGN_FLOOR: '878'
+          # nothing kept in the browser without an owner given to anybody) adds 52, and P18 one more for the same rule;
+          # P42 (tools/components/squad-lineup-proof.cjs, the first team's lineup saved from the board and opened again) adds 34.
+          DESIGN_FLOOR: '912'
         run: |
           set -euo pipefail
           line="$(grep -E '^SUMMARY ' "$RUNNER_TEMP/design-proof.log" | tail -n 1)"
