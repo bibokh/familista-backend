@@ -85,7 +85,9 @@ module.exports = async function proofSquadLineupPhone({ browser, check, OUT, ROO
         if (on.length) bad.push(`${a.who} on ${b.who} (${on[0]})`);
       });
     });
-    return { players: parts.length, pitch: [Math.round(edge.width), Math.round(edge.height)], bad };
+    const warn = pitch.querySelector('.sqmd-oop'), w = warn && warn.getBoundingClientRect();
+    if (w) parts.forEach((a) => { if (a.at.some(([, r]) => Math.min(r.right, w.right) - Math.max(r.left, w.left) > 0.5 && Math.min(r.bottom, w.bottom) - Math.max(r.top, w.top) > 0.5)) bad.push(`the warning on ${a.who}`); });
+    return { players: parts.length, pitch: [Math.round(edge.width), Math.round(edge.height)], warned: !!warn, places: [...pitch.querySelectorAll('.sqmd-slot')].map((s) => s.style.left + s.style.top).join(), bad };
   }, BOARD);
 
   // ── 1 · every shape can be read, at three sizes and after the phone was turned ──────────────────────────────────
@@ -95,12 +97,16 @@ module.exports = async function proofSquadLineupPhone({ browser, check, OUT, ROO
   for (const [w, h] of PHONES) {
     await P.page.setViewportSize({ width: w, height: h });                      // the third one is the phone turned on its side
     await sleep(400);
-    const seen = {}; let pitch = null, players = 0;
-    for (const f of names) { await shape(P.page, f); const c = await crowded(P.page); pitch = c.pitch; players += c.players; if (c.bad.length) seen[f] = c.bad; }
+    // A mentality moves the lines 7 up or down when a shape is chosen: a defence that sits deep comes close to its keeper.
+    const seen = {}, places = {}; let pitch = null, players = 0, warned = 0;
+    for (const m of ['Defensive', 'Attacking', 'Balanced']) {
+      await P.page.evaluate((v) => { SQ_TACTICS.mentality = v; _sqTacSyncMentality(); }, m);
+      for (const f of names) { await shape(P.page, f); const c = await crowded(P.page); pitch = c.pitch; players += c.players; warned += c.warned; places[m] = (places[m] || '') + c.places; if (c.bad.length) seen[m + ' ' + f] = c.bad; }
+    }
     await shape(P.page, '3-6-1');
     await P.page.locator(`${BOARD} .sqmd-pitch`).first().scrollIntoViewIfNeeded(); await shot(P.page, `${w}x${h}`);
-    check(`P43 at ${w}×${h}, in every one of the ${names.length} formations, no marker and no name covers another player's and none is cut by the pitch`, names.length > 10 && players === names.length * 11 && !Object.keys(seen).length,
-      { pitch, crowded: Object.keys(seen).length, of: names.length, first: Object.entries(seen).slice(0, 2) });
+    check(`P43 at ${w}×${h}, in every one of the ${names.length} formations and under each of the three mentalities, no marker and no name covers another player's, none is cut by the pitch or lies under the warning`, names.length > 10 && players === names.length * 33 && warned > 0 && new Set(Object.values(places)).size === 3 && !Object.keys(seen).length,
+      { pitch, crowded: Object.keys(seen).length, of: names.length * 3, warned, first: Object.entries(seen).slice(0, 2) });
   }
   const turned = [];
   for (const [w, h] of [PHONES[1], PHONES[2], PHONES[1]]) { await P.page.setViewportSize({ width: w, height: h }); await sleep(300); turned.push(await P.page.evaluate((q) => { const p = document.querySelector(q + ' .sqmd-pitch').getBoundingClientRect(); return p.height > p.width; }, BOARD)); }
@@ -120,10 +126,12 @@ module.exports = async function proofSquadLineupPhone({ browser, check, OUT, ROO
   const mid = async (page, sel) => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   const card = (pid) => `${BOARD} .sqmd-slot[data-id="${pid}"] .sqmd-portrait`, chip = (pid) => `${BOARD} .sqmd-bench-chip[data-sub="${pid}"]`;
   const SAVE = `${BOARD} .sqtc-save [data-action="sqLineupSave"]`, first = (n) => id('f' + String(n).padStart(2, '0'));
-  /** The board in its own coordinates, whichever way the pitch lies. */
+  /** The board in its own coordinates, whichever way the pitch lies. On a small screen the strip before our goal is drawn deeper; the figures
+   *  are written down here once more, so that a drawing and a reading that are wrong in the same way do not agree with the database. */
   const board = (page, q) => page.evaluate((root) => {
     const at = {}, pitch = document.querySelector(root + ' .sqtc-shared-wrap .sqmd-pitch'), p = pitch.getBoundingClientRect(), up = p.height > p.width, r = (v) => Math.round(v * 100) / 100;
-    pitch.querySelectorAll('.sqmd-slot[data-cmdmove]').forEach((s) => { const l = parseFloat(s.style.left), t = parseFloat(s.style.top); at[s.dataset.id] = up ? [r(l), r(t)] : [r(t), r(100 - l)]; });
+    const near = innerWidth <= 1024, deep = (d) => (!near || d >= 30 ? d : d >= 17.2 ? 16 + (d - 17.2) * 14 / 12.8 : d >= 6 ? 12 + (d - 6) * 4 / 11.2 : d * 2);
+    pitch.querySelectorAll('.sqmd-slot[data-cmdmove]').forEach((s) => { const l = parseFloat(s.style.left), t = parseFloat(s.style.top); at[s.dataset.id] = up ? [r(l), r(100 - deep(100 - t))] : [r(t), r(100 - deep(l))]; });
     return { up, shape: document.querySelector(root + ' .sqtc-form-sel[data-side="my"]').value, at };
   }, q || BOARD);
   const off = (a, b) => (a.shape !== b.shape || Object.keys(a.at).sort().join() !== Object.keys(b.at).sort().join() ? 99 : Math.max(...Object.keys(a.at).map((k) => Math.max(Math.abs(a.at[k][0] - b.at[k][0]), Math.abs(a.at[k][1] - b.at[k][1])))));

@@ -316,15 +316,23 @@ describe('the pitch lying down and standing up', () => {
   });
   it('standing up our goal is at the bottom and left stays left, for the player and for his zones', () => {
     const p = pitch(), keeper = p._sqPitchAt({ x: 50, y: 88 }, 'my', true), leftBack = p._sqPitchAt({ x: 14, y: 76 }, 'my', true), theirs = p._sqPitchAt({ x: 50, y: 88 }, 'opp', true);
-    expect([keeper.L, keeper.T, leftBack.L, theirs.L, theirs.T]).toEqual([50, 88, 14, 50, 12]);
+    expect([keeper.L, keeper.T, leftBack.L, theirs.L, theirs.T]).toEqual([50, 94, 14, 50, 12]);
     expect(p._sqZoneRectShared({ x: 50, y: 76 }, 'my', true)).toBe('left:38.0%;top:67.0%;width:24.0%;height:18.0%');
   });
   it('a point of the drawn pitch is the same place either way, for both teams', () => {
     const p = pitch();
-    for (const up of [false, true]) for (const side of ['my', 'opp']) for (const s of spots.filter((q) => q.x >= 8 && q.x <= 92 && q.y >= 6 && q.y <= 94)) {
-      const at = p._sqPitchAt(s, side, up), back = p._sqPitchPlace(at.L, at.T, side, up);
+    // On a phone our goal's side ends where a keeper stands: 88 for us, 12 for them. Beyond it he is drawn on that line and stays stored where he is.
+    for (const [up, near] of [[false, false], [true, true], [false, true]]) for (const side of ['my', 'opp']) for (const s of spots.concat([{ x: 50, y: 84 }, { x: 38, y: 83 }, { x: 50, y: 17 }]).filter((q) => q.x >= 8 && q.x <= 92 && q.y >= (near ? 12 : 6) && q.y <= (near ? 88 : 94))) {
+      const at = p._sqPitchAt(s, side, up, near), back = p._sqPitchPlace(at.L, at.T, side, up, near);
       expect([back.x, back.y].map((v) => Math.round(v * 1e6) / 1e6)).toEqual([s.x, s.y]);
     }
+  });
+  it('on a phone the keeper stands clear of a defence that sits deep, in the same order from the goal, and only there', () => {
+    const p = pitch(), T = (y: number) => p._sqPitchAt({ x: 50, y }, 'my', true, true).T, L = (y: number, near: boolean) => p._sqPitchAt({ x: 50, y }, 'my', false, near).L;
+    expect([L(88, false), L(84, false)]).toEqual([12, 16]);              // the desktop, as before
+    expect(T(88) - T(84)).toBeGreaterThan(11); expect(L(84, true) - L(88, true)).toBeGreaterThan(11);
+    for (let y = 12; y < 88; y++) expect(T(y + 1)).toBeGreaterThan(T(y));
+    for (let y = 12; y <= 70; y++) expect(T(y)).toBeCloseTo(y, 9);
   });
   it('the screen’s width decides, and the pitch remembers with which answer it was drawn', () => {
     expect([pitch(true)._sqPitchUp(), pitch(false)._sqPitchUp()]).toEqual([true, false]);

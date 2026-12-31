@@ -9998,37 +9998,50 @@ function _sqMdCard(side, num, name, pos, ovr, badges, bad, photo, id, instrType,
 //
 // A player's place is kept as x, across the pitch, and y, from the opponent's goal to ours, both 0 to 100. The pitch lies
 // with our goal at the left; on a phone held upright it stands, with our goal at the bottom, because eleven players do not
-// fit across it lying down. These two functions are the only ones that know: what is stored never does. A drawn pitch
-// carries the answer it was drawn with (sqmd-pitch--up), and a drag asks the pitch, not the screen.
+// fit across it lying down. On a small screen, either way it lies, the strip before our goal is drawn deeper: a defence that
+// sits deep stands 4 from its keeper, and there that is less than a marker. These two functions are the only ones that know:
+// what is stored never does. A drawn pitch carries the answers it was drawn with (sqmd-pitch--up, sqmd-pitch--near), and a drag
+// asks the pitch, not the screen.
 var SQ_PITCH_UP = (typeof window !== 'undefined' && window.matchMedia) ? window.matchMedia('(max-width:560px)') : null;
+var SQ_PITCH_NEAR = SQ_PITCH_UP ? window.matchMedia('(max-width:1024px)') : null;
 function _sqPitchUp() { return !!(SQ_PITCH_UP && SQ_PITCH_UP.matches); }
+function _sqPitchNear() { return !!(SQ_PITCH_NEAR && SQ_PITCH_NEAR.matches); }
 function _sqIsUp(pitch) { return !!(pitch && pitch.classList && pitch.classList.contains('sqmd-pitch--up')); }
+function _sqIsNear(pitch) { return !!(pitch && pitch.classList && pitch.classList.contains('sqmd-pitch--near')); }
+// How far from our goal line a place is, and how far it is drawn on a small screen: the keeper (12) by his line, the rest as they are from 30 on.
+var SQ_PITCH_FOOT = [[0, 0], [12, 6], [16, 17.2], [30, 30], [100, 100]];
+function _sqFoot(v, a, b) {
+  var F = SQ_PITCH_FOOT, i = 1; while (i < F.length - 1 && v > F[i][a]) i++;
+  return F[i - 1][b] + (v - F[i - 1][a]) * (F[i][b] - F[i - 1][b]) / (F[i][a] - F[i - 1][a]);
+}
 /** Where on the drawn pitch a place is: { L, T } in per cent, kept far enough from the edge for the marker to be whole. */
-function _sqPitchAt(pos, side, up) {
+function _sqPitchAt(pos, side, up, near) {
   var deep = side === 'opp' ? pos.y : 100 - pos.y;                       // from our goal line
+  if (up || near) deep = _sqFoot(deep, 0, 1);
   return up ? { L: Math.max(8, Math.min(92, pos.x)), T: Math.max(6, Math.min(94, 100 - deep)) }
     : { L: Math.max(6, Math.min(94, deep)), T: Math.max(6, Math.min(94, pos.x)) };
 }
 /** And back: the place a point of the drawn pitch stands for. */
-function _sqPitchPlace(L, T, side, up) {
+function _sqPitchPlace(L, T, side, up, near) {
   var deep = up ? 100 - T : L, keep = function (v) { return Math.max(0, Math.min(100, v)); };
+  if (up || near) deep = _sqFoot(deep, 1, 0);
   return { x: keep(up ? L : T), y: keep(side === 'opp' ? deep : 100 - deep) };
 }
 /** On the standing pitch a player, his name and the place to touch him take the width his neighbours and the edge leave him: per cent of the pitch. */
 function _sqRoom(me, all) {
-  var room = Math.min(30, 2 * Math.max(8, Math.min(me.x, 100 - me.x)));
-  all.forEach(function (o) { if (o !== me && Math.abs(o.y - me.y) < 11) room = Math.min(room, Math.abs(o.x - me.x)); });
+  var room = Math.min(30, 2 * Math.max(8, Math.min(me.x, 100 - me.x))), high = function (o) { return _sqPitchAt(o, 'my', true).T; };
+  all.forEach(function (o) { if (o !== me && Math.abs(high(o) - high(me)) < 11) room = Math.min(room, Math.abs(o.x - me.x)); });
   return Math.max(14, room);
 }
 // The phone was turned: a board that lies the wrong way now is drawn again, on whichever page it is.
 function _sqPitchTurned() {
-  var up = _sqPitchUp(), wrong = [].filter.call(document.querySelectorAll('.sqtc-shared-wrap .sqmd-pitch--shared'), function (p) { return _sqIsUp(p) !== up; });
+  var up = _sqPitchUp(), near = _sqPitchNear(), wrong = [].filter.call(document.querySelectorAll('.sqtc-shared-wrap .sqmd-pitch--shared'), function (p) { return _sqIsUp(p) !== up || _sqIsNear(p) !== near; });
   if (!wrong.length) return;
   _sqLetGo();
   if (wrong.some(function (p) { return p.closest('#sq-sub-formation'); })) _sqBoardRepaint();
   if (wrong.some(function (p) { return p.closest('.at-formation-cmd'); }) && typeof renderAcademyTeamPage === 'function') renderAcademyTeamPage();
 }
-if (SQ_PITCH_UP && SQ_PITCH_UP.addEventListener) SQ_PITCH_UP.addEventListener('change', _sqPitchTurned);
+[SQ_PITCH_UP, SQ_PITCH_NEAR].forEach(function (m) { if (m && m.addEventListener) m.addEventListener('change', _sqPitchTurned); });
 function _sqMdField(up) {
   var c = 'rgba(255,255,255,.26)';
   var s = 'fill="none" stroke="' + c + '" stroke-width="0.5"';
@@ -10088,10 +10101,10 @@ function _sqMdPitchShared(ctx) {
   var C = _sqCtx(ctx);
   var cards = '', oop = false, so = _sqShowOpp(C) && C.hasOpponent;
   if (C.ensureBoard) C.ensureBoard();
-  var rm = C.recordedOnly ? {} : _sqRoleMap(C), up = _sqPitchUp();
+  var rm = C.recordedOnly ? {} : _sqRoleMap(C), up = _sqPitchUp(), near = _sqPitchNear();
   var spots = up ? (C.starterIds || []).map(function (id) { return C.posMy[id]; }).filter(Boolean).concat(C.openPlaces || []) : null;
   var at = function (pos, side) {
-    var q = _sqPitchAt(pos, side, up);
+    var q = _sqPitchAt(pos, side, up, near);
     return 'left:' + q.L + '%;top:' + q.T + '%' + (up ? ';width:' + (side === 'my' ? _sqRoom(pos, spots) : 14) + '%' : '');
   };
   // My team, always on the full pitch, attacking away from its own goal. The opponent overlays the same field when toggled on.
@@ -10134,7 +10147,7 @@ function _sqMdPitchShared(ctx) {
     popup = C.recordedOnly ? _sqSlotPopup(selId, C) : _sqCmpPopup(selId, C);
   }
   var warn = oop ? '<div class="sqmd-oop">⚠ Out of position — reduced efficiency</div>' : '';
-  return '<div class="sqmd-pitch sqmd-pitch--shared' + (so ? ' sqmd-pitch--overlay' : ' sqmd-pitch--solo') + (up ? ' sqmd-pitch--up' : '') + '">' + _sqMdFieldShared(up) + zones + cards + popup + warn + '</div>';
+  return '<div class="sqmd-pitch sqmd-pitch--shared' + (so ? ' sqmd-pitch--overlay' : ' sqmd-pitch--solo') + (up ? ' sqmd-pitch--up' : '') + (near ? ' sqmd-pitch--near' : '') + '">' + _sqMdFieldShared(up) + zones + cards + popup + warn + '</div>';
 }
 function _sqMdSummary(rep, side) {
   function stat(l, v, s) { return '<div class="sqmd-stat"><span>' + l + '</span><b>' + v + (s || '') + '</b></div>'; }
@@ -13558,7 +13571,7 @@ function _sqInitFormationDrag() {
       var rc = cm.pitch.getBoundingClientRect(), up = _sqIsUp(cm.pitch), wide = up ? 8 : 4;
       var L = Math.max(wide, Math.min(100 - wide, (e.clientX + (cm.ox || 0) - rc.left) / rc.width * 100)), T = Math.max(6, Math.min(94, (e.clientY + (cm.oy || 0) - rc.top) / rc.height * 100));
       cm.L = L; cm.T = T; cm.slot.style.left = L + '%'; cm.slot.style.top = T + '%';
-      cm.at = _sqPitchPlace(L, T, cm.side, up);
+      cm.at = _sqPitchPlace(L, T, cm.side, up, _sqIsNear(cm.pitch));
       var dcur = _sqNearestAllowedDist(cm.at.x, cm.at.y, cm.allowed, cm.ctx);
       var ok = (cm.side === 'opp') ? (Math.max(0, dcur - (cm.homeDist || 0)) <= 16) : (dcur <= 16);
       var card = cm.slot.querySelector('.sqmd-card'); if (card) card.classList.toggle('is-bad', !ok);
