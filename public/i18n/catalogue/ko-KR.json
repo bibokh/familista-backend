@@ -2729,5 +2729,8 @@
   "Not saved: no answer from the server": "저장 안 됨: 서버 응답 없음",
   "Open place": "빈자리",
   "Now choose a place on the pitch": "이제 경기장에서 자리를 선택하세요",
-  "drag onto a starter, or press a player and then a place": "선발 선수 위로 끌거나, 선수를 누른 다음 자리를 누르세요"
+  "drag onto a starter, or press a player and then a place": "선발 선수 위로 끌거나, 선수를 누른 다음 자리를 누르세요",
+  "touch and hold a player to move": "선수를 길게 눌러 이동",
+  "Out of position — reduced efficiency": "포지션 이탈 — 효율 감소",
+  "⚠ Out of position — reduced efficiency": "⚠ 포지션 이탈 — 효율 감소"
 }

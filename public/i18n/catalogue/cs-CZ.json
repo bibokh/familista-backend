@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Neuloženo: server neodpovídá",
   "Open place": "Volné místo",
   "Now choose a place on the pitch": "Teď vyberte místo na hřišti",
-  "drag onto a starter, or press a player and then a place": "přetáhněte na hráče základu, nebo stiskněte hráče a pak místo"
+  "drag onto a starter, or press a player and then a place": "přetáhněte na hráče základu, nebo stiskněte hráče a pak místo",
+  "touch and hold a player to move": "podržte prst na hráči a přesuňte ho",
+  "Out of position — reduced efficiency": "Mimo svou pozici — nižší efektivita",
+  "⚠ Out of position — reduced efficiency": "⚠ Mimo svou pozici — nižší efektivita"
 }

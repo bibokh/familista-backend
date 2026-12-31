@@ -2729,5 +2729,8 @@
   "Not saved: no answer from the server": "未保存：服务器没有响应",
   "Open place": "空缺位置",
   "Now choose a place on the pitch": "现在选择球场上的位置",
-  "drag onto a starter, or press a player and then a place": "拖到首发球员上，或先按球员再按位置"
+  "drag onto a starter, or press a player and then a place": "拖到首发球员上，或先按球员再按位置",
+  "touch and hold a player to move": "长按球员即可移动",
+  "Out of position — reduced efficiency": "不在本位 — 效率降低",
+  "⚠ Out of position — reduced efficiency": "⚠ 不在本位 — 效率降低"
 }

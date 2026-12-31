@@ -3508,5 +3508,8 @@
   "Not saved: no answer from the server": "لم تُحفظ: الخادم لا يستجيب",
   "Open place": "مركز شاغر",
   "Now choose a place on the pitch": "اختر الآن مكانًا في الملعب",
-  "drag onto a starter, or press a player and then a place": "اسحبه فوق أحد الأساسيين، أو اضغط على لاعب ثم على مكان"
+  "drag onto a starter, or press a player and then a place": "اسحبه فوق أحد الأساسيين، أو اضغط على لاعب ثم على مكان",
+  "touch and hold a player to move": "اضغط مطولًا على لاعب لتحريكه",
+  "Out of position — reduced efficiency": "خارج مركزه — فعالية أقل",
+  "⚠ Out of position — reduced efficiency": "⚠ خارج مركزه — فعالية أقل"
 }

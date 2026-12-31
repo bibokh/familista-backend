@@ -2729,5 +2729,8 @@
   "Not saved: no answer from the server": "Tidak disimpan: pelayan tidak menjawab",
   "Open place": "Tempat kosong",
   "Now choose a place on the pitch": "Sekarang pilih tempat di padang",
-  "drag onto a starter, or press a player and then a place": "seret ke pemain utama, atau tekan pemain kemudian tempatnya"
+  "drag onto a starter, or press a player and then a place": "seret ke pemain utama, atau tekan pemain kemudian tempatnya",
+  "touch and hold a player to move": "sentuh dan tahan pemain untuk mengalihkannya",
+  "Out of position — reduced efficiency": "Di luar posisi — keberkesanan berkurang",
+  "⚠ Out of position — reduced efficiency": "⚠ Di luar posisi — keberkesanan berkurang"
 }

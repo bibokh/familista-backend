@@ -3555,6 +3555,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
   margin-bottom: 24px;
   transition: color 0.15s;
 }
+@media (pointer: coarse){ .sq-back-btn{ min-width:44px; min-height:44px; } }
 .sq-back-btn:hover{ color: var(--tx-1, #f1f5f9); }
 .sq-sub-title-row{
   display: flex;
@@ -4668,7 +4669,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sqmd-markings{ position:absolute; inset:0; width:100%; height:100%; }
 .sqmd-slot{ position:absolute; transform:translate(-50%,-50%); z-index:2; }
 /* Premium floating tactical markers (Top Eleven style) — no black rectangles */
-.sqmd-card{ width:58px; background:none; border:none; box-shadow:none; padding:0; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:grab; user-select:none; -webkit-user-select:none; touch-action:none; transition:transform .13s cubic-bezier(.2,.7,.3,1); will-change:transform; }
+.sqmd-card{ width:58px; background:none; border:none; box-shadow:none; padding:0; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:grab; user-select:none; -webkit-user-select:none; touch-action:manipulation; -webkit-touch-callout:none; transition:transform .13s cubic-bezier(.2,.7,.3,1); will-change:transform; }
 .sqmd-card:active{ cursor:grabbing; }
 .sqmd-portrait{ position:relative; width:42px; height:42px; border-radius:50%; flex:0 0 auto; transition:box-shadow .13s ease; }
 .sqpm-av{ position:absolute; inset:0; width:100%; height:100%; border-radius:50%; overflow:hidden; background:linear-gradient(180deg,#22304c,#0f1a30); box-shadow:inset 0 0 0 2px rgba(255,255,255,.14); }
@@ -4686,7 +4687,7 @@ body.club-theme .nav-item--workspace.active .nav-icon{ color: var(--sel-ink) !im
 .sqmd-card.is-bad .sqmd-portrait{ box-shadow:0 0 0 2px #f87171, 0 0 14px rgba(248,113,113,.55); }
 /* name + position labels float over the pitch */
 .sqmd-label{ display:flex; flex-direction:column; align-items:center; line-height:1.06; pointer-events:none; }
-.sqmd-card-nm{ font-size:9.5px; font-weight:800; color:#f6f9ff; max-width:64px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8); }
+.sqmd-card-nm,.sqmd-open-nm{ font-size:9.5px; font-weight:800; color:#f6f9ff; max-width:64px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.8); }
 .sqmd-card-pos{ font-size:8px; font-weight:700; letter-spacing:.02em; color:#d6def0; text-shadow:0 1px 3px rgba(0,0,0,.9); }
 .sqmd-card--opp .sqmd-card-nm,.sqmd-card--opp .sqmd-card-pos{ color:#e4edff; }
 /* hover: subtle lift + scale (GPU transform only) */
@@ -6065,15 +6066,27 @@ select.trn-input{ appearance:none; cursor:pointer; }
 /* On one row the names are read whole first; the rating tiles, which can stand in two rows, give way. */
 @media (min-width:1401px){ .sqtc-heads.is-solo .has-lineup .sqtc-head-id{ flex:0 0 auto; max-width:220px; } .sqtc-heads.is-solo .has-lineup .sqtc-chips{ flex-shrink:20; } }
 @media (max-width:1400px){ .sqtc-head.has-lineup{ flex-wrap:wrap; } .has-lineup .sqtc-save{ order:3; flex:1 1 100%; flex-wrap:wrap; margin:0; padding:0; border:0; } .has-lineup .sqtc-save-t{ flex:1 1 250px; } }
-@media (max-width:560px){ .has-lineup .sqtc-save{ order:2; } .has-lineup .sqtc-chips{ order:3; } .has-lineup .sqtc-save-b{ flex:1 1 100%; } .has-lineup .sqtc-save-b .sq-mbtn{ flex:1 1 0; } }
-@media (pointer: coarse){ .sqtc-save-b,.sqtc-save-b .sq-mbtn{ min-height:44px; } .sqmd-bench-chip[data-action]{ min-height:44px; } }
+@media (max-width:560px){ .has-lineup .sqtc-chips{ order:2; } .has-lineup .sqtc-save{ order:3; } .has-lineup .sqtc-save-b{ flex:1 1 100%; } .has-lineup .sqtc-save-b .sq-mbtn{ flex:1 1 0; } }
+@media (pointer: coarse){ .sqtc-save-b,.sqtc-save-b .sq-mbtn,.sqtc-tab,.sqtc-opp-toggle,.sqcmp-ib,.sqmd-bench-chip{ min-height:44px; } .sqcmp-x{ min-width:44px; min-height:44px; } }
 /* Below 1024px the page scrolls and the board has no height to share out: the pitch takes its own, or it is not there. */
-@media (max-width:1024px){ #sq-sub-formation :is(.sqtc-content--overview,.sqtc-overview,.sqtc-shared-wrap){ flex:0 0 auto; } }
-@media (max-width:560px){ #sq-sub-formation .sqmd-pitch--shared{ aspect-ratio:1 / 1.1; } }
+@media (max-width:1024px){ :is(#sq-sub-formation,.at-formation-cmd) :is(.sqtc-content--overview,.sqtc-overview,.sqtc-shared-wrap){ flex:0 0 auto; } .sqtc-shared-wrap .sqmd-pitch--shared{ min-height:450px; } }
+/* A phone held upright. The pitch stands, our goal at the bottom; whether it does is decided once, by _sqPitchUp in app.js, and
+   the pitch carries the answer. A marker is as small as a finger allows, and a player takes the width his neighbours leave him. The
+   control that saves is the last thing above the pitch, so where the lineup stands and the lineup are seen together. */
+@media (max-width:560px){ .sqfp-board--cmd{ padding-inline:8px; } .sqtc{ padding-inline:10px; } .sqtc-nav{ order:-1; } .sqtc-opp-toggle + .sqtc-side-lbl--solo{ display:none; } }
+.sqtc-shared-wrap .sqmd-pitch--up{ aspect-ratio:1 / 1.72; min-height:545px; max-height:none; }
+.sqmd-pitch--up .sqmd-card{ width:100%; gap:1px; }
+.sqmd-pitch--up :is(.sqmd-portrait,.sqmd-open-ring){ width:34px; height:34px; }
+.sqmd-pitch--up .sqmd-meta{ top:-4px; }
+.sqmd-pitch--up .sqmd-num{ left:-7px; }
+.sqmd-pitch--up :is(.sqmd-instr,.sqmd-ovr){ bottom:0; }
+.sqmd-pitch--up .sqmd-label{ width:calc(100% - 4px); }
+.sqmd-pitch--up :is(.sqmd-card-nm,.sqmd-open-nm){ font-size:11px; max-width:100%; }
+.sqmd-pitch--up .sqcmp{ top:8px; max-height:calc(100% - 16px); overflow-y:auto; overscroll-behavior:contain; }
 /* A place of the shape nobody stands in, and the player picked from the bench for it. */
 .sqmd-open-ring{ width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; color:var(--sel-tx); border:2px dashed color-mix(in srgb, var(--sel-tx) 75%, transparent); background:color-mix(in srgb, var(--sel-tx) 8%, transparent); }
 .sqmd-card--open{ cursor:default; }
-.sqmd-card--open .sqmd-card-nm{ max-width:none; }
+.sqmd-open-nm{ max-width:none; }
 .sqmd-card--open.sqsub-target .sqmd-open-ring{ border-color:var(--green-l); box-shadow:0 0 12px var(--green-l); }
 .sqmd-bench-chip[aria-pressed="true"]{ background:color-mix(in srgb, var(--lg-accent) 16%, transparent); border-color:var(--lg-accent); }
 .sqmd-card[data-action="sqBenchPlace"] .sqpm-av,.sqmd-card[data-action="sqBenchPlace"] .sqmd-open-ring{ box-shadow:0 0 0 2px var(--lg-accent); }
@@ -6089,9 +6102,11 @@ select.trn-input{ appearance:none; cursor:pointer; }
 .sqmd-zonelayer{ position:absolute; inset:0; z-index:1; pointer-events:none; }
 .sqmd-zone{ position:absolute; border-radius:5px; background:rgba(244,183,64,.12); border:1.5px solid rgba(244,183,64,.6); box-shadow:inset 0 0 14px rgba(244,183,64,.12); display:flex; align-items:flex-start; justify-content:flex-start; overflow:hidden; }
 .sqmd-zone span{ font-size:8px; font-weight:800; color:#fde68a; text-shadow:0 1px 2px rgba(0,0,0,.65); padding:2px 4px; }
-.sqmd-bench-chip[data-sub],.sqmd-bench-chip[data-sub-opp]{ cursor:grab; touch-action:none; }
+.sqmd-bench-chip[data-sub],.sqmd-bench-chip[data-sub-opp]{ cursor:grab; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .sqmd-bench-chip[data-sub]:active,.sqmd-bench-chip[data-sub-opp]:active{ cursor:grabbing; }
 .sqmd-bench-hint{ font-style:normal; font-size:9px; font-weight:600; color:#7e8aa0; margin-left:6px; text-transform:none; letter-spacing:0; }
+.sqmd-hold-hint{ display:none; }
+@media (hover: none){ .sqmd-bench-hint{ font-size:11px; } .sqmd-hold-hint{ display:block; margin:3px 0 0; } }   /* no mouse: how a finger does it */
 .sqcmp{ position:absolute; top:30px; right:8px; width:236px; max-width:calc(100% - 16px); background:rgba(10,16,30,.97); border:1px solid rgba(255,255,255,.16); border-radius:13px; padding:11px 12px; z-index:20; box-shadow:0 18px 50px rgba(0,0,0,.6); }
 .sqcmp-hd{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
 .sqcmp-hd span{ font-size:12px; font-weight:800; color:#f1f5f9; }

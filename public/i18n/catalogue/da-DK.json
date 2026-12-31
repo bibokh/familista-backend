@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Ikke gemt: serveren svarer ikke",
   "Open place": "Ledig plads",
   "Now choose a place on the pitch": "Vælg nu en plads på banen",
-  "drag onto a starter, or press a player and then a place": "træk hen på en startspiller, eller tryk på en spiller og så på en plads"
+  "drag onto a starter, or press a player and then a place": "træk hen på en startspiller, eller tryk på en spiller og så på en plads",
+  "touch and hold a player to move": "hold fingeren på en spiller for at flytte",
+  "Out of position — reduced efficiency": "Uden for sin position — lavere effektivitet",
+  "⚠ Out of position — reduced efficiency": "⚠ Uden for sin position — lavere effektivitet"
 }

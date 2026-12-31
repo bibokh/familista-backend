@@ -2739,5 +2739,8 @@
   "Not saved: no answer from the server": "Nesalvată: serverul nu răspunde",
   "Open place": "Loc liber",
   "Now choose a place on the pitch": "Alege acum un loc pe teren",
-  "drag onto a starter, or press a player and then a place": "trage peste un titular sau apasă pe un jucător și apoi pe un loc"
+  "drag onto a starter, or press a player and then a place": "trage peste un titular sau apasă pe un jucător și apoi pe un loc",
+  "touch and hold a player to move": "ține apăsat pe un jucător pentru a-l muta",
+  "Out of position — reduced efficiency": "În afara poziției — eficiență redusă",
+  "⚠ Out of position — reduced efficiency": "⚠ În afara poziției — eficiență redusă"
 }

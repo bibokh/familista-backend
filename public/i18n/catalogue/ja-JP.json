@@ -2729,5 +2729,8 @@
   "Not saved: no answer from the server": "保存できません：サーバーの応答なし",
   "Open place": "空き枠",
   "Now choose a place on the pitch": "ピッチ上の場所を選んでください",
-  "drag onto a starter, or press a player and then a place": "スタメンにドラッグ、または選手を押してから場所を押す"
+  "drag onto a starter, or press a player and then a place": "スタメンにドラッグ、または選手を押してから場所を押す",
+  "touch and hold a player to move": "選手を長押しして移動",
+  "Out of position — reduced efficiency": "本来のポジション外 — 効果が低下",
+  "⚠ Out of position — reduced efficiency": "⚠ 本来のポジション外 — 効果が低下"
 }
