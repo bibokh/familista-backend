@@ -301,7 +301,27 @@ emergency stop. Each step is its own pull request, merged only on the Owner's ap
 | M4b-1 | Check runs prepared by the office, started by the Owner on GitHub, read back | Merged; demonstrated once |
 | M5-1 | An approved brief handed to a separate Claude Code session; its pull request followed, read-only | Merged; in production, runs in the Lab only |
 | M5-2 | A GitHub identity for Claude that is not the Owner's, and required review on `main` | Stage A (secrets, cache, backup and restore) verified, one scheduled backup still to come; the identity, required review and write access are not approved |
-| Pilot | Recorded work: four Claude Code agents (security, engineering, quality assurance, design) do real tasks in a session the Owner opens; the office shows their verified records | In review; the Lab shows running and confidential tasks, production the published ones |
+| Pilot | Recorded work: four Claude Code agents (security, engineering, quality assurance, design) do real tasks in a session the Owner opens; the office shows their verified records | Done; its five published records stay |
+| Organisation | The pilot extended to the Owner's nine engineering roles, with orders, criteria, limits per role, independent verdicts and integration | Built and tested, waiting for review. No role is operational before its records prove it |
+
+**The engineering organisation.** Nine roles, decided by the Owner on 31 December 2026 and held in
+`src/platform/office/team.ts`: Solution Architect & Team Leader (also integration, DevOps and documentation),
+Frontend, Backend (also database engineering), UI/UX, Mobile, QA, Machine Learning, Embedded Systems, Security. The
+Owner's request is an *order* held by the Architect. It is split into *tasks*, each with criteria set before the work
+begins; every finished task is judged by another agent in a *verification*, one verdict per criterion, each resting on
+a command that agent ran, and bound to the task's digest; `integrate` joins only commits so judged. A failed task is
+put right by a correcting task, which is judged like any other. QA judges everyone; the Architect judges QA.
+
+How far a role has got is computed from verified records and cannot be entered: *configured* (it has an identity, a
+definition and limits), *executable* (it has run commands through the recorder), *tested* (it closed a task with a
+result and every check passed), *operational* (its verifier passed such a task on every criterion).
+`npm run lab:office-work -- team` prints it, and the office shows it above the records.
+
+A role's limits hold at three points: a hook in each definition asks the guard before Claude Code runs a command or
+edits a file; the recorder asks it again before it starts a command, and reads every commit's files from git; only the
+Architect pushes, assigns and integrates, only a verifier gives a verdict, and nobody merges, deploys, writes to GitHub or changes the rules in `.claude/`, `CLAUDE.md` and
+`lab/office/`. The hook runs for an agent started by its definition: in a trusted workspace, as a subagent or with
+`claude --agent`. A session that leads without one is held by the recorder only.
 
 **Recorded work.** An agent is defined in `.claude/agents/` and bound to one office agent identity. It works in a
 Claude Code session, not on the server, and runs what counts as evidence through the recorder

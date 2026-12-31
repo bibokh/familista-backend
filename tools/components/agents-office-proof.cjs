@@ -8,7 +8,7 @@
  *   · the Owner sets an objective in the form; it is recorded as one platform loop run with eleven hash-chained events,
  *     three of them readings taken by the agents' read-only tools, five completed agent tasks and one approval
  *     requested by the Executive Director, waiting for the Owner;
- *   · the task board, a task's deliverable, the organisation (18 departments, 7 with a Lab agent) and the capability
+ *   · the task board, a task's deliverable, the organisation (18 departments, 9 with a Lab agent) and the capability
  *     table are drawn from what the server recorded; at 1440 and 390 in English and at 1440 in German and Arabic:
  *     nothing overflows sideways, Arabic runs right to left, German and Arabic are translated, axe (WCAG 2.2 AA) finds
  *     nothing in the office, the Owner's words are printed as written, touch targets are 44 × 44, no CSP violation;
@@ -40,7 +40,8 @@
  *     what GitHub does not enforce, are named; closing goes through the dialog, merges nothing and ends the readings;
  *     at 1440 and 390 in English and at 1440 in German and Arabic. The pull requests are constructed in GitHub's shapes:
  *     no session has worked a hand-off yet (tests/helpers/office-github.cjs);
- *   · recorded work: what agents really ran, from their verified records; a changed record is named and not shown;
+ *   · recorded work: what agents really ran, from their verified records; a changed record is named and not shown. Above
+ *     it the nine engineering roles, each only as far as its records prove: operational takes another agent's PASS;
  *   · the open governance and security risks are listed under what the office can do;
  *   · a coach and a club administrator can neither read nor write the office (negative control);
  *   · outside the Lab the office shows its organisation and says that work runs in the Lab only; a new objective is
@@ -183,7 +184,7 @@ module.exports = async function p40(H) {
         await page.click('[data-of-section="organisation"]');
         await page.waitForSelector('#ar-office .ar-of-dept', { timeout: 10000 });
         const org = await page.evaluate(() => ({ depts: document.querySelectorAll('#ar-office .ar-of-dept').length, active: document.querySelectorAll('#ar-office .ar-of-dept--active').length }));
-        check('P40 the organisation shows 18 departments, seven of them with a Lab agent', org.depts === 18 && org.active === 7, org);
+        check('P40 the organisation shows 18 departments, nine of them with a Lab agent', org.depts === 18 && org.active === 9, org);
         await shot(page, 'organisation-1440-en');
         await page.click('[data-of-section="capabilities"]');
         await page.waitForSelector('#ar-office .ar-of-table, #ar-office table', { timeout: 10000 });
@@ -259,11 +260,14 @@ module.exports = async function p40(H) {
         fs.writeFileSync(path.join(dir, id, 'record.json'), JSON.stringify(r));
         return r;
       };
-      const start = (title, assignment) => ['task.assigned', null, { at: at(0), title, assignment, executor: 'CLAUDE_CODE_AGENT', definition: { path: '.claude/agents/software-engineer.md', sha256: 'a'.repeat(64) }, baseCommit: 'b'.repeat(40) }];
+      const start = (title, assignment, more) => ['task.assigned', null, { at: at(0), title, assignment, ...more, executor: 'CLAUDE_CODE_AGENT', definition: { path: '.claude/agents/backend-developer.md', sha256: 'a'.repeat(64) }, baseCommit: 'b'.repeat(40) }];
       const ran = (m, label, exitCode, more) => ['command.finished', null, { label, command: 'npx jest tests/agents-office-work.unit.test.ts --runInBand', check: true, expect: 0, exitCode, startedAt: at(m), finishedAt: at(m + 1), ms: 61000, outputSha256: 'c'.repeat(64), log: 'logs/x.log', commit: 'b'.repeat(40), ...more }];
-      put('PROOF-DONE', 'platform.office-engineering', [start('A change with its tests', HOSTILE), ran(1, 'The tests fail without the change', 1, { expect: 1 }), ran(3, 'The tests pass with the change', 0),
+      const criteria = ['The change is refused to another club', HOSTILE];
+      const done = put('PROOF-DONE', 'platform.office-engineering', [start('A change with its tests', HOSTILE, { kind: 'TASK', order: 'PROOF-ORDER', criteria }), ran(1, 'The tests fail without the change', 1, { expect: 1 }), ran(3, 'The tests pass with the change', 0),
         ['artifact.recorded', 'COMMIT', { at: at(5), label: 'The change', ref: 'd'.repeat(40) }], ['command.refused', 'PUSH_TO_MAIN', { at: at(6), label: 'Push', why: 'x' }],
         ['result.recorded', 'TESTS', { at: at(6), label: 'Tests run', value: '34' }], ['gate.waiting', 'MERGE', { at: at(7), about: 'The draft pull request' }], ['task.finished', 'SUCCEEDED', { at: at(8) }]]);
+      put('PROOF-CHECK', 'platform.office-quality', [start('The change, judged', 'Judge it.', { kind: 'VERIFICATION', order: 'PROOF-ORDER', criteria, verifies: { taskId: 'PROOF-DONE', digest: done.digest } }), ran(9, 'Another club is refused', 0),
+        ...criteria.map((criterion) => ['verdict.recorded', 'PASS', { at: at(10), criterion, evidence: 2, note: '' }]), ['artifact.recorded', 'REPORT', { at: at(10), label: 'Verdict', sha256: 'e'.repeat(64) }], ['task.finished', 'SUCCEEDED', { at: at(11) }]]);
       put('PROOF-FAILED', 'platform.office-quality', [start('An independent check of the change', 'Try to prove it wrong.'), ran(9, 'Keyboard only', 1), ['artifact.recorded', 'REPORT', { at: at(10), label: 'Verdict', sha256: 'e'.repeat(64) }], ['task.finished', 'FAILED', { at: at(11), reason: 'One control cannot be reached by keyboard.' }]]);
       put('PROOF-LIVE', 'platform.office-design', [start('A surface being improved', 'One improvement.'), ran(12, 'Before the change', 0, { check: false })]);
       const forged = put('PROOF-FORGED', 'platform.office-security', [start('Forged', 'x'), ran(1, 'Sweep', 1), ['artifact.recorded', 'REPORT', { at: at(2), label: 'r', sha256: 'f'.repeat(64) }]]);
@@ -290,15 +294,29 @@ module.exports = async function p40(H) {
             });
             check(`P40 recorded work ${name}: a task opens by keyboard with its checks, commands, commit and what waits`, r.checks === 2 && r.commands === 2 && !!r.commit && r.focused && r.live, { ...r, text: undefined });
             check(`P40 recorded work ${name}: a changed record is named and not shown (negative control), and an agent's text stays text`, !r.forged && r.named && r.images === 0 && r.text.includes(HOSTILE), { forged: r.forged, named: r.named, images: r.images });
+            const team = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-office .ar-of-table tbody tr')).map((tr) => Array.from(tr.cells).map((c) => c.textContent.trim())));
+            const expected = { 'en-GB': ['Proven operational', 'Tested', 'Configured'], 'de-DE': ['Nachweislich einsatzbereit', 'Getestet', 'Eingerichtet'], ar: ['جاهزية مُثبتة', 'مُختبَر', 'مُعدّ'] }[locale];
+            const [up, tested, set] = expected;
+            check(`P40 recorded work ${name}: the nine roles stand as their records prove, and a changed record proves nothing (negative control)`,
+              JSON.stringify(team.map((x) => x[1])) === JSON.stringify([set, set, up, tested, set, tested, set, set, set]), team.map((x) => x.slice(0, 2)));
             const o = await office$(page);
             check(`P40 recorded work ${name}: nothing overflows sideways${mobile ? ', every control at least 44 × 44' : ''}`, o.sideways <= 0 && o.small === 0, { sideways: o.sideways, small: o.small });
-            const inner = await page.evaluate(() => Array.from(document.querySelectorAll('#ar-office *')).filter((e) => { const cs = getComputedStyle(e); return e.clientWidth > 0 && cs.overflowX === 'visible' && cs.display !== 'inline' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.ar-sr'); }).slice(0, 5).map((e) => e.className + ' ' + e.scrollWidth + '>' + e.clientWidth));
+            // On a phone a table's header row is there for screen readers only: clipped to one pixel, each cell naming itself instead.
+            const inner = await page.evaluate(() => { const hiddenHead = (e) => { const h = e.closest('thead'); return !!h && h.getBoundingClientRect().width <= 1; }; return Array.from(document.querySelectorAll('#ar-office *')).filter((e) => { const cs = getComputedStyle(e); return e.clientWidth > 0 && cs.overflowX === 'visible' && cs.display !== 'inline' && e.scrollWidth > e.clientWidth + 1 && !e.closest('.ar-sr') && !hiddenHead(e); }).slice(0, 5).map((e) => e.className + ' ' + e.scrollWidth + '>' + e.clientWidth); });
             check(`P40 recorded work ${name}: no text runs out of its box`, inner.length === 0, inner);
             const ax = await runAxe(page, '#ar-office');
             check(`P40 recorded work ${name}: axe (WCAG 2.2 AA) finds nothing`, ax.length === 0, ax);
             check(`P40 recorded work ${name}: no page error, no CSP violation`, log.errors.filter((e) => /pageerror/.test(e)).length === 0 && (await csp(page)).length === 0, log.errors.slice(0, 3));
             await shot(page, 'recorded-' + name);
+            await page.evaluate(() => document.querySelector('#ar-office .ar-of-table').closest('.ar-panel').scrollIntoView({ block: 'start' }));
+            await settle(page);
+            await shot(page, 'team-' + name);
             if (name === '1440-en') {
+              await page.click('[data-of-record="PROOF-CHECK"]');
+              await page.waitForSelector('[data-of-record="PROOF-CHECK"][aria-pressed="true"]', { timeout: 10000 });
+              const v = await page.evaluate(() => ({ text: document.querySelector('#ar-of-record').textContent, passed: document.querySelectorAll('#ar-of-record .ar-of-crit li').length }));
+              check('P40 recorded work: a verification names the task it judges and gives each criterion its verdict and evidence', v.passed === 2 && v.text.includes('PROOF-DONE') && v.text.includes('event 2') && v.text.includes('Passed') && !v.text.includes('Quality review') && v.text.includes(HOSTILE), v);
+              await shot(page, 'recorded-verdict-1440-en');
               await page.click('[data-of-record="PROOF-FAILED"]');
               await page.waitForSelector('#ar-of-record .ar-of-check--crit', { timeout: 10000 });
               const f = await page.evaluate(() => document.querySelector('#ar-of-record').textContent);

@@ -13,6 +13,7 @@ import * as path from 'path';
 import * as vm from 'vm';
 import { forbiddenCommand, localDatabase } from '../lab/office/guard';
 import { officeAgentRegistry } from '../src/platform/office/organisation';
+import { LEAD, roleOfAgent } from '../src/platform/office/team';
 import {
   checksOf, outcomeIssues, summariseWork, verifyWork, withEvent, type WorkRecord,
 } from '../src/platform/office/work';
@@ -99,7 +100,9 @@ describe('the recorder, as a process', () => {
       { cwd: ROOT, encoding: 'utf8', env: { ...clean, FAMILISTA_ENV: 'LAB', FAMILISTA_OFFICE_WORK_DIR: dir, FAMILISTA_LAB_EXECUTIONS_DIR: path.join(dir, 'lab'), ...env } });
     return { code: r.status, text: `${r.stdout}${r.stderr}` };
   };
-  const assign = (id: string, ...more: string[]) => cli(['assign', id, '--agent', AGENT, '--definition', '.claude/agents/software-engineer.md', '--title', 'T', '--assignment', 'A', ...more]);
+  const assign = (id: string, ...more: string[]) => cli(['assign', id, '--agent', AGENT, '--order', 'ORDER-1', '--title', 'T', '--assignment', 'A', '--criterion', 'C', ...more]);
+  // A task belongs to an order the lead holds; how the two work together is agents-office-team.unit.test.ts.
+  beforeAll(() => { expect(cli(['assign', 'ORDER-1', '--agent', LEAD.agentId, '--title', 'O', '--assignment', 'What the Owner asked', '--criterion', 'C']).code).toBe(0); }, 60_000);
   const load = (id: string) => JSON.parse(fs.readFileSync(path.join(dir, id, 'record.json'), 'utf8')) as WorkRecord;
   const node = (js: string) => ['--', process.execPath, '-e', js];
 
@@ -196,7 +199,9 @@ describe('the reader', () => {
     for (const x of r.records) {
       expect(x.confidential).toBe(false);
       expect(officeAgentRegistry().get(x.agentId)).toBeTruthy();
-      expect(fs.existsSync(path.join(ROOT, x.definition!.path))).toBe(true);
+      const role = roleOfAgent(x.agentId)!;
+      expect([role.definition, ...role.formerDefinitions]).toContain(x.definition!.path);
+      expect(fs.existsSync(path.join(ROOT, role.definition))).toBe(true);
       expect(['SUCCEEDED', 'FAILED', 'BLOCKED']).toContain(x.state);
     }
   });
@@ -228,25 +233,6 @@ describe('the published contract', () => {
     const held = shape.safeParse(as(full));
     expect(held.success ? [] : held.error.issues.map((i) => [i.path.join('.'), i.message])).toEqual([]);
     expect(shape.safeParse(as(record(assigned, artifact, command('Unit tests', 1), finish('SUCCEEDED')))).success).toBe(false);
-  });
-});
-
-describe('the four agent definitions', () => {
-  const DIR = path.join(ROOT, '.claude', 'agents');
-  const head = (f: string) => /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(path.join(DIR, f), 'utf8'))![1];
-
-  it('name an office agent each, state their tools, and never delegate', () => {
-    const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.md')).sort();
-    expect(files).toEqual(['product-designer.md', 'qa-engineer.md', 'security-engineer.md', 'software-engineer.md']);
-    const bound = files.map((f) => /platform\.office-[a-z]+/.exec(fs.readFileSync(path.join(DIR, f), 'utf8'))?.[0]);
-    expect(bound).toEqual(['platform.office-design', 'platform.office-quality', 'platform.office-security', 'platform.office-engineering']);
-    for (const id of bound) expect(officeAgentRegistry().get(id!)).toBeTruthy();
-    for (const f of files) { expect(head(f)).toMatch(/^tools: /m); expect(head(f)).not.toMatch(/\b(Agent|Task)\b/); }
-  });
-
-  it('give the agent that judges a change no tool to edit it', () => {
-    expect(/^tools: (.*)$/m.exec(head('qa-engineer.md'))![1]).not.toMatch(/Edit|Write/);
-    expect(/^tools: (.*)$/m.exec(head('security-engineer.md'))![1]).not.toMatch(/Edit/);
   });
 });
 
@@ -288,6 +274,20 @@ describe('the office page: recorded work', () => {
     expect(h).toContain('0 of 1 passed');
     expect(h).toContain('<strong>Merging</strong>');
     expect(h).toContain(`/commit/${'d'.repeat(40)}"`);
+  });
+
+  it('draws a verification with the task it judges and a verdict on every criterion, and no name in the script is given twice', async () => {
+    const criteria = ['Refused to another club', 'Kept after a reload'];
+    const v = (criterion: string, code: string): E => ({ type: 'verdict.recorded', agentId: AGENT, code, detail: { at: AT, criterion, evidence: 2, note: 'Seen in the answer' } });
+    const h = await draw(shown(record({ ...assigned, detail: { ...assigned.detail, kind: 'VERIFICATION', order: 'ORDER-1', criteria, verifies: { taskId: 'TASK-7', digest: 'a'.repeat(64) } } },
+      command('Unit tests', 0), v(criteria[0], 'PASS'), v(criteria[1], 'FAIL'), artifact, finish('SUCCEEDED'))));
+    expect(h).toContain('Verdict: Failed');
+    expect(h).toMatch(/Refused to another club<\/bdi> <span class="ar-chip ar-chip--ok">Passed<\/span>/);
+    expect(h).toMatch(/Kept after a reload<\/bdi> <span class="ar-chip ar-chip--crit">Failed<\/span>/);
+    expect(h).toContain('TASK-7');
+    // The script is one function: a second "var" of the same name silently replaces the first, and with it the words on screen.
+    const names = [...fs.readFileSync(path.join(ROOT, 'public/agents-room/office.js'), 'utf8').matchAll(/^ {2}(?:var|function) ([A-Za-z_$]+)/gm)].map((m) => m[1]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
 
   it('prints what an agent wrote as text, and never links an address a record carries', async () => {

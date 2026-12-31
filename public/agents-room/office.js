@@ -16,6 +16,8 @@
        verified record says — commands, exit codes, checks, results and what
        waits for the Owner. Published records everywhere, a task still running
        in the Lab only. A record that does not verify is named, never shown.
+       Above them, the nine engineering roles and how far each has proved
+       itself, computed by the server from those records alone.
 
    It has one writer and five calls: the Owner sets an objective, asks for the
    result of a check run they started on GitHub, hands off a brief they approved,
@@ -68,6 +70,12 @@
     OPEN_PULL_REQUEST: 'Opening a pull request', MERGE: 'Merging', DEPLOY: 'Deploying', MIGRATE_PRODUCTION: 'Migrating the production database',
     CHANGE_PERMISSIONS: 'Changing permissions', PUBLISH_FINDINGS: 'Publishing the findings',
   };
+  // How far a role has proved itself (src/platform/office/team.ts), what a record is, and a verdict on one criterion (work.ts).
+  var ROLE_KIND = { CONFIGURED: 'none', EXECUTABLE: 'none', TESTED: 'info', OPERATIONAL: 'ok' };
+  var ROLE_LABEL = { CONFIGURED: 'Configured', EXECUTABLE: 'Executable', TESTED: 'Tested', OPERATIONAL: 'Proven operational' };
+  var WORK_KIND_LABEL = { ORDER: 'Order', TASK: 'Task', VERIFICATION: 'Verification' };
+  var JUDGED_KIND = { PASS: 'ok', FAIL: 'crit', NOT_TESTED: 'none', INCOMPLETE: 'none' };
+  var JUDGED_LABEL = { PASS: 'Passed', FAIL: 'Failed', NOT_TESTED: 'Not tested', INCOMPLETE: 'Not complete' };
   var STATE_KIND = { RUNNING: 'info', WAITING_APPROVAL: 'info', SUCCEEDED: 'ok', REJECTED: 'crit', STOPPED: 'warn', REFUSED: 'crit', BUDGET_EXHAUSTED: 'warn', EXPIRED: 'none' };
   var STATE_LABEL = {
     RUNNING: 'Running', WAITING_APPROVAL: 'Waiting for your decision', SUCCEEDED: 'Approved', REJECTED: 'Rejected',
@@ -511,6 +519,11 @@
     var a = (OF.data && OF.data.agents || []).filter(function (x) { return x.id === id; })[0];
     return a ? TX(a.title) : (id ? code(id) : '—');
   }
+  /** An engineering role's own title: one of the nine identities also works objectives under its department's. */
+  function roleTitle(id) {
+    var r = (OF.data && OF.data.engineering || []).filter(function (x) { return x.agentId === id; })[0];
+    return r ? TX(r.title) : agentTitle(id);
+  }
   function deptTitle(id) {
     var d = (OF.data && OF.data.departments || []).filter(function (x) { return x.id === id; })[0];
     return d ? TX(d.title) : (id ? code(id) : '—');
@@ -543,7 +556,7 @@
   }
   /** The fields this screen cannot draw without. An absent field is reported, never drawn as empty. */
   function missing(d) {
-    return ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work', 'recorded'].filter(function (k) { return !d || !(k in d); });
+    return ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work', 'engineering', 'recorded'].filter(function (k) { return !d || !(k in d); });
   }
   function load() {
     OF.loading = true; OF.error = null;
@@ -1265,10 +1278,28 @@
     var all = OF.data.recorded.records;
     return all.filter(function (r) { return r.taskId === OF.record; })[0] || all[0] || null;
   }
+  /** The nine roles. The status and every figure come from the server, which computes them from the verified records below. */
+  function engineeringHtml() {
+    var all = OF.data.engineering, up = all.filter(function (r) { return r.status === 'OPERATIONAL'; }).length;
+    var rows = all.map(function (r) {
+      var e = r.evidence;
+      // On a phone a row is a card and a cell names itself; the role's title and its status chip need no name.
+      var cell = function (l, v, cls) { return '<td' + (l ? ' data-l="' + esc(T(l)) + '"' : '') + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; };
+      return '<tr>' + cell('', '<strong>' + TX(r.title) + '</strong>' + (r.carries.length ? '<div class="ar-of-note">' + esc(T('Also answers for')) + ': ' + r.carries.map(TX).join(' · ') + '</div>' : ''))
+        + cell('', chip(ROLE_KIND[r.status] || 'none', lbl(ROLE_LABEL, r.status), '', 'ar-chip--xs'))
+        + cell('Evidence', e.assigned ? esc(tf('%d of %d tasks succeeded', e.succeeded, e.assigned)) + ' · ' + esc(tf('%d verified', e.confirmed)) + ' · ' + esc(tf('%d of %d checks passed', e.checksPassed, e.checksTotal))
+          + (e.defectsFound ? ' · ' + esc(tf('%d failed criteria found', e.defectsFound)) : '') : esc(T('No recorded work yet')), 'ar-of-note')
+        + cell('Verified by', TX(r.verifiedBy), 'ar-of-note') + '</tr>';
+    }).join('');
+    return panel('Engineering organisation', '<p class="ar-wf-notice">' + esc(T('Configured: defined with its limits, nothing has run. Executable: it has run commands through the recorder. Tested: it closed a task with a result and every check passed. Proven operational: another agent judged such a task and passed every criterion.')) + '</p>'
+      + '<div class="ar-table-wrap"><table class="ar-table ar-of-table"><caption class="ar-sr">' + esc(T('The nine engineering roles and what their records prove')) + '</caption><thead><tr>'
+      + ['Role', 'Status', 'Evidence', 'Verified by'].map(function (h) { return '<th scope="col">' + esc(T(h)) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>',
+    esc(tf('%d of %d proven operational', up, all.length)));
+  }
   function recordedHtml() {
     var d = OF.data.recorded, now = shownRecord();
     if (!d.records.length && !d.invalid.length) {
-      return emptyState('No recorded work yet', T(d.live
+      return engineeringHtml() + emptyState('No recorded work yet', T(d.live
         ? 'A task appears here as soon as an agent is assigned it with the recorder in this Lab.'
         : 'A record appears here once the change that carries it is merged. Work still running is shown in the Lab only.'));
     }
@@ -1276,25 +1307,26 @@
       var on = !!now && r.taskId === now.taskId;
       return '<li><button class="ar-wf-run' + (on ? ' is-on' : '') + '" type="button" data-of-record="' + esc(r.taskId) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-controls="ar-of-record">'
         + '<span class="ar-wf-run-t">' + user(r.title) + '</span>'
-        + '<span class="ar-wf-run-m">' + chip(RECORD_KIND[r.state] || 'none', lbl(RECORD_LABEL, r.state), '', 'ar-chip--xs') + '</span>'
-        + '<span class="ar-wf-run-d">' + agentTitle(r.agentId) + ' · ' + esc(when(r.finishedAt || r.assignedAt)) + '</span></button></li>';
+        + '<span class="ar-wf-run-m">' + chip(RECORD_KIND[r.state] || 'none', lbl(RECORD_LABEL, r.state), '', 'ar-chip--xs') + (r.verdict ? chip(JUDGED_KIND[r.verdict] || 'none', ts('Verdict: %s', lbl(JUDGED_LABEL, r.verdict)), '', 'ar-chip--xs') : '') + '</span>'
+        + '<span class="ar-wf-run-d">' + roleTitle(r.agentId) + ' · ' + esc(when(r.finishedAt || r.assignedAt)) + '</span></button></li>';
     }).join('') + '</ul>', esc(num(d.records.length))) : '';
     // A record that does not verify is named with what is wrong with it. Nothing it claims is shown.
     var bad = d.invalid.length ? panel('Not shown: records that do not verify', '<ul class="ar-of-lines">' + d.invalid.map(function (x) {
       return '<li>' + code(x.file) + ': ' + x.issues.map(code).join(' ') + '</li>';
     }).join('') + '</ul>', esc(num(d.invalid.length))) : '';
-    return '<div class="ar-of-grid"><div class="ar-of-col">' + list + bad + '</div><div class="ar-of-main" id="ar-of-record">' + (now ? recordHtml(now) : '') + '</div></div>';
+    return engineeringHtml() + '<div class="ar-of-grid"><div class="ar-of-col">' + list + bad + '</div><div class="ar-of-main" id="ar-of-record">' + (now ? recordHtml(now) : '') + '</div></div>';
   }
   /** One task as its record says. Titles, labels and findings are the agent's own words, so they are data, never translated. */
   function recordHtml(r) {
     var failed = r.checks.filter(function (c) { return !c.ok; }).length;
     var head = '<section class="ar-panel"><div class="ar-wf-head"><div><h2 class="ar-wf-title">' + user(r.title) + '</h2><div class="ar-wf-meta">'
-      + chip(RECORD_KIND[r.state] || 'none', lbl(RECORD_LABEL, r.state), '', 'ar-chip--sm') + '<span>' + agentTitle(r.agentId) + '</span><span>' + code(r.taskId) + '</span>'
+      + chip(RECORD_KIND[r.state] || 'none', lbl(RECORD_LABEL, r.state), '', 'ar-chip--sm') + '<span>' + esc(lbl(WORK_KIND_LABEL, r.kind)) + '</span><span>' + roleTitle(r.agentId) + '</span><span>' + code(r.taskId) + '</span>'
       + (r.source === 'LAB' ? '<span>' + esc(T('In this Lab only')) + '</span>' : '') + (r.confidential ? '<span>' + esc(T('Confidential')) + '</span>' : '') + '</div></div>'
       + chip('ok', T('History verified'), tf('%d events, each hash-linked to the one before', r.events), 'ar-chip--sm') + '</div>'
       + '<p class="ar-of-desc">' + user(r.assignment) + '</p>'
       + (r.reason ? '<p class="ar-of-lead">' + user(r.reason) + '</p>' : '')
       + '<div class="ar-of-cols"><div>' + kv('Assigned', esc(when(r.assignedAt))) + kv('Finished', r.finishedAt ? esc(when(r.finishedAt)) : '—')
+      + (r.order ? kv('Part of order', code(r.order)) : '') + (r.verifies ? kv('Judges', code(r.verifies.taskId)) : '') + (r.corrects ? kv('Corrects', code(r.corrects)) : '')
       + kv('Commands run', esc(num(r.commands.length))) + kv('Time in commands', esc(tf('%d s', Math.round(r.commandMs / 1000)))) + '</div><div>'
       + kv('Executed by', esc(T('Claude Code agent'))) + kv('Identity', code(r.agentId))
       + kv('Definition', r.definition ? cmd(r.definition.path) + ' ' + code(K.short(r.definition.sha256, 10)) : '—')
@@ -1302,6 +1334,14 @@
     var waits = r.gates.length ? panel('Waiting for you', '<ul class="ar-of-lines">' + r.gates.map(function (g) {
       return '<li><strong>' + esc(lbl(GATE_WAITS_LABEL, g.gate)) + '</strong>: ' + user(g.about) + '</li>';
     }).join('') + '</ul>', esc(num(r.gates.length))) : '';
+    // What had to be true, set before the work began; a verification answers each with a verdict and the command it rests on.
+    var criteria = r.criteria.length ? panel('Criteria', '<ol class="ar-of-crit">' + r.criteria.map(function (c) {
+      var v = r.verdicts.filter(function (x) { return x.criterion === c; })[0];
+      return '<li>' + user(c) + (v ? ' ' + chip(JUDGED_KIND[v.verdict] || 'none', lbl(JUDGED_LABEL, v.verdict), '', 'ar-chip--xs') + (v.evidence ? ' <span class="ar-of-item-m">' + esc(tf('event %d', v.evidence)) + '</span>' : '')
+        + (v.note ? '<div class="ar-of-item-m">' + user(v.note) + '</div>' : '') : '') + '</li>';
+    }).join('') + '</ol>', r.verdict ? esc(lbl(JUDGED_LABEL, r.verdict)) : esc(num(r.criteria.length))) : '';
+    var joined = r.integration ? panel('Joined work', kv('Commit', commitLink(r.integration.commit)) + kv('Verified tasks', r.integration.tasks.map(code).join(' '))
+      + (r.integration.leftOut.length ? kv('Left out', r.integration.leftOut.map(code).join(' ')) : '')) : '';
     var checks = panel('Checks', r.checks.length ? '<ul class="ar-of-checks">' + r.checks.map(function (c) {
       return '<li class="ar-of-check ar-of-check--' + (c.ok ? 'ok' : 'crit') + '"><span class="ar-of-check-m" aria-hidden="true">' + (c.ok ? '✓' : '✕') + '</span><span class="ar-sr">' + esc(T(c.ok ? 'Passed' : 'Failed')) + '</span>'
         + '<span class="ar-of-item-b">' + user(c.label) + '<span class="ar-of-item-m">' + esc(c.exitCode === null ? T('No exit code') : tf('Exit code %d', c.exitCode)) + ' · '
@@ -1325,7 +1365,7 @@
         + esc(c.exitCode === null ? T('No exit code') : tf('Exit code %d', c.exitCode)) + (ok ? '' : ' · ' + esc(T('Not as expected'))) + (ok && c.expect !== 0 ? ' · ' + esc(T('As expected')) : '')
         + ' · ' + esc(tf('%d s', Math.round(c.ms / 1000))) + ' · ' + esc(when(c.startedAt)) + ' · ' + code(K.short(c.outputSha256, 10)) + '</span></span></li>';
     }).join('') + '</ol>', esc(T('The last value is the digest of the full output'))) : '';
-    return head + waits + '<div class="ar-of-pair">' + checks + left + '</div>' + found + refused + log;
+    return head + waits + criteria + joined + '<div class="ar-of-pair">' + checks + left + '</div>' + found + refused + log;
   }
   function commitLink(sha) {
     return /^[0-9a-f]{40}$/.test(sha) ? '<a class="ar-of-runlink" href="https://github.com/' + GITHUB_REPO + '/commit/' + sha + '" target="_blank" rel="noopener noreferrer">' + code(K.short(sha, 10)) + '</a>' : code(sha);

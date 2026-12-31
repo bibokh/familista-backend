@@ -1748,6 +1748,11 @@ const OfficeWorkRecordSchema = z.object({
   taskId: z.string().min(1), agentId: z.string().min(1), title: z.string().min(1), assignment: z.string().min(1), executor: z.string().min(1),
   definition: z.object({ path: z.string().min(1), sha256: Sha256 }).strict().nullable(), confidential: z.boolean(), baseCommit: z.string().nullable(),
   state: z.enum(['ASSIGNED', 'WORKING', 'SUCCEEDED', 'FAILED', 'BLOCKED']), reason: z.string().nullable(),
+  kind: z.enum(['ORDER', 'TASK', 'VERIFICATION']), order: z.string().nullable(), assignedBy: z.string().nullable(), criteria: z.array(z.string().min(1)),
+  verifies: z.object({ taskId: z.string().min(1), digest: Sha256 }).strict().nullable(), corrects: z.string().nullable(),
+  verdict: z.enum(['PASS', 'FAIL', 'INCOMPLETE']).nullable(),
+  verdicts: z.array(z.object({ criterion: z.string().min(1), verdict: z.enum(['PASS', 'FAIL', 'NOT_TESTED']), seq: Count, evidence: Count.nullable(), note: z.string() }).strict()),
+  integration: z.object({ seq: Count, commit: z.string().min(1), tasks: z.array(z.string().min(1)), leftOut: z.array(z.string().min(1)) }).strict().nullable(),
   assignedAt: z.string().min(1), finishedAt: z.string().nullable(),
   commands: z.array(z.object({
     seq: Count, label: z.string(), command: z.string().nullable(), check: z.boolean(), expect: Count, exitCode: Count.nullable(),
@@ -1760,6 +1765,16 @@ const OfficeWorkRecordSchema = z.object({
   gates: z.array(z.object({ seq: Count, gate: z.enum(['OPEN_PULL_REQUEST', 'MERGE', 'DEPLOY', 'MIGRATE_PRODUCTION', 'CHANGE_PERMISSIONS', 'PUBLISH_FINDINGS']), about: z.string() }).strict()),
   // Only a record that verifies is shown (office/work-store.ts); any other is named under `invalid`.
   events: Count, digest: Sha256, verified: z.literal(true), issues: z.array(z.never()), source: z.enum(['PUBLISHED', 'LAB']),
+}).strict();
+/** One engineering role and what its records prove (office/team.ts). `status` is computed there, never stored. */
+const OfficeEngineeringRoleSchema = z.object({
+  role: z.enum(['ARCHITECT', 'FRONTEND', 'BACKEND', 'DESIGN', 'MOBILE', 'QA', 'ML', 'EMBEDDED', 'SECURITY']), title: z.string().min(1), agentId: z.string().min(1),
+  department: z.string().min(1), definition: z.string().min(1), writes: z.array(z.string().min(1)), carries: z.array(z.string().min(1)), verifiedBy: z.string().min(1),
+  status: z.enum(['CONFIGURED', 'EXECUTABLE', 'TESTED', 'OPERATIONAL']),
+  evidence: z.object({
+    assigned: Count, succeeded: Count, failed: Count, blocked: Count, open: Count, confirmed: Count, refuted: Count,
+    checksPassed: Count, checksTotal: Count, commands: Count, commandMs: Count, defectsFound: Count, lastTask: z.string().nullable(), lastAt: z.string().nullable(),
+  }).strict(),
 }).strict();
 export const AgentsOfficeOverviewSchema = z.object({
   contract: z.literal('familista.office/v1'),
@@ -1798,6 +1813,7 @@ export const AgentsOfficeOverviewSchema = z.object({
     performance: z.array(z.object({ agentId: z.string().min(1), department: z.string().nullable(), completed: Count, refused: Count, avgMs: z.number().nonnegative().nullable() }).strict()),
     cost: z.object({ tokens: Count, eur: z.number().nonnegative(), wallClockMs: Count, steps: Count }).strict(),
   }).strict().nullable(),
+  engineering: z.array(OfficeEngineeringRoleSchema).length(9),
   recorded: z.object({
     records: z.array(OfficeWorkRecordSchema),
     invalid: z.array(z.object({ file: z.string().min(1), source: z.enum(['PUBLISHED', 'LAB']), issues: z.array(z.string().min(1)).min(1) }).strict()),
@@ -2140,7 +2156,7 @@ export const OWNER_API_CONTRACTS: ApiContract[] = [
   {
     endpoint: '/system/agents/office', module: 'AI Agents Office',
     schema: AgentsOfficeOverviewSchema, consumer: 'public/agents-room/office.js',
-    reads: ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work', 'recorded'],
+    reads: ['lab', 'capabilities', 'risks', 'departments', 'agents', 'loop', 'stop', 'work', 'engineering', 'recorded'],
   },
   {
     endpoint: '/system/agents/publications', module: 'AI Agents Operations Room',

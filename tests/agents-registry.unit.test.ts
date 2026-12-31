@@ -334,7 +334,8 @@ describe('isolation', () => {
     // Recorded work: a record is chained and checked with the trace's rule, and nothing else of the agents module. The
     // server only reads records: what writes one, and starts a command, is the Lab's recorder.
     expect([...read('src/platform/office/work.ts').matchAll(/from '(\.\.\/agents\/[^']+)'/g)].map((m) => m[1])).toEqual(['../agents/trace-chain']);
-    for (const f of ['src/platform/office/work.ts', 'src/platform/office/work-store.ts']) {
+    expect([...read('src/platform/office/team.ts').matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[0])).toEqual(["import type { WorkSummary } from './work'"]);
+    for (const f of ['src/platform/office/work.ts', 'src/platform/office/work-store.ts', 'src/platform/office/team.ts']) {
       expect([f, /child_process|writeFile|\bfetch\(|authorizeAgentJob|platformAgentRegistry|\/lab\//.test(read(f))]).toEqual([f, false]);
     }
     // Office M3: the delivery readers and their way out import nothing of the agents module at all.

@@ -17,6 +17,14 @@
 // need a reason, and are as much a result as success. Sensitive actions are never
 // taken: the recorder refuses them, and a gate records what waits for the Owner.
 //
+// A record is one of three kinds:
+//   ORDER          what the Owner asked, held by the team's lead: the tasks it was
+//                  split into name it, and it ends with their integration
+//   TASK           one agent's piece of an order, with the criteria it must meet
+//   VERIFICATION   another agent's verdict on a closed task, criterion by criterion,
+//                  bound to that task's digest: a task changed afterwards has none
+// Who may hold, assign and verify what is the team's rule (team.ts).
+//
 // What this proves, and what it does not: the recorder ran these commands with
 // these results in this order. It cannot prove that the right commands were
 // chosen, and the machine it ran on is the session's. That is why an independent
@@ -41,7 +49,15 @@ export type ArtifactKind = typeof ARTIFACT_KINDS[number];
 export const OWNER_GATES = ['OPEN_PULL_REQUEST', 'MERGE', 'DEPLOY', 'MIGRATE_PRODUCTION', 'CHANGE_PERMISSIONS', 'PUBLISH_FINDINGS'] as const;
 export type OwnerGate = typeof OWNER_GATES[number];
 
-export const WORK_EVENTS = ['task.assigned', 'command.finished', 'command.refused', 'artifact.recorded', 'result.recorded', 'gate.waiting', 'task.finished'] as const;
+export const WORK_KINDS = ['ORDER', 'TASK', 'VERIFICATION'] as const;
+export type WorkKind = typeof WORK_KINDS[number];
+
+export const VERDICTS = ['PASS', 'FAIL', 'NOT_TESTED'] as const;
+export type Verdict = typeof VERDICTS[number];
+/** A verification as a whole. INCOMPLETE: a criterion has no verdict, or was not tested. */
+export type OverallVerdict = 'PASS' | 'FAIL' | 'INCOMPLETE';
+
+export const WORK_EVENTS = ['task.assigned', 'command.finished', 'command.refused', 'artifact.recorded', 'result.recorded', 'verdict.recorded', 'integration.recorded', 'gate.waiting', 'task.finished'] as const;
 export type WorkEventType = typeof WORK_EVENTS[number];
 
 export interface WorkRecord {
@@ -85,9 +101,86 @@ export function checksOf(r: WorkRecord): Array<CommandRun & { ok: boolean; runs:
   return [...last.values()].map((c) => ({ ...c, ok: c.exitCode === c.expect }));
 }
 
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+export interface Assignment {
+  kind: WorkKind;
+  /** The order this belongs to; null for an order itself and for the pilot's records, which had none. */
+  order: string | null;
+  /** Who assigned it: OWNER, or an office agent's id. */
+  assignedBy: string | null;
+  criteria: string[];
+  verifies: { taskId: string; digest: string } | null;
+  /** The task this one puts right after its verification failed. */
+  corrects: string | null;
+}
+
+export function assignmentOf(r: WorkRecord): Assignment {
+  const d = r.events.length ? detailOf(r.events[0]) : {};
+  const v = d.verifies as { taskId?: unknown; digest?: unknown } | null | undefined;
+  return {
+    kind: (WORK_KINDS as readonly unknown[]).includes(d.kind) ? d.kind as WorkKind : 'TASK',
+    order: typeof d.order === 'string' ? d.order : null, assignedBy: typeof d.assignedBy === 'string' ? d.assignedBy : null, criteria: strings(d.criteria),
+    verifies: v && typeof v.taskId === 'string' && typeof v.digest === 'string' ? { taskId: v.taskId, digest: v.digest } : null,
+    corrects: typeof d.corrects === 'string' ? d.corrects : null,
+  };
+}
+
+export interface CriterionVerdict { criterion: string; verdict: Verdict; seq: number; /** The command event it rests on. */ evidence: number | null; note: string }
+
+/** The last verdict given for each criterion, in the order of the criteria; one never judged is left out. */
+export function verdictsOf(r: WorkRecord): CriterionVerdict[] {
+  const last = new Map<string, CriterionVerdict>();
+  for (const e of r.events) {
+    if (e.type !== 'verdict.recorded') continue;
+    const d = detailOf(e);
+    last.set(String(d.criterion ?? ''), { criterion: String(d.criterion ?? ''), verdict: e.code as Verdict, seq: e.seq, evidence: typeof d.evidence === 'number' ? d.evidence : null, note: String(d.note ?? '') });
+  }
+  return assignmentOf(r).criteria.flatMap((c) => { const v = last.get(c); return v ? [v] : []; });
+}
+
+export function overallVerdict(r: WorkRecord): OverallVerdict | null {
+  const a = assignmentOf(r);
+  if (a.kind !== 'VERIFICATION') return null;
+  const v = verdictsOf(r);
+  if (v.some((x) => x.verdict === 'FAIL')) return 'FAIL';
+  return a.criteria.length > 0 && v.length === a.criteria.length && v.every((x) => x.verdict === 'PASS') ? 'PASS' : 'INCOMPLETE';
+}
+
+/** A verdict rests on a command of the same record: a PASS on one that ended as expected, a FAIL on any. */
+function verdictIssues(r: WorkRecord): string[] {
+  const a = assignmentOf(r);
+  const runs = new Map(commandsOf(r).map((c) => [c.seq, c]));
+  return r.events.filter((e) => e.type === 'verdict.recorded').flatMap((e) => {
+    const d = detailOf(e);
+    if (a.kind !== 'VERIFICATION') return [`VERDICT_OUTSIDE_VERIFICATION:${e.seq}`];
+    if (!(VERDICTS as readonly unknown[]).includes(e.code) || !a.criteria.includes(String(d.criterion ?? ''))) return [`VERDICT:${e.seq}`];
+    if (e.code === 'NOT_TESTED') return [];
+    const c = typeof d.evidence === 'number' && d.evidence < e.seq ? runs.get(d.evidence) : undefined;
+    return !c || (e.code === 'PASS' && c.exitCode !== c.expect) ? [`VERDICT_EVIDENCE:${e.seq}`] : [];
+  });
+}
+
+export interface Integration { seq: number; commit: string; tasks: string[]; leftOut: string[] }
+/** The last integration an order recorded: the commit that joins its verified tasks. */
+export function integrationOf(r: WorkRecord): Integration | null {
+  const e = r.events.filter((x) => x.type === 'integration.recorded').pop();
+  if (!e) return null;
+  const d = detailOf(e);
+  return { seq: e.seq, commit: String(d.commit ?? ''), tasks: strings(d.tasks), leftOut: strings(d.leftOut) };
+}
+
 /** Why this record may not close as SUCCEEDED. Empty means it may. */
 export function outcomeIssues(r: WorkRecord): string[] {
   const issues: string[] = [];
+  const { kind } = assignmentOf(r);
+  if (kind === 'VERIFICATION' && overallVerdict(r) === 'INCOMPLETE') issues.push('VERDICT_INCOMPLETE');
+  if (kind === 'ORDER') {
+    const joined = integrationOf(r);
+    if (!joined) issues.push('NOT_INTEGRATED');
+    // The checks of the parts say nothing about the whole: at least one has to have run on the joined commit.
+    else if (!checksOf(r).some((c) => c.ok && c.commit === joined.commit)) issues.push('NO_CHECK_ON_INTEGRATION');
+  }
   if (!r.events.some((e) => e.type === 'artifact.recorded')) issues.push('NO_ARTIFACT');
   if (!checksOf(r).length) issues.push('NO_CHECK');
   for (const c of checksOf(r)) if (!c.ok) issues.push(`CHECK_FAILED:${c.label}`);
@@ -109,6 +202,9 @@ export function verifyWork(r: WorkRecord): string[] {
     if ((e.type === 'task.assigned') !== (i === 0)) issues.push(`ASSIGNMENT:${e.seq}`);
     if (e.type === 'task.finished' && i !== r.events.length - 1) issues.push(`AFTER_END:${e.seq}`);
   });
+  const a = assignmentOf(r);
+  if ((a.kind === 'VERIFICATION') !== (a.verifies !== null) || a.verifies?.taskId === r.taskId) issues.push('VERIFIES');
+  issues.push(...verdictIssues(r));
   const end = r.events[r.events.length - 1];
   if (end.type === 'task.finished') {
     const before: WorkRecord = { ...r, events: r.events.slice(0, -1) };
@@ -122,6 +218,9 @@ export function verifyWork(r: WorkRecord): string[] {
 export interface WorkSummary {
   taskId: string; agentId: string; title: string; assignment: string; executor: string; definition: { path: string; sha256: string } | null;
   confidential: boolean; baseCommit: string | null; state: WorkState; reason: string | null;
+  kind: WorkKind; order: string | null; assignedBy: string | null; criteria: string[]; verifies: Assignment['verifies']; corrects: string | null;
+  /** A verification's judgement; null for any other kind. */
+  verdict: OverallVerdict | null; verdicts: CriterionVerdict[]; integration: Integration | null;
   assignedAt: string; finishedAt: string | null;
   /** Every command, in order. A confidential task's have no command line, only the label its agent gave. */
   commands: CommandRun[]; commandMs: number; refused: Array<{ seq: number; code: string; label: string }>;
@@ -147,6 +246,7 @@ export function summariseWork(r: WorkRecord): WorkSummary {
     confidential: first.confidential === true, baseCommit: typeof first.baseCommit === 'string' ? first.baseCommit : null,
     state: closed ? end.code as WorkOutcome : r.events.length === 1 ? 'ASSIGNED' : 'WORKING',
     reason: closed ? String(detailOf(end).reason ?? '') || null : null,
+    ...assignmentOf(r), verdict: overallVerdict(r), verdicts: verdictsOf(r), integration: integrationOf(r),
     assignedAt: String(first.at ?? ''), finishedAt: closed ? String(detailOf(end).at ?? '') : null,
     commands: runs, commandMs: runs.reduce((n, c) => n + c.ms, 0),
     refused: of('command.refused').map((e) => ({ seq: e.seq, code: String(e.code), label: String(detailOf(e).label ?? '') })),
