@@ -8,9 +8,10 @@
 // variables; what is stored is read out of the database. Each promise has its negative case: a save the server refuses, a
 // save that never arrives, a save somebody else overtook, a reader who may not save, a match that is not there.
 //
-// Where a proof cannot order an answer from the real server at the moment it needs it, `gate` stands in front of the
-// save and gives it: a slow server, a refusal, a line that is down, an answer that is lost, and the contract's version
-// check (409 when what is stored is not `expectedUpdatedAt`), which it decides from the row in the real database.
+// A conflict is the server's own: a second coach, signed in at another computer, saves in between. So are the session that
+// has ended, the two captains and the match that has begun. Where a proof cannot order an answer from the real server at the
+// moment it needs it, `gate` stands in front of the save and gives it: a slow server, a refusal to somebody who may save,
+// a line that is down, an answer that is lost.
 //
 //   PROOF_ONLY=P42 node tools/components/product-design-browser-proof.cjs <output-dir>
 'use strict';
@@ -21,11 +22,12 @@ const PASSWORD = 'Proof-Lineup-2026!';
 const id = (tail) => '42a00000-0000-4000-8000-' + String(tail).padStart(12, '0');
 const CLUB = id('a0'), TEAM = id('aa'), YOUTH = id('ab'), OTHER_CLUB = id('b0'), OTHER_TEAM = id('ba');
 const DAY = 86400000;
-const NEXT = { id: id('e1'), name: 'Rivalstone United' }, LATER = { id: id('e2'), name: 'Laterford Athletic' }, PAST = { id: id('e3'), name: 'Pastbury Rovers' };
+const NEXT = { id: id('e1'), name: 'Rivalstone United' }, LATER = { id: id('e2'), name: 'Laterford Athletic' }, SOONER = { id: id('e4'), name: 'Soonerville City' }, NEARBY = { id: id('e5'), name: 'Nearby Rangers' }, PAST = { id: id('e3'), name: 'Pastbury Rovers' };
 const PEOPLE = {
   coach: { id: id('c1'), account: 'HEAD_COACH', role: 'HEAD_COACH', team: TEAM },
   colleague: { id: id('c2'), account: 'ASSISTANT_COACH', role: 'ASSISTANT_COACH', team: TEAM },
   reader: { id: id('c3'), account: 'ANALYST', role: 'ANALYST', team: TEAM },
+  player: { id: id('c5'), account: 'PLAYER', role: 'PLAYER', team: TEAM },
   outsider: { id: id('c4'), account: 'CLUB_ADMIN', role: 'CLUB_ADMIN', club: OTHER_CLUB },
 };
 // Eighteen players: the best eleven for a 4-3-3 is clear, and there is somebody for every place on the bench.
@@ -64,9 +66,10 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
       document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(String(e.sourceFile || '').slice(-40) + ':' + e.lineNumber + ' ' + e.violatedDirective));
     }, opts.locale || 'en-GB');
     const page = await ctx.newPage();
-    page.errors = []; page.puts = [];
+    page.errors = []; page.puts = []; page.answers = [];
     page.on('pageerror', (e) => page.errors.push(e.message.slice(0, 200)));
     page.on('request', (r) => { if (r.method() === 'PUT' && /\/lineups$/.test(r.url())) page.puts.push({ match: r.url().split('/').slice(-2)[0], body: r.postDataJSON() }); });
+    page.on('response', (r) => { if (r.request().method() === 'PUT' && /\/lineups$/.test(r.url())) page.answers.push(r.status()); });
     await page.goto(BASE + '/', { waitUntil: 'load' });
     await signIn(page, who);
     return { ctx, page };
@@ -136,8 +139,24 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
       return r.continue();
     });
   }
-  /** The contract's version check, decided from the stored row. */
-  const versions = (body, row) => ('expectedUpdatedAt' in body && body.expectedUpdatedAt !== (row ? row.updatedAt.toISOString() : null) ? 409 : null);
+  /** A press that is two: with the pointer, with the keyboard, and with a key held down. `sel` is where it was aimed. */
+  const TWICE = {
+    'a double click': async (page, sel) => { const b = await page.locator(sel).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.click(x, y); await sleep(180); await page.mouse.click(x, y); },
+    'Enter pressed twice': async (page, sel) => { await page.focus(sel); await page.keyboard.press('Enter'); await sleep(180); await page.keyboard.press('Enter'); },
+    'Enter held down': async (page, sel) => { await page.focus(sel); for (let i = 0; i < 24; i++) { await page.keyboard.down('Enter'); await sleep(i ? 33 : 400); } await page.keyboard.up('Enter'); },
+  };
+  const asked = (page) => page.evaluate(() => { const d = document.querySelector('.fam-dlg'); return d && d.innerText.replace(/\s+/g, ' ').trim(); });
+  /** Opens what asks, and answers: 'open' theirs, 'mine' over it, true for the one question without a choice, null to leave it. */
+  async function decide(page, what, meanwhile) {
+    await press(page, act('sqLineupDecide'));
+    await page.waitForSelector('.fam-dlg', { timeout: 5000 });
+    const text = await asked(page);
+    if (typeof what === 'string') await page.selectOption('.fam-dlg select', what);
+    if (meanwhile) await meanwhile();
+    await page.click(what ? '.fam-dlg-ok' : '.fam-dlg-cancel');
+    await page.waitForSelector('.fam-dlg', { state: 'detached', timeout: 5000 });
+    return text;
+  }
   /** Where everything on the Squad page is, apart from the words inside the control. */
   const places = (page) => page.evaluate((q) => [...document.querySelectorAll('#pg-squad *')].filter((e) => !e.parentElement.closest(q) && !e.closest('#sq-lu-live')).map((e) => { const r = e.getBoundingClientRect(); return [String(e.className.baseVal === undefined ? e.className || e.tagName : e.tagName).slice(0, 40), [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 2) / 2).join()]; }), BOX);
   /** What is somewhere else than it was; nothing, when only the control's words changed. */
@@ -214,41 +233,76 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
   await press(A.page, SAVE);
   const refused = await until(A.page, 'failed');
   await shot(A.page, 'coach-refused');
-  check('P42 a refused save says so, keeps the board as it was and can be pressed again', refused.state === 'failed' && refused.line === '! Not saved: not allowed' && refused.buttons.join() === 'Save lineup' && same(mine, await board(A.page)), refused);
+  check('P42 a refused save says so, keeps the board as it was and can be pressed again', refused.state === 'failed' && refused.line === '! Not saved: not allowed Ask a club administrator' && refused.buttons.join() === 'Save lineup' && same(mine, await board(A.page)), refused);
   await gate(A.page, () => 'down');
   await press(A.page, SAVE);
   const lost = await until(A.page, 'failed');
-  check('P42 a save that never arrived says there is no connection, and keeps the board', lost.line === '! Not saved: no connection' && same(mine, await board(A.page)), lost);
+  check('P42 a save that never arrived says there is no connection, and keeps the board', lost.line === '! Not saved: no connection Check the network and save again' && same(mine, await board(A.page)), lost);
   const untouched = await stored(NEXT);
   check('P42 …and neither of them changed what is stored', untouched.updatedAt.getTime() === kept.updatedAt.getTime() && untouched.formation === '4-4-2', untouched.formation);
 
-  // ── 4 · somebody else saved meanwhile ───────────────────────────────────────────────────────────────────────────
-  await formation(B.page, '3-5-2');
-  await press(B.page, SAVE);
-  await until(B.page, 'saved');
-  const colleagues = await board(B.page), second = await stored(NEXT);
-  await gate(A.page, versions);
+  // His session ends in the middle of it. He signs in again in another tab, as the control says, and his board is still here.
+  await A.page.unroute('**/lineups');
+  await A.ctx.clearCookies(); await A.page.evaluate(() => { State.token = null; });       // neither the cookie nor the token it was given
   await press(A.page, SAVE);
-  const clash = await until(A.page, 'clash');
-  await shot(A.page, 'coach-conflict');
-  check('P42 a save that somebody overtook says so, keeps the coach’s board, and leaves theirs stored', clash.state === 'clash' && /Changed on another screen/.test(clash.line) && clash.buttons.join() === 'Open saved,Keep mine'
-    && same(mine, await board(A.page)) && (await stored(NEXT)).updatedAt.getTime() === second.updatedAt.getTime() && A.page.puts.at(-1).body.expectedUpdatedAt === kept.updatedAt.toISOString(), { clash, stored: second.formation });
-  await press(A.page, act('sqLineupOpen'));
-  const opened = await until(A.page, 'saved');
-  check('P42 "Open saved" opens theirs', opened.state === 'saved' && same(colleagues, await board(A.page)), opened);
-  await formation(A.page, '4-1-4-1');
-  await formation(B.page, '5-3-2'); await press(B.page, SAVE); await until(B.page, 'saving'); await until(B.page, 'saved');
-  const third = await stored(NEXT), insisted = await board(A.page);
-  await press(A.page, SAVE); await until(A.page, 'clash');
-  await press(A.page, act('sqLineupKeep'));
+  const ended = await until(A.page, 'failed'), stayed = await board(A.page);
+  const tab = await A.ctx.newPage();
+  await tab.goto(BASE + '/', { waitUntil: 'load' }); await signIn(tab, 'coach'); await tab.close();
+  await press(A.page, SAVE);
+  const back = await until(A.page, ['saved', 'clash']);
+  check('P42 a session that has ended is said, with what to do; signed in again in another tab, the board is still there and is saved', ended.line === '! Not saved: session ended Sign in again in another tab, then save' && same(mine, stayed)
+    && back.state === 'saved' && same(mine, await board(A.page)) && (await stored(NEXT)).formation === '4-2-3-1', { ended, back });
+
+  // ── 4 · somebody else saved meanwhile: a second coach at another computer, and the server's own 409 ─────────────
+  await reload(B.page, 'colleague'); await until(B.page, 'saved');
+  const saveAs = async (shape) => { await formation(B.page, shape); await press(B.page, SAVE); await until(B.page, 'saved'); return stored(NEXT); };
+  const shapes = ['3-5-2', '5-3-2', '3-4-3'], ownShapes = ['4-1-4-1', '4-4-2', '4-5-1'];
+  let n = 0;
+  for (const [how, go] of Object.entries(TWICE)) {
+    if (n) { await decide(A.page, 'open'); await until(A.page, 'saved'); }
+    const other = await saveAs(shapes[n]);
+    await formation(A.page, ownShapes[n]);
+    const his = await board(A.page);
+    await A.page.hover(SAVE); await sleep(400);
+    const p0 = await places(A.page), sent = A.page.puts.length;
+    await go(A.page, SAVE);
+    const now = await until(A.page, 'clash'); await sleep(400);
+    const p1 = await places(A.page), on = await A.page.evaluate(() => document.activeElement.dataset.action || document.activeElement.className), row = await stored(NEXT);
+    if (!n) await shot(A.page, 'coach-conflict');
+    check(`P42 ${how} on Save, when somebody overtook it, keeps the coach’s board and the colleague’s lineup, opens nothing and moves nothing`,
+      A.page.answers.at(-1) === 409 && A.page.puts.length === sent + 1 && now.state === 'clash' && /^! Changed on another screen \d.*Yours is on the board, not saved$/.test(now.line) && now.buttons.join() === 'Save lineup (off),Decide…'
+      && same(his, await board(A.page)) && !(await asked(A.page)) && row.updatedAt.getTime() === other.updatedAt.getTime() && row.formation === shapes[n] && on === 'sqLineupSave' && !moved(p0, p1).length,
+      { answer: A.page.answers.at(-1), now, focus: on, moved: moved(p0, p1), stored: row.formation });
+    n += 1;
+  }
+  const his = await board(A.page), other = await stored(NEXT), colleagues = await board(B.page);
+  const question = await decide(A.page, null);
+  await A.page.focus(act('sqLineupDecide')); await TWICE['Enter held down'](A.page, act('sqLineupDecide'));
+  const held = await asked(A.page), unread = await A.page.evaluate(() => { const c = document.querySelector('.fam-dlg select'); return c ? c.value : 'gone'; });
+  await shot(A.page, 'coach-decides');
+  for (let i = 0; i < 3 && await asked(A.page); i++) await A.page.keyboard.press('Escape');  // the list of answers closes first, then the question
+  check('P42 what decides asks first, names both ways out and the match, and a key held down on it chooses neither', /Which lineup should stay\?.*Rivalstone United.*Open it, and you can take yours back here/.test(question) && /Which lineup/.test(held) && unread === ''
+    && (await says(A.page)).state === 'clash' && same(his, await board(A.page)) && (await stored(NEXT)).updatedAt.getTime() === other.updatedAt.getTime(), { question, unread });
+  await decide(A.page, 'open');
+  const opened = await until(A.page, 'saved'), shown = await board(A.page);
+  await TWICE['Enter pressed twice'](A.page, act('sqLineupBack'));
+  const again2 = await until(A.page, 'clash'), returned = await board(A.page), at2 = await A.page.evaluate(() => document.activeElement.className);
+  check('P42 opening theirs can be taken back, and then nothing is saved: it is still his to decide', opened.state === 'saved' && opened.buttons.join() === 'Save lineup (off),Back to mine' && same(colleagues, shown) && same(his, returned)
+    && again2.buttons.join() === 'Save lineup (off),Decide…' && at2 === 'sqtc-save' && !(await asked(A.page)) && (await stored(NEXT)).updatedAt.getTime() === other.updatedAt.getTime(), { opened, again2, focus: at2 });
+  // While he is being asked, the colleague saves once more: what he answers is about the one he was told of.
+  let third;
+  await decide(A.page, 'mine', async () => { third = await saveAs('5-4-1'); });
+  const overtaken = await until(A.page, 'clash'), spared = await stored(NEXT);
+  await decide(A.page, 'mine');
   const keep = await until(A.page, 'saved');
-  check('P42 "Keep mine" saves the coach’s over the version he was told about', keep.state === 'saved' && (await stored(NEXT)).formation === '4-1-4-1' && A.page.puts.at(-1).body.expectedUpdatedAt === third.updatedAt.toISOString() && same(insisted, await board(A.page)), keep);
+  check('P42 his goes over the version he was told about, and not over a third', overtaken.state === 'clash' && spared.updatedAt.getTime() === third.updatedAt.getTime() && spared.formation === '5-4-1' && keep.state === 'saved' && (await stored(NEXT)).formation === '4-5-1'
+    && A.page.puts.at(-1).body.expectedUpdatedAt === third.updatedAt.toISOString() && same(his, await board(A.page)), { overtaken, keep });
   // The server kept it and the answer was lost: the page sends it again by itself, is told 409, and finds its own lineup there.
   let heard = 0;
-  await gate(A.page, (body, row) => (heard++ ? versions(body, row) : 'lost'));
+  await gate(A.page, () => (heard++ ? null : 'lost'));
   await formation(A.page, '4-4-2'); await press(A.page, SAVE);
   const own = await until(A.page, ['saved', 'clash', 'failed']);
-  check('P42 a save whose answer was lost is saved, not a conflict with itself', own.state === 'saved' && heard === 2 && (await stored(NEXT)).formation === '4-4-2', { own, heard });
+  check('P42 a save whose answer was lost is saved, not a conflict with itself', own.state === 'saved' && heard === 2 && A.page.answers.at(-1) === 409 && (await stored(NEXT)).formation === '4-4-2', { own, heard });
   await A.page.unroute('**/lineups');
 
   // ── 5 · a saved player leaves the squad; the keyboard fills his place ───────────────────────────────────────────
@@ -305,6 +359,48 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
   check('P42 after signing out, nothing of the lineup reaches the next account in that tab', there.length === 4 && left.length === 0, { control: there.length, left });
   await R.ctx.close();
 
+  // A player is told of no lineup before the match, so there is nothing to say to him: least of all that there is none.
+  const S = await open('player');
+  await toBoard(S.page); await sleep(500);
+  const hears = await S.page.evaluate((q) => ({ hub: document.querySelector('#sq-home').textContent, control: !!document.querySelector(q) }), BOX);
+  check('P42 a player, who is not told of a lineup before the match, is not told that there is none', !/No lineup yet/.test(hears.hub) && !hears.control, { control: hears.control });
+  await S.ctx.close();
+
+  // ── 6b · the match changes while the application is open ────────────────────────────────────────────────────────
+  await until(A.page, 'saved');
+  await fixture(SOONER, 1);
+  await A.page.evaluate(() => navTo('training')); await A.page.waitForSelector('#pg-training.active', { timeout: 15000 });
+  await toBoard(A.page);
+  const came = await until(A.page, 'last');
+  check('P42 a nearer match made meanwhile is the one named when the coach comes back to the board', /Soonerville City/.test(came.match) && /Last saved lineup: ?Rivalstone United/.test(came.line) && same(final, await board(A.page)), came);
+  await formation(A.page, '4-3-3');
+  const planned = await board(A.page), sentBefore = A.page.puts.length;
+  await fixture(NEARBY, 0.5);
+  await TWICE['a double click'](A.page, SAVE);
+  const nearer = await until(A.page, 'failed'); await sleep(300);
+  await shot(A.page, 'coach-nearer-match');
+  check('P42 a nearer match made while he arranges: a double click saves to neither, says why, and names the one that is next', /Nearby Rangers/.test(nearer.match) && nearer.line === '! Not saved: another match is next The next one is named above' && nearer.buttons.join() === 'Save lineup (off),Decide…'
+    && A.page.puts.length === sentBefore && !(await stored(SOONER)) && !(await stored(NEARBY)) && same(planned, await board(A.page)), nearer);
+  const which = await decide(A.page, true);
+  const there2 = await until(A.page, 'saved');
+  check('P42 …and goes to that one when he says so', /Save it for this match\?.*Nearby Rangers/.test(which) && there2.state === 'saved' && (await stored(NEARBY)).formation === '4-3-3' && !(await stored(SOONER)), { which, there2 });
+  await db.match.update({ where: { id: NEARBY.id }, data: { status: 'LIVE', scheduledAt: new Date(Date.now() - 60000) } });
+  const kickedOff = await stored(NEARBY);
+  await formation(A.page, '4-4-2'); await press(A.page, SAVE);
+  const begun = await until(A.page, 'failed');
+  check('P42 a match that has begun is said, and its lineup is left alone', /Soonerville City/.test(begun.match) && begun.line === '! Not saved: the match has begun The next one is named above' && (await stored(NEARBY)).updatedAt.getTime() === kickedOff.updatedAt.getTime() && !(await stored(SOONER)) && (await board(A.page)).formation === '4-4-2', begun);
+  await db.matchLineup.deleteMany({ where: { matchId: { in: [NEARBY.id, SOONER.id] } } }); await db.match.deleteMany({ where: { id: { in: [NEARBY.id, SOONER.id] } } });
+  await A.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const named = await A.page.waitForFunction((q) => /Rivalstone United/.test(document.querySelector(q + ' .sqtc-save-m').textContent), BOX, { timeout: 8000 }).then(() => true, () => false);
+  check('P42 and whoever comes back to the browser’s tab finds the match that is next by then', named, await says(A.page));
+  // Two of the eleven carry the band in the squad. The server takes one captain.
+  const two = { where: { id: { in: Object.keys(final.at).filter((pid) => nameOf(pid).number !== 9).slice(0, 2) } } };
+  await db.player.updateMany({ ...two, data: { isCaptain: true } });
+  await reload(A.page, 'coach'); await until(A.page, 'saved'); await formation(A.page, '4-3-3'); await press(A.page, SAVE);
+  const band = await until(A.page, 'failed');
+  check('P42 two captains are said, with what to do', A.page.answers.at(-1) === 400 && band.line === '! Not saved: two captains Put one of them on the bench, then save' && (await board(A.page)).formation === '4-3-3', band);
+  await db.player.updateMany({ ...two, data: { isCaptain: false } });
+
   // ── 7 · which match: the last saved one is opened and named; with none ahead there is no save ───────────────────
   await db.match.update({ where: { id: NEXT.id }, data: { status: 'FT', scheduledAt: new Date(Date.now() - DAY), homeScore: 0, awayScore: 0 } });
   await reload(B.page, 'colleague');
@@ -328,6 +424,19 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
   const phone = await P.page.evaluate((q) => { const b = (s) => { const r = document.querySelector('#sq-sub-formation ' + s).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }; const e = document.querySelector(q); return { pitch: b('.sqmd-pitch'), save: b('[data-action="sqLineupSave"]'), chip: b('.sqmd-bench-chip'), dir: getComputedStyle(e).direction, wide: document.documentElement.scrollWidth - innerWidth, text: e.innerText.replace(/Laterford Athletic/g, '') }; }, BOX);
   check('P42 on a phone the pitch is there, nothing runs sideways, and what is pressed is 44 pixels high', phone.pitch[1] > 280 && phone.wide <= 0 && phone.save[1] >= 44 && phone.chip[1] >= 44, phone);
   check('P42 in Arabic it reads right to left and nothing is left in English', phone.dir === 'rtl' && !/[A-Za-z]{3,}/.test(phone.text), phone.text);
+  // The colleague's save lies in between, and the coach taps twice, quickly, wherever on the button his finger is.
+  await db.matchLineup.update({ where: { matchId_side: { matchId: LATER.id, side: 'HOME' } }, data: { formation: '3-5-2', updatedAt: new Date() } });
+  await formation(P.page, '4-1-4-1'); await sleep(400); await P.page.locator(SAVE).scrollIntoViewIfNeeded(); await sleep(300);
+  const his3 = await board(P.page), row3 = await stored(LATER), size = await P.page.locator(SAVE).boundingBox(), held3 = await places(P.page), sent3 = P.page.puts.length;
+  for (const wait of [200, 0]) { await P.page.touchscreen.tap(size.x + size.width * 0.12, size.y + size.height / 2); await sleep(wait); }
+  const tapped2 = await until(P.page, 'clash'); await sleep(400);
+  const now3 = await P.page.locator(SAVE).boundingBox(), other3 = await P.page.locator(act('sqLineupDecide')).boundingBox();
+  await shot(P.page, 'phone-ar-conflict');
+  check('P42 a double tap on Save in a conflict keeps the coach’s board; what decides is beside Save and not where it was', tapped2.state === 'clash' && P.page.answers.at(-1) === 409 && P.page.puts.length === sent3 + 1 && same(his3, await board(P.page)) && !(await asked(P.page))
+    && (await stored(LATER)).updatedAt.getTime() === row3.updatedAt.getTime() && Math.abs(now3.x - size.x) < 1 && Math.abs(now3.width - size.width) < 1 && other3.x + other3.width <= now3.x && other3.height >= 44 && !moved(held3, await places(P.page)).length, { tapped2, size, other3 });
+  await P.page.tap(act('sqLineupDecide')); await P.page.waitForSelector('.fam-dlg'); const asks = await asked(P.page); await shot(P.page, 'phone-ar-decides');
+  await P.page.selectOption('.fam-dlg select', 'open'); await P.page.tap('.fam-dlg-ok'); await until(P.page, 'saved');
+  check('P42 in Arabic the question is asked in Arabic', !/[A-Za-z]{3,}/.test(asks.replace(/Laterford Athletic/g, '')), asks);
   const small = await board(P.page), on = Object.keys(small.at).find((pid) => nameOf(pid).position !== 'GK'), off = await P.page.evaluate(() => document.querySelector('#sq-sub-formation .sqmd-bench-chip').dataset.sub);
   await P.page.locator(chip(off)).scrollIntoViewIfNeeded(); await P.page.tap(chip(off));
   await P.page.locator(card(on)).scrollIntoViewIfNeeded(); await P.page.tap(card(on));
@@ -341,11 +450,20 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
   await P.page.locator('#sq-sub-formation .sqmd-pitch').scrollIntoViewIfNeeded(); await shot(P.page, 'phone-ar-pitch');
   check('P42 by touch, a player from the bench takes a place and the lineup is saved; nothing else moves', !!tapped.at[off] && !tapped.at[on] && kept2.positions.some((p) => p.playerId === off) && !moved(p0, p1).length, { moved: moved(p0, p1), in: nameOf(off).lastName, out: nameOf(on).lastName });
 
+  await db.match.update({ where: { id: LATER.id }, data: { awayTeam: 'Borussia Mönchengladbach' } });
   const G = await open('coach', { locale: 'de-DE' });
-  await toBoard(G.page); await until(G.page, 'saved');
-  await shot(G.page, 'de');
-  const cut = await G.page.evaluate(() => [...document.querySelectorAll('#sq-sub-formation .sqtc-head-nm, #sq-sub-formation .sqtc-save-n')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.innerText));
-  check('P42 in German, where the words are longest, both clubs’ names are read whole', !cut.length && /^Aufstellung gegen Laterford Athletic/.test((await says(G.page)).match), { cut, ...(await says(G.page)) });
+  const H = await open('coach', { locale: 'de-DE', viewport: { width: 390, height: 844 }, mobile: true });
+  // Every text in the board's head that is cut off where it stands.
+  const cut = (page) => page.evaluate(() => [...document.querySelectorAll('#sq-sub-formation .sqtc-heads *')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').map((e) => e.className + ': ' + e.innerText));
+  await toBoard(G.page); await until(G.page, 'saved'); await toBoard(H.page); await until(H.page, 'saved');
+  await shot(G.page, 'de'); await H.page.locator(BOX).scrollIntoViewIfNeeded(); await shot(H.page, 'phone-de');
+  const alone = await cut(G.page), hand = await cut(H.page), alongside = (await says(G.page)).match;
+  await G.page.evaluate(() => sqCmdToggleOpp()); await H.page.evaluate(() => sqCmdToggleOpp()); await sleep(400);
+  await shot(G.page, 'de-opponent');
+  const beside = await cut(G.page), hand2 = await cut(H.page);
+  check('P42 in German, where the words are longest, the match can be told by its name and nothing else in the head is cut: alone and beside the opponent, at 1440 and 390', !alone.length && !hand.length && !beside.length && !hand2.length
+    && /Borussia Mönchengladbach · \d/.test(alongside) && /Borussia Mönchengladbach · \d/.test((await says(H.page)).match), { alone, hand, beside, hand2, alongside });
+  await G.page.evaluate(() => sqCmdToggleOpp()); await H.ctx.close(); await sleep(300);
   const words = Object.fromEntries(fs.readdirSync(path.join(ROOT, 'public/i18n/catalogue')).filter((f) => /^[a-z]/.test(f)).map((f) => [f.slice(0, -5), JSON.parse(fs.readFileSync(path.join(ROOT, 'public/i18n/catalogue', f), 'utf8'))]));
   const fits = (page, opp) => page.evaluate(async ([q, all, withOpp]) => {
     if (withOpp) { sqCmdToggleOpp(); await new Promise((r) => setTimeout(r, 300)); }
@@ -354,18 +472,22 @@ module.exports = async function proofSquadLineup({ browser, check, OUT, ROOT, BA
     for (const tag of Object.keys(all)) {
       const w = (k) => all[tag][k] || k;
       const swap = (root) => root.querySelectorAll('span,button').forEach((x) => { if (!x.closest('[data-no-i18n]:not(.sqtc-save),[data-user-content]') && !x.children.length) x.textContent = w(x.textContent); });
+      const wide = (x) => x.scrollWidth - x.clientWidth, line = e.querySelector('.sqtc-save-s'), btns = e.querySelector('.sqtc-save-b');
       for (const st of [...Object.keys(_SQ_LU_SAYS), ...Object.keys(_SQ_LU_WHY)]) {
-        const why = _SQ_LU_WHY[st] ? st : ''; SQ_LU.why = why; SQ_LU.row = row;
-        e.dataset.lineup = why ? 'failed' : st;
-        e.querySelector('.sqtc-save-s').innerHTML = _sqLineupLine(why ? 'failed' : st); e.querySelector('.sqtc-save-b').innerHTML = _sqLineupButtons(why ? 'failed' : st); swap(e);
-        const line = e.querySelector('.sqtc-save-s > span'), btns = e.querySelector('.sqtc-save-b');
-        if (line.scrollWidth > line.clientWidth || btns.scrollWidth > btns.clientWidth + 1 || Math.abs(e.getBoundingClientRect().height - h) > 0.5) bad.push([tag, st, line.scrollWidth - line.clientWidth, btns.scrollWidth - btns.clientWidth]);
+        const why = _SQ_LU_WHY[st] ? st : '', next = _SQ_HUB.next; SQ_LU.why = why; SQ_LU.row = row;
+        for (const [ahead, gaveUp] of [[next, []], [next, [1]], [null, []], [null, [1]]]) {        // with a match ahead and without, and with a board to take back
+          _SQ_HUB.next = ahead; SQ_LU.mine = gaveUp;
+          e.dataset.lineup = why ? 'failed' : st;
+          line.innerHTML = _sqLineupLine(why ? 'failed' : st); btns.innerHTML = _sqLineupButtons(why ? 'failed' : st); swap(e);
+          const over = [...line.querySelectorAll('span:not(.sqtc-save-tie)'), ...btns.querySelectorAll('button')].filter((x) => wide(x) > 0).map((x) => x.textContent + ' +' + wide(x));
+          if (over.length || wide(btns) > 1 || Math.abs(e.getBoundingClientRect().height - h) > 0.5) bad.push([tag, st, over.join(), wide(btns)]);
+        }
+        _SQ_HUB.next = next; SQ_LU.mine = []; SQ_LU.why = '';
       }
     }
     return { box: [Math.round(e.getBoundingClientRect().width), h], languages: Object.keys(all).length, bad };
   }, [BOX, words, opp]);
   const w1 = await fits(G.page), w2 = await fits(G.page, true);
-  await shot(G.page, 'de-opponent');
   const w3 = await fits(P.page);
   check('P42 every sentence and button fits its place in every language, at 1440 alone, at 1440 beside the opponent and at 390', !w1.bad.length && !w2.bad.length && !w3.bad.length, { alone: { box: w1.box, bad: w1.bad.slice(0, 12), n: w1.bad.length }, beside: { box: w2.box, bad: w2.bad.slice(0, 12), n: w2.bad.length }, phone: { box: w3.box, bad: w3.bad.slice(0, 12), n: w3.bad.length }, languages: w1.languages });
 
