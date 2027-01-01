@@ -4,8 +4,8 @@ import vm from 'node:vm';
 
 /**
  * The first team's lineup belongs to a match and is kept on the server. Only an explicit save writes it, only the
- * eleven goes, "saved" is what the server answered, and nothing but the coach replaces what he arranged. The screen,
- * with the real server and database, is proved in tools/components/squad-lineup-proof.cjs (P42).
+ * eleven goes, "saved" is what the server answered, and nothing but the coach replaces what he arranged, by a step that a
+ * second press on Save cannot be. The screen, with the real server and database, is proved in tools/components/squad-lineup-proof.cjs (P42).
  */
 const APP = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
 const between = (a: string, b: string) => {
@@ -21,10 +21,13 @@ const match = (id: string, inMs: number, more: any = {}) => ({ id, scheduledAt: 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 1, 10, min)).toISOString();
 
 /** The page's own code for the board's seating, the reader and the lineup, with the browser and the server given. */
-function page(server: { matches?: any[]; rows?: Record<string, any[]>; put?: (id: string, body: any) => any; role?: string; access?: any } = {}) {
-  const rows = server.rows || {}, asked: string[] = [], puts: any[] = [], painted: string[] = [];
+function page(server: { matches?: any[]; rows?: Record<string, any[]>; put?: (id: string, body: any) => any; list?: (q: string) => any; role?: string; access?: any } = {}) {
+  const rows = server.rows || {}, asked: string[] = [], puts: any[] = [], painted: string[] = [], questions: any[] = [];
   const box: any = {
-    asked, puts, painted, window: {}, console, setTimeout, Promise,
+    asked, puts, painted, questions, answer: null, Object, Date,
+    _famConfirm: async (o: any) => { questions.push(o); return box.answer; }, _famForm: async (o: any) => { questions.push(o); return box.answer && { lineup: box.answer }; },
+    _thRefresh: async () => { box.asked.push('roster'); }, _sqFirstCtx: () => ({ refreshRoster: () => box._sqBuildMy() }),
+    window: {}, console, setTimeout, Promise,
     State: { user: { role: server.role || 'HEAD_COACH' } },
     club: 'club-1', _famActiveClubId: () => box.club, _thIsHydrated: () => true, _thTeamIdFor: () => TEAM, _sqSignedIn: () => true,
     _TA: { state: 'ready' }, _taLoad: () => 0, _acRole: () => box.State.user.role, _acAccess: () => server.access || { known: true, canManage: true },
@@ -32,7 +35,7 @@ function page(server: { matches?: any[]; rows?: Record<string, any[]>; put?: (id
     SQ_MY_IDS: null, SQ_POS_MY: {}, SQ_MY_SLOT: {}, _sqCmdMove: null, _sqSubDrag: null, _sqHubPaint: () => 0, _sqBoardRepaint: () => painted.push('board'),
     _sqEsc: (s: any) => String(s).replace(/[<>&"]/g, '?'), _sqDate: (d: string) => String(d).slice(0, 10), _sqHas: (v: any) => typeof v === 'number' && isFinite(v),
     MatchAPI: {
-      list: async (q: string) => { asked.push(q); const to = /[&?]to=([^&]+)/.exec(q), from = /from=([^&]+)/.exec(q); return { data: (server.matches || []).filter((m) => (from ? m.scheduledAt >= from[1] : m.scheduledAt <= to![1])) }; },
+      list: async (q: string, opts: any) => { asked.push(q); if (server.list) await server.list(q); if (!opts || !opts.fresh) throw new Error('a list that was read a moment ago'); const to = /[&?]to=([^&]+)/.exec(q), from = /from=([^&]+)/.exec(q); return { data: (server.matches || []).filter((m) => (from ? m.scheduledAt >= from[1] : m.scheduledAt <= to![1])) }; },
       getLineups: async (id: string) => { asked.push(id); return { data: rows[id] || [] }; },
       setLineup: async (id: string, body: any) => { puts.push({ id, body: JSON.parse(JSON.stringify(body)) }); return server.put!(id, body); },
     },
@@ -68,6 +71,23 @@ describe('which match, and which lineup', () => {
     await box._sqHubLoad();
     expect(box._SQ_HUB.next.id).toBe('near');
     expect(box.asked.slice(0, 2).every((q: string) => q.includes('teamId=' + TEAM))).toBe(true);
+  });
+  it('a match that has begun is not ahead, whatever time it was planned for', async () => {
+    const box = page({ matches: [match('live', HOUR, { status: 'LIVE' }), match('break', 2 * HOUR, { status: 'HALFTIME' }), match('near', 3 * HOUR)] });
+    await box._sqHubLoad();
+    expect(box._SQ_HUB.next.id).toBe('near');
+  });
+  it('is asked again whenever somebody comes to the page, to one of its boards, or back to the browser’s tab', () => {
+    const enter = between('function _pageActivate(', '// The same for whoever comes back'), nav = APP.slice(APP.indexOf("case 'squadNav': {"), APP.indexOf("case 'squadNavHome': {"));
+    const read: string[] = [], box: any = { document: { getElementById: (id: string) => ({ id, removeAttribute: () => 0 }) }, _mainLandmarkSoon: () => 0, _sqHubRefresh: () => read.push('read') };
+    vm.createContext(box); vm.runInContext(enter, box);
+    box._pageActivate('pg-training'); expect(read).toEqual([]);
+    box._pageActivate('pg-squad'); expect(read).toEqual(['read']);
+    expect(nav.split("_sqHubRefresh();").length).toBe(2);
+    const heard: Record<string, () => void> = {}, page2 = { hidden: false, querySelector: () => ({ id: 'pg-squad' }), addEventListener: (n: string, f: () => void) => { heard[n] = f; } };
+    vm.runInNewContext(between("if (typeof document !== 'undefined') document.addEventListener('visibilitychange'", '\n// One main landmark'), { document: page2, _sqHubRefresh: () => read.push('tab') });
+    heard.visibilitychange(); page2.hidden = true; heard.visibilitychange();
+    expect(read).toEqual(['read', 'tab']);
   });
   it('without a lineup of its own it opens the last one saved, before or after it, and never the opponent’s', async () => {
     const matches = [match('past', -DAY, { status: 'FT' }), match('next', DAY), match('theirs', 2 * DAY), match('later', 3 * DAY)];
@@ -164,17 +184,50 @@ describe('nothing but the coach replaces a lineup', () => {
     box.SQ_DEMO_PLAYERS = []; box._sqBuildMy();
     expect(where(box)).toEqual(where(coach));
   });
-  it('another club gets neither the board nor what was stored', async () => {
+  it('a player who is taken off the squad while the board is open leaves his place open, and nobody is moved for it', async () => {
+    const { box, coach } = await opened();
+    const id = box.SQ_MY_IDS[4];
+    vm.runInContext('var remove = ' + APP.slice(APP.indexOf('function (id) {', APP.indexOf('\n    removePlayer: function (id) {')), APP.indexOf('\n    // Repaint this team', APP.indexOf('\n    removePlayer: function (id) {'))).trim().replace(/,$/, ''), box);
+    box._sqSave = () => 0; box._sqBuildBoard = () => box._sqBuildMy();
+    expect(box.remove(id).id).toBe(id);
+    expect(where(box)).toEqual(where(coach).filter((p: any) => p[0] !== id));
+    expect(plain(box.SQ_MY_OPEN.map((o: any) => [o.pid, o.x, o.y]))).toEqual([[id, coach.SQ_POS_MY[id].x, coach.SQ_POS_MY[id].y]]);
+  });
+  it('another club gets neither the board nor what was stored: the switch itself forgets them', async () => {
     const { box } = await opened();
+    box._sqSetShape('4-3-3'); box.sqLineupOpen();
+    expect(box.SQ_LU.mine).toHaveLength(1);
     box.club = 'club-2';
     expect(box._sqLineupHeld()).toBe(false);
-    box._sqLineupForget();
+    box._thResetRoster = () => 0;
+    vm.runInContext(between('function _famClearClubScopedState(', '}\n') + '}', box);
+    box._famClearClubScopedState();
+    expect(plain(box.SQ_LU.mine)).toEqual([]);
     expect(plain([box._SQ_HUB.lineup, box._SQ_HUB.next, box.SQ_LU.row, box.SQ_MY_IDS, box.SQ_POS_MY, box.SQ_MY_OPEN])).toEqual([null, null, null, null, {}, []]);
   });
 });
 
+describe('nobody inherits it by signing out', () => {
+  it('signing out empties the page and replaces it, and does not wait for a server that is silent', async () => {
+    const gone: string[] = [], el = () => ({ style: {}, inert: false });
+    const box: any = {
+      console, Promise, JSON, Object, setTimeout: (f: () => void) => setTimeout(f, 1), State: { user: null, players: [] }, localStorage: { removeItem: () => 0 }, _famPlatformAuthorityReset: () => 0, _clubIdentReset: () => 0, famClearLoginForm: () => 0,
+      FamilistaAPI: { invalidateReadCache: () => 0, endSession: () => null, rawFetch: () => Promise.reject(new Error('silent')), beginSession: () => 0 }, FAM_CONFIG: { API_BASE: '' }, showToast: () => 0,
+      document: { getElementById: el, documentElement: { classList: { add: () => 0 } } },
+    };
+    box.window = { localStorage: { getItem: () => null, setItem: () => 0 }, sessionStorage: { clear: () => 0, setItem: () => 0, getItem: () => null }, addEventListener: () => 0, location: { pathname: '/', replace: (p: string) => gone.push(p) } };
+    vm.createContext(box);
+    vm.runInContext(between('const FamSession = (function () {', '})();\n') + '})();' + between('function doLogout() {', '}\n') + '}', box);
+    Object.assign(box.State, { user: { id: 'u1' }, players: [1], lineup: 'x' });
+    box.doLogout(); await new Promise((r) => setTimeout(r, 20));
+    expect([gone, plain(box.State)]).toEqual([['/'], { user: null, players: [] }]);
+  });
+});
+
+const say = (box: any) => box._sqLineupLine(box._sqLineupState()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const buttons = (box: any) => [...box._sqLineupButtons(box._sqLineupState()).matchAll(/class="([^"]*)" data-action="(\w+)"[^>]*aria-disabled="(\w+)"/g)].map((m: any) => (/is-second/.test(m[1]) ? '2 ' : '1 ') + m[2] + (m[3] === 'true' ? ' off' : ''));
+
 describe('saved means the server kept it', () => {
-  const say = (box: any) => box._sqLineupLine(box._sqLineupState()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   it('says "Saving…" until the answer, sends one request for two presses, and then says when', async () => {
     let answer: (v: any) => void = () => 0;
     const { box, server } = await opened({ put: () => new Promise((r) => { answer = r; }) });
@@ -188,8 +241,10 @@ describe('saved means the server kept it', () => {
     expect(box._sqLineupBody().expectedUpdatedAt).toBe(at(9));
   });
   it.each([
-    [{ status: 403, code: 'FORBIDDEN' }, 'Not saved: not allowed'], [{ status: 404 }, 'Not saved: match or player gone'], [{ status: 400 }, 'Not saved: refused by the server'], [{ status: 422 }, 'Not saved: refused by the server'],
-    [{ status: 0, code: 'NETWORK' }, 'Not saved: no connection'], [{ status: 0, code: 'TIMEOUT' }, 'Not saved: no answer from the server'], [{ status: 503 }, 'Not saved: no answer from the server'],
+    [{ status: 403, code: 'FORBIDDEN' }, 'Not saved: not allowed Ask a club administrator'], [{ status: 404 }, 'Not saved: match or player gone Check the eleven and save again'],
+    [{ status: 400 }, 'Not saved: refused by the server Check the eleven and save again'], [{ status: 422 }, 'Not saved: refused by the server Check the eleven and save again'],
+    [{ status: 401, code: 'AUTH' }, 'Not saved: session ended Sign in again in another tab, then save'], [{ status: 0, code: 'NETWORK' }, 'Not saved: no connection Check the network and save again'],
+    [{ status: 0, code: 'TIMEOUT' }, 'Not saved: no answer from the server Wait a moment and save again'], [{ status: 503 }, 'Not saved: no answer from the server Wait a moment and save again'],
   ])('%j is said as "%s", with the board as it was and the save open again', async (error, words) => {
     const { box } = await opened({ put: async () => { throw error; } });
     box._sqSetShape('4-3-3'); const mine = where(box);
@@ -203,18 +258,13 @@ describe('saved means the server kept it', () => {
     box._sqSetShape('4-3-3'); await box.sqLineupSave();
     expect(box._sqLineupState()).toBe('failed');
   });
-  it('overtaken by another one: it says so, keeps the board, and either opens theirs or saves over that version', async () => {
-    const { box, server } = await opened({ put: async (_: string, body: any) => { if (body.expectedUpdatedAt !== server.rows.next[0].updatedAt) throw { status: 409 }; return { data: (server.rows.next = [keep(body, at(30))])[0] }; } });
-    const theirs = keep({ ...box._sqLineupBody(), formation: '5-3-2' }, at(20)); server.rows.next = [theirs];
-    box._sqSetShape('4-3-3'); const mine = where(box);
+  it('two captains are the reason only when the eleven has two', async () => {
+    const { box } = await opened({ put: async () => { throw { status: 400 }; } });
+    box._sqSetShape('4-3-3'); await box.sqLineupSave();
+    expect(say(box)).toBe('! Not saved: refused by the server Check the eleven and save again');
+    box._sqFind(box.SQ_MY_IDS.find((id: string) => id !== 'p6')).captain = true;
     await box.sqLineupSave();
-    expect([box._sqLineupState(), where(box)]).toEqual(['clash', mine]);
-    expect(box._sqLineupButtons('clash').match(/sqLineup\w+/g)).toEqual(['sqLineupOpen', 'sqLineupKeep']);
-    await box.sqLineupKeep();
-    expect([box._sqLineupState(), box.puts.at(-1).body.expectedUpdatedAt, server.rows.next[0].formation]).toEqual(['saved', at(20), '4-3-3']);
-    server.rows.next = [keep({ ...theirs }, at(40))];
-    box._sqSetShape('4-4-2'); await box.sqLineupSave(); box.sqLineupOpen();
-    expect([box.SQ_FORM.myFormation, box._sqLineupState()]).toEqual(['5-3-2', 'saved']);
+    expect(say(box)).toBe('! Not saved: two captains Put one of them on the bench, then save');
   });
   it('overtaken by itself, because its first answer was lost, it is saved', async () => {
     const { box, server } = await opened({ put: async (_: string, body: any) => { server.rows.next = [keep(body, at(20))]; throw { status: 409 }; } });
@@ -246,7 +296,130 @@ describe('saved means the server kept it', () => {
   });
 });
 
+describe('a second press on Save is never a decision', () => {
+  /** The coach has arranged a 4-3-3; a colleague's 5-3-2 is stored since. The server decides by the version, as the real one does. */
+  async function overtaken() {
+    const got = await opened({ put: async (_: string, body: any) => { if (body.expectedUpdatedAt !== got.server.rows.next[0].updatedAt) throw { status: 409 }; return { data: (got.server.rows.next = [keep(body, at(50))])[0] }; } });
+    const { box, server } = got;
+    const theirs = keep({ ...box._sqLineupBody(), formation: '5-3-2' }, at(20)); server.rows.next = [theirs];
+    box._sqSetShape('4-3-3');
+    return { box, server, theirs, mine: where(box) };
+  }
+  it('overtaken by another one: Save stays where it is and is off, and what decides is at the other place', async () => {
+    const { box, server, theirs, mine } = await overtaken();
+    expect(buttons(box)).toEqual(['1 sqLineupSave']);
+    await box.sqLineupSave();
+    expect([box._sqLineupState(), buttons(box), where(box)]).toEqual(['clash', ['1 sqLineupSave off', '2 sqLineupDecide'], mine]);
+    await box.sqLineupSave(); await box.sqLineupSave();
+    expect([box.puts.length, server.rows.next[0], box._sqLineupState(), where(box), box.questions.length]).toEqual([1, theirs, 'clash', mine, 0]);
+  });
+  it('the focus stays on Save, and goes to the control when the button is gone, never to another button', () => {
+    const paint = between('function _sqLineupPaint(', '}\n') + '}';
+    const run = (had: string[], has: string[], onIt: string) => {
+      const focused: string[] = [];
+      const button = (a: string) => ({ a, className: '', getAttribute: () => a, setAttribute: () => 0, focus: () => focused.push(a) });
+      const control = (acts: string[]): any => {
+        let list = acts.map(button);
+        const part = { set innerHTML(_: string) { list = has.map(button); }, get innerHTML() { return ''; } };
+        return { querySelectorAll: () => list, contains: (x: any) => x && x.a === onIt, setAttribute: () => 0, getAttribute: () => '', focus: () => focused.push('control'),
+          querySelector: (q: string) => { const m = /data-action="(\w+)"/.exec(q); return m ? list.find((b) => b.a === m[1]) || null : q === '.sqtc-save-b' ? part : {}; } };
+      };
+      const was = control(had), now = control(has);
+      vm.runInNewContext(paint + '_sqLineupPaint();', { document: { activeElement: { a: onIt, getAttribute: () => onIt }, querySelector: () => was, createElement: () => ({ firstChild: now }) }, _sqLineupControl: () => '', _sqLineupSay: () => 0 });
+      return focused;
+    };
+    expect(run(['sqLineupSave'], ['sqLineupSave', 'sqLineupDecide'], 'sqLineupSave')).toEqual(['sqLineupSave']);
+    expect(run(['sqLineupSave', 'sqLineupBack'], ['sqLineupSave', 'sqLineupDecide'], 'sqLineupBack')).toEqual(['control']);
+    expect(run(['sqLineupOpen'], ['sqLineupBack'], 'sqLineupOpen')).toEqual(['control']);
+  });
+  it('is asked which one stays; to leave the question decides nothing', async () => {
+    const { box, server, theirs, mine } = await overtaken(); await box.sqLineupSave();
+    await box.sqLineupDecide();
+    expect([box.questions[0].subject.startsWith('Theirs next'), box.questions[0].fields[0].required, box.questions[0].fields[0].options.map((o: any) => o[0])]).toEqual([true, true, ['', 'open', 'mine']]);
+    expect([box._sqLineupState(), where(box), server.rows.next[0]]).toEqual(['clash', mine, theirs]);
+  });
+  it('opening theirs can be taken back, and it is still undecided then', async () => {
+    const { box, server, theirs, mine } = await overtaken(); await box.sqLineupSave();
+    box.answer = 'open'; await box.sqLineupDecide();
+    expect([box.SQ_FORM.myFormation, box._sqLineupState(), buttons(box)]).toEqual(['5-3-2', 'saved', ['1 sqLineupSave off', '2 sqLineupBack']]);
+    box.sqLineupBack(); box.sqLineupBack();
+    expect([box.SQ_FORM.myFormation, where(box), box._sqLineupState(), buttons(box)]).toEqual(['4-3-3', mine, 'clash', ['1 sqLineupSave off', '2 sqLineupDecide']]);
+    expect([box.puts.length, server.rows.next[0]]).toEqual([1, theirs]);
+  });
+  it('what he arranged after opening theirs is not lost by taking his own back', async () => {
+    const { box, mine } = await overtaken(); await box.sqLineupSave();
+    box.answer = 'open'; await box.sqLineupDecide(); box._sqSetShape('3-5-2'); const later = where(box);
+    box.sqLineupBack(); expect(where(box)).toEqual(mine);
+    box.answer = 'open'; await box.sqLineupDecide(); box.sqLineupBack(); expect(where(box)).toEqual(mine);
+    box.answer = 'open'; await box.sqLineupDecide(); box.SQ_LU.mine.pop(); box.sqLineupBack();
+    expect([box.SQ_FORM.myFormation, where(box)]).toEqual(['3-5-2', later]);
+  });
+  it('his goes over the version he was told about, and not over a third', async () => {
+    const { box, server, mine } = await overtaken(); await box.sqLineupSave();
+    const ask = box._famForm; box._famForm = async (o: any) => { box._SQ_HUB.own = server.rows.next[0] = keep({ ...box._sqLineupBody(), formation: '5-4-1' }, at(30)); return ask(o); };
+    box.answer = 'mine'; await box.sqLineupDecide();
+    expect([box.puts.at(-1).body.expectedUpdatedAt, box._sqLineupState(), server.rows.next[0].formation, where(box)]).toEqual([at(20), 'clash', '5-4-1', mine]);
+    box._famForm = ask; await box.sqLineupDecide();
+    expect([box.puts.at(-1).body.expectedUpdatedAt, box._sqLineupState(), server.rows.next[0].formation]).toEqual([at(30), 'saved', '4-3-3']);
+  });
+  it('a board nobody had changed is his as well once he pressed Save on it: the colleague’s does not come over it by itself', async () => {
+    const { box, server } = await opened({ put: async () => { throw { status: 409 }; } });
+    server.matches = [match('new', HOUR), match('next', DAY)]; await box._sqHubLoad();
+    expect([box._sqLineupState(), box._SQ_HUB.next.id]).toEqual(['last', 'new']);
+    const mine = where(box); server.rows.new = [keep({ ...box._sqLineupBody(), formation: '5-3-2' }, at(20), 'row-2')];
+    await box.sqLineupSave(); box._sqLineupFollow(); await box._sqHubLoad();
+    expect([box._sqLineupState(), where(box), box.SQ_FORM.myFormation]).toEqual(['clash', mine, '4-4-2']);
+  });
+});
+
+describe('to the match the control names, or to none', () => {
+  const stores = async (_: string, body: any) => ({ data: keep(body, at(50)) });
+  it.each([
+    ['a nearer one was made', (s: any) => s.matches.unshift(match('near', HOUR)), 'near', '! Not saved: another match is next The next one is named above'],
+    ['it has begun', (s: any) => { s.matches = [match('next', -60e3, { status: 'LIVE' }), match('later', 3 * DAY)]; }, 'later', '! Not saved: the match has begun The next one is named above'],
+    ['its time has come, whatever it is called', (s: any) => { s.matches = [match('next', -60e3), match('later', 3 * DAY)]; }, 'later', '! Not saved: the match has begun The next one is named above'],
+    ['it was called off', (s: any) => { s.matches = [match('next', DAY, { status: 'POSTPONED' }), match('later', 3 * DAY)]; }, 'later', '! Not saved: the match is off The next one is named above'],
+    ['it was deleted and there is no other', (s: any) => { s.matches = []; }, null, '! Not saved: the match is off No other match is planned'],
+  ])('%s: nothing is saved at one press or two, and he decides about the one that is next', async (_, change, next, words) => {
+    const { box, server } = await opened({ put: stores });
+    box._sqSetShape('4-3-3'); const mine = where(box); change(server);
+    await box.sqLineupSave(); await box.sqLineupSave();
+    expect([box.puts.length, say(box), where(box), box._SQ_HUB.next && box._SQ_HUB.next.id]).toEqual([0, words, mine, next]);
+    expect(buttons(box)).toEqual(next ? ['1 sqLineupSave off', '2 sqLineupDecide'] : ['1 sqLineupSave off']);
+    if (!next) return;
+    box.answer = false; await box.sqLineupDecide(); expect(box.puts.length).toBe(0);
+    box.answer = true; await box.sqLineupDecide();
+    expect([box.puts.map((p: any) => p.id), box._sqLineupState(), box.questions[0].subject.startsWith('Theirs ' + next)]).toEqual([[next], 'saved', true]);
+  });
+  it('when the one that is next has a lineup already, he is asked about that one', async () => {
+    const { box, server } = await opened({ put: stores });
+    box._sqSetShape('4-3-3'); const mine = where(box);
+    server.matches.unshift(match('near', HOUR)); server.rows.near = [keep({ ...box._sqLineupBody(), formation: '5-3-2' }, at(20), 'row-2')];
+    await box.sqLineupSave(); box.answer = null; await box.sqLineupDecide();
+    expect([box.questions[0].title, box.puts.length, where(box)]).toEqual(['Which lineup should stay?', 0, mine]);
+    box.answer = 'mine'; await box.sqLineupDecide();
+    expect([box.puts[0].id, box.puts[0].body.expectedUpdatedAt]).toEqual(['near', at(20)]);
+  });
+  it('without a connection nobody knows which match is next, so nothing is saved', async () => {
+    const { box, server } = await opened({ put: stores });
+    box._sqSetShape('4-3-3'); server.list = async () => { throw { status: 0, code: 'NETWORK' }; };
+    await box.sqLineupSave();
+    expect([box.puts.length, say(box), box._SQ_HUB.next.id, buttons(box)]).toEqual([0, '! Not saved: no connection Check the network and save again', 'next', ['1 sqLineupSave']]);
+  });
+});
+
 describe('who may save', () => {
+  it('a reader is drawn no control to save, in no state', async () => {
+    const { box } = await opened({ role: 'MEDICAL_STAFF' });
+    for (const st of ['', 'reading', 'unread', 'none', 'last', 'saved', 'dirty', 'saving', 'failed', 'clash', 'loose']) expect([st, /sqLineup(Save|Decide)/.test(box._sqLineupButtons(st))]).toEqual([st, false]);
+    box._sqSetShape('4-3-3'); expect(buttons(box)).toEqual(['2 sqLineupOpen']);
+    box.sqLineupOpen(); expect([box.SQ_FORM.myFormation, buttons(box)]).toEqual(['4-4-2', ['1 sqLineupBack']]);
+    box.sqLineupBack(); expect([box.SQ_FORM.myFormation, buttons(box)]).toEqual(['4-3-3', ['2 sqLineupOpen']]);
+  });
+  it.each([['PLAYER', ''], ['PARENT', ''], ['ANALYST', 'none']])('%s, to whom the server names no lineup: "%s"', async (role, state) => {
+    const box = page({ role, matches: [match('next', DAY)], access: { known: true, canManage: false } }); await box._sqHubLoad();
+    expect([box._sqLineupState(), box._sqLineupControl() === '']).toEqual([state, state === '']);
+  });
   it.each([
     ['CLUB_ADMIN', { known: true, canManage: true }, true], ['HEAD_COACH', { known: true, canManage: true }, true], ['ASSISTANT_COACH', { known: true, canManage: true }, true],
     ['ANALYST', { known: true, canManage: false }, false], ['HEAD_COACH', { known: true, canManage: false }, false], ['MEDICAL_STAFF', { known: true, canManage: true }, false],

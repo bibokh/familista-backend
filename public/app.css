@@ -6042,30 +6042,37 @@ select.trn-input{ appearance:none; cursor:pointer; }
 @media (max-width:560px){ .sqtc-heads{ grid-template-columns:minmax(0,1fr); } .sqtc-head{ flex-wrap:wrap; } .sqtc-head-id{ flex:1 1 0; } .sqtc-form-sel{ max-width:none; align-self:flex-start; } .sqtc-chips{ flex:1 1 100%; margin-inline-start:0; justify-content:flex-start; } }
 @media (pointer: coarse){ .sqtc-form-sel{ min-width:44px; min-height:44px; } }   /* P35: the formation select is touch-sized */
 /* The lineup's own control in the head of the first team's board: which match it saves to, and in which state it is.
-   Two lines and a place for two buttons, whatever it says, so saving moves nothing. */
+   Three lines and two places for a button, whatever it says, so saving moves nothing. Where the match and its label do not
+   fit on one line, the label goes (it wraps out of sight and is still read aloud) and not the club's name. */
 .sqtc-save{ display:flex; align-items:center; gap:8px 14px; flex:0 1 600px; min-width:min(520px,100%); margin-inline-start:8px; padding-inline-start:18px; border-inline-start:1px solid color-mix(in srgb, var(--sel-tx) 10%, transparent); }
-.sqtc-save-t{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:4px; }
-.sqtc-save-m,.sqtc-save-s{ display:flex; align-items:center; gap:5px; height:18px; min-width:0; font-size:12px; line-height:18px; white-space:nowrap; color:color-mix(in srgb, var(--sel-tx) 72%, transparent); }
+.sqtc-save-t{ flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.sqtc-save-m,.sqtc-save-s{ min-width:0; font-size:12px; line-height:18px; white-space:nowrap; color:color-mix(in srgb, var(--sel-tx) 72%, transparent); }
+.sqtc-save-m{ display:flex; flex-wrap:wrap; align-content:flex-end; column-gap:5px; height:18px; overflow:hidden; }
+.sqtc-save-s > div,.sqtc-save-tie{ display:flex; align-items:center; gap:5px; min-width:0; max-width:100%; }
+.sqtc-save-s > div{ height:18px; }
+.sqtc-save-s > .sqtc-save-then{ height:16px; font-size:11px; font-weight:500; line-height:16px; padding-inline-start:17px; color:color-mix(in srgb, var(--sel-tx) 72%, transparent); }
 .sqtc-save-m > span:only-child{ color:var(--sel-tx); font-weight:700; }
 .sqtc-save-n{ min-width:0; overflow:hidden; text-overflow:ellipsis; font-weight:700; color:var(--sel-tx); }
-.sqtc-save-d,.sqtc-save-m > span:first-child,.sqtc-save-s time,.sqtc-save[data-lineup="last"] .sqtc-save-s > span{ flex:0 0 auto; }
-.sqtc-save-s > span:not(.sqtc-save-d){ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.sqtc-save-d,.sqtc-save-s time{ flex:0 0 auto; }
+.sqtc-save-s > div > span:not(.sqtc-save-tie){ min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .sqtc-save-i{ flex:0 0 12px; font-style:normal; font-weight:800; font-size:11px; text-align:center; color:color-mix(in srgb, var(--sel-tx) 62%, transparent); }
 .sqtc-save:is([data-lineup="dirty"],[data-lineup="failed"],[data-lineup="clash"],[data-lineup="unread"],[data-lineup="loose"]) .sqtc-save-s{ color:var(--sel-tx); font-weight:600; }
 .sqtc-save:is([data-lineup="dirty"],[data-lineup="failed"],[data-lineup="clash"],[data-lineup="unread"],[data-lineup="loose"]) .sqtc-save-i{ color:var(--lg-accent); }
-.sqtc-save-b{ flex:0 0 248px; min-height:34px; display:flex; gap:6px; }
-.sqtc-save-b .sq-mbtn{ min-height:34px; padding:6px 10px; justify-content:center; white-space:nowrap; }
+.sqtc-save-b{ flex:0 0 275px; min-height:34px; display:grid; grid-template-columns:146px 123px; gap:6px; }
+.sqtc-save-b .sq-mbtn{ min-height:34px; padding:6px 8px; justify-content:center; white-space:nowrap; }
+.sqtc-save-b .is-second{ grid-column:2; }
 .sqtc-save-b .sq-mbtn[aria-disabled="true"]{ cursor:default; color:color-mix(in srgb, var(--sel-tx) 62%, transparent); background:color-mix(in srgb, var(--sel-tx) 3%, transparent); border-color:color-mix(in srgb, var(--sel-tx) 8%, transparent); }
 /* Beside the opponent's head, or on a narrower screen, it takes the row below the name; the buttons go below the words
    when the two do not fit side by side. That depends on the width alone, never on what it says. */
 .sqtc-heads:not(.is-solo) .has-lineup{ flex-wrap:wrap; }
 .sqtc-heads:not(.is-solo) .sqtc-save{ order:3; flex:1 1 100%; flex-wrap:wrap; margin:0; padding:0; border:0; }
 .sqtc-heads:not(.is-solo) .sqtc-save-t{ flex:1 1 250px; }
-.sqtc-heads:not(.is-solo) .sqtc-save-b .sq-mbtn{ padding:6px 7px; font-size:11px; }
+.sqtc-heads:not(.is-solo) .sqtc-save-b .sq-mbtn{ padding:6px; font-size:11px; }
+.sqtc-heads:not(.is-solo) .sqtc-save-b{ flex-basis:249px; grid-template-columns:132px 111px; }
 /* On one row the names are read whole first; the rating tiles, which can stand in two rows, give way. */
 @media (min-width:1401px){ .sqtc-heads.is-solo .has-lineup .sqtc-head-id{ flex:0 0 auto; max-width:220px; } .sqtc-heads.is-solo .has-lineup .sqtc-chips{ flex-shrink:20; } }
 @media (max-width:1400px){ .sqtc-head.has-lineup{ flex-wrap:wrap; } .has-lineup .sqtc-save{ order:3; flex:1 1 100%; flex-wrap:wrap; margin:0; padding:0; border:0; } .has-lineup .sqtc-save-t{ flex:1 1 250px; } }
-@media (max-width:560px){ .has-lineup .sqtc-save{ order:2; } .has-lineup .sqtc-chips{ order:3; } .has-lineup .sqtc-save-b{ flex:1 1 100%; } .has-lineup .sqtc-save-b .sq-mbtn{ flex:1 1 0; } }
+@media (max-width:560px){ .has-lineup .sqtc-save{ order:2; } .has-lineup .sqtc-chips{ order:3; } .has-lineup .sqtc-save-b{ flex:1 1 100%; } }
 @media (pointer: coarse){ .sqtc-save-b,.sqtc-save-b .sq-mbtn{ min-height:44px; } .sqmd-bench-chip[data-action]{ min-height:44px; } }
 /* Below 1024px the page scrolls and the board has no height to share out: the pitch takes its own, or it is not there. */
 @media (max-width:1024px){ #sq-sub-formation :is(.sqtc-content--overview,.sqtc-overview,.sqtc-shared-wrap){ flex:0 0 auto; } }

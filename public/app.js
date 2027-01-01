@@ -5920,8 +5920,13 @@ function _pageActivate(pageId) {
   if (typeof document === 'undefined') return;
   var pg = document.getElementById(pageId); if (!pg) return;
   try { pg.removeAttribute('aria-hidden'); pg.removeAttribute('inert'); } catch (e) {}
+  if (pageId === 'pg-squad') _sqHubRefresh();                           // the page stays drawn; the next match does not stay the next
   _mainLandmarkSoon();
 }
+// The same for whoever comes back to this browser tab with the page open.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () {
+  var pg = document.hidden ? null : document.querySelector('.page.active'); if (pg && pg.id === 'pg-squad') _sqHubRefresh();
+});
 
 // One main landmark on every page. The rooms draw their own <main>; most pages do not, and for those the page region
 // is the main landmark — never both, so there is never a duplicate. Checked when a page is activated and when nodes are
@@ -6017,20 +6022,27 @@ function _sqHubV(key, empty) { return '<span data-sqhub="' + key + '">' + (empty
 var _SQ_HUB = _sqHubNew('');
 function _sqHubNew(key) { return { key: key, next: null, own: null, match: null, lineup: null, read: false, failed: false, rev: 0 }; }
 function _sqHubKey() { return _famActiveClubId() + '|' + ((typeof _thIsHydrated === 'function' && _thIsHydrated() && _thTeamIdFor('First Team')) || ''); }
+/** A team's matches as the server has them now, never as they were read a moment ago. Several pages speak for the answer, so
+ *  going from one of them to the next does not call it off. */
+function _sqMatches(team, q) { return MatchAPI.list('teamId=' + encodeURIComponent(team) + q, { fresh: true, cancelOnNav: false }).then(function (r) { return ((r && r.data) || []).filter(Boolean); }); }
+function _sqMatchesFromToday(team) { var day = new Date(); day.setHours(0, 0, 0, 0); return _sqMatches(team, '&limit=200&from=' + day.toISOString()); }
+function _sqMatchAt(m) { return new Date(m.scheduledAt).getTime(); }
+/** The nearest of them that is still to be played. */
+function _sqMatchAhead(all) {
+  return all.filter(function (m) { return _sqMatchAt(m) > Date.now() && /^(SCHEDULED)?$/.test(m.status || ''); }).sort(function (a, b) { return _sqMatchAt(a) - _sqMatchAt(b); })[0] || null;
+}
 function _sqHubLoad() {
   var key = _sqHubKey(), team = key.split('|')[1];
   if (!team) return Promise.resolve();
   if (_SQ_HUB.key === key && _SQ_HUB.busy) return _SQ_HUB.busy;
   if (_SQ_HUB.key !== key) _SQ_HUB = _sqHubNew(key);
   if (_TA.state !== 'ready') _taLoad();                                 // who may save is the server's answer too
-  // Two reads, because the list answers the farthest date first: a long season must not hide the next match. Three pages
-  // speak for the answer, so going from one of them to the next does not call it off.
+  // Two reads, because the list answers the farthest date first: a long season must not hide the next match.
   var hub = _SQ_HUB, rev = hub.rev, day = new Date(); day.setHours(0, 0, 0, 0);
-  var list = function (q) { return MatchAPI.list('teamId=' + encodeURIComponent(team) + q, { cancelOnNav: false }).then(function (r) { return ((r && r.data) || []).filter(Boolean); }); };
-  hub.busy = Promise.all([list('&limit=200&from=' + day.toISOString()), list('&limit=50&to=' + new Date(day - 1).toISOString())]).then(function (r) {
-    var now = Date.now(), at = function (m) { return new Date(m.scheduledAt).getTime(); };
+  hub.busy = Promise.all([_sqMatchesFromToday(team), _sqMatches(team, '&limit=50&to=' + new Date(day - 1).toISOString())]).then(function (r) {
+    var now = Date.now(), at = _sqMatchAt;
     var all = r[0].concat(r[1]).sort(function (a, b) { return at(a) - at(b); });
-    var next = all.filter(function (m) { return at(m) >= now && !/^(CANCELLED|POSTPONED|ABANDONED|FT)$/.test(m.status || ''); })[0] || null;
+    var next = _sqMatchAhead(all);
     var rest = all.filter(function (m) { return m !== next && m._count && m._count.lineups; });
     var first = function (ms) {                                         // a match may hold the opponent's side alone
       return !ms.length ? Promise.resolve(null) : _sqLineupOf(ms[0], { cancelOnNav: false }).then(function (l) { return l ? { m: ms[0], l: l } : first(ms.slice(1)); });
@@ -6073,7 +6085,7 @@ function _sqHubPaint() {
   var starters = pos.filter(function (p) { return p.isStarter; }), band = pos.filter(function (p) { return p.captainBand; })[0];
   var cap = band ? _sqFind(band.playerId) : (SQ_DEMO_PLAYERS.filter(function (p) { return p.captain; })[0] || null);
   var num = (band && band.jerseyNumber) || (cap && cap.num) || null;
-  var tie = m ? (m.isHome === false ? m.homeTeam : m.awayTeam) + ' · ' + _sqDate(m.scheduledAt) : 'No lineup yet';
+  var tie = m ? (m.isHome === false ? m.homeTeam : m.awayTeam) + ' · ' + _sqDate(m.scheduledAt) : _sqLineupTold() ? 'No lineup yet' : '—';
   set('match', tie, !!m); set('match2', tie, !!m);
   set('xi', l ? 'Starting XI' : '—');
   set('starters', l ? starters.length + ' / 11' : '—');
@@ -8023,9 +8035,13 @@ function _sqSetShape(name) { SQ_FORM.myFormation = name; _sqBuildMy(true); _sqLi
 //   chosen   the eleven players are somebody's choice, not only the shape or a place
 //   row      the stored lineup it was opened from or saved as; `target` and `seen`: the match and the version it answers to
 //   busy, clash, why   a save on its way; overtaken by another one; not saved, and the reason
+//   mine     the boards he gave up for a stored lineup, the latest last, to be taken back
+//
+// A press is often two, and a key is held. So Save keeps its place and the focus whatever it was told, and is switched off
+// where there is something to decide; what decides stands in the second place, and asks before one lineup goes for another.
 var SQ_LU = _sqLineupNew();
 var SQ_MY_OPEN = [];   // places of the shape nobody stands in: { id, pid?, x, y, slot }
-function _sqLineupNew() { return { club: null, hold: false, chosen: false, row: null, target: null, seen: null, busy: false, clash: false, why: '', said: '' }; }
+function _sqLineupNew() { return { club: null, hold: false, chosen: false, row: null, target: null, seen: null, busy: false, clash: false, why: '', mine: [], said: '' }; }
 function _sqLineupHeld() { return SQ_LU.hold && SQ_LU.club === _famActiveClubId(); }
 /** Another club, or nobody: neither what was stored nor what was arranged goes with the reader. */
 function _sqLineupForget() {
@@ -8093,7 +8109,7 @@ function _sqLineupFollow() {
   var h = _SQ_HUB, lu = SQ_LU;
   if (!h.read || h.key !== _sqHubKey() || !SQ_DEMO_PLAYERS.length || lu.busy) return false;
   var target = h.next ? h.next.id : null, stamp = h.own ? h.own.updatedAt : null, row = h.lineup;
-  if (_sqLineupDirty()) {
+  if (_sqLineupDirty() || lu.clash || lu.why) {                         // a board he pressed Save on is his, moved or not
     if (h.own && _sqLineupPrint(h.own) === _sqLineupPrint()) { lu.row = h.own; lu.clash = false; lu.why = ''; }
     else {
       if (lu.target !== target) lu.seen = null;                         // of this match it has seen no lineup
@@ -8110,16 +8126,18 @@ function _sqLineupMay() {
   var acc = _acAccess(_sqHubKey().split('|')[1]);
   return /^(CLUB_ADMIN|HEAD_COACH|ASSISTANT_COACH|ANALYST)$/.test(_acRole()) && (acc.known ? acc.canManage : _TA.state === 'failed');
 }
+/** Whether this reader is told that there is no lineup. A player is not told of one before the match, so nothing is said to him. */
+function _sqLineupTold() { return !/^(PLAYER|PARENT|DEVICE)$/.test(_acRole()); }
 /** In which state the lineup is, as one word; '' where there is nothing to say (signed out, no team, not this reader's to see). */
 function _sqLineupState() {
   var h = _SQ_HUB, lu = SQ_LU;
   if (!_sqSignedIn() || !_sqHubKey().split('|')[1] || h.failed === 403) return '';
   if (h.key !== _sqHubKey() || !h.read) return h.failed ? 'unread' : 'reading';
   if (!_acAccess(h.key.split('|')[1]).known && _TA.state !== 'failed') return 'reading';
-  var dirty = _sqLineupDirty();
-  if (!h.next || !_sqLineupMay()) return dirty ? 'loose' : !lu.row ? 'none' : _sqLineupIs(lu.row, h.own) ? 'saved' : 'last';
-  if (lu.busy) return 'saving';
-  if (lu.why) return 'failed';
+  var dirty = _sqLineupDirty(), may = _sqLineupMay();
+  if (may && lu.busy) return 'saving';
+  if (may && lu.why) return 'failed';
+  if (!h.next || !may) return dirty ? 'loose' : !lu.row ? (_sqLineupTold() ? 'none' : '') : _sqLineupIs(lu.row, h.own) ? 'saved' : 'last';
   if (lu.clash) return 'clash';
   return dirty ? 'dirty' : !lu.row ? 'none' : _sqLineupIs(lu.row, h.own) ? 'saved' : 'last';
 }
@@ -8128,45 +8146,65 @@ function _sqLineupWhen(at) {
   return (d.toDateString() === new Date().toDateString() ? '' : _sqDate(at) + ', ') + d.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 }
 var _SQ_LU_SAYS = { reading: 'Reading the lineup…', unread: 'The lineup could not be read', none: 'Not saved yet', last: 'Last saved lineup:', saved: 'Saved', dirty: 'Unsaved changes', saving: 'Saving…', clash: 'Changed on another screen', loose: 'Only on this screen' };
-var _SQ_LU_WHY = { 403: 'Not saved: not allowed', 404: 'Not saved: match or player gone', 400: 'Not saved: refused by the server', 0: 'Not saved: no connection', 500: 'Not saved: no answer from the server' };
-function _sqLineupTie(m) {
-  var name = _sqEsc(m.isHome === false ? m.homeTeam : m.awayTeam);
-  return '<b class="sqtc-save-n" data-user-content dir="auto" title="' + name + '">' + name + '</b><span class="sqtc-save-d" data-no-i18n>· ' + _sqEsc(_sqDate(m.scheduledAt)) + '</span>';
+// Why it was not saved, and what to do about it. The last three are the match's: `begun`, `nearer` (another one comes first
+// now) and `off`; there the coach is asked before his lineup goes to the match that is named now.
+var _SQ_LU_WHY = {
+  400: ['Not saved: refused by the server', 'Check the eleven and save again'], captains: ['Not saved: two captains', 'Put one of them on the bench, then save'],
+  401: ['Not saved: session ended', 'Sign in again in another tab, then save'], 403: ['Not saved: not allowed', 'Ask a club administrator'],
+  404: ['Not saved: match or player gone', 'Check the eleven and save again'],
+  0: ['Not saved: no connection', 'Check the network and save again'], 500: ['Not saved: no answer from the server', 'Wait a moment and save again'],
+  begun: ['Not saved: the match has begun'], nearer: ['Not saved: another match is next'], off: ['Not saved: the match is off']
+};
+function _sqLineupOther() { return /^(begun|nearer|off)$/.test(SQ_LU.why); }
+/** The day of a match. The year is said when it is not plain which one is meant. */
+function _sqLineupDay(at) {
+  if (Math.abs(new Date(at) - Date.now()) > 15552e6) return _sqDate(at);   // half a year
+  return new Date(at).toLocaleDateString((window.I18N && I18N.locale && I18N.locale()) || undefined, { day: 'numeric', month: 'short' });
 }
+function _sqLineupAgainst(m) { return m.isHome === false ? m.homeTeam : m.awayTeam; }
+function _sqLineupTie(m) {
+  var name = _sqEsc(_sqLineupAgainst(m));
+  return '<span class="sqtc-save-tie"><b class="sqtc-save-n" data-user-content dir="auto" title="' + name + '">' + name + '</b><span class="sqtc-save-d" data-no-i18n>· ' + _sqEsc(_sqLineupDay(m.scheduledAt)) + '</span></span>';
+}
+/** What the state is, and under it what follows from it: what to do, or whose lineup this is. */
 function _sqLineupLine(st) {
   var h = _SQ_HUB, own = h.own, mark = { saved: '✓', dirty: '●', none: '○', last: '○', loose: '○', failed: '!', clash: '!', unread: '!' }[st] || '…';
-  var says = st === 'failed' ? _SQ_LU_WHY[SQ_LU.why] : st === 'none' && !(h.next && _sqLineupMay()) ? 'No lineup yet' : _SQ_LU_SAYS[st];
-  return '<i class="sqtc-save-i" aria-hidden="true">' + mark + '</i><span>' + says + '</span>'
-    + (st === 'last' ? _sqLineupTie(h.match) : (st === 'saved' || st === 'clash') && own ? '<time data-no-i18n datetime="' + _sqEsc(own.updatedAt) + '">' + _sqEsc(_sqLineupWhen(own.updatedAt)) + '</time>' : '');
+  var why = st === 'failed' ? _SQ_LU_WHY[SQ_LU.why] : null, says = why ? why[0] : st === 'none' && !(h.next && _sqLineupMay()) ? 'No lineup yet' : _SQ_LU_SAYS[st];
+  var then = why ? why[1] || (h.next ? 'The next one is named above' : 'No other match is planned') : st === 'clash' ? 'Yours is on the board, not saved' : '';
+  return '<div><i class="sqtc-save-i" aria-hidden="true">' + mark + '</i><span>' + says + '</span>'
+    + ((st === 'saved' || st === 'clash') && own ? '<time data-no-i18n datetime="' + _sqEsc(own.updatedAt) + '">' + _sqEsc(_sqLineupWhen(own.updatedAt)) + '</time>' : '') + '</div>'
+    + '<div class="sqtc-save-then">' + (st === 'last' ? _sqLineupTie(h.match) : then ? '<span>' + then + '</span>' : '') + '</div>';
 }
+// Two places. Save is always in the first one, on or off; where there is no Save, only a board to be taken back may be there.
 function _sqLineupButtons(st) {
-  var b = function (act, label, on, main) { return '<button class="sq-mbtn' + (main ? ' sq-mbtn--add' : '') + '" data-action="' + act + '" type="button" aria-disabled="' + !on + '" aria-describedby="sq-lu-line">' + label + '</button>'; };
+  var b = function (act, label, on, more) { return '<button class="sq-mbtn' + (more || '') + '" data-action="' + act + '" type="button" aria-disabled="' + !on + '" aria-describedby="sq-lu-line">' + label + '</button>'; };
+  var lu = SQ_LU, next = _SQ_HUB.next, second = ' is-second', back = function (place) { return lu.mine.length ? b('sqLineupBack', 'Back to mine', !lu.busy, place) : ''; };
+  if (st === 'reading') return '';
   if (st === 'unread') return b('sqLineupAgain', 'Try again', true);
-  if (st === 'clash') return b('sqLineupOpen', 'Open saved', true) + b('sqLineupKeep', 'Keep mine', true);
-  if (st === 'loose') return SQ_LU.row ? b('sqLineupOpen', 'Open saved', true) : '';
-  if (!_SQ_HUB.next || !_sqLineupMay() || st === 'reading') return '';
-  var on = st !== 'saved' && st !== 'saving' && (SQ_MY_IDS || []).some(_sqFind);
-  return b('sqLineupSave', 'Save lineup', on, on);
+  if (!_sqLineupMay() || !(next || st === 'failed')) return back('') + (st === 'loose' && lu.row ? b('sqLineupOpen', 'Open saved', true, second) : '');
+  var decide = st === 'clash' || (st === 'failed' && _sqLineupOther());
+  var on = !decide && st !== 'saved' && st !== 'saving' && (SQ_MY_IDS || []).some(_sqFind);
+  return b('sqLineupSave', 'Save lineup', on, on ? ' sq-mbtn--add' : '') + (decide && next ? b('sqLineupDecide', 'Decide…', true, second + ' sq-mbtn--add') : back(second));
 }
 // The one control of the lineup, in the head of the first team's board: which match it saves to, and in which state it is.
 function _sqLineupControl() {
   var st = _sqLineupState(); if (!st) return '';
   var m = _SQ_HUB.next, top = m ? '<span>Lineup for</span>' + _sqLineupTie(m) : _SQ_HUB.read ? '<span>No match ahead</span>' : '<span>Lineup</span>';
-  return '<div class="sqtc-save" data-lineup="' + st + '" role="group" aria-label="Lineup"><div class="sqtc-save-t"><div class="sqtc-save-m">' + top + '</div><div class="sqtc-save-s" id="sq-lu-line">' + _sqLineupLine(st) + '</div></div>'
+  return '<div class="sqtc-save" data-lineup="' + st + '" role="group" aria-label="Lineup" tabindex="-1"><div class="sqtc-save-t"><div class="sqtc-save-m">' + top + '</div><div class="sqtc-save-s" id="sq-lu-line">' + _sqLineupLine(st) + '</div></div>'
     + '<div class="sqtc-save-b">' + _sqLineupButtons(st) + '</div></div>';
 }
-// Changes the control where it stands, and nothing else on the page. Whoever pressed a button is still on it, or on the one
-// that took its place.
+// Changes the control where it stands, and nothing else on the page. Whoever pressed a button is still on it; when it is gone
+// he is on the control itself, never on another button, which a key still held down would press.
 function _sqLineupPaint() {
   if (typeof document === 'undefined') return;
   var was = document.querySelector('#pg-squad .sqtc-save'), box = document.createElement('div'); box.innerHTML = _sqLineupControl();
   var now = box.firstChild;
   if (was && now) {
-    var held = was.contains(document.activeElement), acts = function (e) { return [].map.call(e.querySelectorAll('button'), function (x) { return x.getAttribute('data-action'); }).join(); };
+    var on = document.activeElement, held = on !== was && was.contains(on), acts = function (e) { return [].map.call(e.querySelectorAll('button'), function (x) { return x.getAttribute('data-action'); }).join(); };
     was.setAttribute('data-lineup', now.getAttribute('data-lineup'));
     ['.sqtc-save-m', '.sqtc-save-s'].forEach(function (q) { was.querySelector(q).innerHTML = now.querySelector(q).innerHTML; });
     if (acts(was) === acts(now)) [].forEach.call(was.querySelectorAll('button'), function (x, i) { var n = now.querySelectorAll('button')[i]; x.className = n.className; x.setAttribute('aria-disabled', n.getAttribute('aria-disabled')); });
-    else { was.querySelector('.sqtc-save-b').innerHTML = now.querySelector('.sqtc-save-b').innerHTML; var b = held && was.querySelector('button'); if (b) b.focus(); }
+    else { was.querySelector('.sqtc-save-b').innerHTML = now.querySelector('.sqtc-save-b').innerHTML; if (held) (was.querySelector('[data-action="' + on.getAttribute('data-action') + '"]') || was).focus({ preventScroll: true }); }
   } else if ((was || now) && document.querySelector('#pg-squad .sqtc-head--my')) _sqBoardRepaint();   // it appeared, or there is nothing left to say
   _sqLineupSay();
 }
@@ -8189,16 +8227,25 @@ function _sqLineupBody() {
   if (SQ_FORM.myFormation) body.formation = SQ_FORM.myFormation;
   return body;
 }
+/**
+ * To the match the control names, and to no other: whether it is still the next one is asked of the server first. When it is
+ * not, nothing is saved, the control names the one that is, and the coach decides.
+ */
 function sqLineupSave() {
   var h = _SQ_HUB, lu = SQ_LU, m = h.next, st = _sqLineupState();
-  if (!m || !/^(none|last|dirty|failed)$/.test(st) || !(SQ_MY_IDS || []).some(_sqFind)) return Promise.resolve();
+  if (!m || !/^(none|last|dirty|failed)$/.test(st) || _sqLineupOther() || !(SQ_MY_IDS || []).some(_sqFind)) return Promise.resolve();
+  _sqLineupTouched(true);                                               // what he saves is his arrangement, also when it is refused
   var body = _sqLineupBody(), mine = _sqLineupPrint();
   var onRecord = function (row) { h.rev++; if (h.next && h.next.id === m.id) { h.own = h.lineup = row; h.match = m; } };
   var kept = function (row) {
     onRecord(row); lu.row = row; lu.target = m.id; lu.seen = row.updatedAt; lu.clash = false; _sqLineupTouched(true);
   };
-  lu.busy = true; lu.why = ''; _sqLineupPaint();
-  return MatchAPI.setLineup(m.id, body).then(function (r) {
+  lu.busy = true; _sqLineupPaint();
+  return _sqMatchesFromToday(h.key.split('|')[1]).then(function (all) {
+    var next = _sqMatchAhead(all), is = all.filter(function (x) { return x.id === m.id; })[0];
+    if (next && next.id === m.id) return MatchAPI.setLineup(m.id, body);
+    throw { next: next, why: /^(LIVE|HALFTIME|FT)$/.test((is || m).status || '') || _sqMatchAt(is || m) <= Date.now() ? 'begun' : is && /^(SCHEDULED)?$/.test(is.status || '') ? 'nearer' : 'off' };
+  }).then(function (r) {
     if (!r || !r.data || !r.data.updatedAt) throw { status: 500 };      // no stored row, no "saved"
     return r.data;
   }).catch(function (e) {
@@ -8212,23 +8259,53 @@ function sqLineupSave() {
     });
   }).then(function (row) { if (SQ_LU === lu && row) kept(row); }, function (e) {
     var s = (e && e.status) || 0;
-    lu.why = (e && e.code === 'TIMEOUT') || s >= 500 || s === 429 ? '500' : _SQ_LU_WHY[s] ? String(s) : '400';
+    lu.why = (e && e.why) || ((e && e.code === 'TIMEOUT') || s >= 500 || s === 429 ? '500' : _SQ_LU_WHY[s] ? String(s) : '400');
+    if (lu.why === '400' && body.positions.filter(function (p) { return p.captainBand; }).length > 1) lu.why = 'captains';
+    if (SQ_LU !== lu) return;
+    // What was refused rests on something that has changed: it is read again, and the board follows where a player is gone.
+    if (e && e.why) { lu.busy = false; h.rev++; h.next = e.next; h.own = null; return Promise.resolve(h.busy).then(_sqHubLoad); }
+    if (s === 404) return _thRefresh().then(function () { if (SQ_LU === lu) _sqFirstCtx().refreshRoster(); }).catch(function () { /* the next visit reads it */ });
   }).then(function () {
     lu.busy = false; if (SQ_LU !== lu) return;                          // the club was left meanwhile
     _sqLineupPaint(); _sqHubPaint();
   });
 }
-/** The one on record takes the place of the board's, because somebody asked for it. */
+/** The board as it is, to be put back as it was. */
+function _sqLineupShot() {
+  var lu = SQ_LU, pos = {}; Object.keys(SQ_POS_MY).forEach(function (id) { pos[id] = Object.assign({}, SQ_POS_MY[id]); });
+  return { form: SQ_FORM.myFormation, ids: (SQ_MY_IDS || []).slice(), pos: pos, slot: Object.assign({}, SQ_MY_SLOT), open: SQ_MY_OPEN.map(function (o) { return Object.assign({}, o); }), row: lu.row, target: lu.target, seen: lu.seen, clash: lu.clash };
+}
+/** The one on record takes the place of the board's, because somebody asked for it. What he had is kept for him. */
 function sqLineupOpen() {
-  var row = SQ_LU.clash ? _SQ_HUB.own : _SQ_HUB.lineup, lu = SQ_LU; if (!row || lu.busy) return;
+  var lu = SQ_LU, row = lu.clash ? _SQ_HUB.own : _SQ_HUB.lineup; if (!row || lu.busy) return;
+  lu.mine.push(_sqLineupShot());
   _sqLineupOpen(row); lu.target = _SQ_HUB.next ? _SQ_HUB.next.id : null; lu.seen = _SQ_HUB.own ? _SQ_HUB.own.updatedAt : null; lu.clash = false;
   _sqBoardRepaint(); _sqLineupPaint();
 }
-/** The coach has read that there is another one and saves his over it: over that one, and not over a third. */
-function sqLineupKeep() {
-  if (!SQ_LU.clash || SQ_LU.busy) return Promise.resolve();
-  SQ_LU.seen = _SQ_HUB.own ? _SQ_HUB.own.updatedAt : null; SQ_LU.clash = false;
-  return sqLineupSave();
+/** What he gave up is on the board again, and stands to what is stored as it did: over a colleague's it is asked about again.
+ *  What he has changed since is not thrown away for it, but changes places with it. */
+function sqLineupBack() {
+  var lu = SQ_LU, m = lu.busy ? null : lu.mine.pop(); if (!m) return;
+  if (_sqLineupDirty()) lu.mine.unshift(_sqLineupShot());
+  SQ_FORM.myFormation = m.form; SQ_MY_IDS = m.ids; SQ_POS_MY = m.pos; SQ_MY_SLOT = m.slot; SQ_MY_OPEN = m.open;
+  _sqLineupTouched(true); lu.row = m.row; lu.target = m.target; lu.seen = m.seen; lu.clash = m.clash;
+  _sqLineupSettle(); _sqLineupFollow();
+  _sqBoardRepaint(); _sqLineupPaint();
+}
+/** Asked before one lineup goes for another, and before one goes to a match it was not arranged for. */
+function sqLineupDecide() {
+  var h = _SQ_HUB, lu = SQ_LU, m = h.next, own = h.own; if (!m || lu.busy || !(lu.clash || _sqLineupOther())) return Promise.resolve();
+  var match = _sqLineupAgainst(m) + ' · ' + _sqLineupDay(m.scheduledAt), still = function () { return SQ_LU === lu && !lu.busy && h.next && h.next.id === m.id; };
+  if (!lu.clash) return _famConfirm({ title: 'Save it for this match?', subject: match, message: 'The match you arranged it for is no longer the next one.', confirmLabel: 'Save lineup' }).then(function (yes) {
+    if (yes && still() && !lu.clash) { lu.why = ''; return sqLineupSave(); }
+  });
+  return _famForm({ title: 'Which lineup should stay?', subject: match, submitLabel: 'Continue',
+    message: 'Somebody saved another one for this match. Open it, and you can take yours back here. Save yours over it, and theirs is gone.',
+    fields: [{ name: 'lineup', label: 'Lineup', type: 'select', required: true, options: [['', 'Decide…'], ['open', 'Open the saved one'], ['mine', 'Save mine over it']] }] }).then(function (v) {
+    if (!v || !still() || !lu.clash) return;
+    if (v.lineup === 'open') return sqLineupOpen();
+    lu.why = ''; lu.clash = false; lu.seen = own.updatedAt; return sqLineupSave();   // over the one he was told about, and not over a third
+  });
 }
 function sqLineupAgain() { _SQ_HUB.failed = false; _sqLineupPaint(); return _sqHubLoad(); }
 function _sqBuildOpp() {
@@ -8445,10 +8522,10 @@ function _sqRenderFormationBody() {
   // re-renders enter by the same W11 shim as the first paint did, so the tool windows' content logs no CSP violation
   // Whoever works the board's head by keyboard is still in it afterwards: on the formation, or on the lineup's control.
   var on = b && document.activeElement && b.contains(document.activeElement) ? document.activeElement : null;
-  var back = on && (on.matches('.sqtc-form-sel') ? '.sqtc-form-sel[data-side="' + on.getAttribute('data-side') + '"]' : on.closest('.sqtc-save') ? '.sqtc-save button' : '');
+  var back = on && (on.matches('.sqtc-form-sel') ? '.sqtc-form-sel[data-side="' + on.getAttribute('data-side') + '"]' : on.closest('.sqtc-save') ? '.sqtc-save [data-action="' + on.getAttribute('data-action') + '"]' : '');
   SQ_FORM.benchPick = null;                                             // a pick ends with the drawing it was made on
   if (b) { b.innerHTML = _famInlineToData(_sqFormationBody(null)); if (SQ_FORM.cmdSim) _sqSimBoot(); else _sqSimStop(); }
-  if (back && b.querySelector(back)) b.querySelector(back).focus();
+  var to = back && (b.querySelector(back) || (on.closest('.sqtc-save') && b.querySelector('.sqtc-save'))); if (to) to.focus({ preventScroll: true });
   if (b) _sqLineupSay();
 }
 
@@ -51832,6 +51909,7 @@ async function tosBoardSnapshot() {
             var _sv = document.getElementById('sq-sub-' + s);
             if (_sv) _sv.style.display = s === _sp ? '' : 'none';
           });
+          _sqHubRefresh();
           break;
         }
         case 'squadNavHome': {
@@ -51859,7 +51937,8 @@ async function tosBoardSnapshot() {
         case 'sqFormLibClose': if (typeof sqFormLibClose === 'function')  sqFormLibClose();                           break;
         case 'sqLineupSave':   sqLineupSave();   break;
         case 'sqLineupOpen':   sqLineupOpen();   break;
-        case 'sqLineupKeep':   sqLineupKeep();   break;
+        case 'sqLineupBack':   sqLineupBack();   break;
+        case 'sqLineupDecide': sqLineupDecide(); break;
         case 'sqLineupAgain':  sqLineupAgain();  break;
         case 'sqBenchPick':    sqBenchPick(el.dataset.sub);  break;
         case 'sqBenchPlace':   sqBenchPlace(el.dataset.id);  break;
